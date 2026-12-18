@@ -13,19 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine;
+package org.jwcarman.clew.engine.jsonrpc;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import tools.jackson.databind.JsonNode;
 
-import org.junit.jupiter.api.DisplayNameGeneration;
-import org.junit.jupiter.api.DisplayNameGenerator;
-import org.junit.jupiter.api.Test;
-
-@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class SkeletonTest {
-
-  @Test
-  void skeleton_builds() {
-    assertThat(true).isTrue();
-  }
-}
+/** A JSON-RPC 2.0 notification: a request without an id, which gets no response. */
+public record JsonRpcNotification(String method, JsonNode params) implements JsonRpcMessage {}
