@@ -154,6 +154,13 @@ public final class HandlerContext implements ClewContext {
   }
 
   @Override
+  public <T> T step(String name, TypeRef<T> type, Function<StepKey, T> work) {
+    requireOwner(STEP);
+    Objects.requireNonNull(type, "type");
+    return round.step(name, type.type(), work);
+  }
+
+  @Override
   public <T> ElicitResult<T> elicit(String message, Class<T> type) {
     requireOwner(ELICIT);
     return round.elicit(null, message, type);

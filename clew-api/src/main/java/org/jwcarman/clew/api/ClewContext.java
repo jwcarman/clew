@@ -169,6 +169,21 @@ public interface ClewContext {
   <T> T step(String name, TypeRef<T> type, Supplier<T> work);
 
   /**
+   * Runs or replays a step with a generic result, given as a Specular {@link TypeRef}, whose work
+   * receives its stable {@link StepKey}, to pass downstream as an idempotency key.
+   *
+   * @param name the step's name, matching {@code [A-Za-z0-9_.-]{1,64}}
+   * @param type the result type
+   * @param work the step's work, given the step's key
+   * @param <T> the result type
+   * @return the result, read back from the journal
+   * @throws IllegalArgumentException if the name is invalid
+   * @throws IllegalStateException if called from another thread or inside a step's work, or if the
+   *     result does not round-trip through the application's {@code JsonMapper}
+   */
+  <T> T step(String name, TypeRef<T> type, Function<StepKey, T> work);
+
+  /**
    * Asks the user to fill in a {@code type}, keyed by its position ({@code elicit-<position>}). On
    * a round that recorded the answer, returns it; with no answer yet, stops the round and the
    * client is asked.

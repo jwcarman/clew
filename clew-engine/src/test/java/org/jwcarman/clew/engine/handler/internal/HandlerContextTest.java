@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -392,8 +393,77 @@ class HandlerContextTest {
 
       assertThatThrownBy(() -> context.step("a", String.class, (Supplier<String>) null))
           .isInstanceOf(NullPointerException.class);
-      assertThatThrownBy(() -> context.step("a", names, null))
+      assertThatThrownBy(() -> context.step("a", names, (Supplier<List<String>>) null))
           .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> context.step("a", names, (Function<StepKey, List<String>>) null))
+          .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void a_null_type_ref_is_rejected() {
+      HandlerContext context = journaled(round(null));
+
+      assertThatThrownBy(() -> context.step("a", (TypeRef<String>) null, () -> "x"))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("type");
+      assertThatThrownBy(() -> context.step("a", (TypeRef<String>) null, key -> "x"))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("type");
+    }
+
+    @Test
+    void type_ref_function_step_receives_the_step_key() {
+      Round round = round(null);
+      HandlerContext context = journaled(round);
+      TypeRef<List<Order>> type = new TypeRef<>() {};
+
+      List<Order> result =
+          context.step("orders", type, key -> List.of(new Order(key.value(), key.position())));
+
+      assertThat(result)
+          .containsExactly(new Order(round.executionId() + "/0/orders", 0))
+          .hasOnlyElementsOfType(Order.class);
+    }
+
+    private Order order() {
+      return new Order("plain", 1);
+    }
+
+    private Order orderFor(StepKey key) {
+      return new Order(key.name(), 2);
+    }
+
+    private List<Order> orders() {
+      return List.of(order());
+    }
+
+    private List<Order> ordersFor(StepKey key) {
+      return List.of(orderFor(key));
+    }
+
+    @Test
+    void every_overload_takes_a_lambda_and_a_method_reference() {
+      HandlerContext context = journaled(round(null));
+      TypeRef<List<Order>> type = new TypeRef<>() {};
+
+      Order classSupplierLambda = context.step("a", Order.class, () -> new Order("lambda", 1));
+      Order classSupplierReference = context.step("b", Order.class, this::order);
+      Order classFunctionLambda = context.step("c", Order.class, key -> new Order(key.name(), 3));
+      Order classFunctionReference = context.step("d", Order.class, this::orderFor);
+      List<Order> typeSupplierLambda = context.step("e", type, () -> List.of(new Order("e", 5)));
+      List<Order> typeSupplierReference = context.step("f", type, this::orders);
+      List<Order> typeFunctionLambda =
+          context.step("g", type, key -> List.of(new Order(key.name(), 7)));
+      List<Order> typeFunctionReference = context.step("h", type, this::ordersFor);
+
+      assertThat(classSupplierLambda).isEqualTo(new Order("lambda", 1));
+      assertThat(classSupplierReference).isEqualTo(new Order("plain", 1));
+      assertThat(classFunctionLambda).isEqualTo(new Order("c", 3));
+      assertThat(classFunctionReference).isEqualTo(new Order("d", 2));
+      assertThat(typeSupplierLambda).containsExactly(new Order("e", 5));
+      assertThat(typeSupplierReference).containsExactly(new Order("plain", 1));
+      assertThat(typeFunctionLambda).containsExactly(new Order("g", 7));
+      assertThat(typeFunctionReference).containsExactly(new Order("h", 2));
     }
   }
 
@@ -549,9 +619,12 @@ class HandlerContextTest {
 
       RuntimeException function =
           onAnotherThread(() -> context.step("lookup", String.class, key -> "x"));
-      RuntimeException typeRef = onAnotherThread(() -> context.step("lookup", names, List::of));
+      RuntimeException typeRef =
+          onAnotherThread(() -> context.step("lookup", names, () -> List.of("x")));
+      RuntimeException typeRefFunction =
+          onAnotherThread(() -> context.step("lookup", names, key -> List.of(key.name())));
 
-      assertThat(List.of(function, typeRef))
+      assertThat(List.of(function, typeRef, typeRefFunction))
           .allSatisfy(failure ->
               assertThat(failure)
                   .isInstanceOf(IllegalStateException.class)

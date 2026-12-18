@@ -265,7 +265,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   step, with `work` a `Supplier` or a `Function<StepKey, T>` that receives the step's stable key
   (`StepKey.value()` is `executionId/position/name`, for downstream idempotency keys); a generic
   result type is given as Specular's `org.jwcarman.specular.TypeRef` (`new TypeRef<List<Order>>()
-  {}` or `TypeRef.listOf(TypeRef.of(Order.class))`). `ctx.elicit(message, type)` and
+  {}` or `TypeRef.listOf(TypeRef.of(Order.class))`), with either kind of work.
+  `ctx.elicit(message, type)` and
   `ctx.elicit(name, message, type)` return an `ElicitResult` (`Accepted`, `Declined` or
   `Cancelled`); `elicitOrThrow` returns the accepted value or throws
   `ClewElicitationDeclinedException` (tool error code `ELICITATION_DECLINED` or
