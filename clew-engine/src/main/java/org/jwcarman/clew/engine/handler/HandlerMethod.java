@@ -71,6 +71,18 @@ public record HandlerMethod(
    *     describe, or if the result is an {@code Optional}, a future or a reactive publisher
    */
   public static HandlerMethod of(Method method, Class<?> beanClass, String label) {
+    return of(method, beanClass, label, AnnotationText.VERBATIM);
+  }
+
+  /**
+   * As {@link #of(Method, Class, String)}, resolving each {@code @ClewParam} description with
+   * {@code text}.
+   *
+   * @throws IllegalStateException also if a description has a placeholder {@code text} cannot
+   *     resolve
+   */
+  public static HandlerMethod of(
+      Method method, Class<?> beanClass, String label, AnnotationText text) {
     if (!method.getDeclaringClass().isAssignableFrom(beanClass)) {
       throw new IllegalArgumentException(
           "Method %s is not a method of %s".formatted(method, beanClass.getName()));
@@ -81,7 +93,7 @@ public record HandlerMethod(
     List<HandlerParameter> parameters = new ArrayList<>(declared.length);
     Map<String, Integer> positions = new HashMap<>();
     for (int i = 0; i < declared.length; i++) {
-      HandlerParameter parameter = parameter(declared[i], i, subject);
+      HandlerParameter parameter = parameter(declared[i], i, subject, text);
       // A context parameter is not an argument, so its name cannot clash with one.
       Integer previous = parameter.isContext() ? null : positions.putIfAbsent(parameter.name(), i);
       if (previous != null) {
@@ -141,7 +153,8 @@ public record HandlerMethod(
   }
 
   /** The one place a parameter's name, type and {@code required} flag are decided. */
-  private static HandlerParameter parameter(Parameter parameter, int position, Subject subject) {
+  private static HandlerParameter parameter(
+      Parameter parameter, int position, Subject subject, AnnotationText text) {
     TypeRef<?> type = TypeRef.parameterType(parameter, subject.beanClass());
     if (!type.unresolvedVariables().isEmpty()) {
       throw new IllegalStateException(
@@ -172,11 +185,19 @@ public record HandlerMethod(
               + " ClewContext parameter");
     }
     boolean optional = type.erasure() == Optional.class;
+    String name = parameterName(parameter, position, clewParam, subject);
     return new HandlerParameter(
-        parameterName(parameter, position, clewParam, subject),
+        name,
         type,
         !optional && (clewParam == null || clewParam.required()),
-        clewParam == null ? null : emptyToNull(clewParam.description()),
+        clewParam == null
+            ? null
+            : emptyToNull(
+                AnnotationText.resolve(
+                    text,
+                    subject.toString(),
+                    "@ClewParam description of parameter '%s'".formatted(name),
+                    clewParam.description())),
         clewParam == null ? null : emptyToNull(clewParam.header()));
   }
 

@@ -19,6 +19,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.StringConverter;
@@ -60,12 +61,24 @@ public record CompletionSignature(CompletionRef ref, String argument, HandlerMet
    */
   public static CompletionSignature of(
       Method method, Class<?> beanClass, StringConverter converter) {
+    return of(method, beanClass, converter, AnnotationText.VERBATIM);
+  }
+
+  /**
+   * As {@link #of(Method, Class, StringConverter)}, resolving each parameter description with
+   * {@code text}.
+   *
+   * @throws IllegalStateException also if a description has a placeholder {@code text} cannot
+   *     resolve
+   */
+  public static CompletionSignature of(
+      Method method, Class<?> beanClass, StringConverter converter, AnnotationText text) {
     ClewCompletion annotation = method.getAnnotation(ClewCompletion.class);
     if (annotation == null) {
       throw new IllegalArgumentException(
           "Method %s is not annotated with @ClewCompletion".formatted(method));
     }
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     CompletionRef ref = ref(subject, annotation);
     if (annotation.argument().isEmpty()) {

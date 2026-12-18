@@ -21,6 +21,7 @@ import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -64,12 +65,22 @@ public record ResourceSignature(
    *     return, or if the URI is not absolute or cannot travel in the {@code Mcp-Name} header
    */
   public static ResourceSignature of(Method method, Class<?> beanClass) {
+    return of(method, beanClass, AnnotationText.VERBATIM);
+  }
+
+  /**
+   * As {@link #of(Method, Class)}, resolving the title and the description with {@code text}; the
+   * name and the URI are never resolved.
+   *
+   * @throws IllegalStateException also if one of them has a placeholder {@code text} cannot resolve
+   */
+  public static ResourceSignature of(Method method, Class<?> beanClass, AnnotationText text) {
     ClewResource resource = method.getAnnotation(ClewResource.class);
     if (resource == null) {
       throw new IllegalArgumentException(
           "Method %s is not annotated with @ClewResource".formatted(method));
     }
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     requireNoArguments(handler, subject);
     requireResourceResult(handler, subject);
@@ -79,8 +90,10 @@ public record ResourceSignature(
     return new ResourceSignature(
         uri,
         HandlerNames.nameOrDefault(resource.name(), method),
-        emptyToNull(resource.title()),
-        emptyToNull(resource.description()),
+        emptyToNull(AnnotationText.resolve(text, subject, "@ClewResource title", resource.title())),
+        emptyToNull(
+            AnnotationText.resolve(
+                text, subject, "@ClewResource description", resource.description())),
         emptyToNull(resource.mimeType()),
         handler);
   }

@@ -19,6 +19,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
@@ -68,7 +69,18 @@ public record PromptSignature(
    *     return, or if the prompt name cannot travel in the {@code Mcp-Name} header
    */
   public static PromptSignature of(Method method, Class<?> beanClass, StringConverter converter) {
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
+    return of(method, beanClass, converter, AnnotationText.VERBATIM);
+  }
+
+  /**
+   * As {@link #of(Method, Class, StringConverter)}, resolving the title, the description and each
+   * parameter description with {@code text}; the name is never resolved.
+   *
+   * @throws IllegalStateException also if one of them has a placeholder {@code text} cannot resolve
+   */
+  public static PromptSignature of(
+      Method method, Class<?> beanClass, StringConverter converter, AnnotationText text) {
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     StringSourced.requireConvertible(handler, LABEL, converter);
     if (!isPromptResult(handler.resultType())) {
@@ -82,8 +94,15 @@ public record PromptSignature(
     HeaderSafe.requireName(subject, name);
     return new PromptSignature(
         name,
-        prompt == null ? null : emptyToNull(prompt.title()),
-        prompt == null ? null : emptyToNull(prompt.description()),
+        prompt == null
+            ? null
+            : emptyToNull(
+                AnnotationText.resolve(text, subject, "@ClewPrompt title", prompt.title())),
+        prompt == null
+            ? null
+            : emptyToNull(
+                AnnotationText.resolve(
+                    text, subject, "@ClewPrompt description", prompt.description())),
         handler);
   }
 

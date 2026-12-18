@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.ParamHeaders;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -84,7 +85,17 @@ public record ToolSignature(String name, String title, String description, Handl
    *     letters, digits and {@code -}, or repeats another parameter's ignoring case
    */
   public static ToolSignature of(Method method, Class<?> beanClass) {
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
+    return of(method, beanClass, AnnotationText.VERBATIM);
+  }
+
+  /**
+   * As {@link #of(Method, Class)}, resolving the title, the description and each parameter
+   * description with {@code text}; the name is never resolved.
+   *
+   * @throws IllegalStateException also if one of them has a placeholder {@code text} cannot resolve
+   */
+  public static ToolSignature of(Method method, Class<?> beanClass, AnnotationText text) {
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
     ClewTool tool = method.getAnnotation(ClewTool.class);
     String name = HandlerNames.nameOrDefault(tool == null ? "" : tool.name(), method);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
@@ -92,8 +103,13 @@ public record ToolSignature(String name, String title, String description, Handl
     requireHeaders(subject, handler.parameters());
     return new ToolSignature(
         name,
-        tool == null ? null : emptyToNull(tool.title()),
-        tool == null ? null : emptyToNull(tool.description()),
+        tool == null
+            ? null
+            : emptyToNull(AnnotationText.resolve(text, subject, "@ClewTool title", tool.title())),
+        tool == null
+            ? null
+            : emptyToNull(
+                AnnotationText.resolve(text, subject, "@ClewTool description", tool.description())),
         handler);
   }
 

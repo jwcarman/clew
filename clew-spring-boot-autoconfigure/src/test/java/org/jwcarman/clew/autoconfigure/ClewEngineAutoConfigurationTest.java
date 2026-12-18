@@ -41,6 +41,8 @@ import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptTemplate;
+import org.jwcarman.clew.api.ClewPromptTemplates;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -75,6 +77,7 @@ import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.ContextConsumer;
@@ -343,6 +346,20 @@ class ClewEngineAutoConfigurationTest {
     }
   }
 
+  /** A user template engine that upper-cases its text and ignores the values. */
+  static final class UpperCaseTemplates implements ClewPromptTemplates {
+    @Override
+    public ClewPromptTemplate compile(String text) {
+      String upper = text.toUpperCase(Locale.ROOT);
+      return values -> upper;
+    }
+
+    @Override
+    public ClewPromptTemplate load(String path) {
+      return compile(path);
+    }
+  }
+
   /** Converts only strings, upper-casing them, to show a user converter replaces Spring's. */
   static final class ShoutingConverter implements StringConverter {
     @Override
@@ -588,6 +605,84 @@ class ClewEngineAutoConfigurationTest {
   /** Inherits a tool without declaring one. */
   public static class Derived extends Base {}
 
+  /** Handlers whose titles and descriptions hold placeholders. */
+  public static class Placeholders {
+    @ClewTool(title = "Weather in ${clew.test.city}", description = "Looks up ${clew.test.city}")
+    public String weather(
+        @ClewParam(description = "A city such as ${clew.test.city}") String city) {
+      return city;
+    }
+
+    @ClewPrompt(title = "Tour of ${clew.test.city}", description = "Plans ${clew.test.city}")
+    public String tour(@ClewParam(description = "Days in ${clew.test.city}") String days) {
+      return days;
+    }
+
+    @ClewResource(
+        uri = "file:///city",
+        title = "Map of ${clew.test.city}",
+        description = "Draws ${clew.test.city}")
+    public String map() {
+      return "";
+    }
+
+    @ClewResourceTemplate(
+        uriTemplate = "city://{id}",
+        title = "Guide to ${clew.test.city}",
+        description = "Describes ${clew.test.city}")
+    public String guide(String id) {
+      return id;
+    }
+  }
+
+  /** A tool name that looks like a placeholder. */
+  public static class PlaceholderName {
+    @ClewTool(name = "${x}")
+    public String named() {
+      return "";
+    }
+  }
+
+  /** A resource URI that looks like a placeholder. */
+  public static class PlaceholderUri {
+    @ClewResource(uri = "file:///${x}")
+    public String addressed() {
+      return "";
+    }
+  }
+
+  /** A header name that looks like a placeholder. */
+  public static class PlaceholderHeader {
+    @ClewTool
+    public String routed(@ClewParam(header = "${x}") String region) {
+      return region;
+    }
+  }
+
+  /** A resource URI template that looks like a placeholder. */
+  public static class PlaceholderUriTemplate {
+    @ClewResourceTemplate(uriTemplate = "files://${x}/{name}")
+    public String file(String name) {
+      return name;
+    }
+  }
+
+  /** A description with a placeholder nothing defines. */
+  public static class Unresolvable {
+    @ClewTool(description = "Looks up ${clew.test.missing}")
+    public String lookup() {
+      return "";
+    }
+  }
+
+  /** A description that escapes its placeholder. */
+  public static class Escaped {
+    @ClewTool(description = "Writes \\${clew.test.city} literally")
+    public String write() {
+      return "";
+    }
+  }
+
   /** Discards notifications and responses: the handlers under test only return their result. */
   private static final class NoSink implements ResponseSink {
     @Override
@@ -693,6 +788,7 @@ class ClewEngineAutoConfigurationTest {
         assertThat(context).hasSingleBean(ResourceRegistry.class);
         assertThat(context).hasSingleBean(CompletionRegistry.class);
         assertThat(context).hasSingleBean(StringConverter.class);
+        assertThat(context).hasSingleBean(ClewPromptTemplates.class);
         assertThat(context).hasSingleBean(ClewEngine.class);
         MethodRegistry methods = context.getBean(MethodRegistry.class);
         assertThat(methods.find("server/discover")).isPresent();
@@ -1299,6 +1395,42 @@ class ClewEngineAutoConfigurationTest {
     }
 
     @Test
+    void the_default_prompt_templates_render_spring_placeholders() {
+      runner.run(context -> {
+        ClewPromptTemplate template =
+            context.getBean(ClewPromptTemplates.class).compile("Hello, ${name}!");
+        assertThat(template.render(Map.of("name", "Ada"))).isEqualTo("Hello, Ada!");
+      });
+    }
+
+    @Test
+    void the_default_prompt_templates_load_through_the_application_class_loader() {
+      runner.run(context -> {
+        ClewPromptTemplates templates = context.getBean(ClewPromptTemplates.class);
+        assertThat(templates.load("prompts/greeting.txt").render(Map.of("name", "Ada")))
+            .startsWith("Gr");
+      });
+      runner
+          .withClassLoader(new FilteredClassLoader(new ClassPathResource("prompts/greeting.txt")))
+          .run(context -> {
+            ClewPromptTemplates templates = context.getBean(ClewPromptTemplates.class);
+            assertThatThrownBy(() -> templates.load("prompts/greeting.txt"))
+                .isExactlyInstanceOf(IllegalArgumentException.class);
+          });
+    }
+
+    @Test
+    void a_user_prompt_templates_bean_replaces_the_default() {
+      ClewPromptTemplates user = new UpperCaseTemplates();
+      runner
+          .withBean(ClewPromptTemplates.class, () -> user)
+          .run(context -> {
+            assertThat(context).hasSingleBean(ClewPromptTemplates.class);
+            assertThat(context.getBean(ClewPromptTemplates.class)).isSameAs(user);
+          });
+    }
+
+    @Test
     void an_internal_type_is_not_an_override_seam() {
       runner
           .withUserConfiguration(CustomMapper.class)
@@ -1684,6 +1816,142 @@ class ClewEngineAutoConfigurationTest {
       runner
           .withUserConfiguration(JdkProxiedPlain.class)
           .run(context -> assertThat(context).hasNotFailed());
+    }
+  }
+
+  @Nested
+  class Annotation_placeholders {
+
+    private final ApplicationContextRunner paris =
+        runner.withPropertyValues("clew.test.city=Paris");
+
+    @Test
+    void a_tool_description_resolves_from_the_environment() {
+      paris
+          .withBean(Placeholders.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode weather = tool(context, "weather");
+            assertThat(weather.get("title").asString()).isEqualTo("Weather in Paris");
+            assertThat(weather.get("description").asString()).isEqualTo("Looks up Paris");
+          });
+    }
+
+    @Test
+    void a_param_description_resolves() {
+      paris
+          .withBean(Placeholders.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(
+                    tool(context, "weather")
+                        .get("inputSchema")
+                        .get("properties")
+                        .get("city")
+                        .get("description")
+                        .asString())
+                .isEqualTo("A city such as Paris");
+            JsonNode argument =
+                call(context, "prompts/list", "{}").get("prompts").get(0).get("arguments").get(0);
+            assertThat(argument.get("description").asString()).isEqualTo("Days in Paris");
+          });
+    }
+
+    @Test
+    void prompt_and_resource_titles_resolve() {
+      paris
+          .withBean(Placeholders.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode prompt = call(context, "prompts/list", "{}").get("prompts").get(0);
+            assertThat(prompt.get("title").asString()).isEqualTo("Tour of Paris");
+            assertThat(prompt.get("description").asString()).isEqualTo("Plans Paris");
+            JsonNode resource = call(context, "resources/list", "{}").get("resources").get(0);
+            assertThat(resource.get("title").asString()).isEqualTo("Map of Paris");
+            assertThat(resource.get("description").asString()).isEqualTo("Draws Paris");
+            JsonNode template =
+                call(context, "resources/templates/list", "{}").get("resourceTemplates").get(0);
+            assertThat(template.get("title").asString()).isEqualTo("Guide to Paris");
+            assertThat(template.get("description").asString()).isEqualTo("Describes Paris");
+          });
+    }
+
+    @Test
+    void names_and_uris_are_not_resolved() {
+      // The name passes the header-safety validation, so it is advertised exactly as written. The
+      // URI fails the absolute-URI validation with its text unresolved, which is the same rule:
+      // identity and routing never change with configuration.
+      paris
+          .withBean(PlaceholderName.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(tool(context, "${x}").get("name").asString()).isEqualTo("${x}");
+          });
+      paris
+          .withBean(PlaceholderUri.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("PlaceholderUri.addressed")
+                .contains("has the URI 'file:///${x}', which is not an absolute URI");
+          });
+    }
+
+    @Test
+    void a_header_is_not_resolved() {
+      paris
+          .withPropertyValues("x=Resolved")
+          .withBean(PlaceholderHeader.class)
+          .run(context -> {
+            // The literal text reaches the header-suffix validation, which rejects '$', '{', '}'.
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("@ClewParam(header = \"${x}\")")
+                .doesNotContain("Resolved");
+          });
+    }
+
+    @Test
+    void a_uri_template_is_not_resolved_and_reads_dollar_brace_as_a_variable() {
+      // In a URI template, ${x} is the literal $ followed by the variable {x}, so the method
+      // lacks a parameter x, whatever the configuration says.
+      paris
+          .withPropertyValues("x=Resolved")
+          .withBean(PlaceholderUriTemplate.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("PlaceholderUriTemplate.file")
+                .contains(
+                    "has no parameter for the variable 'x' of the URI template"
+                        + " 'files://${x}/{name}'")
+                .doesNotContain("Resolved");
+          });
+    }
+
+    @Test
+    void an_unresolvable_description_fails_startup_naming_the_handler() {
+      paris
+          .withBean(Unresolvable.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("Tool method " + Unresolvable.class.getName() + ".lookup")
+                .contains("@ClewTool description")
+                .contains("has a placeholder that cannot be resolved")
+                .contains("clew.test.missing");
+          });
+    }
+
+    @Test
+    void an_escaped_placeholder_is_advertised_literally() {
+      paris
+          .withBean(Escaped.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(tool(context, "write").get("description").asString())
+                .isEqualTo("Writes ${clew.test.city} literally");
+          });
     }
   }
 }

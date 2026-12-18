@@ -523,11 +523,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   because it does not pass `spring.liquibase.parameters`; for another name, set
   `migratory.enabled=false`, include the changelog from your own master changelog, and set
   `spring.liquibase.parameters.clew_task_table` (letters, digits and underscore only, default
-  `clew_task`) to the same value as `clew.tasks.jdbc.table-name`. The change sets keep their identity whether
-  migratory or an include runs them, so switching applies nothing twice; their checksums cover
-  the scripts and the table name. Teams that use no Liquibase apply the plain scripts themselves
-  and exclude `migratory-spring-boot-starter`, or set `migratory.enabled=false` and
-  `spring.liquibase.enabled=false`.
+  `clew_task`) to the same value as `clew.tasks.jdbc.table-name`. The change sets keep their
+  identity whether migratory or an include runs them, so switching applies nothing twice; their
+  checksums cover the scripts and the table name. Teams that use no Liquibase apply the plain
+  scripts themselves and exclude `migratory-spring-boot-starter`, or set
+  `migratory.enabled=false` and `spring.liquibase.enabled=false`.
 - Task store selection. `clew.tasks.store` picks the store. Unset, a store module that is the only
   durable one on the classpath is used, and otherwise the in-memory store. With both
   `clew-task-redis` and `clew-task-jdbc` present and the property unset, startup fails and says to
@@ -539,3 +539,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TaskJson` (`org.jwcarman.clew.engine.task`, public) writes the JSON trees of a task as text and
   reads them back with their exact numbers, for store implementations. `TaskRequest`,
   `TaskPhase` and `Lease` keep instants and the ttl to the millisecond.
+- Prompt templates (`clew-api`): `ClewPromptTemplates` (`compile(text)`, `load(path)`) and the
+  immutable, thread-safe `ClewPromptTemplate` (`render(values)`). Clew's auto-configuration
+  supplies the default engine as a bean; declare your own `ClewPromptTemplates` bean to replace
+  it. The syntax is Spring's: `${name}`, `${name:default}` (the default may be a placeholder),
+  and `\${name}` for a literal `${name}`; a placeholder whose name would be built from a value,
+  as in `${${key}}`, counts as missing. A value without a default that is absent or `null`
+  throws `IllegalArgumentException` with the message `Prompt template value 'name' is missing`;
+  text that is not a well-formed placeholder is literal. A template sees only the values passed
+  to `render`, never the `Environment` or system properties, and inserts each value literally:
+  one containing `${...}` is not expanded. `load` reads a UTF-8 resource from the root of the
+  application's class loader and throws `IllegalArgumentException` naming the path when it is
+  missing or not valid UTF-8.
+- Configuration placeholders in handler metadata: `${...}` in the `title` and `description` of
+  `@ClewTool`, `@ClewPrompt`, `@ClewResource` and `@ClewResourceTemplate`, and in the
+  `description` of `@ClewParam`, resolves against the Spring `Environment` at startup, with
+  `\${` for a literal (in a Java string literal, write `\\${`). A placeholder that cannot be
+  resolved fails startup, naming the handler and the attribute. Names, URIs, URI templates,
+  `inputSchema` and headers are not resolved: a name containing `${x}` is advertised literally, a
+  `@ClewResource` URI containing `${x}` is rejected as not absolute, and in a
+  `@ClewResourceTemplate` URI template `${x}` is a literal `$` followed by the variable `{x}`, so
+  startup fails for want of a parameter `x`.
