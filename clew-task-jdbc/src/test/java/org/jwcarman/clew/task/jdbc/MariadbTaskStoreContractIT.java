@@ -54,8 +54,8 @@ class MariadbTaskStoreContractIT extends TaskStoreContract {
   }
 
   /**
-   * The schema's collation, utf8mb4_bin, compares byte for byte, so case and accents differ. It
-   * pads with spaces, as MariaDB's collations without NO PAD do, so trailing spaces do not.
+   * The schema's collation, utf8mb4_nopad_bin, compares byte for byte with NO PAD, so case, accents
+   * and trailing spaces all differ.
    */
   @Nested
   class Collation {
@@ -77,10 +77,11 @@ class MariadbTaskStoreContractIT extends TaskStoreContract {
     }
 
     @Test
-    void a_principal_differing_only_in_trailing_spaces_is_the_same_principal() {
+    void a_principal_differing_only_in_trailing_spaces_is_another_principal() {
       store.create(JdbcFixture.task(TASK_ID, ALICE, now, TTL));
 
-      assertThat(store.cancel(TASK_ID, ALICE + " ", now)).isTrue();
+      assertThat(store.cancel(TASK_ID, ALICE + " ", now)).isFalse();
+      assertThat(store.cancel(TASK_ID, ALICE, now)).isTrue();
     }
 
     @Test

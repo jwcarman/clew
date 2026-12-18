@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.MigratoryFixture.Database;
 import org.jwcarman.clew.task.tck.TaskStoreContract;
@@ -34,7 +35,7 @@ import org.testcontainers.utility.DockerImageName;
 class MariadbMigratoryContractIT {
 
   @Container
-  private static final MariaDBContainer MYSQL =
+  private static final MariaDBContainer MARIADB =
       new MariaDBContainer(DockerImageName.parse("mariadb:11.4"));
 
   @Nested
@@ -46,7 +47,7 @@ class MariadbMigratoryContractIT {
 
     @BeforeAll
     static void startTheApplication() {
-      Database database = JdbcFixture.database(MYSQL);
+      Database database = JdbcFixture.database(MARIADB);
       MigratoryFixture.migrate(database);
       dataSource = database.dataSource();
     }
@@ -54,6 +55,11 @@ class MariadbMigratoryContractIT {
     @Override
     protected TaskStore store() {
       return store;
+    }
+
+    @Test
+    void ran_the_mariadb_change_set_and_created_a_nopad_table() {
+      MariadbMigration.assertApplied(dataSource);
     }
   }
 
@@ -68,7 +74,7 @@ class MariadbMigratoryContractIT {
 
     @BeforeAll
     static void startTheApplication() {
-      Database database = JdbcFixture.database(MYSQL);
+      Database database = JdbcFixture.database(MARIADB);
       MigratoryFixture.include(database, TABLE);
       dataSource = database.dataSource();
     }
