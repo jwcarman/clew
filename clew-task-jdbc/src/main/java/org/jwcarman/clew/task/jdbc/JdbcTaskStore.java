@@ -211,7 +211,6 @@ public final class JdbcTaskStore implements TaskStore {
       String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
     Objects.requireNonNull(taskId, "taskId");
     Objects.requireNonNull(inputResponses, "inputResponses");
-    Objects.requireNonNull(lease, "lease");
     Objects.requireNonNull(now, "now");
     String statement = principal == null ? sql.resumeAnonymous : sql.resumeNamed;
     return inTransaction(() -> {
@@ -232,8 +231,8 @@ public final class JdbcTaskStore implements TaskStore {
               List.of(
                   millis(now),
                   json(kept),
-                  text(lease.owner()),
-                  millis(lease.expiresAt()),
+                  text(lease == null ? null : lease.owner()),
+                  millis(lease == null ? null : lease.expiresAt()),
                   text(taskId),
                   text(key),
                   millis(now)));

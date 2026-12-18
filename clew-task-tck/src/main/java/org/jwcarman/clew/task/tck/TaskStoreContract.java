@@ -417,22 +417,26 @@ public abstract class TaskStoreContract {
   @Nested
   class Fail_abandoned {
 
-    /** A working task with no lease fails, keeping its status message and journal. */
+    /**
+     * A working task with no lease is waiting for a node with room: no execution ran under a lease,
+     * so none was lost, and it does not fail.
+     */
     @Test
-    void a_working_task_with_no_lease_fails() {
+    void a_working_task_with_no_lease_is_not_failed() {
       TaskRecord before = stored(leased(own()).withLease(null));
 
       Optional<TaskRecord> after = store().failAbandoned(TASK_ID, error(), at(5));
 
-      assertApplied(after, before.settle(TaskState.FAILED, error(), at(5)));
+      assertThat(after).isEmpty();
+      assertStored(before);
     }
 
     /** The failed task's status message becomes its error's message. */
     @Test
     void the_failed_task_takes_its_errors_message_as_status() {
-      stored(leased(own()).withLease(null));
+      stored(leased(own()));
 
-      Optional<TaskRecord> after = store().failAbandoned(TASK_ID, error(), at(5));
+      Optional<TaskRecord> after = store().failAbandoned(TASK_ID, error(), at(30));
 
       assertThat(after).map(task -> task.phase().statusMessage()).contains(LOST);
       assertThat(store().get(TASK_ID)).map(task -> task.phase().statusMessage()).contains(LOST);
@@ -939,6 +943,18 @@ public abstract class TaskStoreContract {
       TaskRecord expected = before.resume(responses, lease, at(10));
       assertApplied(after, expected);
       assertThat(expected.input().inputResponses().has(OTHER_KEY)).isFalse();
+    }
+
+    /** With no lease, the task resumes with the answer and waits for a node with room. */
+    @Test
+    void a_task_resumes_with_no_lease() {
+      TaskRecord before = stored(waiting());
+
+      Optional<TaskRecord> after = store().resume(TASK_ID, ALICE, responses(KEY), null, at(10));
+
+      TaskRecord expected = before.resume(responses(KEY), null, at(10));
+      assertApplied(after, expected);
+      assertThat(expected.lease()).isNull();
     }
 
     /** A pending key with characters JSON escapes is matched as it is. */

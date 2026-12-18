@@ -115,19 +115,18 @@ final class TaskExecution {
   }
 
   /**
-   * Whether a status reported at {@code now} is written: the first is, and after it one at least
-   * {@code interval} after the last written. A status that is due counts as written.
+   * Whether a status reported at {@code now} is due: the first is, and after it one at least {@code
+   * interval} after the last one written.
    */
   boolean statusDue(Instant now, Duration interval) {
-    while (true) {
-      Instant last = lastStatus.get();
-      if (last != null && now.isBefore(last.plus(interval))) {
-        return false;
-      }
-      if (lastStatus.compareAndSet(last, now)) {
-        return true;
-      }
-    }
+    Instant last = lastStatus.get();
+    return last == null || !now.isBefore(last.plus(interval));
+  }
+
+  /** A status reported at {@code now} was written. */
+  void statusWritten(Instant now) {
+    lastStatus.accumulateAndGet(
+        now, (last, next) -> last == null || next.isAfter(last) ? next : last);
   }
 
   /** Whether the execution was told to stop: cancelled, its lease lost, or the node closing. */

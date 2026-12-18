@@ -421,7 +421,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so
   recorded steps and answers return at once and work continues at the first unfinished step;
   `onTakeover = FAIL` fails the task with "Task execution was lost", for tools whose work must
-  not be replayed after the node running it is lost. Steps are what a takeover skips, so put side effects in
+  not be replayed after the node running it is lost; it applies only to a task whose lease
+  expired. Steps are what a takeover skips, so put side effects in
   steps and pass `StepKey.value()` downstream as an idempotency key; a step can still run twice if
   the node is lost before its result is recorded.
 - Task request context. After the handoff a task runs on a background virtual thread with no
@@ -433,9 +434,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credentials is not a task tool. Tool arguments come from the client, so they are never proof of
   identity, and they are stored with the task until its ttl.
 - Task limits. A node runs at most `clew.tasks.max-running` task executions at once. A task
-  created or resumed on a full node is stored under a lease that has already expired and does not
-  run there; the next `tasks/get` or `tasks/update` on any node with room takes it over, and a
-  full node takes nothing over. The in-memory `TaskStore` keeps every task until its ttl, and
+  created or resumed on a full node is stored with no lease and does not run there; the next
+  `tasks/get` or `tasks/update` on any node with room claims and runs it, whatever its
+  `onTakeover`, since nothing ran that could have been lost. A full node claims nothing. The in-memory `TaskStore` keeps every task until its ttl, and
   nothing caps the number of tasks or the concurrent tasks per principal. Put task tools behind
   authentication or rate limiting.
 - Task discovery and routing. `server/discover` advertises

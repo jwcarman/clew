@@ -73,7 +73,7 @@ public final class InMemoryTaskStore implements TaskStore {
     Objects.requireNonNull(now, "now");
     return apply(
         taskId,
-        current -> abandoned(current, now),
+        current -> lost(current, now),
         current -> current.settle(TaskState.FAILED, error, now));
   }
 
@@ -125,7 +125,6 @@ public final class InMemoryTaskStore implements TaskStore {
   public Optional<TaskRecord> resume(
       String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
     Objects.requireNonNull(inputResponses, "inputResponses");
-    Objects.requireNonNull(lease, "lease");
     Objects.requireNonNull(now, "now");
     return apply(
         taskId,
@@ -189,6 +188,11 @@ public final class InMemoryTaskStore implements TaskStore {
     return task.phase().state() == TaskState.WORKING
         && !task.expired(now)
         && (lease == null || lease.expired(now));
+  }
+
+  /** A working, live task whose lease has expired: its execution was lost. */
+  private static boolean lost(TaskRecord task, Instant now) {
+    return task.lease() != null && abandoned(task, now);
   }
 
   private static boolean owns(TaskRecord task, String principal) {

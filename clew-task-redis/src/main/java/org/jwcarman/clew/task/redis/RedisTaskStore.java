@@ -51,7 +51,8 @@ public final class RedisTaskStore implements TaskStore {
 
   /**
    * What every script starts with: {@code key}, and functions over the task's fields. {@code held}
-   * is the fence of a running task's writes; {@code abandoned} is the guard of a takeover.
+   * is the fence of a running task's writes; {@code abandoned} is the guard of a claim, and {@code
+   * lost} of a failed takeover.
    */
   private static final String PRELUDE =
       """
@@ -69,6 +70,7 @@ public final class RedisTaskStore implements TaskStore {
         local expires = field('lease_expires_at')
         return not expires or tonumber(expires) <= tonumber(now)
       end
+      local function lost(now) return field('lease_expires_at') and abandoned(now) end
       local function owns(principal, named)
         local stored = field('principal')
         if named == '1' then return stored == principal end
@@ -120,7 +122,7 @@ public final class RedisTaskStore implements TaskStore {
   private static final DefaultRedisScript<String> FAIL_ABANDONED =
       fetching(
           """
-          if not abandoned(ARGV[1]) then return false end
+          if not lost(ARGV[1]) then return false end
           phase('FAILED', ARGV[1])
           redis.call('HSET', key, 'outcome', ARGV[2])
           status(ARGV[3], ARGV[4])
@@ -190,9 +192,9 @@ public final class RedisTaskStore implements TaskStore {
           """);
 
   /**
-   * Takes now, the principal, 1 if there is a principal, the lease owner and its deadline, and then
-   * pairs of a response key and the text of the responses that keep only that key. Returns the
-   * task's fields, or none.
+   * Takes now, the principal, 1 if there is a principal, the lease owner and its deadline (both
+   * empty for no lease), and then pairs of a response key and the text of the responses that keep
+   * only that key. Returns the task's fields, or none.
    */
   private static final DefaultRedisScript<String> RESUME =
       fetching(
@@ -208,7 +210,7 @@ public final class RedisTaskStore implements TaskStore {
           if not kept then return false end
           phase('WORKING', ARGV[1])
           redis.call('HSET', key, 'input_responses', kept)
-          lease(ARGV[4], ARGV[5])
+          if ARGV[5] ~= '' then lease(ARGV[4], ARGV[5]) end
           return fields()
           """);
 
@@ -362,8 +364,9 @@ public final class RedisTaskStore implements TaskStore {
   public Optional<TaskRecord> resume(
       String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
     List<String> arguments = new ArrayList<>(principal(now, principal));
-    arguments.add(lease.owner());
-    arguments.add(RedisTaskFields.millis(lease.expiresAt()));
+    // No lease is an empty owner and deadline: the task resumes held by no one.
+    arguments.add(lease == null ? "" : lease.owner());
+    arguments.add(lease == null ? "" : RedisTaskFields.millis(lease.expiresAt()));
     // Each response as the responses the task would keep if its key were the pending one, so the
     // script needs no JSON of its own: it picks the pair whose key is pending.
     for (Entry<String, JsonNode> response : inputResponses.properties()) {

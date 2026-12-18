@@ -75,12 +75,14 @@ public interface TaskStore {
   Optional<TaskRecord> claim(String taskId, Lease lease, Instant now);
 
   /**
-   * Fails an abandoned task.
+   * Fails a task whose execution was lost.
    *
-   * <p>Guard: as {@link #claim}. Effect: the state becomes {@code FAILED} with {@code error} as the
-   * outcome and {@code lastUpdatedAt} {@code now}; the status message becomes the error's message
-   * ({@link TaskRecord#failedStatus}); the journal is kept, and the input and the lease are
-   * cleared. This is {@link TaskRecord#settle} with {@code FAILED}.
+   * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds a lease that
+   * has expired at {@code now}. A task with no lease is waiting for a node to run it, not lost, so
+   * it is not failed. Effect: the state becomes {@code FAILED} with {@code error} as the outcome
+   * and {@code lastUpdatedAt} {@code now}; the status message becomes the error's message ({@link
+   * TaskRecord#failedStatus}); the journal is kept, and the input and the lease are cleared. This
+   * is {@link TaskRecord#settle} with {@code FAILED}.
    *
    * @param taskId the task
    * @param error the JSON-RPC error the task fails with
@@ -176,7 +178,7 @@ public interface TaskStore {
       Instant now);
 
   /**
-   * Resumes a task waiting for input with the client's answer, under a new lease.
+   * Resumes a task waiting for input with the client's answer, under a new lease or none.
    *
    * <p>Guard: the task is {@code INPUT_REQUIRED}, has an input pending, belongs to {@code
    * principal} (null matches only a task with no principal), has not expired at {@code now}, and
@@ -188,7 +190,7 @@ public interface TaskStore {
    * @param taskId the task
    * @param principal the caller's principal, or null for anonymous
    * @param inputResponses the client's {@code inputResponses} object
-   * @param lease the new lease
+   * @param lease the new lease, or null for none: the task then waits for a node to claim it
    * @param now when the task resumes
    * @return the task after it resumed, if the guard held
    */

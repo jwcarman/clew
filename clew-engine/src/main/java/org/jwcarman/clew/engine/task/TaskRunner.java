@@ -69,11 +69,11 @@ import tools.jackson.databind.node.ObjectNode;
  * lease expires, and the next read on any node takes it over.
  *
  * <p>A node runs at most {@link TaskSettings#maxRunning()} executions at once. Its back-pressure is
- * the lease: a handoff or resume on a full node stores the task under a lease that has already
- * expired and runs nothing, so the next read on any node with room takes it over; a full node takes
- * nothing over. An execution writes a progress status at most once per {@link
- * TaskSettings#statusInterval()}; a report within the interval is dropped, as a later one replaces
- * it.
+ * the lease: a handoff or resume on a full node stores the task working with no lease and runs
+ * nothing, so the next read on any node with room claims it, whatever its takeover policy, since
+ * nothing ran that could have been lost; a full node claims nothing. An execution writes a progress
+ * status at most once per {@link TaskSettings#statusInterval()}; a report within the interval is
+ * dropped, as a later one replaces it.
  *
  * <p>The heartbeat is a one-shot job that schedules the next one when it ends, however it ends, so
  * nothing thrown in one tick stops the ticks after it.
@@ -158,9 +158,8 @@ public final class TaskRunner implements AutoCloseable {
 
   /**
    * Stores a new task and runs it on this node. With room for another execution, the task is stored
-   * under a new lease of this node and started. On a node at its cap it is stored under a lease
-   * that has already expired, and nothing runs here: the next read on any node with room takes it
-   * over.
+   * under a new lease of this node and started. On a node at its cap it is stored with no lease,
+   * and nothing runs here: the next read on any node with room claims it.
    *
    * <p>If the task is stored but cannot start (the runner closed in between), it fails with {@code
    * -32603}, logged at WARN, rather than wait for a takeover.
@@ -181,7 +180,7 @@ public final class TaskRunner implements AutoCloseable {
           settings.nodeId(),
           MAX_RUNNING,
           initial.taskId());
-      return store.create(initial.withLease(expiredLease(now)));
+      return store.create(initial.withLease(null));
     }
     TaskRecord created;
     boolean stored = false;
@@ -205,9 +204,8 @@ public final class TaskRunner implements AutoCloseable {
    * Resumes a task waiting for input, when the caller owns it and the responses answer its pending
    * key: atomically moves it to working under a new lease of this node and starts it. Of concurrent
    * resumes, on any nodes, one wins. While an earlier execution of the task still runs on this
-   * node, nothing is resumed. On a node at its cap the task resumes with the answer under a lease
-   * that has already expired, and nothing runs here: the next read on any node with room takes it
-   * over.
+   * node, nothing is resumed. On a node at its cap the task resumes with the answer and no lease,
+   * and nothing runs here: the next read on any node with room claims it.
    *
    * @param taskId the task
    * @param principal the caller's principal, compared with the task's own inside the atomic resume;
@@ -237,7 +235,7 @@ public final class TaskRunner implements AutoCloseable {
     if (!reserve()) {
       LOG.debug(
           "Node {} is at {}; task {} waits for a takeover", settings.nodeId(), MAX_RUNNING, taskId);
-      return store.resume(taskId, principal, inputResponses, expiredLease(now), now);
+      return store.resume(taskId, principal, inputResponses, null, now);
     }
     Lease lease = newLease(now);
     return launch(
@@ -247,9 +245,10 @@ public final class TaskRunner implements AutoCloseable {
   /**
    * Takes over a working task whose lease has expired. With {@link TakeoverPolicy#RESUME} this node
    * claims the lease atomically and runs the task again, replaying its journal; with {@link
-   * TakeoverPolicy#FAIL} the task fails with {@code -32603 "Task execution was lost"}. A task with
-   * a live lease, one not working, one already running here, or one claimed first by another node
-   * is left alone, and so is a task to resume while this node is at its cap.
+   * TakeoverPolicy#FAIL} the task fails with {@code -32603 "Task execution was lost"}. A working
+   * task with no lease was never started, so nothing was lost: it is claimed and run whatever its
+   * policy. A task with a live lease, one not working, one already running here, or one claimed
+   * first by another node is left alone, and so is a task to claim while this node is at its cap.
    *
    * @param read the task as the caller read it
    * @param workFor the work of a tool, by name; null if the tool is gone, which fails the task
@@ -264,7 +263,9 @@ public final class TaskRunner implements AutoCloseable {
     if (closed || !abandoned(read, now) || executions.containsKey(taskId)) {
       return Optional.empty();
     }
-    if (read.request().onTakeover() == TakeoverPolicy.FAIL) {
+    // FAIL applies only to a lease that expired: an execution existed and was lost. A task with no
+    // lease is waiting for room, so it is claimed whatever its policy.
+    if (read.lease() != null && read.request().onTakeover() == TakeoverPolicy.FAIL) {
       return store.failAbandoned(taskId, lost(), now);
     }
     if (!reserve()) {
@@ -412,14 +413,6 @@ public final class TaskRunner implements AutoCloseable {
   /** Frees a slot. */
   private void release() {
     running.decrementAndGet();
-  }
-
-  /**
-   * A lease of this node that has already expired at {@code now}: no execution holds the task, and
-   * the next read with room takes it over.
-   */
-  private Lease expiredLease(Instant now) {
-    return new Lease(settings.nodeId(), now);
   }
 
   /** A working task whose lease has run out, or that has none, and whose ttl has not. */
@@ -663,8 +656,9 @@ public final class TaskRunner implements AutoCloseable {
       return;
     }
     Instant now = clock.instant();
-    if (execution.statusDue(now, settings.statusInterval())) {
-      fenced(execution, held -> store.reportStatus(execution.taskId(), held, message, now));
+    if (execution.statusDue(now, settings.statusInterval())
+        && fenced(execution, held -> store.reportStatus(execution.taskId(), held, message, now))) {
+      execution.statusWritten(now);
     }
   }
 
