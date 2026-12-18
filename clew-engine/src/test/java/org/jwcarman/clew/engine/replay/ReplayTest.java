@@ -550,18 +550,34 @@ class ReplayTest {
     }
 
     @Test
-    void a_float_is_canonically_a_decimal_that_matches_on_retry() {
+    void a_float_is_sealed_as_a_decimal_and_matches_on_retry() {
       String arguments = "{\"a\":1e10,\"b\":0.1}";
       Outcome first = handle(call(GREET, arguments, params(null, null)), ANONYMOUS);
 
       Outcome retry = handle(call(GREET, arguments, params(first.requestState(), ADA)), ANONYMOUS);
 
-      JsonNode canonical = first.round().arguments();
-      assertThat(canonical.get("a").isBigDecimal()).isTrue();
-      assertThat(canonical.get("a").decimalValue()).isEqualTo(new BigDecimal("1.0E+10"));
-      assertThat(canonical.get("b").decimalValue()).isEqualTo(new BigDecimal("0.1"));
-      assertThat(retry.round().arguments()).isEqualTo(canonical);
+      JsonNode sealed =
+          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+              .decode(first.requestState(), Integer.MAX_VALUE)
+              .arguments();
+      assertThat(sealed.get("a").isBigDecimal()).isTrue();
+      assertThat(sealed.get("a").decimalValue()).isEqualTo(new BigDecimal("1.0E+10"));
+      assertThat(sealed.get("b").decimalValue()).isEqualTo(new BigDecimal("0.1"));
       assertThat(retry.value()).isEqualTo("Hello Ada (id-1)");
+    }
+
+    @Test
+    void the_handler_binds_floats_as_the_wire_mapper_parsed_them() {
+      String arguments = "{\"a\":1e10,\"b\":-0.0}";
+      Outcome first = handle(call(GREET, arguments, params(null, null)), ANONYMOUS);
+
+      Outcome retry = handle(call(GREET, arguments, params(first.requestState(), ADA)), ANONYMOUS);
+
+      JsonNode bound = first.round().arguments();
+      assertThat(bound.get("a").isDouble()).isTrue();
+      assertThat(bound.get("a").doubleValue()).isEqualTo(1e10);
+      assertThat(bound.get("b").doubleValue()).isEqualTo(-0.0);
+      assertThat(retry.round().arguments()).isEqualTo(bound);
     }
 
     @Test

@@ -38,6 +38,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -204,6 +205,15 @@ class ToolHandlersTest {
       } catch (RuntimeException e) {
         return "swallowed";
       }
+    }
+
+    /** Each round's untyped values, as the application's mapper bound them. */
+    final List<Map<String, Object>> untypedValues = new CopyOnWriteArrayList<>();
+
+    @ClewTool
+    public String untyped(Map<String, Object> values, ClewContext ctx) {
+      untypedValues.add(values);
+      return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
 
     @ClewTool
@@ -1487,6 +1497,26 @@ class ToolHandlersTest {
       sink.events().clear();
       sink.responses().clear();
       return state;
+    }
+
+    @Test
+    void untyped_numbers_bind_as_the_application_mapper_reads_them_in_every_round() {
+      String call = "{\"name\":\"untyped\",\"arguments\":{\"values\":{\"x\":1.5,\"z\":-0.0}}";
+      callAs(elicitingClient(), call + "}");
+      String state = onlyResult().get("requestState").stringValue();
+      sink.responses().clear();
+
+      callAs(
+          elicitingClient(),
+          call + ",\"requestState\":\"" + state + "\",\"inputResponses\":" + ADA + "}");
+
+      assertThat(onlyResult().at("/content/0/text").stringValue()).isEqualTo("Hello Ada");
+      assertThat(asking.untypedValues)
+          .hasSize(2)
+          .allSatisfy(values -> {
+            assertThat(values.get("x")).isEqualTo(1.5);
+            assertThat(values.get("z")).isEqualTo(-0.0);
+          });
     }
 
     @Test

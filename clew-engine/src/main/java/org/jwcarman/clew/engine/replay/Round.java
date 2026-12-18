@@ -84,6 +84,7 @@ public final class Round {
   private final ExactJson exact;
   private final String executionId;
   private final JsonNode arguments;
+  private final JsonNode sealedArguments;
   private final InputResponses responses;
   private final ObjectNode clientCapabilities;
   private final String ephemeralMethod;
@@ -141,7 +142,7 @@ public final class Round {
    * @param recorded the journal of earlier rounds; empty for a fresh execution
    * @param responses the client's answers in this request
    * @param clientCapabilities this request's client capabilities; null counts as none
-   * @param arguments the request's arguments in canonical form, which the handler binds
+   * @param arguments the request's arguments, which the handler binds and the next token seals
    */
   Round(
       Services services,
@@ -150,7 +151,40 @@ public final class Round {
       InputResponses responses,
       ObjectNode clientCapabilities,
       JsonNode arguments) {
-    this(services, executionId, recorded, responses, clientCapabilities, arguments, null);
+    this(
+        services, executionId, recorded, responses, clientCapabilities, arguments, arguments, null);
+  }
+
+  /**
+   * A round over {@code recorded} whose bound and sealed arguments differ.
+   *
+   * @param services the round's services
+   * @param executionId the execution's ID, carried in every {@link StepKey}
+   * @param recorded the journal of earlier rounds; empty for a fresh execution
+   * @param responses the client's answers in this request
+   * @param clientCapabilities this request's client capabilities; null counts as none
+   * @param arguments the request's arguments as the wire mapper parsed them, which the handler
+   *     binds
+   * @param sealedArguments the request's arguments in exact canonical form, which the next token
+   *     seals
+   */
+  Round(
+      Services services,
+      String executionId,
+      Journal recorded,
+      InputResponses responses,
+      ObjectNode clientCapabilities,
+      JsonNode arguments,
+      JsonNode sealedArguments) {
+    this(
+        services,
+        executionId,
+        recorded,
+        responses,
+        clientCapabilities,
+        arguments,
+        sealedArguments,
+        null);
   }
 
   private Round(
@@ -160,11 +194,13 @@ public final class Round {
       InputResponses responses,
       ObjectNode clientCapabilities,
       JsonNode arguments,
+      JsonNode sealedArguments,
       String ephemeralMethod) {
     this.services = Objects.requireNonNull(services, "services");
     this.exact = new ExactJson(services.wire());
     this.executionId = Objects.requireNonNull(executionId, "executionId");
     this.arguments = Objects.requireNonNull(arguments, "arguments");
+    this.sealedArguments = Objects.requireNonNull(sealedArguments, "sealedArguments");
     this.journal = Objects.requireNonNull(recorded, "recorded");
     this.responses = Objects.requireNonNull(responses, "responses");
     this.clientCapabilities = clientCapabilities;
@@ -180,13 +216,15 @@ public final class Round {
    */
   public static Round ephemeral(Services services, String method) {
     Objects.requireNonNull(method, "method");
+    ObjectNode none = services.wire().createObjectNode();
     return new Round(
         services,
         ExecutionIds.newId(),
         Journal.empty(),
         InputResponses.none(),
         null,
-        services.wire().createObjectNode(),
+        none,
+        none,
         method);
   }
 
@@ -196,14 +234,24 @@ public final class Round {
   }
 
   /**
-   * The arguments the handler binds: the request's arguments in the canonical form that its {@code
-   * requestState} token seals and is compared with, so every round of an execution binds the same
-   * tree. A number too large for a {@code double}, for one, is the string {@code "Infinity"} here
-   * in every round, the first included, and {@code 1e10} is the decimal {@code 1.0E+10}. An
-   * ephemeral round has an empty object. The tree is shared: read it, do not change it.
+   * The arguments the handler binds: this request's arguments as clew's wire mapper parses them,
+   * written and read back once, so the application's mapper decides every untyped number's Java
+   * type ({@code 1.5} in a {@code Map<String, Object>} is a {@code Double}). A retry's arguments
+   * have been compared with the token's exactly, so every round of an execution binds the same
+   * values. A number too large for a {@code double}, for one, is the string {@code "Infinity"} here
+   * in every round, the first included. An ephemeral round has an empty object. The tree is shared:
+   * read it, do not change it.
    */
   public JsonNode arguments() {
     return arguments;
+  }
+
+  /**
+   * The arguments the next token seals: the request's arguments in their exact canonical form, as a
+   * token opens them, so a retry is compared with them exactly.
+   */
+  JsonNode sealedArguments() {
+    return sealedArguments;
   }
 
   /**

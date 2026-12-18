@@ -34,6 +34,7 @@ import org.jwcarman.clew.model.InputRequiredResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The {@code requestState} carrier: it begins each round of a plain request from the client's token
@@ -52,15 +53,16 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>The arguments are the client's values: the carrier carries and compares them as JSON trees and
  * never binds them. They arrive as clew's wire mapper parsed the request, every fraction as a
- * {@code double}. {@link #begin} puts them in one canonical form, once per request: written by the
- * wire mapper and read back exactly, every fraction as a {@code BigDecimal}, as a token opens them.
- * That form is compared with the token's, sealed in the next token, and given to the handler class
- * as {@link Round#arguments()}, which is what it binds, so every round of an execution binds the
- * same tree. A value that does not survive the trip unchanged therefore still matches on retry: a
- * number too large for a {@code double} was parsed as an infinite {@code double}, which is written
- * as the string {@code "Infinity"}, and {@code 1e10} reads back as the decimal {@code 1.0E+10}.
- * Otherwise the comparison is strict: {@code 1} and {@code 1.0} differ, and so do a {@code null}
- * and a missing property.
+ * {@code double}. {@link #begin} puts them in two forms, once per request. The exact form, written
+ * by the wire mapper and read back with every fraction as a {@code BigDecimal}, as a token opens
+ * it, is compared with the token's and sealed in the next token; {@code 1e10} is the decimal {@code
+ * 1.0E+10} there. The bound form, written by the wire mapper and read back as it parses a request,
+ * is given to the handler class as {@link Round#arguments()}, so the application's mapper decides
+ * untyped number types as it does without a token. A retry that matched binds the same values as
+ * the round that issued its token. A value that does not survive the trip unchanged still matches
+ * on retry: a number too large for a {@code double} was parsed as an infinite {@code double}, which
+ * is written as the string {@code "Infinity"} in both forms. Otherwise the comparison is strict:
+ * {@code 1} and {@code 1.0} differ, and so do a {@code null} and a missing property.
  *
  * <p>A token is not single-use: within its TTL a client can send it again, and the round replays
  * from the same journal. An anonymous token is a bearer capability, since any anonymous caller
@@ -124,9 +126,10 @@ public final class Replay {
   public Round begin(ReplayRequest request, RequestContext ctx) {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(ctx, "ctx");
-    // The one canonical form of the arguments, read back exactly as a token opens them: compared,
-    // sealed and bound.
+    // Compared and sealed exactly, as a token opens them; bound as the wire mapper parses them.
     JsonNode arguments = exact.canonical(request.arguments());
+    ObjectMapper wire = services.wire();
+    JsonNode bound = wire.readTree(wire.writeValueAsBytes(request.arguments()));
     JsonNode state = request.params().get(REQUEST_STATE);
     String executionId;
     Journal journal;
@@ -149,6 +152,7 @@ public final class Replay {
         journal,
         responses,
         meta == null ? null : meta.clientCapabilities(),
+        bound,
         arguments);
   }
 
@@ -326,7 +330,7 @@ public final class Replay {
             new TokenPayload(
                 request.method(),
                 request.target(),
-                round.arguments(),
+                round.sealedArguments(),
                 ctx.principal(),
                 clock.instant(),
                 round.executionId(),

@@ -207,6 +207,38 @@ class RoundTest {
     }
 
     @Test
+    void a_round_binds_one_tree_and_seals_the_other() {
+      JsonNode bound = JSON.readTree("{\"a\":1e10}");
+      JsonNode sealed = new ExactJson(JSON).canonical(bound);
+
+      Round round =
+          new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), null, bound, sealed);
+
+      assertThat(round.arguments()).isSameAs(bound);
+      assertThat(round.sealedArguments()).isSameAs(sealed);
+    }
+
+    @Test
+    void a_round_with_one_tree_seals_the_tree_it_binds() {
+      JsonNode arguments = JSON.readTree("{\"a\":1}");
+
+      Round round =
+          new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), null, arguments);
+
+      assertThat(round.sealedArguments()).isSameAs(arguments);
+    }
+
+    @Test
+    void sealed_arguments_are_required() {
+      Journal empty = Journal.empty();
+      InputResponses none = InputResponses.none();
+
+      assertThatThrownBy(() -> new Round(SERVICES, EXEC, empty, none, null, NO_ARGUMENTS, null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("sealedArguments");
+    }
+
+    @Test
     void arguments_are_required() {
       Journal empty = Journal.empty();
       InputResponses none = InputResponses.none();
