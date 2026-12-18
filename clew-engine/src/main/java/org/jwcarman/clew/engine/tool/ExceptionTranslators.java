@@ -31,6 +31,12 @@ import org.jwcarman.clew.api.TranslatedError;
  * <p>The translator for the nearest class in the thrown exception's superclass chain wins; among
  * translators for the same class the earliest in the given list wins. Each class is resolved once
  * and cached, so a request does no repeated searching.
+ *
+ * <p><strong>A supported override point in an internal package.</strong> A user bean of this type
+ * replaces clew's, which collects every {@link ClewExceptionTranslator} bean in Spring order. Users
+ * may rely on the {@link #ExceptionTranslators(List)} constructor and the resolution rule above, so
+ * they can choose exactly which translators apply and in what order. The lookup methods remain
+ * internal and may change in any minor version.
  */
 public final class ExceptionTranslators {
 

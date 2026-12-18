@@ -27,6 +27,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
  *
  * <p>Registration happens at startup, before requests are served. Lookups never lock: they read a
  * concurrent map and a copy-on-write list.
+ *
+ * <p><strong>A supported override point in an internal package.</strong> A user bean of this type
+ * replaces clew's. Users may rely on two things only: the public no-argument constructor, and clew
+ * registering every scanned {@code @ClewTool} method into the registry bean they declare. The
+ * methods of this class and {@link RegisteredTool} remain internal and may change in any minor
+ * version.
  */
 public final class ToolRegistry {
 

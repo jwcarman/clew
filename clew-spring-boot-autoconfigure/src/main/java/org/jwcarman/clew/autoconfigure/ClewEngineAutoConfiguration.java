@@ -47,8 +47,12 @@ import tools.jackson.databind.json.JsonMapper;
  * mapper is deliberately not a bean: a {@code JsonMapper} bean would switch off the application's
  * own Jackson auto-configuration.
  *
- * <p>Only the {@link ToolRegistry} and the {@link ExceptionTranslators} back off for a user bean of
- * the same type; every other bean is internal and is not an extension point.
+ * <p>Exactly three beans are supported overrides: a user bean of type {@link ToolRegistry} or
+ * {@link ExceptionTranslators} replaces clew's (see those classes for what users may rely on, since
+ * they live in an internal package), as does a {@code ClewHttpSettings} bean for the HTTP
+ * transport. Every other bean is internal and is not an extension point: a plain user bean of
+ * another clew type fails startup with {@code NoUniqueBeanDefinitionException}, and a
+ * {@code @Primary} one, which Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)

@@ -34,6 +34,8 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.web.servlet.DispatcherServlet;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -79,8 +81,11 @@ class ClewHttpAutoConfigurationTest {
     }
 
     @Test
-    void the_controller_is_not_an_override_seam() {
-      web.withBean(
+    void a_second_controller_fails_startup_with_an_ambiguous_mapping() {
+      web.withConfiguration(
+              AutoConfigurations.of(
+                  DispatcherServletAutoConfiguration.class, WebMvcAutoConfiguration.class))
+          .withBean(
               "userController",
               ClewHttpController.class,
               () ->
@@ -88,7 +93,12 @@ class ClewHttpAutoConfigurationTest {
                       new ClewEngine(new MethodRegistry()),
                       new JsonRpcCodec(JsonMapper.builder().build()),
                       ClewHttpSettings.defaults()))
-          .run(context -> assertThat(context).getBeans(ClewHttpController.class).hasSize(2));
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                .rootCause()
+                .hasMessageContaining("Ambiguous mapping");
+          });
     }
   }
 
