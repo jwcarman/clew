@@ -140,10 +140,68 @@ class JsonRpcCodecTest {
 
       assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
     }
+
+    @Test
+    void parses_body_with_method_and_result_as_request() {
+      var message =
+          codec.parse(json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"result\":{}}"));
+
+      assertThat(message).isInstanceOf(JsonRpcRequest.class);
+    }
+
+    @Test
+    void accepts_zero_empty_string_and_fractional_ids() {
+      var zero = codec.parse(json("{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"p\"}"));
+      var empty = codec.parse(json("{\"jsonrpc\":\"2.0\",\"id\":\"\",\"method\":\"p\"}"));
+      var fraction = codec.parse(json("{\"jsonrpc\":\"2.0\",\"id\":1.5,\"method\":\"p\"}"));
+
+      assertThat(zero).isInstanceOf(JsonRpcRequest.class);
+      assertThat(empty).isInstanceOf(JsonRpcRequest.class);
+      assertThat(fraction).isInstanceOf(JsonRpcRequest.class);
+    }
+
+    @Test
+    void leaves_absent_params_as_java_null() {
+      var message = codec.parse(json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\"}"));
+
+      assertThat(((JsonRpcRequest) message).params()).isNull();
+    }
+
+    @Test
+    void rejects_null_params() {
+      var body = json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\",\"params\":null}");
+
+      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
+    }
+
+    @Test
+    void rejects_array_params() {
+      var body = json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\",\"params\":[1]}");
+
+      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
+    }
+
+    @Test
+    void rejects_scalar_params() {
+      var body = json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\",\"params\":5}");
+
+      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
+    }
   }
 
   @Nested
   class When_writing {
+
+    @Test
+    void echoes_zero_empty_string_and_fractional_ids_unchanged() {
+      var zero = codec.write(new JsonRpcResult(json("0"), json("{}")));
+      var empty = codec.write(new JsonRpcResult(json("\"\""), json("{}")));
+      var fraction = codec.write(new JsonRpcResult(json("1.5"), json("{}")));
+
+      assertThat(zero.get("id")).isEqualTo(json("0"));
+      assertThat(empty.get("id")).isEqualTo(json("\"\""));
+      assertThat(fraction.get("id")).isEqualTo(json("1.5"));
+    }
 
     @Test
     void writes_result_with_jsonrpc_20() {
@@ -247,6 +305,44 @@ class JsonRpcCodecTest {
     @Test
     void throws_parse_error_for_empty_body() {
       var bytes = new byte[0];
+
+      assertThatThrownBy(() -> codec.readTree(bytes)).isExactlyInstanceOf(ParseError.class);
+    }
+
+    @Test
+    void throws_parse_error_for_truncated_json_without_cause() {
+      var bytes = "{\"jsonrpc\":\"2.0\",".getBytes(StandardCharsets.UTF_8);
+
+      assertThatThrownBy(() -> codec.readTree(bytes))
+          .isExactlyInstanceOf(ParseError.class)
+          .hasMessage("Parse error")
+          .hasNoCause();
+    }
+
+    @Test
+    void throws_parse_error_for_trailing_garbage() {
+      var bytes = "{} garbage".getBytes(StandardCharsets.UTF_8);
+
+      assertThatThrownBy(() -> codec.readTree(bytes)).isExactlyInstanceOf(ParseError.class);
+    }
+
+    @Test
+    void throws_parse_error_for_two_root_values() {
+      var bytes = "{}{}".getBytes(StandardCharsets.UTF_8);
+
+      assertThatThrownBy(() -> codec.readTree(bytes)).isExactlyInstanceOf(ParseError.class);
+    }
+
+    @Test
+    void throws_parse_error_for_duplicate_top_level_keys() {
+      var bytes = "{\"a\":1,\"a\":2}".getBytes(StandardCharsets.UTF_8);
+
+      assertThatThrownBy(() -> codec.readTree(bytes)).isExactlyInstanceOf(ParseError.class);
+    }
+
+    @Test
+    void throws_parse_error_for_duplicate_nested_keys() {
+      var bytes = "{\"o\":{\"b\":1,\"b\":2}}".getBytes(StandardCharsets.UTF_8);
 
       assertThatThrownBy(() -> codec.readTree(bytes)).isExactlyInstanceOf(ParseError.class);
     }

@@ -16,8 +16,11 @@
 package org.jwcarman.clew.engine.jsonrpc;
 
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Converts between {@link JsonNode} bodies and JSON-RPC 2.0 messages; never binds params. */
@@ -26,10 +29,16 @@ public final class JsonRpcCodec {
   private static final String VERSION = "2.0";
 
   private final ObjectMapper mapper;
+  private final ObjectReader strictReader;
 
   /** Creates a codec that builds output nodes with the given mapper. */
   public JsonRpcCodec(ObjectMapper mapper) {
     this.mapper = mapper;
+    this.strictReader =
+        mapper
+            .readerFor(JsonNode.class)
+            .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .with(StreamReadFeature.STRICT_DUPLICATE_DETECTION);
   }
 
   /**
@@ -39,7 +48,7 @@ public final class JsonRpcCodec {
    */
   public JsonNode readTree(byte[] bytes) {
     try {
-      var node = mapper.readTree(bytes);
+      var node = strictReader.readTree(bytes);
       if (node == null || node.isMissingNode()) {
         throw new ClewException.ParseError("Parse error");
       }
@@ -74,6 +83,9 @@ public final class JsonRpcCodec {
       throw new ClewException.InvalidRequest("method must be a string");
     }
     var params = body.get("params");
+    if (params != null && !params.isObject()) {
+      throw new ClewException.InvalidRequest("params must be an object");
+    }
     if (!body.has("id")) {
       return new JsonRpcNotification(method.asString(), params);
     }
