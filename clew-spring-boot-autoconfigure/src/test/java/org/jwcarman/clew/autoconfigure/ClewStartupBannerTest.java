@@ -32,6 +32,7 @@ import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -164,6 +165,26 @@ class ClewStartupBannerTest {
     }
   }
 
+  /** Two task tools and a plain one. */
+  public static class Jobs {
+    @ClewTool
+    @ClewTask
+    public String export() {
+      return "";
+    }
+
+    @ClewTool
+    @ClewTask
+    public String import_() {
+      return "";
+    }
+
+    @ClewTool
+    public String ping() {
+      return "";
+    }
+  }
+
   private static String key(int seed) {
     byte[] bytes = new byte[32];
     Arrays.fill(bytes, (byte) seed);
@@ -244,6 +265,22 @@ class ClewStartupBannerTest {
           .contains("\n  resources   0\n")
           .contains("\n  templates   0\n")
           .contains("\n  completions 0\n");
+    }
+
+    @Test
+    void the_banner_lists_task_tools() {
+      String banner = only(bannerLogs(engine.withBean(Jobs.class)));
+
+      assertThat(banner)
+          .contains("\n  tools       3  export, import_, ping\n")
+          .contains("\n  completions 0\n  tasks       2  export, import_\n  replay ");
+    }
+
+    @Test
+    void has_no_tasks_row_without_task_tools() {
+      String banner = only(bannerLogs(engine.withBean(Weather.class)));
+
+      assertThat(banner).doesNotContain("tasks");
     }
 
     @Test

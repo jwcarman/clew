@@ -1,0 +1,347 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.task.InMemoryTaskStore;
+import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskRecord;
+import org.jwcarman.clew.engine.task.TaskRequest;
+import org.jwcarman.clew.engine.task.TaskRunner;
+import org.jwcarman.clew.engine.task.TaskSettings;
+import org.jwcarman.clew.engine.task.TaskStore;
+import org.jwcarman.clew.engine.tool.ToolHandlers;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.util.unit.DataSize;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class TaskConfigurationTest {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final ObjectNode RESULT = JSON.createObjectNode();
+
+  private final ApplicationContextRunner runner =
+      new ApplicationContextRunner()
+          .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
+
+  /** A task tool that takes no context, so it becomes a task before it runs. */
+  public static class Slow {
+    @ClewTool
+    @ClewTask
+    public String slow() {
+      return "done";
+    }
+  }
+
+  /** A tool that is not a task tool. */
+  public static class Plain {
+    @ClewTool
+    public String plain() {
+      return "plain";
+    }
+  }
+
+  /** Discards notifications and responses: the handlers under test only return their result. */
+  private static final class NoSink implements ResponseSink {
+    @Override
+    public void notify(JsonRpcNotification n) {
+      // nothing is sent in these tests
+    }
+
+    @Override
+    public void respond(JsonRpcResponse r) {
+      // nothing is sent in these tests
+    }
+  }
+
+  /** A store that counts creations, so a test can tell it was the one used. */
+  public static class CountingStore implements TaskStore {
+    private final InMemoryTaskStore delegate = new InMemoryTaskStore(Clock.systemUTC());
+    final AtomicReference<Integer> created = new AtomicReference<>(0);
+
+    @Override
+    public TaskRecord create(TaskRecord initial) {
+      created.updateAndGet(n -> n + 1);
+      return delegate.create(initial);
+    }
+
+    @Override
+    public Optional<TaskRecord> get(String taskId) {
+      return delegate.get(taskId);
+    }
+
+    @Override
+    public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
+      return delegate.update(taskId, mutation);
+    }
+  }
+
+  private static Throwable rootCause(Throwable failure) {
+    Throwable current = failure;
+    while (current.getCause() != null) {
+      current = current.getCause();
+    }
+    return current;
+  }
+
+  private static RequestContext tasksClient() {
+    ObjectNode capabilities = JSON.createObjectNode();
+    capabilities.putObject("extensions").putObject("io.modelcontextprotocol/tasks");
+    return RequestContext.of(new RequestMeta(ProtocolVersion.CURRENT, capabilities, null));
+  }
+
+  private static JsonNode call(AssertableApplicationContext context, String method, String params) {
+    return context
+        .getBean(MethodRegistry.class)
+        .find(method)
+        .orElseThrow(() -> new AssertionError("No " + method))
+        .handle(JSON.readTree(params), tasksClient(), new NoSink());
+  }
+
+  @Nested
+  class Properties {
+
+    @Test
+    void defaults_match_the_documented_values() {
+      runner.run(context -> {
+        ClewProperties.Tasks tasks = context.getBean(ClewProperties.class).tasks();
+        assertThat(tasks.ttl()).isEqualTo(Duration.ofHours(1));
+        assertThat(tasks.pollInterval()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(tasks.leaseDuration()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(tasks.heartbeatInterval()).isEqualTo(Duration.ofSeconds(10));
+        assertThat(tasks.maxJournalSize()).isEqualTo(DataSize.ofMegabytes(1));
+        assertThat(tasks.nodeId()).isNull();
+        TaskSettings settings = context.getBean(TaskSettings.class);
+        assertThat(settings.ttl()).isEqualTo(Duration.ofHours(1));
+        assertThat(settings.maxJournalBytes()).isEqualTo(1_048_576);
+        assertThat(settings.nodeId()).matches("[0-9a-f]{16}");
+      });
+    }
+
+    @Test
+    void configured_values_reach_the_settings() {
+      runner
+          .withPropertyValues(
+              "clew.tasks.ttl=2h",
+              "clew.tasks.poll-interval=500ms",
+              "clew.tasks.lease-duration=20s",
+              "clew.tasks.heartbeat-interval=5s",
+              "clew.tasks.max-journal-size=2KB",
+              "clew.tasks.node-id=node-a")
+          .run(context -> {
+            TaskSettings settings = context.getBean(TaskSettings.class);
+            assertThat(settings)
+                .isEqualTo(
+                    new TaskSettings(
+                        Duration.ofHours(2),
+                        Duration.ofMillis(500),
+                        Duration.ofSeconds(20),
+                        Duration.ofSeconds(5),
+                        2048,
+                        "node-a"));
+          });
+    }
+
+    @Test
+    void heartbeat_not_below_lease_fails_startup() {
+      runner
+          .withPropertyValues("clew.tasks.lease-duration=10s", "clew.tasks.heartbeat-interval=10s")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(
+                    "clew.tasks.heartbeat-interval (PT10S) must be less than"
+                        + " clew.tasks.lease-duration (PT10S)");
+          });
+    }
+
+    @Test
+    void a_blank_node_id_fails_startup() {
+      runner
+          .withPropertyValues("clew.tasks.node-id= ")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("clew.tasks.node-id must not be blank");
+          });
+    }
+
+    @Test
+    void a_journal_size_over_an_int_fails_startup() {
+      runner
+          .withPropertyValues("clew.tasks.max-journal-size=3GB")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("clew.tasks.max-journal-size");
+          });
+    }
+  }
+
+  @Nested
+  class Wiring {
+
+    @Test
+    void a_custom_task_store_bean_replaces_the_in_memory_one() {
+      CountingStore custom = new CountingStore();
+      runner
+          .withBean(Slow.class)
+          .withBean(TaskStore.class, () -> custom)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).getBean(TaskStore.class).isSameAs(custom);
+            assertThat(context.getBean(ToolHandlers.Tasks.class).store()).isSameAs(custom);
+            call(context, "tools/call", "{\"name\":\"slow\",\"arguments\":{}}");
+            assertThat(custom.created.get()).isEqualTo(1);
+          });
+    }
+
+    @Test
+    void the_default_store_is_the_in_memory_one() {
+      runner.run(context ->
+          assertThat(context.getBean(TaskStore.class)).isInstanceOf(InMemoryTaskStore.class));
+    }
+
+    @Test
+    void the_runner_and_the_tool_handlers_share_one_settings_bean() {
+      runner
+          .withBean(Slow.class)
+          .run(context -> {
+            TaskSettings settings = context.getBean(TaskSettings.class);
+            ToolHandlers.Tasks tasks = context.getBean(ToolHandlers.Tasks.class);
+            assertThat(context).getBeans(TaskSettings.class).hasSize(1);
+            assertThat(tasks.settings()).isSameAs(settings);
+            assertThat(tasks.runner()).isSameAs(context.getBean(TaskRunner.class));
+            // The runner accepts a task only under a lease held by its own node ID.
+            tasks.runner().start(leasedTo(settings.nodeId(), "mine"), (record, ctx) -> RESULT);
+            TaskRecord foreign = leasedTo(settings.nodeId() + "-other", "theirs");
+            assertThatThrownBy(() -> tasks.runner().start(foreign, (record, ctx) -> RESULT))
+                .isInstanceOf(IllegalArgumentException.class);
+          });
+    }
+
+    @Test
+    void a_task_tool_runs_end_to_end_with_the_configured_node_id() {
+      runner
+          .withBean(Slow.class)
+          .withPropertyValues("clew.tasks.node-id=node-a", "clew.tasks.poll-interval=50ms")
+          .run(context -> {
+            JsonNode created = call(context, "tools/call", "{\"name\":\"slow\",\"arguments\":{}}");
+            String taskId = created.get("taskId").asString();
+            JsonNode finished = created;
+            for (int i = 0;
+                i < 200 && !"completed".equals(finished.path("status").asString());
+                i++) {
+              Thread.sleep(25);
+              finished = call(context, "tasks/get", "{\"taskId\":\"" + taskId + "\"}");
+            }
+            assertThat(finished.get("status").asString()).isEqualTo("completed");
+            assertThat(context.getBean(TaskSettings.class).nodeId()).isEqualTo("node-a");
+          });
+    }
+
+    @Test
+    void no_task_tools_means_no_task_methods_and_no_extension() {
+      runner
+          .withBean(Plain.class)
+          .run(context -> {
+            MethodRegistry methods = context.getBean(MethodRegistry.class);
+            assertThat(methods.find("tasks/get")).isEmpty();
+            assertThat(methods.find("tasks/update")).isEmpty();
+            assertThat(methods.find("tasks/cancel")).isEmpty();
+            JsonNode discovered = call(context, "server/discover", "{}");
+            assertThat(discovered.toString()).doesNotContain("io.modelcontextprotocol/tasks");
+            assertThat(context.getBeanFactory().containsSingleton("clewTaskRunner")).isFalse();
+          });
+    }
+
+    @Test
+    void a_task_tool_registers_the_task_methods_and_the_extension() {
+      runner
+          .withBean(Slow.class)
+          .run(context -> {
+            MethodRegistry methods = context.getBean(MethodRegistry.class);
+            assertThat(methods.find("tasks/get")).isPresent();
+            assertThat(methods.find("tasks/update")).isPresent();
+            assertThat(methods.find("tasks/cancel")).isPresent();
+            JsonNode discovered = call(context, "server/discover", "{}");
+            assertThat(
+                    discovered.at("/capabilities/extensions").has("io.modelcontextprotocol/tasks"))
+                .isTrue();
+          });
+    }
+
+    @Test
+    void closing_the_context_closes_the_runner() {
+      AtomicReference<TaskRunner> seen = new AtomicReference<>();
+      AtomicReference<TaskRecord> record = new AtomicReference<>();
+      runner
+          .withBean(Slow.class)
+          .run(context -> {
+            seen.set(context.getBean(TaskRunner.class));
+            record.set(leasedTo(context.getBean(TaskSettings.class).nodeId(), "late"));
+          });
+
+      assertThatThrownBy(() -> seen.get().start(record.get(), (r, ctx) -> RESULT))
+          .isInstanceOf(IllegalStateException.class);
+    }
+
+    private TaskRecord leasedTo(String nodeId, String taskId) {
+      Instant now = Instant.now();
+      TaskRequest request =
+          new TaskRequest(
+              "slow",
+              JSON.createObjectNode(),
+              null,
+              null,
+              TakeoverPolicy.RESUME,
+              now,
+              Duration.ofHours(1));
+      return TaskRecord.of(taskId, "exec-" + taskId, request, JSON.createArrayNode())
+          .withLease(new Lease(nodeId, now.plusSeconds(30)));
+    }
+  }
+}

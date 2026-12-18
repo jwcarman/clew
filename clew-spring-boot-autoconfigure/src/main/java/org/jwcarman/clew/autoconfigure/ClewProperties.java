@@ -29,6 +29,7 @@ import org.springframework.util.unit.DataSize;
  * @param http the HTTP transport
  * @param replay journaled replay: the keys that seal {@code requestState} tokens and the limits on
  *     them
+ * @param tasks tasks: how long they live, how they are polled and leased, and this node's ID
  * @param banner the startup banner
  */
 @ConfigurationProperties("clew")
@@ -36,6 +37,7 @@ public record ClewProperties(
     @DefaultValue Server server,
     @DefaultValue Http http,
     @DefaultValue Replay replay,
+    @DefaultValue Tasks tasks,
     @DefaultValue Banner banner) {
 
   /**
@@ -146,6 +148,52 @@ public record ClewProperties(
               previousKeys == null ? 0 : previousKeys.size(),
               tokenTtl,
               maxJournalSize);
+    }
+  }
+
+  /**
+   * Tasks: the long-running calls of {@code @ClewTask} tools, which a client polls.
+   *
+   * @param ttl how long a task is kept after it is created, one hour by default; must be positive
+   *     and at most 365 days
+   * @param pollInterval how often a client is told to poll, one second by default; must be positive
+   * @param leaseDuration how long a node's claim on a task lasts without renewal, 30 seconds by
+   *     default; must be positive. A task whose lease lapses is taken over by another node
+   * @param heartbeatInterval how often a node renews the leases it holds, 10 seconds by default;
+   *     must be positive and less than {@code leaseDuration}
+   * @param maxJournalSize the largest journal a task may build, 1MB by default; must be positive
+   *     and at most {@code Integer.MAX_VALUE} bytes
+   * @param nodeId this node's name in the leases it holds, which must be unique across the cluster;
+   *     when unset, a random one is generated at startup. It must not be blank
+   */
+  public record Tasks(
+      @DefaultValue("1h") Duration ttl,
+      @DefaultValue("1s") Duration pollInterval,
+      @DefaultValue("30s") Duration leaseDuration,
+      @DefaultValue("10s") Duration heartbeatInterval,
+      @DefaultValue("1MB") DataSize maxJournalSize,
+      String nodeId) {
+
+    /**
+     * Rejects a size that does not fit in an {@code int}. The other checks are made once, by {@code
+     * TaskSettings}, when the settings bean is built.
+     *
+     * @throws IllegalArgumentException if the size is over {@code Integer.MAX_VALUE} bytes
+     */
+    public Tasks {
+      if (maxJournalSize != null && maxJournalSize.toBytes() > Integer.MAX_VALUE) {
+        throw new IllegalArgumentException(
+            "clew.tasks.max-journal-size: must be at most %d bytes, but is %d"
+                .formatted(Integer.MAX_VALUE, maxJournalSize.toBytes()));
+      }
+    }
+
+    /**
+     * The journal cap as an {@code int}. A size below {@code Integer.MIN_VALUE} is clamped, so it
+     * is still rejected as not positive rather than wrapping to a positive number.
+     */
+    int maxJournalBytes() {
+      return Math.clamp(maxJournalSize.toBytes(), Integer.MIN_VALUE, Integer.MAX_VALUE);
     }
   }
 }

@@ -18,6 +18,9 @@ package org.jwcarman.clew.autoconfigure;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -34,6 +37,11 @@ import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.task.InMemoryTaskStore;
+import org.jwcarman.clew.engine.task.TaskRunner;
+import org.jwcarman.clew.engine.task.TaskSettings;
+import org.jwcarman.clew.engine.task.TaskStore;
+import org.jwcarman.clew.engine.tool.ToolHandlers;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -60,7 +68,9 @@ import tools.jackson.databind.json.JsonMapper;
  * tools/list}, {@code tools/call}, {@code prompts/list}, {@code prompts/get}, {@code
  * resources/list}, {@code resources/templates/list}, {@code resources/read} and {@code
  * completion/complete}. A primitive's methods are registered only when it has at least one entry.
- * It needs no web server.
+ * The same goes for tasks: {@code tasks/get}, {@code tasks/update} and {@code tasks/cancel}, and
+ * the advertised tasks extension, appear only when some tool is a {@code @ClewTask}. It needs no
+ * web server.
  *
  * <p>Two Jackson mappers are in play. Clew's own {@link JsonMapper} writes only the MCP wire: the
  * JSON-RPC envelope, the {@code clew-model} records and the {@code requestState} token's envelope,
@@ -84,12 +94,13 @@ import tools.jackson.databind.json.JsonMapper;
  * Prompt arguments, resource template variables and completion values are strings, converted by the
  * {@link StringConverter}, not by Jackson.
  *
- * <p>Exactly four beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
- * ExceptionTranslators} or {@link StringConverter} replaces clew's (see those classes for what
- * users may rely on, since they live in internal packages), as does a {@code ClewHttpSettings} bean
- * for the HTTP transport. Every other bean is internal and is not an extension point: a plain user
- * bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException}, and a
- * {@code @Primary} one, which Spring would silently prefer, is unsupported.
+ * <p>Exactly five beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
+ * classes for what users may rely on, since they live in internal packages), as does a {@code
+ * ClewHttpSettings} bean for the HTTP transport. Every other bean is internal and is not an
+ * extension point: a plain user bean of another clew type fails startup with {@code
+ * NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which Spring would silently prefer,
+ * is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -97,8 +108,17 @@ public class ClewEngineAutoConfiguration {
 
   private static final String DEFAULT_SERVER_NAME = "clew-server";
 
+  /** The name of the heartbeat thread. */
+  static final String HEARTBEAT_THREAD = "clew-task-heartbeat";
+
+  /** The prefix of each task execution's virtual thread name, followed by a counter. */
+  static final String TASK_THREAD_PREFIX = "clew-task-";
+
   /** Clew's own mapper, for the MCP wire only. */
   private static final JsonMapper WIRE = JsonMapper.builder().build();
+
+  /** The one clock of replay and tasks: tokens, leases and task states are all stamped by it. */
+  private static final Clock CLOCK = Clock.systemUTC();
 
   /** The binding mapper when the application has no {@code JsonMapper} bean; never the wire's. */
   private static final JsonMapper DEFAULT_BINDING = JsonMapper.builder().build();
@@ -187,17 +207,78 @@ public class ClewEngineAutoConfiguration {
     return ReplayKeys.of(replay.activeKey(), replay.previousKeys());
   }
 
-  /** The codec and every round share the one wire mapper, so they agree on canonical arguments. */
+  /** What every round needs, whether it is a replayed request's or a task's. */
   @Bean
-  Replay clewReplay(
-      ReplayKeys keys, ClewProperties properties, ObjectProvider<JsonMapper> applicationMapper) {
+  Round.Services clewRoundServices(
+      ClewProperties properties, ObjectProvider<JsonMapper> applicationMapper) {
     ClewProperties.Replay replay = properties.replay();
     ReplaySettings settings = new ReplaySettings(replay.tokenTtl(), replay.maxJournalBytes());
     JsonMapper binding = binding(applicationMapper);
-    return new Replay(
-        new RequestStateCodec(keys, WIRE),
-        new Round.Services(new ElicitationShapes(binding), binding, WIRE, settings),
-        Clock.systemUTC());
+    return new Round.Services(new ElicitationShapes(binding), binding, WIRE, settings);
+  }
+
+  /** The codec and every round share the one wire mapper, so they agree on canonical arguments. */
+  @Bean
+  Replay clewReplay(ReplayKeys keys, Round.Services services) {
+    return new Replay(new RequestStateCodec(keys, WIRE), services, CLOCK);
+  }
+
+  /**
+   * Where tasks live: in memory, unless the application supplies a {@link TaskStore}, which is what
+   * lets tasks outlive a node and be taken over by another.
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  TaskStore clewTaskStore() {
+    return new InMemoryTaskStore(CLOCK);
+  }
+
+  /**
+   * The one {@link TaskSettings} of the application: the runner and the tool handlers must share
+   * it, since a lease is fenced by its node ID. Without a configured {@code clew.tasks.node-id} a
+   * random one is generated, once, here.
+   */
+  @Bean
+  TaskSettings clewTaskSettings(ClewProperties properties) {
+    ClewProperties.Tasks tasks = properties.tasks();
+    return new TaskSettings(
+        tasks.ttl(),
+        tasks.pollInterval(),
+        tasks.leaseDuration(),
+        tasks.heartbeatInterval(),
+        tasks.maxJournalBytes(),
+        tasks.nodeId() != null ? tasks.nodeId() : TaskSettings.randomNodeId());
+  }
+
+  /**
+   * The one daemon thread that renews this node's leases. Lazy, like everything that runs tasks: an
+   * application without a task tool never starts it.
+   */
+  @Bean
+  @Lazy
+  TaskHeartbeat clewTaskHeartbeat() {
+    return new TaskHeartbeat();
+  }
+
+  /**
+   * Runs task executions, each on its own virtual thread. It is closed with the context: executions
+   * are interrupted, not settled, so another node takes them over when their leases lapse.
+   */
+  @Bean(destroyMethod = "close")
+  @Lazy
+  TaskRunner clewTaskRunner(
+      TaskStore store, TaskSettings settings, Round.Services services, TaskHeartbeat heartbeat) {
+    ThreadFactory threads = Thread.ofVirtual().name(TASK_THREAD_PREFIX, 0).factory();
+    return new TaskRunner(store, settings, services, CLOCK, threads, heartbeat.executor());
+  }
+
+  /**
+   * What the tool handlers need to run a task tool as a task; built only when one is called for.
+   */
+  @Bean
+  @Lazy
+  ToolHandlers.Tasks clewToolTasks(TaskStore store, TaskRunner runner, TaskSettings settings) {
+    return new ToolHandlers.Tasks(store, runner, settings, CLOCK);
   }
 
   @Bean
@@ -222,9 +303,29 @@ public class ClewEngineAutoConfiguration {
       CompletionRegistry completions,
       HandlerFailures failures,
       StringConverter strings,
-      Replay replay) {
+      Replay replay,
+      ObjectProvider<ToolHandlers.Tasks> tasks) {
     return new ClewHandlerScanner.HandlerServices(
-        tools, prompts, resources, completions, failures, strings, replay);
+        tools, prompts, resources, completions, failures, strings, replay, tasks);
+  }
+
+  /** The heartbeat's executor, shut down with the runner that uses it. */
+  static final class TaskHeartbeat implements AutoCloseable {
+    private final ScheduledExecutorService executor =
+        Executors.newSingleThreadScheduledExecutor(job -> {
+          Thread thread = new Thread(job, HEARTBEAT_THREAD);
+          thread.setDaemon(true);
+          return thread;
+        });
+
+    ScheduledExecutorService executor() {
+      return executor;
+    }
+
+    @Override
+    public void close() {
+      executor.shutdownNow();
+    }
   }
 
   // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,

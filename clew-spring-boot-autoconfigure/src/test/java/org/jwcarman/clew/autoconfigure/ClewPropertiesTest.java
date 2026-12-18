@@ -162,7 +162,7 @@ class ClewPropertiesTest {
           .contains("tokenTtl=PT10M")
           .doesNotContain(active)
           .doesNotContain(previous);
-      assertThat(new ClewProperties(null, null, replay, null).toString())
+      assertThat(new ClewProperties(null, null, replay, null, null).toString())
           .doesNotContain(active)
           .doesNotContain(previous);
     }

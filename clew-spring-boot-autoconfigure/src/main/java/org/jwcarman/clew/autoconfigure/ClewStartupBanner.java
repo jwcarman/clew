@@ -24,6 +24,7 @@ import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.Logger;
@@ -35,8 +36,8 @@ import org.springframework.context.ApplicationListener;
 /**
  * Logs a one-shot summary of the server at INFO once the application is ready: the clew version,
  * the MCP version and the transport on a header line, then the primitives that were registered,
- * with their names when there are few, and how the replay key is set. It is one log call, so lines
- * from other threads cannot interleave with it.
+ * with their names when there are few, the task tools if there are any, and how the replay key is
+ * set. It is one log call, so lines from other threads cannot interleave with it.
  *
  * <p>It listens for {@link ApplicationReadyEvent}, which every {@code SpringApplication} publishes,
  * with or without a web server, and ignores the event of another context, such as a child's. It
@@ -93,6 +94,11 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationReadyEve
     rows.add(row("resources", resources.resources(), r -> r.signature().name()));
     rows.add(row("templates", resources.templates(), t -> t.signature().name()));
     rows.add(row("completions", completions.all(), c -> completionName(c.signature())));
+    List<RegisteredTool> taskTools =
+        tools.all().stream().filter(tool -> tool.taskOptions().isPresent()).toList();
+    if (!taskTools.isEmpty()) {
+      rows.add(row("tasks", taskTools, tool -> tool.signature().name()));
+    }
     String replay = "replay";
     int labelWidth =
         Math.max(replay.length(), rows.stream().mapToInt(r -> r.label().length()).max().orElse(0));

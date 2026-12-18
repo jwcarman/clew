@@ -94,7 +94,23 @@ class ClewConfigurationMetadataTest {
               "clew.replay.previous-keys",
               "clew.replay.token-ttl",
               "clew.replay.max-journal-size",
+              "clew.tasks.ttl",
+              "clew.tasks.poll-interval",
+              "clew.tasks.lease-duration",
+              "clew.tasks.heartbeat-interval",
+              "clew.tasks.max-journal-size",
+              "clew.tasks.node-id",
               "clew.banner.enabled");
+      assertThat(properties.get("clew.tasks.ttl").get("defaultValue").asString()).isEqualTo("1h");
+      assertThat(properties.get("clew.tasks.poll-interval").get("defaultValue").asString())
+          .isEqualTo("1s");
+      assertThat(properties.get("clew.tasks.lease-duration").get("defaultValue").asString())
+          .isEqualTo("30s");
+      assertThat(properties.get("clew.tasks.heartbeat-interval").get("defaultValue").asString())
+          .isEqualTo("10s");
+      assertThat(properties.get("clew.tasks.max-journal-size").get("defaultValue").asString())
+          .isEqualTo("1MB");
+      assertThat(properties.get("clew.tasks.node-id").has("defaultValue")).isFalse();
       assertThat(properties.get("clew.replay.token-ttl").get("defaultValue").asString())
           .isEqualTo("10m");
       assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())
@@ -117,6 +133,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.server.", ClewProperties.Server.class);
       addComponents(expected, "clew.http.", ClewProperties.Http.class);
       addComponents(expected, "clew.replay.", ClewProperties.Replay.class);
+      addComponents(expected, "clew.tasks.", ClewProperties.Tasks.class);
       addComponents(expected, "clew.banner.", ClewProperties.Banner.class);
 
       assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
@@ -159,6 +176,32 @@ class ClewConfigurationMetadataTest {
                             .get("defaultValue")
                             .asString()))
                 .isEqualTo(bound.replay().maxJournalSize());
+            assertThat(
+                    DurationStyle.detectAndParse(
+                        properties.get("clew.tasks.ttl").get("defaultValue").asString()))
+                .isEqualTo(bound.tasks().ttl());
+            assertThat(
+                    DurationStyle.detectAndParse(
+                        properties.get("clew.tasks.poll-interval").get("defaultValue").asString()))
+                .isEqualTo(bound.tasks().pollInterval());
+            assertThat(
+                    DurationStyle.detectAndParse(
+                        properties.get("clew.tasks.lease-duration").get("defaultValue").asString()))
+                .isEqualTo(bound.tasks().leaseDuration());
+            assertThat(
+                    DurationStyle.detectAndParse(
+                        properties
+                            .get("clew.tasks.heartbeat-interval")
+                            .get("defaultValue")
+                            .asString()))
+                .isEqualTo(bound.tasks().heartbeatInterval());
+            assertThat(
+                    DataSize.parse(
+                        properties
+                            .get("clew.tasks.max-journal-size")
+                            .get("defaultValue")
+                            .asString()))
+                .isEqualTo(bound.tasks().maxJournalSize());
           });
     }
 
@@ -168,6 +211,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.server.", ClewProperties.Server.class);
       addTypes(expected, "clew.http.", ClewProperties.Http.class);
       addTypes(expected, "clew.replay.", ClewProperties.Replay.class);
+      addTypes(expected, "clew.tasks.", ClewProperties.Tasks.class);
       addTypes(expected, "clew.banner.", ClewProperties.Banner.class);
 
       Map<String, String> listed = new HashMap<>();
