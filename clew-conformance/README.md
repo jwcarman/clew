@@ -78,11 +78,11 @@ text's values (`paris`, `park`, `party`) that start with the partial value.
 
 ## Expected failures
 
-`expected-failures.yaml` lists the scenarios that fail today because clew does not implement
-them yet; with milestone 2's completions it is empty (`server: []`). Each entry names the roadmap milestone that will
-(`docs/superpowers/plans/2026-12-17-clew-roadmap.md`). The suite then fails only on
-*unexpected* failures, so the run passes while those features are missing, but fails as soon as
-anything that works breaks.
+`expected-failures.yaml` lists the scenarios of the active suite that fail because clew does not
+implement them yet, each with the roadmap milestone that will
+(`docs/superpowers/plans/2026-12-17-clew-roadmap.md`). Milestone 2 implemented every active
+scenario, so the list is empty (`server: []`) and the suite fails on any failing scenario. Were an
+entry added later, the suite would fail only on *unexpected* failures.
 
 The list must only shrink. When a milestone lands, delete its entries: the suite also fails when
 a listed scenario starts passing, so a stale entry cannot linger. Discovery, tools, header,
@@ -96,15 +96,19 @@ yet treat as settled, and are not part of the gate.
 
 ### Known draft-suite gaps
 
-Found by running `--suite draft` and `--suite pending` against this app (last run with milestone 2's
-SEP-2243 support):
+Found by running `--suite draft` and `--suite pending` against this app at the end of milestone 2
+(suite 0.2.0-alpha.10):
 
 - `--suite pending`: all three scenarios pass (`json-schema-2020-12` 7/7,
   `http-header-validation` 13/13, `http-custom-header-server-validation` 9/9).
-- `--suite draft`: `http-custom-header-server-validation` passes (9 passed, 0 failed), as do
-  `http-header-validation`, `caching` and `sep-2164-resource-not-found`. What still fails:
-  - `server-stateless`: 4 checks are "not testable" because the app lists none of the suite's
-    diagnostic tools (`test_missing_capability`, `test_streaming_elicitation`,
-    `test_logging_tool`); the features behind them (missing-capability errors, elicitation)
-    arrive with later milestones.
-  - `input-required-result-*`: elicitation through `input_required` results, milestone 3.
+- `--suite draft` (56 passed, 14 failed): `caching`, `http-header-validation`,
+  `http-custom-header-server-validation` and `sep-2164-resource-not-found` pass. What still fails:
+  - `server-stateless` (21 passed, 4 failed): the 4 checks are "not testable" because the app lists
+    none of the suite's diagnostic tools (`test_missing_capability`, `test_streaming_elicitation`,
+    `test_logging_tool`). The missing-capability and elicitation ones belong to milestone 3
+    (elicitation); no milestone owns logging yet.
+  - `input-required-result-*` (basic-elicitation, basic-sampling, basic-list-roots,
+    request-state, multiple-input-requests, multi-round, non-tool-request, result-type,
+    tampered-state, capability-check): elicitation through `input_required` results and
+    `requestState`, milestone 3. The scenarios `missing-input-response`, `ignore-extra-params`,
+    `validate-input` and `unsupported-methods` pass.

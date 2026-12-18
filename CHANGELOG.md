@@ -67,7 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `BigInteger`; `boolean` for a boolean; an `Optional` judged by its element), or startup fails
   naming the parameter. Other property types are **not** cross-checked, so a schema type that
   disagrees with the parameter's Java type surfaces only at call time, as a bad-argument error
-  result. The resource is read by the binding mapper.
+  result. The resource is read by the application's `JsonMapper`.
 - SEP-2243 parameter headers (`clew-api`): `@ClewParam(header = "Region")` on a tool parameter
   adds `"x-mcp-header": "Region"` to its schema property, so HTTP clients mirror the argument
   into an `Mcp-Param-Region` header. The suffix must be letters, digits and `-`, unique within the
@@ -283,5 +283,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     2147483646 bytes);
   - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none).
 - A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
-  against clew on the JVM. Every scenario of its active suite passes, except those for features
-  later milestones add (resources and completions).
+  against clew on the JVM. Every scenario of its active suite passes and none is listed as an
+  expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'
+  remaining gaps, each with its owning milestone, are in the module's README.
