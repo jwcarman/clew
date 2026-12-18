@@ -15,3 +15,8 @@ Owner decisions and controller rulings still open after M2. Each one must appear
 
 - **Task cancellation runs on the heartbeat.** `tasks/cancel` sets `cancelled` in the store. The node holding the lease finds out on its next heartbeat (default 10 s) and interrupts its own execution. There is no cancel pub/sub signal and no per-node map from task to thread. The M4 plan amends design §9.4 to match, and M5 drops the Redis cancel channel.
 - **Plain calls have no in-flight tracking.** Task 5a of M3 removes it.
+
+## For milestone 7 (native)
+
+- James (2026-12-18): native is verified in one "nativization" pass at the end, not per milestone.
+- Elicitation types named only inside a handler body (`ctx.elicit("x", Answer.class)`) are invisible to Spring AOT, so Jackson binding and schema generation for them need hints. Decide the mechanism in M7: documented `@RegisterReflectionForBinding`, a clew annotation, or a build-time scan. Either way, give a clear error naming the type when hints are missing.
