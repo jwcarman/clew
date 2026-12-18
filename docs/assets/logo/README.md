@@ -1,5 +1,7 @@
 # clew brand kit
 
+Tagline: **Always find your way back.**
+
 The mark is a square labyrinth with Ariadne's thread, in amber, leading from
 the centre out through each wall's gap: clew replays its journal to find its
 way back out. It sits on the shared jwcarman docs theme
@@ -28,7 +30,8 @@ Sans 700, lowercase.
     <img src="assets/logo/maze-dark.svg#only-dark" alt="" width="112" height="112">
   </p>
   ```
-  plus `.md-typeset .jw-hero__logo { margin: 0 0 0.25rem; line-height: 0; }`
+  and set the hero's `.jw-hero__tagline` to "Always find your way back."
+  Plus `.md-typeset .jw-hero__logo { margin: 0 0 0.25rem; line-height: 0; }`
   in `docs/stylesheets/clew.css`.
 - `README.md`, in place of `# clew`:
   ```html
