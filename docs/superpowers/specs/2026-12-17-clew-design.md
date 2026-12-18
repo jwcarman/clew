@@ -722,13 +722,14 @@ Native is a first-class target, not a follow-up.
 
 ## 15. Clean authorship rule
 
-clew must not contain code copied from mocapi or ripcurl.
+clew must not contain code copied verbatim from mocapi or ripcurl.
 - The inputs are the MCP spec, the conformance suite, and this design
   document.
-- mocapi's ADRs and design docs may be read for ideas. mocapi's source
-  code and tests are not used as input while writing clew.
-- Builders, human or agent, must not open mocapi or ripcurl source files
-  while implementing clew.
+- mocapi's source, tests, ADRs and design docs may be read as prior art
+  (James, 2026-12-18), for example its transports. Ideas and approaches
+  carry over; code and comments are written fresh for clew, never pasted
+  or transcribed.
+- ripcurl source is still not opened.
 - Model types are written from `schema.ts` and `schema.json` (§3), not
   copied from mocapi.
 

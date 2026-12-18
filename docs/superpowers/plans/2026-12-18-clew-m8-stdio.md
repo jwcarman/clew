@@ -28,6 +28,28 @@ subprocess test.
   - the server may log to stderr;
   - the client shuts down by closing stdin.
 
+**Prior art:** mocapi's stdio transport may be read, but never copied verbatim (design §15,
+James 2026-12-18):
+- `mocapi-stdio-transport/src/main/java/com/callibrity/mocapi/transport/stdio/StdioServer.java`
+  and `StdioTransport.java`;
+- `mocapi-autoconfigure/.../transport/stdio/StdioAutoConfiguration.java`;
+- their tests.
+
+What carries over:
+- the reader loop on the thread that runs an `ApplicationRunner`, with a thread-per-message
+  virtual executor;
+- on EOF, the executor's `close()` waits for in-flight messages, so a piped
+  `echo '{...}' | java -jar app` still gets its response;
+- a client's JSON-RPC response is dropped with a log, since there are no server-initiated
+  requests.
+
+What changes:
+- a malformed line gets -32700 instead of being dropped;
+- a line-length bound;
+- a bounded shutdown grace;
+- the stdout guard, instead of a required logback file and a `NOSONAR` on `System.out`;
+- activation by the starter, instead of a required property.
+
 **Prerequisites:** tasks hardening and M7 are merged to main, and the autoconfigure package split
 is done (`…autoconfigure.http`, `.task`, and so on).
 
@@ -45,18 +67,24 @@ is done (`…autoconfigure.http`, `.task`, and so on).
      transport, then calls `System.setOut(System.err)`.
    - Logback's console appender, the Spring banner and user `println` calls all then reach
      stderr. No logging configuration is shipped or required.
-3. **Concurrency.** One platform reader thread, named `clew-stdio-reader`. Each message runs on
-   its own virtual thread named `clew-request-N`, as over HTTP, so a slow handler never stalls
-   the reader. Writes are whole lines under one lock, flushed per message.
+3. **Concurrency.**
+   - The reader loop runs on the `ApplicationRunner`'s thread (the main thread), so there is no
+     extra platform thread.
+   - Each message runs on its own virtual thread named `clew-request-N`, as over HTTP, so a slow
+     handler never stalls the reader.
+   - Writes are whole lines under one lock, flushed per message.
+   - A JSON-RPC *response* from the client is dropped with a DEBUG log, since there are no
+     server-initiated requests.
 4. **Identity.** Every stdio request is anonymous (`ClewIdentity.ANONYMOUS`). One process
    serves one client, which launched it; there is no credential to resolve, and tasks are owned
    by the anonymous owner. A stdio identity SPI is left until someone asks for one.
-5. **Cancellation.**
+5. **Cancellation and shutdown.**
    - `notifications/cancelled` is ignored; cancel is tasks-only, as everywhere in clew.
-   - At stdin EOF, every in-flight request's sink reports `cancelRequested()` and its thread is
-     interrupted.
-   - The transport waits up to `clew.stdio.shutdown-grace` (5 s) for those requests to end, then
-     closes the context. Requests cut off by shutdown get no response, since the client has gone.
+   - At stdin EOF the reader stops, and in-flight requests are allowed to finish and write their
+     responses. Piped use (`echo … | java -jar app`) relies on that, as it did in mocapi.
+   - After `clew.stdio.shutdown-grace` (10 s), every request still running has its sink report
+     `cancelRequested()`, has its thread interrupted, and writes no response.
+   - Then the runner returns and the context closes.
 6. **Limits and errors.**
    - `clew.stdio.max-message-bytes` defaults to 4 MiB, the same as HTTP. A longer line is skipped
      without buffering it whole, and answered with -32600 and `id: null`.
@@ -86,7 +114,8 @@ is done (`…autoconfigure.http`, `.task`, and so on).
 - Two mappers: the clew wire mapper writes and reads protocol messages.
 - All auto-configuration lives in `clew-spring-boot-autoconfigure`, under `…autoconfigure.stdio`.
 - CHANGELOG `[Unreleased]` is Added-only, in the present tense, with lines ≤100 characters.
-- Never read mocapi or ripcurl source (design §15). Their markdown may be read.
+- mocapi source may be read as prior art but never copied verbatim (design §15). ripcurl source
+  is never opened.
 - Native-image concerns are logged as M9 carry-overs, not solved here.
 
 ## Review Focus
@@ -96,10 +125,11 @@ is done (`…autoconfigure.http`, `.task`, and so on).
    `concurrent_responses_never_interleave`.
 2. **A handler, or a library it calls, writes `System.out.println("hi")`.** The text appears on
    stderr and stdout stays clean. Task 4's IT has `stdout_carries_only_protocol_messages`.
-3. **The client closes stdin while a tool is blocked in `ctx.elicit()` or a long `step`.** The
-   process exits within the grace period, with no response written after EOF and no non-daemon
-   thread left. Task 2 has `eof_cancels_in_flight_and_returns`; Task 4 has
-   `process_exits_after_stdin_closes`.
+3. **`echo '<request>' | java -jar app`, which closes stdin at once.** The response is still
+   written, then the process exits. A request still blocked after the grace period is cancelled
+   instead, and no non-daemon thread is left behind. Task 2 has
+   `eof_lets_in_flight_requests_answer` and `eof_cancels_what_outlives_the_grace`; Task 4 has
+   `a_piped_request_is_answered_then_the_process_exits`.
 4. **A 5 MiB line, then a valid request.** The big line gets -32600 with `id: null`, memory stays
    bounded (the line is never buffered whole), and the next request is answered. Task 2 has
    `an_oversized_line_is_rejected_and_the_next_is_served`.
@@ -135,10 +165,10 @@ is done (`…autoconfigure.http`, `.task`, and so on).
 - Create the module `clew-stdio`, depending on `clew-engine`, with no Spring dependency.
 - `StdioTransport`: `StdioTransport(ClewEngine engine, JsonMapper wire, InputStream in,
   OutputStream out, StdioSettings settings)`, with these methods:
-  - `void run()`, which blocks until EOF, then cancels in-flight requests and waits up to the
-    grace period;
+  - `void run()`, which blocks until EOF, lets in-flight requests finish for up to the grace
+    period, then cancels the rest;
   - `void close()`, which stops reading and cancels in-flight requests.
-- `StdioSettings(int maxMessageBytes, Duration shutdownGrace)`, with the defaults 4 MiB and 5 s;
+- `StdioSettings(int maxMessageBytes, Duration shutdownGrace)`, with the defaults 4 MiB and 10 s;
   both must be positive.
 - `StdioResponseSink`: package-private. It implements `notify`, `respond` and
   `cancelRequested`, and writes through a shared `LineWriter` (one lock, serialize, `\n`, flush).
@@ -160,10 +190,13 @@ is done (`…autoconfigure.http`, `.task`, and so on).
   - `a_non_json_line_gets_parse_error_with_null_id`, which is -32700;
   - `a_blank_line_is_ignored`;
   - `an_oversized_line_is_rejected_and_the_next_is_served`, which is -32600 with `id: null`;
-  - `eof_cancels_in_flight_and_returns`: a handler blocked on a latch is interrupted, sees
-    `cancelRequested()`, writes no response, and `run()` returns within the grace period;
-  - `a_request_that_outlives_the_grace_is_abandoned`: `run()` returns after the grace period
-    even if the handler ignores interrupts;
+  - `eof_lets_in_flight_requests_answer`: a request whose handler is released after EOF still
+    writes its response before `run()` returns;
+  - `eof_cancels_what_outlives_the_grace`: a handler blocked past the grace period is
+    interrupted, sees `cancelRequested()`, writes no response, and `run()` returns;
+  - `a_client_response_is_dropped`;
+  - `a_request_that_ignores_interrupts_is_abandoned`: `run()` still returns shortly after the
+    grace period;
   - `output_lines_contain_no_embedded_newlines`, using a string result containing `\n`;
   - `requests_run_on_named_virtual_threads`.
 - [ ] **Step 2: Run them and quote the failing output.**
@@ -182,8 +215,7 @@ is done (`…autoconfigure.http`, `.task`, and so on).
     - `@ConditionalOnClass(StdioTransport.class)`, with
       `@ConditionalOnBooleanProperty(name = "clew.stdio.enabled", matchIfMissing = true)`;
     - builds `StdioTransport` from the engine, the wire mapper and the guard's captured stdout;
-    - runs it as a `SmartLifecycle` on the `clew-stdio-reader` thread, started after the
-      context refreshes;
+    - runs it from an `ApplicationRunner`, after the context refreshes;
     - when `run()` returns, closes the `ConfigurableApplicationContext`.
   - `ClewStdioProperties`, holding `clew.stdio.enabled`, `max-message-bytes` and
     `shutdown-grace`.
@@ -235,8 +267,10 @@ is done (`…autoconfigure.http`, `.task`, and so on).
     capability declared;
   - `stdout_carries_only_protocol_messages`: every stdout line parses as JSON-RPC, and the
     `println` text and the startup logs appear on stderr;
-  - `process_exits_after_stdin_closes`: closing stdin mid-call makes the process exit with code
-    0 within the grace period plus 5 s.
+  - `a_piped_request_is_answered_then_the_process_exits`: write one request and close stdin at
+    once; the response arrives and the process exits with code 0;
+  - `a_blocked_call_is_cut_off_at_the_grace`: with `clew.stdio.shutdown-grace=1s`, closing stdin
+    mid-call makes the process exit with code 0 and no response for that call.
 - [ ] **Step 2: Run them**, red until Task 3 is in place, and quote the output.
 - [ ] **Step 3:** Fix anything they expose in Tasks 2–3, with a regression unit test in the
   owning module.
