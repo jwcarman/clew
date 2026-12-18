@@ -45,7 +45,10 @@ import tools.jackson.databind.json.JsonMapper;
  * tool argument binding. An application-wide Jackson customization (a naming strategy, say) would
  * otherwise silently change the MCP wire format and drift from the schemas Clew generates. The
  * mapper is deliberately not a bean: a {@code JsonMapper} bean would switch off the application's
- * own Jackson auto-configuration. Every bean here backs off for a user bean of the same type.
+ * own Jackson auto-configuration.
+ *
+ * <p>Only the {@link ToolRegistry} and the {@link ExceptionTranslators} back off for a user bean of
+ * the same type; every other bean is internal and is not an extension point.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -55,13 +58,11 @@ public class ClewEngineAutoConfiguration {
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   @Bean
-  @ConditionalOnMissingBean
   JsonRpcCodec clewJsonRpcCodec() {
     return new JsonRpcCodec(JSON);
   }
 
   @Bean
-  @ConditionalOnMissingBean
   MethodRegistry clewMethodRegistry() {
     return new MethodRegistry();
   }
@@ -73,13 +74,11 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
-  @ConditionalOnMissingBean
   ToolSchemaGenerator clewToolSchemaGenerator() {
     return new ToolSchemaGenerator(JSON);
   }
 
   @Bean
-  @ConditionalOnMissingBean
   ToolResultMapper clewToolResultMapper() {
     return new ToolResultMapper(JSON);
   }
@@ -94,7 +93,6 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
-  @ConditionalOnMissingBean
   ClewEngine clewEngine(MethodRegistry methods) {
     return new ClewEngine(methods);
   }
@@ -103,7 +101,6 @@ public class ClewEngineAutoConfiguration {
   // and no handler would be registered.
   @Bean
   @Lazy(false)
-  @ConditionalOnMissingBean
   ClewToolScanner clewToolScanner(
       ConfigurableListableBeanFactory beanFactory,
       ToolRegistry tools,

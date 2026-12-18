@@ -22,6 +22,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aopalliance.intercept.MethodInterceptor;
@@ -47,6 +48,7 @@ import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
@@ -398,34 +400,42 @@ class ClewEngineAutoConfigurationTest {
   class Overriding {
 
     @Test
-    void user_bean_overrides_default() {
+    void a_user_tool_registry_replaces_the_default_and_receives_the_scanned_tools() {
+      ToolRegistry registry = new ToolRegistry();
       runner
-          .withUserConfiguration(CustomMapper.class)
+          .withBean(ToolRegistry.class, () -> registry)
           .withBean(People.class)
           .run(context -> {
-            assertThat(context).hasSingleBean(ToolResultMapper.class);
-            assertThat(context.getBean(ToolResultMapper.class)).isSameAs(CustomMapper.MAPPER);
+            assertThat(context).hasSingleBean(ToolRegistry.class);
+            assertThat(registry.find("find")).isPresent();
           });
     }
 
     @Test
-    void a_custom_result_mapper_visibly_changes_the_tool_output() {
+    void a_user_exception_translators_bean_replaces_the_default() {
+      ExceptionTranslators translators =
+          new ExceptionTranslators(
+              List.of(ClewExceptionTranslator.of(Teapot.class, e -> ToolError.of("user"))));
       runner
-          .withBean(People.class)
-          .run(context ->
-              assertThat(
-                      callTool(context, "find", "{\"firstName\":\"Ada\"}")
-                          .get("structuredContent")
-                          .has("fullName"))
-                  .isTrue());
+          .withBean(ExceptionTranslators.class, () -> translators)
+          .withBean(Brewer.class)
+          .run(context -> {
+            assertThat(context).hasSingleBean(ExceptionTranslators.class);
+            assertThat(context.getBean(ExceptionTranslators.class)).isSameAs(translators);
+            assertThat(callTool(context, "brew", "{}").toString()).contains("user");
+          });
+    }
+
+    @Test
+    void an_internal_type_is_not_an_override_seam() {
       runner
           .withUserConfiguration(CustomMapper.class)
           .withBean(People.class)
           .run(context -> {
-            JsonNode structured =
-                callTool(context, "find", "{\"firstName\":\"Ada\"}").get("structuredContent");
-            assertThat(structured.has("full_name")).isTrue();
-            assertThat(structured.has("fullName")).isFalse();
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                .rootCause()
+                .isInstanceOf(NoUniqueBeanDefinitionException.class);
           });
     }
 

@@ -31,7 +31,8 @@ import org.springframework.web.servlet.DispatcherServlet;
 /**
  * Auto-configures the HTTP transport, only for a servlet web application with Spring MVC. The
  * controller maps itself at {@code clew.http.path} (default {@code /mcp}), so Spring MVC picks it
- * up like any other controller bean.
+ * up like any other controller bean. A user {@link ClewHttpSettings} bean replaces the settings
+ * bound from {@code clew.http.*}; the controller itself is not an extension point.
  */
 @AutoConfiguration(after = ClewEngineAutoConfiguration.class)
 @ConditionalOnWebApplication(type = Type.SERVLET)
@@ -45,7 +46,6 @@ public class ClewHttpAutoConfiguration {
   }
 
   @Bean
-  @ConditionalOnMissingBean
   ClewHttpController clewHttpController(
       ClewEngine engine, JsonRpcCodec codec, ClewHttpSettings settings) {
     return new ClewHttpController(engine, codec, settings);

@@ -79,15 +79,16 @@ class ClewHttpAutoConfigurationTest {
     }
 
     @Test
-    void a_user_controller_replaces_the_default() {
+    void the_controller_is_not_an_override_seam() {
       web.withBean(
+              "userController",
               ClewHttpController.class,
               () ->
                   new ClewHttpController(
                       new ClewEngine(new MethodRegistry()),
                       new JsonRpcCodec(JsonMapper.builder().build()),
                       ClewHttpSettings.defaults()))
-          .run(context -> assertThat(context).hasSingleBean(ClewHttpController.class));
+          .run(context -> assertThat(context).getBeans(ClewHttpController.class).hasSize(2));
     }
   }
 
@@ -114,6 +115,16 @@ class ClewHttpAutoConfigurationTest {
                           List.of("https://a.example", "https://b.example"),
                           2 * 1024 * 1024,
                           Duration.ofSeconds(30))));
+    }
+
+    @Test
+    void a_user_settings_bean_replaces_the_properties() {
+      ClewHttpSettings own = new ClewHttpSettings(List.of(), 1024, Duration.ofSeconds(1));
+      web.withBean(ClewHttpSettings.class, () -> own)
+          .run(context -> {
+            assertThat(context).hasSingleBean(ClewHttpSettings.class);
+            assertThat(context.getBean(ClewHttpSettings.class)).isSameAs(own);
+          });
     }
 
     @Test
