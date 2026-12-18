@@ -1,7 +1,7 @@
 # Clew
 
 [![CI](https://github.com/jwcarman/clew/actions/workflows/maven.yml/badge.svg)](https://github.com/jwcarman/clew/actions/workflows/maven.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/org.jwcarman.clew/clew-spring-boot-starter)](https://central.sonatype.com/namespace/org.jwcarman.clew)
+[![Maven Central](https://img.shields.io/maven-central/v/org.jwcarman.clew/clew-streamable-http-spring-boot-starter)](https://central.sonatype.com/namespace/org.jwcarman.clew)
 [![Javadoc](https://img.shields.io/badge/javadoc-API-blue)](https://jwcarman.org/clew/api/latest/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Java](https://img.shields.io/badge/dynamic/xml?url=https://raw.githubusercontent.com/jwcarman/clew/main/pom.xml&query=//*[local-name()='java.release']/text()&label=Java&color=orange)](https://github.com/jwcarman/clew/blob/main/pom.xml)
@@ -30,7 +30,7 @@ Clew is a from-scratch Spring Boot framework for building
 | `clew-engine` | Protocol engine (internal) |
 | `clew-http` | Streamable HTTP transport (internal) |
 | `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal) |
-| `clew-spring-boot-starter` | The one dependency to add |
+| `clew-streamable-http-spring-boot-starter` | The one dependency to add |
 | `clew-conformance` | Conformance suite (not published) |
 
 ## Building

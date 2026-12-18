@@ -170,7 +170,7 @@ every design decision.
 | `clew-oauth2` | Slim OAuth2 resource-server support |
 | `clew-redis` | Redis `TaskStore` and cancel-signal channel |
 | `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors |
-| `clew-spring-boot-starter` | Dependency bundle: api + engine + http + autoconfigure |
+| `clew-streamable-http-spring-boot-starter` | Dependency bundle: api + engine + http + autoconfigure |
 | `clew-bom` | BOM |
 
 Plus `clew-conformance`, a runnable app driven by the official MCP

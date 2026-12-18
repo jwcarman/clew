@@ -27,10 +27,10 @@
         <version>0.1.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>clew-spring-boot-starter</artifactId>
+    <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
 
-    <name>Clew Spring Boot Starter</name>
-    <description>Starter that brings Clew's API, engine, HTTP transport and auto-configuration onto the classpath</description>
+    <name>Clew Streamable HTTP Spring Boot Starter</name>
+    <description>Starter for an MCP server over the Streamable HTTP transport: brings Clew's API, engine, HTTP transport and auto-configuration onto the classpath</description>
 
     <dependencies>
         <dependency>

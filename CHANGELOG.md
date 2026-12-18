@@ -47,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   context (the security context, the current observation, MDC) reaches tool methods.
 - HTTP security defaults: with no configured allowlist only a missing or loopback `Origin` is
   accepted, request bodies are limited to 4 MiB, and requests time out after 5 minutes.
-- Spring Boot auto-configuration and `clew-spring-boot-starter`. A user bean replaces clew's
+- Spring Boot auto-configuration and `clew-streamable-http-spring-boot-starter`. A user bean replaces clew's
   `ToolRegistry`, `ExceptionTranslators` or `ClewHttpSettings`; clew's other beans are internal and
   not extension points. Every package outside `clew-api` and `clew-model` is documented as
   internal. The properties:

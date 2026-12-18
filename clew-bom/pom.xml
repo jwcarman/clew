@@ -62,7 +62,7 @@
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
-                <artifactId>clew-spring-boot-starter</artifactId>
+                <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>
