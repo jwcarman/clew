@@ -32,6 +32,14 @@
     <name>Clew Task TCK</name>
     <description>The contract every Clew TaskStore implementation must pass</description>
 
+    <properties>
+        <!-- The contract is a JUnit suite that ships as main code, so Sonar would flag its assertions as
+             production-code issues (S5960). Classify it as test code: this only labels the sources, and
+             no rule is switched off. Sonar needs one non-empty source root, hence this pom. -->
+        <sonar.sources>pom.xml</sonar.sources>
+        <sonar.tests>src/main/java,src/test/java</sonar.tests>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.jwcarman.clew</groupId>

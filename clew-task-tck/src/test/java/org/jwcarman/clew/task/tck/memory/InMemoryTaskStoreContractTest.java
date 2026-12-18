@@ -13,11 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.task.tck;
+package org.jwcarman.clew.task.tck.memory;
 
 import java.time.Clock;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
+import org.jwcarman.clew.task.tck.TaskStoreContract;
 
 class InMemoryTaskStoreContractTest extends TaskStoreContract {
 
