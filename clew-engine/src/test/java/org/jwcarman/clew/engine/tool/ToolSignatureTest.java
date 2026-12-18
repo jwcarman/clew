@@ -1,0 +1,379 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.tool;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Future;
+import java.util.concurrent.SubmissionPublisher;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.methodical.Named;
+import org.reactivestreams.Publisher;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ToolSignatureTest {
+
+  record Person(String name, int age) {}
+
+  record Item(String sku, int qty) {}
+
+  static class Tools {
+    @ClewTool
+    public String getWeather(String city) {
+      return city;
+    }
+
+    @ClewTool(name = "explicit", title = "Explicit Title", description = "Does things")
+    public String named() {
+      return "";
+    }
+
+    @ClewTool
+    public String getURLForId() {
+      return "";
+    }
+
+    @ClewTool
+    public String params(
+        @ClewParam(name = "fromClewParam") @Named("ignored") String a,
+        @Named("fromNamed") String b,
+        String fromParameterName,
+        @ClewParam(name = "", description = "blank name falls through") @Named("namedAgain")
+            String d) {
+      return a + b + fromParameterName + d;
+    }
+
+    @ClewTool
+    public String optionals(
+        @ClewParam(required = true) Optional<String> opt,
+        @ClewParam(required = false, description = "A note") String note,
+        @ClewParam(description = "") String plain) {
+      return plain;
+    }
+
+    @ClewTool
+    public List<Item> items() {
+      return List.of();
+    }
+
+    @ClewTool
+    public void nothing() {
+      // returns nothing
+    }
+
+    @ClewTool
+    public Void boxedNothing() {
+      return null;
+    }
+
+    @ClewTool
+    public Optional<String> optional() {
+      return Optional.empty();
+    }
+
+    @ClewTool
+    public Future<String> future() {
+      return CompletableFuture.completedFuture("");
+    }
+
+    @ClewTool
+    public CompletionStage<String> stage() {
+      return CompletableFuture.completedFuture("");
+    }
+
+    @ClewTool
+    public CompletableFuture<String> completable() {
+      return CompletableFuture.completedFuture("");
+    }
+
+    @ClewTool
+    public SubmissionPublisher<String> flowPublisher() {
+      return new SubmissionPublisher<>();
+    }
+
+    @ClewTool
+    public Flux<String> reactivePublisher() {
+      return new Flux<>();
+    }
+
+    @ClewTool
+    public <T> T unresolved() {
+      return null;
+    }
+
+    @ClewTool
+    public List<?> wildcard() {
+      return List.of();
+    }
+
+    @ClewTool
+    public <T> String unresolvedParameter(T value) {
+      return String.valueOf(value);
+    }
+  }
+
+  /** A reactive type that implements Publisher through a superinterface. */
+  interface Stream<T> extends Publisher<T> {}
+
+  static class Flux<T> implements Stream<T> {
+    @Override
+    public void subscribe(Object subscriber) {
+      // never called
+    }
+  }
+
+  abstract static class Base<T> {
+    @ClewTool
+    public String handle(T value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool
+    public T produce() {
+      return null;
+    }
+  }
+
+  static class PersonTool extends Base<Person> {}
+
+  private static Method method(Class<?> type, String name) {
+    return Arrays.stream(type.getMethods())
+        .filter(m -> m.getName().equals(name))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static ToolSignature signature(String name) {
+    return ToolSignature.of(method(Tools.class, name), Tools.class);
+  }
+
+  @Nested
+  class Naming {
+
+    @Test
+    void default_name_is_kebab_case_of_method_name() {
+      assertThat(signature("getWeather").name()).isEqualTo("get-weather");
+    }
+
+    @Test
+    void acronyms_become_one_kebab_word() {
+      assertThat(signature("getURLForId").name()).isEqualTo("get-url-for-id");
+    }
+
+    @Test
+    void name_title_and_description_come_from_clew_tool() {
+      var sig = signature("named");
+
+      assertThat(sig.name()).isEqualTo("explicit");
+      assertThat(sig.title()).isEqualTo("Explicit Title");
+      assertThat(sig.description()).isEqualTo("Does things");
+    }
+
+    @Test
+    void empty_title_and_description_are_null() {
+      var sig = signature("getWeather");
+
+      assertThat(sig.title()).isNull();
+      assertThat(sig.description()).isNull();
+    }
+
+    @Test
+    void signature_keeps_method_and_bean_class() {
+      var m = method(Tools.class, "getWeather");
+      var sig = ToolSignature.of(m, Tools.class);
+
+      assertThat(sig.method()).isEqualTo(m);
+      assertThat(sig.beanClass()).isEqualTo(Tools.class);
+    }
+  }
+
+  @Nested
+  class Parameters {
+
+    @Test
+    void param_name_from_clew_param_then_named_then_parameter_name() {
+      assertThat(signature("params").parameters())
+          .extracting(ToolParameter::name)
+          .containsExactly("fromClewParam", "fromNamed", "fromParameterName", "namedAgain");
+    }
+
+    @Test
+    void optional_parameter_is_not_required() {
+      assertThat(signature("optionals").parameters().getFirst().required()).isFalse();
+    }
+
+    @Test
+    void required_false_is_honoured() {
+      assertThat(signature("optionals").parameters().get(1).required()).isFalse();
+    }
+
+    @Test
+    void parameters_are_required_by_default() {
+      assertThat(signature("getWeather").parameters().getFirst().required()).isTrue();
+    }
+
+    @Test
+    void description_comes_from_clew_param_and_empty_is_null() {
+      assertThat(signature("optionals").parameters())
+          .extracting(ToolParameter::description)
+          .containsExactly(null, "A note", null);
+    }
+
+    @Test
+    void type_variable_resolved_against_subclass() {
+      var sig = ToolSignature.of(method(PersonTool.class, "handle"), PersonTool.class);
+
+      assertThat(sig.parameters().getFirst().type().type()).isEqualTo(Person.class);
+    }
+
+    @Test
+    void parameter_list_is_unmodifiable() {
+      var params = signature("getWeather").parameters();
+
+      assertThatThrownBy(params::clear).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void unresolved_parameter_type_variable_is_rejected() {
+      var m = method(Tools.class, "unresolvedParameter");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName())
+          .hasMessageContaining("unresolvedParameter")
+          .hasMessageContaining("value");
+    }
+  }
+
+  @Nested
+  class Result_type {
+
+    @Test
+    void generic_result_type_is_kept() {
+      var type = signature("items").resultType();
+
+      assertThat(type.type().getTypeName())
+          .isEqualTo("java.util.List<" + Item.class.getName() + ">");
+    }
+
+    @Test
+    void result_type_resolved_against_subclass() {
+      var sig = ToolSignature.of(method(PersonTool.class, "produce"), PersonTool.class);
+
+      assertThat(sig.resultType().type()).isEqualTo(Person.class);
+    }
+
+    @Test
+    void void_resolves_to_the_void_marker() {
+      var sig = signature("nothing");
+
+      assertThat(sig.resultType()).isEqualTo(ToolSignature.VOID);
+      assertThat(sig.returnsVoid()).isTrue();
+    }
+
+    @Test
+    void boxed_void_resolves_to_the_void_marker() {
+      assertThat(signature("boxedNothing").resultType()).isEqualTo(ToolSignature.VOID);
+    }
+
+    @Test
+    void a_value_result_is_not_void() {
+      assertThat(signature("getWeather").returnsVoid()).isFalse();
+    }
+  }
+
+  @Nested
+  class Rejected_result_types {
+
+    private void assertRejected(String methodName, String typeFragment) {
+      var m = method(Tools.class, methodName);
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName())
+          .hasMessageContaining(methodName)
+          .hasMessageContaining(typeFragment);
+    }
+
+    @Test
+    void optional_is_rejected() {
+      assertRejected("optional", "java.util.Optional<java.lang.String>");
+    }
+
+    @Test
+    void future_is_rejected_with_advice_to_return_the_value() {
+      assertRejected("future", "java.util.concurrent.Future<java.lang.String>");
+      assertRejected("future", "return the value directly");
+    }
+
+    @Test
+    void completion_stage_is_rejected() {
+      assertRejected("stage", "java.util.concurrent.CompletionStage<java.lang.String>");
+      assertRejected("stage", "return the value directly");
+    }
+
+    @Test
+    void completable_future_is_rejected() {
+      assertRejected("completable", "java.util.concurrent.CompletableFuture<java.lang.String>");
+      assertRejected("completable", "virtual thread");
+    }
+
+    @Test
+    void flow_publisher_is_rejected() {
+      assertRejected("flowPublisher", "SubmissionPublisher<java.lang.String>");
+    }
+
+    @Test
+    void reactive_streams_publisher_is_rejected_by_interface_name() {
+      assertRejected("reactivePublisher", "Flux<java.lang.String>");
+    }
+
+    @Test
+    void unresolved_type_variable_is_rejected() {
+      assertRejected("unresolved", "T");
+    }
+
+    @Test
+    void wildcard_is_rejected() {
+      assertRejected("wildcard", "java.util.List<?>");
+    }
+  }
+
+  @Nested
+  class Validation {
+
+    @Test
+    void method_must_belong_to_the_bean_class() {
+      var m = method(Tools.class, "getWeather");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, PersonTool.class))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("getWeather");
+    }
+  }
+}

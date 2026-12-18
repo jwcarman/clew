@@ -38,6 +38,22 @@
             <artifactId>clew-model</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>clew-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jwcarman.methodical</groupId>
+            <artifactId>methodical-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jwcarman</groupId>
+            <artifactId>specular</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.victools</groupId>
+            <artifactId>jsonschema-generator</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
         </dependency>

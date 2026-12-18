@@ -1,0 +1,344 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.tool;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.model.CallToolResult;
+import org.jwcarman.clew.model.ContentBlock;
+import org.jwcarman.clew.model.TextContent;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ToolSchemaGeneratorTest {
+
+  record Money(String currency, long amount) {}
+
+  record Pair(Money a, Money b) {}
+
+  record Item(String sku, int qty) {}
+
+  record Page<T>(List<T> items, int total) {}
+
+  static class Tools {
+    @ClewTool
+    public String transfer(Money from, Money to) {
+      return "";
+    }
+
+    @ClewTool
+    public String pair(Pair pair) {
+      return "";
+    }
+
+    @ClewTool
+    public String order(List<Item> items) {
+      return "";
+    }
+
+    @ClewTool
+    public String mixed(
+        @ClewParam(description = "The city to look up") String city,
+        @ClewParam(required = false) Integer days,
+        Optional<String> units) {
+      return city;
+    }
+
+    @ClewTool
+    public String noArgs() {
+      return "";
+    }
+
+    @ClewTool
+    public Item item() {
+      return null;
+    }
+
+    @ClewTool
+    public List<Item> itemList() {
+      return List.of();
+    }
+
+    @ClewTool
+    public Page<Item> page() {
+      return null;
+    }
+
+    @ClewTool
+    public Map<String, Item> itemMap() {
+      return Map.of();
+    }
+
+    @ClewTool
+    public int count() {
+      return 0;
+    }
+
+    @ClewTool
+    public void nothing() {
+      // returns nothing
+    }
+
+    @ClewTool
+    public String text() {
+      return "";
+    }
+
+    @ClewTool
+    public CharSequence chars() {
+      return "";
+    }
+
+    @ClewTool
+    public TextContent textContent() {
+      return null;
+    }
+
+    @ClewTool
+    public ContentBlock contentBlock() {
+      return null;
+    }
+
+    @ClewTool
+    public CallToolResult callToolResult() {
+      return null;
+    }
+
+    @ClewTool
+    public Object object() {
+      return null;
+    }
+
+    @ClewTool
+    public JsonNode json() {
+      return null;
+    }
+
+    @ClewTool
+    public ObjectNode jsonObject() {
+      return null;
+    }
+  }
+
+  private final ObjectMapper mapper = JsonMapper.builder().build();
+  private final ToolSchemaGenerator generator = new ToolSchemaGenerator(mapper);
+
+  private static ToolSignature signature(String name) {
+    Method method =
+        Arrays.stream(Tools.class.getMethods())
+            .filter(m -> m.getName().equals(name))
+            .findFirst()
+            .orElseThrow();
+    return ToolSignature.of(method, Tools.class);
+  }
+
+  private ObjectNode input(String name) {
+    return generator.inputSchema(signature(name));
+  }
+
+  private ObjectNode output(String name) {
+    return generator.outputSchema(signature(name)).orElseThrow();
+  }
+
+  /** Asserts every {@code $ref} under {@code root} is a local pointer to a node that exists. */
+  static void assertAllRefsResolve(JsonNode root) {
+    List<String> refs = new ArrayList<>();
+    collectRefs(root, refs);
+    for (String ref : refs) {
+      assertThat(ref).as("local ref").startsWith("#");
+      assertThat(root.at(ref.substring(1)).isMissingNode()).as("target of " + ref).isFalse();
+    }
+  }
+
+  private static void collectRefs(JsonNode node, List<String> refs) {
+    if (node.isObject()) {
+      node.properties()
+          .forEach(e -> {
+            if (e.getKey().equals("$ref") && e.getValue().isString()) {
+              refs.add(e.getValue().asString());
+            } else {
+              collectRefs(e.getValue(), refs);
+            }
+          });
+    } else if (node.isArray()) {
+      node.forEach(child -> collectRefs(child, refs));
+    }
+  }
+
+  /** Follows a {@code $ref} at {@code node}, if any, to its target. */
+  private static JsonNode deref(JsonNode root, JsonNode node) {
+    JsonNode ref = node.get("$ref");
+    return ref == null ? node : root.at(ref.asString().substring(1));
+  }
+
+  @Nested
+  class Input_schema {
+
+    @Test
+    void is_an_object_schema_with_properties() {
+      var schema = input("mixed");
+
+      assertThat(schema.get("type").asString()).isEqualTo("object");
+      assertThat(schema.get("properties").propertyNames()).containsExactly("city", "days", "units");
+    }
+
+    @Test
+    void shared_type_across_parameters_emits_defs() {
+      var schema = input("transfer");
+
+      assertThat(schema.at("/$defs/Money").isObject()).isTrue();
+      assertThat(schema.at("/properties/from/$ref").asString()).isEqualTo("#/$defs/Money");
+      assertThat(schema.at("/properties/to/$ref").asString()).isEqualTo("#/$defs/Money");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void repeated_type_inside_one_record_emits_defs() {
+      var schema = input("pair");
+
+      assertThat(schema.at("/$defs/Money").isObject()).isTrue();
+      var pair = deref(schema, schema.at("/properties/pair"));
+      assertThat(pair.at("/properties/a/$ref").asString()).isEqualTo("#/$defs/Money");
+      assertThat(pair.at("/properties/b/$ref").asString()).isEqualTo("#/$defs/Money");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void generic_list_describes_element_type() {
+      var schema = input("order");
+
+      var items = schema.at("/properties/items");
+      assertThat(items.get("type").asString()).isEqualTo("array");
+      var element = deref(schema, items.get("items"));
+      assertThat(element.get("properties").propertyNames()).contains("sku", "qty");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void required_list_matches_signature() {
+      var schema = input("mixed");
+
+      assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .containsExactly("city");
+    }
+
+    @Test
+    void optional_parameter_is_described_by_its_element_type() {
+      var schema = input("mixed");
+
+      assertThat(schema.at("/properties/units/type").asString()).isEqualTo("string");
+    }
+
+    @Test
+    void descriptions_from_clew_param() {
+      var schema = input("mixed");
+
+      assertThat(schema.at("/properties/city/description").asString())
+          .isEqualTo("The city to look up");
+      assertThat(schema.at("/properties/days").has("description")).isFalse();
+    }
+
+    @Test
+    void no_defs_or_required_when_there_is_nothing_to_put_in_them() {
+      var schema = input("noArgs");
+
+      assertThat(schema.has("$defs")).isFalse();
+      assertThat(schema.has("required")).isFalse();
+      assertThat(schema.get("properties").isEmpty()).isTrue();
+    }
+  }
+
+  @Nested
+  class Output_schema {
+
+    @Test
+    void output_schema_for_record_result() {
+      var schema = output("item");
+
+      var item = deref(schema, schema);
+      assertThat(item.get("type").asString()).isEqualTo("object");
+      assertThat(item.get("properties").propertyNames()).contains("sku", "qty");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void output_schema_for_generic_list_result() {
+      var schema = output("itemList");
+
+      assertThat(schema.get("type").asString()).isEqualTo("array");
+      var element = deref(schema, schema.get("items"));
+      assertThat(element.get("properties").propertyNames()).contains("sku", "qty");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void output_schema_for_generic_record_describes_its_type_argument() {
+      var schema = output("page");
+
+      var page = deref(schema, schema);
+      var items = page.at("/properties/items");
+      assertThat(items.get("type").asString()).isEqualTo("array");
+      var element = deref(schema, items.get("items"));
+      assertThat(element.get("properties").propertyNames()).contains("sku", "qty");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void output_schema_for_map_result() {
+      var schema = output("itemMap");
+
+      assertThat(schema.get("type").asString()).isEqualTo("object");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void output_schema_for_primitive_result() {
+      assertThat(output("count").get("type").asString()).isEqualTo("integer");
+    }
+
+    @Test
+    void no_output_schema_for_string_void_content_block_and_call_tool_result() {
+      assertThat(generator.outputSchema(signature("nothing"))).isEmpty();
+      assertThat(generator.outputSchema(signature("text"))).isEmpty();
+      assertThat(generator.outputSchema(signature("chars"))).isEmpty();
+      assertThat(generator.outputSchema(signature("textContent"))).isEmpty();
+      assertThat(generator.outputSchema(signature("contentBlock"))).isEmpty();
+      assertThat(generator.outputSchema(signature("callToolResult"))).isEmpty();
+    }
+
+    @Test
+    void no_output_schema_for_object_or_json_node() {
+      assertThat(generator.outputSchema(signature("object"))).isEmpty();
+      assertThat(generator.outputSchema(signature("json"))).isEmpty();
+      assertThat(generator.outputSchema(signature("jsonObject"))).isEmpty();
+    }
+  }
+}
