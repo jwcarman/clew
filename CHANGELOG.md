@@ -12,8 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP 2026-07-28 model types for discovery and tools (`clew-model`). The content and result
   types are public API under semver; build them with static factories such as
   `TextContent.of(text)`, `ImageContent.of(data, mimeType)`, `AudioContent.of(data, mimeType)`,
-  `EmbeddedResource.of(contents)`, `CallToolResult.of(blocks...)` and
-  `CallToolResult.error(blocks...)`, which set `resultType` to `ResultType.COMPLETE`. A
+  `EmbeddedResource.of(contents)`, `TextResourceContents.of(uri, text)`,
+  `BlobResourceContents.of(uri, blob)`, `CallToolResult.of(blocks...)` and
+  `CallToolResult.error(blocks...)`; the results set `resultType` to `ResultType.COMPLETE`. A
+  factory takes only the required fields; each optional field has a `with` method that returns
+  a copy (`withAnnotations`, `withMeta`, `withMimeType`, `withStructuredContent`). A
   `CallToolResult` a tool returns without a `resultType` is sent with `"complete"`.
 - A JSON-RPC 2.0 core with strict parsing, method dispatch and the engine/transport contract:
   each request runs on its own virtual thread and is cancelled by interrupt (`clew-engine`).
@@ -31,11 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Safe-by-default tool errors: a tool's exception becomes an `isError` result reading "Tool
   execution failed", so internal details never reach the client, unless the tool throws
   `ClewToolException` (message, and optional code and details, sent as written) or a
-  `ClewExceptionTranslator` bean maps the exception to a `ToolError`. The message always comes
-  first: `new ClewToolException(message[, cause])`, `ClewToolException.withCode(code, message[,
-  details])`, `new ClewToolException(toolError[, cause])`, `ToolError.of(message)` and
-  `ToolError.withCode(code, message[, details])`. Throwing clew-engine's internal `ClewException`
-  from a tool is not supported.
+  `ClewExceptionTranslator` bean maps the exception to a `ToolError`. Create a `ToolError` with
+  `ToolError.of(message)` and add the optional fields with `withCode(code)` and
+  `withDetails(details)`, which return a copy. `ClewToolException` has four constructors:
+  `(message)`, `(message, cause)`, `(toolError)` and `(toolError, cause)`, so a code and details
+  travel only inside a `ToolError`:
+  `throw new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND"))`. Throwing
+  clew-engine's internal `ClewException` from a tool is not supported.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema.

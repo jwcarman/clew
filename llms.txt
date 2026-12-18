@@ -7,7 +7,8 @@ Clew is pre-1.0 and nothing is released yet: the API is still being built, so do
 
 - Target Java 25 and Spring Boot 4.
 - Depend on `clew-streamable-http-spring-boot-starter`; `clew-api` and `clew-model` are the user-facing contract (semver). The engine, HTTP and autoconfigure modules are internal.
-- Build tool content and results with `clew-model`'s static factories (`TextContent.of(text)`, `ImageContent.of(data, mimeType)`, `CallToolResult.of(blocks...)`, `CallToolResult.error(blocks...)`), not the record constructors, which grow when the spec adds fields.
+- Build tool content and results with `clew-model`'s static factories (`TextContent.of(text)`, `ImageContent.of(data, mimeType)`, `CallToolResult.of(blocks...)`, `CallToolResult.error(blocks...)`), not the record constructors, which grow when the spec adds fields. A factory takes only the required fields; add optional ones with the `with` methods, which return a copy (`TextResourceContents.of(uri, text).withMimeType("text/plain")`, `CallToolResult.of(block).withStructuredContent(value)`).
+- Fail a tool visibly with `throw new ClewToolException("message")`, or with a code and details: `throw new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND").withDetails(details))`. Any other exception reaches the model only as "Tool execution failed" unless a `ClewExceptionTranslator` bean maps it to a `ToolError`.
 
 ## Docs
 

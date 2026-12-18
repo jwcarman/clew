@@ -20,7 +20,12 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 
-/** Spec type {@code ImageContent} (type {@code image}). */
+/**
+ * Spec type {@code ImageContent} (type {@code image}).
+ *
+ * <p>Build one with {@link #of(String, String)} from the two required fields; the optional fields
+ * come from the {@code with} methods, which return a copy.
+ */
 @JsonInclude(Include.NON_NULL)
 public record ImageContent(
     String data,
@@ -32,5 +37,15 @@ public record ImageContent(
   /** Returns an image block of base64 {@code data} with no annotations or metadata. */
   public static ImageContent of(String data, String mimeType) {
     return new ImageContent(data, mimeType, null, null);
+  }
+
+  /** Returns a copy with the given annotations. */
+  public ImageContent withAnnotations(Annotations annotations) {
+    return new ImageContent(data, mimeType, annotations, meta);
+  }
+
+  /** Returns a copy with the given {@code _meta}. */
+  public ImageContent withMeta(Map<String, Object> meta) {
+    return new ImageContent(data, mimeType, annotations, meta);
   }
 }

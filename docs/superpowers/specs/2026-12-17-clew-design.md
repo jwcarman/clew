@@ -95,6 +95,12 @@ every design decision.
     public API; users create them through static factories such as
     `TextContent.of(text)` and `CallToolResult.of(blocks...)`, which survive
     the spec adding fields, rather than the canonical record constructors.
+    The rule for every public factory: `of(...)` takes the required fields
+    only, and each optional field has a `withX(...)` method that returns a
+    copy (`ToolError.of(message).withCode(code)`,
+    `TextResourceContents.of(uri, text).withMimeType(type)`), so no two
+    adjacent parameters of the same type mix a required and an optional
+    field.
     Everything else is internal, may change in any minor version, says so
     in its `package-info.java`, and lives in `...internal...` packages where
     practical.

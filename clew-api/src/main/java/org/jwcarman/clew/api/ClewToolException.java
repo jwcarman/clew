@@ -24,8 +24,12 @@ import java.util.Objects;
  *
  * <p>Its message is shown to the model, so never put secrets or internal details in it. Any other
  * exception a tool throws is hidden from the client unless a {@link ClewExceptionTranslator}
- * handles it. The message always comes first; a code and details come through {@link
- * #withCode(String, String)} or a {@link ToolError}, so no overload can mistake one for the other.
+ * handles it. A code and details come only through a {@link ToolError}, so no constructor can
+ * mistake one for the message:
+ *
+ * <pre>{@code
+ * throw new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND"));
+ * }</pre>
  */
 public class ClewToolException extends RuntimeException {
 
@@ -56,16 +60,6 @@ public class ClewToolException extends RuntimeException {
     super(Objects.requireNonNull(error, "error").message(), cause);
     this.code = error.code();
     this.details = error.details();
-  }
-
-  /** Returns an exception with a machine-readable code and a message. */
-  public static ClewToolException withCode(String code, String message) {
-    return new ClewToolException(ToolError.withCode(code, message));
-  }
-
-  /** Returns an exception with a machine-readable code, a message and details. */
-  public static ClewToolException withCode(String code, String message, Object details) {
-    return new ClewToolException(ToolError.withCode(code, message, details));
   }
 
   /** Returns the machine-readable code, or null. */

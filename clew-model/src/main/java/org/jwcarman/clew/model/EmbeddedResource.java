@@ -20,7 +20,12 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 
-/** Spec type {@code EmbeddedResource} (type {@code resource}). */
+/**
+ * Spec type {@code EmbeddedResource} (type {@code resource}).
+ *
+ * <p>Build one with {@link #of(ResourceContents)}; the optional fields come from the {@code with}
+ * methods, which return a copy.
+ */
 @JsonInclude(Include.NON_NULL)
 public record EmbeddedResource(
     ResourceContents resource,
@@ -31,5 +36,15 @@ public record EmbeddedResource(
   /** Returns a block embedding {@code resource}, with no annotations or metadata. */
   public static EmbeddedResource of(ResourceContents resource) {
     return new EmbeddedResource(resource, null, null);
+  }
+
+  /** Returns a copy with the given annotations. */
+  public EmbeddedResource withAnnotations(Annotations annotations) {
+    return new EmbeddedResource(resource, annotations, meta);
+  }
+
+  /** Returns a copy with the given {@code _meta}. */
+  public EmbeddedResource withMeta(Map<String, Object> meta) {
+    return new EmbeddedResource(resource, annotations, meta);
   }
 }

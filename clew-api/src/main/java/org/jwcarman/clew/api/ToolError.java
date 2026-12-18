@@ -21,8 +21,15 @@ import java.util.Objects;
  * A tool failure the model is allowed to see: a required message, an optional machine-readable
  * code, and optional details (any Jackson-serializable value).
  *
- * <p>Create one with {@link #of(String)} or {@link #withCode(String, String)}: the factory's name
- * says which argument is the code, so adding one never silently turns the message into a code.
+ * <p>Create one with {@link #of(String)} and add the optional fields with {@link #withCode(String)}
+ * and {@link #withDetails(Object)}, which return a copy:
+ *
+ * <pre>{@code
+ * ToolError.of("No such order").withCode("ORDER_NOT_FOUND").withDetails(Map.of("order", id))
+ * }</pre>
+ *
+ * <p>Each optional field is named by the method that sets it, so a code can never be mistaken for
+ * the message.
  *
  * @param message the text shown to the model; never null or blank
  * @param code a short machine-readable code, or null
@@ -30,7 +37,11 @@ import java.util.Objects;
  */
 public record ToolError(String message, String code, Object details) implements TranslatedError {
 
-  /** Validates that the message is present. */
+  /**
+   * Validates that the message is present. Prefer {@link #of(String)} and the {@code with} methods:
+   * this constructor takes the message and the code as two adjacent strings, so it is easy to swap
+   * them, and it gains a parameter whenever a field is added.
+   */
   public ToolError {
     Objects.requireNonNull(message, "message");
     if (message.isBlank()) {
@@ -43,13 +54,13 @@ public record ToolError(String message, String code, Object details) implements 
     return new ToolError(message, null, null);
   }
 
-  /** Returns an error with a machine-readable code and a message. */
-  public static ToolError withCode(String code, String message) {
-    return new ToolError(message, code, null);
+  /** Returns a copy with the given machine-readable code. */
+  public ToolError withCode(String code) {
+    return new ToolError(message, code, details);
   }
 
-  /** Returns an error with a machine-readable code, a message and details. */
-  public static ToolError withCode(String code, String message, Object details) {
+  /** Returns a copy with the given details, which must be serializable by Jackson. */
+  public ToolError withDetails(Object details) {
     return new ToolError(message, code, details);
   }
 }

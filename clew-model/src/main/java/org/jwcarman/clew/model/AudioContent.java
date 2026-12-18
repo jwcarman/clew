@@ -20,7 +20,12 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 
-/** Spec type {@code AudioContent} (type {@code audio}). */
+/**
+ * Spec type {@code AudioContent} (type {@code audio}).
+ *
+ * <p>Build one with {@link #of(String, String)} from the two required fields; the optional fields
+ * come from the {@code with} methods, which return a copy.
+ */
 @JsonInclude(Include.NON_NULL)
 public record AudioContent(
     String data,
@@ -32,5 +37,15 @@ public record AudioContent(
   /** Returns an audio block of base64 {@code data} with no annotations or metadata. */
   public static AudioContent of(String data, String mimeType) {
     return new AudioContent(data, mimeType, null, null);
+  }
+
+  /** Returns a copy with the given annotations. */
+  public AudioContent withAnnotations(Annotations annotations) {
+    return new AudioContent(data, mimeType, annotations, meta);
+  }
+
+  /** Returns a copy with the given {@code _meta}. */
+  public AudioContent withMeta(Map<String, Object> meta) {
+    return new AudioContent(data, mimeType, annotations, meta);
   }
 }

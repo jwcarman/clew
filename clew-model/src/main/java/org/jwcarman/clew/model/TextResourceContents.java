@@ -20,14 +20,29 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 
-/** Spec type {@code TextResourceContents}. */
+/**
+ * Spec type {@code TextResourceContents}.
+ *
+ * <p>Build one with {@link #of(String, String)} from the URI and the text; the MIME type and
+ * metadata come from the {@code with} methods, which return a copy.
+ */
 @JsonInclude(Include.NON_NULL)
 public record TextResourceContents(
     String uri, String mimeType, String text, @JsonProperty("_meta") Map<String, Object> meta)
     implements ResourceContents {
 
-  /** Returns text contents of the resource at {@code uri}, with no metadata. */
-  public static TextResourceContents of(String uri, String mimeType, String text) {
-    return new TextResourceContents(uri, mimeType, text, null);
+  /** Returns text contents of the resource at {@code uri}, with no MIME type or metadata. */
+  public static TextResourceContents of(String uri, String text) {
+    return new TextResourceContents(uri, null, text, null);
+  }
+
+  /** Returns a copy with the given MIME type. */
+  public TextResourceContents withMimeType(String mimeType) {
+    return new TextResourceContents(uri, mimeType, text, meta);
+  }
+
+  /** Returns a copy with the given {@code _meta}. */
+  public TextResourceContents withMeta(Map<String, Object> meta) {
+    return new TextResourceContents(uri, mimeType, text, meta);
   }
 }

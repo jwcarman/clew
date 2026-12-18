@@ -20,14 +20,32 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 
-/** Spec type {@code BlobResourceContents}. */
+/**
+ * Spec type {@code BlobResourceContents}.
+ *
+ * <p>Build one with {@link #of(String, String)} from the URI and the blob; the MIME type and
+ * metadata come from the {@code with} methods, which return a copy.
+ */
 @JsonInclude(Include.NON_NULL)
 public record BlobResourceContents(
     String uri, String mimeType, String blob, @JsonProperty("_meta") Map<String, Object> meta)
     implements ResourceContents {
 
-  /** Returns base64 {@code blob} contents of the resource at {@code uri}, with no metadata. */
-  public static BlobResourceContents of(String uri, String mimeType, String blob) {
-    return new BlobResourceContents(uri, mimeType, blob, null);
+  /**
+   * Returns base64 {@code blob} contents of the resource at {@code uri}, with no MIME type or
+   * metadata.
+   */
+  public static BlobResourceContents of(String uri, String blob) {
+    return new BlobResourceContents(uri, null, blob, null);
+  }
+
+  /** Returns a copy with the given MIME type. */
+  public BlobResourceContents withMimeType(String mimeType) {
+    return new BlobResourceContents(uri, mimeType, blob, meta);
+  }
+
+  /** Returns a copy with the given {@code _meta}. */
+  public BlobResourceContents withMeta(Map<String, Object> meta) {
+    return new BlobResourceContents(uri, mimeType, blob, meta);
   }
 }

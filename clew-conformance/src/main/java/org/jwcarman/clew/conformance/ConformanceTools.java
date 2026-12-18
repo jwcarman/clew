@@ -57,8 +57,8 @@ public class ConformanceTools {
   @ClewTool(name = "test_embedded_resource", description = "Returns an embedded resource")
   public EmbeddedResource embeddedResource() {
     return EmbeddedResource.of(
-        TextResourceContents.of(
-            "test://embedded-resource", "text/plain", "This is an embedded resource content."));
+        TextResourceContents.of("test://embedded-resource", "This is an embedded resource content.")
+            .withMimeType("text/plain"));
   }
 
   @ClewTool(
@@ -70,9 +70,8 @@ public class ConformanceTools {
         ImageContent.of(RED_PIXEL_PNG, "image/png"),
         EmbeddedResource.of(
             TextResourceContents.of(
-                "test://mixed-content-resource",
-                "application/json",
-                "{\"test\":\"data\",\"value\":123}")));
+                    "test://mixed-content-resource", "{\"test\":\"data\",\"value\":123}")
+                .withMimeType("application/json")));
   }
 
   @ClewTool(name = "test_error_handling", description = "Always fails")

@@ -20,7 +20,12 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 
-/** Spec type {@code TextContent} (type {@code text}). */
+/**
+ * Spec type {@code TextContent} (type {@code text}).
+ *
+ * <p>Build one with {@link #of(String)}; the optional fields come from the {@code with} methods,
+ * which return a copy.
+ */
 @JsonInclude(Include.NON_NULL)
 public record TextContent(
     String text, Annotations annotations, @JsonProperty("_meta") Map<String, Object> meta)
@@ -29,5 +34,15 @@ public record TextContent(
   /** Returns a text block with no annotations or metadata. */
   public static TextContent of(String text) {
     return new TextContent(text, null, null);
+  }
+
+  /** Returns a copy with the given annotations. */
+  public TextContent withAnnotations(Annotations annotations) {
+    return new TextContent(text, annotations, meta);
+  }
+
+  /** Returns a copy with the given {@code _meta}. */
+  public TextContent withMeta(Map<String, Object> meta) {
+    return new TextContent(text, annotations, meta);
   }
 }

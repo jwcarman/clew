@@ -169,12 +169,13 @@ class ToolHandlersTest {
 
     @ClewTool
     public String coded() {
-      throw ClewToolException.withCode("E42", "coded failure", Map.of("id", 7));
+      throw new ClewToolException(
+          ToolError.of("coded failure").withCode("E42").withDetails(Map.of("id", 7)));
     }
 
     @ClewTool
     public String codeOnly() {
-      throw ClewToolException.withCode("E43", "code only");
+      throw new ClewToolException(ToolError.of("code only").withCode("E43"));
     }
 
     @ClewTool
@@ -219,7 +220,8 @@ class ToolHandlersTest {
 
     @ClewTool
     public String badDetails() {
-      throw ClewToolException.withCode("E1", "has details", new Unserializable());
+      throw new ClewToolException(
+          ToolError.of("has details").withCode("E1").withDetails(new Unserializable()));
     }
 
     @ClewTool
@@ -268,7 +270,10 @@ class ToolHandlersTest {
         List.of(
             ClewExceptionTranslator.of(
                 OrderNotFound.class,
-                e -> ToolError.withCode("ORDER_NOT_FOUND", "No such order", Map.of("order", 7))),
+                e ->
+                    ToolError.of("No such order")
+                        .withCode("ORDER_NOT_FOUND")
+                        .withDetails(Map.of("order", 7))),
             ClewExceptionTranslator.of(AccountLocked.class, e -> ToolError.of("Account is locked")),
             ClewExceptionTranslator.of(
                 SpecialToolException.class, e -> ToolError.of("translated first")),

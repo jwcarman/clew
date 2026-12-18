@@ -25,7 +25,8 @@ import java.util.Map;
  * Spec type {@code CallToolResult}: the result of {@code tools/call}.
  *
  * <p>Build one with {@link #of} or {@link #error}, which set {@code resultType} to {@link
- * ResultType#COMPLETE}; the canonical constructor gains a parameter whenever the spec adds a field.
+ * ResultType#COMPLETE}, and add the optional fields with the {@code with} methods, which return a
+ * copy. The canonical constructor gains a parameter whenever the spec adds a field.
  */
 @JsonInclude(Include.NON_NULL)
 public record CallToolResult(
@@ -57,5 +58,15 @@ public record CallToolResult(
    */
   public static CallToolResult error(List<? extends ContentBlock> content) {
     return new CallToolResult(null, ResultType.COMPLETE, List.copyOf(content), null, true);
+  }
+
+  /** Returns a copy with the given structured content, which should match the output schema. */
+  public CallToolResult withStructuredContent(Object structuredContent) {
+    return new CallToolResult(meta, resultType, content, structuredContent, isError);
+  }
+
+  /** Returns a copy with the given {@code _meta}. */
+  public CallToolResult withMeta(Map<String, Object> meta) {
+    return new CallToolResult(meta, resultType, content, structuredContent, isError);
   }
 }
