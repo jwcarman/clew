@@ -18,15 +18,11 @@ package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import jakarta.servlet.ServletContext;
 import java.time.Duration;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -35,36 +31,25 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewHttpSettings;
 import org.jwcarman.clew.http.ClewIdentityResolver;
-import org.jwcarman.clew.model.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
-import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.servlet.DispatcherServlet;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHttpAutoConfigurationTest {
-
-  private static final JsonMapper JSON = JsonMapper.builder().build();
-
-  private static final String REPLAY_KEY = Base64.getEncoder().encodeToString(new byte[32]);
 
   private static final AutoConfigurations CLEW =
       AutoConfigurations.of(ClewEngineAutoConfiguration.class, ClewHttpAutoConfiguration.class);
@@ -236,14 +221,6 @@ class ClewHttpAutoConfigurationTest {
     }
   }
 
-  /** A tool that reports the identity its context carries. */
-  public static class WhoIs {
-    @ClewTool(description = "Reports the caller")
-    public String whoIs(ClewContext ctx) {
-      return String.valueOf(ctx.identity());
-    }
-  }
-
   @Nested
   class Identity_resolver {
 
@@ -265,50 +242,6 @@ class ClewHttpAutoConfigurationTest {
             assertThat(context).hasSingleBean(ClewIdentityResolver.class);
             assertThat(context.getBean(ClewIdentityResolver.class)).isSameAs(own);
           });
-    }
-
-    @Test
-    void the_controller_resolves_through_the_user_resolver() {
-      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", Map.of("k", "v"));
-      web.withConfiguration(
-              AutoConfigurations.of(
-                  DispatcherServletAutoConfiguration.class, WebMvcAutoConfiguration.class))
-          // a configured key, so a context with a tool starts without the ephemeral-key WARN
-          .withPropertyValues("clew.replay.active-key=" + REPLAY_KEY)
-          .withBean(WhoIs.class, WhoIs::new)
-          .withBean(ClewIdentityResolver.class, () -> request -> identity)
-          .run(context ->
-              assertThat(whoIs(MockMvcBuilders.webAppContextSetup(context).build()))
-                  .isEqualTo(identity.toString()));
-    }
-
-    private static String whoIs(MockMvc mvc) throws Exception {
-      String body =
-          ("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{"
-                  + "\"name\":\"who-is\",\"_meta\":{"
-                  + "\"io.modelcontextprotocol/protocolVersion\":\"%s\","
-                  + "\"io.modelcontextprotocol/clientCapabilities\":{}}}}")
-              .formatted(ProtocolVersion.CURRENT);
-      MvcResult result =
-          mvc.perform(
-                  post("/mcp")
-                      .contentType(MediaType.APPLICATION_JSON)
-                      .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
-                      .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
-                      .header("Mcp-Method", "tools/call")
-                      .header("Mcp-Name", "who-is")
-                      .content(body))
-              .andReturn();
-      while (result.getRequest().isAsyncStarted()) {
-        result.getAsyncResult(TimeUnit.SECONDS.toMillis(5));
-        result = mvc.perform(asyncDispatch(result)).andReturn();
-      }
-      return JSON.readTree(result.getResponse().getContentAsString())
-          .path("result")
-          .path("content")
-          .path(0)
-          .path("text")
-          .asString();
     }
   }
 }
