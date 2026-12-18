@@ -503,10 +503,11 @@ store before execution continues.
 **Running cap.** `clew.tasks.max-running` (default 256) bounds the
 executions running on one node.
 - A handoff or resume on a node at its cap still creates or resumes the
-  task, but with a lease that has already expired. It starts no execution
+  task, but stores it `working` with no lease. It starts no execution
   there.
 - Lazy takeover then lets any node with room claim the task on its next
-  `tasks/get` or `tasks/update`. A node with no room leaves it alone.
+  `tasks/get` or `tasks/update`, whatever its takeover policy: nothing ran,
+  so nothing was lost. A node with no room leaves it alone.
 - The lease is the back-pressure, so no new error code is needed.
 
 **Status updates.** `clew.tasks.status-interval` (default 1 s) limits an
@@ -517,7 +518,9 @@ task's status message is its error's message.
 **Takeover policy per tool**, set by `@ClewTask(onTakeover = ...)`:
 - **`RESUME`** (default): replay from the journal.
 - **`FAIL`**: mark the task `failed` with a "node lost" error. For tools
-  whose authors don't trust replay.
+  whose authors don't trust replay. It applies only to a lease that
+  expired, where an execution ran and was lost; a task stored with no lease
+  is claimed and run.
 
 **Identity and ownership** (decided by James):
 - **Stored identity.** It is the authenticated token's **issuer plus

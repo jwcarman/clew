@@ -159,7 +159,7 @@
     {
       "name": "clew.tasks.max-running",
       "type": "int",
-      "description": "The most task executions this node runs at once; at least 1. A task handed off beyond it is created with an expired lease, for a node with room to take over.",
+      "description": "The most task executions this node runs at once; at least 1. A task created or resumed beyond it is stored with no lease and does not run here; the next read on a node with room claims it, whatever its takeover policy.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
       "defaultValue": 256
     },

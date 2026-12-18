@@ -169,8 +169,8 @@ public record ClewProperties(
    *     unset, a durable store module that is the only one on the classpath is used, and otherwise
    *     memory
    * @param maxRunning the most task executions this node runs at once, 256 by default; at least 1.
-   *     A task handed off beyond it is created with an expired lease, for a node with room to take
-   *     over
+   *     A task created or resumed beyond it is stored with no lease and does not run here; the next
+   *     read on a node with room claims it, whatever its takeover policy
    * @param statusInterval the least time between an execution's progress status messages, one
    *     second by default; must be positive
    */
