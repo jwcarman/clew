@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -191,6 +192,38 @@ class HeaderValidatorTest {
     }
 
     @Test
+    void a_base64_name_is_decoded_before_comparing() {
+      assertThatCode(() ->
+              validator.validate(
+                  headers(ProtocolVersion.CURRENT, "tools/call", "=?base64?Z3JlZXQ=?="),
+                  toolsCall(ProtocolVersion.CURRENT)))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
+    void a_non_ascii_uri_travels_as_base64() {
+      assertThatCode(() ->
+              validator.validate(
+                  headers(ProtocolVersion.CURRENT, "resources/read", "=?base64?dGVzdDovL2NhZsOp?="),
+                  request("resources/read", "{\"uri\":\"test://caf\u00e9\"}")))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
+    void an_invalid_base64_name_is_header_mismatch() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "tools/call", "=?base64?Z3JlZXQ?="),
+          toolsCall(ProtocolVersion.CURRENT));
+    }
+
+    @Test
+    void a_base64_name_of_another_tool_is_header_mismatch() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "tools/call", "=?base64?b3RoZXI=?="),
+          toolsCall(ProtocolVersion.CURRENT));
+    }
+
+    @Test
     void is_ignored_on_other_methods() {
       assertThatCode(() ->
               validator.validate(
@@ -207,5 +240,42 @@ class HeaderValidatorTest {
                 headers(ProtocolVersion.CURRENT, "tools/call", "greet"),
                 toolsCall(ProtocolVersion.CURRENT)))
         .doesNotThrowAnyException();
+  }
+
+  @Nested
+  class Param_headers {
+
+    @Test
+    void are_keyed_by_their_lower_cased_suffix_and_kept_encoded() {
+      HttpHeaders headers = new HttpHeaders();
+      headers.set("Mcp-Param-Region", "us-west1");
+      headers.set("mcp-param-greeting", "=?base64?SGk=?=");
+
+      assertThat(validator.paramHeaders(headers))
+          .containsExactlyInAnyOrderEntriesOf(
+              Map.of("region", "us-west1", "greeting", "=?base64?SGk=?="));
+    }
+
+    @Test
+    void other_headers_and_a_bare_prefix_are_ignored() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", "greet");
+      headers.set("Mcp-Param-", "nothing");
+      headers.set("X-Mcp-Param-Region", "elsewhere");
+
+      assertThat(validator.paramHeaders(headers)).isEmpty();
+    }
+
+    @Test
+    void a_repeated_param_header_is_header_mismatch() {
+      HttpHeaders headers = new HttpHeaders();
+      headers.add("Mcp-Param-Region", "us-west1");
+      headers.add("MCP-PARAM-REGION", "eu-west1");
+
+      assertThatThrownBy(() -> validator.paramHeaders(headers))
+          .isInstanceOfSatisfying(
+              JsonRpcException.ProtocolError.class,
+              e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH))
+          .hasMessageContaining("Mcp-Param-Region");
+    }
   }
 }

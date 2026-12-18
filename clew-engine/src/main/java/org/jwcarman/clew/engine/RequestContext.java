@@ -24,8 +24,9 @@ import java.util.Map;
  * @param meta the validated {@code _meta}, or null if the transport did not parse one (the engine
  *     then rejects a request with -32602)
  * @param principal the authenticated caller's name, or null when unauthenticated
- * @param paramHeaders {@code Mcp-Param-*} header values by name; null is treated as empty, and the
- *     map is copied defensively
+ * @param paramHeaders the raw {@code Mcp-Param-*} header values, still encoded, keyed by the header
+ *     name's suffix after {@code Mcp-Param-} in lower case (header names ignore case); null is
+ *     treated as empty, and the map is copied defensively
  * @param attributes transport-private attributes; null is treated as empty, and the map is copied
  *     defensively (so it must not contain null values)
  */

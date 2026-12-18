@@ -128,7 +128,10 @@ public class ClewHttpController {
     RequestContext context;
     try {
       headerValidator.validate(headers, message);
-      context = contextOf(message, headers).withPrincipal(principalOf(request));
+      context =
+          contextOf(message, headers)
+              .withPrincipal(principalOf(request))
+              .withParamHeaders(headerValidator.paramHeaders(headers));
     } catch (JsonRpcException e) {
       return writeError(response, HttpServletResponse.SC_BAD_REQUEST, idOf(message), e);
     }

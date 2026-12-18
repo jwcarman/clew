@@ -15,8 +15,13 @@
  */
 package org.jwcarman.clew.http;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -33,7 +38,11 @@ import tools.jackson.databind.JsonNode;
  * <p>{@code MCP-Protocol-Version} must be present and, when the body's {@code _meta} names a
  * version, equal to it. {@code Mcp-Method} must equal the body's {@code method}. {@code Mcp-Name}
  * must equal {@code params.name} on {@code tools/call} and {@code prompts/get}, and {@code
- * params.uri} on {@code resources/read}; it is ignored on every other method.
+ * params.uri} on {@code resources/read}, after decoding a {@code =?base64?...?=} value (SEP-2243);
+ * it is ignored on every other method.
+ *
+ * <p>{@code Mcp-Param-*} headers are collected here, each at most once, and checked against the
+ * tool's arguments by the engine, which knows which arguments they mirror.
  */
 final class HeaderValidator {
 
@@ -80,10 +89,35 @@ final class HeaderValidator {
     if (field != null) {
       JsonNode name = params == null ? null : params.get(field);
       String expected = name != null && name.isString() ? name.asString() : null;
-      if (expected == null || !expected.equals(headers.getFirst(NAME_HEADER))) {
+      String header = headers.getFirst(NAME_HEADER);
+      Optional<String> decoded = header == null ? Optional.empty() : ParamHeaders.decode(header);
+      if (expected == null || !decoded.map(expected::equals).orElse(false)) {
         throw mismatch(NAME_HEADER + " header is missing or does not match params." + field);
       }
     }
+  }
+
+  /**
+   * Returns the {@code Mcp-Param-*} header values, still encoded, keyed by the lower-cased suffix
+   * after {@code Mcp-Param-}; a header with nothing after the prefix is ignored.
+   *
+   * @throws JsonRpcException.ProtocolError with code -32020 if one is sent more than once, since a
+   *     router and clew could then read different values
+   */
+  Map<String, String> paramHeaders(HttpHeaders headers) {
+    Map<String, String> values = new HashMap<>();
+    int prefix = ParamHeaders.PREFIX.length();
+    for (String name : headers.headerNames()) {
+      if (name.length() > prefix && name.regionMatches(true, 0, ParamHeaders.PREFIX, 0, prefix)) {
+        List<String> sent = headers.get(name);
+        String suffix = name.substring(prefix);
+        if (sent.size() != 1) {
+          throw mismatch(ParamHeaders.PREFIX + suffix + " header must be sent once");
+        }
+        values.put(suffix.toLowerCase(Locale.ROOT), sent.getFirst());
+      }
+    }
+    return values;
   }
 
   private static JsonRpcException.ProtocolError mismatch(String message) {

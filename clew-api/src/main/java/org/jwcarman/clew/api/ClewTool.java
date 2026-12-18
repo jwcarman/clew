@@ -62,4 +62,23 @@ public @interface ClewTool {
 
   /** A description of what the tool does, for the model; empty means none. */
   String description() default "";
+
+  /**
+   * A classpath resource holding the tool's input schema, to advertise instead of the generated
+   * one; empty means generate it from the method's parameters.
+   *
+   * <p>The path is resolved from the classpath root with the bean class's class loader, for example
+   * {@code "schemas/register.json"} (no {@code classpath:} prefix). Use it for schema keywords no
+   * Java signature produces, such as {@code allOf} or {@code if}/{@code then}. The resource is read
+   * once at startup, which fails, naming the tool, if it is missing, is not valid JSON, or its root
+   * is not {@code "type": "object"}.
+   *
+   * <p>Binding still follows the method signature, so the schema must agree with it: its {@code
+   * properties} must name exactly the method's arguments (a {@link ClewContext} parameter is not
+   * one), its top-level {@code required} must list every required argument, and its {@code
+   * x-mcp-header} annotations must be exactly those of {@link ClewParam#header()}; otherwise
+   * startup fails. Property <em>types</em> are not cross-checked: an argument whose value does not
+   * bind to its parameter's type is reported to the model as a bad argument at call time, as usual.
+   */
+  String inputSchema() default "";
 }

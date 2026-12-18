@@ -50,11 +50,14 @@ lists every server scenario.
 `ConformanceApp` registers the tools the suite's tools scenarios call, under the names the
 suite expects (`test_simple_text`, `test_image_content`, `test_audio_content`,
 `test_embedded_resource`, `test_multiple_content_types`, `test_error_handling`,
-`test_tool_with_progress`), as ordinary `@ClewTool` methods. The one exception is
-`json_schema_2020_12_tool`: its input schema uses keywords no Java signature produces, and clew
-has no annotation for a user-supplied input schema yet (planned for milestone 2). So the app
-reads the schema from a JSON resource and registers the tool in its own `ToolRegistry` bean,
-which replaces clew's (that bean is `@ConditionalOnMissingBean`).
+`test_tool_with_progress`), as ordinary `@ClewTool` methods. `test_header_param` mirrors its
+`region` argument into the `Mcp-Param-Region` header with `@ClewParam(header = "Region")`, for
+the draft `http-custom-header-server-validation` scenario (SEP-2243).
+
+`JsonSchemaTool` holds `json_schema_2020_12_tool`, whose input schema uses keywords no Java
+signature produces (`allOf`, `if`/`then`/`else`, `$anchor`). It is an ordinary bean too: its
+`@ClewTool(inputSchema = ...)` names the JSON resource
+`org/jwcarman/clew/conformance/json-schema-2020-12-tool.json`, which clew advertises unchanged.
 
 `ConformancePrompts` holds the prompts the suite's prompts scenarios get, as ordinary
 `@ClewPrompt` methods (`test_simple_prompt`, `test_prompt_with_arguments`,
@@ -91,8 +94,15 @@ yet treat as settled, and are not part of the gate.
 
 ### Known draft-suite gaps
 
-Found by running `--suite draft` and `--suite pending` against this app; carried into the
-milestone 2 plan:
+Found by running `--suite draft` and `--suite pending` against this app (last run with milestone 2's
+SEP-2243 support):
 
-- `http-custom-header-server-validation`: SEP-2243 custom headers (`x-mcp-header` in a tool's
-  input schema, validated against `Mcp-Param-*` headers) are not supported.
+- `--suite pending`: all three scenarios pass (`json-schema-2020-12` 7/7,
+  `http-header-validation` 13/13, `http-custom-header-server-validation` 9/9).
+- `--suite draft`: `http-custom-header-server-validation` passes (9 passed, 0 failed), as do
+  `http-header-validation`, `caching` and `sep-2164-resource-not-found`. What still fails:
+  - `server-stateless`: 4 checks are "not testable" because the app lists none of the suite's
+    diagnostic tools (`test_missing_capability`, `test_streaming_elicitation`,
+    `test_logging_tool`); the features behind them (missing-capability errors, elicitation)
+    arrive with later milestones.
+  - `input-required-result-*`: elicitation through `input_required` results, milestone 3.

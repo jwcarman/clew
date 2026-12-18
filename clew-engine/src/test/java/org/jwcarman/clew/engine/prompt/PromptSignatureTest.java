@@ -160,6 +160,11 @@ class PromptSignatureTest {
     public String controlCharacterName() {
       return "";
     }
+
+    @ClewPrompt
+    public String headed(@ClewParam(header = "Tone") String tone) {
+      return tone;
+    }
   }
 
   private static Method declared(String name) {
@@ -233,6 +238,17 @@ class PromptSignatureTest {
     void context_parameter_is_not_an_argument() {
       assertThat(signature("withContext").arguments())
           .containsExactly(new PromptArgument("topic", null, null, true));
+    }
+
+    @Test
+    void a_header_parameter_fails_startup() {
+      var m = declared("headed");
+
+      assertThatThrownBy(() -> PromptSignature.of(m, Prompts.class, STRINGS))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(subject("headed"))
+          .hasMessageContaining("'tone'")
+          .hasMessageContaining("@ClewParam(header");
     }
 
     @Test

@@ -42,4 +42,23 @@ public @interface ClewParam {
 
   /** Whether the argument must be supplied; parameters of type {@code Optional} never are. */
   boolean required() default true;
+
+  /**
+   * Mirrors a tool argument into the {@code Mcp-Param-<header>} HTTP request header (SEP-2243),
+   * where a load balancer or gateway can route on it; empty means no header.
+   *
+   * <p>The argument's schema property gets {@code "x-mcp-header": "<header>"}, so HTTP clients send
+   * the header with every call that has a value for the argument. The value is letters, digits and
+   * {@code -} only, and unique within the tool ignoring case. The argument's schema type must be
+   * {@code string}, {@code integer} or {@code boolean} (a {@code String}, an enum, an integral
+   * number or a {@code boolean}, or an {@code Optional} of one); otherwise startup fails.
+   *
+   * <p>clew rejects a call whose header is missing while the argument has a value, is present while
+   * the argument has none, is not valid (a malformed {@code =?base64?...?=} value), or does not
+   * match the argument, with JSON-RPC error -32020 (HTTP 400). Integers are compared numerically.
+   *
+   * <p>Only tool parameters may set this: on a prompt, resource template or completer parameter it
+   * fails startup.
+   */
+  String header() default "";
 }

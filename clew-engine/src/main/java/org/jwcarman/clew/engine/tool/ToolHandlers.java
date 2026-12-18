@@ -16,7 +16,9 @@
 
 package org.jwcarman.clew.engine.tool;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -27,12 +29,14 @@ import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.api.TranslatedError;
+import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.internal.Cancellation;
@@ -151,6 +155,7 @@ public final class ToolHandlers {
     } else if (!arguments.isObject()) {
       throw new JsonRpcException.InvalidParams("tools/call arguments must be an object");
     }
+    requireHeaders(tool, arguments, ctx.paramHeaders());
     HandlerContext context =
         new HandlerContext(
             ctx.meta() == null ? null : ctx.meta().progressToken(),
@@ -158,6 +163,69 @@ public final class ToolHandlers {
             "Tool '" + tool.signature().name() + "'",
             json);
     return execute(tool, arguments, context);
+  }
+
+  /**
+   * SEP-2243: every argument mirrored into an {@code Mcp-Param-*} header must agree with it, before
+   * the tool runs. An argument with a value needs a header carrying the same value; an absent or
+   * null argument needs no header. Messages name the header and argument but never echo a value.
+   *
+   * @throws JsonRpcException.ProtocolError -32020 if a header is missing, unexpected, malformed or
+   *     different
+   */
+  private static void requireHeaders(
+      RegisteredTool tool, JsonNode arguments, Map<String, String> headers) {
+    for (HandlerParameter parameter : tool.signature().parameters()) {
+      if (parameter.header() == null) {
+        continue;
+      }
+      String header = ParamHeaders.PREFIX + parameter.header();
+      String argument = "arguments." + parameter.name();
+      JsonNode value = arguments.get(parameter.name());
+      String raw = headers.get(parameter.header().toLowerCase(Locale.ROOT));
+      boolean hasValue = value != null && !value.isNull();
+      if (raw == null) {
+        if (hasValue) {
+          throw headerMismatch(header + " header is missing, but " + argument + " has a value");
+        }
+        continue;
+      }
+      if (!hasValue) {
+        throw headerMismatch(header + " header is present, but " + argument + " has no value");
+      }
+      Optional<String> decoded = ParamHeaders.decode(raw);
+      if (decoded.isEmpty()) {
+        throw headerMismatch(header + " header value is malformed");
+      }
+      if (!matches(value, decoded.get())) {
+        throw headerMismatch(header + " header does not match " + argument);
+      }
+    }
+  }
+
+  /**
+   * Whether a header carries {@code value}: a string as itself, a number compared numerically (so
+   * {@code 42.0} matches {@code 42}), a boolean as {@code true} or {@code false}.
+   */
+  private static boolean matches(JsonNode value, String header) {
+    if (value.isString()) {
+      return value.asString().equals(header);
+    }
+    if (value.isBoolean()) {
+      return String.valueOf(value.asBoolean()).equals(header);
+    }
+    if (value.isNumber()) {
+      try {
+        return new BigDecimal(header).compareTo(value.decimalValue()) == 0;
+      } catch (NumberFormatException _) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  private static JsonRpcException.ProtocolError headerMismatch(String message) {
+    return new JsonRpcException.ProtocolError(ErrorCodes.HEADER_MISMATCH, message);
   }
 
   private JsonNode execute(RegisteredTool tool, JsonNode arguments, ClewContext context) {

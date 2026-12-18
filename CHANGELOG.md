@@ -46,6 +46,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tools/list` (with an `outputSchema` for structured results) and `tools/call`. An argument's
   name comes from `@ClewParam(name = ...)` or the `-parameters` compiler name only (methodical's
   `@Named` is not consulted).
+- User-supplied tool input schemas (`clew-api`): `@ClewTool(inputSchema = "schemas/my-tool.json")`
+  names a classpath resource (a path from the classpath root, resolved with the bean class's class
+  loader) whose JSON is advertised as the tool's `inputSchema` instead of the generated one, for
+  keywords no Java signature produces (`allOf`, `if`/`then`/`else`, `$anchor`). It is read once at
+  startup, which fails naming the tool if the resource is missing, is not valid JSON, or its root
+  is not `"type": "object"`. Binding still follows the method signature, and the schema must
+  agree with it by name: its `properties` name exactly the method's arguments, its top-level
+  `required` lists every required argument, and its `x-mcp-header` annotations are exactly those
+  of `@ClewParam(header)`; otherwise startup fails. Property types are **not** cross-checked, so
+  a schema type that disagrees with the parameter's Java type surfaces only at call time, as a
+  bad-argument error result.
+- SEP-2243 parameter headers (`clew-api`): `@ClewParam(header = "Region")` on a tool parameter
+  adds `"x-mcp-header": "Region"` to its schema property, so HTTP clients mirror the argument
+  into an `Mcp-Param-Region` header. The suffix must be letters, digits and `-`, unique within the
+  tool ignoring case, and the argument's schema type must be `string`, `integer` or `boolean`
+  (a header property states its type in place, never through `$ref`); otherwise startup fails, as
+  it does for `header` on a prompt, resource template or completer parameter. Before the tool
+  runs, every such argument is checked against its header: a header missing while the argument
+  has a value, present while it has none (absent or `null`), malformed, or different (integers
+  compare numerically, `42.0` equals `42`) is JSON-RPC -32020 with HTTP 400. Header values in the
+  `=?base64?...?=` form are decoded strictly (padding required, standard alphabet only, valid
+  UTF-8); any other value is literal and must be printable ASCII. An `Mcp-Param-*` header sent
+  more than once is -32020 too.
+- `Mcp-Name` values in the `=?base64?...?=` form are decoded before they are compared with
+  `params.name` or `params.uri`, as SEP-2243 requires, so a non-ASCII resource URI can be read.
 - Startup checks for tools: a `@ClewTool` method that is not public, is static, or is final on a
   proxied bean fails startup, as does a tool name with a control or non-ASCII character or
   with leading or trailing whitespace (it travels in the `Mcp-Name` header). A prototype or scoped bean, or a `FactoryBean` product, with

@@ -582,6 +582,76 @@ class ClewHttpControllerTest {
   }
 
   @Nested
+  class Param_headers {
+
+    private MockHttpServletRequestBuilder route(String region) {
+      return mcp(
+              "tools/call",
+              requestBody(
+                  "tools/call",
+                  "\"name\":\"route\",\"arguments\":{\"region\":\"%s\"},%s"
+                      .formatted(region, META)))
+          .header("Mcp-Name", "route");
+    }
+
+    @Test
+    void param_headers_reach_the_engine_by_lower_cased_suffix() throws Exception {
+      MockHttpServletResponse response =
+          exchange(
+              call("test/param-headers")
+                  .header("Mcp-Param-Region", "us-west1")
+                  .header("mcp-param-tenant", "=?base64?YWNtZQ==?="));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      JsonNode result = body(response).path("result");
+      assertThat(result.path("region").asString()).isEqualTo("us-west1");
+      assertThat(result.path("tenant").asString()).isEqualTo("=?base64?YWNtZQ==?=");
+    }
+
+    @Test
+    void a_matching_param_header_calls_the_tool() throws Exception {
+      MockHttpServletResponse response =
+          exchange(route("us-west1").header("Mcp-Param-Region", "us-west1"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(body(response).at("/result/content/0/text").asString())
+          .isEqualTo("routed to us-west1");
+    }
+
+    @Test
+    void a_mismatched_param_header_is_400_with_32020() throws Exception {
+      MockHttpServletResponse response =
+          exchange(route("us-west1").header("Mcp-Param-Region", "eu-west1"));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.HEADER_MISMATCH);
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+    }
+
+    @Test
+    void a_missing_param_header_is_400_with_32020() throws Exception {
+      MockHttpServletResponse response = exchange(route("us-west1"));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.HEADER_MISMATCH);
+    }
+
+    @Test
+    void repeated_param_header_is_400() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("test/param-headers").header("Mcp-Param-Region", "us-west1", "us-west1"));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.HEADER_MISMATCH);
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+    }
+  }
+
+  @Nested
   class Error_envelopes_match_the_spec_schema {
 
     @Test

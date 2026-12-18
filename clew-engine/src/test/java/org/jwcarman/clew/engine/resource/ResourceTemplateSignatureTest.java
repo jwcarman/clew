@@ -86,6 +86,11 @@ class ResourceTemplateSignatureTest {
       return person.name();
     }
 
+    @ClewResourceTemplate(uriTemplate = "regions://{region}")
+    public String headed(@ClewParam(header = "Region") String region) {
+      return region;
+    }
+
     @ClewResourceTemplate(uriTemplate = "items://{id}")
     public Integer number(String id) {
       return id.length();
@@ -214,6 +219,17 @@ class ResourceTemplateSignatureTest {
     @Test
     void optional_variable_parameter_is_allowed() {
       assertThat(signature("optionalId").uriTemplate()).isEqualTo("items://{id}");
+    }
+
+    @Test
+    void a_header_parameter_fails_startup() {
+      var m = declared("headed");
+
+      assertThatThrownBy(() -> ResourceTemplateSignature.of(m, Templates.class, STRINGS))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(subject("headed"))
+          .hasMessageContaining("'region'")
+          .hasMessageContaining("@ClewParam(header");
     }
 
     @Test

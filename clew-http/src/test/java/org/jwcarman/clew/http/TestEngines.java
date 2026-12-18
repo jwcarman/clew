@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Progress;
@@ -76,6 +77,12 @@ final class TestEngines {
       throw new IllegalStateException(new InterruptedException("not a cancellation"));
     }
 
+    /** Mirrors its argument into the {@code Mcp-Param-Region} header. */
+    @ClewTool
+    public String route(@ClewParam(header = "Region") String region) {
+      return "routed to " + region;
+    }
+
     /** Reports two progress steps, then answers. */
     @ClewTool
     public String progress(ClewContext ctx) {
@@ -107,7 +114,8 @@ final class TestEngines {
 
   /**
    * Returns an engine with the tools, {@code test/notify}, {@code test/principal} (echoes the
-   * context's principal), {@code test/fail}, {@code test/error} and the extras.
+   * context's principal), {@code test/param-headers} (echoes the context's {@code Mcp-Param-*}
+   * headers), {@code test/fail}, {@code test/error} and the extras.
    */
   static ClewEngine create(Consumer<MethodRegistry> extras) {
     MethodRegistry methods = new MethodRegistry();
@@ -138,6 +146,8 @@ final class TestEngines {
     methods.register(
         "test/principal",
         (params, ctx, sink) -> JSON.createObjectNode().put("principal", ctx.principal()));
+    methods.register(
+        "test/param-headers", (params, ctx, sink) -> JSON.valueToTree(ctx.paramHeaders()));
     methods.register(
         "test/fail",
         (params, ctx, sink) -> {

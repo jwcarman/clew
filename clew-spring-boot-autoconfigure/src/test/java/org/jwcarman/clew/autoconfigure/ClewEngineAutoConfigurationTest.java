@@ -27,6 +27,8 @@ import java.lang.reflect.Type;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
@@ -37,6 +39,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -47,6 +50,7 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -74,6 +78,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.core.io.ClassPathResource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
@@ -105,6 +110,65 @@ class ClewEngineAutoConfigurationTest {
     @ClewTool(name = "greet")
     public String hello(String name) {
       return "Hi, " + name;
+    }
+  }
+
+  /** A tool whose input schema is read from a classpath resource. */
+  public static class Registrar {
+    @ClewTool(inputSchema = "schemas/register.json")
+    public String register(String name, Optional<String> email) {
+      return "Registered " + name + email.map(e -> " <" + e + ">").orElse("");
+    }
+  }
+
+  /** A tool whose schema resource does not exist. */
+  public static class LostSchema {
+    @ClewTool(inputSchema = "schemas/absent.json")
+    public String lost(String name) {
+      return name;
+    }
+  }
+
+  /** A tool whose schema resource lacks one of its parameters. */
+  public static class PartialSchema {
+    @ClewTool(inputSchema = "schemas/partial.json")
+    public String partial(String name, String email) {
+      return name + email;
+    }
+  }
+
+  /** A tool whose schema resource is not valid JSON. */
+  public static class BrokenSchema {
+    @ClewTool(inputSchema = "schemas/broken.json")
+    public String broken(String name) {
+      return name;
+    }
+  }
+
+  /** A tool whose schema resource describes an array, not an object. */
+  public static class ArraySchema {
+    @ClewTool(inputSchema = "schemas/array.json")
+    public String listed(String name) {
+      return name;
+    }
+  }
+
+  /** A shipping address, which cannot travel in a header. */
+  public record Address(String street, String city) {}
+
+  /** A tool that mirrors a record argument into a header, which fails startup. */
+  public static class RecordHeader {
+    @ClewTool
+    public String ship(@ClewParam(header = "Address") Address address) {
+      return address.city();
+    }
+  }
+
+  /** A tool that mirrors its region argument into the {@code Mcp-Param-Region} header. */
+  public static class Router {
+    @ClewTool
+    public String route(@ClewParam(header = "Region") String region) {
+      return "routed to " + region;
     }
   }
 
@@ -515,6 +579,15 @@ class ClewEngineAutoConfigurationTest {
       current = current.getCause();
     }
     return current;
+  }
+
+  /** Every message in {@code failure}'s cause chain, one per line. */
+  private static String messages(Throwable failure) {
+    StringBuilder messages = new StringBuilder();
+    for (Throwable current = failure; current != null; current = current.getCause()) {
+      messages.append(current.getMessage()).append('\n');
+    }
+    return messages.toString();
   }
 
   private static JsonNode call(AssertableApplicationContext context, String method, String params) {
@@ -965,6 +1038,119 @@ class ClewEngineAutoConfigurationTest {
                 .contains("second")
                 .contains("Greeter.greet")
                 .contains("OtherGreeter.hello");
+          });
+    }
+  }
+
+  @Nested
+  class Tool_schemas {
+
+    @Test
+    void input_schema_resource_replaces_the_generated_schema() {
+      runner
+          .withBean(Registrar.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode tool = call(context, "tools/list", "{}").get("tools").get(0);
+            assertThat(tool.get("inputSchema"))
+                .isEqualTo(
+                    JSON.readTree(
+                        new ClassPathResource("schemas/register.json").getContentAsByteArray()));
+
+            JsonNode result = callTool(context, "register", "{\"name\":\"Ada\"}");
+            assertThat(result.at("/content/0/text").asString()).isEqualTo("Registered Ada");
+          });
+    }
+
+    @Test
+    void missing_schema_resource_fails_startup() {
+      runner
+          .withBean(LostSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'lost'")
+                .contains(LostSchema.class.getName() + ".lost")
+                .contains("schemas/absent.json")
+                .contains("not found");
+          });
+    }
+
+    @Test
+    void schema_without_a_parameter_fails_startup() {
+      runner
+          .withBean(PartialSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'partial'")
+                .contains("schemas/partial.json")
+                .contains("'email'");
+          });
+    }
+
+    @Test
+    void a_schema_that_is_not_json_fails_startup() {
+      runner
+          .withBean(BrokenSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'broken'")
+                .contains("schemas/broken.json")
+                .contains("not valid JSON");
+          });
+    }
+
+    @Test
+    void a_schema_that_is_not_an_object_schema_fails_startup() {
+      runner
+          .withBean(ArraySchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'listed'")
+                .contains("schemas/array.json")
+                .contains("\"type\": \"object\"");
+          });
+    }
+
+    @Test
+    void header_on_a_record_parameter_fails_startup() {
+      runner
+          .withBean(RecordHeader.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains(RecordHeader.class.getName() + ".ship")
+                .contains("'address'")
+                .contains("string, integer or boolean");
+          });
+    }
+
+    @Test
+    void a_header_argument_is_advertised_and_checked_against_its_header() {
+      runner
+          .withBean(Router.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode tool = call(context, "tools/list", "{}").get("tools").get(0);
+            assertThat(tool.at("/inputSchema/properties/region/x-mcp-header").asString())
+                .isEqualTo("Region");
+            MethodHandler toolsCall =
+                context.getBean(MethodRegistry.class).find("tools/call").orElseThrow();
+            JsonNode params =
+                JSON.readTree("{\"name\":\"route\",\"arguments\":{\"region\":\"eu\"}}");
+
+            JsonNode result =
+                toolsCall.handle(
+                    params, CTX.withParamHeaders(Map.of("region", "eu")), new NoSink());
+
+            assertThat(result.at("/content/0/text").asString()).isEqualTo("routed to eu");
+            assertThatThrownBy(() -> toolsCall.handle(params, CTX, new NoSink()))
+                .isInstanceOfSatisfying(
+                    JsonRpcException.ProtocolError.class,
+                    e -> assertThat(e.code()).isEqualTo(-32020));
           });
     }
   }

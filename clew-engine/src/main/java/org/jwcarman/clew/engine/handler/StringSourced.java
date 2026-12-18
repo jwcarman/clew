@@ -24,15 +24,27 @@ public final class StringSourced {
   private StringSourced() {}
 
   /**
-   * Requires that {@code converter} can produce the type of every parameter but the context. Any
-   * other rule on a string-sourced parameter belongs here too, so every primitive applies it.
+   * Requires that {@code converter} can produce the type of every parameter but the context, and
+   * that no parameter sets {@code @ClewParam(header)}, which only tools have. Any other rule on a
+   * string-sourced parameter belongs here too, so every primitive applies it.
    *
    * @param label starts the startup error, such as {@code "Prompt method"}
-   * @throws IllegalStateException naming the method, the first parameter it cannot convert, its
-   *     type and the converter
+   * @throws IllegalStateException naming the method and the first parameter that sets a header, or
+   *     else the first parameter it cannot convert, its type and the converter
    */
   public static void requireConvertible(
       HandlerMethod handler, String label, StringConverter converter) {
+    for (HandlerParameter parameter : handler.parameters()) {
+      if (parameter.header() != null) {
+        throw new IllegalStateException(
+            ("%s: parameter '%s' has @ClewParam(header = \"%s\"), which applies to tool parameters"
+                    + " only; remove it")
+                .formatted(
+                    HandlerMethod.describe(label, handler.method(), handler.beanClass()),
+                    parameter.name(),
+                    parameter.header()));
+      }
+    }
     for (HandlerParameter parameter : handler.parameters()) {
       if (!parameter.isContext() && !converter.canConvert(parameter.type().type())) {
         throw new IllegalStateException(

@@ -17,6 +17,7 @@
 package org.jwcarman.clew.conformance;
 
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Progress;
@@ -77,6 +78,16 @@ public class ConformanceTools {
             TextResourceContents.of(
                     "test://mixed-content-resource", "{\"test\":\"data\",\"value\":123}")
                 .withMimeType("application/json")));
+  }
+
+  /**
+   * Mirrors its {@code region} argument into the {@code Mcp-Param-Region} header, for the draft
+   * suite's {@code http-custom-header-server-validation} scenario (SEP-2243).
+   */
+  @ClewTool(name = "test_header_param", description = "Routes to a region named in a header")
+  public String headerParam(
+      @ClewParam(header = "Region", description = "The region to route to") String region) {
+    return "Routed to " + region;
   }
 
   @ClewTool(name = "test_error_handling", description = "Always fails")

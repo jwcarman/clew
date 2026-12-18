@@ -114,6 +114,11 @@ class CompletionSignatureTest {
       return List.of(name + tone + count);
     }
 
+    @ClewCompletion(prompt = "greeting", argument = "name")
+    public List<String> headed(@ClewParam(header = "Name") String name) {
+      return List.of(name);
+    }
+
     @ClewCompletion(prompt = "greeting", argument = "count")
     public List<String> requiredPrimitiveArgument(int count) {
       return List.of(String.valueOf(count));
@@ -255,6 +260,17 @@ class CompletionSignatureTest {
           .hasMessageContaining("Completers.primitiveContext")
           .hasMessageContaining("parameter 'count'")
           .hasMessageContaining("primitive");
+    }
+
+    @Test
+    void a_header_parameter_fails() {
+      Method m = method("headed");
+
+      assertThatThrownBy(() -> CompletionSignature.of(m, Completers.class, STRINGS))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Completers.headed")
+          .hasMessageContaining("'name'")
+          .hasMessageContaining("@ClewParam(header");
     }
 
     @ParameterizedTest

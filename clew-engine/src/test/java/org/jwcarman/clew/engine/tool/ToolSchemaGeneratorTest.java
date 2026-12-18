@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -190,6 +191,36 @@ class ToolSchemaGeneratorTest {
     }
 
     @ClewTool
+    public String routed(
+        @ClewParam(header = "Region") String region,
+        @ClewParam(header = "Priority") int priority,
+        @ClewParam(header = "Verbose") Optional<Boolean> verbose,
+        @ClewParam(header = "Sky") Sky sky,
+        String query) {
+      return query;
+    }
+
+    @ClewTool
+    public String sharedSky(@ClewParam(header = "From") Sky from, Sky to) {
+      return "";
+    }
+
+    @ClewTool
+    public String headerOnDouble(@ClewParam(header = "Ratio") double ratio) {
+      return "";
+    }
+
+    @ClewTool
+    public String headerOnRecord(@ClewParam(header = "Item") Item item) {
+      return "";
+    }
+
+    @ClewTool
+    public String headerOnList(@ClewParam(header = "Skus") List<String> skus) {
+      return "";
+    }
+
+    @ClewTool
     public ObjectNode jsonObject() {
       return null;
     }
@@ -330,6 +361,73 @@ class ToolSchemaGeneratorTest {
       assertThat(schema.has("$defs")).isFalse();
       assertThat(schema.has("required")).isFalse();
       assertThat(schema.get("properties").isEmpty()).isTrue();
+    }
+  }
+
+  @Nested
+  class Header_parameters {
+
+    @Test
+    void header_parameter_carries_x_mcp_header() {
+      var schema = input("routed");
+
+      assertThat(schema.at("/properties/region/x-mcp-header").asString()).isEqualTo("Region");
+      assertThat(schema.at("/properties/region/type").asString()).isEqualTo("string");
+      assertThat(schema.at("/properties/query").has("x-mcp-header")).isFalse();
+    }
+
+    @Test
+    void integer_boolean_and_enum_parameters_may_carry_a_header() {
+      var schema = input("routed");
+
+      assertThat(schema.at("/properties/priority/x-mcp-header").asString()).isEqualTo("Priority");
+      assertThat(schema.at("/properties/priority/type").asString()).isEqualTo("integer");
+      assertThat(schema.at("/properties/verbose/x-mcp-header").asString()).isEqualTo("Verbose");
+      assertThat(schema.at("/properties/verbose/type").asString()).isEqualTo("boolean");
+      assertThat(schema.at("/properties/sky/x-mcp-header").asString()).isEqualTo("Sky");
+      assertThat(schema.at("/properties/sky/type").asString()).isEqualTo("string");
+    }
+
+    @Test
+    void a_header_property_states_its_type_in_place_even_when_the_type_is_shared() {
+      var schema = input("sharedSky");
+
+      assertThat(schema.at("/properties/from/type").asString()).isEqualTo("string");
+      assertThat(schema.at("/properties/from/x-mcp-header").asString()).isEqualTo("From");
+      assertThat(schema.at("/properties/from").has("$ref")).isFalse();
+      assertThat(schema.at("/properties/to/$ref").asString()).isEqualTo("#/$defs/Sky");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void a_number_parameter_cannot_carry_a_header() {
+      var sig = signature("headerOnDouble");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName() + ".headerOnDouble")
+          .hasMessageContaining("'ratio'")
+          .hasMessageContaining("number");
+    }
+
+    @Test
+    void a_record_parameter_cannot_carry_a_header() {
+      var sig = signature("headerOnRecord");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'item'")
+          .hasMessageContaining("string, integer or boolean");
+    }
+
+    @Test
+    void a_list_parameter_cannot_carry_a_header() {
+      var sig = signature("headerOnList");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'skus'")
+          .hasMessageContaining("array");
     }
   }
 

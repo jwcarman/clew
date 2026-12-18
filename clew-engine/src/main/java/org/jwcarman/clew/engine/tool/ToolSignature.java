@@ -16,9 +16,14 @@
 package org.jwcarman.clew.engine.tool;
 
 import java.lang.reflect.Method;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -34,7 +39,11 @@ import org.jwcarman.specular.TypeRef;
  */
 public record ToolSignature(String name, String title, String description, HandlerMethod handler) {
 
-  private static final String LABEL = "Tool method";
+  /** Starts every startup error about a tool method. */
+  static final String LABEL = "Tool method";
+
+  /** A header suffix clew accepts: a safe subset of the HTTP token characters. */
+  private static final Pattern HEADER_SUFFIX = Pattern.compile("[A-Za-z0-9-]+");
 
   /** Requires the name and the handler method. */
   public ToolSignature {
@@ -62,6 +71,11 @@ public record ToolSignature(String name, String title, String description, Handl
     return handler.resultType();
   }
 
+  /** Names the tool method in a startup error, as {@link HandlerMethod#describe} does. */
+  String subject() {
+    return HandlerMethod.describe(LABEL, method(), beanClass());
+  }
+
   /** Returns whether the tool returns nothing. */
   public boolean returnsVoid() {
     return handler.returnsVoid();
@@ -71,19 +85,46 @@ public record ToolSignature(String name, String title, String description, Handl
    * Derives the signature of {@code method} as a tool of {@code beanClass}.
    *
    * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}
-   * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method, or if the tool
-   *     name cannot travel in the {@code Mcp-Name} header
+   * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method, if the tool name
+   *     cannot travel in the {@code Mcp-Name} header, or if a {@code @ClewParam(header)} is not
+   *     letters, digits and {@code -}, or repeats another parameter's ignoring case
    */
   public static ToolSignature of(Method method, Class<?> beanClass) {
     HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
     ClewTool tool = method.getAnnotation(ClewTool.class);
     String name = HandlerNames.nameOrDefault(tool == null ? "" : tool.name(), method);
-    HeaderSafe.requireName(HandlerMethod.describe(LABEL, method, beanClass), name);
+    String subject = HandlerMethod.describe(LABEL, method, beanClass);
+    HeaderSafe.requireName(subject, name);
+    requireHeaders(subject, handler.parameters());
     return new ToolSignature(
         name,
         tool == null ? null : emptyToNull(tool.title()),
         tool == null ? null : emptyToNull(tool.description()),
         handler);
+  }
+
+  /** Header suffixes must be well-formed and, as header names are, unique ignoring case. */
+  private static void requireHeaders(String subject, List<HandlerParameter> parameters) {
+    Map<String, HandlerParameter> seen = new HashMap<>();
+    for (HandlerParameter parameter : parameters) {
+      String header = parameter.header();
+      if (header == null) {
+        continue;
+      }
+      if (!HEADER_SUFFIX.matcher(header).matches()) {
+        throw new IllegalStateException(
+            ("%s: parameter '%s' has @ClewParam(header = \"%s\"), but a header suffix must be"
+                    + " letters, digits and '-' only")
+                .formatted(subject, parameter.name(), header.replaceAll("\\p{Cntrl}", "?")));
+      }
+      HandlerParameter earlier = seen.putIfAbsent(header.toLowerCase(Locale.ROOT), parameter);
+      if (earlier != null) {
+        throw new IllegalStateException(
+            ("%s: parameters '%s' and '%s' both map to header %s%s; header names ignore case, so"
+                    + " each parameter needs its own")
+                .formatted(subject, earlier.name(), parameter.name(), ParamHeaders.PREFIX, header));
+      }
+    }
   }
 
   private static String emptyToNull(String value) {

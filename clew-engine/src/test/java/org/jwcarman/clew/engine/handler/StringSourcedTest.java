@@ -27,6 +27,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewParam;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StringSourcedTest {
@@ -45,6 +46,10 @@ class StringSourcedTest {
 
     public String record(String name, Person person) {
       return name + person;
+    }
+
+    public String headed(String name, @ClewParam(header = "Tone") String tone) {
+      return name + tone;
     }
   }
 
@@ -90,6 +95,19 @@ class StringSourcedTest {
         .hasMessageContaining("'person'")
         .hasMessageContaining(Person.class.getName())
         .hasMessageContaining(DefaultStringConverter.class.getName());
+  }
+
+  @Test
+  void a_header_parameter_fails_startup_naming_the_method_and_the_parameter() {
+    HandlerMethod handler = handler("headed");
+    StringConverter converter = new DefaultStringConverter();
+
+    assertThatThrownBy(() -> StringSourced.requireConvertible(handler, "Prompt method", converter))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageStartingWith("Prompt method " + Handlers.class.getName() + ".headed")
+        .hasMessageContaining("'tone'")
+        .hasMessageContaining("@ClewParam(header = \"Tone\")")
+        .hasMessageContaining("tool parameters only");
   }
 
   @Test

@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 
@@ -76,6 +77,37 @@ class ToolSignatureTest {
     @ClewTool(name = "trailing ")
     public String trailingSpaceName() {
       return "";
+    }
+
+    @ClewTool
+    public String routed(@ClewParam(header = "Region-2") String region, String query) {
+      return region + query;
+    }
+
+    @ClewTool
+    public String spacedHeader(@ClewParam(header = "My Region") String region) {
+      return region;
+    }
+
+    @ClewTool
+    public String colonHeader(@ClewParam(header = "Region:") String region) {
+      return region;
+    }
+
+    @ClewTool
+    public String nonAsciiHeader(@ClewParam(header = "Région") String region) {
+      return region;
+    }
+
+    @ClewTool
+    public String underscoreHeader(@ClewParam(header = "My_Region") String region) {
+      return region;
+    }
+
+    @ClewTool
+    public String duplicateHeaders(
+        @ClewParam(header = "Region") String from, @ClewParam(header = "REGION") String to) {
+      return from + to;
     }
   }
 
@@ -192,6 +224,42 @@ class ToolSignatureTest {
     @Test
     void a_name_of_printable_ascii_is_accepted() {
       assertThat(signature("spacedName").name()).isEqualTo("spaced name");
+    }
+  }
+
+  @Nested
+  class Header_parameters {
+
+    @Test
+    void the_header_suffix_is_kept_on_the_parameter() {
+      var sig = signature("routed");
+
+      assertThat(sig.parameters().get(0).header()).isEqualTo("Region-2");
+      assertThat(sig.parameters().get(1).header()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"spacedHeader", "colonHeader", "nonAsciiHeader", "underscoreHeader"})
+    void a_header_outside_letters_digits_and_hyphens_is_rejected(String method) {
+      var m = declared(method);
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool method " + Tools.class.getName() + "." + method)
+          .hasMessageContaining("'region'")
+          .hasMessageContaining("letters, digits and '-'");
+    }
+
+    @Test
+    void headers_that_differ_only_in_case_are_rejected_naming_both_parameters() {
+      var m = declared("duplicateHeaders");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("duplicateHeaders")
+          .hasMessageContaining("'from'")
+          .hasMessageContaining("'to'")
+          .hasMessageContaining("Mcp-Param-REGION");
     }
   }
 }

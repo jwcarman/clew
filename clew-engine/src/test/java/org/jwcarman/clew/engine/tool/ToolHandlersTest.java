@@ -33,6 +33,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -277,6 +278,16 @@ class ToolHandlersTest {
       throw new IllegalStateException(new InterruptedException("not a cancellation"));
     }
 
+    /** Mirrors three arguments into {@code Mcp-Param-*} headers. */
+    @ClewTool
+    public String route(
+        @ClewParam(header = "Region") String region,
+        @ClewParam(header = "Priority") Optional<Integer> priority,
+        @ClewParam(header = "Verbose") Optional<Boolean> verbose,
+        String query) {
+      return "%s %s %s %s".formatted(region, priority.orElse(null), verbose.orElse(null), query);
+    }
+
     /** Reports two progress steps, then whether it saw a cancellation. */
     @ClewTool
     public String steps(ClewContext ctx) {
@@ -404,7 +415,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(29);
+      assertThat(listed).hasSize(30);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -941,6 +952,122 @@ class ToolHandlersTest {
       call("{\"name\":\"steps\",\"arguments\":{\"ctx\":\"not a context\"}}");
 
       assertThat(onlyResult().path("isError").asBoolean()).isFalse();
+    }
+  }
+
+  @Nested
+  class Header_parameters {
+
+    private void route(String arguments, Map<String, String> headers) {
+      send(
+          "tools/call",
+          "{\"name\":\"route\",\"arguments\":" + arguments + "}",
+          CTX.withParamHeaders(headers));
+    }
+
+    private void assertHeaderMismatch(String header) {
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH);
+      assertThat(error.message()).contains("Mcp-Param-" + header);
+    }
+
+    @Test
+    void matching_header_passes() {
+      route("{\"region\":\"us-west1\",\"query\":\"q\"}", Map.of("region", "us-west1"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("us-west1 null null q");
+    }
+
+    @Test
+    void a_base64_header_is_decoded_before_comparing() {
+      route(
+          "{\"region\":\"Hello, 世界\",\"query\":\"q\"}",
+          Map.of("region", "=?base64?SGVsbG8sIOS4lueVjA==?="));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).startsWith("Hello, 世界");
+    }
+
+    @Test
+    void integers_and_booleans_compare_by_their_text() {
+      route(
+          "{\"region\":\"r\",\"priority\":42,\"verbose\":false,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "42.0", "verbose", "false"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r 42 false q");
+    }
+
+    @Test
+    void missing_header_with_body_value_is_header_mismatch() {
+      route("{\"region\":\"us-west1\",\"query\":\"q\"}", Map.of());
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void mismatched_header_is_header_mismatch() {
+      route("{\"region\":\"us-west1\",\"query\":\"q\"}", Map.of("region", "eu-west1"));
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void invalid_base64_is_header_mismatch() {
+      route("{\"region\":\"Hello\",\"query\":\"q\"}", Map.of("region", "=?base64?SGVsbG8?="));
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void a_header_without_an_argument_is_header_mismatch() {
+      route("{\"region\":\"r\",\"query\":\"q\"}", Map.of("region", "r", "priority", "1"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_null_argument_expects_no_header() {
+      route("{\"region\":\"r\",\"priority\":null,\"query\":\"q\"}", Map.of("region", "r"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r null null q");
+    }
+
+    @Test
+    void a_differently_written_integer_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"priority\":42,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "forty-two"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_boolean_header_must_be_lower_case() {
+      route(
+          "{\"region\":\"r\",\"verbose\":true,\"query\":\"q\"}",
+          Map.of("region", "r", "verbose", "TRUE"));
+
+      assertHeaderMismatch("Verbose");
+    }
+
+    @Test
+    void a_non_scalar_argument_is_header_mismatch() {
+      route("{\"region\":{\"name\":\"r\"},\"query\":\"q\"}", Map.of("region", "r"));
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void headers_of_arguments_without_a_header_are_ignored() {
+      route("{\"region\":\"r\",\"query\":\"q\"}", Map.of("region", "r", "query", "other"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r null null q");
+    }
+
+    @Test
+    void the_mismatch_message_never_echoes_the_values() {
+      route("{\"region\":\"secret-a\",\"query\":\"q\"}", Map.of("region", "secret-b"));
+
+      assertThat(onlyError().message()).doesNotContain("secret");
     }
   }
 

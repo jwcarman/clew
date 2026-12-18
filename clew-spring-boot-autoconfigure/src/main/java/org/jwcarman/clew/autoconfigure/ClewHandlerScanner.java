@@ -16,6 +16,8 @@
 
 package org.jwcarman.clew.autoconfigure;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -68,8 +70,12 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.core.MethodIntrospector;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.util.ClassUtils;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Finds the clew handler methods ({@code @ClewTool}, {@code @ClewPrompt}, {@code @ClewResource},
@@ -210,7 +216,44 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     for (Found handler : annotated(found, ClewTool.class)) {
       ToolSignature signature = ToolSignature.of(handler.method(), handler.userClass());
       requireUnique("tool name", signature.name(), handler, seen);
-      tools.register(RegisteredTool.of(signature, schemas, handler.bean(), json));
+      RegisteredTool tool = RegisteredTool.of(signature, schemas, handler.bean(), json);
+      String inputSchema = handler.method().getAnnotation(ClewTool.class).inputSchema();
+      tools.register(inputSchema.isEmpty() ? tool : withInputSchema(tool, handler, inputSchema));
+    }
+  }
+
+  /**
+   * Replaces the generated input schema with the one in the classpath resource {@code path},
+   * resolved with the bean class's class loader. The schema is user text, so the binding mapper
+   * reads it.
+   */
+  private RegisteredTool withInputSchema(RegisteredTool tool, Found handler, String path) {
+    String subject =
+        "Tool '%s' declared by %s: its input schema resource '%s'"
+            .formatted(tool.signature().name(), handler.origin(), path);
+    ClassPathResource resource = new ClassPathResource(path, handler.userClass().getClassLoader());
+    if (!resource.exists()) {
+      throw new IllegalStateException(
+          subject
+              + " was not found on the classpath; give a path from the classpath root, such as"
+              + " \"schemas/my-tool.json\"");
+    }
+    JsonNode schema;
+    try {
+      schema = json.readTree(resource.getContentAsByteArray());
+    } catch (IOException e) {
+      throw new UncheckedIOException(subject + " could not be read", e);
+    } catch (JacksonException e) {
+      throw new IllegalStateException(subject + " is not valid JSON", e);
+    }
+    if (!(schema instanceof ObjectNode object)) {
+      throw new IllegalStateException(
+          subject + " must hold a JSON object whose root is \"type\": \"object\"");
+    }
+    try {
+      return tool.withInputSchema(object);
+    } catch (IllegalStateException e) {
+      throw new IllegalStateException(subject + " does not agree with the method", e);
     }
   }
 

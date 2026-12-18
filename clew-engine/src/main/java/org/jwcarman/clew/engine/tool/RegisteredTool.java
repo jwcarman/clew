@@ -16,9 +16,14 @@
 
 package org.jwcarman.clew.engine.tool;
 
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
+import org.jwcarman.clew.engine.handler.HandlerParameter;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -56,5 +61,81 @@ public record RegisteredTool(
         schemas.inputSchema(signature),
         schemas.outputSchema(signature).orElse(null),
         new HandlerInvoker(signature.handler(), bean, json));
+  }
+
+  /**
+   * Returns a copy that advertises {@code schema}, a user-supplied input schema, instead of the
+   * generated one; binding still follows the signature.
+   *
+   * <p>The schema must agree with the signature by name only: its root is {@code "type": "object"},
+   * its {@code properties} name exactly the tool's arguments, its top-level {@code required} lists
+   * every required argument (it may list optional ones too), and a property has {@code
+   * x-mcp-header} exactly when its argument has a {@code @ClewParam(header)}, with the same value.
+   * Property types are not cross-checked.
+   *
+   * @throws IllegalStateException naming the tool and the disagreement
+   */
+  public RegisteredTool withInputSchema(ObjectNode schema) {
+    String subject = "Tool '%s' (%s)".formatted(signature.name(), signature.subject());
+    JsonNode type = schema.get("type");
+    if (type == null || !type.isString() || !type.asString().equals("object")) {
+      throw new IllegalStateException(
+          subject + ": its input schema's root must be \"type\": \"object\"");
+    }
+    if (!(schema.get("properties") instanceof ObjectNode properties)) {
+      throw new IllegalStateException(
+          subject + ": its input schema has no \"properties\" object naming its arguments");
+    }
+    Set<String> required = new HashSet<>();
+    if (schema.get("required") instanceof ArrayNode list) {
+      list.valueStream().filter(JsonNode::isString).map(JsonNode::asString).forEach(required::add);
+    }
+    Set<String> arguments = new HashSet<>();
+    for (HandlerParameter parameter : signature.parameters()) {
+      if (!parameter.isContext()) {
+        arguments.add(parameter.name());
+        requireAgreement(subject, parameter, properties.get(parameter.name()), required);
+      }
+    }
+    for (String property : properties.propertyNames()) {
+      if (!arguments.contains(property)) {
+        throw new IllegalStateException(
+            ("%s: its input schema has the property '%s', but the method has no parameter of that"
+                    + " name, so the argument would be ignored")
+                .formatted(subject, property));
+      }
+    }
+    return new RegisteredTool(signature, schema.deepCopy(), outputSchema, invoker);
+  }
+
+  private static void requireAgreement(
+      String subject, HandlerParameter parameter, JsonNode property, Set<String> required) {
+    String name = parameter.name();
+    if (property == null) {
+      throw new IllegalStateException(
+          "%s: its input schema's \"properties\" lacks the argument '%s'".formatted(subject, name));
+    }
+    if (parameter.required() && !required.contains(name)) {
+      throw new IllegalStateException(
+          ("%s: the argument '%s' is required (declare it Optional or @ClewParam(required = false)"
+                  + " otherwise), but the input schema's top-level \"required\" does not list it")
+              .formatted(subject, name));
+    }
+    JsonNode header = property.get(ToolSchemaGenerator.X_MCP_HEADER);
+    if (parameter.header() != null
+        && (header == null
+            || !header.isString()
+            || !header.asString().equals(parameter.header()))) {
+      throw new IllegalStateException(
+          ("%s: the argument '%s' has @ClewParam(header = \"%s\"), so its input schema property"
+                  + " must have \"x-mcp-header\": \"%s\"")
+              .formatted(subject, name, parameter.header(), parameter.header()));
+    }
+    if (parameter.header() == null && header != null) {
+      throw new IllegalStateException(
+          ("%s: the input schema property '%s' has \"x-mcp-header\", but its parameter has no"
+                  + " @ClewParam(header = ...), so clew would not check the header")
+              .formatted(subject, name));
+    }
   }
 }

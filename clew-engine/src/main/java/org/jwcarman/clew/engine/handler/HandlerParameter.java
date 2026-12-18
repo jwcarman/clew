@@ -20,10 +20,12 @@ import org.jwcarman.specular.TypeRef;
 
 /**
  * One parameter of a handler: its name in the arguments object, its fully resolved type, whether it
- * must be supplied, and its description (or null). A {@link ClewContext} parameter is not an
- * argument; see {@link #isContext()}.
+ * must be supplied, its description (or null) and the {@code Mcp-Param-*} header suffix it is
+ * mirrored into (or null). A {@link ClewContext} parameter is not an argument; see {@link
+ * #isContext()}.
  */
-public record HandlerParameter(String name, TypeRef<?> type, boolean required, String description) {
+public record HandlerParameter(
+    String name, TypeRef<?> type, boolean required, String description, String header) {
 
   /**
    * Returns whether this parameter receives the request's {@link ClewContext} rather than an

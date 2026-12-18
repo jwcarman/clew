@@ -156,7 +156,7 @@ public record HandlerMethod(
                   subject.beanClass().getName()));
     }
     ClewParam clewParam = parameter.getAnnotation(ClewParam.class);
-    HandlerParameter context = new HandlerParameter(parameter.getName(), type, false, null);
+    HandlerParameter context = new HandlerParameter(parameter.getName(), type, false, null, null);
     if (context.isContext()) {
       // The request's ClewContext, not an argument: it needs no name, is never required and has
       // no description. Its name may be arg0, so errors name its position.
@@ -178,7 +178,8 @@ public record HandlerMethod(
         parameterName(parameter, position, clewParam, subject),
         type,
         !optional && (clewParam == null || clewParam.required()),
-        clewParam == null ? null : emptyToNull(clewParam.description()));
+        clewParam == null ? null : emptyToNull(clewParam.description()),
+        clewParam == null ? null : emptyToNull(clewParam.header()));
   }
 
   /** Whether {@code type} is, implements or contains ClewContext anywhere in its structure. */
