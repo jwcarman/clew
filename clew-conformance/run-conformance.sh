@@ -15,18 +15,19 @@
 # limitations under the License.
 #
 
-# Builds the conformance app, starts it on port 8081, runs the official MCP conformance suite
+# Builds the conformance app, starts it on port 8081 (or $CLEW_CONFORMANCE_PORT),
+# runs the official MCP conformance suite
 # against it (the active pass, then the draft pass), stops it, and exits non-zero if either pass
 # fails. Run it from anywhere.
 #
 # To list the scenarios:
-#   npx @modelcontextprotocol/conformance@0.2.0-alpha.10 list --server --spec-version 2026-07-28
+#   npx @modelcontextprotocol/conformance@0.2.0 list --server --spec-version 2026-07-28
 
 set -euo pipefail
 
-SUITE_VERSION="0.2.0-alpha.10"
+SUITE_VERSION="0.2.0"
 SPEC_VERSION="2026-07-28"
-PORT=8081
+PORT="${CLEW_CONFORMANCE_PORT:-8081}"
 URL="http://localhost:${PORT}/mcp"
 READY_TIMEOUT_SECONDS=60
 
@@ -79,7 +80,7 @@ fi
 export CLEW_REPLAY_ACTIVE_KEY
 
 echo "Starting the conformance app on port ${PORT} (log: ${LOG})..."
-java -jar "${JAR}" >"${LOG}" 2>&1 &
+java -jar "${JAR}" --server.port="${PORT}" >"${LOG}" 2>&1 &
 APP_PID=$!
 
 # Any HTTP answer means the server is up: a bare GET on the endpoint gets 405.

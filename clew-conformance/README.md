@@ -23,7 +23,7 @@ and port 8081 free. The script:
    `clew-conformance/target/conformance-app.log`, and waits up to 60 seconds for it to answer;
 3. runs the suite against `http://localhost:8081/mcp`:
    ```bash
-   npx @modelcontextprotocol/conformance@0.2.0-alpha.10 server \
+   npx @modelcontextprotocol/conformance@0.2.0 server \
      --url http://localhost:8081/mcp \
      --spec-version 2026-07-28 \
      --expected-failures clew-conformance/expected-failures.yaml
@@ -38,7 +38,7 @@ for each run (`openssl rand -base64 32`) and passes it as `CLEW_REPLAY_ACTIVE_KE
 relaxed binding maps to that property; set the variable first to use your own. No key is
 committed.
 
-The suite version is pinned to **0.2.0-alpha.10**. Changing it is a deliberate step: new suite
+The suite version is pinned to **0.2.0**. Changing it is a deliberate step: new suite
 versions add and change scenarios.
 
 To run the app on its own, for example to point one scenario at it:
@@ -47,11 +47,11 @@ To run the app on its own, for example to point one scenario at it:
 ./mvnw -q -pl clew-conformance -am package -DskipTests
 CLEW_REPLAY_ACTIVE_KEY=$(openssl rand -base64 32) \
   java -jar clew-conformance/target/clew-conformance-0.1.0-SNAPSHOT.jar
-npx @modelcontextprotocol/conformance@0.2.0-alpha.10 server \
+npx @modelcontextprotocol/conformance@0.2.0 server \
   --url http://localhost:8081/mcp --spec-version 2026-07-28 --scenario tools-list
 ```
 
-`npx @modelcontextprotocol/conformance@0.2.0-alpha.10 list --server --spec-version 2026-07-28`
+`npx @modelcontextprotocol/conformance@0.2.0 list --server --spec-version 2026-07-28`
 lists every server scenario.
 
 ## The app
@@ -94,38 +94,32 @@ Its answers are plain records, bound through the application's mapper.
 
 ## Expected failures
 
-`expected-failures.yaml` lists the scenarios of the active suite that fail because clew does not
-implement them. Every active scenario is implemented, so the list is empty (`server: []`) and the
-suite fails on any failing scenario. Were an entry added later, the suite would fail only on
-*unexpected* failures.
+`expected-failures.yaml` lists the scenarios of the active suite that fail, each with its reason,
+either as a whole scenario or, as `scenario:check-id`, as one check, so that the other checks of
+that scenario stay gated. The suite fails on any failure not listed.
 
 The list must only shrink: the suite also fails when a listed scenario starts passing, so a stale
 entry cannot linger. Discovery, tools, header, error and transport scenarios are never listed.
 
-`expected-failures-draft.yaml` does the same for the draft pass, with entries for a whole scenario
-or, as `scenario:check-id`, for one check, so that the other checks of that scenario stay gated.
+`expected-failures-draft.yaml` does the same for the draft pass. Suite 0.2.0's draft suite is
+empty, so the file is `server: []`.
+
+### Known gaps (suite 0.2.0)
+
+All 37 active scenarios run; 105 checks pass and 7 fail, every one of them listed:
+
+- `input-required-result-basic-sampling`, `-basic-list-roots`, `-multiple-input-requests` and
+  `-capability-check`: they need Sampling or Roots, deprecated under SEP-2577. Deprecated
+  features are not implemented.
+- `server-stateless`, three checks: `sep-2575-server-rejects-undeclared-capability` and
+  `sep-2575-missing-capability-http-400` need sampling (deprecated, as above), and
+  `sep-2575-server-no-log-without-loglevel` needs logging, also deprecated under SEP-2577 and
+  not implemented.
 
 ## The other suites
 
 Without `--suite`, the suite runs its *active* scenarios, which is the first pass above. The
 *pending* suite (`--suite pending`) holds scenarios the suite itself does not yet treat as
-settled, and is not part of the gate; all three of its scenarios pass (`json-schema-2020-12` 7/7,
-`http-header-validation` 13/13, `http-custom-header-server-validation` 9/9). The *draft* suite
-(`--suite draft`) is the second pass of the script, gated by `expected-failures-draft.yaml`.
-
-### Known draft-suite gaps
-
-Found by running `--suite draft` against this app (suite 0.2.0-alpha.10):
-
-- `caching`, `http-header-validation`, `http-custom-header-server-validation`,
-  `sep-2164-resource-not-found` and the `input-required-result-*` scenarios for elicitation
-  (basic-elicitation, request-state, multi-round, non-tool-request, result-type, tampered-state,
-  missing-input-response, ignore-extra-params, validate-input, unsupported-methods) pass.
-- The listed failures are:
-  - `input-required-result-basic-sampling`, `-basic-list-roots`, `-multiple-input-requests` and
-    `-capability-check`: they need Sampling or Roots, deprecated under SEP-2577. Deprecated
-    features are not implemented.
-  - `server-stateless`, three checks: `sep-2575-server-rejects-undeclared-capability` and
-    `sep-2575-missing-capability-http-400` need sampling (deprecated, as above), and
-    `sep-2575-server-no-log-without-loglevel` needs logging, also deprecated under SEP-2577 and
-    not implemented.
+settled, and is not part of the gate. The *draft* suite (`--suite draft`) holds requirements
+newer than 2026-07-28; it is the second pass of the script, gated by
+`expected-failures-draft.yaml`.

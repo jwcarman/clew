@@ -174,7 +174,7 @@ every design decision.
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
 | `clew-oauth2` | Slim OAuth2 resource-server support |
-| `clew-redis` | Redis `TaskStore` and cancel-signal channel |
+| `clew-redis` | Redis `TaskStore` |
 | `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors. `clew-http` and Spring MVC are optional dependencies: without them the engine still auto-configures and the HTTP transport backs off |
 | `clew-streamable-http-spring-boot-starter` | Dependency bundle for an MCP server over Streamable HTTP: api + engine + http + autoconfigure. A later transport gets its own starter |
 | `clew-bom` | BOM |
@@ -192,10 +192,11 @@ Nothing outside the task store holds state between requests:
 - no sticky routing;
 - no in-memory caches that affect correctness.
 
-One documented exception: each node keeps a map of its in-flight requests,
-keyed by principal and request id, so a `notifications/cancelled` can
-reach the running thread (§10). It only points at running threads; losing
-it loses nothing but a cancel.
+One documented exception: each node keeps a map from task ID to the task
+executions it is running, so its heartbeat can interrupt one that was
+cancelled or lost its lease (§9.3, §9.4). It only points at running
+threads; losing it loses nothing, because the lease expires and another
+node takes over. Plain calls keep no such map (James, 2026-12-18).
 
 The `requestState` token is self-contained. The only configuration nodes
 must share is the token encryption key (§8.6) and, for multi-node tasks,
@@ -368,14 +369,39 @@ effects without downstream keys need a task.
 
 ## 9. Tasks
 
-### 9.1 Decision rule (kept from mocapi)
+clew implements the `io.modelcontextprotocol/tasks` extension as SEP-2663
+defines it (spec text: `seps/2663-tasks-extension.md`). The 2025-11-25
+experimental tasks this section first described are not wire-compatible
+with it and are not supported (SEP-2663).
 
-| Tool | Client declares tasks | Result |
+### 9.1 Decision rule (SEP-2663; James, 2026-12-18)
+
+The server alone decides whether a `tools/call` becomes a task. There is
+no per-call `task` hint and no tool-level `taskSupport` field. A legacy
+`task` parameter is ignored: it is not an error, and it is not an opt-in.
+
+| Tool | Client declares the extension on this request | Result |
 |---|---|---|
 | No `@ClewTask` | any | Always synchronous |
-| `@ClewTask` | yes | `CreateTaskResult`; the body runs as a task |
-| `@ClewTask` | no | Synchronous |
-| `@ClewTask(required = true)` | no | Rejected |
+| `@ClewTask` | yes | Synchronous until the first step, then `CreateTaskResult` |
+| `@ClewTask` | no | Synchronous, steps journaled in the `requestState` token (§8.6) |
+| `@ClewTask(required = true)` | no | -32021 with `requiredCapabilities.extensions["io.modelcontextprotocol/tasks"]`, before the handler runs |
+
+**A task begins at its first step (James, 2026-12-18).** Elicits before
+the first `ctx.step` are ordinary synchronous rounds (`InputRequiredResult`,
+§8). The first step that is not already journaled hands off:
+1. clew stores the journal in a new task record;
+2. it returns `CreateTaskResult`;
+3. a background execution replays the handler from the top.
+
+This is SEP-2663's rule that MRTR exchanges are resolved synchronously
+before `CreateTaskResult`. Further details:
+- A tool that returns before any step gives an ordinary result (SEP-2663's
+  immediate result).
+- A `@ClewTask` tool without a `ClewContext` parameter cannot step, so it
+  hands off before it runs.
+- The task keeps the execution ID of the synchronous phase, so `StepKey`s
+  do not change across the handoff.
 
 The tool body never knows whether it is running as a task.
 
@@ -393,19 +419,21 @@ interface TaskStore {
   deterministic and side-effect-free, because stores may retry it under
   compare-and-set.
 - A `TaskRecord` holds:
-  - the task ID;
-  - its status: `working`, `input_required`, `completed`, `failed` or
-    `cancelled`;
-  - the status message;
-  - the original request;
-  - the principal;
+  - the task ID and the execution ID;
+  - the request: tool name, arguments, client capabilities, principal,
+    takeover policy, created-at and TTL;
+  - the phase: status (`working`, `input_required`, `completed`, `failed`
+    or `cancelled`), status message, last-updated-at, and the outcome (the
+    tool result when completed, the JSON-RPC error when failed);
   - the journal;
-  - the result or error;
-  - created-at and TTL;
+  - the pending input: the key and request, plus the responses delivered by
+    `tasks/update`;
   - the lease (owner node ID and expiry).
 - Terminal states are final: transitions out of them do nothing.
 - Expiry is checked on every read with an absolute deadline
   (created-at + TTL). The backend's own TTL is garbage collection only.
+- `create` returns only once a `get` for the task would resolve
+  (SEP-2663's strong create).
 - Implementations:
   - in-memory (default, single node), in `clew-engine`;
   - Redis, in `clew-redis`: one key per task, with optimistic
@@ -415,13 +443,22 @@ interface TaskStore {
 ### 9.3 Execution, leases and takeover
 
 **Starting.** An execution runs on the node that received the triggering
-request: `tools/call` for the first round, `tasks/update` for later
-rounds. That node atomically claims a **lease**, and while executing
-renews it with a heartbeat. Defaults: a 30 s lease, renewed every 10 s
-(*my call*).
+request: `tools/call` for the handoff, or `tasks/update` for a resume. That
+node atomically claims a **lease**, and while executing renews it with a
+heartbeat. Defaults: a 30 s lease, renewed every 10 s (*my call*).
 
 **Recording.** After each step or elicit, the journal is persisted to the
 store before execution continues.
+
+**Input.** An unanswered elicit inside a task settles `input_required`:
+- `tasks/get` shows its `inputRequests` (one at a time; several inputs at
+  once are out of scope, James).
+- The execution ends and releases its lease.
+- `tasks/update` with a response for the pending key atomically moves the
+  task back to `working`, claims a lease, and starts a new execution, which
+  replays from the journal. Concurrent updates resume exactly once.
+- Responses for keys that are not outstanding are ignored, and the update
+  is still acknowledged (SEP-2663).
 
 **Takeover.**
 - A node that reads a `working` task with an expired lease may claim it,
@@ -443,13 +480,14 @@ store before execution continues.
   subject**, and it's stored in the `requestState` token and the task
   record. On an unauthenticated server, it's an explicit anonymous
   identity. Access tokens are never stored, and the OAuth2 module never
-  persists bearer tokens.
+  persists bearer tokens. Until M6 adds issuer and subject, the principal
+  name stands in.
 - **Ownership check.** `tasks/get`, `tasks/update` and `tasks/cancel`
   require the caller's issuer and subject to equal the stored ones. A
-  mismatch returns exactly the same error as an unknown task, so a task's
-  existence never leaks. On a server without authentication, the task ID
-  is the capability, so task IDs are 128-bit random values from a secure
-  random source.
+  mismatch returns exactly the same error as an unknown task (-32602), so
+  a task's existence never leaks. On a server without authentication, the
+  task ID is the capability, so task IDs are 128-bit random values from a
+  secure random source.
 - **Plain-call retries.** A retry carrying a `requestState` token must
   come from the same issuer and subject, or it's rejected.
 - **Takeover runs with identity only.** A replay on another node has no
@@ -459,20 +497,20 @@ store before execution continues.
   a fresh downstream token can't get one after takeover, so it declares
   `onTakeover = FAIL`.
 
-### 9.4 Cancellation
+### 9.4 Cancellation (James, 2026-12-18)
 
-`tasks/cancel` atomically sets the status to `cancelled`, and publishes a
-cancel signal for that task ID:
-- **in-memory:** a local listener;
-- **Redis:** pub/sub.
-
-The node holding the lease interrupts the execution's virtual thread. As
-a backstop, the heartbeat also checks the status and interrupts when it
-sees `cancelled`.
+Cancellation exists only for tasks. `tasks/cancel` atomically sets the
+status to `cancelled`, which is terminal, and acknowledges. Its behaviour:
+- A terminal task gets the same acknowledgement.
+- The node holding the lease finds out on its next heartbeat and
+  interrupts its own execution.
+- There is no cancel signal across nodes, no pub/sub, and no Redis cancel
+  channel.
 
 Handlers observe the interrupt the normal Java way. A blocked call throws,
 and `ctx.isCancelled()` is available for long loops. Output produced
-after cancellation is discarded by construction.
+after cancellation is discarded by construction, because settling into a
+terminal record does nothing.
 
 **Plain calls are cancelled by disconnect.** The 2026-07-28 transport
 spec says closing the response stream MUST be treated as cancelling the
@@ -481,9 +519,8 @@ POST or SSE connection and interrupts that request's thread. Because the
 connection is always on the node doing the work, this needs no shared
 state. A `notifications/cancelled` POST is accepted and ignored (James,
 2026-12-18: the base protocol lets a receiver ignore it, and clew keeps no
-registry of in-flight requests). Cross-node delivery is not offered, which
-keeps the "no shared state except tasks" rule. The engine/transport
-contract therefore includes a cancel callback from transport to engine.
+registry of in-flight requests). The engine/transport contract therefore
+includes a cancel callback from transport to engine.
 
 Tomcat, like other servlet containers, detects a disconnect only when the
 next write fails. A handler that writes (progress notifications, SSE) is
@@ -495,18 +532,26 @@ handler, with no other way to end it early.
 
 Inside a task, progress updates the record's `statusMessage` through a
 store update, with the same monotonicity rules as plain-call progress
-notifications.
+notifications. No `notifications/progress` is sent for a task
+(SEP-2663: progress is not supported on tasks).
 
-### 9.6 Wire mapping layer
+### 9.6 Wire mapping layer (SEP-2663)
 
 Everything specific to the tasks extension's wire format sits in one
 package, so the move from extension to core the roadmap anticipates
 touches only that package. That includes:
-- method names (`tasks/get`, `tasks/update`, `tasks/cancel`);
-- the capability declaration;
-- the `CreateTaskResult` shape;
-- `inputRequests` and `inputResponses` on `tasks/update`;
+- the extension identifier and the per-request capability check;
+- method names: `tasks/get`, `tasks/update` and `tasks/cancel`. The
+  removed `tasks/result` and `tasks/list` answer -32601;
+- the flat `CreateTaskResult` (`resultType:"task"`, `ttlMs`,
+  `pollIntervalMs`, no `requestState`);
+- the `DetailedTask` returned by `tasks/get`, with inline `inputRequests`,
+  `result` or `error`;
+- the empty acknowledgements of `tasks/update` and `tasks/cancel`;
 - the error codes.
+
+The `Mcp-Name: <taskId>` routing header for task methods sits in
+`clew-http`'s header table.
 
 ## 10. Streamable HTTP transport (`clew-http`)
 
