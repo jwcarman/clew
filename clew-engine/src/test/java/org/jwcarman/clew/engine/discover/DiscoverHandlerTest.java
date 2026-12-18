@@ -222,7 +222,8 @@ class DiscoverHandlerTest {
                   registryWithOneTool(),
                   registryWithOnePrompt(),
                   registryWithOneResource(),
-                  noCompletions()));
+                  noCompletions(),
+                  false));
 
       assertThat(validate(result)).isEmpty();
     }
@@ -245,7 +246,11 @@ class DiscoverHandlerTest {
     void advertises_tools_capability_when_tools_registered() throws NoSuchMethodException {
       ServerCapabilities capabilities =
           DiscoverHandler.capabilitiesFor(
-              registryWithOneTool(), new PromptRegistry(), new ResourceRegistry(), noCompletions());
+              registryWithOneTool(),
+              new PromptRegistry(),
+              new ResourceRegistry(),
+              noCompletions(),
+              false);
 
       assertThat(capabilities.tools()).isNotNull();
       assertThat(capabilities.tools().listChanged()).isFalse();
@@ -258,7 +263,11 @@ class DiscoverHandlerTest {
     void omits_tools_capability_when_no_tools() {
       ServerCapabilities capabilities =
           DiscoverHandler.capabilitiesFor(
-              new ToolRegistry(), new PromptRegistry(), new ResourceRegistry(), noCompletions());
+              new ToolRegistry(),
+              new PromptRegistry(),
+              new ResourceRegistry(),
+              noCompletions(),
+              false);
 
       assertThat(capabilities.tools()).isNull();
     }
@@ -267,10 +276,18 @@ class DiscoverHandlerTest {
     void prompts_capability_only_with_prompts() throws NoSuchMethodException {
       ServerCapabilities with =
           DiscoverHandler.capabilitiesFor(
-              new ToolRegistry(), registryWithOnePrompt(), new ResourceRegistry(), noCompletions());
+              new ToolRegistry(),
+              registryWithOnePrompt(),
+              new ResourceRegistry(),
+              noCompletions(),
+              false);
       ServerCapabilities without =
           DiscoverHandler.capabilitiesFor(
-              new ToolRegistry(), new PromptRegistry(), new ResourceRegistry(), noCompletions());
+              new ToolRegistry(),
+              new PromptRegistry(),
+              new ResourceRegistry(),
+              noCompletions(),
+              false);
 
       assertThat(with.prompts()).isEqualTo(new ServerCapabilities.Prompts(false));
       assertThat(with.tools()).isNull();
@@ -281,10 +298,18 @@ class DiscoverHandlerTest {
     void resources_capability_only_with_resources() throws NoSuchMethodException {
       ServerCapabilities with =
           DiscoverHandler.capabilitiesFor(
-              new ToolRegistry(), new PromptRegistry(), registryWithOneResource(), noCompletions());
+              new ToolRegistry(),
+              new PromptRegistry(),
+              registryWithOneResource(),
+              noCompletions(),
+              false);
       ServerCapabilities without =
           DiscoverHandler.capabilitiesFor(
-              new ToolRegistry(), new PromptRegistry(), new ResourceRegistry(), noCompletions());
+              new ToolRegistry(),
+              new PromptRegistry(),
+              new ResourceRegistry(),
+              noCompletions(),
+              false);
 
       assertThat(with.resources()).isEqualTo(new ServerCapabilities.Resources(null, false));
       assertThat(with.tools()).isNull();
@@ -300,7 +325,8 @@ class DiscoverHandlerTest {
                   new ToolRegistry(),
                   new PromptRegistry(),
                   registryWithOneResource(),
-                  noCompletions()));
+                  noCompletions(),
+                  false));
 
       assertThat(validate(result)).isEmpty();
       assertThat(result.get("capabilities").get("resources"))
@@ -314,10 +340,15 @@ class DiscoverHandlerTest {
               new ToolRegistry(),
               registryWithOnePrompt(),
               new ResourceRegistry(),
-              registryWithOneCompleter());
+              registryWithOneCompleter(),
+              false);
       ServerCapabilities without =
           DiscoverHandler.capabilitiesFor(
-              new ToolRegistry(), registryWithOnePrompt(), new ResourceRegistry(), noCompletions());
+              new ToolRegistry(),
+              registryWithOnePrompt(),
+              new ResourceRegistry(),
+              noCompletions(),
+              false);
 
       assertThat(with.completions()).isEqualTo(ServerCapabilities.Completions.of());
       assertThat(without.completions()).isNull();
@@ -332,10 +363,36 @@ class DiscoverHandlerTest {
                   new ToolRegistry(),
                   registryWithOnePrompt(),
                   new ResourceRegistry(),
-                  registryWithOneCompleter()));
+                  registryWithOneCompleter(),
+                  false));
 
       assertThat(validate(result)).isEmpty();
       assertThat(result.get("capabilities").get("completions")).hasToString("{}");
+    }
+
+    @Test
+    void advertises_the_tasks_extension_only_with_task_tools() throws NoSuchMethodException {
+      ServerCapabilities with =
+          DiscoverHandler.capabilitiesFor(
+              registryWithOneTool(),
+              new PromptRegistry(),
+              new ResourceRegistry(),
+              noCompletions(),
+              true);
+      ServerCapabilities without =
+          DiscoverHandler.capabilitiesFor(
+              registryWithOneTool(),
+              new PromptRegistry(),
+              new ResourceRegistry(),
+              noCompletions(),
+              false);
+
+      JsonNode advertised = discover(with);
+      assertThat(advertised.get("capabilities").get("extensions"))
+          .hasToString("{\"io.modelcontextprotocol/tasks\":{}}");
+      assertThat(validate(advertised)).isEmpty();
+      assertThat(without.extensions()).isNull();
+      assertThat(discover(without).get("capabilities").has("extensions")).isFalse();
     }
   }
 }

@@ -1,0 +1,497 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.engine.task.wire;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadFactory;
+import java.util.function.Function;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.RecordingSink;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.replay.ElicitationShapes;
+import org.jwcarman.clew.engine.replay.ReplaySettings;
+import org.jwcarman.clew.engine.replay.Round;
+import org.jwcarman.clew.engine.task.InMemoryTaskStore;
+import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskRecord;
+import org.jwcarman.clew.engine.task.TaskRequest;
+import org.jwcarman.clew.engine.task.TaskRunner;
+import org.jwcarman.clew.engine.task.TaskSettings;
+import org.jwcarman.clew.engine.task.TaskState;
+import org.jwcarman.clew.engine.task.TaskWork;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class TaskHandlersTest {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final Instant T0 = Instant.parse("2026-12-18T10:00:00Z");
+  private static final Duration TTL = Duration.ofHours(1);
+  private static final String ID = "task-1";
+  private static final String ELICIT =
+      "{\"method\":\"elicitation/create\",\"params\":{\"mode\":\"form\",\"message\":\"Name?\","
+          + "\"requestedSchema\":{\"type\":\"object\",\"properties\":{\"name\":"
+          + "{\"type\":\"string\"}},\"required\":[\"name\"]}}}";
+  private static final String DECLARED = "{\"extensions\":{\"io.modelcontextprotocol/tasks\":{}}}";
+  private static final ObjectNode RESULT =
+      (ObjectNode) JSON.readTree("{\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}");
+
+  private static final class MutableClock extends Clock {
+    private volatile Instant now = T0;
+
+    void advance(Duration by) {
+      now = now.plus(by);
+    }
+
+    @Override
+    public ZoneId getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      throw new UnsupportedOperationException("withZone");
+    }
+
+    @Override
+    public Instant instant() {
+      return now;
+    }
+  }
+
+  private final MutableClock clock = new MutableClock();
+  private final InMemoryTaskStore store = new InMemoryTaskStore(clock);
+  private final List<Thread> threads = new CopyOnWriteArrayList<>();
+  private final ThreadFactory virtualThreads = Thread.ofVirtual().factory();
+  private final CountDownLatch release = new CountDownLatch(1);
+  private final ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor();
+  private final TaskSettings settings =
+      new TaskSettings(
+          TTL,
+          Duration.ofSeconds(1),
+          Duration.ofSeconds(30),
+          Duration.ofSeconds(10),
+          1_048_576,
+          "node-a");
+  private final TaskRunner runner =
+      new TaskRunner(
+          store,
+          settings,
+          new Round.Services(new ElicitationShapes(JSON), JSON, JSON, ReplaySettings.DEFAULTS),
+          clock,
+          task -> {
+            Thread thread = virtualThreads.newThread(task);
+            threads.add(thread);
+            return thread;
+          },
+          heartbeat);
+  private final Function<String, TaskWork> workFor =
+      tool ->
+          (record, ctx) -> {
+            try {
+              release.await();
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+              throw new IllegalStateException("interrupted", e);
+            }
+            return RESULT;
+          };
+  private final ClewEngine engine = engine();
+
+  private final Logger rootLogger = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+
+  private ClewEngine engine() {
+    MethodRegistry methods = new MethodRegistry();
+    new TaskHandlers(store, runner, settings, workFor, JSON, clock).registerWith(methods);
+    return new ClewEngine(methods);
+  }
+
+  @BeforeEach
+  void capture_logs() {
+    logs.start();
+    rootLogger.addAppender(logs);
+  }
+
+  @AfterEach
+  void stop_everything() throws InterruptedException {
+    release.countDown();
+    runner.close();
+    heartbeat.shutdownNow();
+    for (Thread thread : threads) {
+      thread.join(Duration.ofSeconds(10));
+    }
+    rootLogger.detachAppender(logs);
+    logs.stop();
+  }
+
+  private static RequestContext ctx(String capabilities, String principal) {
+    return RequestContext.of(
+            new RequestMeta(
+                ProtocolVersion.CURRENT, (ObjectNode) JSON.readTree(capabilities), null))
+        .withPrincipal(principal);
+  }
+
+  private JsonRpcResponse send(String method, String params, RequestContext ctx) {
+    RecordingSink sink = new RecordingSink();
+    engine.handle(
+        new JsonRpcRequest(JSON.getNodeFactory().numberNode(7), method, JSON.readTree(params)),
+        ctx,
+        sink);
+    assertThat(sink.responses()).hasSize(1);
+    return sink.responses().get(0);
+  }
+
+  private JsonRpcResponse asAlice(String method, String params) {
+    return send(method, params, ctx(DECLARED, "alice"));
+  }
+
+  private static JsonNode resultOf(JsonRpcResponse response) {
+    assertThat(response).isInstanceOf(JsonRpcResult.class);
+    return ((JsonRpcResult) response).result();
+  }
+
+  private static JsonRpcError errorOf(JsonRpcResponse response) {
+    assertThat(response).isInstanceOf(JsonRpcError.class);
+    return (JsonRpcError) response;
+  }
+
+  private static String params(String taskId) {
+    return "{\"taskId\":\"" + taskId + "\"}";
+  }
+
+  private static TaskRecord record(String taskId, String principal) {
+    TaskRequest request =
+        new TaskRequest(
+            "slow",
+            JSON.createObjectNode(),
+            JSON.createObjectNode(),
+            principal,
+            TakeoverPolicy.RESUME,
+            T0,
+            TTL);
+    return TaskRecord.of(taskId, "exec-" + taskId, request, JSON.createArrayNode());
+  }
+
+  private TaskRecord waitingForName() {
+    TaskRecord waiting =
+        record(ID, "alice").awaitInput("name", JSON.readTree(ELICIT), JSON.createArrayNode(), T0);
+    return store.create(waiting);
+  }
+
+  private TaskRecord stored() {
+    return store.get(ID).orElseThrow();
+  }
+
+  private List<String> warnings() {
+    return logs.list.stream()
+        .filter(e -> e.getLevel().isGreaterOrEqual(Level.WARN))
+        .map(ILoggingEvent::getFormattedMessage)
+        .toList();
+  }
+
+  @Nested
+  class The_extension_gate {
+
+    @Test
+    void each_task_method_needs_the_extension_and_answers_32021() {
+      store.create(record(ID, "alice"));
+
+      for (String method : List.of("tasks/get", "tasks/update", "tasks/cancel")) {
+        JsonRpcError error =
+            errorOf(
+                send(method, "{\"taskId\":\"task-1\",\"inputResponses\":{}}", ctx("{}", "alice")));
+
+        assertThat(error.code())
+            .as(method)
+            .isEqualTo(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY);
+        assertThat(error.data()).as(method).isEqualTo(TasksExtension.missing().data());
+      }
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+    }
+
+    @Test
+    void the_gate_comes_before_the_task_lookup() {
+      JsonRpcError error = errorOf(send("tasks/get", params("nope"), ctx("{}", "alice")));
+
+      assertThat(error.code()).isEqualTo(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY);
+    }
+
+    @Test
+    void tasks_result_and_tasks_list_are_method_not_found() {
+      store.create(record(ID, "alice"));
+
+      assertThat(errorOf(asAlice("tasks/result", params(ID))).code())
+          .isEqualTo(ErrorCodes.METHOD_NOT_FOUND);
+      assertThat(errorOf(asAlice("tasks/list", "{}")).code())
+          .isEqualTo(ErrorCodes.METHOD_NOT_FOUND);
+    }
+  }
+
+  @Nested
+  class Finding_the_task {
+
+    @Test
+    void unknown_expired_and_foreign_tasks_are_indistinguishable() {
+      store.create(record("expired", "alice"));
+      store.create(record("foreign", "bob"));
+      clock.advance(TTL);
+      TaskRecord live = record("live-but-bobs", "bob");
+      store.create(
+          new TaskRecord(
+              live.taskId(),
+              live.executionId(),
+              new TaskRequest(
+                  "slow",
+                  JSON.createObjectNode(),
+                  JSON.createObjectNode(),
+                  "bob",
+                  TakeoverPolicy.RESUME,
+                  clock.instant(),
+                  TTL),
+              live.phase(),
+              live.journal(),
+              null,
+              null));
+
+      for (String method : List.of("tasks/get", "tasks/update", "tasks/cancel")) {
+        String body = "{\"inputResponses\":{\"name\":{}},\"taskId\":\"%s\"}";
+        JsonRpcResponse unknown = asAlice(method, body.formatted("unknown"));
+        JsonRpcResponse expired = asAlice(method, body.formatted("expired"));
+        JsonRpcResponse foreign = asAlice(method, body.formatted("live-but-bobs"));
+
+        JsonRpcError error = errorOf(unknown);
+        assertThat(error.code()).as(method).isEqualTo(ErrorCodes.INVALID_PARAMS);
+        assertThat(error.message()).as(method).isEqualTo("Task not found");
+        assertThat(error.data()).as(method).isNull();
+        assertThat(expired).as(method).isEqualTo(unknown);
+        assertThat(foreign).as(method).isEqualTo(unknown);
+      }
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_foreign_update_or_cancel_changes_nothing() {
+      TaskRecord waiting = waitingForName();
+
+      asAlice("tasks/update", params(ID));
+      JsonRpcResponse update =
+          send(
+              "tasks/update",
+              "{\"taskId\":\"task-1\",\"inputResponses\":{\"name\":{}}}",
+              ctx(DECLARED, "mallory"));
+      JsonRpcResponse cancel = send("tasks/cancel", params(ID), ctx(DECLARED, "mallory"));
+
+      assertThat(errorOf(update).message()).isEqualTo("Task not found");
+      assertThat(errorOf(cancel).message()).isEqualTo("Task not found");
+      assertThat(stored()).isEqualTo(waiting);
+    }
+
+    @Test
+    void an_anonymous_caller_owns_only_anonymous_tasks() {
+      store.create(record(ID, null));
+
+      JsonRpcResponse anonymous = send("tasks/get", params(ID), ctx(DECLARED, null));
+      JsonRpcResponse alice = asAlice("tasks/get", params(ID));
+
+      assertThat(resultOf(anonymous).get("taskId").asString()).isEqualTo(ID);
+      assertThat(errorOf(alice).message()).isEqualTo("Task not found");
+    }
+
+    @Test
+    void a_missing_or_empty_task_id_is_invalid_params() {
+      assertThat(errorOf(asAlice("tasks/get", "{}")).code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(errorOf(asAlice("tasks/get", params(""))).code())
+          .isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(errorOf(asAlice("tasks/get", "{\"taskId\":7}")).code())
+          .isEqualTo(ErrorCodes.INVALID_PARAMS);
+    }
+
+    @Test
+    void a_task_stays_readable_for_its_whole_ttl() {
+      store.create(record(ID, "alice"));
+
+      clock.advance(TTL.minusMillis(1));
+      assertThat(resultOf(asAlice("tasks/get", params(ID))).get("status").asString())
+          .isEqualTo("working");
+
+      clock.advance(Duration.ofMillis(1));
+      assertThat(errorOf(asAlice("tasks/get", params(ID))).message()).isEqualTo("Task not found");
+    }
+  }
+
+  @Nested
+  class Get {
+
+    @Test
+    void get_is_complete_typed_and_never_carries_request_state() {
+      store.create(record(ID, "alice"));
+
+      JsonNode result = resultOf(asAlice("tasks/get", params(ID)));
+
+      assertThat(result.get("resultType").asString()).isEqualTo("complete");
+      assertThat(result.get("taskId").asString()).isEqualTo(ID);
+      assertThat(result.get("status").asString()).isEqualTo("working");
+      assertThat(result.has("requestState")).isFalse();
+      assertThat(result.has("inputRequests")).isFalse();
+    }
+
+    @Test
+    void an_input_required_task_carries_its_pending_request() {
+      waitingForName();
+
+      JsonNode result = resultOf(asAlice("tasks/get", params(ID)));
+
+      assertThat(result.get("status").asString()).isEqualTo("input_required");
+      assertThat(result.get("inputRequests").has("name")).isTrue();
+      assertThat(result.has("requestState")).isFalse();
+    }
+
+    @Test
+    void get_answers_with_the_state_it_read_even_when_it_takes_the_task_over() {
+      TaskRecord abandoned =
+          record(ID, "alice").withLease(new Lease("node-gone", T0.plus(Duration.ofSeconds(30))));
+      store.create(abandoned);
+      clock.advance(Duration.ofSeconds(31));
+
+      JsonNode result = resultOf(asAlice("tasks/get", params(ID)));
+
+      assertThat(result.get("status").asString()).isEqualTo("working");
+      assertThat(stored().lease().owner()).isEqualTo("node-a");
+    }
+  }
+
+  @Nested
+  class Update {
+
+    @Test
+    void update_with_the_pending_key_acks_and_resumes() {
+      waitingForName();
+
+      JsonNode ack =
+          resultOf(
+              asAlice(
+                  "tasks/update",
+                  "{\"taskId\":\"task-1\",\"inputResponses\":{\"name\":{\"action\":\"accept\","
+                      + "\"content\":{\"name\":\"Ada\"}}}}"));
+
+      assertThat(ack).isEqualTo(JSON.readTree("{\"resultType\":\"complete\"}"));
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease().owner()).isEqualTo("node-a");
+      assertThat(stored().input().inputResponses().has("name")).isTrue();
+    }
+
+    @Test
+    void update_with_other_keys_acks_and_changes_nothing() {
+      TaskRecord waiting = waitingForName();
+
+      JsonNode ack =
+          resultOf(
+              asAlice(
+                  "tasks/update",
+                  "{\"taskId\":\"task-1\",\"inputResponses\":{\"other\":{\"action\":\"accept\"}}}"));
+
+      assertThat(ack).isEqualTo(JSON.readTree("{\"resultType\":\"complete\"}"));
+      assertThat(stored()).isEqualTo(waiting);
+    }
+
+    @Test
+    void update_of_a_working_task_acks_and_changes_nothing() {
+      TaskRecord working =
+          store.create(
+              record(ID, "alice").withLease(new Lease("node-b", T0.plus(Duration.ofSeconds(30)))));
+
+      JsonNode ack =
+          resultOf(asAlice("tasks/update", "{\"taskId\":\"task-1\",\"inputResponses\":{}}"));
+
+      assertThat(ack).isEqualTo(JSON.readTree("{\"resultType\":\"complete\"}"));
+      assertThat(stored()).isEqualTo(working);
+    }
+
+    @Test
+    void input_responses_must_be_an_object() {
+      waitingForName();
+
+      JsonRpcError missing = errorOf(asAlice("tasks/update", params(ID)));
+      JsonRpcError wrong =
+          errorOf(asAlice("tasks/update", "{\"taskId\":\"task-1\",\"inputResponses\":[]}"));
+
+      assertThat(missing.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(wrong.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+    }
+  }
+
+  @Nested
+  class Cancel {
+
+    @Test
+    void cancel_acks_and_get_shows_cancelled() {
+      store.create(record(ID, "alice"));
+
+      JsonNode ack = resultOf(asAlice("tasks/cancel", params(ID)));
+
+      assertThat(ack).isEqualTo(JSON.readTree("{\"resultType\":\"complete\"}"));
+      assertThat(resultOf(asAlice("tasks/get", params(ID))).get("status").asString())
+          .isEqualTo("cancelled");
+    }
+
+    @Test
+    void cancel_of_a_terminal_task_is_the_same_ack() {
+      store.create(record(ID, "alice").settle(TaskState.COMPLETED, RESULT, T0));
+
+      JsonNode ack = resultOf(asAlice("tasks/cancel", params(ID)));
+
+      assertThat(ack).isEqualTo(JSON.readTree("{\"resultType\":\"complete\"}"));
+      JsonNode got = resultOf(asAlice("tasks/get", params(ID)));
+      assertThat(got.get("status").asString()).isEqualTo("completed");
+      assertThat(got.get("result")).isEqualTo(RESULT);
+    }
+  }
+}

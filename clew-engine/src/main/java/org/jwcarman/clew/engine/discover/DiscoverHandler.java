@@ -23,6 +23,7 @@ import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.task.wire.TasksExtension;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.DiscoverResult;
@@ -57,13 +58,16 @@ public final class DiscoverHandler {
    *
    * <p>No list changes after startup, so {@code listChanged} is false. Resource subscriptions are
    * not implemented, so {@code resources.subscribe} is absent. The {@code completions} capability,
-   * present when there is a completer, is an empty object.
+   * present when there is a completer, is an empty object. The tasks extension, an empty object
+   * under {@code extensions}, is present exactly when {@code tasks} is true: at least one task tool
+   * is registered, so the task methods are registered too.
    */
   public static ServerCapabilities capabilitiesFor(
       ToolRegistry tools,
       PromptRegistry prompts,
       ResourceRegistry resources,
-      CompletionRegistry completions) {
+      CompletionRegistry completions,
+      boolean tasks) {
     ServerCapabilities.Tools toolsCapability =
         tools.all().isEmpty() ? null : new ServerCapabilities.Tools(false);
     ServerCapabilities.Prompts promptsCapability =
@@ -72,8 +76,15 @@ public final class DiscoverHandler {
         resources.isEmpty() ? null : new ServerCapabilities.Resources(null, false);
     ServerCapabilities.Completions completionsCapability =
         completions.isEmpty() ? null : ServerCapabilities.Completions.of();
+    Map<String, Map<String, Object>> extensions =
+        tasks ? Map.of(TasksExtension.ID, Map.of()) : null;
     return new ServerCapabilities(
-        null, completionsCapability, promptsCapability, resourcesCapability, toolsCapability, null);
+        null,
+        completionsCapability,
+        promptsCapability,
+        resourcesCapability,
+        toolsCapability,
+        extensions);
   }
 
   /**

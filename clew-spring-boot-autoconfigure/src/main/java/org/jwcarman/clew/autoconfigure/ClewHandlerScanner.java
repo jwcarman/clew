@@ -223,7 +223,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     // Capabilities are computed after registration: they depend on which primitives have entries.
     new DiscoverHandler(
             serverInfo,
-            DiscoverHandler.capabilitiesFor(tools, prompts, resources, completions),
+            DiscoverHandler.capabilitiesFor(tools, prompts, resources, completions, false),
             wire)
         .registerWith(methods);
     LOG.debug(
