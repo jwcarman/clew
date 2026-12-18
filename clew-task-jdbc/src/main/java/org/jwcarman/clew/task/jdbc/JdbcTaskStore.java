@@ -141,6 +141,7 @@ public final class JdbcTaskStore implements TaskStore {
         sql.failAbandoned,
         millis(now),
         json(error),
+        text(TaskRecord.failedStatus(error)),
         text(taskId),
         millis(now),
         millis(now));
@@ -172,7 +173,11 @@ public final class JdbcTaskStore implements TaskStore {
     }
     Objects.requireNonNull(outcome, "outcome");
     Objects.requireNonNull(now, "now");
-    return fenced(sql.settle, taskId, held, text(state.name()), millis(now), json(outcome));
+    if (state == TaskState.COMPLETED) {
+      return fenced(sql.complete, taskId, held, millis(now), json(outcome));
+    }
+    return fenced(
+        sql.fail, taskId, held, millis(now), json(outcome), text(TaskRecord.failedStatus(outcome)));
   }
 
   @Override

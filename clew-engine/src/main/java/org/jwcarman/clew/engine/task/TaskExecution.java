@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.task;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -39,6 +40,7 @@ final class TaskExecution {
   private final Thread thread;
   private final AtomicReference<Lease> lease;
   private final AtomicReference<Lease> renewing = new AtomicReference<>();
+  private final AtomicReference<Instant> lastStatus = new AtomicReference<>();
   private volatile boolean stopped;
 
   /**
@@ -110,6 +112,22 @@ final class TaskExecution {
   void renewed(Lease next) {
     lease.set(next);
     renewing.set(null);
+  }
+
+  /**
+   * Whether a status reported at {@code now} is written: the first is, and after it one at least
+   * {@code interval} after the last written. A status that is due counts as written.
+   */
+  boolean statusDue(Instant now, Duration interval) {
+    while (true) {
+      Instant last = lastStatus.get();
+      if (last != null && now.isBefore(last.plus(interval))) {
+        return false;
+      }
+      if (lastStatus.compareAndSet(last, now)) {
+        return true;
+      }
+    }
   }
 
   /** Whether the execution was told to stop: cancelled, its lease lost, or the node closing. */

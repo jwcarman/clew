@@ -100,7 +100,8 @@ final class JdbcTaskStatements {
   final String renewLease;
   final String recordJournal;
   final String reportStatus;
-  final String settle;
+  final String complete;
+  final String fail;
   final String awaitInput;
   final String pendingKey;
   final String resumeNamed;
@@ -155,23 +156,25 @@ final class JdbcTaskStatements {
             + OUTCOME
             + SET
             + COMMA
+            + STATUS_MESSAGE
+            + SET
+            + COMMA
             + FORGET
             + BY_ID
             + ABANDONED;
     renewLease = update + LEASE_OWNER + SET + COMMA + LEASE_EXPIRES_AT + SET + BY_ID + HELD;
     recordJournal = update + JOURNAL + SET + BY_ID + HELD;
     reportStatus = update + STATUS_MESSAGE + SET + COMMA + LAST_UPDATED_AT + SET + BY_ID + HELD;
-    settle =
+    complete =
+        update + ended(TaskState.COMPLETED) + COMMA + OUTCOME + SET + COMMA + FORGET + BY_ID + HELD;
+    fail =
         update
-            + STATE
-            + SET
-            + COMMA
-            + LAST_UPDATED_AT
-            + SET
-            + COMMA
-            + RELEASE
+            + ended(TaskState.FAILED)
             + COMMA
             + OUTCOME
+            + SET
+            + COMMA
+            + STATUS_MESSAGE
             + SET
             + COMMA
             + FORGET

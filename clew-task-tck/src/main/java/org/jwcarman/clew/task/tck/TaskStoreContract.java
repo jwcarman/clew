@@ -79,6 +79,7 @@ public abstract class TaskStoreContract {
   private static final String OTHER_KEY = "other";
   private static final String ANSWER = "answer";
   private static final String STATUS = "halfway";
+  private static final String LOST = "lost";
   private static final String STEP = "step";
   private static final String ASKED = "asked";
   private static final String TWO = "two";
@@ -185,7 +186,7 @@ public abstract class TaskStoreContract {
   }
 
   private static JsonNode error() {
-    return JsonNodeFactory.instance.objectNode().put("code", -32603).put("message", "lost");
+    return JsonNodeFactory.instance.objectNode().put("code", -32603).put("message", LOST);
   }
 
   /**
@@ -424,6 +425,17 @@ public abstract class TaskStoreContract {
       Optional<TaskRecord> after = store().failAbandoned(TASK_ID, error(), at(5));
 
       assertApplied(after, before.settle(TaskState.FAILED, error(), at(5)));
+    }
+
+    /** The failed task's status message becomes its error's message. */
+    @Test
+    void the_failed_task_takes_its_errors_message_as_status() {
+      stored(leased(own()).withLease(null));
+
+      Optional<TaskRecord> after = store().failAbandoned(TASK_ID, error(), at(5));
+
+      assertThat(after).map(task -> task.phase().statusMessage()).contains(LOST);
+      assertThat(store().get(TASK_ID)).map(task -> task.phase().statusMessage()).contains(LOST);
     }
 
     /** A working task whose lease has expired fails, and the lease is cleared. */
@@ -705,6 +717,37 @@ public abstract class TaskStoreContract {
       assertThat(store().settle(TASK_ID, own(), TaskState.FAILED, error(), at(8))).isTrue();
 
       assertStored(before.settle(TaskState.FAILED, error(), at(8)));
+    }
+
+    /** A failed task's status message becomes its error's message. */
+    @Test
+    void a_failed_task_takes_its_errors_message_as_status() {
+      stored(leased(own()));
+
+      assertThat(store().settle(TASK_ID, own(), TaskState.FAILED, error(), at(8))).isTrue();
+
+      assertThat(store().get(TASK_ID)).map(task -> task.phase().statusMessage()).contains(LOST);
+    }
+
+    /** A failed task whose error has no string message has no status message. */
+    @Test
+    void a_failed_task_without_an_error_message_has_no_status() {
+      stored(leased(own()));
+      JsonNode error = JsonNodeFactory.instance.objectNode().put("code", -32603);
+
+      assertThat(store().settle(TASK_ID, own(), TaskState.FAILED, error, at(8))).isTrue();
+
+      assertThat(store().get(TASK_ID)).map(task -> task.phase().statusMessage()).isEmpty();
+    }
+
+    /** A completed task keeps its status message. */
+    @Test
+    void a_completed_task_keeps_its_status() {
+      stored(leased(own()));
+
+      assertThat(store().settle(TASK_ID, own(), TaskState.COMPLETED, result(), at(8))).isTrue();
+
+      assertThat(store().get(TASK_ID)).map(task -> task.phase().statusMessage()).contains(STATUS);
     }
 
     /** The task's ttl is not checked. */

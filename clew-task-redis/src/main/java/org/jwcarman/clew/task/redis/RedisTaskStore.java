@@ -82,6 +82,13 @@ public final class RedisTaskStore implements TaskStore {
         redis.call('HDEL', key, 'pending_key', 'pending_request', 'input_responses')
       end
       local function phase(state, now) redis.call('HSET', key, 'state', state, 'last_updated_at', now) end
+      local function status(message, named)
+        if named == '1' then
+          redis.call('HSET', key, 'status_message', message)
+        else
+          redis.call('HDEL', key, 'status_message')
+        end
+      end
       local function fields() return cjson.encode(redis.call('HGETALL', key)) end
       """;
 
@@ -106,13 +113,17 @@ public final class RedisTaskStore implements TaskStore {
           return fields()
           """);
 
-  /** Takes now and the error text; returns the task's fields, or none. */
+  /**
+   * Takes now, the error text, the error's message, and 1 if it has one; returns the task's fields,
+   * or none.
+   */
   private static final DefaultRedisScript<String> FAIL_ABANDONED =
       fetching(
           """
           if not abandoned(ARGV[1]) then return false end
           phase('FAILED', ARGV[1])
           redis.call('HSET', key, 'outcome', ARGV[2])
+          status(ARGV[3], ARGV[4])
           release()
           forget()
           return fields()
@@ -142,21 +153,21 @@ public final class RedisTaskStore implements TaskStore {
           """
           if not held(ARGV[1], ARGV[2]) then return 0 end
           redis.call('HSET', key, 'last_updated_at', ARGV[3])
-          if ARGV[5] == '1' then
-            redis.call('HSET', key, 'status_message', ARGV[4])
-          else
-            redis.call('HDEL', key, 'status_message')
-          end
+          status(ARGV[4], ARGV[5])
           return 1
           """);
 
-  /** Takes the held lease's owner and deadline, now, the state's name and the outcome text. */
+  /**
+   * Takes the held lease's owner and deadline, now, the state's name, the outcome text, and the
+   * failed status message and 1 if there is one; a completed task keeps its status message.
+   */
   private static final DefaultRedisScript<Long> SETTLE =
       script(
           """
           if not held(ARGV[1], ARGV[2]) then return 0 end
           phase(ARGV[4], ARGV[3])
           redis.call('HSET', key, 'outcome', ARGV[5])
+          if ARGV[4] == 'FAILED' then status(ARGV[6], ARGV[7]) end
           release()
           forget()
           return 1
@@ -279,8 +290,15 @@ public final class RedisTaskStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
+    String status = TaskRecord.failedStatus(error);
     return fetch(
-        FAIL_ABANDONED, taskId, List.of(RedisTaskFields.millis(now), RedisTaskFields.text(error)));
+        FAIL_ABANDONED,
+        taskId,
+        List.of(
+            RedisTaskFields.millis(now),
+            RedisTaskFields.text(error),
+            orEmpty(status),
+            named(status)));
   }
 
   @Override
@@ -299,11 +317,7 @@ public final class RedisTaskStore implements TaskStore {
     return run(
         REPORT_STATUS,
         taskId,
-        fenced(
-            held,
-            RedisTaskFields.millis(now),
-            message == null ? "" : message,
-            message == null ? UNNAMED : NAMED));
+        fenced(held, RedisTaskFields.millis(now), orEmpty(message), named(message)));
   }
 
   @Override
@@ -312,10 +326,17 @@ public final class RedisTaskStore implements TaskStore {
     if (state != TaskState.COMPLETED && state != TaskState.FAILED) {
       throw new IllegalArgumentException("Cannot settle as " + state.wireName());
     }
+    String status = TaskRecord.failedStatus(outcome);
     return run(
         SETTLE,
         taskId,
-        fenced(held, RedisTaskFields.millis(now), state.name(), RedisTaskFields.text(outcome)));
+        fenced(
+            held,
+            RedisTaskFields.millis(now),
+            state.name(),
+            RedisTaskFields.text(outcome),
+            orEmpty(status),
+            named(status)));
   }
 
   @Override
@@ -370,10 +391,17 @@ public final class RedisTaskStore implements TaskStore {
 
   /** Now, the principal (empty if none), and whether there is one. */
   private static List<String> principal(Instant now, String principal) {
-    return List.of(
-        RedisTaskFields.millis(now),
-        principal == null ? "" : principal,
-        principal == null ? UNNAMED : NAMED);
+    return List.of(RedisTaskFields.millis(now), orEmpty(principal), named(principal));
+  }
+
+  /** The value, or empty for none. */
+  private static String orEmpty(String value) {
+    return value == null ? "" : value;
+  }
+
+  /** Whether there is a value: 1 or 0. */
+  private static String named(String value) {
+    return value == null ? UNNAMED : NAMED;
   }
 
   /** Runs a script that answers 1 if it applied and 0 if not. */

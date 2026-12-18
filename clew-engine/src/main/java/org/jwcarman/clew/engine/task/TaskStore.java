@@ -78,8 +78,9 @@ public interface TaskStore {
    * Fails an abandoned task.
    *
    * <p>Guard: as {@link #claim}. Effect: the state becomes {@code FAILED} with {@code error} as the
-   * outcome and {@code lastUpdatedAt} {@code now}; the status message and journal are kept, and the
-   * input and the lease are cleared. This is {@link TaskRecord#settle} with {@code FAILED}.
+   * outcome and {@code lastUpdatedAt} {@code now}; the status message becomes the error's message
+   * ({@link TaskRecord#failedStatus}); the journal is kept, and the input and the lease are
+   * cleared. This is {@link TaskRecord#settle} with {@code FAILED}.
    *
    * @param taskId the task
    * @param error the JSON-RPC error the task fails with
@@ -134,8 +135,9 @@ public interface TaskStore {
    *
    * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
    * Effect: the state becomes {@code state} with {@code outcome} and {@code lastUpdatedAt} {@code
-   * now}; the status message and journal are kept, and the input and the lease are cleared. This is
-   * {@link TaskRecord#settle}.
+   * now}; a completed task keeps its status message, and a failed one's becomes the error's message
+   * ({@link TaskRecord#failedStatus}); the journal is kept, and the input and the lease are
+   * cleared. This is {@link TaskRecord#settle}.
    *
    * @param taskId the task
    * @param held the lease the caller runs under

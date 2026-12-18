@@ -15,63 +15,62 @@
  */
 package org.jwcarman.clew.engine.task;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Delayed;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * A scheduler that runs nothing by itself: it keeps each periodic job, and {@link #beat()} runs
- * them once, on the calling thread.
+ * A scheduler that runs nothing by itself: it keeps each one-shot job, and {@link #beat()} runs
+ * every job not yet run or cancelled, once, on the calling thread. As a real scheduled executor
+ * does, a job that throws keeps what it threw in its future: the throw never reaches the caller of
+ * {@link #beat()}.
  */
 final class ManualHeartbeat extends AbstractExecutorService implements ScheduledExecutorService {
 
-  private final List<Job> jobs = new ArrayList<>();
+  private final List<Job> jobs = new CopyOnWriteArrayList<>();
 
-  /** Runs every periodic job that has not been cancelled, once. */
+  /** Runs every job that is due, once; a job scheduled by one of them waits for the next beat. */
   void beat() {
     for (Job job : List.copyOf(jobs)) {
-      if (!job.isCancelled()) {
-        job.command.run();
+      if (job.due()) {
+        job.run();
       }
     }
   }
 
-  /** The periods of the jobs scheduled so far, in nanoseconds. */
-  List<Long> periodsNanos() {
-    return jobs.stream().map(job -> job.periodNanos).toList();
+  /** The delay of each job scheduled so far, in nanoseconds. */
+  List<Long> delaysNanos() {
+    return jobs.stream().map(job -> job.delayNanos).toList();
   }
 
-  /** Whether every job scheduled so far has been cancelled. */
+  /** Whether no job scheduled so far is left to run: each one has run once or been cancelled. */
   boolean allCancelled() {
-    return jobs.stream().allMatch(Job::isCancelled);
+    return jobs.stream().noneMatch(Job::due);
   }
 
   @Override
   public ScheduledFuture<?> scheduleAtFixedRate(
       Runnable command, long initialDelay, long period, TimeUnit unit) {
-    return periodic(command, period, unit);
+    throw new UnsupportedOperationException("scheduleAtFixedRate");
   }
 
   @Override
   public ScheduledFuture<?> scheduleWithFixedDelay(
       Runnable command, long initialDelay, long delay, TimeUnit unit) {
-    return periodic(command, delay, unit);
-  }
-
-  private ScheduledFuture<?> periodic(Runnable command, long period, TimeUnit unit) {
-    Job job = new Job(command, unit.toNanos(period));
-    jobs.add(job);
-    return job;
+    throw new UnsupportedOperationException("scheduleWithFixedDelay");
   }
 
   @Override
   public ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
-    throw new UnsupportedOperationException("schedule");
+    Job job = new Job(command, unit.toNanos(delay));
+    jobs.add(job);
+    return job;
   }
 
   @Override
@@ -109,21 +108,32 @@ final class ManualHeartbeat extends AbstractExecutorService implements Scheduled
     throw new UnsupportedOperationException("execute");
   }
 
-  /** A periodic job; it is done only once cancelled. */
+  /** A one-shot job; it is done once it has run or been cancelled. */
   private static final class Job implements ScheduledFuture<Object> {
 
     private final Runnable command;
-    private final long periodNanos;
+    private final long delayNanos;
     private volatile boolean cancelled;
+    private volatile boolean finished;
 
-    Job(Runnable command, long periodNanos) {
+    Job(Runnable command, long delayNanos) {
       this.command = command;
-      this.periodNanos = periodNanos;
+      this.delayNanos = delayNanos;
+    }
+
+    boolean due() {
+      return !cancelled && !finished;
+    }
+
+    /** Runs the command once, as a FutureTask would: what it throws stays in the task. */
+    void run() {
+      finished = true;
+      new FutureTask<>(command, null).run();
     }
 
     @Override
     public long getDelay(TimeUnit unit) {
-      return unit.convert(periodNanos, TimeUnit.NANOSECONDS);
+      return unit.convert(delayNanos, TimeUnit.NANOSECONDS);
     }
 
     @Override
@@ -144,7 +154,7 @@ final class ManualHeartbeat extends AbstractExecutorService implements Scheduled
 
     @Override
     public boolean isDone() {
-      return isCancelled();
+      return !due();
     }
 
     @Override

@@ -25,6 +25,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -63,6 +64,8 @@ class TaskRunnerTest {
   static final String NODE_A = "node-a";
   static final String NODE_B = "node-b";
   static final String ID = "task-1";
+  static final String OTHER = "task-2";
+  static final Duration STATUS_INTERVAL = Duration.ofSeconds(1);
   static final String FORM = "{\"elicitation\":{\"form\":{}}}";
   static final ObjectNode RESULT = object("{\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}");
 
@@ -125,6 +128,25 @@ class TaskRunnerTest {
   private TaskRunner runner(String nodeId, int maxJournalBytes) {
     return new TaskRunner(
         store, settings(nodeId, maxJournalBytes), SERVICES, clock, threads, heartbeat);
+  }
+
+  /** A runner on node A that runs at most {@code maxRunning} executions at once. */
+  private TaskRunner capped(int maxRunning) {
+    TaskSettings capped =
+        new TaskSettings(
+            Duration.ofHours(1),
+            Duration.ofSeconds(1),
+            LEASE,
+            HEARTBEAT,
+            1_048_576,
+            NODE_A,
+            new TaskSettings.Limits(maxRunning, STATUS_INTERVAL));
+    return new TaskRunner(store, capped, SERVICES, clock, threads, heartbeat);
+  }
+
+  /** A new working task with no lease, as a handoff gives it to the runner. */
+  static TaskRecord unleased(String taskId) {
+    return claimed(taskId, NODE_A, TakeoverPolicy.RESUME).withLease(null);
   }
 
   private void startTask(TaskRunner on, TaskWork work) {
@@ -576,8 +598,10 @@ class TaskRunnerTest {
           (task, ctx) -> {
             ctx.progress(Progress.of(1).withTotal(4));
             seen.add(stored().phase().statusMessage());
+            clock.advance(STATUS_INTERVAL);
             ctx.progress(Progress.of(2.5));
             seen.add(stored().phase().statusMessage());
+            clock.advance(STATUS_INTERVAL);
             ctx.progress(Progress.of(3).withMessage("Almost there"));
             seen.add(stored().phase().statusMessage());
             return RESULT;
@@ -669,7 +693,7 @@ class TaskRunnerTest {
       clock.advance(HEARTBEAT);
       heartbeat.beat();
 
-      assertThat(heartbeat.periodsNanos()).containsExactly(HEARTBEAT.toNanos());
+      assertThat(heartbeat.delaysNanos()).isNotEmpty().allMatch(d -> d == HEARTBEAT.toNanos());
       assertThat(stored().lease().owner()).isEqualTo(NODE_A);
       assertThat(stored().lease().expiresAt()).isAfterOrEqualTo(T0.plus(HEARTBEAT).plus(LEASE));
       assertThat(work.interrupted).isFalse();
@@ -1285,6 +1309,249 @@ class TaskRunnerTest {
       assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
       assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
       assertThat(warnings()).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Running_cap {
+
+    private final TaskRunner full = capped(1);
+    private final Blocking filling = new Blocking();
+
+    /** Fills the one slot of {@link #full} with a blocking execution of {@link #OTHER}. */
+    private void fill() throws InterruptedException {
+      TaskRecord task = claimed(OTHER, NODE_A, TakeoverPolicy.RESUME);
+      store.create(task);
+      full.start(task, filling);
+      filling.started.await();
+    }
+
+    @AfterEach
+    void close_full() {
+      filling.release.countDown();
+      full.close();
+    }
+
+    @Test
+    void a_handoff_at_the_cap_creates_the_task_with_an_expired_lease_and_runs_nothing()
+        throws InterruptedException {
+      fill();
+      AtomicBoolean ran = new AtomicBoolean();
+
+      TaskRecord handedOff =
+          full.handOff(
+              unleased(ID),
+              (task, ctx) -> {
+                ran.set(true);
+                return RESULT;
+              });
+
+      assertThat(handedOff.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease().owner()).isEqualTo(NODE_A);
+      assertThat(stored().lease().expired(clock.instant())).isTrue();
+      assertThat(full.isRunning(ID)).isFalse();
+      assertThat(threads.threads()).hasSize(1);
+      assertThat(ran).isFalse();
+    }
+
+    @Test
+    void a_handoff_with_room_runs_the_task_under_a_live_lease() throws InterruptedException {
+      TaskRecord handedOff = full.handOff(unleased(ID), (task, ctx) -> RESULT);
+      assertThat(handedOff.lease().expired(clock.instant())).isFalse();
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+    }
+
+    @Test
+    void a_takeover_at_the_cap_leaves_the_task_alone() throws InterruptedException {
+      fill();
+      TaskRecord abandoned = claimed(ID, NODE_B, TakeoverPolicy.RESUME);
+      store.create(abandoned);
+      clock.advance(LEASE);
+
+      assertThat(full.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT)).isEmpty();
+      assertThat(stored().lease()).isEqualTo(abandoned.lease());
+      assertThat(threads.threads()).hasSize(1);
+    }
+
+    @Test
+    void a_resume_at_the_cap_stores_the_answer_and_runs_nothing() throws InterruptedException {
+      AtomicInteger stepTwoRuns = new AtomicInteger();
+      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      store.create(task);
+      full.start(task, parkAfterOneStep(stepTwoRuns));
+      threads.joinAll();
+      fill();
+
+      Optional<TaskRecord> resumed =
+          full.resume(ID, "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
+
+      assertThat(resumed).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().input().inputResponses()).isEqualTo(ANSWER);
+      assertThat(stored().lease().expired(clock.instant())).isTrue();
+      assertThat(full.isRunning(ID)).isFalse();
+      assertThat(stepTwoRuns).hasValue(0);
+
+      filling.release.countDown();
+      threads.joinAll();
+      Optional<TaskRecord> takenOver =
+          full.takeOverIfAbandoned(stored(), tool -> parkAfterOneStep(stepTwoRuns));
+      threads.joinAll();
+
+      assertThat(takenOver).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stepTwoRuns).hasValue(1);
+    }
+
+    @Test
+    void a_finished_execution_frees_its_slot() throws InterruptedException {
+      full.handOff(unleased(ID), (task, ctx) -> RESULT);
+      threads.joinAll();
+
+      TaskRecord second = full.handOff(unleased(OTHER), (task, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(second.lease().expired(clock.instant())).isFalse();
+      assertThat(store.get(OTHER).orElseThrow().phase().state()).isEqualTo(TaskState.COMPLETED);
+    }
+  }
+
+  @Nested
+  class Orphans {
+
+    @Test
+    void a_start_failure_after_create_settles_the_task_failed() {
+      store.beforeCreate(id -> runner.close());
+
+      TaskRecord handedOff = runner.handOff(unleased(ID), (task, ctx) -> RESULT);
+
+      assertThat(handedOff.phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
+      assertThat(stored().lease()).isNull();
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
+    }
+  }
+
+  @Nested
+  class Resilient_heartbeat {
+
+    /** Renews over two ticks; the store throws what {@code failure} throws on the first. */
+    private void renewAfterFailingOnce(Runnable failure) throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      AtomicBoolean thrown = new AtomicBoolean();
+      store.beforeUpdate(id -> {
+        if (thrown.compareAndSet(false, true)) {
+          failure.run();
+        }
+      });
+
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+
+      assertThat(thrown).isTrue();
+      Instant renewedTo = T0.plus(HEARTBEAT.multipliedBy(2)).plus(LEASE);
+      assertThat(stored().lease().expiresAt()).isEqualTo(renewedTo);
+      assertThat(work.interrupted).isFalse();
+      work.release.countDown();
+    }
+
+    @Test
+    void a_runtime_exception_in_a_tick_does_not_stop_the_heartbeat() throws InterruptedException {
+      renewAfterFailingOnce(() -> {
+        throw new IllegalStateException(STORE_DOWN);
+      });
+
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void an_error_in_a_tick_does_not_stop_the_heartbeat() throws InterruptedException {
+      renewAfterFailingOnce(() -> {
+        throw new Boom(STORE_DOWN);
+      });
+
+      assertThat(heartbeat.delaysNanos()).hasSize(3);
+    }
+  }
+
+  @Nested
+  class Status_throttle {
+
+    @Test
+    void progress_writes_at_most_once_per_interval() throws InterruptedException {
+      startTask(
+          runner,
+          (task, ctx) -> {
+            for (int i = 1; i <= 10; i++) {
+              ctx.progress(Progress.of(i).withMessage("step " + i));
+            }
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(store.statusWrites()).isEqualTo(1);
+      assertThat(stored().phase().statusMessage()).isEqualTo("step 1");
+    }
+
+    @Test
+    void a_report_after_the_interval_is_written() throws InterruptedException {
+      List<String> seen = new CopyOnWriteArrayList<>();
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("first"));
+            ctx.progress(Progress.of(2).withMessage("dropped"));
+            clock.advance(STATUS_INTERVAL);
+            ctx.progress(Progress.of(3).withMessage("second"));
+            seen.add(stored().phase().statusMessage());
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(store.statusWrites()).isEqualTo(2);
+      assertThat(seen).containsExactly("second");
+    }
+  }
+
+  @Nested
+  class Failed_status {
+
+    @Test
+    void a_failed_task_carries_its_error_message_as_status() throws InterruptedException {
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("halfway"));
+            return parkAfterOneStep().run(task, ctx);
+          });
+      threads.joinAll();
+
+      runner.resume(
+          ID,
+          "alice",
+          object("{\"name\":{\"action\":\"maybe\"}}"),
+          tool ->
+              (task, ctx) -> {
+                ctx.progress(Progress.of(1).withMessage("halfway"));
+                ctx.step("one", String.class, () -> "a");
+                ctx.elicitOrThrow("name", "Your name?", Name.class);
+                return RESULT;
+              });
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome())
+          .isEqualTo(error(-32602, "Invalid input response 'name'"));
+      assertThat(stored().phase().statusMessage()).isEqualTo("Invalid input response 'name'");
     }
   }
 }

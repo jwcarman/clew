@@ -79,7 +79,11 @@ public record TaskRecord(
     return !now.isBefore(request.createdAt().plus(request.ttl()));
   }
 
-  /** Settles as completed (a tool result) or failed (a JSON-RPC error) and releases the lease. */
+  /**
+   * Settles as completed (a tool result) or failed (a JSON-RPC error) and releases the lease. A
+   * completed task keeps its status message; a failed one takes its error's ({@link
+   * #failedStatus}).
+   */
   public TaskRecord settle(TaskState state, JsonNode resultOrError, Instant now) {
     Objects.requireNonNull(state, "state");
     if (state != TaskState.COMPLETED && state != TaskState.FAILED) {
@@ -88,7 +92,20 @@ public record TaskRecord(
     if (phase.state().terminal()) {
       return this;
     }
-    return ended(new TaskPhase(state, phase.statusMessage(), now, resultOrError));
+    String status = state == TaskState.FAILED ? failedStatus(resultOrError) : phase.statusMessage();
+    return ended(new TaskPhase(state, status, now, resultOrError));
+  }
+
+  /**
+   * Returns the status message of a task that failed with {@code error}: the error's {@code
+   * message} when it is a string, or null for none.
+   *
+   * @param error the JSON-RPC error object, or null
+   * @return the error's message, or null
+   */
+  public static String failedStatus(JsonNode error) {
+    JsonNode message = error == null ? null : error.get("message");
+    return message != null && message.isString() ? message.asString() : null;
   }
 
   /** Cancels the task and releases the lease. */

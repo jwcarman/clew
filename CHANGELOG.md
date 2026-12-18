@@ -413,7 +413,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to cancel: `notifications/cancelled` is ignored. All three methods require the extension on the
   request (else -32021), and a task ID that is unknown, expired or owned by another principal
   gets the same -32602 "Task not found". `tasks/result` and `tasks/list` are not methods (-32601).
-  Progress reported inside a task becomes its status message, not a notification.
+  Progress reported inside a task becomes its status message, not a notification, written at
+  most once per `clew.tasks.status-interval`; a report within the interval is dropped. A failed
+  task's status message is its error's message.
 - Takeover. The node running a task holds a lease that a heartbeat renews. A `tasks/get` or
   `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there
   is no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so
@@ -430,9 +432,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never sees it, and no access token is stored. A tool that needs the caller's identity or
   credentials is not a task tool. Tool arguments come from the client, so they are never proof of
   identity, and they are stored with the task until its ttl.
-- Task limits. The in-memory `TaskStore` keeps every task until its ttl, and nothing caps the
-  number of tasks or the concurrent tasks per principal. Put task tools behind authentication or
-  rate limiting.
+- Task limits. A node runs at most `clew.tasks.max-running` task executions at once. A task
+  created or resumed on a full node is stored under a lease that has already expired and does not
+  run there; the next `tasks/get` or `tasks/update` on any node with room takes it over, and a
+  full node takes nothing over. The in-memory `TaskStore` keeps every task until its ttl, and
+  nothing caps the number of tasks or the concurrent tasks per principal. Put task tools behind
+  authentication or rate limiting.
 - Task discovery and routing. `server/discover` advertises
   `extensions["io.modelcontextprotocol/tasks"]` when at least one task tool is registered, and
   the three task methods are registered only then. A task method's `Mcp-Name` header is the task
@@ -447,7 +452,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are lost on restart and not shared between nodes. Declare a `TaskStore` bean to replace it
   (`@ConditionalOnMissingBean`). Expiry is judged on every read against an absolute deadline.
   Task IDs are 128-bit random values.
-- Task configuration, six properties:
+- Task configuration, eight properties:
   - `clew.tasks.ttl`: how long a task lives, from creation (default `1h`, positive, at most 365
     days);
   - `clew.tasks.poll-interval`: the `pollIntervalMs` clients are told (default `1s`, positive);
@@ -459,7 +464,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     2147483647 bytes);
   - `clew.tasks.node-id`: this node's identity in leases (default: 16 random hex characters
     chosen at startup, not blank). Node IDs must be unique across the cluster, since a lease is
-    told apart from another node's by its owner.
+    told apart from another node's by its owner;
+  - `clew.tasks.max-running`: the most task executions the node runs at once (default `256`, at
+    least 1);
+  - `clew.tasks.status-interval`: the least time between two status message writes of one
+    execution (default `1s`, positive).
 
   A value that fails these rules fails startup with a message naming the property. An app with no
   task tool starts no heartbeat thread and no runner.

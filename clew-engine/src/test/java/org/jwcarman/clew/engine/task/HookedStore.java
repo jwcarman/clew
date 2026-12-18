@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
@@ -28,6 +29,9 @@ final class HookedStore implements TaskStore {
   private final InMemoryTaskStore delegate;
   private final AtomicReference<Consumer<String>> beforeUpdate =
       new AtomicReference<>(taskId -> {});
+  private final AtomicReference<Consumer<String>> beforeCreate =
+      new AtomicReference<>(taskId -> {});
+  private final AtomicInteger statusWrites = new AtomicInteger();
   private volatile boolean ignoreMutations;
 
   HookedStore(InMemoryTaskStore delegate) {
@@ -37,6 +41,16 @@ final class HookedStore implements TaskStore {
   /** Runs {@code hook} before every later write, with the task ID. */
   void beforeUpdate(Consumer<String> hook) {
     beforeUpdate.set(hook);
+  }
+
+  /** Runs {@code hook} before every later create, with the task ID. */
+  void beforeCreate(Consumer<String> hook) {
+    beforeCreate.set(hook);
+  }
+
+  /** How many status reports reached the store. */
+  int statusWrites() {
+    return statusWrites.get();
   }
 
   /** From now on, writes change nothing and report so, as a store that lost the write would. */
@@ -57,6 +71,7 @@ final class HookedStore implements TaskStore {
 
   @Override
   public TaskRecord create(TaskRecord initial) {
+    beforeCreate.get().accept(initial.taskId());
     return delegate.create(initial);
   }
 
@@ -87,6 +102,7 @@ final class HookedStore implements TaskStore {
 
   @Override
   public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
+    statusWrites.incrementAndGet();
     return writes(taskId) && delegate.reportStatus(taskId, held, message, now);
   }
 

@@ -413,6 +413,19 @@ class TaskHandlersTest {
     }
 
     @Test
+    void a_failed_task_shows_its_errors_message_as_status() {
+      ObjectNode error = JSON.createObjectNode();
+      error.put("code", -32602);
+      error.put("message", "Invalid input response 'name'");
+      store.create(taskRecord(ID, "alice").settle(TaskState.FAILED, error, T0));
+
+      JsonNode result = resultOf(asAlice("tasks/get", params(ID)));
+
+      assertThat(result.get("status").asString()).isEqualTo("failed");
+      assertThat(result.get("statusMessage").asString()).isEqualTo("Invalid input response 'name'");
+    }
+
+    @Test
     void get_answers_with_the_state_it_read_even_when_it_takes_the_task_over() {
       TaskRecord abandoned =
           taskRecord(ID, "alice")
