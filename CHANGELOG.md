@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ReadResourceResult.of(contents...)` (`ttlMs` 0 and `cacheScope` `private` unless changed
   with `withTtlMs` or `withCacheScope`; also `withMeta`) and `CompleteResult.of(values)` (then
   `withTotal`, `withHasMore`, `withMeta`); each sets `resultType` to `ResultType.COMPLETE`.
-  `ResourceLink` gains `ResourceLink.of(uri, name)` and the withers `withTitle`,
+  `ResourceLink` has `ResourceLink.of(uri, name)` and the withers `withTitle`,
   `withDescription`, `withMimeType`, `withAnnotations`, `withSize`, `withIcons` and `withMeta`.
 - A JSON-RPC 2.0 core with strict parsing, method dispatch and the engine/transport contract:
   each request runs on its own virtual thread and is cancelled by interrupt (`clew-engine`).
@@ -44,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `@Named` is not consulted).
 - User-supplied tool input schemas (`clew-api`): `@ClewTool(inputSchema = "schemas/my-tool.json")`
   names a classpath resource (a path from the classpath root, resolved with the bean class's class
-  loader) whose JSON is advertised as the tool's `inputSchema` instead of the generated one, for
+  loader) whose JSON is advertised as the tool's `inputSchema` in place of a generated one, for
   keywords no Java signature produces (`allOf`, `if`/`then`/`else`, `$anchor`). It is read once at
   startup, which fails naming the tool if the resource is missing, is not valid JSON, or its root
   is not `"type": "object"`. Binding still follows the method signature, and the schema must
@@ -91,10 +91,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and writes them. clew's own mapper writes only the MCP wire (the JSON-RPC envelope and the
   `clew-model` records) and the data of errors clew raises itself (the `{"uri": ...}` of
   "Resource not found"), so an application Jackson setting never changes the protocol's field
-  names. A tool's text block repeats its structured content's JSON exactly. There is no property for this and no new override seam: configure Jackson as usual.
+  names. A tool's text block repeats its structured content's JSON exactly. There is no property for this and no override seam: configure Jackson as usual.
   The mapper's settings are the application's own, including ones that change a value's shape:
-  with `WRAP_ROOT_VALUE` a structured result is wrapped, so its `structuredContent` no longer
-  matches the generated `outputSchema`.
+  with `WRAP_ROOT_VALUE` a structured result is wrapped, so its `structuredContent` does not
+  match the generated `outputSchema`.
   Prompt arguments, template variables and completion values are still converted from strings
   by the `StringConverter`, not by Jackson. Known gaps: a custom serializer or deserializer is
   invisible to the schema generator, which still describes the Java type's members; names come
@@ -102,7 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writing is advertised by its written name; enum constants follow only `@JsonProperty` or
   `@JsonValue`, not `@EnumNaming` or mapper-wide enum features. Annotate the type or supply
   `@ClewTool(inputSchema)`. Two `JsonMapper` beans with neither `@Primary` fail startup.
-- Startup messages for tool, prompt and resource names or URIs that are not header-safe now say
+- Startup messages for tool, prompt and resource names or URIs that are not header-safe say
   that clew requires printable-ASCII names and URIs so `Mcp-Name` values need no encoding.
 - `Mcp-Name` values in the `=?base64?...?=` form are decoded before they are compared with
   `params.name` or `params.uri`, as SEP-2243 requires, so a non-ASCII resource URI can be read.
@@ -120,7 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   travel only inside a `ToolError`:
   `throw new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND"))`. Throwing
   clew-engine's internal `JsonRpcException` from a tool is not supported.
-- User-throwable protocol errors (`clew-api`): `ProtocolError`, a new `TranslatedError` permit,
+- User-throwable protocol errors (`clew-api`): `ProtocolError`, a `TranslatedError` permit,
   is a JSON-RPC error with a code, a message and optional data. Create one with
   `ProtocolError.of(code, message)`, `ProtocolError.invalidParams(message)` (-32602) or
   `ProtocolError.resourceNotFound(uri)` (-32602 "Resource not found" with `{"uri": uri}`), and
@@ -169,7 +169,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   must equal `params.uri` on `resources/read`. Resource methods follow the startup rules of tool
   methods, and two resources at one URI fail startup naming both beans.
 - Resource templates (`clew-api`): `@ClewResourceTemplate(uriTemplate, name, title, description,
-  mimeType)` on a Spring bean method, with `resources/templates/list`; `resources/read` now
+  mimeType)` on a Spring bean method, with `resources/templates/list`; `resources/read`
   resolves a URI to a static resource first, then to the first matching template. A template
   uses RFC 6570 `{name}` (one or more characters other than `/`, `?` and `#`) and `{+name}`
   (which also spans `/`, never `?` or `#`); every other operator, a modifier or a list fails
@@ -222,9 +222,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema. So is a returned `CallToolResult` whose `content` is `null` or holds a
   `null` block, since the spec requires the content.
-- `ServerCapabilities.Completions` (`clew-model`): the `completions` capability is now a record,
-  built with `ServerCapabilities.Completions.of()` and written as `{}`, instead of a
-  `Map<String, Object>`.
+- `ServerCapabilities.Completions` (`clew-model`): the `completions` capability is a record,
+  built with `ServerCapabilities.Completions.of()` and written as `{}`.
 - Every client-supplied string an error message echoes (an unknown tool, prompt, method, protocol
   version or reference, an argument name, a repeated `Mcp-Param-*` header) is stripped of control
   characters and cut to 100 characters first.
@@ -261,7 +260,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   thread: any other thread gets `IllegalStateException`. `ctx.isCancelled()` is true once the
   call was cancelled (even if the handler swallowed the interrupt) or the handler's thread is
   interrupted. Clew implements
-  `ClewContext`; users must not, since later milestones add methods to it.
+  `ClewContext`; users must not, since later versions add methods to it.
 - Steps and elicitation (`clew-api`): `ctx.step(name, type, work)` runs or replays a journaled
   step, with `work` a `Supplier` or a `Function<StepKey, T>` that receives the step's stable key
   (`StepKey.value()` is `executionId/position/name`, for downstream idempotency keys); a generic
@@ -283,6 +282,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it, which is HTTP 400 unless the response has already switched to SSE (for example after
   progress), in which case the error arrives as an SSE event; a recorded answer needs no
   capability.
+- Journaled replay rules (`clew-api`, stated in the `ClewContext` Javadoc). Code between journaled
+  calls must be deterministic: wrap clock reads, random IDs and lookups in a step. A step can run
+  more than once if a crash lands before its result is recorded, so a side effect passes
+  `StepKey.value()` downstream as an idempotency key. A step's result must be JSON-serializable
+  (the application's `JsonMapper` writes it into the journal, and every round, the first
+  included, gets the copy read back), and steps cannot nest. If a step's work throws, nothing is
+  recorded and the next round runs it again. Catching a step's failure and then making another
+  step or elicit diverges on the next round, with one WARN; fall back inside the step's work. A
+  round that reaches a different call from the one recorded at its position, or returns before
+  every recorded call, fails with -32602. An elicit's type is a flat record of strings, booleans,
+  numbers, enums, enum lists or sets, or `Optional` of those, and each elicit in an execution needs
+  a distinct name (unnamed ones are keyed by position, so they are fine in loops). Elicitation
+  works in `tools/call`, `prompts/get` and `resources/read` only.
+- `requestState` tokens: the journal travels to the client as an opaque token sealed with
+  AES-256-GCM, bound to the request's method, target, arguments and principal, valid for the TTL (10 minutes
+  by default) and capped at 64 KiB of journal by default. A token is reusable within its TTL and
+  is not single-use: a client that sends it again replays the execution again, and a step not yet
+  recorded in it runs again, so the stable `StepKey` is the protection; exactly-once side effects
+  without downstream idempotency keys need a task. Keys rotate through `clew.replay.previous-keys`
+  (a token sealed under a previous key still opens). The arguments are compared as JSON trees,
+  strictly: `1` and `1.0` differ, and so do a `null` and a missing property; a number too large
+  for a `double` is the string `"Infinity"` in every round, so it still matches on retry. A
+  token that is not a string or does not open gets -32602 "Invalid requestState"; one that opened
+  but expired, or belongs to another request, gets -32602 "requestState has expired" or
+  "requestState does not match this request". A token or a key is never logged.
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
   context (the security context, the current observation, MDC) reaches tool methods.
@@ -326,7 +350,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
   against clew on the JVM. Every scenario of its active suite passes and none is listed as an
   expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'
-  remaining gaps, each with its owning milestone, are in the module's README.
+  remaining gaps and their reasons are in the module's README.
 - A startup banner, logged once at INFO when the application is ready (so with or without a web
   server), as a single log event: a header line with the clew version, the MCP version and the
   transport (`Streamable HTTP at /mcp`, or `engine only` without `clew-http`), then one row each

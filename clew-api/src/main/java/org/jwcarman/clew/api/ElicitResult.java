@@ -18,7 +18,7 @@ package org.jwcarman.clew.api;
 import java.util.Objects;
 
 /**
- * The user's answer to an elicitation: accepted with a value, declined, or cancelled (design §8.3).
+ * The user's answer to an elicitation: accepted with a value, declined, or cancelled.
  *
  * <p>The interface is sealed, so a switch over the three results needs no default branch.
  *

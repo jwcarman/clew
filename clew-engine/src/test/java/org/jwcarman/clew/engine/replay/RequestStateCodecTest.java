@@ -95,7 +95,7 @@ class RequestStateCodecTest {
     return cipher;
   }
 
-  /** A token built independently of the codec, from the Decision 15 layout. */
+  /** A token built independently of the codec, from the documented token layout. */
   private static String forge(String base64Key, byte[] plaintext) throws GeneralSecurityException {
     byte[] header = ByteBuffer.allocate(HEADER).put((byte) 1).put(keyId(base64Key)).array();
     byte[] nonce = new byte[NONCE];
@@ -105,7 +105,7 @@ class RequestStateCodecTest {
         ByteBuffer.allocate(HEADER + NONCE + body.length).put(header).put(nonce).put(body).array());
   }
 
-  /** Decrypts a token independently of the codec, from the Decision 15 layout. */
+  /** Decrypts a token independently of the codec, from the documented token layout. */
   private static byte[] open(String base64Key, String token) throws GeneralSecurityException {
     byte[] bytes = URL_DECODER.decode(token);
     byte[] header = Arrays.copyOfRange(bytes, 0, HEADER);

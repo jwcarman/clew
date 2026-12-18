@@ -25,9 +25,9 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
  * <p>A sink serves a single request and, apart from {@link #cancelRequested()}, is only ever called
  * from the request thread, so implementations need not be thread-safe. The engine binds the sink it
  * hands to a handler to the thread that runs the request: a call from any other thread throws
- * {@link IllegalStateException} rather than taking a lock on the request path (Ruling 9, kept for
- * this milestone). After {@link #respond} every call throws {@link IllegalStateException}. The
- * engine itself never calls anything after {@code respond}.
+ * {@link IllegalStateException} rather than taking a lock on the request path. After {@link
+ * #respond} every call throws {@link IllegalStateException}. The engine itself never calls anything
+ * after {@code respond}.
  *
  * <p>The request thread is not a container thread, so a transport's sink must not set response
  * status or headers itself; it hands them to the container (the HTTP transport through a Spring

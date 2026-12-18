@@ -19,7 +19,7 @@ import java.util.Objects;
 
 /**
  * Identifies one journaled step of one execution: its execution, its position in the journal and
- * its name (design §8.4).
+ * its name.
  *
  * @param executionId the execution the step belongs to; never null
  * @param name the step's name; never null

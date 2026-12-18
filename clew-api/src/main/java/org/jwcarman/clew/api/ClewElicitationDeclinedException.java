@@ -18,7 +18,7 @@ package org.jwcarman.clew.api;
 import java.io.Serial;
 
 /**
- * Thrown to fail a tool because the user declined or cancelled an elicitation (design §8.3).
+ * Thrown to fail a tool because the user declined or cancelled an elicitation.
  *
  * <p>It is a tool error the model sees, with the code {@code ELICITATION_DECLINED} or {@code
  * ELICITATION_CANCELLED}. Create one with {@link #declined()} or {@link #cancelled()}.
