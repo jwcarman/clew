@@ -97,6 +97,7 @@ public record RegisteredTool(
         requireAgreement(subject, parameter, properties.get(parameter.name()), required);
       }
     }
+    requireTopLevelHeaders(subject, schema, "", true);
     for (String property : properties.propertyNames()) {
       if (!arguments.contains(property)) {
         throw new IllegalStateException(
@@ -131,11 +132,66 @@ public record RegisteredTool(
                   + " must have \"x-mcp-header\": \"%s\"")
               .formatted(subject, name, parameter.header(), parameter.header()));
     }
+    JsonNode type = property.get("type");
+    if (parameter.header() != null
+        && (type == null
+            || !type.isString()
+            || !ToolSchemaGenerator.HEADER_TYPES.contains(type.asString()))) {
+      throw new IllegalStateException(
+          ("%s: the argument '%s' is mirrored into a header, so its input schema property must"
+                  + " state \"type\" as string, integer or boolean (SEP-2243)")
+              .formatted(subject, name));
+    }
     if (parameter.header() == null && header != null) {
       throw new IllegalStateException(
           ("%s: the input schema property '%s' has \"x-mcp-header\", but its parameter has no"
                   + " @ClewParam(header = ...), so clew would not check the header")
               .formatted(subject, name));
+    }
+  }
+
+  /**
+   * SEP-2243 allows {@code x-mcp-header} only on properties reached from the root by {@code
+   * properties} keys alone; clew mirrors top-level arguments only, so any other place fails.
+   */
+  private static void requireTopLevelHeaders(
+      String subject, JsonNode node, String pointer, boolean root) {
+    if (node instanceof ArrayNode array) {
+      for (int i = 0; i < array.size(); i++) {
+        requireTopLevelHeaders(subject, array.get(i), pointer + "/" + i, false);
+      }
+      return;
+    }
+    if (!(node instanceof ObjectNode object)) {
+      return;
+    }
+    for (String key : object.propertyNames()) {
+      JsonNode value = object.get(key);
+      String at = pointer + "/" + key;
+      if (key.equals(ToolSchemaGenerator.X_MCP_HEADER)) {
+        throw new IllegalStateException(
+            ("%s: its input schema has \"x-mcp-header\" at %s; clew mirrors only top-level"
+                    + " arguments, so it belongs directly on a top-level property")
+                .formatted(subject, at.isEmpty() ? "/" : at));
+      }
+      if (root && key.equals("properties") && value instanceof ObjectNode arguments) {
+        for (String argument : arguments.propertyNames()) {
+          requireNestedHeaderFree(subject, arguments.get(argument), at + "/" + argument);
+        }
+      } else {
+        requireTopLevelHeaders(subject, value, at, false);
+      }
+    }
+  }
+
+  /** A top-level property may carry {@code x-mcp-header} itself, but nothing beneath it may. */
+  private static void requireNestedHeaderFree(String subject, JsonNode property, String pointer) {
+    if (property instanceof ObjectNode object) {
+      for (String key : object.propertyNames()) {
+        if (!key.equals(ToolSchemaGenerator.X_MCP_HEADER)) {
+          requireTopLevelHeaders(subject, object.get(key), pointer + "/" + key, false);
+        }
+      }
     }
   }
 }

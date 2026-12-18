@@ -56,7 +56,7 @@ public final class ToolSchemaGenerator {
   public static final String X_MCP_HEADER = "x-mcp-header";
 
   /** The schema types SEP-2243 allows an {@code x-mcp-header} argument to have. */
-  private static final Set<String> HEADER_TYPES = Set.of("string", "integer", "boolean");
+  static final Set<String> HEADER_TYPES = Set.of("string", "integer", "boolean");
 
   private final ObjectMapper mapper;
   private final SchemaGenerator generator;

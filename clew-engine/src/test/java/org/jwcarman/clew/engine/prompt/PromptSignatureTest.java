@@ -216,7 +216,8 @@ class PromptSignatureTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(subject(method))
           .hasMessageContaining("Mcp-Name")
-          .hasMessageContaining("so clients could never call it")
+          .hasMessageContaining("so Mcp-Name values need no encoding")
+          .hasMessageNotContaining("could never")
           .hasMessageNotContaining("\n");
     }
   }

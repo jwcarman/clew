@@ -102,7 +102,8 @@ class HeaderSafeTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith("Resource method a.B.c has the URI 'test://caf\u00e9'")
           .hasMessageContaining("Mcp-Name")
-          .hasMessageContaining("so clients could never read it")
+          .hasMessageContaining("clew requires header-safe names and URIs")
+          .hasMessageNotContaining("could never")
           .hasMessageContaining("ASCII");
     }
   }

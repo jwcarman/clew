@@ -25,6 +25,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
@@ -93,7 +95,7 @@ class RegisteredToolTest {
     }
 
     private ObjectNode schema(String text) {
-      return (ObjectNode) json.readTree(text);
+      return json.readValue(text, ObjectNode.class);
     }
 
     @Test
@@ -143,7 +145,7 @@ class RegisteredToolTest {
     void a_parameter_absent_from_properties_fails_naming_it() throws Exception {
       RegisteredTool tool = register();
       ObjectNode supplied = schema(AGREEING.formatted(""));
-      ((ObjectNode) supplied.get("properties")).remove("email");
+      supplied.withObject("/properties").remove("email");
 
       assertThatThrownBy(() -> tool.withInputSchema(supplied))
           .isInstanceOf(IllegalStateException.class)
@@ -156,7 +158,7 @@ class RegisteredToolTest {
     void a_property_that_is_not_a_parameter_fails_naming_it() throws Exception {
       RegisteredTool tool = register();
       ObjectNode supplied = schema(AGREEING.formatted(""));
-      ((ObjectNode) supplied.get("properties")).putObject("phone").put("type", "string");
+      supplied.withObject("/properties").putObject("phone").put("type", "string");
 
       assertThatThrownBy(() -> tool.withInputSchema(supplied))
           .isInstanceOf(IllegalStateException.class)
@@ -193,7 +195,7 @@ class RegisteredToolTest {
     void a_header_parameter_without_its_x_mcp_header_fails() throws Exception {
       RegisteredTool tool = register();
       ObjectNode supplied = schema(AGREEING.formatted(""));
-      ((ObjectNode) supplied.at("/properties/region")).remove("x-mcp-header");
+      supplied.withObject("/properties/region").remove("x-mcp-header");
 
       assertThatThrownBy(() -> tool.withInputSchema(supplied))
           .isInstanceOf(IllegalStateException.class)
@@ -206,13 +208,73 @@ class RegisteredToolTest {
     void an_x_mcp_header_without_a_header_parameter_fails() throws Exception {
       RegisteredTool tool = register();
       ObjectNode supplied = schema(AGREEING.formatted(""));
-      ((ObjectNode) supplied.at("/properties/name")).put("x-mcp-header", "Name");
+      supplied.withObject("/properties/name").put("x-mcp-header", "Name");
 
       assertThatThrownBy(() -> tool.withInputSchema(supplied))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith("Tool 'register'")
           .hasMessageContaining("'name'")
           .hasMessageContaining("@ClewParam(header");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"number", "object", "array", "null"})
+    void a_header_property_of_a_non_primitive_type_fails(String type) throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.withObject("/properties/region").put("type", type);
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'register'")
+          .hasMessageContaining("'region'")
+          .hasMessageContaining("string, integer or boolean");
+    }
+
+    @Test
+    void a_header_property_without_a_type_fails() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.withObject("/properties/region").remove("type");
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'region'")
+          .hasMessageContaining("string, integer or boolean");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          ", \"x-mcp-header\": \"Root\"",
+          ", \"$defs\": {\"d\": {\"type\": \"string\", \"x-mcp-header\": \"D\"}}",
+          ", \"allOf\": [{\"properties\": {\"name\": {\"x-mcp-header\": \"N\"}}}]",
+        })
+    void an_x_mcp_header_outside_the_top_level_properties_fails(String extra) throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(extra));
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'register'")
+          .hasMessageContaining("x-mcp-header")
+          .hasMessageContaining("top-level");
+    }
+
+    @Test
+    void an_x_mcp_header_on_a_nested_property_fails_naming_its_place() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied
+          .withObject("/properties/email")
+          .putObject("properties")
+          .putObject("domain")
+          .put("type", "string")
+          .put("x-mcp-header", "Domain");
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("/properties/email/properties/domain");
     }
   }
 }

@@ -23,34 +23,36 @@ public final class HeaderSafe {
   private HeaderSafe() {}
 
   /**
-   * Requires that the handler {@code name} can travel in the {@code Mcp-Name} header, since a
-   * client could never call it otherwise.
+   * Requires that the handler {@code name} can travel in the {@code Mcp-Name} header unencoded.
+   * SEP-2243 lets a client Base64-encode any other name, but clew requires header-safe names, so
+   * routers and logs see them as written.
    *
    * @param subject names the handler method, as {@link HandlerMethod#describe} does
    * @throws IllegalStateException if it cannot, naming the subject and the problem
    */
   public static void requireName(String subject, String name) {
-    require(subject, "name", name, "call");
+    require(subject, "name", name);
   }
 
   /**
    * Requires that the resource {@code uri} can travel in the {@code Mcp-Name} header of {@code
-   * resources/read}, since a client could never read it otherwise.
+   * resources/read} unencoded, as {@link #requireName} does for names.
    *
    * @param subject names the handler method, as {@link HandlerMethod#describe} does
    * @throws IllegalStateException if it cannot, naming the subject and the problem
    */
   public static void requireUri(String subject, String uri) {
-    require(subject, "URI", uri, "read");
+    require(subject, "URI", uri);
   }
 
-  private static void require(String subject, String what, String value, String verb) {
+  private static void require(String subject, String what, String value) {
     problem(value)
         .ifPresent(problem -> {
           throw new IllegalStateException(
-              ("%s has the %s '%s', which cannot travel in the Mcp-Name header, so clients could"
-                      + " never %s it: %s")
-                  .formatted(subject, what, value.replaceAll("\\p{Cntrl}", "?"), verb, problem));
+              ("%s has the %s '%s', which cannot travel in the Mcp-Name header unencoded; clew"
+                      + " requires header-safe names and URIs, so Mcp-Name values need no"
+                      + " encoding: %s")
+                  .formatted(subject, what, value.replaceAll("\\p{Cntrl}", "?"), problem));
         });
   }
 

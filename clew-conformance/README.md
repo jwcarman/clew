@@ -52,7 +52,9 @@ suite expects (`test_simple_text`, `test_image_content`, `test_audio_content`,
 `test_embedded_resource`, `test_multiple_content_types`, `test_error_handling`,
 `test_tool_with_progress`), as ordinary `@ClewTool` methods. `test_header_param` mirrors its
 `region` argument into the `Mcp-Param-Region` header with `@ClewParam(header = "Region")`, for
-the draft `http-custom-header-server-validation` scenario (SEP-2243).
+the draft `http-custom-header-server-validation` scenario (SEP-2243). clew checks such headers by the
+advertised schema type, and rejects an `Mcp-Param-*` header sent more than once on any message
+(request or notification), which is stricter than the spec.
 
 `JsonSchemaTool` holds `json_schema_2020_12_tool`, whose input schema uses keywords no Java
 signature produces (`allOf`, `if`/`then`/`else`, `$anchor`). It is an ordinary bean too: its

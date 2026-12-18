@@ -64,11 +64,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (a header property states its type in place, never through `$ref`); otherwise startup fails, as
   it does for `header` on a prompt, resource template or completer parameter. Before the tool
   runs, every such argument is checked against its header: a header missing while the argument
-  has a value, present while it has none (absent or `null`), malformed, or different (integers
-  compare numerically, `42.0` equals `42`) is JSON-RPC -32020 with HTTP 400. Header values in the
-  `=?base64?...?=` form are decoded strictly (padding required, standard alphabet only, valid
-  UTF-8); any other value is literal and must be printable ASCII. An `Mcp-Param-*` header sent
-  more than once is -32020 too.
+  has a value, present while it has none (absent or `null`), malformed, or different is JSON-RPC
+  -32020 with HTTP 400. Matching follows the advertised schema type (of the generated or the
+  supplied schema), so header and bound value cannot differ: a `string` (or enum) argument must
+  be a JSON string equal to the header; a `boolean` a JSON boolean with the header exactly `true`
+  or `false`; an `integer` a JSON number with an integral value within ±(2^53−1), with the header
+  a plain decimal of the same value (`42` or `42.0`; no exponent, `+` or leading zeros). Header
+  values in the `=?base64?...?=` form are decoded strictly (padding required, standard alphabet
+  only, valid UTF-8); any other value is literal and must be printable ASCII. An `Mcp-Param-*`
+  header sent more than once is -32020 on any request or notification, stricter than the spec.
+  In a supplied input schema, a header property must state its type as `string`, `integer` or
+  `boolean`, and `x-mcp-header` anywhere but directly on a top-level property fails startup.
+- Startup messages for tool, prompt and resource names or URIs that are not header-safe now say
+  that clew requires printable-ASCII names and URIs so `Mcp-Name` values need no encoding.
 - `Mcp-Name` values in the `=?base64?...?=` form are decoded before they are compared with
   `params.name` or `params.uri`, as SEP-2243 requires, so a non-ASCII resource URI can be read.
 - Startup checks for tools: a `@ClewTool` method that is not public, is static, or is final on a

@@ -54,8 +54,16 @@ public @interface ClewParam {
    * number or a {@code boolean}, or an {@code Optional} of one); otherwise startup fails.
    *
    * <p>clew rejects a call whose header is missing while the argument has a value, is present while
-   * the argument has none, is not valid (a malformed {@code =?base64?...?=} value), or does not
-   * match the argument, with JSON-RPC error -32020 (HTTP 400). Integers are compared numerically.
+   * the argument has none, is not valid (a malformed {@code =?base64?...?=} value, or a literal
+   * value with a character other than visible ASCII, space and tab), or does not match the
+   * argument, with JSON-RPC error -32020 (HTTP 400). Matching follows the type the schema
+   * advertises: a {@code string} argument must be a JSON string equal to the decoded header; a
+   * {@code boolean} must be a JSON boolean and the header exactly {@code true} or {@code false}; an
+   * {@code integer} must be a JSON number with an integral value within -(2^53-1) to 2^53-1, and
+   * the header a plain decimal of the same value ({@code 42} or {@code 42.0}; no exponent, no
+   * {@code +}, no leading zeros). Any other JSON value is a mismatch. An {@code Mcp-Param-*} header
+   * sent more than once is rejected with -32020 on any request or notification, which is stricter
+   * than the spec.
    *
    * <p>Only tool parameters may set this: on a prompt, resource template or completer parameter it
    * fails startup.

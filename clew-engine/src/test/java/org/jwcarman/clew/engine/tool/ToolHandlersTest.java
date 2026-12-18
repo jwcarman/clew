@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
@@ -58,6 +59,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -74,11 +76,17 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolHandlersTest {
 
   record Sum(int total) {}
+
+  enum Sky {
+    CLEAR,
+    CLOUDY
+  }
 
   static class OrderNotFound extends Exception {
     @Serial private static final long serialVersionUID = 1L;
@@ -288,6 +296,14 @@ class ToolHandlersTest {
       return "%s %s %s %s".formatted(region, priority.orElse(null), verbose.orElse(null), query);
     }
 
+    /** Mirrors an enum and a long argument into headers. */
+    @ClewTool
+    public String routeMore(
+        @ClewParam(header = "Sky") Optional<Sky> sky,
+        @ClewParam(header = "Count") Optional<Long> count) {
+      return sky.orElse(null) + " " + count.orElse(null);
+    }
+
     /** Reports two progress steps, then whether it saw a cancellation. */
     @ClewTool
     public String steps(ClewContext ctx) {
@@ -415,7 +431,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(30);
+      assertThat(listed).hasSize(31);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -1061,6 +1077,132 @@ class ToolHandlersTest {
       route("{\"region\":\"r\",\"query\":\"q\"}", Map.of("region", "r", "query", "other"));
 
       assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r null null q");
+    }
+
+    private void routeMore(String arguments, Map<String, String> headers) {
+      send(
+          "tools/call",
+          "{\"name\":\"route-more\",\"arguments\":" + arguments + "}",
+          CTX.withParamHeaders(headers));
+    }
+
+    @Test
+    void a_fractional_number_for_an_integer_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"priority\":1.5,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "1.5"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_number_for_a_boolean_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"verbose\":1,\"query\":\"q\"}",
+          Map.of("region", "r", "verbose", "1"));
+
+      assertHeaderMismatch("Verbose");
+    }
+
+    @Test
+    void a_number_for_an_enum_is_header_mismatch() {
+      routeMore("{\"sky\":0}", Map.of("sky", "0"));
+
+      assertHeaderMismatch("Sky");
+    }
+
+    @Test
+    void an_enum_matches_its_constant() {
+      routeMore("{\"sky\":\"CLEAR\"}", Map.of("sky", "CLEAR"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("CLEAR null");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "1.0"})
+    void a_number_for_a_string_is_header_mismatch(String header) {
+      route("{\"region\":1,\"query\":\"q\"}", Map.of("region", header));
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void a_string_for_an_integer_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"priority\":\"01\",\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "1"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e0", "+1", "01", "1.", ".0", "-0x1", " 1"})
+    void an_integer_header_must_be_a_plain_decimal(String header) {
+      route(
+          "{\"region\":\"r\",\"priority\":1,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", header));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void an_infinite_number_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"priority\":1e400,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "1"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9007199254740991", "-9007199254740991"})
+    void integers_at_the_safe_range_limits_pass(String value) {
+      routeMore("{\"count\":" + value + "}", Map.of("count", value));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("null " + value);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9007199254740992", "-9007199254740992"})
+    void integers_beyond_the_safe_range_are_header_mismatch(String value) {
+      routeMore("{\"count\":" + value + "}", Map.of("count", value));
+
+      assertHeaderMismatch("Count");
+    }
+
+    @Test
+    void the_advertised_type_of_a_supplied_schema_decides() throws Exception {
+      Method method =
+          Tools.class.getMethod(
+              "route", String.class, Optional.class, Optional.class, String.class);
+      ObjectNode supplied =
+          json.readValue(
+              """
+              {"type": "object",
+               "properties": {"region": {"type": "integer", "x-mcp-header": "Region"},
+                              "priority": {"type": "integer", "x-mcp-header": "Priority"},
+                              "verbose": {"type": "boolean", "x-mcp-header": "Verbose"},
+                              "query": {"type": "string"}},
+               "required": ["region", "query"]}\
+              """,
+              ObjectNode.class);
+      ToolRegistry registry = new ToolRegistry();
+      registry.register(
+          registered(method, new Tools(), new ToolSchemaGenerator(json)).withInputSchema(supplied));
+      MethodRegistry own = new MethodRegistry();
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+      new ToolHandlers(
+              registry, new ToolResultMapper(json), none, new HandlerFailures(none, json), json)
+          .registerWith(own);
+      MethodHandler call = own.find("tools/call").orElseThrow();
+      JsonNode params =
+          json.readTree("{\"name\":\"route\",\"arguments\":{\"region\":\"7\",\"query\":\"q\"}}");
+      RequestContext headers = CTX.withParamHeaders(Map.of("region", "7"));
+
+      assertThatThrownBy(() -> call.handle(params, headers, sink))
+          .isInstanceOfSatisfying(
+              JsonRpcException.ProtocolError.class,
+              e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH));
     }
 
     @Test

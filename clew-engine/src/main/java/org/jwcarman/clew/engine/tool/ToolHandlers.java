@@ -17,12 +17,16 @@
 package org.jwcarman.clew.engine.tool;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
@@ -62,11 +66,25 @@ public final class ToolHandlers {
   private static final Logger LOG = LoggerFactory.getLogger(ToolHandlers.class);
   private static final TypeReference<Map<String, Object>> SCHEMA_TYPE = new TypeReference<>() {};
 
+  /** An integer header: a plain decimal, optionally with a zero fraction (SEP-2243: 42.0 is 42). */
+  private static final Pattern INTEGER_HEADER = Pattern.compile("-?(0|[1-9][0-9]*)(\\.0+)?");
+
+  /** The largest integer SEP-2243 allows in a header: JavaScript's 2^53 - 1. */
+  private static final BigInteger MAX_SAFE_INTEGER =
+      BigInteger.TWO.pow(53).subtract(BigInteger.ONE);
+
+  /**
+   * A tool argument mirrored into a header: its name, its header suffix as declared and lower-cased
+   * (the request context's key), and its advertised schema type.
+   */
+  private record HeaderArgument(String name, String header, String key, String type) {}
+
   private final ToolRegistry tools;
   private final ToolResultMapper mapper;
   private final ExceptionTranslators translators;
   private final HandlerFailures failures;
   private final ObjectMapper json;
+  private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
 
   /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
@@ -98,6 +116,9 @@ public final class ToolHandlers {
     if (tools.all().isEmpty()) {
       return;
     }
+    for (RegisteredTool tool : tools.all()) {
+      headerArguments.put(tool.signature().name(), headerArguments(tool));
+    }
     // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
     // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = json.valueToTree(listToolsResult());
@@ -108,6 +129,26 @@ public final class ToolHandlers {
           return listResult;
         });
     registry.register("tools/call", this::call);
+  }
+
+  /**
+   * The tool's header arguments with the type its final input schema (generated or supplied)
+   * advertises for each, which is what a client encodes and what the header is checked against.
+   */
+  private static List<HeaderArgument> headerArguments(RegisteredTool tool) {
+    List<HeaderArgument> mirrored = new ArrayList<>();
+    for (HandlerParameter parameter : tool.signature().parameters()) {
+      if (parameter.header() != null) {
+        JsonNode type = tool.inputSchema().path("properties").path(parameter.name()).get("type");
+        mirrored.add(
+            new HeaderArgument(
+                parameter.name(),
+                parameter.header(),
+                parameter.header().toLowerCase(Locale.ROOT),
+                type != null && type.isString() ? type.asString() : ""));
+      }
+    }
+    return List.copyOf(mirrored);
   }
 
   private ListToolsResult listToolsResult() {
@@ -155,7 +196,10 @@ public final class ToolHandlers {
     } else if (!arguments.isObject()) {
       throw new JsonRpcException.InvalidParams("tools/call arguments must be an object");
     }
-    requireHeaders(tool, arguments, ctx.paramHeaders());
+    requireHeaders(
+        headerArguments.getOrDefault(tool.signature().name(), List.of()),
+        arguments,
+        ctx.paramHeaders());
     HandlerContext context =
         new HandlerContext(
             ctx.meta() == null ? null : ctx.meta().progressToken(),
@@ -174,15 +218,12 @@ public final class ToolHandlers {
    *     different
    */
   private static void requireHeaders(
-      RegisteredTool tool, JsonNode arguments, Map<String, String> headers) {
-    for (HandlerParameter parameter : tool.signature().parameters()) {
-      if (parameter.header() == null) {
-        continue;
-      }
-      String header = ParamHeaders.PREFIX + parameter.header();
-      String argument = "arguments." + parameter.name();
-      JsonNode value = arguments.get(parameter.name());
-      String raw = headers.get(parameter.header().toLowerCase(Locale.ROOT));
+      List<HeaderArgument> mirrored, JsonNode arguments, Map<String, String> headers) {
+    for (HeaderArgument mirror : mirrored) {
+      String header = ParamHeaders.PREFIX + mirror.header();
+      String argument = "arguments." + mirror.name();
+      JsonNode value = arguments.get(mirror.name());
+      String raw = headers.get(mirror.key());
       boolean hasValue = value != null && !value.isNull();
       if (raw == null) {
         if (hasValue) {
@@ -197,31 +238,42 @@ public final class ToolHandlers {
       if (decoded.isEmpty()) {
         throw headerMismatch(header + " header value is malformed");
       }
-      if (!matches(value, decoded.get())) {
+      if (!matches(mirror.type(), value, decoded.get())) {
         throw headerMismatch(header + " header does not match " + argument);
       }
     }
   }
 
   /**
-   * Whether a header carries {@code value}: a string as itself, a number compared numerically (so
-   * {@code 42.0} matches {@code 42}), a boolean as {@code true} or {@code false}.
+   * Whether a header carries {@code value}, judged by the argument's advertised schema type, so the
+   * header and the bound value cannot differ: a string (or enum) must be a JSON string equal to the
+   * header; a boolean must be a JSON boolean written {@code true} or {@code false}; an integer must
+   * be a JSON number with an integral value within the JavaScript safe range, and the header a
+   * plain decimal ({@code 42} or {@code 42.0}, no exponent, sign {@code +} or leading zero) of the
+   * same value.
    */
-  private static boolean matches(JsonNode value, String header) {
-    if (value.isString()) {
-      return value.asString().equals(header);
+  private static boolean matches(String type, JsonNode value, String header) {
+    return switch (type) {
+      case "string" -> value.isString() && value.asString().equals(header);
+      case "boolean" -> value.isBoolean() && String.valueOf(value.asBoolean()).equals(header);
+      case "integer" -> integerMatches(value, header);
+      default -> false;
+    };
+  }
+
+  private static boolean integerMatches(JsonNode value, String header) {
+    if (!value.isNumber()
+        || (value.isFloatingPointNumber() && !Double.isFinite(value.doubleValue()))
+        || !INTEGER_HEADER.matcher(header).matches()) {
+      return false;
     }
-    if (value.isBoolean()) {
-      return String.valueOf(value.asBoolean()).equals(header);
+    BigDecimal body = value.decimalValue();
+    if (body.stripTrailingZeros().scale() > 0) {
+      return false;
     }
-    if (value.isNumber()) {
-      try {
-        return new BigDecimal(header).compareTo(value.decimalValue()) == 0;
-      } catch (NumberFormatException _) {
-        return false;
-      }
-    }
-    return false;
+    BigInteger number = body.toBigInteger();
+    return number.abs().compareTo(MAX_SAFE_INTEGER) <= 0
+        && new BigDecimal(header).toBigInteger().equals(number);
   }
 
   private static JsonRpcException.ProtocolError headerMismatch(String message) {
