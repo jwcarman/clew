@@ -416,8 +416,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there
   is no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so
   recorded steps and answers return at once and work continues at the first unfinished step;
-  `onTakeover = FAIL` fails the task with "Task execution was lost", for tools that need a live
-  credential a replay cannot recreate. Steps are what a takeover skips, so put side effects in
+  `onTakeover = FAIL` fails the task with "Task execution was lost", for tools whose work must
+  not be replayed after the node running it is lost. Steps are what a takeover skips, so put side effects in
   steps and pass `StepKey.value()` downstream as an idempotency key; a step can still run twice if
   the node is lost before its result is recorded.
 - Task request context. After the handoff a task runs on a background virtual thread with no
@@ -426,8 +426,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   code before the first step runs a second time without that context. The stored principal
   decides only who may `tasks/get`, `tasks/update` and `tasks/cancel` the task; the handler
   never sees it, and no access token is stored. A tool that needs the caller's identity or
-  credentials takes what it needs as arguments or is not a task tool. `onTakeover = FAIL` does
-  not provide a credential either: it only ends the task when its node is lost.
+  credentials is not a task tool. Tool arguments come from the client, so they are never proof of
+  identity, and they are stored with the task until its ttl.
 - Task limits. The in-memory `TaskStore` keeps every task until its ttl, and nothing caps the
   number of tasks or the concurrent tasks per principal. Put task tools behind authentication or
   rate limiting.

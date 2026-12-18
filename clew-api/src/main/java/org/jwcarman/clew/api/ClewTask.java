@@ -40,8 +40,8 @@ import java.util.function.Supplier;
  * created the task included. The handler starts again from the top there, so even its code before
  * the first step runs without that context. The stored principal decides only who may poll, update
  * and cancel the task; the handler never sees it. A tool that needs the caller's identity or
- * credentials must take what it needs as arguments or not be a task tool. {@link
- * TakeoverPolicy#FAIL} supplies no credential either; it only ends the task when its node is lost.
+ * credentials is not a task tool: tool arguments come from the client, so they are never proof of
+ * identity, and they are stored with the task until its ttl.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -62,8 +62,8 @@ public @interface ClewTask {
    * default.
    *
    * <p>{@link TakeoverPolicy#RESUME} replays the task from its journal on another node. {@link
-   * TakeoverPolicy#FAIL} marks the task failed instead. Choose {@code FAIL} when the tool needs a
-   * live credential that a replay cannot recreate, such as a fresh downstream token.
+   * TakeoverPolicy#FAIL} marks the task failed instead. Choose {@code FAIL} when the tool's work
+   * must not be replayed after the node running it is lost.
    */
   TakeoverPolicy onTakeover() default TakeoverPolicy.RESUME;
 }

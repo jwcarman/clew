@@ -21,6 +21,6 @@ public enum TakeoverPolicy {
   /** Replay the task from its journal on another node, so it continues where it stopped. */
   RESUME,
 
-  /** Mark the task failed rather than replay it, for a tool that needs a live credential. */
+  /** Mark the task failed rather than replay it, for a tool whose work must not be replayed. */
   FAIL
 }
