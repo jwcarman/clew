@@ -835,6 +835,27 @@ class ReplayTest {
     }
 
     @Test
+    void divergence_wins_over_the_handlers_own_exception() {
+      String state = firstState(ANONYMOUS);
+      ReplayRequest retry = request(state, ADA);
+      Function<Round, String> diverging =
+          round -> {
+            try {
+              round.step("other", String.class, k -> "x");
+            } catch (InvalidParams e) {
+              throw new ClewToolException("replaced");
+            }
+            return "unreachable";
+          };
+
+      Throwable thrown = catchThrowable(() -> run(retry, ANONYMOUS, diverging));
+
+      assertInvalidParams(
+          thrown,
+          "Replay diverged at journal entry 0: expected step 'lookup', reached step 'other'");
+    }
+
+    @Test
     void swallowed_suspension_still_returns_input_required() {
       Function<Round, String> swallowing =
           round -> {

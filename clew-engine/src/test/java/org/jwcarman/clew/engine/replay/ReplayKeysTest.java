@@ -193,9 +193,9 @@ class ReplayKeysTest {
     void previous_keys_with_a_blank_active_key_fails() {
       List<String> previous = List.of(key());
 
-      assertThatThrownBy(() -> ReplayKeys.of("", previous))
+      assertThatThrownBy(() -> ReplayKeys.of(" ", previous))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageStartingWith(ACTIVE);
+          .hasMessage(ACTIVE + "is required when clew.replay.previous-keys is set");
     }
 
     @Test
