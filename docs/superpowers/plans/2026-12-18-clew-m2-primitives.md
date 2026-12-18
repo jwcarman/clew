@@ -77,9 +77,17 @@ written to them. Decision 7 still depends on the spec-text check at the start of
    ids are small integers any client could guess. A cancelled exchange ends with **HTTP 204** on
    the JSON path, or with the end of the stream on the SSE path, and no JSON-RPC response. The
    in-flight map this needs is the one documented exception to the statelessness constraint.
-9. **Parameter types for string-sourced handlers** (prompt arguments, template variables,
-   completion values): `String`, primitives and their wrappers, enums, and `Optional` of those,
-   plus `ClewContext`. Anything else fails startup naming the parameter.
+9. **String-sourced parameters** (prompt arguments, template variables, completion values;
+   amended by James, 2026-12-18): converted from the string by a `StringConverter` seam in
+   clew-engine — `boolean canConvert(Type target)`, `Object convert(String value, Type target)`.
+   The engine's default handles the "normal" types: `String`, primitives and wrappers, enums,
+   `UUID`, `URI`, `BigInteger`, `BigDecimal`, the `java.time` value types, and `Optional` of any of
+   them. Autoconfigure supplies a Spring implementation backed by Boot's
+   `ApplicationConversionService` with every `Converter`, `GenericConverter` and `Formatter` bean
+   added (as Boot does for MVC), so app converters work like `@PathVariable`. The bean is a seam
+   (`@ConditionalOnMissingBean`). Startup fails naming the parameter when `canConvert` is false;
+   a value that fails to convert gets -32602 naming the argument or variable. Tool arguments stay
+   JSON, bound by the application's Jackson mapper (Decision 14), as `@RequestBody` is in MVC.
 10. **Return types.** Prompt: `String`, any `ContentBlock`, `PromptMessage`, `List<PromptMessage>`,
     `GetPromptResult`. Resource and template: `String`, `byte[]`, any `ResourceContents`,
     `List<? extends ResourceContents>`, `ReadResourceResult`. Completion: `List<String>`,
@@ -808,6 +816,14 @@ same model as tools (design §7, "one parameter model").
 - [ ] **Step 8:** Commit `feat: resources (@ClewResource, resources/list, resources/read)`.
 
 ### Task 12: Resource templates
+
+> **Amendment (2026-12-18, Decisions 9 and 11 as amended):** this task also adds the
+> `StringConverter` seam (engine interface + default implementation; autoconfigure's
+> `ApplicationConversionService`-backed bean) and moves prompt-argument binding (Task 10's
+> `ScalarTypes.requireStringSourced`) onto it, so prompts and templates convert the same way. The
+> C23 header hook stays in the shared check. Tests: default converter per type family, a custom
+> Spring `Converter` bean reaching a template variable and a prompt argument, unconvertible type
+> fails startup, unconvertible value → -32602.
 
 **Files:**
 - Create: `clew-api/.../api/ClewResourceTemplate.java`;
