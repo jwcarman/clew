@@ -17,6 +17,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import java.util.Objects;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -35,5 +36,21 @@ public record RegisteredTool(
     Objects.requireNonNull(signature, "signature");
     Objects.requireNonNull(inputSchema, "inputSchema");
     Objects.requireNonNull(invoker, "invoker");
+  }
+
+  /**
+   * Builds a tool whose schemas and invoker all derive from {@code signature}, so they cannot
+   * disagree about the method's parameters.
+   *
+   * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
+   *     class
+   */
+  public static RegisteredTool of(
+      ToolSignature signature, ToolSchemaGenerator schemas, Object bean, ObjectMapper json) {
+    return new RegisteredTool(
+        signature,
+        schemas.inputSchema(signature),
+        schemas.outputSchema(signature).orElse(null),
+        new ToolInvoker(signature, bean, json));
   }
 }

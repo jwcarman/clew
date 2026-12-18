@@ -32,14 +32,20 @@ public final class ToolRegistry {
 
   private final Map<String, RegisteredTool> byName = new ConcurrentHashMap<>();
   private final List<RegisteredTool> ordered = new CopyOnWriteArrayList<>();
+  private volatile boolean frozen;
 
   /**
    * Registers a tool.
    *
-   * @throws IllegalStateException if a tool of the same name is already registered
+   * @throws IllegalStateException if a tool of the same name is already registered, or if the
+   *     registry was frozen because {@code tools/list} has already been built from it
    */
   public void register(RegisteredTool tool) {
     String name = tool.signature().name();
+    if (frozen) {
+      throw new IllegalStateException(
+          "Cannot register tool '%s': the tool list was already published".formatted(name));
+    }
     if (byName.putIfAbsent(name, tool) != null) {
       throw new IllegalStateException("Tool already registered: " + name);
     }
@@ -54,5 +60,10 @@ public final class ToolRegistry {
   /** Returns the tool of that name, or empty if there is none. */
   public Optional<RegisteredTool> find(String name) {
     return Optional.ofNullable(byName.get(name));
+  }
+
+  /** Rejects every later registration; called once {@code tools/list} is built from the tools. */
+  void freeze() {
+    frozen = true;
   }
 }

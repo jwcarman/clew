@@ -70,9 +70,10 @@ public final class ToolHandlers {
    *
    * <p>The {@code tools/list} result is built here, once, from the tools registered so far: tools
    * do not change after startup, so no request does reflection or schema conversion. Register every
-   * tool before calling this.
+   * tool before calling this: it freezes the registry, so a later registration throws.
    */
   public void registerWith(MethodRegistry registry) {
+    tools.freeze();
     JsonNode listResult = json.valueToTree(listToolsResult());
     registry.register("tools/list", (params, ctx, sink) -> listResult);
     registry.register("tools/call", this::call);

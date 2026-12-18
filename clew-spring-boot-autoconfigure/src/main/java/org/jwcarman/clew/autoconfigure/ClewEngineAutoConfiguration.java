@@ -1,0 +1,130 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import java.util.List;
+import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.tool.ExceptionTranslators;
+import org.jwcarman.clew.engine.tool.ToolRegistry;
+import org.jwcarman.clew.engine.tool.ToolResultMapper;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import org.jwcarman.clew.model.Implementation;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
+import org.springframework.util.StringUtils;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Auto-configures Clew's engine: the registries, the {@code @ClewTool} scanner and the handlers for
+ * {@code server/discover}, {@code tools/list} and {@code tools/call}. It needs no web server.
+ *
+ * <p>Clew uses its own {@link JsonMapper}, never the application's, for both the JSON-RPC wire and
+ * tool argument binding. An application-wide Jackson customization (a naming strategy, say) would
+ * otherwise silently change the MCP wire format and drift from the schemas Clew generates. The
+ * mapper is deliberately not a bean: a {@code JsonMapper} bean would switch off the application's
+ * own Jackson auto-configuration. Every bean here backs off for a user bean of the same type.
+ */
+@AutoConfiguration
+@EnableConfigurationProperties(ClewProperties.class)
+public class ClewEngineAutoConfiguration {
+
+  private static final String DEFAULT_SERVER_NAME = "clew-server";
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+
+  @Bean
+  @ConditionalOnMissingBean
+  JsonRpcCodec clewJsonRpcCodec() {
+    return new JsonRpcCodec(JSON);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  MethodRegistry clewMethodRegistry() {
+    return new MethodRegistry();
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  ToolRegistry clewToolRegistry() {
+    return new ToolRegistry();
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  ToolSchemaGenerator clewToolSchemaGenerator() {
+    return new ToolSchemaGenerator(JSON);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  ToolResultMapper clewToolResultMapper() {
+    return new ToolResultMapper(JSON);
+  }
+
+  /** Translators in Spring order, so {@code @Order} breaks ties between the same exception type. */
+  @Bean
+  @ConditionalOnMissingBean
+  ExceptionTranslators clewExceptionTranslators(
+      ObjectProvider<ClewExceptionTranslator<?>> translators) {
+    List<ClewExceptionTranslator<?>> ordered = translators.orderedStream().toList();
+    return new ExceptionTranslators(ordered);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  ClewEngine clewEngine(MethodRegistry methods) {
+    return new ClewEngine(methods);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  ClewToolScanner clewToolScanner(
+      ConfigurableListableBeanFactory beanFactory,
+      ToolRegistry tools,
+      ToolSchemaGenerator schemas,
+      ToolResultMapper resultMapper,
+      ExceptionTranslators translators,
+      MethodRegistry methods,
+      ClewProperties properties,
+      Environment environment) {
+    return new ClewToolScanner(
+        beanFactory,
+        tools,
+        schemas,
+        resultMapper,
+        translators,
+        methods,
+        serverInfo(properties.server(), environment),
+        JSON);
+  }
+
+  private static Implementation serverInfo(ClewProperties.Server server, Environment environment) {
+    String name =
+        StringUtils.hasText(server.name())
+            ? server.name()
+            : environment.getProperty("spring.application.name", DEFAULT_SERVER_NAME);
+    return new Implementation(name, server.title(), server.version(), null, null, null);
+  }
+}

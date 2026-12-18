@@ -1,0 +1,177 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import java.lang.reflect.Method;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.discover.DiscoverHandler;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.tool.ExceptionTranslators;
+import org.jwcarman.clew.engine.tool.RegisteredTool;
+import org.jwcarman.clew.engine.tool.ToolHandlers;
+import org.jwcarman.clew.engine.tool.ToolRegistry;
+import org.jwcarman.clew.engine.tool.ToolResultMapper;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import org.jwcarman.clew.engine.tool.ToolSignature;
+import org.jwcarman.clew.model.Implementation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.aop.framework.AopProxyUtils;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.core.MethodIntrospector;
+import org.springframework.util.ClassUtils;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Finds {@code @ClewTool} methods on every singleton bean once all singletons exist, registers
+ * them, then registers the {@code server/discover}, {@code tools/list} and {@code tools/call}
+ * handlers.
+ *
+ * <p>This runs in {@link SmartInitializingSingleton#afterSingletonsInstantiated()}, which is the
+ * end of context refresh's singleton phase, so it completes before the embedded web server starts
+ * accepting requests.
+ *
+ * <p>A tool's signature comes from the bean's user class, but the tool is invoked on the bean
+ * itself, so advice such as {@code @Transactional} still applies. That needs a class-based (CGLIB)
+ * proxy; a JDK dynamic proxy hides the tool methods, so a bean like that fails startup.
+ */
+final class ClewToolScanner implements SmartInitializingSingleton {
+
+  private static final Logger LOG = LoggerFactory.getLogger(ClewToolScanner.class);
+
+  /** Where a tool name was first declared, for the duplicate message. */
+  private record Origin(String beanName, Method method) {
+    @Override
+    public String toString() {
+      return "bean '%s' (%s.%s)"
+          .formatted(beanName, method.getDeclaringClass().getName(), method.getName());
+    }
+  }
+
+  private final ConfigurableListableBeanFactory beanFactory;
+  private final ToolRegistry tools;
+  private final ToolSchemaGenerator schemas;
+  private final ToolResultMapper resultMapper;
+  private final ExceptionTranslators translators;
+  private final MethodRegistry methods;
+  private final Implementation serverInfo;
+  private final ObjectMapper json;
+
+  ClewToolScanner(
+      ConfigurableListableBeanFactory beanFactory,
+      ToolRegistry tools,
+      ToolSchemaGenerator schemas,
+      ToolResultMapper resultMapper,
+      ExceptionTranslators translators,
+      MethodRegistry methods,
+      Implementation serverInfo,
+      ObjectMapper json) {
+    this.beanFactory = beanFactory;
+    this.tools = tools;
+    this.schemas = schemas;
+    this.resultMapper = resultMapper;
+    this.translators = translators;
+    this.methods = methods;
+    this.serverInfo = serverInfo;
+    this.json = json;
+  }
+
+  @Override
+  public void afterSingletonsInstantiated() {
+    Map<String, Origin> seen = new HashMap<>();
+    for (String beanName : beanFactory.getBeanDefinitionNames()) {
+      scan(beanName, seen);
+    }
+    new ToolHandlers(tools, resultMapper, translators, json).registerWith(methods);
+    // Capabilities are computed after scanning: they depend on whether any tool exists.
+    new DiscoverHandler(serverInfo, DiscoverHandler.capabilitiesFor(tools), json)
+        .registerWith(methods);
+    LOG.debug("Registered {} Clew tool(s)", tools.all().size());
+  }
+
+  private void scan(String beanName, Map<String, Origin> seen) {
+    BeanDefinition definition = beanFactory.getMergedBeanDefinition(beanName);
+    if (definition.isAbstract() || !definition.isSingleton()) {
+      return;
+    }
+    Object existing = beanFactory.getSingleton(beanName);
+    Class<?> userClass =
+        existing != null
+            ? AopProxyUtils.ultimateTargetClass(existing)
+            : userClass(beanFactory.getType(beanName, false));
+    List<Method> toolMethods = toolMethods(userClass);
+    if (toolMethods.isEmpty()) {
+      return;
+    }
+    Object bean = existing != null ? existing : beanFactory.getBean(beanName);
+    if (AopUtils.isJdkDynamicProxy(bean)) {
+      throw new IllegalStateException(
+          ("Bean '%s' is a JDK dynamic proxy, which hides the @ClewTool methods of its target"
+                  + " class %s. Use class-based proxies instead, for example"
+                  + " spring.aop.proxy-target-class=true.")
+              .formatted(beanName, userClass.getName()));
+    }
+    for (Method method : toolMethods) {
+      register(beanName, userClass, method, bean, seen);
+    }
+  }
+
+  private void register(
+      String beanName, Class<?> userClass, Method method, Object bean, Map<String, Origin> seen) {
+    ToolSignature signature = ToolSignature.of(method, userClass);
+    Origin origin = new Origin(beanName, method);
+    Origin earlier = seen.putIfAbsent(signature.name(), origin);
+    if (earlier != null) {
+      throw new IllegalStateException(
+          "Duplicate tool name '%s': declared by %s and by %s"
+              .formatted(signature.name(), earlier, origin));
+    }
+    tools.register(RegisteredTool.of(signature, schemas, bean, json));
+  }
+
+  private static Class<?> userClass(Class<?> type) {
+    return type == null ? null : ClassUtils.getUserClass(type);
+  }
+
+  private static List<Method> toolMethods(Class<?> type) {
+    if (type == null) {
+      return List.of();
+    }
+    try {
+      return MethodIntrospector.selectMethods(
+              type,
+              (MethodIntrospector.MetadataLookup<ClewTool>)
+                  method -> method.getAnnotation(ClewTool.class))
+          .keySet()
+          .stream()
+          .sorted(Comparator.comparing(Method::toGenericString))
+          .toList();
+    } catch (LinkageError e) {
+      // A bean class whose method signatures name classes absent from the classpath cannot hold
+      // tools we could describe; skip it as Spring's own method scanners do.
+      LOG.debug("Skipping {}: its methods cannot be resolved", type.getName(), e);
+      return List.of();
+    }
+  }
+}

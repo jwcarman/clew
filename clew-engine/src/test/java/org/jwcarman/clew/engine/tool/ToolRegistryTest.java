@@ -20,10 +20,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Method;
+import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -86,5 +88,19 @@ class ToolRegistryTest {
     assertThatThrownBy(() -> registry.register(again))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("first");
+  }
+
+  @Test
+  void a_tool_registered_after_the_handlers_are_registered_is_rejected() throws Exception {
+    registry.register(tool("first"));
+    new ToolHandlers(
+            registry, new ToolResultMapper(json), new ExceptionTranslators(List.of()), json)
+        .registerWith(new MethodRegistry());
+    var late = tool("second");
+
+    assertThatThrownBy(() -> registry.register(late))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("second");
+    assertThat(registry.find("second")).isEmpty();
   }
 }
