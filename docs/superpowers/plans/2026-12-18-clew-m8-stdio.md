@@ -53,7 +53,7 @@ What changes:
 **Prerequisites:** tasks hardening and M7 are merged to main, and the autoconfigure package split
 is done (`…autoconfigure.http`, `.task`, and so on).
 
-## Decisions (proposed; James decides)
+## Decisions (approved by James, 2026-12-18)
 
 1. **Activation.** The transport runs when `clew-stdio` is on the classpath, unless
    `clew.stdio.enabled=false`.
