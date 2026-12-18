@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewElicitationDeclinedException;
 import org.jwcarman.clew.api.ElicitResult;
+import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.StepKey;
@@ -484,6 +485,24 @@ class HandlerContextTest {
           journaled(round(answer(KEY, "decline", null))).elicit(KEY, MESSAGE, Name.class);
 
       assertThat(result).isInstanceOf(Declined.class);
+    }
+
+    @Test
+    void an_accepted_elicit_returns_the_users_value() {
+      ElicitResult<Name> result =
+          journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")))
+              .elicit(KEY, MESSAGE, Name.class);
+
+      assertThat(result).isEqualTo(new Accepted<>(new Name("Ada")));
+    }
+
+    @Test
+    void an_accepted_unnamed_elicit_returns_the_users_value() {
+      ElicitResult<Name> result =
+          journaled(round(answer("elicit-0", "accept", "{\"name\":\"Ada\"}")))
+              .elicit(MESSAGE, Name.class);
+
+      assertThat(result).isEqualTo(new Accepted<>(new Name("Ada")));
     }
 
     @Test

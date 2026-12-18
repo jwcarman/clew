@@ -34,6 +34,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -855,8 +856,30 @@ class ResourceHandlersTest {
 
   record Context(String context) {}
 
+  /** Counts the reads of {@code swallow://}, which names its step after the read. */
+  private static final AtomicInteger READS = new AtomicInteger();
+
   /** Resources that ask the user a question. */
   public static class AskingResources {
+
+    /**
+     * Records a step named after its read, so every retry diverges, then asks. It catches whatever
+     * the round throws, and then returns or, with {@code outcome} "throw", throws its own failure.
+     */
+    @ClewResourceTemplate(uriTemplate = "swallow://{outcome}")
+    public String swallowing(String outcome, ClewContext ctx) {
+      try {
+        ctx.step("step-" + READS.getAndIncrement(), String.class, () -> "v");
+        ctx.elicit("user_context", "What context?", Context.class);
+      } catch (RuntimeException e) {
+        if ("throw".equals(outcome)) {
+          throw new IllegalStateException("the resource's own failure", e);
+        }
+        return "swallowed";
+      }
+      return "done";
+    }
+
     @ClewResource(uri = "ask://doc")
     public String doc(ClewContext ctx) {
       return answer(ctx.elicit("user_context", "What context?", Context.class));
@@ -890,6 +913,7 @@ class ResourceHandlersTest {
 
     @BeforeEach
     void register_asking_resources() {
+      READS.set(0);
       ResourceRegistry registry = new ResourceRegistry();
       AskingResources bean = new AskingResources();
       for (Method m : sorted(AskingResources.class)) {
@@ -954,6 +978,46 @@ class ResourceHandlersTest {
 
       assertThat(onlyResult().at("/contents/0/text").stringValue())
           .isEqualTo("42: Context billing");
+    }
+
+    @Test
+    void a_swallowed_suspension_still_returns_input_required() {
+      readAs("{\"uri\":\"swallow://return\"}");
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
+    }
+
+    @Test
+    void a_swallowed_suspension_then_the_resources_own_failure_still_returns_input_required() {
+      readAs("{\"uri\":\"swallow://throw\"}");
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_swallowed_divergence_is_still_invalid_params() {
+      String state = firstState("swallow://return");
+
+      readAs(retry("swallow://return", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message())
+          .isEqualTo(
+              "Replay diverged at journal entry 0: expected step 'step-0', reached step 'step-1'");
+    }
+
+    @Test
+    void the_rounds_recorded_divergence_wins_over_the_resources_own_failure() {
+      String state = firstState("swallow://throw");
+
+      readAs(retry("swallow://throw", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).startsWith("Replay diverged at journal entry 0");
+      assertThat(warnings()).isEmpty();
     }
 
     @Test

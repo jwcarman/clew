@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -661,8 +662,30 @@ class PromptHandlersTest {
 
   record Context(String context) {}
 
+  /** Counts the runs of {@code swallowing}, which names its step after the run. */
+  private static final AtomicInteger RUNS = new AtomicInteger();
+
   /** Prompts that ask the user a question. */
   public static class AskingPrompts {
+
+    /**
+     * Records a step named after its run, so every retry diverges, then asks. It catches whatever
+     * the round throws, and then returns or, with {@code outcome} "throw", throws its own failure.
+     */
+    @ClewPrompt
+    public String swallowing(ClewContext ctx, String outcome) {
+      try {
+        ctx.step("step-" + RUNS.getAndIncrement(), String.class, () -> "v");
+        ctx.elicit("user_context", "More?", Context.class);
+      } catch (RuntimeException e) {
+        if ("throw".equals(outcome)) {
+          throw new IllegalStateException("the prompt's own failure", e);
+        }
+        return "swallowed";
+      }
+      return "done";
+    }
+
     @ClewPrompt(description = "Asks for context")
     public String ask(ClewContext ctx) {
       return answer(
@@ -692,6 +715,7 @@ class PromptHandlersTest {
 
     @BeforeEach
     void register_asking_prompts() {
+      RUNS.set(0);
       PromptRegistry registry = new PromptRegistry();
       AskingPrompts bean = new AskingPrompts();
       Arrays.stream(AskingPrompts.class.getDeclaredMethods())
@@ -749,6 +773,76 @@ class PromptHandlersTest {
           "{\"name\":\"ask\",\"requestState\":\"%s\",\"inputResponses\":%s}".formatted(state, ADA));
 
       assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("complete");
+    }
+
+    @Test
+    void prompt_retry_with_empty_arguments_matches_original_without_arguments() {
+      String state = firstState("{\"name\":\"ask\"}");
+
+      getAs(
+          "{\"name\":\"ask\",\"arguments\":{},\"requestState\":\"%s\",\"inputResponses\":%s}"
+              .formatted(state, ADA));
+
+      assertThat(text(onlyResult(), 0)).isEqualTo("Context billing");
+    }
+
+    @Test
+    void prompt_retry_without_arguments_matches_original_with_empty_arguments() {
+      String state = firstState("{\"name\":\"ask\",\"arguments\":{}}");
+
+      getAs(
+          "{\"name\":\"ask\",\"requestState\":\"%s\",\"inputResponses\":%s}".formatted(state, ADA));
+
+      assertThat(text(onlyResult(), 0)).isEqualTo("Context billing");
+    }
+
+    private String swallowing(String outcome, String state) {
+      return "{\"name\":\"swallowing\",\"arguments\":{\"outcome\":\"%s\"}%s}"
+          .formatted(
+              outcome,
+              state == null
+                  ? ""
+                  : ",\"requestState\":\"%s\",\"inputResponses\":%s".formatted(state, ADA));
+    }
+
+    @Test
+    void a_swallowed_suspension_still_returns_input_required() {
+      getAs(swallowing("return", null));
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
+    }
+
+    @Test
+    void a_swallowed_suspension_then_the_prompts_own_failure_still_returns_input_required() {
+      getAs(swallowing("throw", null));
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_swallowed_divergence_is_still_invalid_params() {
+      String state = firstState(swallowing("return", null));
+
+      getAs(swallowing("return", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message())
+          .isEqualTo(
+              "Replay diverged at journal entry 0: expected step 'step-0', reached step 'step-1'");
+    }
+
+    @Test
+    void the_rounds_recorded_divergence_wins_over_the_prompts_own_failure() {
+      String state = firstState(swallowing("throw", null));
+
+      getAs(swallowing("throw", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).startsWith("Replay diverged at journal entry 0");
+      assertThat(warnings()).isEmpty();
     }
 
     @Test

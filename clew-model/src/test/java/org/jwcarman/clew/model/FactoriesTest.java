@@ -507,6 +507,22 @@ class FactoriesTest {
     }
 
     @Test
+    void input_required_result_of_requires_the_requests() {
+      assertThatThrownBy(() -> InputRequiredResult.of(null, "state"))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("inputRequests");
+    }
+
+    @Test
+    void input_required_result_of_requires_the_state() {
+      Map<String, ElicitRequest> requests = Map.of("k", request);
+
+      assertThatThrownBy(() -> InputRequiredResult.of(requests, null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("requestState");
+    }
+
+    @Test
     void input_required_result_with_meta_keeps_the_rest() {
       InputRequiredResult result = InputRequiredResult.of(Map.of("k", request), "s").withMeta(META);
 
