@@ -123,9 +123,9 @@ Found by running `--suite draft` against this app (suite 0.2.0-alpha.10):
   missing-input-response, ignore-extra-params, validate-input, unsupported-methods) pass.
 - The listed failures are:
   - `input-required-result-basic-sampling`, `-basic-list-roots`, `-multiple-input-requests` and
-    `-capability-check`: they need Sampling or Roots, deprecated under SEP-2577 and not
-    implemented by owner decision.
+    `-capability-check`: they need Sampling or Roots, deprecated under SEP-2577. Deprecated
+    features are not implemented.
   - `server-stateless`, three checks: `sep-2575-server-rejects-undeclared-capability` and
     `sep-2575-missing-capability-http-400` need sampling (deprecated, as above), and
-    `sep-2575-server-no-log-without-loglevel` needs logging, which is deprecated; whether to
-    implement it is the owner's to decide.
+    `sep-2575-server-no-log-without-loglevel` needs logging, also deprecated under SEP-2577 and
+    not implemented.

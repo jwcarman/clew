@@ -15,21 +15,21 @@
 #
 
 # Scenarios and checks (scenario:check-id) of the draft suite (--suite draft) that fail, each with
-# the reason and its owner. The four input-required-result scenarios below have one check each, so
+# its reason. The four input-required-result scenarios below have one check each, so
 # they are listed whole. Every other draft scenario and check must pass. The suite fails on a
 # listed scenario that passes, so delete an entry when its scenario starts passing.
 server:
-  # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
+  # deprecated Sampling/Roots (SEP-2577); not implemented
   - input-required-result-basic-sampling
-  # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
+  # deprecated Sampling/Roots (SEP-2577); not implemented
   - input-required-result-basic-list-roots
-  # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
+  # deprecated Sampling/Roots (SEP-2577); not implemented
   - input-required-result-multiple-input-requests
-  # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
+  # deprecated Sampling/Roots (SEP-2577); not implemented
   - input-required-result-capability-check
-  # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
+  # deprecated Sampling/Roots (SEP-2577); not implemented
   - server-stateless:sep-2575-server-rejects-undeclared-capability
-  # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
+  # deprecated Sampling/Roots (SEP-2577); not implemented
   - server-stateless:sep-2575-missing-capability-http-400
-  # logging deprecated; owner to decide
+  # deprecated logging (SEP-2577); not implemented
   - server-stateless:sep-2575-server-no-log-without-loglevel

@@ -29,8 +29,8 @@ class ElicitResultTest {
   private static String describe(ElicitResult<String> result) {
     return switch (result) {
       case ElicitResult.Accepted<String> accepted -> "accepted " + accepted.value();
-      case ElicitResult.Declined<String> ignored -> "declined";
-      case ElicitResult.Cancelled<String> ignored -> "cancelled";
+      case ElicitResult.Declined<String> _ -> "declined";
+      case ElicitResult.Cancelled<String> _ -> "cancelled";
     };
   }
 
