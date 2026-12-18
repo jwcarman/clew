@@ -68,6 +68,41 @@ class SchemaConformanceTest {
         Map.of("vendor/key", "value"));
   }
 
+  private static Prompt prompt() {
+    return new Prompt(
+        "greet",
+        "Greet",
+        "Greets someone",
+        List.of(new PromptArgument("who", "Who", "Who to greet", true)),
+        List.of(icon()),
+        Map.of("k", "v"));
+  }
+
+  private static Resource resource() {
+    return new Resource(
+        "file:///README.md",
+        "readme",
+        "README",
+        "The readme",
+        "text/markdown",
+        annotations(),
+        1024L,
+        List.of(icon()),
+        Map.of("k", "v"));
+  }
+
+  private static ResourceTemplate resourceTemplate() {
+    return new ResourceTemplate(
+        "file:///{path}",
+        "files",
+        "Files",
+        "Any file",
+        "text/plain",
+        annotations(),
+        List.of(icon()),
+        Map.of("k", "v"));
+  }
+
   static Stream<Arguments> samples() {
     return Stream.of(
         Arguments.of(new Icon("https://example.com/icon.png", null, null, null)),
@@ -165,7 +200,64 @@ class SchemaConformanceTest {
         Arguments.of(new BlobResourceContents("file:///a.bin", null, "aGk=", null)),
         Arguments.of(
             new BlobResourceContents(
-                "file:///a.bin", "application/octet-stream", "aGk=", Map.of("k", "v"))));
+                "file:///a.bin", "application/octet-stream", "aGk=", Map.of("k", "v"))),
+        Arguments.of(new PromptArgument("who", null, null, null)),
+        Arguments.of(new PromptArgument("who", "Who", "Who to greet", false)),
+        Arguments.of(new Prompt("greet", null, null, null, null, null)),
+        Arguments.of(prompt()),
+        Arguments.of(new PromptMessage(Role.USER, new TextContent("hi", null, null))),
+        Arguments.of(
+            new PromptMessage(
+                Role.ASSISTANT,
+                new EmbeddedResource(
+                    new TextResourceContents("file:///a.txt", null, "text", null), null, null))),
+        Arguments.of(new GetPromptResult(null, "complete", null, List.of())),
+        Arguments.of(
+            new GetPromptResult(
+                Map.of("k", "v"),
+                "complete",
+                "A greeting",
+                List.of(new PromptMessage(Role.USER, new TextContent("hi", null, null))))),
+        Arguments.of(
+            new ListPromptsResult(null, "complete", 0L, CacheScope.PUBLIC, List.of(), null)),
+        Arguments.of(
+            new ListPromptsResult(
+                Map.of(), "complete", 5L, CacheScope.PRIVATE, List.of(prompt()), "next")),
+        Arguments.of(
+            new Resource("file:///README.md", "readme", null, null, null, null, null, null, null)),
+        Arguments.of(resource()),
+        Arguments.of(
+            new ResourceTemplate("file:///{path}", "files", null, null, null, null, null, null)),
+        Arguments.of(resourceTemplate()),
+        Arguments.of(
+            new ListResourcesResult(null, "complete", 0L, CacheScope.PUBLIC, List.of(), null)),
+        Arguments.of(
+            new ListResourcesResult(
+                Map.of(), "complete", 5L, CacheScope.PRIVATE, List.of(resource()), "next")),
+        Arguments.of(
+            new ListResourceTemplatesResult(
+                null, "complete", 0L, CacheScope.PUBLIC, List.of(), null)),
+        Arguments.of(
+            new ListResourceTemplatesResult(
+                Map.of(), "complete", 5L, CacheScope.PRIVATE, List.of(resourceTemplate()), "next")),
+        Arguments.of(new ReadResourceResult(null, "complete", 0L, CacheScope.PRIVATE, List.of())),
+        Arguments.of(
+            new ReadResourceResult(
+                Map.of("k", "v"),
+                "complete",
+                60_000L,
+                CacheScope.PUBLIC,
+                List.of(
+                    new TextResourceContents("file:///a.txt", "text/plain", "text", null),
+                    new BlobResourceContents("file:///a.bin", null, "aGk=", null)))),
+        Arguments.of(
+            new CompleteResult(
+                null, "complete", new CompleteResult.Completion(List.of(), null, null))),
+        Arguments.of(
+            new CompleteResult(
+                Map.of("k", "v"),
+                "complete",
+                new CompleteResult.Completion(List.of("alpha", "beta"), 2, false))));
   }
 
   static Stream<Arguments> contentBlockSamples() {

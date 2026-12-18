@@ -21,7 +21,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
 
-/** Spec type {@code ResourceLink} (type {@code resource_link}). */
+/**
+ * Spec type {@code ResourceLink} (type {@code resource_link}).
+ *
+ * <p>Build one with {@link #of(String, String)} from the URI and the name; the optional fields come
+ * from the {@code with} methods, which return a copy.
+ */
 @JsonInclude(Include.NON_NULL)
 public record ResourceLink(
     String name,
@@ -33,4 +38,52 @@ public record ResourceLink(
     Long size,
     List<Icon> icons,
     @JsonProperty("_meta") Map<String, Object> meta)
-    implements ContentBlock {}
+    implements ContentBlock {
+
+  /** Returns a link to the resource at {@code uri} called {@code name}, with nothing else set. */
+  public static ResourceLink of(String uri, String name) {
+    return new ResourceLink(name, null, uri, null, null, null, null, null, null);
+  }
+
+  /** Returns a copy with the given human-readable title. */
+  public ResourceLink withTitle(String title) {
+    return new ResourceLink(
+        name, title, uri, description, mimeType, annotations, size, icons, meta);
+  }
+
+  /** Returns a copy with the given description. */
+  public ResourceLink withDescription(String description) {
+    return new ResourceLink(
+        name, title, uri, description, mimeType, annotations, size, icons, meta);
+  }
+
+  /** Returns a copy with the given MIME type. */
+  public ResourceLink withMimeType(String mimeType) {
+    return new ResourceLink(
+        name, title, uri, description, mimeType, annotations, size, icons, meta);
+  }
+
+  /** Returns a copy with the given annotations. */
+  public ResourceLink withAnnotations(Annotations annotations) {
+    return new ResourceLink(
+        name, title, uri, description, mimeType, annotations, size, icons, meta);
+  }
+
+  /** Returns a copy with the given size of the raw resource content, in bytes. */
+  public ResourceLink withSize(long size) {
+    return new ResourceLink(
+        name, title, uri, description, mimeType, annotations, size, icons, meta);
+  }
+
+  /** Returns a copy with the given icons. */
+  public ResourceLink withIcons(List<Icon> icons) {
+    return new ResourceLink(
+        name, title, uri, description, mimeType, annotations, size, icons, meta);
+  }
+
+  /** Returns a copy with the given {@code _meta}. */
+  public ResourceLink withMeta(Map<String, Object> meta) {
+    return new ResourceLink(
+        name, title, uri, description, mimeType, annotations, size, icons, meta);
+  }
+}

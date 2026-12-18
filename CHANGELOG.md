@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   factory takes only the required fields; each optional field has a `with` method that returns
   a copy (`withAnnotations`, `withMeta`, `withMimeType`, `withStructuredContent`). A
   `CallToolResult` a tool returns without a `resultType` is sent with `"complete"`.
+- MCP 2026-07-28 model types for prompts, resources and completions (`clew-model`): `Prompt`,
+  `PromptArgument`, `PromptMessage`, `GetPromptResult`, `ListPromptsResult`, `Resource`,
+  `ResourceTemplate`, `ListResourcesResult`, `ListResourceTemplatesResult`, `ReadResourceResult`
+  and `CompleteResult`. Build handler results with `PromptMessage.of(role, content)`,
+  `GetPromptResult.of(messages...)` (then `withDescription`, `withMeta`),
+  `ReadResourceResult.of(contents...)` (`ttlMs` 0 and `cacheScope` `private` unless changed
+  with `withTtlMs` or `withCacheScope`; also `withMeta`) and `CompleteResult.of(values)` (then
+  `withTotal`, `withHasMore`, `withMeta`); each sets `resultType` to `ResultType.COMPLETE`.
+  `ResourceLink` gains `ResourceLink.of(uri, name)` and the withers `withTitle`,
+  `withDescription`, `withMimeType`, `withAnnotations`, `withSize`, `withIcons` and `withMeta`.
 - A JSON-RPC 2.0 core with strict parsing, method dispatch and the engine/transport contract:
   each request runs on its own virtual thread and is cancelled by interrupt (`clew-engine`).
 - `server/discover`, reporting the supported version, the `tools` capability and the server's
