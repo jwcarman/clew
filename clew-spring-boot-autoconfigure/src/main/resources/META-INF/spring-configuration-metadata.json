@@ -9,6 +9,11 @@
       "name": "clew.http",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Http",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
+      "name": "clew.replay",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
     }
   ],
   "properties": [
@@ -57,6 +62,32 @@
       "description": "How long a request may run; zero means no timeout.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Http",
       "defaultValue": "5m"
+    },
+    {
+      "name": "clew.replay.active-key",
+      "type": "java.lang.String",
+      "description": "The key that seals requestState tokens: standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.replay.previous-keys are both unset, an ephemeral key is generated at startup: tokens then open only in this process, so requests waiting for input do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand waiting requests.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay"
+    },
+    {
+      "name": "clew.replay.previous-keys",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Keys that still open tokens sealed before a rotation, in the same format as the active key; they need an active key. Rotate periodically: make the new key active and keep the old one here for one token-ttl.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay"
+    },
+    {
+      "name": "clew.replay.token-ttl",
+      "type": "java.time.Duration",
+      "description": "How long a requestState token stays valid after it is issued; must be positive.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay",
+      "defaultValue": "10m"
+    },
+    {
+      "name": "clew.replay.max-journal-size",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "The largest journal a round may build; must be positive and at most 2147483647 bytes.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay",
+      "defaultValue": "64KB"
     }
   ],
   "hints": []

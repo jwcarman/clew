@@ -1,0 +1,334 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.List;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayKeys;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.runner.ContextConsumer;
+import org.springframework.util.unit.DataSize;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ReplayConfigurationTest {
+
+  private static final String EPHEMERAL_WARNING =
+      "No clew.replay.active-key is configured; using an ephemeral key. Requests waiting for input"
+          + " will not survive a restart or work across nodes. Set clew.replay.active-key"
+          + " (generate one with openssl rand -base64 32).";
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final RequestContext CTX =
+      RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
+
+  private final ApplicationContextRunner runner =
+      new ApplicationContextRunner()
+          .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
+
+  /** A tool that journals a step, so it needs the replay. */
+  public static class Stepper {
+    @ClewTool
+    public String stepped(ClewContext ctx) {
+      return ctx.step("greeting", String.class, () -> "hello");
+    }
+  }
+
+  /** A tool that takes no context. */
+  public static class Plain {
+    @ClewTool
+    public String plain() {
+      return "plain";
+    }
+  }
+
+  /** Discards notifications and responses: the handlers under test only return their result. */
+  private static final class NoSink implements ResponseSink {
+    @Override
+    public void notify(JsonRpcNotification n) {
+      // nothing is sent in these tests
+    }
+
+    @Override
+    public void respond(JsonRpcResponse r) {
+      // nothing is sent in these tests
+    }
+  }
+
+  private static String key(int seed) {
+    byte[] bytes = new byte[32];
+    Arrays.fill(bytes, (byte) seed);
+    return Base64.getEncoder().encodeToString(bytes);
+  }
+
+  private static Throwable rootCause(Throwable failure) {
+    Throwable current = failure;
+    while (current.getCause() != null) {
+      current = current.getCause();
+    }
+    return current;
+  }
+
+  private static JsonNode callTool(AssertableApplicationContext context, String name) {
+    return context
+        .getBean(MethodRegistry.class)
+        .find("tools/call")
+        .orElseThrow(() -> new AssertionError("No tools/call"))
+        .handle(JSON.readTree("{\"name\":\"" + name + "\",\"arguments\":{}}"), CTX, new NoSink());
+  }
+
+  /** Runs {@code runner}, which must start, and returns what the scanner logged at WARN. */
+  private static List<ILoggingEvent> scannerWarnings(
+      ApplicationContextRunner runner, ContextConsumer<AssertableApplicationContext> check) {
+    Logger scanner = (Logger) LoggerFactory.getLogger(ClewHandlerScanner.class);
+    ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    boolean additive = scanner.isAdditive();
+    scanner.setAdditive(false);
+    logs.start();
+    scanner.addAppender(logs);
+    try {
+      runner.run(context -> {
+        assertThat(context).hasNotFailed();
+        check.accept(context);
+      });
+    } finally {
+      scanner.detachAppender(logs);
+      scanner.setAdditive(additive);
+      logs.stop();
+    }
+    return logs.list.stream().filter(event -> event.getLevel() == Level.WARN).toList();
+  }
+
+  @Nested
+  class Without_a_key {
+
+    @Test
+    void no_key_starts_and_steps_work() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(Stepper.class),
+              context -> {
+                assertThat(context).hasSingleBean(Replay.class);
+                JsonNode result = callTool(context, "stepped");
+                assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("hello");
+              });
+
+      assertThat(warnings).hasSize(1);
+    }
+
+    @Test
+    void no_key_uses_an_ephemeral_key_and_warns_when_a_handler_takes_a_context() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(Stepper.class),
+              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event -> assertThat(event.getFormattedMessage()).isEqualTo(EPHEMERAL_WARNING));
+    }
+
+    @Test
+    void no_key_and_no_context_handler_logs_no_warn() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(Plain.class),
+              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+
+      assertThat(warnings).isEmpty();
+    }
+
+    @Test
+    void a_blank_key_is_the_same_as_none() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(Stepper.class).withPropertyValues("clew.replay.active-key="),
+              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+
+      assertThat(warnings).hasSize(1);
+    }
+  }
+
+  @Nested
+  class With_keys {
+
+    @Test
+    void a_configured_key_logs_no_warn() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(Stepper.class).withPropertyValues("clew.replay.active-key=" + key(1)),
+              context -> {
+                assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isFalse();
+                JsonNode result = callTool(context, "stepped");
+                assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("hello");
+              });
+
+      assertThat(warnings).isEmpty();
+    }
+
+    @Test
+    void valid_keys_start() {
+      runner
+          .withPropertyValues(
+              "clew.replay.active-key=" + key(1),
+              "clew.replay.previous-keys=" + key(2) + "," + key(3))
+          .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void bad_base64_fails_startup_naming_the_property_without_the_value() {
+      runner
+          .withPropertyValues("clew.replay.active-key=not*base64*at-all")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            String message = rootCause(context.getStartupFailure()).getMessage();
+            assertThat(message).startsWith("clew.replay.active-key");
+            assertThat(message).doesNotContain("not*base64*at-all");
+          });
+    }
+
+    @Test
+    void short_key_fails_startup() {
+      runner
+          .withPropertyValues(
+              "clew.replay.active-key=" + Base64.getEncoder().encodeToString(new byte[16]))
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .startsWith("clew.replay.active-key");
+          });
+    }
+
+    @Test
+    void duplicate_key_fails_startup() {
+      runner
+          .withPropertyValues(
+              "clew.replay.active-key=" + key(1), "clew.replay.previous-keys=" + key(1))
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .startsWith("clew.replay.previous-keys[0]");
+          });
+    }
+
+    @Test
+    void previous_without_active_fails_startup() {
+      runner
+          .withPropertyValues("clew.replay.previous-keys=" + key(2))
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .startsWith("clew.replay.active-key");
+          });
+    }
+  }
+
+  @Nested
+  class Limits {
+
+    @Test
+    void ttl_and_size_bind() {
+      runner
+          .withPropertyValues("clew.replay.token-ttl=2m", "clew.replay.max-journal-size=32KB")
+          .run(context -> {
+            ClewProperties.Replay replay = context.getBean(ClewProperties.class).replay();
+            assertThat(replay.tokenTtl()).isEqualTo(Duration.ofMinutes(2));
+            assertThat(replay.maxJournalSize().toBytes()).isEqualTo(32_768);
+          });
+    }
+
+    @Test
+    void defaults_are_ten_minutes_and_64_kilobytes() {
+      runner.run(context -> {
+        ClewProperties.Replay replay = context.getBean(ClewProperties.class).replay();
+        assertThat(replay.tokenTtl()).isEqualTo(Duration.ofMinutes(10));
+        assertThat(replay.maxJournalSize()).isEqualTo(DataSize.ofKilobytes(64));
+      });
+    }
+
+    @Test
+    void a_zero_ttl_fails_naming_the_property() {
+      runner
+          .withPropertyValues("clew.replay.token-ttl=0s")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .startsWith("clew.replay.token-ttl");
+          });
+    }
+
+    @Test
+    void a_zero_size_fails_naming_the_property() {
+      runner
+          .withPropertyValues("clew.replay.max-journal-size=0B")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .startsWith("clew.replay.max-journal-size");
+          });
+    }
+
+    @Test
+    void a_negative_size_fails_naming_the_property() {
+      runner
+          .withPropertyValues("clew.replay.max-journal-size=-3GB")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .startsWith("clew.replay.max-journal-size");
+          });
+    }
+
+    @Test
+    void replay_size_over_int_max_fails_naming_the_property() {
+      runner
+          .withPropertyValues("clew.replay.max-journal-size=3GB")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .startsWith("clew.replay.max-journal-size");
+          });
+    }
+  }
+}

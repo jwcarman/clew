@@ -16,6 +16,7 @@
 
 package org.jwcarman.clew.autoconfigure;
 
+import java.time.Clock;
 import java.util.List;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -26,6 +27,12 @@ import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.replay.ElicitationShapes;
+import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayKeys;
+import org.jwcarman.clew.engine.replay.ReplaySettings;
+import org.jwcarman.clew.engine.replay.RequestStateCodec;
+import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
@@ -54,24 +61,26 @@ import tools.jackson.databind.json.JsonMapper;
  * It needs no web server.
  *
  * <p>Two Jackson mappers are in play. Clew's own {@link JsonMapper} writes only the MCP wire: the
- * JSON-RPC envelope and the {@code clew-model} records. The application never customizes it, so an
+ * JSON-RPC envelope, the {@code clew-model} records and the {@code requestState} token's envelope,
+ * with the canonical form of the arguments it carries. The application never customizes it, so an
  * application-wide Jackson setting (a naming strategy, say) cannot change the MCP wire format. It
  * is deliberately not a bean: a {@code JsonMapper} bean would switch off the application's own
  * Jackson auto-configuration. Everything user-typed uses the binding mapper, which is the
  * application's {@code JsonMapper} bean (Boot's auto-configured one) or, when there is none, a
  * plain default {@code JsonMapper}: it binds tool arguments, writes structured results, {@code
- * ToolError} details, {@code ProtocolError} data and every {@code _meta} value (and a passthrough
- * {@code structuredContent}) inside a model record a handler returns, reads a
- * {@code @ClewTool(inputSchema)} resource, and drives the schema generator, so the advertised
- * schemas match what binding accepts. The data of an error clew raises itself (such as "Resource
- * not found") is clew's, so clew's own mapper writes it. Clew never customizes the application's
- * mapper, and it is not an override seam of its own: configure Jackson as usual (for example {@code
- * spring.jackson.*} or a {@code JsonMapperBuilderCustomizer}). Its settings are the application's
- * own choice: one that changes a value's shape applies too, so with {@code WRAP_ROOT_VALUE} a
- * structured result is wrapped and no longer matches the generated {@code outputSchema}. A custom
- * serializer or deserializer is invisible to the schema generator: annotate the type, or supply
- * {@code @ClewTool(inputSchema)}. Prompt arguments, resource template variables and completion
- * values are strings, converted by the {@link StringConverter}, not by Jackson.
+ * ToolError} details, {@code ProtocolError} data, the values of a replay journal (step results and
+ * elicited answers) and every {@code _meta} value (and a passthrough {@code structuredContent})
+ * inside a model record a handler returns, reads a {@code @ClewTool(inputSchema)} resource, and
+ * drives the schema generator, so the advertised schemas match what binding accepts. The data of an
+ * error clew raises itself (such as "Resource not found") is clew's, so clew's own mapper writes
+ * it. Clew never customizes the application's mapper, and it is not an override seam of its own:
+ * configure Jackson as usual (for example {@code spring.jackson.*} or a {@code
+ * JsonMapperBuilderCustomizer}). Its settings are the application's own choice: one that changes a
+ * value's shape applies too, so with {@code WRAP_ROOT_VALUE} a structured result is wrapped and no
+ * longer matches the generated {@code outputSchema}. A custom serializer or deserializer is
+ * invisible to the schema generator: annotate the type, or supply {@code @ClewTool(inputSchema)}.
+ * Prompt arguments, resource template variables and completion values are strings, converted by the
+ * {@link StringConverter}, not by Jackson.
  *
  * <p>Exactly four beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
  * ExceptionTranslators} or {@link StringConverter} replaces clew's (see those classes for what
@@ -162,6 +171,32 @@ public class ClewEngineAutoConfiguration {
     return new HandlerFailures(translators, WIRE, binding(applicationMapper));
   }
 
+  /**
+   * The keys that seal {@code requestState} tokens: the configured ones, or an ephemeral key when
+   * none is configured. Previous keys without an active key fail startup.
+   */
+  @Bean
+  ReplayKeys clewReplayKeys(ClewProperties properties) {
+    ClewProperties.Replay replay = properties.replay();
+    if (!StringUtils.hasText(replay.activeKey()) && replay.previousKeys().isEmpty()) {
+      return ReplayKeys.ephemeral();
+    }
+    return ReplayKeys.of(replay.activeKey(), replay.previousKeys());
+  }
+
+  /** The codec and every round share the one wire mapper, so they agree on canonical arguments. */
+  @Bean
+  Replay clewReplay(
+      ReplayKeys keys, ClewProperties properties, ObjectProvider<JsonMapper> applicationMapper) {
+    ClewProperties.Replay replay = properties.replay();
+    ReplaySettings settings = new ReplaySettings(replay.tokenTtl(), replay.maxJournalBytes());
+    JsonMapper binding = binding(applicationMapper);
+    return new Replay(
+        new RequestStateCodec(keys, WIRE),
+        new Round.Services(new ElicitationShapes(binding), binding, WIRE, settings),
+        Clock.systemUTC());
+  }
+
   @Bean
   ClewEngine clewEngine(MethodRegistry methods) {
     return new ClewEngine(methods);
@@ -183,9 +218,10 @@ public class ClewEngineAutoConfiguration {
       ResourceRegistry resources,
       CompletionRegistry completions,
       HandlerFailures failures,
-      StringConverter strings) {
+      StringConverter strings,
+      Replay replay) {
     return new ClewHandlerScanner.HandlerServices(
-        tools, prompts, resources, completions, failures, strings);
+        tools, prompts, resources, completions, failures, strings, replay);
   }
 
   // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,
@@ -198,11 +234,13 @@ public class ClewEngineAutoConfiguration {
       MethodRegistry methods,
       ClewProperties properties,
       Environment environment,
+      ReplayKeys replayKeys,
       ObjectProvider<JsonMapper> applicationMapper) {
     return new ClewHandlerScanner(
         beanFactory,
         services,
         methods,
+        replayKeys,
         serverInfo(properties.server(), environment),
         WIRE,
         binding(applicationMapper));

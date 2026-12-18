@@ -305,7 +305,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     rule, applies the same check to a user bean (default: loopback only);
   - `clew.http.max-request-bytes`: the request body limit (default 4 MiB, at most
     2147483646 bytes);
-  - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none).
+  - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none);
+  - `clew.replay.active-key`: the key that seals `requestState` tokens, standard base64 of exactly
+    32 bytes (generate one with `openssl rand -base64 32`). When it and `clew.replay.previous-keys`
+    are both unset, an ephemeral key is generated at startup and a handler that takes a
+    `ClewContext` logs one WARN: requests waiting for input then do not survive a restart or work
+    across nodes. Configure a key for more than one node, or for restarts that must not strand
+    waiting requests, and rotate it periodically: make the new key active and keep the old one in
+    `previous-keys` for one `token-ttl`;
+  - `clew.replay.previous-keys`: keys that still open tokens sealed before a rotation; they need
+    an active key, and a key that is blank, not base64, not 32 bytes or repeated fails startup with
+    a message that starts with the property and never shows the key;
+  - `clew.replay.token-ttl`: how long a `requestState` token stays valid (default 10 minutes, must
+    be positive);
+  - `clew.replay.max-journal-size`: the largest journal a round may build (default 64KB, must be
+    positive, at most 2147483647 bytes).
 
   An unset `clew.http.request-timeout` or `clew.http.max-request-bytes` means its default
   everywhere, including when `ClewHttpSettings` is built by hand.

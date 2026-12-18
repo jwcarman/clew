@@ -27,9 +27,12 @@ import org.springframework.util.unit.DataSize;
  *
  * @param server what the server reports about itself in {@code server/discover}
  * @param http the HTTP transport
+ * @param replay journaled replay: the keys that seal {@code requestState} tokens and the limits on
+ *     them
  */
 @ConfigurationProperties("clew")
-public record ClewProperties(@DefaultValue Server server, @DefaultValue Http http) {
+public record ClewProperties(
+    @DefaultValue Server server, @DefaultValue Http http, @DefaultValue Replay replay) {
 
   /**
    * The server's identity.
@@ -71,6 +74,66 @@ public record ClewProperties(@DefaultValue Server server, @DefaultValue Http htt
         throw new IllegalArgumentException(
             "clew.http.path must start with '/', but is '%s'".formatted(path));
       }
+    }
+  }
+
+  /**
+   * Journaled replay: the {@code requestState} tokens a request waiting for input is resumed with.
+   *
+   * <p>Configure {@code activeKey} for more than one node, or for restarts that must not strand
+   * waiting requests; with none, an ephemeral key is generated at startup. Rotate keys
+   * periodically: make the new key active and move the old one to {@code previousKeys} for one
+   * {@code tokenTtl}, then remove it.
+   *
+   * @param activeKey the key that seals new tokens ({@code clew.replay.active-key}): standard
+   *     base64 of exactly 32 bytes, generated with {@code openssl rand -base64 32}. When it and
+   *     {@code previousKeys} are both unset, an ephemeral key is generated at startup: tokens then
+   *     open only in this process, so requests waiting for input do not survive a restart or work
+   *     across nodes, and a handler that takes a {@code ClewContext} logs a warning
+   * @param previousKeys keys that still open tokens sealed before a rotation, in the same format;
+   *     they need an {@code activeKey}
+   * @param tokenTtl how long a token stays valid after it is issued, ten minutes by default; must
+   *     be positive
+   * @param maxJournalSize the largest journal a round may build, 64KB by default; must be positive
+   *     and at most {@code Integer.MAX_VALUE} bytes
+   */
+  public record Replay(
+      String activeKey,
+      @DefaultValue List<String> previousKeys,
+      @DefaultValue("10m") Duration tokenTtl,
+      @DefaultValue("64KB") DataSize maxJournalSize) {
+
+    /**
+     * Rejects a size that does not fit in an {@code int}. The key, TTL and positive-size checks are
+     * made once, by {@code ReplayKeys} and {@code ReplaySettings}, when the beans are built.
+     *
+     * @throws IllegalArgumentException if the size is over {@code Integer.MAX_VALUE} bytes
+     */
+    public Replay {
+      if (maxJournalSize != null && maxJournalSize.toBytes() > Integer.MAX_VALUE) {
+        throw new IllegalArgumentException(
+            "clew.replay.max-journal-size: must be at most %d bytes, but is %d"
+                .formatted(Integer.MAX_VALUE, maxJournalSize.toBytes()));
+      }
+    }
+
+    /**
+     * The journal cap as an {@code int}. A size below {@code Integer.MIN_VALUE} is clamped, so it
+     * is still rejected as not positive rather than wrapping to a positive number.
+     */
+    int maxJournalBytes() {
+      return Math.clamp(maxJournalSize.toBytes(), Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
+    /** Never prints a key: only whether one is set, and how many previous keys there are. */
+    @Override
+    public String toString() {
+      return "Replay[activeKey=%s, previousKeys=%d, tokenTtl=%s, maxJournalSize=%s]"
+          .formatted(
+              activeKey == null || activeKey.isBlank() ? "unset" : "set",
+              previousKeys == null ? 0 : previousKeys.size(),
+              tokenTtl,
+              maxJournalSize);
     }
   }
 }

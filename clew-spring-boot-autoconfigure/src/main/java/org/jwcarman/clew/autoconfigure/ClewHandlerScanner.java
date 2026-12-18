@@ -21,14 +21,15 @@ import java.io.UncheckedIOException;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -48,12 +49,8 @@ import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.prompt.PromptResultMapper;
 import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
-import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
-import org.jwcarman.clew.engine.replay.ReplaySettings;
-import org.jwcarman.clew.engine.replay.RequestStateCodec;
-import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.resource.RegisteredResource;
 import org.jwcarman.clew.engine.resource.RegisteredResourceTemplate;
 import org.jwcarman.clew.engine.resource.ResourceHandlers;
@@ -143,8 +140,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
 
   /**
    * Everything the scanner registers handlers with: the tool collaborators, the prompt, resource
-   * and completion registries, the failure policy of prompts, resources and completions, and {@code
-   * strings}, which converts the arguments of prompts, resource templates and completers.
+   * and completion registries, the failure policy of prompts, resources and completions, {@code
+   * strings}, which converts the arguments of prompts, resource templates and completers, and the
+   * replay that begins each round of a request that may ask for input.
    */
   record HandlerServices(
       ToolServices tools,
@@ -152,7 +150,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ResourceRegistry resources,
       CompletionRegistry completions,
       HandlerFailures failures,
-      StringConverter strings) {}
+      StringConverter strings,
+      Replay replay) {}
 
   private final ConfigurableListableBeanFactory beanFactory;
   private final ToolRegistry tools;
@@ -164,7 +163,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final CompletionRegistry completions;
   private final HandlerFailures failures;
   private final StringConverter strings;
+  private final Replay replay;
   private final MethodRegistry methods;
+  private final ReplayKeys replayKeys;
   private final Implementation serverInfo;
   private final ObjectMapper wire;
   private final ObjectMapper binding;
@@ -177,6 +178,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ConfigurableListableBeanFactory beanFactory,
       HandlerServices services,
       MethodRegistry methods,
+      ReplayKeys replayKeys,
       Implementation serverInfo,
       ObjectMapper wire,
       ObjectMapper binding) {
@@ -190,7 +192,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.completions = services.completions();
     this.failures = services.failures();
     this.strings = services.strings();
+    this.replay = services.replay();
     this.methods = methods;
+    this.replayKeys = replayKeys;
     this.serverInfo = serverInfo;
     this.wire = wire;
     this.binding = binding;
@@ -207,13 +211,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     registerResources(found);
     registerResourceTemplates(found);
     registerCompletions(found);
-    // Temporary: Task 11 makes the replay a bean, with configured keys and settings.
-    Replay replay =
-        new Replay(
-            new RequestStateCodec(ReplayKeys.ephemeral(), wire),
-            new Round.Services(
-                new ElicitationShapes(binding), binding, wire, ReplaySettings.DEFAULTS),
-            Clock.systemUTC());
+    warnIfEphemeralKey(found);
     new ToolHandlers(tools, resultMapper, translators, failures, wire, replay)
         .registerWith(methods);
     new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire, replay)
@@ -236,6 +234,27 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         resources.resources().size(),
         resources.templates().size(),
         completions.size());
+  }
+
+  /**
+   * Warns once when the replay key is ephemeral and some handler takes a {@link ClewContext}, the
+   * only way a request can wait for input. It is logged here, once every handler is known and
+   * registered, because only the scanner can tell which signatures take a context.
+   */
+  private void warnIfEphemeralKey(List<Found> found) {
+    if (replayKeys.isEphemeral() && anyTakesContext(found)) {
+      LOG.warn(
+          "No clew.replay.active-key is configured; using an ephemeral key. Requests waiting for"
+              + " input will not survive a restart or work across nodes. Set"
+              + " clew.replay.active-key (generate one with openssl rand -base64 32).");
+    }
+  }
+
+  private static boolean anyTakesContext(List<Found> found) {
+    return found.stream()
+        .anyMatch(handler ->
+            Arrays.stream(handler.method().getParameterTypes())
+                .anyMatch(ClewContext.class::isAssignableFrom));
   }
 
   private void registerTools(List<Found> found) {

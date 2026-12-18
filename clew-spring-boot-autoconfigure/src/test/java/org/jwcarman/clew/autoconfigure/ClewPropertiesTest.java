@@ -130,4 +130,35 @@ class ClewPropertiesTest {
           });
     }
   }
+
+  @Nested
+  class Replay_text {
+
+    @Test
+    void the_text_of_a_replay_shows_no_key() {
+      String active = "ACTIVE-KEY-TEXT-0123456789abcdefghijklmnopq=";
+      String previous = "PREVIOUS-KEY-TEXT-0123456789abcdefghijklm=";
+      ClewProperties.Replay replay =
+          new ClewProperties.Replay(
+              active, List.of(previous), Duration.ofMinutes(10), DataSize.ofKilobytes(64));
+
+      assertThat(replay.toString())
+          .contains("activeKey=set")
+          .contains("previousKeys=1")
+          .contains("tokenTtl=PT10M")
+          .doesNotContain(active)
+          .doesNotContain(previous);
+      assertThat(new ClewProperties(null, null, replay).toString())
+          .doesNotContain(active)
+          .doesNotContain(previous);
+    }
+
+    @Test
+    void an_unset_key_reads_unset() {
+      runner.run(context ->
+          assertThat(context.getBean(ClewProperties.class).replay().toString())
+              .contains("activeKey=unset")
+              .contains("previousKeys=0"));
+    }
+  }
 }
