@@ -40,6 +40,9 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 @ConditionalOnClass(name = ClewTaskStores.REDIS_STORE_CLASS)
 public class ClewRedisTaskStoreAutoConfiguration {
 
+  /** Only the nested configuration holds beans; Spring instantiates this class reflectively. */
+  private ClewRedisTaskStoreAutoConfiguration() {}
+
   /** Nested, so that nothing here names a Redis class unless the condition above has passed. */
   @Configuration(proxyBeanMethods = false)
   @ConditionalOnBean(RedisConnectionFactory.class)

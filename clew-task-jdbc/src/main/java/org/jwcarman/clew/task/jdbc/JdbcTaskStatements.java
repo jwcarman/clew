@@ -46,8 +46,7 @@ import org.jwcarman.clew.engine.task.TaskState;
 final class JdbcTaskStatements {
 
   /** A plain identifier, optionally qualified by a schema: safe to put into SQL as it is. */
-  private static final Pattern TABLE_NAME =
-      Pattern.compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?");
+  private static final Pattern TABLE_NAME = Pattern.compile("[A-Za-z_]\\w*(\\.[A-Za-z_]\\w*)?");
 
   private static final String SET = " = ?";
   private static final String WHERE = " WHERE ";

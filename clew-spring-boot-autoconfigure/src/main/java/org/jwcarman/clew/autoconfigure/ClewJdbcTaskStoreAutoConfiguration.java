@@ -40,6 +40,9 @@ import org.springframework.context.annotation.Configuration;
 @ConditionalOnClass(name = ClewTaskStores.JDBC_STORE_CLASS)
 public class ClewJdbcTaskStoreAutoConfiguration {
 
+  /** Only the nested configuration holds beans; Spring instantiates this class reflectively. */
+  private ClewJdbcTaskStoreAutoConfiguration() {}
+
   /** Nested, so that nothing here names a store class unless the condition above has passed. */
   @Configuration(proxyBeanMethods = false)
   @ConditionalOnBean(DataSource.class)

@@ -72,6 +72,7 @@ public final class JdbcTaskStore implements TaskStore {
 
   private static final Logger LOG = LoggerFactory.getLogger(JdbcTaskStore.class);
   private static final Duration SWEEP_INTERVAL = Duration.ofMinutes(1);
+  private static final String TASK_ID_ARG = "taskId";
 
   private final JdbcTaskStatements sql;
   private final JdbcTemplate jdbc;
@@ -114,7 +115,7 @@ public final class JdbcTaskStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> get(String taskId) {
-    Objects.requireNonNull(taskId, "taskId");
+    Objects.requireNonNull(taskId, TASK_ID_ARG);
     return inTransaction(() -> read(sql.selectLive, text(taskId), millis(clock.instant())));
   }
 
@@ -210,7 +211,7 @@ public final class JdbcTaskStore implements TaskStore {
   @Override
   public Optional<TaskRecord> resume(
       String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
-    Objects.requireNonNull(taskId, "taskId");
+    Objects.requireNonNull(taskId, TASK_ID_ARG);
     Objects.requireNonNull(inputResponses, "inputResponses");
     Objects.requireNonNull(now, "now");
     String statement = principal == null ? sql.resumeAnonymous : sql.resumeNamed;
@@ -248,7 +249,7 @@ public final class JdbcTaskStore implements TaskStore {
 
   @Override
   public boolean cancel(String taskId, String principal, Instant now) {
-    Objects.requireNonNull(taskId, "taskId");
+    Objects.requireNonNull(taskId, TASK_ID_ARG);
     Objects.requireNonNull(now, "now");
     Object[] values =
         principal == null
@@ -297,7 +298,7 @@ public final class JdbcTaskStore implements TaskStore {
    * whose parameters follow {@code values}.
    */
   private boolean fenced(String statement, String taskId, Lease held, Object... values) {
-    Objects.requireNonNull(taskId, "taskId");
+    Objects.requireNonNull(taskId, TASK_ID_ARG);
     Objects.requireNonNull(held, "held");
     List<Object> all = new ArrayList<>(List.of(values));
     all.add(text(taskId));
@@ -309,7 +310,7 @@ public final class JdbcTaskStore implements TaskStore {
 
   /** Runs a guarded write and, if it applied, reads the task back in the same transaction. */
   private Optional<TaskRecord> updateAndRead(String taskId, String statement, Object... values) {
-    Objects.requireNonNull(taskId, "taskId");
+    Objects.requireNonNull(taskId, TASK_ID_ARG);
     return inTransaction(() ->
         jdbc.update(statement, values) == 1 ? read(sql.select, text(taskId)) : Optional.empty());
   }

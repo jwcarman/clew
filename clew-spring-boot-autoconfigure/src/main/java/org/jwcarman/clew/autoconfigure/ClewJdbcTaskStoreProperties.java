@@ -32,8 +32,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record ClewJdbcTaskStoreProperties(@DefaultValue("clew_task") String tableName) {
 
   /** A plain identifier, optionally qualified by a schema; the store checks the same. */
-  private static final Pattern TABLE_NAME =
-      Pattern.compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?");
+  private static final Pattern TABLE_NAME = Pattern.compile("[A-Za-z_]\\w*(\\.[A-Za-z_]\\w*)?");
 
   /** Checks that the table name is safe to put into SQL. */
   public ClewJdbcTaskStoreProperties {
