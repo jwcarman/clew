@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.networknt.schema.InputFormat;
@@ -42,6 +44,7 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.json.JsonMapper;
@@ -974,6 +977,159 @@ class ElicitationShapeTest {
     void a_null_binding_mapper_is_rejected() {
       assertThatThrownBy(() -> new ElicitationShapes(null))
           .isExactlyInstanceOf(NullPointerException.class);
+    }
+  }
+
+  @Nested
+  class Components_the_binding_mapper_drops {
+
+    @JsonIgnoreProperties({"secret"})
+    record ClassIgnored(String name, Optional<String> secret) {}
+
+    @JsonIgnoreProperties({"secret"})
+    record ClassIgnoredRequired(String name, String secret) {}
+
+    @JsonIgnoreProperties(
+        value = {"secret"},
+        allowGetters = true)
+    record IgnoredForReading(String name, Optional<String> secret) {}
+
+    @JsonIgnoreProperties(
+        value = {"secret"},
+        allowSetters = true)
+    record IgnoredForWriting(String name, String secret) {}
+
+    @JsonIncludeProperties({"name"})
+    record IncludedOnly(String name, Optional<String> secret) {}
+
+    @JsonIncludeProperties({"name"})
+    record IncludedOnlyRequired(String name, String secret) {}
+
+    record Overridden(String name, Optional<String> secret) {}
+
+    record OverriddenRequired(String name, String secret) {}
+
+    record MixedIn(String name, Optional<String> secret) {}
+
+    record MixedInRequired(String name, String secret) {}
+
+    @JsonIgnoreProperties({"secret"})
+    interface IgnoreSecret {}
+
+    @JsonIncludeProperties({"name"})
+    interface IncludeNameOnly {}
+
+    record ReadOnly(
+        String name,
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) Optional<String> secret) {}
+
+    record ReadOnlyRequired(
+        String name, @JsonProperty(access = JsonProperty.Access.READ_ONLY) String secret) {}
+
+    @JsonIgnoreProperties({"secret_code"})
+    record SnakeIgnored(String userName, Optional<String> secretCode) {}
+
+    @JsonIncludeProperties({"user_name"})
+    record SnakeIncluded(String userName, Optional<String> secretCode) {}
+
+    private static final String NAME_ONLY =
+        "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}},"
+            + "\"required\":[\"name\"]}";
+
+    private void assertNotAsked(ObjectMapper binding, Class<?> type) {
+      ElicitationShape shape = ElicitationShape.of(type, binding);
+
+      assertThat(shape.requestedSchema()).isEqualTo(json(NAME_ONLY));
+      assertThat(shape.read(json("{\"name\":\"Ada\",\"secret\":\"s\"}")))
+          .hasFieldOrPropertyWithValue("secret", Optional.empty());
+    }
+
+    private void assertRejected(ObjectMapper binding, Class<?> type) {
+      assertThatThrownBy(() -> ElicitationShape.of(type, binding))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              type.getName()
+                  + " cannot be elicited: secret is java.lang.String; it is ignored by the binding"
+                  + " mapper, so it must be an Optional");
+    }
+
+    private static ObjectMapper overriding(Class<?> type) {
+      return JsonMapper.builder()
+          .withConfigOverride(
+              type, o -> o.setIgnorals(JsonIgnoreProperties.Value.forIgnoredProperties("secret")))
+          .build();
+    }
+
+    @Test
+    void class_level_ignore_properties() {
+      assertNotAsked(BINDING, ClassIgnored.class);
+      assertRejected(BINDING, ClassIgnoredRequired.class);
+    }
+
+    @Test
+    void ignore_properties_allowing_getters_drops_the_component_for_reading() {
+      assertNotAsked(BINDING, IgnoredForReading.class);
+    }
+
+    @Test
+    void ignore_properties_allowing_setters_still_asks_for_the_component() {
+      ElicitationShape shape = shape(IgnoredForWriting.class);
+
+      assertThat(shape.requestedSchema().get("properties").propertyNames())
+          .containsExactlyInAnyOrder("name", "secret");
+      assertThat(shape.read(json("{\"name\":\"Ada\",\"secret\":\"s\"}")))
+          .isEqualTo(new IgnoredForWriting("Ada", "s"));
+    }
+
+    @Test
+    void json_include_properties() {
+      assertNotAsked(BINDING, IncludedOnly.class);
+      assertRejected(BINDING, IncludedOnlyRequired.class);
+    }
+
+    @Test
+    void config_override_ignorals() {
+      assertNotAsked(overriding(Overridden.class), Overridden.class);
+      assertRejected(overriding(OverriddenRequired.class), OverriddenRequired.class);
+    }
+
+    @Test
+    void mixin_with_ignore_properties() {
+      assertNotAsked(
+          JsonMapper.builder().addMixIn(MixedIn.class, IgnoreSecret.class).build(), MixedIn.class);
+      assertRejected(
+          JsonMapper.builder().addMixIn(MixedInRequired.class, IgnoreSecret.class).build(),
+          MixedInRequired.class);
+    }
+
+    @Test
+    void mixin_with_include_properties() {
+      assertNotAsked(
+          JsonMapper.builder().addMixIn(MixedIn.class, IncludeNameOnly.class).build(),
+          MixedIn.class);
+      assertRejected(
+          JsonMapper.builder().addMixIn(MixedInRequired.class, IncludeNameOnly.class).build(),
+          MixedInRequired.class);
+    }
+
+    @Test
+    void read_only_access() {
+      assertNotAsked(BINDING, ReadOnly.class);
+      assertRejected(BINDING, ReadOnlyRequired.class);
+    }
+
+    @Test
+    void ignorals_and_inclusions_use_the_names_the_strategy_gives() {
+      JsonMapper snake =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+      String userNameOnly =
+          "{\"type\":\"object\",\"properties\":{\"user_name\":{\"type\":\"string\"}},"
+              + "\"required\":[\"user_name\"]}";
+
+      assertThat(ElicitationShape.of(SnakeIgnored.class, snake).requestedSchema())
+          .isEqualTo(json(userNameOnly));
+      assertThat(ElicitationShape.of(SnakeIncluded.class, snake).requestedSchema())
+          .isEqualTo(json(userNameOnly));
     }
   }
 }

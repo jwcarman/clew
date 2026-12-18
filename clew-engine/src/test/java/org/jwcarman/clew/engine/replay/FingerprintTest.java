@@ -38,7 +38,8 @@ class FingerprintTest {
 
     // Computed outside Java: SHA-256 over each field as a 4-byte big-endian length plus UTF-8
     // bytes ("clew-journal-1", kind, name, then the kind's fields), base64url without padding.
-    // These pin the domain, the length prefixes and the sorted schema encoding.
+    // An elicit's schema field is compact JSON with keys sorted at every level; the schema below
+    // is deliberately unsorted. These pin the domain, the length prefixes and that encoding.
 
     @Test
     void step_digest_is_frozen() {

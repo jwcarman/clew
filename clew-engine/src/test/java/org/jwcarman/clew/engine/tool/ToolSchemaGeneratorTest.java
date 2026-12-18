@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -631,6 +633,119 @@ class ToolSchemaGeneratorTest {
       Object bound = invoker.invoke(arguments, null);
 
       assertThat(bound).isEqualTo(new Shipment("1Z999", 3));
+    }
+  }
+
+  @Nested
+  class Properties_the_binding_mapper_drops {
+
+    @JsonIgnoreProperties({"secret_code"})
+    record SnakeIgnored(String name, String secretCode) {}
+
+    @JsonIncludeProperties({"name"})
+    record Included(String name, String secret) {}
+
+    record Overridden(String name, String secret) {}
+
+    record MixedIn(String name, String secret) {}
+
+    @JsonIncludeProperties({"name"})
+    interface IncludeNameOnly {}
+
+    @JsonIgnoreProperties(
+        value = {"secret"},
+        allowGetters = true)
+    record WrittenNotRead(String name, String secret) {}
+
+    static class DropTools {
+      @ClewTool
+      public SnakeIgnored snake(SnakeIgnored value) {
+        return value;
+      }
+
+      @ClewTool
+      public Included included(Included value) {
+        return value;
+      }
+
+      @ClewTool
+      public Overridden overridden(Overridden value) {
+        return value;
+      }
+
+      @ClewTool
+      public MixedIn mixedIn(MixedIn value) {
+        return value;
+      }
+
+      @ClewTool
+      public WrittenNotRead writtenNotRead(WrittenNotRead value) {
+        return value;
+      }
+    }
+
+    private static ToolSignature drop(String name) {
+      Method method =
+          Arrays.stream(DropTools.class.getMethods())
+              .filter(m -> m.getName().equals(name))
+              .findFirst()
+              .orElseThrow();
+      return ToolSignature.of(method, DropTools.class);
+    }
+
+    private static List<String> inputNames(ObjectMapper binding, String tool) {
+      ObjectNode input = new ToolSchemaGenerator(binding).inputSchema(drop(tool));
+      return deref(input, input.at("/properties/value")).get("properties").propertyNames().stream()
+          .toList();
+    }
+
+    private static List<String> outputNames(ObjectMapper binding, String tool) {
+      ObjectNode output = new ToolSchemaGenerator(binding).outputSchema(drop(tool)).orElseThrow();
+      return deref(output, output).get("properties").propertyNames().stream().toList();
+    }
+
+    @Test
+    void class_level_ignore_by_the_strategy_name_is_not_advertised() {
+      ObjectMapper snake =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+
+      assertThat(inputNames(snake, "snake")).containsExactly("name");
+      assertThat(outputNames(snake, "snake")).containsExactly("name");
+      assertThat(snake.readValue("{\"name\":\"n\",\"secret_code\":\"s\"}", SnakeIgnored.class))
+          .isEqualTo(new SnakeIgnored("n", null));
+    }
+
+    @Test
+    void json_include_properties_is_honoured() {
+      assertThat(inputNames(mapper, "included")).containsExactly("name");
+      assertThat(outputNames(mapper, "included")).containsExactly("name");
+    }
+
+    @Test
+    void config_override_ignorals_are_honoured() {
+      ObjectMapper overridden =
+          JsonMapper.builder()
+              .withConfigOverride(
+                  Overridden.class,
+                  o -> o.setIgnorals(JsonIgnoreProperties.Value.forIgnoredProperties("secret")))
+              .build();
+
+      assertThat(inputNames(overridden, "overridden")).containsExactly("name");
+      assertThat(outputNames(overridden, "overridden")).containsExactly("name");
+    }
+
+    @Test
+    void a_mixin_with_include_properties_is_honoured() {
+      ObjectMapper mixedIn =
+          JsonMapper.builder().addMixIn(MixedIn.class, IncludeNameOnly.class).build();
+
+      assertThat(inputNames(mixedIn, "mixedIn")).containsExactly("name");
+      assertThat(outputNames(mixedIn, "mixedIn")).containsExactly("name");
+    }
+
+    @Test
+    void a_property_ignored_only_for_reading_is_not_an_input() {
+      assertThat(inputNames(mapper, "writtenNotRead")).containsExactly("name");
     }
   }
 }

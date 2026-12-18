@@ -57,9 +57,10 @@ import tools.jackson.databind.node.ObjectNode;
  * outcome when the round is settled. Every {@link JsonRpcException} the round throws is its {@link
  * #failure()}.
  *
- * <p>The size cap is checked whenever the journal grows. A step that takes it over the cap stops
- * the round ({@link #overCap()}). An answer that does, even a decline on a nearly full journal, is
- * reported to the client as -32602 {@code Input response '<key>' is too large} against that answer.
+ * <p>The size cap is checked whenever the journal grows. A step or a suspending elicit that takes
+ * it over the cap stops the round ({@link #overCap()}). An answer that does, even a decline on a
+ * nearly full journal, is reported to the client as -32602 {@code Input response '<key>' is too
+ * large} against that answer.
  *
  * <p>Each elicit in an execution needs its own name: reaching a name the journal already holds for
  * an earlier elicit throws {@link IllegalArgumentException}, so one answer is never taken for two
@@ -87,6 +88,8 @@ public final class Round {
   private Journal journal;
   private int position;
   private boolean inStep;
+  private FailedStep failedStep;
+  private boolean warnedCaughtFailure;
   private boolean suspended;
   private RuntimeException stop;
   private JsonRpcException failure;
@@ -185,7 +188,9 @@ public final class Round {
    * <p>A recorded step returns its recorded value read back into {@code type}. A fresh step runs
    * {@code work}, records the result written by the binding mapper, and returns a copy read back
    * from that record, so every round sees the same value. If {@code work} throws, nothing is
-   * recorded.
+   * recorded. Catching a step's failure and then making another journaled call (step or elicit)
+   * always diverges on the next round. To fall back, do it inside the step's work, or let the
+   * failure propagate; a round that does it logs one WARN.
    *
    * @param name the step's name, matching {@code [A-Za-z0-9_.-]{1,64}}
    * @param type the result type
@@ -214,10 +219,19 @@ public final class Round {
         position++;
         return read(name, entry.value(), javaType);
       }
-      T result = run(new StepKey(executionId, name, at), work);
+      T result;
+      boolean completed = false;
+      try {
+        result = run(new StepKey(executionId, name, at), work);
+        completed = true;
+      } finally {
+        if (!completed) {
+          failedStep = new FailedStep(name, fingerprint, at);
+        }
+      }
       JsonNode tree = write(name, result);
       T copy = read(name, tree, javaType);
-      journal = journal.append(new JournalEntry(at, Kind.STEP, name, fingerprint, tree));
+      append(new JournalEntry(at, Kind.STEP, name, fingerprint, tree));
       position++;
       checkCap();
       return copy;
@@ -274,7 +288,7 @@ public final class Round {
     if (recorded.isPresent()) {
       journal = journal.answer(tree);
     } else {
-      journal = journal.append(new JournalEntry(at, Kind.ELICIT, key, fingerprint, tree));
+      append(new JournalEntry(at, Kind.ELICIT, key, fingerprint, tree));
     }
     position++;
     if (journal.encodedSize(services.wire()) > services.settings().maxJournalBytes()) {
@@ -342,6 +356,30 @@ public final class Round {
     }
   }
 
+  /**
+   * Appends a fresh entry. If a step failed at this position earlier in the round and its failure
+   * was caught, a different call journaled in its place makes the next round diverge: that is
+   * warned about, once per round.
+   */
+  private void append(JournalEntry entry) {
+    journal = journal.append(entry);
+    if (failedStep != null
+        && !warnedCaughtFailure
+        && failedStep.position() == entry.position()
+        && !failedStep.fingerprint().equals(entry.fingerprint())) {
+      warnedCaughtFailure = true;
+      LOG.warn(
+          "Step '{}' failed and was caught, then '{}' was journaled at the same position; the next"
+              + " round will diverge. Fall back inside the step's work or let the failure"
+              + " propagate.",
+          LogSafe.clientString(failedStep.name()),
+          LogSafe.clientString(entry.name()));
+    }
+  }
+
+  /** The latest fresh step whose work threw in this round. */
+  private record FailedStep(String name, String fingerprint, int position) {}
+
   private <T> T run(StepKey key, Function<StepKey, T> work) {
     inStep = true;
     try {
@@ -384,7 +422,7 @@ public final class Round {
     if (!entry.fingerprint().equals(fingerprint)) {
       String reached = kind.wireName() + " '" + name + "'";
       if (entry.kind() == kind && entry.name().equals(name)) {
-        reached += " (result type or schema differs)";
+        reached += kind == Kind.STEP ? " (result type differs)" : " (message or schema differs)";
       }
       throw fail(diverged(entry, reached));
     }
@@ -474,7 +512,7 @@ public final class Round {
       String key, String message, ObjectNode schema, String fingerprint, boolean fresh) {
     requireElicitation();
     if (fresh) {
-      journal = journal.append(new JournalEntry(position, Kind.ELICIT, key, fingerprint, null));
+      append(new JournalEntry(position, Kind.ELICIT, key, fingerprint, null));
     }
     checkCap();
     Map<String, Object> requestedSchema =

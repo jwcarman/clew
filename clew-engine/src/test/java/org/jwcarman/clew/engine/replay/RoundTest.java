@@ -28,6 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -107,6 +109,42 @@ class RoundTest {
   }
 
   private static final Round.Services SERVICES = services(65_536);
+
+  private final Logger roundLogger = (Logger) LoggerFactory.getLogger(Round.class);
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private Level originalLevel;
+  private boolean originalAdditive;
+
+  @BeforeEach
+  void capture_round_logs() {
+    originalLevel = roundLogger.getLevel();
+    originalAdditive = roundLogger.isAdditive();
+    roundLogger.setLevel(Level.DEBUG);
+    roundLogger.setAdditive(false);
+    logs.start();
+    roundLogger.addAppender(logs);
+  }
+
+  @AfterEach
+  void release_round_logs() {
+    roundLogger.detachAppender(logs);
+    roundLogger.setLevel(originalLevel);
+    roundLogger.setAdditive(originalAdditive);
+    logs.stop();
+  }
+
+  private List<String> warnings() {
+    return logs.list.stream()
+        .filter(e -> e.getLevel() == Level.WARN)
+        .map(ILoggingEvent::getFormattedMessage)
+        .toList();
+  }
+
+  private static <T> Function<StepKey, T> failing() {
+    return key -> {
+      throw new IllegalStateException("flaky");
+    };
+  }
 
   private static ObjectNode object(String json) {
     return JSON.readValue(json, ObjectNode.class);
@@ -391,8 +429,7 @@ class RoundTest {
   class Elicit {
 
     @Test
-    void duplicate_elicit_name_is_not_answered_twice() {
-      // Tokenless, one round: the second elicit must not reuse the first answer.
+    void duplicate_elicit_name_is_not_answered_twice_in_one_tokenless_round() {
       Round single = round(Journal.empty(), ADA);
       single.elicit(KEY, MESSAGE, Name.class);
 
@@ -404,8 +441,11 @@ class RoundTest {
               "Elicit name 'user_name' is already used in this execution; give each elicit a"
                   + " distinct name");
       assertThat(single.journal().size()).isEqualTo(1);
+    }
 
-      // Across rounds: round 1 suspends on the name, round 2 answers it and asks again.
+    @Test
+    void duplicate_elicit_name_is_not_answered_twice_across_rounds() {
+      // Round 1 suspends on the name; round 2 answers it and then asks again.
       Journal pending = pendingName();
       Round next = round(pending, ADA);
       next.step("a", String.class, never());
@@ -444,17 +484,13 @@ class RoundTest {
           "{\"elicit-0\":{\"action\":\"accept\",\"content\":{\"name\":\"A\"}},"
               + "\"elicit-1\":{\"action\":\"accept\",\"content\":{\"name\":\"B\"}}}";
       Round round = round(Journal.empty(), answers);
-      List<ElicitResult<Name>> results = new ArrayList<>();
 
-      Throwable thrown =
-          catchThrowable(() -> {
-            for (int i = 0; i < 3; i++) {
-              results.add(round.elicit(null, MESSAGE, Name.class));
-            }
-          });
+      ElicitResult<Name> first = round.elicit(null, MESSAGE, Name.class);
+      ElicitResult<Name> second = round.elicit(null, MESSAGE, Name.class);
+      Throwable thrown = catchThrowable(() -> round.elicit(null, MESSAGE, Name.class));
 
-      assertThat(results)
-          .containsExactly(new Accepted<>(new Name("A")), new Accepted<>(new Name("B")));
+      assertThat(first).isEqualTo(new Accepted<>(new Name("A")));
+      assertThat(second).isEqualTo(new Accepted<>(new Name("B")));
       assertThat(thrown).isExactlyInstanceOf(InputRequiredSignal.class);
       assertThat(round.pendingInput().orElseThrow().key()).isEqualTo("elicit-2");
     }
@@ -499,26 +535,11 @@ class RoundTest {
 
     @Test
     void invalid_answer_logs_its_reason_at_debug() {
-      Logger logger = (Logger) LoggerFactory.getLogger(Round.class);
-      ListAppender<ILoggingEvent> logs = new ListAppender<>();
-      Level level = logger.getLevel();
-      boolean additive = logger.isAdditive();
-      logger.setLevel(Level.DEBUG);
-      logger.setAdditive(false);
-      logs.start();
-      logger.addAppender(logs);
-      try {
-        Round round =
-            round(
-                Journal.empty(),
-                "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":5}}}");
-        askName(round);
-      } finally {
-        logger.detachAppender(logs);
-        logger.setLevel(level);
-        logger.setAdditive(additive);
-        logs.stop();
-      }
+      Round round =
+          round(
+              Journal.empty(), "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":5}}}");
+
+      askName(round);
 
       assertThat(logs.list).hasSize(1);
       ILoggingEvent event = logs.list.getFirst();
@@ -870,7 +891,7 @@ class RoundTest {
           .isExactlyInstanceOf(InvalidParams.class)
           .hasMessage(
               "Replay diverged at journal entry 0: expected step 'a', reached step 'a' (result type"
-                  + " or schema differs)");
+                  + " differs)");
     }
 
     @Test
@@ -885,7 +906,22 @@ class RoundTest {
           .isExactlyInstanceOf(InvalidParams.class)
           .hasMessage(
               "Replay diverged at journal entry 1: expected elicit 'user_name', reached elicit"
-                  + " 'user_name' (result type or schema differs)");
+                  + " 'user_name' (message or schema differs)");
+    }
+
+    @Test
+    void different_elicit_schema_diverges() {
+      Journal answered = answeredName();
+
+      Round round = round(answered);
+      round.step("a", String.class, never());
+      Throwable thrown = catchThrowable(() -> round.elicit(KEY, MESSAGE, Point.class));
+
+      assertThat(thrown)
+          .isExactlyInstanceOf(InvalidParams.class)
+          .hasMessage(
+              "Replay diverged at journal entry 1: expected elicit 'user_name', reached elicit"
+                  + " 'user_name' (message or schema differs)");
     }
 
     @Test
@@ -908,6 +944,7 @@ class RoundTest {
       Round first = fresh();
       handlerWithFallback(first);
       assertThat(first.journal().at(0).orElseThrow().name()).isEqualTo("fallback");
+      assertThat(first.failure()).isEmpty();
 
       // Round 2 reaches a at position 0, where fallback was recorded.
       Round second = round(first.journal());
@@ -922,12 +959,7 @@ class RoundTest {
 
     private void handlerWithFallback(Round round) {
       try {
-        round.step(
-            "a",
-            String.class,
-            key -> {
-              throw new IllegalStateException("flaky");
-            });
+        round.step("a", String.class, failing());
       } catch (RuntimeException e) {
         catchThrowable(() -> round.step("fallback", String.class, key -> "F"));
       }
@@ -1183,6 +1215,103 @@ class RoundTest {
       Round round = new Round(services(size), EXEC, Journal.empty(), responses(ADA), object(FORM));
 
       assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
+    }
+  }
+
+  @Nested
+  class Caught_step_failures {
+
+    private static final String WARNING =
+        "Step 'a' failed and was caught, then 'fallback' was journaled at the same position; the"
+            + " next round will diverge. Fall back inside the step's work or let the failure"
+            + " propagate.";
+
+    @Test
+    void a_step_journaled_after_a_caught_failure_warns_once() {
+      Round round = fresh();
+      catchThrowable(() -> round.step("a", String.class, failing()));
+
+      round.step("fallback", String.class, key -> "F");
+      catchThrowable(() -> round.step("again", String.class, failing()));
+      round.step("other", String.class, key -> "O");
+
+      assertThat(warnings()).containsExactly(WARNING);
+    }
+
+    @Test
+    void an_elicit_journaled_after_a_caught_failure_warns() {
+      Round round = fresh();
+      catchThrowable(() -> round.step("a", String.class, failing()));
+
+      catchThrowable(() -> round.elicit("fallback", MESSAGE, Name.class));
+
+      assertThat(round.suspended()).isTrue();
+      assertThat(warnings()).containsExactly(WARNING);
+    }
+
+    @Test
+    void an_answered_elicit_journaled_after_a_caught_failure_warns() {
+      Round round =
+          round(
+              Journal.empty(),
+              "{\"fallback\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}");
+      catchThrowable(() -> round.step("a", String.class, failing()));
+
+      round.elicit("fallback", MESSAGE, Name.class);
+
+      assertThat(warnings()).containsExactly(WARNING);
+    }
+
+    @Test
+    void a_propagated_failure_does_not_warn() {
+      Round round = fresh();
+
+      Throwable thrown = catchThrowable(() -> round.step("a", String.class, failing()));
+
+      assertThat(thrown).hasMessage("flaky");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_caught_failure_with_nothing_journaled_afterwards_does_not_warn() {
+      Round round = fresh();
+      catchThrowable(() -> round.step("a", String.class, failing()));
+
+      round.requireFullyReplayed();
+
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void retrying_the_same_step_does_not_warn_and_replays() {
+      Round first = fresh();
+      catchThrowable(() -> first.step("a", String.class, failing()));
+      String retried = first.step("a", String.class, key -> "A");
+      first.step("b", String.class, key -> "B");
+
+      Round second = round(first.journal());
+      String replayed = second.step("a", String.class, never());
+
+      assertThat(retried).isEqualTo("A");
+      assertThat(replayed).isEqualTo("A");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_generated_elicit_key_is_named_in_the_warning() {
+      Round round =
+          round(
+              Journal.empty(),
+              "{\"elicit-0\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}");
+      catchThrowable(() -> round.step("a", String.class, failing()));
+
+      round.elicit(null, MESSAGE, Name.class);
+
+      assertThat(warnings())
+          .containsExactly(
+              "Step 'a' failed and was caught, then 'elicit-0' was journaled at the same position;"
+                  + " the next round will diverge. Fall back inside the step's work or let the"
+                  + " failure propagate.");
     }
   }
 }

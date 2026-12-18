@@ -53,8 +53,10 @@ import tools.jackson.databind.node.ObjectNode;
  * as it does for tool arguments: its own introspection of the record (through {@link
  * BindingIntrospection}, which tool schemas use too) names the properties, so a naming strategy,
  * {@code @JsonProperty} and {@code @JsonIgnore} all agree with binding, and the mapper builds the
- * record. An ignored component is not asked for, so it must be an {@code Optional}. The schema
- * nodes themselves are clew's wire, built from plain JSON nodes.
+ * record. A component the mapper drops when reading ({@code @JsonIgnore}, read-only access,
+ * class-level {@code @JsonIgnoreProperties} or {@code @JsonIncludeProperties}, config-override
+ * ignorals, from the record or a mixin) is not asked for, so it must be an {@code Optional}. The
+ * schema nodes themselves are clew's wire, built from plain JSON nodes.
  *
  * <p>Before binding, each present value's JSON type is checked against its schema type, and
  * integers against their Java range, so the binding mapper never coerces: {@code 1.5} does not bind
@@ -162,12 +164,20 @@ final class ElicitationShape {
         creator.put(definition.getInternalName(), definition);
       }
     }
-    // Only known once findProperties() has collected the properties.
-    Set<String> ignored = description.getIgnoredPropertyNames();
+    Set<String> dropped = BindingIntrospection.droppedOnRead(binding, type);
     List<Property> properties = new ArrayList<>();
     for (RecordComponent component : type.getRecordComponents()) {
-      BeanPropertyDefinition definition = creator.get(component.getName());
       Component resolved = new Component(type, component, binding);
+      if (dropped.contains(component.getName())) {
+        // Never asked for, so never bound: it must be able to stay empty.
+        if (component.getType() != Optional.class) {
+          throw new IllegalArgumentException(
+              resolved.rejected()
+                  + "; it is ignored by the binding mapper, so it must be an Optional");
+        }
+        continue;
+      }
+      BeanPropertyDefinition definition = creator.get(component.getName());
       if (definition == null || definition.getRawPrimaryType() != component.getType()) {
         throw new IllegalArgumentException(
             type.getName()
@@ -176,18 +186,7 @@ final class ElicitationShape {
                 + " through its canonical constructor; elicit a record the binding mapper builds"
                 + " through its canonical constructor");
       }
-      Property property = resolved.property(definition.getName());
-      // Jackson records an ignored property under its internal name (the component's), whatever
-      // a naming strategy or @JsonProperty renames it to.
-      if (ignored.contains(definition.getInternalName())) {
-        if (property.required()) {
-          throw new IllegalArgumentException(
-              resolved.rejected()
-                  + "; it is ignored by the binding mapper, so it must be an Optional");
-        }
-      } else {
-        properties.add(property);
-      }
+      properties.add(resolved.property(definition.getName()));
     }
     return new ElicitationShape(type, binding, List.copyOf(properties));
   }

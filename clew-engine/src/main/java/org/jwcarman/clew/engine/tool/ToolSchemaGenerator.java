@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.model.CallToolResult;
@@ -75,10 +76,21 @@ public final class ToolSchemaGenerator {
   static final Set<String> HEADER_TYPES = Set.of("string", "integer", "boolean");
 
   private final ObjectMapper mapper;
-  private final SchemaGenerator generator;
+
+  /** Describes what the binding mapper reads: tool arguments. */
+  private final SchemaGenerator inputGenerator;
+
+  /** Describes what the binding mapper writes: structured results. */
+  private final SchemaGenerator outputGenerator;
 
   /** Each class's Jackson property names by field name, as the binding mapper introspects them. */
   private final Map<Class<?>, Map<String, String>> propertyNames = new ConcurrentHashMap<>();
+
+  /** Each class's fields whose properties the binding mapper drops when reading. */
+  private final Map<Class<?>, Set<String>> droppedOnRead = new ConcurrentHashMap<>();
+
+  /** Each class's fields whose properties the binding mapper drops when writing. */
+  private final Map<Class<?>, Set<String>> droppedOnWrite = new ConcurrentHashMap<>();
 
   /**
    * Creates a generator driven by {@code binding}, the mapper that binds arguments and writes
@@ -87,19 +99,48 @@ public final class ToolSchemaGenerator {
    */
   public ToolSchemaGenerator(ObjectMapper binding) {
     this.mapper = binding;
+    this.inputGenerator =
+        generator(
+            binding,
+            field ->
+                droppedOnRead
+                    .computeIfAbsent(
+                        declaringClass(field), t -> BindingIntrospection.droppedOnRead(binding, t))
+                    .contains(field.getDeclaredName()));
+    this.outputGenerator =
+        generator(
+            binding,
+            field ->
+                droppedOnWrite
+                    .computeIfAbsent(
+                        declaringClass(field), t -> BindingIntrospection.droppedOnWrite(binding, t))
+                    .contains(field.getDeclaredName()));
+  }
+
+  /**
+   * A generator that leaves out the fields {@code dropped} names. The Jackson module's own checks
+   * miss the ignorals and inclusions Jackson applies only when it builds a (de)serializer
+   * (class-level {@code @JsonIgnoreProperties} under a naming strategy,
+   * {@code @JsonIncludeProperties}, config overrides), so the binding mapper's own view is added.
+   */
+  private SchemaGenerator generator(ObjectMapper binding, Predicate<FieldScope> dropped) {
     SchemaGeneratorConfigBuilder config =
         new SchemaGeneratorConfigBuilder(
             binding, SchemaVersion.DRAFT_2020_12, OptionPreset.PLAIN_JSON);
     // Registered before the Jackson module so it wins: victools takes the first name it is given.
     config.forFields().withPropertyNameOverrideResolver(this::bindingName);
-    this.generator =
-        new SchemaGenerator(
-            config
-                .with(
-                    new JacksonSchemaModule(
-                        JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
-                        JacksonOption.FLATTENED_ENUMS_FROM_JSONPROPERTY))
-                .build());
+    config.forFields().withIgnoreCheck(dropped);
+    return new SchemaGenerator(
+        config
+            .with(
+                new JacksonSchemaModule(
+                    JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
+                    JacksonOption.FLATTENED_ENUMS_FROM_JSONPROPERTY))
+            .build());
+  }
+
+  private static Class<?> declaringClass(FieldScope field) {
+    return field.getRawMember().getDeclaringClass();
   }
 
   /**
@@ -112,7 +153,7 @@ public final class ToolSchemaGenerator {
    *     string}, {@code integer} or {@code boolean}, the only types SEP-2243 allows
    */
   public ObjectNode inputSchema(ToolSignature sig) {
-    SchemaBuilder builder = generator.buildMultipleSchemaDefinitions();
+    SchemaBuilder builder = inputGenerator.buildMultipleSchemaDefinitions();
     Map<HandlerParameter, ObjectNode> references = new LinkedHashMap<>();
     for (HandlerParameter parameter : sig.parameters()) {
       if (parameter.isContext()) {
@@ -155,7 +196,7 @@ public final class ToolSchemaGenerator {
     if (!isStructured(sig.handler().resultType())) {
       return Optional.empty();
     }
-    SchemaBuilder builder = generator.buildMultipleSchemaDefinitions();
+    SchemaBuilder builder = outputGenerator.buildMultipleSchemaDefinitions();
     ObjectNode schema = builder.createSchemaReference(sig.handler().resultType().type());
     ObjectNode defs = builder.collectDefinitions(DEFS);
     if (!defs.isEmpty()) {
@@ -204,7 +245,7 @@ public final class ToolSchemaGenerator {
    */
   private String bindingName(FieldScope field) {
     return propertyNames
-        .computeIfAbsent(field.getRawMember().getDeclaringClass(), this::introspect)
+        .computeIfAbsent(declaringClass(field), this::introspect)
         .get(field.getDeclaredName());
   }
 

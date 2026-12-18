@@ -15,9 +15,14 @@
  */
 package org.jwcarman.clew.engine.handler.internal;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.HashSet;
+import java.util.Set;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.MapperConfig;
+import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import tools.jackson.databind.introspect.ClassIntrospector;
 
 /**
@@ -25,6 +30,11 @@ import tools.jackson.databind.introspect.ClassIntrospector;
  * exist, after its naming strategy, {@code @JsonProperty}, {@code @JsonIgnore}, mixins and modules.
  * Tool schemas and elicitation schemas both read names from here, so a schema names what binding
  * accepts.
+ *
+ * <p>Some ways of dropping a property leave it among the introspected properties and are applied
+ * later, when the mapper builds its (de)serializer: class-level {@code @JsonIgnoreProperties},
+ * {@code @JsonIncludeProperties} and config-override ignorals, from the class or a mixin. {@link
+ * #droppedOnRead} and {@link #droppedOnWrite} apply them as the mapper does.
  */
 public final class BindingIntrospection {
 
@@ -47,5 +57,57 @@ public final class BindingIntrospection {
     JavaType javaType = binding.getTypeFactory().constructType(type);
     return introspector.introspectForDeserialization(
         javaType, introspector.introspectClassAnnotations(javaType));
+  }
+
+  /**
+   * The internal names (field and record component names) of {@code type}'s properties that {@code
+   * binding} drops when it reads JSON: ignored ({@code @JsonIgnore}, read-only access), named by a
+   * class-level or config-override ignoral that applies to reading, or left out by an inclusion
+   * list.
+   */
+  public static Set<String> droppedOnRead(ObjectMapper binding, Class<?> type) {
+    BeanDescription description = forDeserialization(binding, type);
+    JsonIgnoreProperties.Value ignorals =
+        binding
+            .deserializationConfig()
+            .getDefaultPropertyIgnorals(type, description.getClassInfo());
+    return dropped(
+        binding.deserializationConfig(),
+        type,
+        description,
+        ignorals.findIgnoredForDeserialization());
+  }
+
+  /**
+   * The internal names of {@code type}'s properties that {@code binding} drops when it writes JSON,
+   * by the same rules as {@link #droppedOnRead}, applied to writing.
+   */
+  public static Set<String> droppedOnWrite(ObjectMapper binding, Class<?> type) {
+    BeanDescription description = forSerialization(binding, type);
+    JsonIgnoreProperties.Value ignorals =
+        binding.serializationConfig().getDefaultPropertyIgnorals(type, description.getClassInfo());
+    return dropped(
+        binding.serializationConfig(), type, description, ignorals.findIgnoredForSerialization());
+  }
+
+  /**
+   * The properties dropped by {@code ignored} (external names, as Jackson matches them), by the
+   * inclusion list, or by the introspection itself.
+   */
+  private static Set<String> dropped(
+      MapperConfig<?> config, Class<?> type, BeanDescription description, Set<String> ignored) {
+    // Null when there is no inclusion list: every property is included.
+    Set<String> included =
+        config.getDefaultPropertyInclusions(type, description.getClassInfo()).getIncluded();
+    Set<String> dropped = new HashSet<>();
+    for (BeanPropertyDefinition property : description.findProperties()) {
+      String name = property.getName();
+      if (ignored.contains(name) || (included != null && !included.contains(name))) {
+        dropped.add(property.getInternalName());
+      }
+    }
+    // Only known once findProperties() has collected the properties.
+    dropped.addAll(description.getIgnoredPropertyNames());
+    return Set.copyOf(dropped);
   }
 }
