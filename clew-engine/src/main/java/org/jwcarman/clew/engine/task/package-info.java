@@ -18,5 +18,11 @@
  * org.jwcarman.clew.engine.task.TaskRecord} it holds, with an in-memory implementation.
  *
  * <p>The store, the record and its parts are public API that other stores implement against.
+ *
+ * <p>{@link org.jwcarman.clew.engine.task.TaskRunner}, {@link
+ * org.jwcarman.clew.engine.task.TaskSettings}, {@link org.jwcarman.clew.engine.task.TaskWork} and
+ * {@link org.jwcarman.clew.engine.task.TaskSink} run tasks on a node. They are
+ * <strong>Internal</strong>: not part of clew's API, and they may change in any minor version,
+ * without notice.
  */
 package org.jwcarman.clew.engine.task;

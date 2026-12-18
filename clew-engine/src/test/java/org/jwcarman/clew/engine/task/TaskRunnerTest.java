@@ -1,0 +1,632 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.task;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.jwcarman.clew.engine.task.TaskFixtures.T0;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.replay.ElicitationShapes;
+import org.jwcarman.clew.engine.replay.ReplaySettings;
+import org.jwcarman.clew.engine.replay.Round;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class TaskRunnerTest {
+
+  static final JsonMapper JSON = JsonMapper.builder().build();
+  static final Round.Services SERVICES =
+      new Round.Services(new ElicitationShapes(JSON), JSON, JSON, ReplaySettings.DEFAULTS);
+  static final Duration LEASE = Duration.ofSeconds(30);
+  static final Duration HEARTBEAT = Duration.ofSeconds(10);
+  static final String NODE_A = "node-a";
+  static final String NODE_B = "node-b";
+  static final String ID = "task-1";
+  static final String FORM = "{\"elicitation\":{\"form\":{}}}";
+  static final ObjectNode RESULT = object("{\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}");
+
+  record Name(String name) {}
+
+  private final ManualClock clock = new ManualClock(T0);
+  private final InMemoryTaskStore store = new InMemoryTaskStore(clock);
+  private final ManualHeartbeat heartbeat = new ManualHeartbeat();
+  private final TrackedThreads threads = new TrackedThreads();
+  private final TaskRunner runner = runner(NODE_A, 1_048_576);
+
+  private final Logger runnerLogger = (Logger) LoggerFactory.getLogger(TaskRunner.class);
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private Level originalLevel;
+  private boolean originalAdditive;
+
+  @BeforeEach
+  void capture_runner_logs() {
+    originalLevel = runnerLogger.getLevel();
+    originalAdditive = runnerLogger.isAdditive();
+    runnerLogger.setLevel(Level.DEBUG);
+    runnerLogger.setAdditive(false);
+    logs.start();
+    runnerLogger.addAppender(logs);
+  }
+
+  @AfterEach
+  void release_runner_logs() throws InterruptedException {
+    runner.close();
+    threads.joinAll();
+    runnerLogger.detachAppender(logs);
+    runnerLogger.setLevel(originalLevel);
+    runnerLogger.setAdditive(originalAdditive);
+    logs.stop();
+  }
+
+  static ObjectNode object(String json) {
+    return (ObjectNode) JSON.readTree(json);
+  }
+
+  static TaskSettings settings(String nodeId, int maxJournalBytes) {
+    return new TaskSettings(
+        Duration.ofHours(1), Duration.ofSeconds(1), LEASE, HEARTBEAT, maxJournalBytes, nodeId);
+  }
+
+  static TaskRecord claimed(String taskId, String owner, TakeoverPolicy policy) {
+    TaskRequest request =
+        new TaskRequest(
+            "job", JSON.createObjectNode(), object(FORM), "alice", policy, T0, Duration.ofHours(1));
+    return TaskRecord.of(taskId, "exec-" + taskId, request, JSON.createArrayNode())
+        .withLease(new Lease(owner, T0.plus(LEASE)));
+  }
+
+  private TaskRunner runner(String nodeId, int maxJournalBytes) {
+    return new TaskRunner(
+        store, settings(nodeId, maxJournalBytes), SERVICES, clock, threads, heartbeat);
+  }
+
+  private void startTask(TaskRunner on, TaskWork work) {
+    TaskRecord record = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+    store.create(record);
+    on.start(record, work);
+  }
+
+  private TaskRecord stored() {
+    return store.get(ID).orElseThrow();
+  }
+
+  private List<ILoggingEvent> warnings() {
+    return logs.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+  }
+
+  private static ObjectNode error(int code, String message) {
+    ObjectNode error = JSON.createObjectNode();
+    error.put("code", code);
+    error.put("message", message);
+    return error;
+  }
+
+  /** A work that blocks until interrupted, notes what it saw, and then returns a result anyway. */
+  private static final class Blocking implements TaskWork {
+
+    final CountDownLatch started = new CountDownLatch(1);
+    final CountDownLatch release = new CountDownLatch(1);
+    final AtomicBoolean interrupted = new AtomicBoolean();
+    final AtomicBoolean cancelledSeen = new AtomicBoolean();
+
+    @Override
+    public JsonNode run(TaskRecord record, ClewContext ctx) {
+      started.countDown();
+      while (true) {
+        try {
+          release.await();
+          return RESULT;
+        } catch (InterruptedException e) {
+          // This work ignores interrupts, as a blocking call that swallows them would.
+          interrupted.set(true);
+          cancelledSeen.set(ctx.isCancelled());
+          release.countDown();
+        }
+      }
+    }
+  }
+
+  @Nested
+  class Outcomes {
+
+    @Test
+    void a_returned_value_completes_with_the_tool_result() throws InterruptedException {
+      startTask(runner, (record, ctx) -> RESULT);
+      threads.joinAll();
+
+      TaskRecord record = stored();
+      assertThat(record.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(record.phase().outcome()).isEqualTo(RESULT);
+      assertThat(record.phase().lastUpdatedAt()).isEqualTo(T0);
+      assertThat(record.lease()).isNull();
+      assertThat(runner.isRunning(ID)).isFalse();
+      assertThat(threads.threads()).allMatch(Thread::isVirtual);
+    }
+
+    @Test
+    void a_tool_error_completes_with_is_error_true() throws InterruptedException {
+      ObjectNode toolError =
+          object("{\"content\":[{\"type\":\"text\",\"text\":\"nope\"}],\"isError\":true}");
+      startTask(runner, (record, ctx) -> toolError);
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().phase().outcome().get("isError").asBoolean()).isTrue();
+    }
+
+    @Test
+    void a_protocol_error_fails_with_that_error() throws InterruptedException {
+      startTask(
+          runner,
+          (record, ctx) -> {
+            throw new JsonRpcException.ProtocolError(-32042, "Nope", object("{\"x\":1}"));
+          });
+      threads.joinAll();
+
+      ObjectNode expected = error(-32042, "Nope");
+      expected.set("data", object("{\"x\":1}"));
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(expected);
+      assertThat(stored().lease()).isNull();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_unexpected_exception_fails_with_internal_error_and_one_warn()
+        throws InterruptedException {
+      startTask(
+          runner,
+          (record, ctx) -> {
+            throw new IllegalStateException("boom");
+          });
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, "Internal error"));
+      assertThat(warnings()).hasSize(1);
+      ILoggingEvent warning = warnings().getFirst();
+      assertThat(warning.getFormattedMessage()).contains(ID).contains("job");
+      assertThat(warning.getThrowableProxy().getMessage()).isEqualTo("boom");
+    }
+
+    @Test
+    void a_journal_over_the_cap_fails_and_warns_naming_the_task_and_tool()
+        throws InterruptedException {
+      TaskRunner small = runner(NODE_A, 100);
+      startTask(
+          small,
+          (record, ctx) -> {
+            try {
+              ctx.step("big", String.class, () -> "x".repeat(200));
+            } catch (IllegalStateException swallowed) {
+              // The round remembers it is over the cap.
+            }
+            return RESULT;
+          });
+      threads.joinAll();
+      small.close();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome())
+          .isEqualTo(error(-32603, "The journal is over clew.tasks.max-journal-size"));
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage())
+          .contains(ID)
+          .contains("'job'")
+          .contains("clew.tasks.max-journal-size");
+    }
+
+    @Test
+    void a_handler_that_stops_short_of_its_journal_fails_with_invalid_params()
+        throws InterruptedException {
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+
+      Optional<TaskRecord> resumed = runner.resume(ID, ANSWER, tool -> (record, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(resumed).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome().get("code").asInt()).isEqualTo(-32602);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_invalid_answer_fails_with_invalid_params_even_if_the_handler_swallows_it()
+        throws InterruptedException {
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+
+      runner.resume(
+          ID,
+          object("{\"name\":{\"action\":\"maybe\"}}"),
+          tool ->
+              (record, ctx) -> {
+                ctx.step("one", String.class, () -> "a");
+                try {
+                  ctx.elicit("name", "Your name?", Name.class);
+                } catch (JsonRpcException swallowed) {
+                  // The round remembers its failure.
+                }
+                return RESULT;
+              });
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome())
+          .isEqualTo(error(-32602, "Invalid input response 'name'"));
+    }
+  }
+
+  static final ObjectNode ANSWER =
+      object("{\"name\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}");
+
+  /** Runs step one, then asks for a name; once answered, runs step two and returns. */
+  static TaskWork parkAfterOneStep(AtomicInteger stepTwoRuns) {
+    return (record, ctx) -> {
+      ctx.step("one", String.class, () -> "a");
+      Name name = ctx.elicitOrThrow("name", "Your name?", Name.class);
+      ctx.step(
+          "two",
+          String.class,
+          () -> {
+            stepTwoRuns.incrementAndGet();
+            return name.name();
+          });
+      return RESULT;
+    };
+  }
+
+  static TaskWork parkAfterOneStep() {
+    return parkAfterOneStep(new AtomicInteger());
+  }
+
+  @Nested
+  class Input {
+
+    @Test
+    void an_unanswered_elicit_parks_as_input_required_with_its_request()
+        throws InterruptedException {
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+
+      TaskRecord record = stored();
+      assertThat(record.phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+      assertThat(record.lease()).isNull();
+      assertThat(record.input().pendingKey()).isEqualTo("name");
+      assertThat(record.input().inputResponses()).isNull();
+      JsonNode request = record.input().pendingRequest();
+      assertThat(request.get("method").asString()).isEqualTo("elicitation/create");
+      assertThat(request.at("/params/message").asString()).isEqualTo("Your name?");
+      assertThat(request.at("/params/requestedSchema/properties/name/type").asString())
+          .isEqualTo("string");
+      assertThat(record.journal()).hasSize(2);
+      assertThat(runner.isRunning(ID)).isFalse();
+    }
+
+    @Test
+    void an_answer_resumes_the_task_and_replays_what_ran_before() throws InterruptedException {
+      AtomicInteger stepTwoRuns = new AtomicInteger();
+      startTask(runner, parkAfterOneStep(stepTwoRuns));
+      threads.joinAll();
+
+      Optional<TaskRecord> resumed =
+          runner.resume(ID, ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
+      threads.joinAll();
+
+      assertThat(resumed).isPresent();
+      assertThat(resumed.get().lease().owner()).isEqualTo(NODE_A);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().journal()).hasSize(3);
+      assertThat(stepTwoRuns).hasValue(1);
+    }
+
+    @Test
+    void responses_without_the_pending_key_change_nothing() throws InterruptedException {
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+      TaskRecord parked = stored();
+
+      Optional<TaskRecord> resumed =
+          runner.resume(ID, object("{\"other\":{\"action\":\"decline\"}}"), tool -> null);
+
+      assertThat(resumed).isEmpty();
+      assertThat(stored()).isEqualTo(parked);
+    }
+
+    @Test
+    void concurrent_updates_resume_exactly_once() throws InterruptedException {
+      TaskRunner nodeB = runner(NODE_B, 1_048_576);
+      AtomicInteger stepTwoRuns = new AtomicInteger();
+      startTask(runner, parkAfterOneStep(stepTwoRuns));
+      threads.joinAll();
+
+      CountDownLatch go = new CountDownLatch(1);
+      List<Optional<TaskRecord>> outcomes = new CopyOnWriteArrayList<>();
+      List<Thread> updaters = new ArrayList<>();
+      for (TaskRunner node : List.of(runner, nodeB)) {
+        updaters.add(
+            Thread.ofVirtual()
+                .start(() -> {
+                  try {
+                    go.await();
+                  } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                  }
+                  outcomes.add(node.resume(ID, ANSWER, tool -> parkAfterOneStep(stepTwoRuns)));
+                }));
+      }
+      go.countDown();
+      for (Thread updater : updaters) {
+        updater.join();
+      }
+      threads.joinAll();
+      nodeB.close();
+
+      assertThat(outcomes).hasSize(2);
+      assertThat(outcomes.stream().filter(Optional::isPresent)).hasSize(1);
+      assertThat(stepTwoRuns).hasValue(1);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+    }
+  }
+
+  @Nested
+  class Progress_and_journal {
+
+    @Test
+    void progress_updates_the_status_message_and_sends_nothing() throws InterruptedException {
+      List<String> seen = new CopyOnWriteArrayList<>();
+      startTask(
+          runner,
+          (record, ctx) -> {
+            ctx.progress(Progress.of(1).withTotal(4));
+            seen.add(stored().phase().statusMessage());
+            ctx.progress(Progress.of(2.5));
+            seen.add(stored().phase().statusMessage());
+            ctx.progress(Progress.of(3).withMessage("Almost there"));
+            seen.add(stored().phase().statusMessage());
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(seen).containsExactly("1/4", "2.5", "Almost there");
+      assertThat(stored().phase().statusMessage()).isEqualTo("Almost there");
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+    }
+
+    @Test
+    void the_task_sink_sends_no_response() {
+      TaskSink sink = new TaskSink(message -> {}, () -> false);
+
+      assertThatThrownBy(() -> sink.respond(null)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void the_journal_is_persisted_after_each_step_before_the_next_runs()
+        throws InterruptedException {
+      List<Integer> sizes = new CopyOnWriteArrayList<>();
+      startTask(
+          runner,
+          (record, ctx) -> {
+            ctx.step("one", String.class, () -> "a");
+            ctx.step(
+                "two",
+                String.class,
+                () -> {
+                  sizes.add(stored().journal().size());
+                  return "b";
+                });
+            ctx.step(
+                "three",
+                String.class,
+                () -> {
+                  sizes.add(stored().journal().size());
+                  return "c";
+                });
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(sizes).containsExactly(1, 2);
+      assertThat(stored().journal()).hasSize(3);
+    }
+  }
+
+  @Nested
+  class Heartbeat_and_cancel {
+
+    @Test
+    void the_heartbeat_runs_every_interval_and_renews_the_lease() throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+
+      assertThat(heartbeat.periodsNanos()).containsExactly(HEARTBEAT.toNanos());
+      assertThat(stored().lease().owner()).isEqualTo(NODE_A);
+      assertThat(stored().lease().expiresAt()).isAfterOrEqualTo(T0.plus(HEARTBEAT).plus(LEASE));
+      assertThat(work.interrupted).isFalse();
+      work.release.countDown();
+    }
+
+    @Test
+    void cancel_is_seen_on_the_next_heartbeat_and_interrupts() throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+
+      store.update(ID, record -> record.cancel(clock.instant()));
+      assertThat(threads.threads()).allMatch(Thread::isAlive);
+      assertThat(work.interrupted).isFalse();
+      heartbeat.beat();
+      threads.joinAll();
+
+      assertThat(work.interrupted).isTrue();
+      assertThat(work.cancelledSeen).isTrue();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.CANCELLED);
+      assertThat(runner.isRunning(ID)).isFalse();
+    }
+
+    @Test
+    void a_result_after_cancel_is_discarded_and_the_status_stays_cancelled()
+        throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+
+      store.update(ID, record -> record.cancel(clock.instant()));
+      heartbeat.beat();
+      threads.joinAll();
+
+      assertThat(work.interrupted).isTrue();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.CANCELLED);
+      assertThat(stored().phase().outcome()).isNull();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_lost_lease_interrupts_the_local_execution() throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+
+      store.update(ID, record -> record.withLease(other));
+      heartbeat.beat();
+      threads.joinAll();
+
+      assertThat(work.interrupted).isTrue();
+      assertThat(work.cancelledSeen).isTrue();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(other);
+      assertThat(runner.isRunning(ID)).isFalse();
+    }
+
+    @Test
+    void an_expired_task_is_interrupted() throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+
+      clock.advance(Duration.ofHours(1));
+      heartbeat.beat();
+      threads.joinAll();
+
+      assertThat(work.interrupted).isTrue();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+    }
+
+    @Test
+    void a_journal_write_after_the_lease_is_lost_stops_without_settling()
+        throws InterruptedException {
+      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+      AtomicInteger stepTwoRuns = new AtomicInteger();
+      startTask(
+          runner,
+          (record, ctx) -> {
+            try {
+              ctx.step(
+                  "one",
+                  String.class,
+                  () -> {
+                    store.update(ID, current -> current.withLease(other));
+                    return "a";
+                  });
+            } catch (IllegalStateException swallowed) {
+              // The round latches the recorder's failure.
+            }
+            try {
+              ctx.step("two", Integer.class, stepTwoRuns::incrementAndGet);
+            } catch (IllegalStateException swallowed) {
+              // Still latched.
+            }
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(stepTwoRuns).hasValue(0);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(other);
+      assertThat(stored().journal()).isEmpty();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void close_interrupts_without_settling() throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+
+      runner.close();
+      threads.joinAll();
+
+      assertThat(work.interrupted).isTrue();
+      assertThat(work.cancelledSeen).isTrue();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease().owner()).isEqualTo(NODE_A);
+      assertThat(heartbeat.allCancelled()).isTrue();
+    }
+
+    @Test
+    void a_closed_runner_starts_nothing() {
+      runner.close();
+      TaskRecord record = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      store.create(record);
+      TaskWork work = (r, ctx) -> RESULT;
+
+      assertThatThrownBy(() -> runner.start(record, work))
+          .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void a_record_held_by_another_node_is_not_started() {
+      TaskRecord record = claimed(ID, NODE_B, TakeoverPolicy.RESUME);
+      store.create(record);
+      TaskWork work = (r, ctx) -> RESULT;
+
+      assertThatThrownBy(() -> runner.start(record, work))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+}

@@ -1,0 +1,111 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.task;
+
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.Objects;
+
+/**
+ * How this node runs tasks ({@code clew.tasks.*}).
+ *
+ * @param ttl how long a task is kept after it is created ({@code ttl})
+ * @param pollInterval how often a client is told to poll ({@code poll-interval})
+ * @param leaseDuration how long a lease lasts without renewal ({@code lease-duration})
+ * @param heartbeatInterval how often this node renews its leases ({@code heartbeat-interval}); less
+ *     than the lease duration
+ * @param maxJournalBytes the largest a task's journal may grow, in bytes ({@code max-journal-size})
+ * @param nodeId this node's name in the leases it holds ({@code node-id})
+ */
+public record TaskSettings(
+    Duration ttl,
+    Duration pollInterval,
+    Duration leaseDuration,
+    Duration heartbeatInterval,
+    int maxJournalBytes,
+    String nodeId) {
+
+  private static final String PREFIX = "clew.tasks.";
+  private static final SecureRandom RANDOM = new SecureRandom();
+  private static final int NODE_ID_BYTES = 4;
+
+  /**
+   * The defaults: a one-hour ttl, a one-second poll interval, 30-second leases renewed every 10
+   * seconds, a 1 MiB journal, and a random node ID chosen when this class loads.
+   */
+  public static final TaskSettings DEFAULTS =
+      new TaskSettings(
+          Duration.ofHours(1),
+          Duration.ofSeconds(1),
+          Duration.ofSeconds(30),
+          Duration.ofSeconds(10),
+          1_048_576,
+          randomNodeId());
+
+  /**
+   * Checks the settings.
+   *
+   * @throws IllegalArgumentException if a duration is not positive, the ttl is over {@link
+   *     TaskRequest#MAX_TTL}, the heartbeat is not shorter than the lease, the journal cap is not
+   *     positive, or the node ID is blank
+   */
+  public TaskSettings {
+    Objects.requireNonNull(ttl, "ttl");
+    Objects.requireNonNull(pollInterval, "pollInterval");
+    Objects.requireNonNull(leaseDuration, "leaseDuration");
+    Objects.requireNonNull(heartbeatInterval, "heartbeatInterval");
+    Objects.requireNonNull(nodeId, "nodeId");
+    requirePositive("ttl", ttl);
+    requirePositive("poll-interval", pollInterval);
+    requirePositive("lease-duration", leaseDuration);
+    requirePositive("heartbeat-interval", heartbeatInterval);
+    if (ttl.compareTo(TaskRequest.MAX_TTL) > 0) {
+      throw new IllegalArgumentException(PREFIX + "ttl must be at most 365 days, but was " + ttl);
+    }
+    if (heartbeatInterval.compareTo(leaseDuration) >= 0) {
+      throw new IllegalArgumentException(
+          PREFIX
+              + "heartbeat-interval ("
+              + heartbeatInterval
+              + ") must be less than "
+              + PREFIX
+              + "lease-duration ("
+              + leaseDuration
+              + ")");
+    }
+    if (maxJournalBytes <= 0) {
+      throw new IllegalArgumentException(
+          PREFIX + "max-journal-size must be positive, but was " + maxJournalBytes);
+    }
+    if (nodeId.isBlank()) {
+      throw new IllegalArgumentException(PREFIX + "node-id must not be blank");
+    }
+  }
+
+  /** Returns a new random node ID: 8 lowercase hex characters. */
+  public static String randomNodeId() {
+    byte[] bytes = new byte[NODE_ID_BYTES];
+    RANDOM.nextBytes(bytes);
+    return HexFormat.of().formatHex(bytes);
+  }
+
+  private static void requirePositive(String property, Duration value) {
+    if (value.isZero() || value.isNegative()) {
+      throw new IllegalArgumentException(PREFIX + property + " must be positive, but was " + value);
+    }
+  }
+}

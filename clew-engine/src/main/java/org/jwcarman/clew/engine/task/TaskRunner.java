@@ -1,0 +1,466 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.task;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
+import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.handler.internal.HandlerContext;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.replay.Round;
+import org.jwcarman.clew.engine.replay.Round.PendingInput;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Runs this node's task executions, each on its own thread, under a lease that one shared heartbeat
+ * renews.
+ *
+ * <p>An execution runs its {@link TaskWork} in a task {@link Round}, which records the journal into
+ * the store each time it grows. When the work ends, the execution settles the task with one store
+ * update that also releases the lease: {@code completed} with the tool result, {@code failed} with
+ * a protocol error (or {@code -32603} for anything unexpected, logged at WARN), or {@code
+ * input_required} for an unanswered elicit.
+ *
+ * <p>Every store change applies only while this node holds the task's lease on a working task, so a
+ * cancelled task, or one another node took over, is never written. The heartbeat renews each lease;
+ * one that finds the task terminal, gone, or held by another node stops that execution and
+ * interrupts its thread. A stopped execution settles nothing and discards whatever its work
+ * returns.
+ *
+ * <p>A task whose lease expired is taken over lazily, when a read finds it ({@link
+ * #takeOverIfAbandoned}). Closing the runner stops every local execution without settling it; its
+ * lease expires, and the next read on any node takes it over.
+ */
+public final class TaskRunner implements AutoCloseable {
+
+  private static final Logger LOG = LoggerFactory.getLogger(TaskRunner.class);
+  private static final String LOST = "Task execution was lost";
+  private static final String CAP = "clew.tasks.max-journal-size";
+  private static final String OVER_CAP = "The journal is over " + CAP;
+
+  private final TaskStore store;
+  private final TaskSettings settings;
+  private final Round.Services services;
+  private final Clock clock;
+  private final ThreadFactory threads;
+  private final ScheduledFuture<?> heartbeat;
+  private final ConcurrentHashMap<String, TaskExecution> executions = new ConcurrentHashMap<>();
+  private final AtomicReference<Instant> lastLeaseEnd = new AtomicReference<>(Instant.MIN);
+  private volatile boolean closed;
+
+  /**
+   * Creates the runner and schedules its heartbeat every {@link TaskSettings#heartbeatInterval()}.
+   *
+   * @param store where tasks live
+   * @param settings this node's ID, the lease timings and the journal cap
+   * @param services what each task's round needs
+   * @param clock the time leases and states are stamped with
+   * @param threads makes each execution's thread; virtual threads are expected
+   * @param heartbeat runs the heartbeat; the runner cancels its job on close, but never shuts it
+   *     down
+   */
+  public TaskRunner(
+      TaskStore store,
+      TaskSettings settings,
+      Round.Services services,
+      Clock clock,
+      ThreadFactory threads,
+      ScheduledExecutorService heartbeat) {
+    this.store = Objects.requireNonNull(store, "store");
+    this.settings = Objects.requireNonNull(settings, "settings");
+    this.services = Objects.requireNonNull(services, "services");
+    this.clock = Objects.requireNonNull(clock, "clock");
+    this.threads = Objects.requireNonNull(threads, "threads");
+    long period = settings.heartbeatInterval().toNanos();
+    this.heartbeat =
+        Objects.requireNonNull(heartbeat, "heartbeat")
+            .scheduleWithFixedDelay(this::beat, period, period, TimeUnit.NANOSECONDS);
+  }
+
+  /**
+   * Starts running a task on a new thread.
+   *
+   * @param claimed the task, already holding this node's lease
+   * @param work what the task runs
+   * @throws IllegalArgumentException if this node does not hold the task's lease
+   * @throws IllegalStateException if the runner is closed or the task is already running here
+   */
+  public void start(TaskRecord claimed, TaskWork work) {
+    Objects.requireNonNull(claimed, "claimed");
+    Objects.requireNonNull(work, "work");
+    requireOpen();
+    String taskId = claimed.taskId();
+    if (!heldHere(claimed)) {
+      throw new IllegalArgumentException(
+          "Task " + taskId + " is not held by node " + settings.nodeId());
+    }
+    TaskExecution execution =
+        new TaskExecution(taskId, threads, running -> run(running, claimed, work));
+    if (executions.putIfAbsent(taskId, execution) != null) {
+      throw new IllegalStateException("Task " + taskId + " is already running on this node");
+    }
+    if (closed) {
+      executions.remove(taskId, execution);
+      requireOpen();
+    }
+    execution.start();
+  }
+
+  /**
+   * Resumes a task waiting for input, when the responses answer its pending key: atomically moves
+   * it to working under this node's lease and starts it. Of concurrent resumes, on any nodes, one
+   * wins.
+   *
+   * @param taskId the task
+   * @param inputResponses the client's {@code inputResponses} object
+   * @param workFor the work of a tool, by name; null if the tool is gone, which fails the task
+   * @return the resumed task, if this call resumed it
+   * @throws IllegalArgumentException if the responses are not an object
+   */
+  public Optional<TaskRecord> resume(
+      String taskId, JsonNode inputResponses, Function<String, TaskWork> workFor) {
+    Objects.requireNonNull(taskId, "taskId");
+    Objects.requireNonNull(inputResponses, "inputResponses");
+    Objects.requireNonNull(workFor, "workFor");
+    if (!inputResponses.isObject()) {
+      throw new IllegalArgumentException("inputResponses must be an object");
+    }
+    requireOpen();
+    Instant now = clock.instant();
+    Lease lease = newLease(now);
+    Optional<TaskRecord> updated =
+        store.update(
+            taskId,
+            current -> current.expired(now) ? current : current.resume(inputResponses, lease, now));
+    return launch(updated.orElse(null), lease, workFor);
+  }
+
+  /**
+   * Takes over a working task whose lease has expired. With {@link TakeoverPolicy#RESUME} this node
+   * claims the lease atomically and runs the task again, replaying its journal; with {@link
+   * TakeoverPolicy#FAIL} the task fails with {@code -32603 "Task execution was lost"}. A task with
+   * a live lease, one not working, one already running here, or one claimed first by another node
+   * is left alone.
+   *
+   * @param read the task as the caller read it
+   * @param workFor the work of a tool, by name; null if the tool is gone, which fails the task
+   * @return the task as this call left it, if this call took it over
+   */
+  public Optional<TaskRecord> takeOverIfAbandoned(
+      TaskRecord read, Function<String, TaskWork> workFor) {
+    Objects.requireNonNull(read, "read");
+    Objects.requireNonNull(workFor, "workFor");
+    Instant now = clock.instant();
+    String taskId = read.taskId();
+    if (closed || !abandoned(read, now) || executions.containsKey(taskId)) {
+      return Optional.empty();
+    }
+    if (read.request().onTakeover() == TakeoverPolicy.FAIL) {
+      JsonNode lost = lost();
+      Optional<TaskRecord> failed =
+          store.update(
+              taskId,
+              current ->
+                  abandoned(current, now) ? current.settle(TaskState.FAILED, lost, now) : current);
+      return failed.filter(record ->
+          record.phase().state() == TaskState.FAILED
+              && now.equals(record.phase().lastUpdatedAt())
+              && lost.equals(record.phase().outcome()));
+    }
+    Lease lease = newLease(now);
+    Optional<TaskRecord> claimed =
+        store.update(
+            taskId, current -> abandoned(current, now) ? current.claim(lease, now) : current);
+    return launch(claimed.orElse(null), lease, workFor);
+  }
+
+  /**
+   * Stops every local execution without settling it, and cancels the heartbeat. Their leases
+   * expire, and the tasks are taken over by the next read on any node.
+   */
+  @Override
+  public void close() {
+    closed = true;
+    heartbeat.cancel(false);
+    executions.values().forEach(TaskExecution::stop);
+  }
+
+  /** Whether the task is running on this node. */
+  boolean isRunning(String taskId) {
+    return executions.containsKey(taskId);
+  }
+
+  private void requireOpen() {
+    if (closed) {
+      throw new IllegalStateException("The task runner is closed");
+    }
+  }
+
+  /**
+   * Starts the task if {@code record}, the store's answer to a claim, holds the lease the claim
+   * made.
+   */
+  private Optional<TaskRecord> launch(
+      TaskRecord record, Lease lease, Function<String, TaskWork> workFor) {
+    if (record == null || !lease.equals(record.lease())) {
+      return Optional.empty();
+    }
+    TaskWork work = workFor.apply(record.request().toolName());
+    if (work == null) {
+      LOG.warn(
+          "Task {} cannot run: its tool '{}' is not registered on node {}; the task failed with"
+              + " \"{}\"",
+          record.taskId(),
+          record.request().toolName(),
+          settings.nodeId(),
+          LOST);
+      Instant now = clock.instant();
+      JsonNode lost = lost();
+      return settleHeld(record.taskId(), current -> current.settle(TaskState.FAILED, lost, now));
+    }
+    start(record, work);
+    return Optional.of(record);
+  }
+
+  /** A working task whose lease has run out, or that has none, and whose ttl has not. */
+  private static boolean abandoned(TaskRecord record, Instant now) {
+    Lease lease = record.lease();
+    return record.phase().state() == TaskState.WORKING
+        && !record.expired(now)
+        && (lease == null || lease.expired(now));
+  }
+
+  /** A working task whose lease this node holds. */
+  private boolean heldHere(TaskRecord record) {
+    return record.phase().state() == TaskState.WORKING
+        && record.lease() != null
+        && settings.nodeId().equals(record.lease().owner());
+  }
+
+  /**
+   * A new lease for this node. Each one ends strictly later than the last, so a lease names the
+   * claim that made it and comparing content tells which claim won.
+   */
+  private Lease newLease(Instant now) {
+    Instant end =
+        lastLeaseEnd.accumulateAndGet(
+            now.plus(settings.leaseDuration()),
+            (last, next) -> next.isAfter(last) ? next : last.plusNanos(1));
+    return new Lease(settings.nodeId(), end);
+  }
+
+  /** Applies {@code change} only while this node holds the task's lease. */
+  private Optional<TaskRecord> settleHeld(String taskId, UnaryOperator<TaskRecord> change) {
+    return store.update(taskId, current -> heldHere(current) ? change.apply(current) : current);
+  }
+
+  private void beat() {
+    for (TaskExecution execution : executions.values()) {
+      if (!execution.stopped()) {
+        try {
+          renew(execution);
+        } catch (RuntimeException e) {
+          LOG.warn(
+              "Renewing the lease of task {} failed; the next heartbeat tries again",
+              execution.taskId(),
+              e);
+        }
+      }
+    }
+  }
+
+  private void renew(TaskExecution execution) {
+    Instant now = clock.instant();
+    Lease renewed = newLease(now);
+    Optional<TaskRecord> after =
+        settleHeld(execution.taskId(), current -> current.withLease(renewed));
+    if (after.isEmpty() || after.get().expired(now) || !heldHere(after.get())) {
+      LOG.debug(
+          "Task {} is cancelled, expired or held by another node; stopping it here",
+          execution.taskId());
+      execution.stop();
+    }
+  }
+
+  private void run(TaskExecution execution, TaskRecord claimed, TaskWork work) {
+    try {
+      if (!execution.stopped()) {
+        runAndSettle(execution, claimed, work);
+      }
+    } finally {
+      executions.remove(claimed.taskId(), execution);
+    }
+  }
+
+  private void runAndSettle(TaskExecution execution, TaskRecord claimed, TaskWork work) {
+    String taskId = claimed.taskId();
+    String tool = claimed.request().toolName();
+    Round round = null;
+    JsonNode result = null;
+    RuntimeException thrown = null;
+    try {
+      round =
+          Round.forTask(
+              services,
+              inputs(claimed),
+              settings.maxJournalBytes(),
+              journal -> record(execution, journal));
+      TaskSink sink = new TaskSink(message -> statusMessage(taskId, message), execution::stopped);
+      // The task ID stands in for a progress token, so every report reaches the sink.
+      HandlerContext ctx =
+          new HandlerContext(
+              JsonNodeFactory.instance.stringNode(taskId),
+              sink,
+              "Tool '" + tool + "'",
+              services.wire(),
+              round);
+      result = work.run(claimed, ctx);
+    } catch (RuntimeException e) {
+      thrown = e;
+    }
+    // Leaving the map first lets a resume on this node start the next execution at once.
+    executions.remove(taskId, execution);
+    if (execution.stopped()) {
+      LOG.debug("Task {} was stopped on this node; its outcome was discarded", taskId);
+      return;
+    }
+    settleHeld(taskId, outcome(taskId, tool, round, result, thrown));
+  }
+
+  private static Round.TaskInputs inputs(TaskRecord claimed) {
+    TaskInput input = claimed.input();
+    return new Round.TaskInputs(
+        claimed.executionId(),
+        claimed.journal(),
+        input == null ? null : input.inputResponses(),
+        claimed.request().clientCapabilities(),
+        claimed.request().arguments());
+  }
+
+  /** Writes the round's journal; if this node no longer holds the task, stops the execution. */
+  private void record(TaskExecution execution, ArrayNode journal) {
+    Optional<TaskRecord> after =
+        settleHeld(execution.taskId(), current -> current.withJournal(journal));
+    if (after.isEmpty() || !heldHere(after.get())) {
+      execution.abandon();
+      throw new IllegalStateException(
+          "Task " + execution.taskId() + " is no longer held by node " + settings.nodeId());
+    }
+  }
+
+  private void statusMessage(String taskId, String message) {
+    Instant now = clock.instant();
+    settleHeld(
+        taskId, current -> current.withPhase(new TaskPhase(TaskState.WORKING, message, now, null)));
+  }
+
+  /** The change that settles the task, in the order a plain round settles. */
+  private UnaryOperator<TaskRecord> outcome(
+      String taskId, String tool, Round round, JsonNode result, RuntimeException thrown) {
+    Instant now = clock.instant();
+    if (round == null) {
+      return failed(unexpected(taskId, tool, thrown), now);
+    }
+    Optional<JsonRpcException> failure = round.failure();
+    if (failure.isPresent()) {
+      return failed(error(failure.get()), now);
+    }
+    if (round.overCap().isPresent()) {
+      LOG.warn(
+          "The journal of task {} (tool '{}') is {} bytes, over {} ({} bytes); record smaller step"
+              + " results",
+          taskId,
+          tool,
+          round.overCap().getAsInt(),
+          CAP,
+          settings.maxJournalBytes());
+      return failed(error(ErrorCodes.INTERNAL_ERROR, OVER_CAP, null), now);
+    }
+    if (round.suspended()) {
+      PendingInput pending = round.pendingInput().orElseThrow();
+      JsonNode request = services.wire().valueToTree(pending.request());
+      ArrayNode journal = round.journalJson();
+      return current -> current.awaitInput(pending.key(), request, journal, now);
+    }
+    if (thrown instanceof JsonRpcException protocol) {
+      return failed(error(protocol), now);
+    }
+    if (thrown != null) {
+      return failed(unexpected(taskId, tool, thrown), now);
+    }
+    try {
+      round.requireFullyReplayed();
+    } catch (JsonRpcException diverged) {
+      return failed(error(diverged), now);
+    }
+    if (result == null) {
+      return failed(
+          unexpected(taskId, tool, new IllegalStateException("The task's work returned null")),
+          now);
+    }
+    return current -> current.settle(TaskState.COMPLETED, result, now);
+  }
+
+  private static UnaryOperator<TaskRecord> failed(JsonNode error, Instant now) {
+    return current -> current.settle(TaskState.FAILED, error, now);
+  }
+
+  private JsonNode unexpected(String taskId, String tool, RuntimeException thrown) {
+    LOG.warn(
+        "Task {} (tool '{}') failed with {}; the task failed with \"{}\"",
+        taskId,
+        tool,
+        thrown.getClass().getName(),
+        ErrorCodes.INTERNAL_ERROR_MESSAGE,
+        thrown);
+    return error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
+  }
+
+  private JsonNode lost() {
+    return error(ErrorCodes.INTERNAL_ERROR, LOST, null);
+  }
+
+  private JsonNode error(JsonRpcException e) {
+    return error(e.code(), e.getMessage(), e.data());
+  }
+
+  /** A JSON-RPC error object; the data tree is shared, never changed. */
+  private JsonNode error(int code, String message, JsonNode data) {
+    ObjectNode error = services.wire().createObjectNode();
+    error.put("code", code);
+    error.put("message", message);
+    if (data != null) {
+      error.set("data", data);
+    }
+    return error;
+  }
+}

@@ -1,0 +1,116 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.task;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Duration;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class TaskSettingsTest {
+
+  private static final Duration HOUR = Duration.ofHours(1);
+  private static final Duration SECOND = Duration.ofSeconds(1);
+  private static final Duration LEASE = Duration.ofSeconds(30);
+  private static final Duration BEAT = Duration.ofSeconds(10);
+
+  @Nested
+  class Defaults {
+
+    @Test
+    void match_the_documented_values() {
+      TaskSettings defaults = TaskSettings.DEFAULTS;
+
+      assertThat(defaults.ttl()).isEqualTo(HOUR);
+      assertThat(defaults.pollInterval()).isEqualTo(SECOND);
+      assertThat(defaults.leaseDuration()).isEqualTo(LEASE);
+      assertThat(defaults.heartbeatInterval()).isEqualTo(BEAT);
+      assertThat(defaults.maxJournalBytes()).isEqualTo(1_048_576);
+      assertThat(defaults.nodeId()).matches("[0-9a-f]{8}");
+    }
+
+    @Test
+    void node_ids_are_random() {
+      assertThat(TaskSettings.randomNodeId())
+          .matches("[0-9a-f]{8}")
+          .isNotEqualTo(TaskSettings.randomNodeId());
+    }
+  }
+
+  @Nested
+  class Validation {
+
+    @Test
+    void the_heartbeat_must_be_shorter_than_the_lease() {
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, LEASE, 1024, "n"))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "clew.tasks.heartbeat-interval (PT30S) must be less than clew.tasks.lease-duration"
+                  + " (PT30S)");
+    }
+
+    @Test
+    void durations_must_be_positive() {
+      assertThatThrownBy(() -> new TaskSettings(Duration.ZERO, SECOND, LEASE, BEAT, 1024, "n"))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.ttl must be positive, but was PT0S");
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND.negated(), LEASE, BEAT, 1024, "n"))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.poll-interval must be positive, but was PT-1S");
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, Duration.ZERO, 1024, "n"))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.heartbeat-interval must be positive, but was PT0S");
+    }
+
+    @Test
+    void the_ttl_is_at_most_a_year() {
+      Duration tooLong = TaskRequest.MAX_TTL.plusSeconds(1);
+
+      assertThatThrownBy(() -> new TaskSettings(tooLong, SECOND, LEASE, BEAT, 1024, "n"))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.ttl must be at most 365 days, but was " + tooLong);
+    }
+
+    @Test
+    void the_journal_cap_must_be_positive() {
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 0, "n"))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.max-journal-size must be positive, but was 0");
+    }
+
+    @Test
+    void the_node_id_must_not_be_blank() {
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, " "))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.node-id must not be blank");
+    }
+
+    @Test
+    void every_value_is_required() {
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("nodeId");
+      assertThatThrownBy(() -> new TaskSettings(null, SECOND, LEASE, BEAT, 1024, "n"))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("ttl");
+    }
+  }
+}
