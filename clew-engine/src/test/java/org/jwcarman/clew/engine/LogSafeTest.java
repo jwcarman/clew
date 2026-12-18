@@ -46,7 +46,7 @@ class LogSafeTest {
 
     @Test
     void unicode_line_separators_are_stripped() {
-      assertThat(LogSafe.clientString("a b c\u0085d")).isEqualTo("abcd");
+      assertThat(LogSafe.clientString("a\u2028b\u2029c\u0085d")).isEqualTo("abcd");
     }
 
     @Test

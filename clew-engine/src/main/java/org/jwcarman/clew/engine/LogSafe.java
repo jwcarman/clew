@@ -36,7 +36,7 @@ public final class LogSafe {
     StringBuilder safe = new StringBuilder(Math.min(value.length(), MAX_LENGTH));
     for (int i = 0; i < value.length(); i++) {
       char c = value.charAt(i);
-      if (Character.isISOControl(c) || c == ' ' || c == ' ') {
+      if (Character.isISOControl(c) || c == '\u2028' || c == '\u2029') {
         continue;
       }
       if (safe.length() == MAX_LENGTH) {
