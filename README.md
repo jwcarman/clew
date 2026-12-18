@@ -142,9 +142,9 @@ exactly like MySQL and PostgreSQL.
 
 **Without Liquibase.** Apply the plain script for your database from the `clew-task-jdbc` jar,
 `org/jwcarman/clew/task/jdbc/schema-postgresql.sql`, `schema-mysql.sql`, `schema-mariadb.sql` or
-`schema-h2.sql`, before the application starts. Then either exclude `migratory-spring-boot-starter` from
-`clew-task-jdbc`, which takes Liquibase off the classpath, or set `migratory.enabled=false` and
-`spring.liquibase.enabled=false`. To use another table name, replace `clew_task` in the script
+`schema-h2.sql`, before the application starts. Then either exclude
+`migratory-spring-boot-starter` from `clew-task-jdbc`, which takes Liquibase off the classpath, or set
+`migratory.enabled=false` and `spring.liquibase.enabled=false`. To use another table name, replace `clew_task` in the script
 (the table and the start of the index name) and set `clew.tasks.jdbc.table-name` (default
 `clew_task`; an identifier, optionally `schema.name`).
 
