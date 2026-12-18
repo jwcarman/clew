@@ -33,6 +33,7 @@ class TaskExecutionTest {
   private static final Instant DEADLINE = T0.plus(Duration.ofHours(1));
   private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)));
   private static final Lease RENEWED = new Lease("node-a", T0.plus(Duration.ofSeconds(40)));
+  private static final Lease LATER = new Lease("node-a", T0.plus(Duration.ofSeconds(50)));
   private static final Lease OTHER = new Lease("node-b", T0.plus(Duration.ofSeconds(30)));
 
   private final TrackedThreads threads = new TrackedThreads();
@@ -87,6 +88,27 @@ class TaskExecutionTest {
 
       assertThat(execution.leases()).containsExactly(RENEWED);
       assertThat(execution.lease()).isEqualTo(RENEWED);
+    }
+
+    @Test
+    void keeps_accepting_an_unconfirmed_renewal_alongside_a_later_one() {
+      TaskExecution execution = execution();
+      execution.renewing(RENEWED);
+
+      execution.renewing(LATER);
+
+      assertThat(execution.leases()).containsExactly(OWN, RENEWED, LATER);
+    }
+
+    @Test
+    void drops_every_unconfirmed_renewal_once_a_later_one_is_confirmed() {
+      TaskExecution execution = execution();
+      execution.renewing(RENEWED);
+      execution.renewing(LATER);
+
+      execution.renewed(LATER);
+
+      assertThat(execution.leases()).containsExactly(LATER);
     }
   }
 

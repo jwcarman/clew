@@ -31,6 +31,7 @@ final class HookedStore implements TaskStore {
       new AtomicReference<>(taskId -> {});
   private final AtomicReference<Consumer<String>> beforeCreate =
       new AtomicReference<>(taskId -> {});
+  private final AtomicReference<Runnable> afterRenewal = new AtomicReference<>(() -> {});
   private final AtomicInteger statusWrites = new AtomicInteger();
   private volatile boolean ignoreMutations;
 
@@ -46,6 +47,14 @@ final class HookedStore implements TaskStore {
   /** Runs {@code hook} before every later create, with the task ID. */
   void beforeCreate(Consumer<String> hook) {
     beforeCreate.set(hook);
+  }
+
+  /**
+   * Runs {@code hook} after every later lease renewal the store applied, as a reply lost after the
+   * write would: what it throws reaches the caller, and the renewal stays applied.
+   */
+  void afterRenewal(Runnable hook) {
+    afterRenewal.set(hook);
   }
 
   /** How many status reports reached the store. */
@@ -92,7 +101,11 @@ final class HookedStore implements TaskStore {
 
   @Override
   public boolean renewLease(String taskId, Lease held, Lease next) {
-    return writes(taskId) && delegate.renewLease(taskId, held, next);
+    boolean renewed = writes(taskId) && delegate.renewLease(taskId, held, next);
+    if (renewed) {
+      afterRenewal.get().run();
+    }
+    return renewed;
   }
 
   @Override

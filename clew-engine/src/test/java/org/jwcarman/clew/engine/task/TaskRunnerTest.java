@@ -1617,6 +1617,70 @@ class TaskRunnerTest {
 
       assertThat(heartbeat.delaysNanos()).hasSize(3);
     }
+
+    @Test
+    void a_renewal_the_store_applied_before_throwing_is_renewed_from_on_the_next_beat()
+        throws InterruptedException {
+      Blocking work = new Blocking();
+      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.FAIL);
+      store.create(task);
+      runner.start(task, work);
+      work.started.await();
+      AtomicBoolean thrown = new AtomicBoolean();
+      // The first renewal reaches the store, then its reply is lost, as a client timeout would.
+      store.afterRenewal(() -> {
+        if (thrown.compareAndSet(false, true)) {
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+      Lease applied = stored().lease();
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+
+      assertThat(thrown).isTrue();
+      assertThat(applied.expiresAt()).isEqualTo(T0.plus(HEARTBEAT).plus(LEASE));
+      assertThat(stored().lease().expiresAt())
+          .isEqualTo(T0.plus(HEARTBEAT.multipliedBy(2)).plus(LEASE));
+      assertThat(work.interrupted).isFalse();
+      work.release.countDown();
+      threads.joinAll();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().phase().outcome()).isEqualTo(RESULT);
+    }
+
+    @Test
+    void writes_pass_under_a_renewal_the_store_applied_before_throwing()
+        throws InterruptedException {
+      AtomicBoolean thrown = new AtomicBoolean();
+      store.afterRenewal(() -> {
+        if (thrown.compareAndSet(false, true)) {
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+      CountDownLatch stepped = new CountDownLatch(1);
+      CountDownLatch renewedOnce = new CountDownLatch(1);
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.step("one", String.class, () -> "a");
+            stepped.countDown();
+            awaitQuietly(renewedOnce);
+            ctx.step("two", String.class, () -> "b");
+            return RESULT;
+          });
+      stepped.await();
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+      renewedOnce.countDown();
+      threads.joinAll();
+
+      assertThat(thrown).isTrue();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().journal()).hasSize(2);
+    }
   }
 
   @Nested

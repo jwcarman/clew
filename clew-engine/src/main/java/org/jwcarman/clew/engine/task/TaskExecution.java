@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ThreadFactory;
@@ -31,7 +32,9 @@ import java.util.function.Consumer;
  * <p>The lease fences the execution's writes: a write applies only while the stored lease is this
  * execution's own. While the heartbeat renews it, the renewed lease is accepted as well, and a
  * write refused under the leases it read reads them again, so a write racing the renewal is not
- * refused.
+ * refused. A renewal whose outcome is unknown, because the store threw, may have applied: its lease
+ * stays accepted, alongside any later one, until a renewal is confirmed. Every lease accepted is
+ * one this execution made.
  */
 final class TaskExecution {
 
@@ -39,7 +42,7 @@ final class TaskExecution {
   private final Instant deadline;
   private final Thread thread;
   private final AtomicReference<Lease> lease;
-  private final AtomicReference<Lease> renewing = new AtomicReference<>();
+  private final AtomicReference<List<Lease>> pending = new AtomicReference<>(List.of());
   private final AtomicReference<Instant> lastStatus = new AtomicReference<>();
   private volatile boolean stopped;
 
@@ -91,27 +94,42 @@ final class TaskExecution {
   }
 
   /**
-   * The leases this execution's writes may be fenced by: its own, then the one it is being renewed
-   * to, if a renewal is under way. A write is tried under each in turn.
+   * The leases this execution's writes may be fenced by: its own, then each one a renewal not yet
+   * confirmed may have stored, oldest first. A write is tried under each in turn.
    */
   List<Lease> leases() {
-    // The order is load-bearing: renewed() writes lease before it clears renewing, so reading
-    // renewing first means a reader that finds it cleared reads the new lease after it. Reading
-    // lease first could see the old lease, then a cleared renewing, and refuse a valid write.
-    Lease next = renewing.get();
+    // The order is load-bearing: renewed() writes lease before it clears pending, so reading
+    // pending first means a reader that finds it cleared reads the new lease after it. Reading
+    // lease first could see the old lease, then a cleared pending, and refuse a valid write.
+    List<Lease> unconfirmed = pending.get();
     Lease current = lease.get();
-    return next == null || next.equals(current) ? List.of(current) : List.of(current, next);
+    List<Lease> all = new ArrayList<>(unconfirmed.size() + 1);
+    all.add(current);
+    for (Lease next : unconfirmed) {
+      if (!all.contains(next)) {
+        all.add(next);
+      }
+    }
+    return List.copyOf(all);
   }
 
-  /** Accepts {@code next} as well, from just before the store is asked to renew to it. */
+  /**
+   * Accepts {@code next} as well, from just before the store is asked to renew to it until a
+   * renewal is confirmed.
+   */
   void renewing(Lease next) {
-    renewing.set(next);
+    Objects.requireNonNull(next, "next");
+    pending.updateAndGet(leases -> {
+      List<Lease> more = new ArrayList<>(leases);
+      more.add(next);
+      return List.copyOf(more);
+    });
   }
 
-  /** The store renewed the lease to {@code next}. */
+  /** The store renewed the lease to {@code next}: no earlier renewal can be stored any more. */
   void renewed(Lease next) {
     lease.set(next);
-    renewing.set(null);
+    pending.set(List.of());
   }
 
   /**

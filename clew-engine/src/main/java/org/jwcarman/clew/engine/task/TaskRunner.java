@@ -512,15 +512,16 @@ public final class TaskRunner implements AutoCloseable {
     }
   }
 
+  /**
+   * Renews the execution's lease to a new one, from whichever lease it may hold: its own, or one a
+   * renewal that threw may have stored. Fails nothing if the store throws; the new lease then stays
+   * accepted until a later renewal is confirmed.
+   */
   private void renew(TaskExecution execution) {
     Instant now = clock.instant();
     Lease renewed = newLease(now);
     execution.renewing(renewed);
-    // If the store applies the renewal and then throws, renewing stays set, so this execution's
-    // writes still pass; the next beat renews from a lease it cannot match and stops the
-    // execution, conservatively.
-    boolean applied = store.renewLease(execution.taskId(), execution.lease(), renewed);
-    if (applied && !execution.expired(now)) {
+    if (renewFromAny(execution, renewed) && !execution.expired(now)) {
       execution.renewed(renewed);
       return;
     }
@@ -528,6 +529,16 @@ public final class TaskRunner implements AutoCloseable {
         "Task {} is cancelled, expired or under another lease; stopping it here",
         execution.taskId());
     execution.stop();
+  }
+
+  /** Whether the store renewed the lease to {@code renewed} from one the execution may hold. */
+  private boolean renewFromAny(TaskExecution execution, Lease renewed) {
+    for (Lease held : execution.leases()) {
+      if (store.renewLease(execution.taskId(), held, renewed)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void uncaught(Thread thread, Throwable thrown) {
