@@ -1,0 +1,160 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.prompt;
+
+import java.util.List;
+import java.util.Objects;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.Pagination;
+import org.jwcarman.clew.engine.handler.internal.HandlerContext;
+import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.model.CacheScope;
+import org.jwcarman.clew.model.GetPromptResult;
+import org.jwcarman.clew.model.ListPromptsResult;
+import org.jwcarman.clew.model.Prompt;
+import org.jwcarman.clew.model.PromptArgument;
+import org.jwcarman.clew.model.ResultType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/** The {@code prompts/list} and {@code prompts/get} method handlers. */
+public final class PromptHandlers {
+
+  private static final Logger LOG = LoggerFactory.getLogger(PromptHandlers.class);
+
+  private final PromptRegistry prompts;
+  private final PromptResultMapper mapper;
+  private final HandlerFailures failures;
+  private final ObjectMapper wire;
+
+  /**
+   * Creates handlers over the registry that send a prompt's failure through {@code failures};
+   * {@code wire} writes the results.
+   */
+  public PromptHandlers(
+      PromptRegistry prompts,
+      PromptResultMapper mapper,
+      HandlerFailures failures,
+      ObjectMapper wire) {
+    this.prompts = Objects.requireNonNull(prompts, "prompts");
+    this.mapper = Objects.requireNonNull(mapper, "mapper");
+    this.failures = Objects.requireNonNull(failures, "failures");
+    this.wire = Objects.requireNonNull(wire, "wire");
+  }
+
+  /**
+   * Registers {@code prompts/list} and {@code prompts/get}, or nothing when there is no prompt, so
+   * a server without prompts answers them with method not found.
+   *
+   * <p>The {@code prompts/list} result is built here, once: prompts do not change after startup.
+   * Register every prompt before calling this: it freezes the registry, so a later registration
+   * throws.
+   */
+  public void registerWith(MethodRegistry registry) {
+    prompts.freeze();
+    if (prompts.all().isEmpty()) {
+      return;
+    }
+    // One node is handed to every prompts/list request. Nothing downstream mutates a result node
+    // (the codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
+    JsonNode listResult = wire.valueToTree(listPromptsResult());
+    registry.register(
+        "prompts/list",
+        (params, ctx, sink) -> {
+          Pagination.requireNoCursor(params);
+          return listResult;
+        });
+    registry.register("prompts/get", this::get);
+  }
+
+  private ListPromptsResult listPromptsResult() {
+    List<Prompt> descriptors = prompts.all().stream().map(PromptHandlers::descriptor).toList();
+    // "private" is the least sharing CacheScope, as for tools/list.
+    return new ListPromptsResult(
+        null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, descriptors, null);
+  }
+
+  private static Prompt descriptor(RegisteredPrompt prompt) {
+    PromptSignature sig = prompt.signature();
+    List<PromptArgument> arguments = sig.arguments();
+    return new Prompt(
+        sig.name(),
+        sig.title(),
+        sig.description(),
+        arguments.isEmpty() ? null : arguments,
+        null,
+        null);
+  }
+
+  private JsonNode get(JsonNode params, RequestContext ctx, ResponseSink sink) {
+    if (params == null || !params.isObject()) {
+      throw new ClewException.InvalidParams("prompts/get params must be an object");
+    }
+    JsonNode name = params.get("name");
+    if (name == null || !name.isString() || name.asString().isEmpty()) {
+      throw new ClewException.InvalidParams("prompts/get requires a prompt name");
+    }
+    RegisteredPrompt prompt =
+        prompts
+            .find(name.asString())
+            .orElseThrow(
+                () -> new ClewException.InvalidParams("Unknown prompt: " + name.asString()));
+    JsonNode arguments = params.get("arguments");
+    if (arguments == null) {
+      arguments = wire.createObjectNode();
+    } else if (!arguments.isObject()) {
+      throw new ClewException.InvalidParams("prompts/get arguments must be an object");
+    }
+    String promptName = prompt.signature().name();
+    HandlerContext context =
+        new HandlerContext(
+            ctx.meta() == null ? null : ctx.meta().progressToken(),
+            sink,
+            "Prompt '" + promptName + "'",
+            wire);
+    String label = "prompt '" + promptName + "'";
+    Object value;
+    try {
+      value = prompt.invoker().invoke(arguments, context);
+    } catch (RuntimeException e) {
+      throw failures.toProtocolFailure(label, e);
+    }
+    if (value == null) {
+      throw failures.nullResult(label);
+    }
+    return render(promptName, value, prompt.signature().description());
+  }
+
+  /**
+   * Maps and serializes the result. A failure here is a clew bug, not the prompt's, so it is an
+   * internal error and its text never reaches the client.
+   */
+  private JsonNode render(String promptName, Object value, String description) {
+    try {
+      GetPromptResult result = mapper.map(value, description);
+      return wire.valueToTree(result);
+    } catch (RuntimeException e) {
+      LOG.warn("Mapping the result of prompt '{}' failed", promptName, e);
+      throw new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    }
+  }
+}

@@ -67,7 +67,8 @@ public interface ResponseSink {
   /**
    * Returns whether the client cancelled this request while it runs, even if the handler swallowed
    * the interrupt. A transport's sink need not override this: the engine wraps it in one that
-   * answers from the request's cancel registration.
+   * answers from the request's cancel registration. Any sink that wraps another must forward this
+   * call to it, or a handler would never see the cancel.
    */
   default boolean cancelRequested() {
     return false;

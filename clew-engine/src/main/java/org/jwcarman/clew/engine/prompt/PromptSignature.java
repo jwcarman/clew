@@ -1,0 +1,104 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.prompt;
+
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Objects;
+import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.engine.handler.HandlerMethod;
+import org.jwcarman.clew.engine.handler.HandlerNames;
+import org.jwcarman.clew.engine.handler.HeaderSafe;
+import org.jwcarman.clew.engine.handler.ScalarTypes;
+import org.jwcarman.clew.model.ContentBlock;
+import org.jwcarman.clew.model.GetPromptResult;
+import org.jwcarman.clew.model.PromptArgument;
+import org.jwcarman.clew.model.PromptMessage;
+import org.jwcarman.specular.TypeRef;
+
+/**
+ * Everything clew knows about one prompt method, derived once at startup: its name, title and
+ * description, and the {@link HandlerMethod} that is the single source for its arguments and their
+ * binding.
+ *
+ * <p>{@code title} and {@code description} are null when the annotation leaves them empty.
+ */
+public record PromptSignature(
+    String name, String title, String description, HandlerMethod handler) {
+
+  private static final String LABEL = "Prompt method";
+
+  /** Requires the name and the handler method. */
+  public PromptSignature {
+    Objects.requireNonNull(name, "name");
+    Objects.requireNonNull(handler, "handler");
+  }
+
+  /** Returns the prompt's arguments, in method parameter order; a context parameter is not one. */
+  public List<PromptArgument> arguments() {
+    return handler.parameters().stream()
+        .filter(parameter -> !parameter.isContext())
+        .map(parameter ->
+            new PromptArgument(
+                parameter.name(), null, parameter.description(), parameter.required()))
+        .toList();
+  }
+
+  /**
+   * Derives the signature of {@code method} as a prompt of {@code beanClass}.
+   *
+   * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}
+   * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method, if a parameter
+   *     cannot be read from a string argument, if the return type is not one a prompt may return,
+   *     or if the prompt name cannot travel in the {@code Mcp-Name} header
+   */
+  public static PromptSignature of(Method method, Class<?> beanClass) {
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
+    String subject = HandlerMethod.describe(LABEL, method, beanClass);
+    ScalarTypes.requireStringSourced(handler, LABEL);
+    if (!isPromptResult(handler.resultType())) {
+      throw new IllegalStateException(
+          ("%s returns %s, which a prompt cannot return; return String, a ContentBlock,"
+                  + " PromptMessage, List<PromptMessage> or GetPromptResult")
+              .formatted(subject, handler.resultType().type().getTypeName()));
+    }
+    ClewPrompt prompt = method.getAnnotation(ClewPrompt.class);
+    String name = HandlerNames.nameOrDefault(prompt == null ? "" : prompt.name(), method);
+    HeaderSafe.requireName(subject, name);
+    return new PromptSignature(
+        name,
+        prompt == null ? null : emptyToNull(prompt.title()),
+        prompt == null ? null : emptyToNull(prompt.description()),
+        handler);
+  }
+
+  private static boolean isPromptResult(TypeRef<?> type) {
+    Class<?> erasure = type.erasure();
+    if (erasure == List.class) {
+      return type.typeArgument(List.class, 0)
+          .filter(element -> element.erasure() == PromptMessage.class)
+          .isPresent();
+    }
+    return erasure == String.class
+        || ContentBlock.class.isAssignableFrom(erasure)
+        || erasure == PromptMessage.class
+        || erasure == GetPromptResult.class;
+  }
+
+  private static String emptyToNull(String value) {
+    return value.isEmpty() ? null : value;
+  }
+}

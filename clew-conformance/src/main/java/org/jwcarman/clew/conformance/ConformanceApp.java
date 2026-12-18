@@ -23,8 +23,8 @@ import org.springframework.context.annotation.Bean;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The server the official MCP conformance suite runs against: the clew starter plus the tools the
- * suite's tools scenarios call. It listens on port 8081 (see {@code application.properties}).
+ * The server the official MCP conformance suite runs against: the clew starter plus the tools and
+ * prompts the suite's scenarios call. It listens on port 8081 (see {@code application.properties}).
  */
 @SpringBootApplication
 public class ConformanceApp {
@@ -39,6 +39,11 @@ public class ConformanceApp {
   @Bean
   ConformanceTools conformanceTools() {
     return new ConformanceTools();
+  }
+
+  @Bean
+  ConformancePrompts conformancePrompts() {
+    return new ConformancePrompts();
   }
 
   /**

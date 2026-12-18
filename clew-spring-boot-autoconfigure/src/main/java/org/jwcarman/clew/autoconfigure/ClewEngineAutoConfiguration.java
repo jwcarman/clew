@@ -21,7 +21,9 @@ import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -38,14 +40,16 @@ import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Auto-configures Clew's engine: the registries, the {@code @ClewTool} scanner and the handlers for
- * {@code server/discover}, {@code tools/list} and {@code tools/call}. It needs no web server.
+ * Auto-configures Clew's engine: the registries, the handler scanner (for {@code @ClewTool} and
+ * {@code @ClewPrompt} methods) and the handlers for {@code server/discover}, {@code tools/list},
+ * {@code tools/call}, {@code prompts/list} and {@code prompts/get}. A primitive's methods are
+ * registered only when it has at least one entry. It needs no web server.
  *
  * <p>Clew uses its own {@link JsonMapper}, never the application's, for both the JSON-RPC wire and
- * tool argument binding. An application-wide Jackson customization (a naming strategy, say) would
- * otherwise silently change the MCP wire format and drift from the schemas Clew generates. The
- * mapper is deliberately not a bean: a {@code JsonMapper} bean would switch off the application's
- * own Jackson auto-configuration.
+ * handler argument binding. An application-wide Jackson customization (a naming strategy, say)
+ * would otherwise silently change the MCP wire format and drift from the schemas Clew generates.
+ * The mapper is deliberately not a bean: a {@code JsonMapper} bean would switch off the
+ * application's own Jackson auto-configuration.
  *
  * <p>Exactly three beans are supported overrides: a user bean of type {@link ToolRegistry} or
  * {@link ExceptionTranslators} replaces clew's (see those classes for what users may rely on, since
@@ -78,6 +82,11 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
+  PromptRegistry clewPromptRegistry() {
+    return new PromptRegistry();
+  }
+
+  @Bean
   ToolSchemaGenerator clewToolSchemaGenerator() {
     return new ToolSchemaGenerator(JSON);
   }
@@ -96,6 +105,12 @@ public class ClewEngineAutoConfiguration {
     return new ExceptionTranslators(ordered);
   }
 
+  /** The one failure policy of every non-tool handler; not an override seam. */
+  @Bean
+  HandlerFailures clewHandlerFailures(ExceptionTranslators translators) {
+    return new HandlerFailures(translators, JSON);
+  }
+
   @Bean
   ClewEngine clewEngine(MethodRegistry methods) {
     return new ClewEngine(methods);
@@ -105,18 +120,22 @@ public class ClewEngineAutoConfiguration {
   // and no handler would be registered.
   @Bean
   @Lazy(false)
-  ClewToolScanner clewToolScanner(
+  ClewHandlerScanner clewHandlerScanner(
       ConfigurableListableBeanFactory beanFactory,
       ToolRegistry tools,
       ToolSchemaGenerator schemas,
       ToolResultMapper resultMapper,
       ExceptionTranslators translators,
+      PromptRegistry prompts,
+      HandlerFailures failures,
       MethodRegistry methods,
       ClewProperties properties,
       Environment environment) {
-    return new ClewToolScanner(
+    return new ClewHandlerScanner(
         beanFactory,
-        new ClewToolScanner.ToolServices(tools, schemas, resultMapper, translators),
+        new ClewHandlerScanner.ToolServices(tools, schemas, resultMapper, translators),
+        prompts,
+        failures,
         methods,
         serverInfo(properties.server(), environment),
         JSON);

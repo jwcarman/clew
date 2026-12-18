@@ -39,7 +39,8 @@ public interface ClewContext {
    * otherwise does nothing. A value not greater than the last one reported is dropped with a
    * warning, since progress must increase, and a report after the request was cancelled is dropped.
    *
-   * @throws IllegalStateException if called from any thread other than the handler's own
+   * @throws IllegalStateException if called from any thread other than the handler's own, or, with
+   *     a {@code progressToken}, after the request has ended
    */
   void progress(Progress progress);
 

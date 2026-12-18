@@ -23,6 +23,23 @@ public final class HeaderSafe {
   private HeaderSafe() {}
 
   /**
+   * Requires that the handler {@code name} can travel in the {@code Mcp-Name} header, since a
+   * client could never call it otherwise.
+   *
+   * @param subject names the handler method, as {@link HandlerMethod#describe} does
+   * @throws IllegalStateException if it cannot, naming the subject and the problem
+   */
+  public static void requireName(String subject, String name) {
+    problem(name)
+        .ifPresent(problem -> {
+          throw new IllegalStateException(
+              ("%s has the name '%s', which cannot travel in the Mcp-Name header, so clients could"
+                      + " never call it: %s")
+                  .formatted(subject, name.replaceAll("\\p{Cntrl}", "?"), problem));
+        });
+  }
+
+  /**
    * Returns why {@code value} cannot travel in an HTTP header unchanged, or empty if it can: a
    * header value must be printable ASCII, and the container trims leading and trailing whitespace.
    */

@@ -138,6 +138,29 @@ class HeaderValidatorTest {
     }
 
     @Test
+    void name_header_required_on_prompts_get() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "prompts/get", null),
+          request("prompts/get", "{\"name\":\"greeting\"}"));
+    }
+
+    @Test
+    void must_match_the_prompt_name() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "prompts/get", "other"),
+          request("prompts/get", "{\"name\":\"greeting\"}"));
+    }
+
+    @Test
+    void a_matching_prompt_name_passes() {
+      assertThatCode(() ->
+              validator.validate(
+                  headers(ProtocolVersion.CURRENT, "prompts/get", "greeting"),
+                  request("prompts/get", "{\"name\":\"greeting\"}")))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
     void is_ignored_on_other_methods() {
       assertThatCode(() ->
               validator.validate(

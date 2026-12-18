@@ -58,7 +58,7 @@ class ToolSignatureTest {
       return "";
     }
 
-    @ClewTool(name = "café")
+    @ClewTool(name = "caf\u00e9")
     public String nonAsciiName() {
       return "";
     }

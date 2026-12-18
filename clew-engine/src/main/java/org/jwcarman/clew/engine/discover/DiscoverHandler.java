@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.DiscoverResult;
@@ -48,15 +49,18 @@ public final class DiscoverHandler {
   }
 
   /**
-   * Returns the capabilities for the registered tools: the tools capability is present only when at
-   * least one tool is registered, and every other capability is absent.
+   * Returns the capabilities for the registered handlers: a primitive's capability is present
+   * exactly when at least one of its handlers is registered (its methods are registered then too),
+   * and every other capability is absent.
    *
-   * <p>The tool list never changes after startup, so {@code listChanged} is false.
+   * <p>No list changes after startup, so {@code listChanged} is false.
    */
-  public static ServerCapabilities capabilitiesFor(ToolRegistry tools) {
+  public static ServerCapabilities capabilitiesFor(ToolRegistry tools, PromptRegistry prompts) {
     ServerCapabilities.Tools toolsCapability =
         tools.all().isEmpty() ? null : new ServerCapabilities.Tools(false);
-    return new ServerCapabilities(null, null, null, null, toolsCapability, null);
+    ServerCapabilities.Prompts promptsCapability =
+        prompts.all().isEmpty() ? null : new ServerCapabilities.Prompts(false);
+    return new ServerCapabilities(null, null, promptsCapability, null, toolsCapability, null);
   }
 
   /**

@@ -78,18 +78,7 @@ public record ToolSignature(String name, String title, String description, Handl
     HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
     ClewTool tool = method.getAnnotation(ClewTool.class);
     String name = HandlerNames.nameOrDefault(tool == null ? "" : tool.name(), method);
-    HeaderSafe.problem(name)
-        .ifPresent(problem -> {
-          throw new IllegalStateException(
-              ("%s %s.%s has the name '%s', which cannot travel in the Mcp-Name header, so the"
-                      + " tool could never be called: %s")
-                  .formatted(
-                      LABEL,
-                      beanClass.getName(),
-                      method.getName(),
-                      name.replaceAll("\\p{Cntrl}", "?"),
-                      problem));
-        });
+    HeaderSafe.requireName(HandlerMethod.describe(LABEL, method, beanClass), name);
     return new ToolSignature(
         name,
         tool == null ? null : emptyToNull(tool.title()),

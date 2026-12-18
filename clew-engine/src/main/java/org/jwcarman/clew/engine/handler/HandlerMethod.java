@@ -94,6 +94,14 @@ public record HandlerMethod(
     return new HandlerMethod(method, beanClass, parameters, resultType(subject));
   }
 
+  /**
+   * Names a handler method in a startup error, as {@code "<label> <class>.<method>"}, for example
+   * {@code "Prompt method com.example.Prompts.greeting"}.
+   */
+  public static String describe(String label, Method method, Class<?> beanClass) {
+    return "%s %s.%s".formatted(label, beanClass.getName(), method.getName());
+  }
+
   /** Why {@code type} cannot be a handler's result type, or empty if it can. */
   static Optional<String> resultTypeProblem(TypeRef<?> type) {
     if (!type.unresolvedVariables().isEmpty()) {
@@ -101,7 +109,7 @@ public record HandlerMethod(
           "its type variables " + type.unresolvedVariables() + " cannot be resolved");
     }
     if (type.isWildcard()) {
-      return Optional.of("a bare wildcard type cannot be described by an output schema");
+      return Optional.of("a bare wildcard type cannot be described by a JSON schema");
     }
     Class<?> erasure = type.erasure();
     if (erasure == Optional.class) {
@@ -180,7 +188,9 @@ public record HandlerMethod(
           ClewContext.class.isAssignableFrom(c)
               || (c.isArray() && mentionsClewContext(c.getComponentType()));
       case ParameterizedType p ->
-          Arrays.stream(p.getActualTypeArguments()).anyMatch(HandlerMethod::mentionsClewContext);
+          mentionsClewContext(p.getRawType())
+              || Arrays.stream(p.getActualTypeArguments())
+                  .anyMatch(HandlerMethod::mentionsClewContext);
       case GenericArrayType a -> mentionsClewContext(a.getGenericComponentType());
       case WildcardType w ->
           Arrays.stream(w.getUpperBounds()).anyMatch(HandlerMethod::mentionsClewContext)
@@ -237,7 +247,7 @@ public record HandlerMethod(
   private record Subject(String label, Method method, Class<?> beanClass) {
     @Override
     public String toString() {
-      return "%s %s.%s".formatted(label, beanClass.getName(), method.getName());
+      return describe(label, method, beanClass);
     }
   }
 }

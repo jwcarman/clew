@@ -32,6 +32,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -40,9 +41,11 @@ import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -90,6 +93,36 @@ class ClewEngineAutoConfigurationTest {
     @ClewTool(name = "greet")
     public String hello(String name) {
       return "Hi, " + name;
+    }
+  }
+
+  /** A prompt bean. */
+  public static class Reviewer {
+    @ClewPrompt(description = "Reviews code")
+    public String review(String code) {
+      return "Review: " + code;
+    }
+  }
+
+  /** Another bean that declares a prompt of the same name as {@link Reviewer}. */
+  public static class OtherReviewer {
+    @ClewPrompt(name = "review")
+    public String critique(String code) {
+      return "Critique: " + code;
+    }
+  }
+
+  /** An interface that carries the prompt annotation on its method only. */
+  public interface AnnotatedPrompt {
+    @ClewPrompt
+    String draft();
+  }
+
+  /** Implements {@link AnnotatedPrompt} without repeating the annotation. */
+  public static class UnannotatedPromptImpl implements AnnotatedPrompt {
+    @Override
+    public String draft() {
+      return "draft";
     }
   }
 
@@ -313,7 +346,7 @@ class ClewEngineAutoConfigurationTest {
   /** Runs {@code runner}, which must start, and returns what the scanner logged at WARN. */
   private static List<ILoggingEvent> scannerWarnings(
       ApplicationContextRunner runner, ContextConsumer<AssertableApplicationContext> check) {
-    Logger scanner = (Logger) LoggerFactory.getLogger(ClewToolScanner.class);
+    Logger scanner = (Logger) LoggerFactory.getLogger(ClewHandlerScanner.class);
     ListAppender<ILoggingEvent> logs = new ListAppender<>();
     boolean additive = scanner.isAdditive();
     scanner.setAdditive(false);
@@ -350,11 +383,16 @@ class ClewEngineAutoConfigurationTest {
         assertThat(context).hasSingleBean(ToolSchemaGenerator.class);
         assertThat(context).hasSingleBean(ToolResultMapper.class);
         assertThat(context).hasSingleBean(ExceptionTranslators.class);
+        assertThat(context).hasSingleBean(HandlerFailures.class);
+        assertThat(context).hasSingleBean(PromptRegistry.class);
         assertThat(context).hasSingleBean(ClewEngine.class);
         MethodRegistry methods = context.getBean(MethodRegistry.class);
         assertThat(methods.find("server/discover")).isPresent();
-        assertThat(methods.find("tools/list")).isPresent();
-        assertThat(methods.find("tools/call")).isPresent();
+        // A primitive's methods exist only when it has an entry.
+        assertThat(methods.find("tools/list")).isEmpty();
+        assertThat(methods.find("tools/call")).isEmpty();
+        assertThat(methods.find("prompts/list")).isEmpty();
+        assertThat(methods.find("prompts/get")).isEmpty();
       });
     }
 
@@ -442,6 +480,60 @@ class ClewEngineAutoConfigurationTest {
           .run(context ->
               assertThat(call(context, "server/discover", "{}").get("capabilities").has("tools"))
                   .isTrue());
+    }
+
+    @Test
+    void discovers_clew_prompt_beans() {
+      runner
+          .withBean(Reviewer.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(PromptRegistry.class).find("review")).isPresent();
+
+            JsonNode listed = call(context, "prompts/list", "{}").get("prompts");
+            assertThat(listed).hasSize(1);
+            assertThat(listed.get(0).get("name").asString()).isEqualTo("review");
+
+            JsonNode result =
+                call(
+                    context,
+                    "prompts/get",
+                    "{\"name\":\"review\",\"arguments\":{\"code\":\"x = 1\"}}");
+            assertThat(result.get("description").asString()).isEqualTo("Reviews code");
+            assertThat(result.get("messages").get(0).get("content").get("text").asString())
+                .isEqualTo("Review: x = 1");
+            assertThat(call(context, "server/discover", "{}").get("capabilities").has("prompts"))
+                .isTrue();
+            assertThat(context.getBean(MethodRegistry.class).find("tools/list")).isEmpty();
+          });
+    }
+
+    @Test
+    void tools_and_prompts_on_one_bean_are_both_registered() {
+      runner
+          .withBean(Greeter.class)
+          .withBean(Reviewer.class)
+          .run(context -> {
+            JsonNode capabilities = call(context, "server/discover", "{}").get("capabilities");
+            assertThat(capabilities.has("tools")).isTrue();
+            assertThat(capabilities.has("prompts")).isTrue();
+          });
+    }
+
+    @Test
+    void duplicate_prompt_name_fails_naming_both_beans() {
+      runner
+          .withBean("first", Reviewer.class)
+          .withBean("second", OtherReviewer.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("Duplicate prompt name 'review'")
+                .contains("first")
+                .contains("second")
+                .contains("Reviewer.review")
+                .contains("OtherReviewer.critique");
+          });
     }
 
     @Test
@@ -550,7 +642,7 @@ class ClewEngineAutoConfigurationTest {
 
     @Test
     void an_annotation_on_an_interface_method_only_is_not_registered_and_is_warned_about() {
-      Logger scanner = (Logger) LoggerFactory.getLogger(ClewToolScanner.class);
+      Logger scanner = (Logger) LoggerFactory.getLogger(ClewHandlerScanner.class);
       ListAppender<ILoggingEvent> logs = new ListAppender<>();
       boolean additive = scanner.isAdditive();
       scanner.setAdditive(false);
@@ -579,6 +671,43 @@ class ClewEngineAutoConfigurationTest {
                 .contains("ping")
                 .contains("concrete");
           });
+    }
+
+    @Test
+    void a_prompt_annotation_on_an_interface_method_only_is_warned_about() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean("promptImpl", UnannotatedPromptImpl.class),
+              context -> assertThat(context.getBean(PromptRegistry.class).all()).isEmpty());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("promptImpl")
+                  .contains("@ClewPrompt")
+                  .contains("draft")
+                  .contains("concrete"));
+    }
+
+    @Test
+    void a_prototype_scoped_prompt_bean_is_skipped_with_a_warning_naming_it() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(
+                  "protoReviewer",
+                  Reviewer.class,
+                  Reviewer::new,
+                  definition -> definition.setScope("prototype")),
+              context -> assertThat(context.getBean(PromptRegistry.class).all()).isEmpty());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("protoReviewer")
+                  .contains("@ClewPrompt")
+                  .contains("singleton"));
     }
 
     @Test

@@ -415,6 +415,32 @@ class ToolHandlersTest {
       assertThat(find(listed, "add").get("outputSchema").get("properties").has("total")).isTrue();
     }
 
+    @Test
+    void cursor_is_invalid_params() {
+      send("tools/list", "{\"cursor\":\"abc\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Invalid cursor");
+    }
+
+    @Test
+    void tools_capability_and_methods_only_with_tools() {
+      MethodRegistry empty = new MethodRegistry();
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+
+      new ToolHandlers(
+              new ToolRegistry(),
+              new ToolResultMapper(json),
+              none,
+              new HandlerFailures(none, json),
+              json)
+          .registerWith(empty);
+
+      assertThat(empty.find("tools/list")).isEmpty();
+      assertThat(empty.find("tools/call")).isEmpty();
+    }
+
     private JsonNode find(JsonNode listed, String name) {
       for (JsonNode tool : listed) {
         if (tool.get("name").asString().equals(name)) {

@@ -31,7 +31,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class ClewToolScannerLinkageTest {
+class ClewHandlerScannerLinkageTest {
 
   /** A class the filtering loader refuses to load, standing in for an absent optional library. */
   public static class Missing {}
@@ -71,7 +71,7 @@ class ClewToolScannerLinkageTest {
   /** Loads the test's own types itself, but cannot find {@link Missing}. */
   private static final class FilteringLoader extends ClassLoader {
     FilteringLoader() {
-      super(ClewToolScannerLinkageTest.class.getClassLoader());
+      super(ClewHandlerScannerLinkageTest.class.getClassLoader());
     }
 
     @Override
@@ -117,7 +117,7 @@ class ClewToolScannerLinkageTest {
               })
           .run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(MethodRegistry.class).find("tools/call")).isPresent();
+            assertThat(context.getBean(MethodRegistry.class).find("server/discover")).isPresent();
           });
     }
   }

@@ -139,7 +139,7 @@ class ClewWithoutHttpTest {
           ClewProperties.class,
           ClewProperties.Server.class,
           ClewProperties.Http.class,
-          ClewToolScanner.class
+          ClewHandlerScanner.class
         })
     void do_not_link_to_clew_http(Class<?> type) throws IOException {
       assertThat(refersToClewHttp(type)).as("%s refers to a clew-http type", type).isFalse();

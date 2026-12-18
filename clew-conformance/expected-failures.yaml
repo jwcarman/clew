@@ -26,9 +26,3 @@ server:
   - resources-read-text
   - resources-read-binary
   - resources-templates-read
-  # Milestone 2: prompts.
-  - prompts-list
-  - prompts-get-simple
-  - prompts-get-with-args
-  - prompts-get-embedded-resource
-  - prompts-get-with-image

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A primitive's JSON-RPC methods are registered, and its capability advertised in
+  `server/discover`, only when it has at least one entry: `tools/list` and `tools/call` on a
+  server with no tools now get -32601 (method not found) instead of an empty list.
+- A `cursor` on `tools/list` or `prompts/list` gets -32602 "Invalid cursor": clew never issues
+  one.
+
 ### Added
 
 - MCP 2026-07-28 model types for discovery and tools (`clew-model`). The content and result
@@ -62,6 +70,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fail the request with that error. Outside tools (prompts, resources, completions) a
   `ClewToolException` or a translator's `ToolError` means nothing: the client gets -32603
   "Internal error" and a WARN says to throw `ClewProtocolException`.
+- Prompts (`clew-api`): `@ClewPrompt(name, title, description)` on a Spring bean method, with
+  `prompts/list` and `prompts/get`. An empty `name` means the method name in kebab-case, as for
+  tools. Each parameter is a prompt argument (named and described with `@ClewParam`; a
+  `ClewContext` parameter is not one) and must be a `String`, a primitive or its wrapper, an
+  enum, or an `Optional` of one of those; any other type fails startup naming the parameter. A
+  prompt returns a `String` (one user text message), any content block (one user message), a
+  `PromptMessage`, a `List<PromptMessage>` (sent with the prompt's description) or a whole
+  `GetPromptResult` (sent as it is, a null `resultType` becoming `complete`); any other return
+  type fails startup. `prompts/get` answers -32602 for a missing or non-string `name`, an
+  unknown prompt (`Unknown prompt: <name>`), non-object `arguments` or a missing required
+  argument (naming it); extra arguments are ignored. A prompt that throws gets -32603
+  "Internal error" and a WARN unless it throws `ClewProtocolException` (or a translator returns
+  a `ProtocolError`); a prompt that returns `null` gets -32603 and a WARN. The
+  `Mcp-Name` header must equal `params.name` on `prompts/get`, as on `tools/call`. Prompt
+  methods follow the startup rules of tool methods, and a duplicate prompt name fails startup
+  naming both beans.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema.
@@ -122,4 +146,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none).
 - A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
   against clew on the JVM. Every scenario of its active suite passes, except those for features
-  later milestones add (prompts, resources and completions).
+  later milestones add (resources and completions).

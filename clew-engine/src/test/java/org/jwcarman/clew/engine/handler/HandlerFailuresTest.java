@@ -404,6 +404,33 @@ class HandlerFailuresTest {
   }
 
   @Nested
+  class A_null_result {
+
+    @Test
+    void is_an_internal_error_with_one_warning_naming_the_handler() {
+      ClewException error = failures.nullResult(LABEL);
+
+      assertInternalError(error, "null");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage())
+                .contains(LABEL)
+                .contains("returned null")
+                .contains("Internal error");
+            assertThat(event.getThrowableProxy()).isNull();
+          });
+    }
+
+    @Test
+    void the_handler_label_is_made_log_safe() {
+      failures.nullResult("completion 'a\nforged'");
+
+      assertThat(warnings().get(0).getFormattedMessage()).contains("completion 'aforged'");
+    }
+  }
+
+  @Nested
   class Failures_that_are_rethrown {
 
     @Test

@@ -1,0 +1,61 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.prompt;
+
+import java.util.List;
+import org.jwcarman.clew.model.ContentBlock;
+import org.jwcarman.clew.model.GetPromptResult;
+import org.jwcarman.clew.model.PromptMessage;
+import org.jwcarman.clew.model.ResultType;
+import org.jwcarman.clew.model.Role;
+import org.jwcarman.clew.model.TextContent;
+
+/**
+ * Turns what a prompt method returned into its {@code prompts/get} result. A {@link
+ * GetPromptResult} is sent as it is (a null {@code resultType} becomes {@code complete}); anything
+ * else is wrapped in a result that carries the prompt's description.
+ */
+public final class PromptResultMapper {
+
+  /**
+   * Maps a prompt's non-null return value.
+   *
+   * @param description the prompt's description, or null for none
+   * @throws IllegalArgumentException if the value is not of a type a prompt may return
+   */
+  public GetPromptResult map(Object value, String description) {
+    return switch (value) {
+      case GetPromptResult result when result.resultType() == null ->
+          new GetPromptResult(
+              result.meta(), ResultType.COMPLETE, result.description(), result.messages());
+      case GetPromptResult result -> result;
+      case List<?> messages ->
+          built(messages.stream().map(PromptMessage.class::cast).toList(), description);
+      case PromptMessage message -> built(List.of(message), description);
+      case String text ->
+          built(List.of(PromptMessage.of(Role.USER, TextContent.of(text))), description);
+      case ContentBlock content ->
+          built(List.of(PromptMessage.of(Role.USER, content)), description);
+      default ->
+          throw new IllegalArgumentException(
+              "A prompt cannot return a " + value.getClass().getName());
+    };
+  }
+
+  private static GetPromptResult built(List<PromptMessage> messages, String description) {
+    return GetPromptResult.of(messages).withDescription(description);
+  }
+}

@@ -56,6 +56,11 @@ has no annotation for a user-supplied input schema yet (planned for milestone 2)
 reads the schema from a JSON resource and registers the tool in its own `ToolRegistry` bean,
 which replaces clew's (that bean is `@ConditionalOnMissingBean`).
 
+`ConformancePrompts` holds the prompts the suite's prompts scenarios get, as ordinary
+`@ClewPrompt` methods (`test_simple_prompt`, `test_prompt_with_arguments`,
+`test_prompt_with_embedded_resource`, `test_prompt_with_image`), returning the messages the
+scenario texts give.
+
 ## Expected failures
 
 `expected-failures.yaml` lists the scenarios that fail today because clew does not implement

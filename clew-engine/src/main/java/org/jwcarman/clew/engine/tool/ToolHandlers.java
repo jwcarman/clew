@@ -33,6 +33,7 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
@@ -81,7 +82,8 @@ public final class ToolHandlers {
   }
 
   /**
-   * Registers {@code tools/list} and {@code tools/call}.
+   * Registers {@code tools/list} and {@code tools/call}, or nothing when there is no tool, so a
+   * server without tools answers them with method not found.
    *
    * <p>The {@code tools/list} result is built here, once, from the tools registered so far: tools
    * do not change after startup, so no request does reflection or schema conversion. Register every
@@ -89,10 +91,18 @@ public final class ToolHandlers {
    */
   public void registerWith(MethodRegistry registry) {
     tools.freeze();
+    if (tools.all().isEmpty()) {
+      return;
+    }
     // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
     // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = json.valueToTree(listToolsResult());
-    registry.register("tools/list", (params, ctx, sink) -> listResult);
+    registry.register(
+        "tools/list",
+        (params, ctx, sink) -> {
+          Pagination.requireNoCursor(params);
+          return listResult;
+        });
     registry.register("tools/call", this::call);
   }
 

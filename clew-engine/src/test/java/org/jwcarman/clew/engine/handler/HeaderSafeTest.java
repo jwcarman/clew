@@ -16,6 +16,8 @@
 package org.jwcarman.clew.engine.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -56,13 +58,32 @@ class HeaderSafeTest {
 
     @Test
     void a_non_ascii_character_is_a_problem_naming_its_index() {
-      assertThat(HeaderSafe.problem("café"))
+      assertThat(HeaderSafe.problem("caf\u00e9"))
           .hasValueSatisfying(problem -> assertThat(problem).contains("ASCII").contains("index 3"));
     }
 
     @Test
     void delete_is_a_problem() {
       assertThat(HeaderSafe.problem("del\u007f")).isPresent();
+    }
+  }
+
+  @Nested
+  class Require_name {
+
+    @Test
+    void a_safe_name_passes() {
+      assertThatCode(() -> HeaderSafe.requireName("Prompt method a.B.c", "greet"))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
+    void an_unsafe_name_fails_naming_the_subject_with_control_characters_masked() {
+      assertThatThrownBy(() -> HeaderSafe.requireName("Prompt method a.B.c", "bad\nname"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Prompt method a.B.c has the name 'bad?name'")
+          .hasMessageContaining("Mcp-Name")
+          .hasMessageContaining("control");
     }
   }
 }

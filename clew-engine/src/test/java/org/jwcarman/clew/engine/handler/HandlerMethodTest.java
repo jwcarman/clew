@@ -52,6 +52,9 @@ class HandlerMethodTest {
   /** A user type that implements ClewContext, which a handler must not ask for. */
   abstract static class OwnContext implements ClewContext {}
 
+  /** A generic user type that implements ClewContext, declared with a type argument. */
+  abstract static class GenericContext<T> implements ClewContext {}
+
   static class Handlers {
     public String getWeather(String city) {
       return city;
@@ -107,6 +110,10 @@ class HandlerMethodTest {
     }
 
     public String contextImplementation(OwnContext ctx) {
+      return "";
+    }
+
+    public String genericContextImplementation(GenericContext<String> ctx) {
       return "";
     }
 
@@ -228,6 +235,14 @@ class HandlerMethodTest {
   class Identity {
 
     @Test
+    void describe_names_the_label_the_bean_class_and_the_method() {
+      var m = method(Handlers.class, "getWeather");
+
+      assertThat(HandlerMethod.describe(LABEL, m, PersonHandler.class))
+          .isEqualTo(LABEL + " " + PersonHandler.class.getName() + ".getWeather");
+    }
+
+    @Test
     void handler_keeps_method_and_bean_class() {
       var m = method(Handlers.class, "getWeather");
       var handler = HandlerMethod.of(m, Handlers.class, LABEL);
@@ -321,7 +336,8 @@ class HandlerMethodTest {
           "contextList",
           "contextArray",
           "contextMap",
-          "contextImplementation"
+          "contextImplementation",
+          "genericContextImplementation"
         })
     void a_wrapped_or_implemented_context_fails_startup_naming_its_position(String name) {
       var m = method(Handlers.class, name);

@@ -134,6 +134,21 @@ public final class HandlerFailures {
     return new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
   }
 
+  /**
+   * Returns the JSON-RPC error for a prompt or completion handler that returned {@code null}, which
+   * is a handler failure: it is logged at WARN and the client gets only an internal error.
+   *
+   * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
+   */
+  public ClewException nullResult(String handlerLabel) {
+    LOG.warn(
+        "{} returned null; the client was told only \"{}\". Return a value, or throw"
+            + " ClewProtocolException to send a protocol error.",
+        LogSafe.clientString(handlerLabel),
+        ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    return new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+  }
+
   private static ClewException translatorFailed(
       String label, Throwable cause, RuntimeException translatorFailure) {
     boolean returnedNull = ExceptionTranslators.returnedNull(translatorFailure);
