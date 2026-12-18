@@ -1263,6 +1263,17 @@ class RoundTest {
     }
 
     @Test
+    void a_caught_round_trip_failure_counts_as_a_failed_step() {
+      Round round = fresh();
+      Opaque opaque = new Seven();
+      catchThrowable(() -> round.step("a", Opaque.class, key -> opaque));
+
+      round.step("fallback", String.class, key -> "F");
+
+      assertThat(warnings()).containsExactly(WARNING);
+    }
+
+    @Test
     void a_propagated_failure_does_not_warn() {
       Round round = fresh();
 

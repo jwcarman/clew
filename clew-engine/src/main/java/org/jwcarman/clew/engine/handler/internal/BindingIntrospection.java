@@ -16,8 +16,11 @@
 package org.jwcarman.clew.engine.handler.internal;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
@@ -75,19 +78,25 @@ public final class BindingIntrospection {
         binding.deserializationConfig(),
         type,
         description,
-        ignorals.findIgnoredForDeserialization());
+        ignorals.findIgnoredForDeserialization(),
+        property -> false);
   }
 
   /**
    * The internal names of {@code type}'s properties that {@code binding} drops when it writes JSON,
-   * by the same rules as {@link #droppedOnRead}, applied to writing.
+   * by the same rules as {@link #droppedOnRead} applied to writing, write-only access included.
    */
   public static Set<String> droppedOnWrite(ObjectMapper binding, Class<?> type) {
     BeanDescription description = forSerialization(binding, type);
     JsonIgnoreProperties.Value ignorals =
         binding.serializationConfig().getDefaultPropertyIgnorals(type, description.getClassInfo());
+    // Write-only access leaves the property listed, without anything to write it from.
     return dropped(
-        binding.serializationConfig(), type, description, ignorals.findIgnoredForSerialization());
+        binding.serializationConfig(),
+        type,
+        description,
+        ignorals.findIgnoredForSerialization(),
+        property -> !property.couldSerialize());
   }
 
   /**
@@ -95,17 +104,31 @@ public final class BindingIntrospection {
    * inclusion list, or by the introspection itself.
    */
   private static Set<String> dropped(
-      MapperConfig<?> config, Class<?> type, BeanDescription description, Set<String> ignored) {
+      MapperConfig<?> config,
+      Class<?> type,
+      BeanDescription description,
+      Set<String> ignored,
+      Predicate<BeanPropertyDefinition> unusable) {
     // Null when there is no inclusion list: every property is included.
     Set<String> included =
         config.getDefaultPropertyInclusions(type, description.getClassInfo()).getIncluded();
-    Set<String> dropped = new HashSet<>();
+    // A getter and a setter with different names are two properties with one internal name: the
+    // field is kept while either of them survives.
+    Map<String, Boolean> kept = new HashMap<>();
     for (BeanPropertyDefinition property : description.findProperties()) {
       String name = property.getName();
-      if (ignored.contains(name) || (included != null && !included.contains(name))) {
-        dropped.add(property.getInternalName());
-      }
+      boolean keep =
+          !ignored.contains(name)
+              && (included == null || included.contains(name))
+              && !unusable.test(property);
+      kept.merge(property.getInternalName(), keep, Boolean::logicalOr);
     }
+    Set<String> dropped = new HashSet<>();
+    kept.forEach((internalName, keep) -> {
+      if (!keep) {
+        dropped.add(internalName);
+      }
+    });
     // Only known once findProperties() has collected the properties.
     dropped.addAll(description.getIgnoredPropertyNames());
     return Set.copyOf(dropped);

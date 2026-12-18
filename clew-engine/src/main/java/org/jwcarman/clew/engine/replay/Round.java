@@ -189,8 +189,9 @@ public final class Round {
    * {@code work}, records the result written by the binding mapper, and returns a copy read back
    * from that record, so every round sees the same value. If {@code work} throws, nothing is
    * recorded. Catching a step's failure and then making another journaled call (step or elicit)
-   * always diverges on the next round. To fall back, do it inside the step's work, or let the
-   * failure propagate; a round that does it logs one WARN.
+   * always diverges on the next round (retrying the same step is fine). To fall back, do it inside
+   * the step's work, or let the failure propagate; a round that catches and continues logs one
+   * WARN.
    *
    * @param name the step's name, matching {@code [A-Za-z0-9_.-]{1,64}}
    * @param type the result type
@@ -219,18 +220,19 @@ public final class Round {
         position++;
         return read(name, entry.value(), javaType);
       }
-      T result;
+      JsonNode tree;
+      T copy;
       boolean completed = false;
       try {
-        result = run(new StepKey(executionId, name, at), work);
+        // A result that does not round-trip fails the step as its work throwing does.
+        tree = write(name, run(new StepKey(executionId, name, at), work));
+        copy = read(name, tree, javaType);
         completed = true;
       } finally {
         if (!completed) {
           failedStep = new FailedStep(name, fingerprint, at);
         }
       }
-      JsonNode tree = write(name, result);
-      T copy = read(name, tree, javaType);
       append(new JournalEntry(at, Kind.STEP, name, fingerprint, tree));
       position++;
       checkCap();

@@ -748,4 +748,175 @@ class ToolSchemaGeneratorTest {
       assertThat(inputNames(mapper, "writtenNotRead")).containsExactly("name");
     }
   }
+
+  @Nested
+  class Inherited_and_one_sided_properties {
+
+    public static class Base {
+      public String userName;
+      public String secretCode;
+    }
+
+    @JsonIgnoreProperties({"secret_code"})
+    public static class IgnoringSub extends Base {}
+
+    @JsonIncludeProperties({"userName"})
+    public static class IncludingSub extends Base {}
+
+    public static class OverriddenSub extends Base {}
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class NamedSub extends Base {}
+
+    public static class MixedInSub extends Base {}
+
+    @JsonNaming(PropertyNamingStrategies.KebabCaseStrategy.class)
+    interface KebabNames {}
+
+    /** A property read under one name and written under another. */
+    public static class Split {
+      private String value;
+
+      @JsonProperty("out")
+      public String getValue() {
+        return value;
+      }
+
+      @JsonProperty("in")
+      public void setValue(String value) {
+        this.value = value;
+      }
+    }
+
+    record ReadOnly(
+        String name, @JsonProperty(access = JsonProperty.Access.READ_ONLY) String secret) {}
+
+    record WriteOnly(
+        String name, @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String secret) {}
+
+    static class InheritingTools {
+      @ClewTool
+      public IgnoringSub ignoring(IgnoringSub value) {
+        return value;
+      }
+
+      @ClewTool
+      public IncludingSub including(IncludingSub value) {
+        return value;
+      }
+
+      @ClewTool
+      public OverriddenSub overridden(OverriddenSub value) {
+        return value;
+      }
+
+      @ClewTool
+      public NamedSub named(NamedSub value) {
+        return value;
+      }
+
+      @ClewTool
+      public MixedInSub mixedIn(MixedInSub value) {
+        return value;
+      }
+
+      @ClewTool
+      public Split split(Split value) {
+        return value;
+      }
+
+      @ClewTool
+      public ReadOnly readOnly(ReadOnly value) {
+        return value;
+      }
+
+      @ClewTool
+      public WriteOnly writeOnly(WriteOnly value) {
+        return value;
+      }
+    }
+
+    private static ToolSignature tool(String name) {
+      Method method =
+          Arrays.stream(InheritingTools.class.getMethods())
+              .filter(m -> m.getName().equals(name))
+              .findFirst()
+              .orElseThrow();
+      return ToolSignature.of(method, InheritingTools.class);
+    }
+
+    private static List<String> inputNames(ObjectMapper binding, String tool) {
+      ObjectNode input = new ToolSchemaGenerator(binding).inputSchema(tool(tool));
+      return deref(input, input.at("/properties/value")).get("properties").propertyNames().stream()
+          .sorted()
+          .toList();
+    }
+
+    private static List<String> outputNames(ObjectMapper binding, String tool) {
+      ObjectNode output = new ToolSchemaGenerator(binding).outputSchema(tool(tool)).orElseThrow();
+      return deref(output, output).get("properties").propertyNames().stream().sorted().toList();
+    }
+
+    @Test
+    void a_subclass_ignoral_drops_an_inherited_field() {
+      ObjectMapper snake =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+
+      assertThat(inputNames(snake, "ignoring")).containsExactly("user_name");
+      assertThat(outputNames(snake, "ignoring")).containsExactly("user_name");
+    }
+
+    @Test
+    void a_subclass_inclusion_drops_an_inherited_field() {
+      assertThat(inputNames(mapper, "including")).containsExactly("userName");
+      assertThat(outputNames(mapper, "including")).containsExactly("userName");
+    }
+
+    @Test
+    void a_subclass_config_override_drops_an_inherited_field() {
+      ObjectMapper overridden =
+          JsonMapper.builder()
+              .withConfigOverride(
+                  OverriddenSub.class,
+                  o -> o.setIgnorals(JsonIgnoreProperties.Value.forIgnoredProperties("secretCode")))
+              .build();
+
+      assertThat(inputNames(overridden, "overridden")).containsExactly("userName");
+      assertThat(outputNames(overridden, "overridden")).containsExactly("userName");
+    }
+
+    @Test
+    void a_subclass_naming_strategy_names_inherited_fields() {
+      assertThat(inputNames(mapper, "named")).containsExactly("secret_code", "user_name");
+      assertThat(outputNames(mapper, "named")).containsExactly("secret_code", "user_name");
+    }
+
+    @Test
+    void a_subclass_mixin_names_inherited_fields() {
+      ObjectMapper mixedIn =
+          JsonMapper.builder().addMixIn(MixedInSub.class, KebabNames.class).build();
+
+      assertThat(inputNames(mixedIn, "mixedIn")).containsExactly("secret-code", "user-name");
+      assertThat(outputNames(mixedIn, "mixedIn")).containsExactly("secret-code", "user-name");
+    }
+
+    @Test
+    void input_names_are_the_read_names_and_output_names_the_written_ones() {
+      assertThat(inputNames(mapper, "split")).containsExactly("in");
+      assertThat(outputNames(mapper, "split")).containsExactly("out");
+      assertThat(mapper.readValue("{\"in\":\"x\"}", Split.class).getValue()).isEqualTo("x");
+    }
+
+    @Test
+    void a_read_only_property_is_an_output_but_not_an_input() {
+      assertThat(inputNames(mapper, "readOnly")).containsExactly("name");
+      assertThat(outputNames(mapper, "readOnly")).containsExactly("name", "secret");
+    }
+
+    @Test
+    void a_write_only_property_is_an_input_but_not_an_output() {
+      assertThat(inputNames(mapper, "writeOnly")).containsExactly("name", "secret");
+      assertThat(outputNames(mapper, "writeOnly")).containsExactly("name");
+    }
+  }
 }

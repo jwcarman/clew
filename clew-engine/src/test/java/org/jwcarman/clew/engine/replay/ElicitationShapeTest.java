@@ -1029,6 +1029,9 @@ class ElicitationShapeTest {
     @JsonIgnoreProperties({"secret_code"})
     record SnakeIgnored(String userName, Optional<String> secretCode) {}
 
+    @JsonIgnoreProperties({"secretCode"})
+    record SnakeIgnoredByInternalName(String userName, Optional<String> secretCode) {}
+
     @JsonIncludeProperties({"user_name"})
     record SnakeIncluded(String userName, Optional<String> secretCode) {}
 
@@ -1116,6 +1119,18 @@ class ElicitationShapeTest {
     void read_only_access() {
       assertNotAsked(BINDING, ReadOnly.class);
       assertRejected(BINDING, ReadOnlyRequired.class);
+    }
+
+    @Test
+    void an_ignoral_by_the_internal_name_does_not_drop_a_renamed_component() {
+      JsonMapper snake =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+      ElicitationShape shape = ElicitationShape.of(SnakeIgnoredByInternalName.class, snake);
+
+      assertThat(shape.requestedSchema().get("properties").propertyNames())
+          .containsExactlyInAnyOrder("user_name", "secret_code");
+      assertThat(shape.read(json("{\"user_name\":\"Ada\",\"secret_code\":\"s\"}")))
+          .isEqualTo(new SnakeIgnoredByInternalName("Ada", Optional.of("s")));
     }
 
     @Test
