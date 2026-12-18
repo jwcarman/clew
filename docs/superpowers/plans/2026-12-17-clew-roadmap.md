@@ -17,7 +17,7 @@ is built as a sequence of milestone plans.
 | 4 | **Tasks, single node** | `@ClewTask` decision rule, `TaskStore` SPI and in-memory store, task runner with leases and heartbeats, takeover (`RESUME`/`FAIL`), cancellation by interrupt, ownership checks, the isolated wire-mapping package; conformance for the tasks scenarios | 9 |
 | 5 | **Redis and multi-node** | `clew-redis` store and cancel channel; Testcontainers multi-node tests (takeover resumes at the first unfinished step, cross-node cancel, exactly-once resume) | 9, 14 |
 | 6 | **Slim OAuth2** | `clew-oauth2`: RFC 9728 metadata, `WWW-Authenticate` challenges, identity in `RequestContext` | 11 |
-| 7 | **Native and observability** | Build-time tool schemas and AOT hints; Micrometer observations and MDC; native CI running conformance and a tasks smoke test against the native binary | 12, 13 |
+| 7 | **Native and observability** | Build-time tool schemas and AOT hints; Micrometer observations and MDC; native CI running conformance and a tasks smoke test against the native binary; JMH benchmark of the `tools/call` path with a CI regression budget | 12, 13 |
 | 8 | **1.0 release** | Docs site with the clew brand kit, "coming from mocapi" guide, README, CHANGELOG; release via `cutting-oss-release`; one-line pointer added to mocapi's README | 18, 19 |
 
 **Parallel track:** the brand kit (`oss-brand-kit` skill, design §18) can

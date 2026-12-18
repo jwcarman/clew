@@ -70,6 +70,33 @@ works:
 - grows extension seams before a real feature needs them;
 - works on the JVM but not in a native image.
 
+**Principles: lean, fast, stable** (from James). These break ties in
+every design decision.
+
+- **Lean.**
+  - The fewest dependencies that do the job. The core is the engine and
+    the model on top of methodical, Specular, Jackson and victools.
+    Spring Security lives only in `clew-oauth2`, and Redis only in
+    `clew-redis`.
+  - No feature or extension point without a real user. Small modules,
+    small public surface.
+- **Fast.**
+  - No reflection on the request path. Handler lookup, binding plans,
+    schemas and invokers are built once, at startup or AOT time.
+  - No locks on the hot path, and one virtual thread per request.
+  - Native startup measured in tens of milliseconds.
+  - A JMH benchmark of a trivial `tools/call` through the engine, minus
+    the network, is added in milestone 7. Its numbers become a CI
+    regression budget, so speed is measured, not assumed.
+- **Stable.**
+  - **`clew-api` is the only semver contract.** Everything else is
+    internal, may change in any minor version, and lives in
+    `...internal...` packages where practical.
+  - Behaviour is pinned three ways: by the conformance suite on JVM and
+    native, by mutation testing (oss-parent's PIT and Arcmutate), and by
+    fuzz-style tests of the JSON-RPC parser and HTTP edge cases.
+  - Failures are explicit errors, never silent fallbacks.
+
 ## 3. Constraints
 
 - **JDK 25+** (`java.release` 25), **Spring Boot 4.2.x**, Jackson 3,
@@ -130,13 +157,14 @@ works:
 
 | Module | Contents |
 |---|---|
+| `clew-api` | **Everything a user compiles against, and nothing else.** That's the annotations (`@ClewTool`, `@ClewParam`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`, `@ClewTask`), the handler context (`ClewContext` with `step`, `elicit`, progress and `isCancelled`), `ElicitResult`, `StepKey`, `ClewIdentity` and the exceptions handlers may throw. It depends only on `clew-model`. This is the semver contract (§2) |
 | `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types |
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
 | `clew-oauth2` | Slim OAuth2 resource-server support |
 | `clew-redis` | Redis `TaskStore` and cancel-signal channel |
 | `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors |
-| `clew-spring-boot-starter` | Dependency bundle: engine + http + autoconfigure |
+| `clew-spring-boot-starter` | Dependency bundle: api + engine + http + autoconfigure |
 | `clew-bom` | BOM |
 
 Plus `clew-conformance`, a runnable app driven by the official MCP
@@ -194,7 +222,7 @@ completions). The engine's own protocol methods are plain Java.
 
 ## 7. Handlers and the tool parameter model
 
-**Annotations** (names are *my call*; the builder may refine them):
+**Annotations** live in `clew-api` (names are *my call*; the builder may refine them):
 - `@ClewTool`
 - `@ClewPrompt`
 - `@ClewResource`

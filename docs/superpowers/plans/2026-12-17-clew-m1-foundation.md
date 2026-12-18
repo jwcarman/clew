@@ -58,6 +58,15 @@ HTTP on the JVM.
   (superpowers:test-driven-development).
 - **Commits:** the message ends with the attribution line
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Lean, fast, stable (design §2):**
+  - `clew-api` holds only what users compile against.
+  - Engine and transport classes that aren't API go in
+    `org.jwcarman.clew.<module>.internal...` packages, except the types
+    autoconfigure or other modules wire (`ClewEngine`, `RequestContext`,
+    `ResponseSink`, `MethodRegistry`).
+  - Nothing reflects on the request path: invokers, schemas and lookups
+    are built at startup.
+  - No locks on the request path.
 - **Statelessness:** no field in any engine or transport bean may hold
   per-request or per-client state.
 - **Spec-defined values:** take every wire value the plan doesn't spell
@@ -91,11 +100,12 @@ Each one's test is added to the owning task below.
 clew/
   pom.xml                                   reactor: parent oss-parent, Boot BOM, modules
   clew-bom/pom.xml
+  clew-api/        org.jwcarman.clew.api                    user-facing: @ClewTool, @ClewParam (more in later milestones)
   clew-model/      org.jwcarman.clew.model                  MCP wire records
   clew-engine/     org.jwcarman.clew.engine                 ClewEngine, RequestContext, ResponseSink
                    org.jwcarman.clew.engine.jsonrpc         messages, codec, errors
                    org.jwcarman.clew.engine.dispatch        MethodRegistry, MethodHandler
-                   org.jwcarman.clew.engine.tool            @ClewTool, @ClewParam, ToolSignature, ToolRegistry,
+                   org.jwcarman.clew.engine.tool            ToolSignature, ToolRegistry,
                                                             ToolInvoker, ToolResultMapper, ToolHandlers
                    org.jwcarman.clew.engine.discover        DiscoverHandler
   clew-http/       org.jwcarman.clew.http                   ClewHttpController, HeaderValidator, HttpResponseSink
@@ -128,7 +138,7 @@ clew/
 
 **Interfaces:**
 - Produces: the reactor. Module artifactIds are exactly `clew-bom`,
-  `clew-model`, `clew-engine`, `clew-http`,
+  `clew-api`, `clew-model`, `clew-engine`, `clew-http`,
   `clew-spring-boot-autoconfigure`, `clew-spring-boot-starter` and
   `clew-conformance`.
 - `clew-conformance` sets `<maven.deploy.skip>true</maven.deploy.skip>` and
@@ -148,12 +158,14 @@ clew/
     stay.
 - [ ] **Step 2:** Create each module's pom with its dependencies:
   - **model:** `jackson-annotations`.
-  - **engine:** model, methodical-core, methodical-jackson3, specular,
+  - **api:** model only. It's the user-facing semver contract: no Spring
+    and no engine types.
+  - **engine:** api, model, methodical-core, methodical-jackson3, specular,
     jsonschema-generator, and `spring-context` (annotations only).
   - **http:** engine and `spring-boot-starter-webmvc`.
   - **autoconfigure:** engine, http (optional), and
     `spring-boot-autoconfigure`.
-  - **starter:** engine, http and autoconfigure.
+  - **starter:** api, engine, http and autoconfigure.
 
   Let `dependency:analyze` guide what's declared.
 - [ ] **Step 3:** Apply the `oss-repo-standard` skill to the repo: run its
@@ -361,9 +373,9 @@ for the spike's own types only.
 ### Task 6: Tool parameter model
 
 **Files:**
+- Create in `clew-api/src/main/java/org/jwcarman/clew/api/`: `ClewTool` and
+  `ClewParam` (annotations).
 - Create in `clew-engine/src/main/java/org/jwcarman/clew/engine/tool/`:
-  - `ClewTool` (annotation);
-  - `ClewParam` (annotation);
   - `ToolSignature`;
   - `ToolParameter`;
   - `ToolSchemaGenerator`;
