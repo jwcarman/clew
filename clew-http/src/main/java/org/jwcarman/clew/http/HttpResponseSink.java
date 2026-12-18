@@ -17,6 +17,7 @@ package org.jwcarman.clew.http;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -59,30 +60,30 @@ final class HttpResponseSink implements ResponseSink {
     SSE
   }
 
-  /** The deadline that means the request has no timeout. */
-  static final long NO_DEADLINE = 0L;
-
   private final DeferredResult<ResponseEntity<ResponseBodyEmitter>> result;
   private final JsonRpcCodec codec;
   private final RequestLifecycle lifecycle;
-  private final long deadlineNanos;
+  private final Duration timeout;
+  private final long startNanos;
   private ResponseBodyEmitter emitter;
   private Mode mode = Mode.UNDECIDED;
   private boolean responded;
 
   /**
-   * Creates a sink that hands its response to {@code result}; {@code deadlineNanos} is the {@link
-   * System#nanoTime()} by which the response must end, or {@link #NO_DEADLINE}.
+   * Creates a sink that hands its response to {@code result}. The request may run for {@code
+   * timeout} (zero means no limit) from {@code startNanos}, a {@link System#nanoTime()} reading.
    */
   HttpResponseSink(
       DeferredResult<ResponseEntity<ResponseBodyEmitter>> result,
       JsonRpcCodec codec,
       RequestLifecycle lifecycle,
-      long deadlineNanos) {
+      Duration timeout,
+      long startNanos) {
     this.result = result;
     this.codec = codec;
     this.lifecycle = lifecycle;
-    this.deadlineNanos = deadlineNanos;
+    this.timeout = timeout;
+    this.startNanos = startNanos;
   }
 
   @Override
@@ -116,9 +117,12 @@ final class HttpResponseSink implements ResponseSink {
     return responded;
   }
 
-  /** Completes the response unless the client has already gone. */
+  /**
+   * Completes the response once one was handed over. On an exchange that has already ended this is
+   * a no-op, but without it a closed exchange would wait for its own timeout.
+   */
   void complete() {
-    if (!lifecycle.isClosed() && emitter != null) {
+    if (emitter != null) {
       emitter.complete();
     }
   }
@@ -152,14 +156,17 @@ final class HttpResponseSink implements ResponseSink {
   }
 
   /**
-   * Creates the emitter with the time left until the deadline, at least 1 ms because Spring reads 0
-   * as no timeout, or with no timeout when there is no deadline.
+   * Creates the emitter with the time left of the request timeout, at least 1 ms because Spring
+   * reads 0 as no timeout, or with no timeout when the request has none.
    */
   private ResponseBodyEmitter open() {
     long timeoutMillis =
-        deadlineNanos == NO_DEADLINE
+        timeout.isZero()
             ? 0L
-            : Math.max(1L, TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()));
+            : Math.max(
+                1L,
+                TimeUnit.NANOSECONDS.toMillis(
+                    timeout.toNanos() - (System.nanoTime() - startNanos)));
     emitter = new ResponseBodyEmitter(timeoutMillis);
     emitter.onCompletion(lifecycle::close);
     emitter.onTimeout(lifecycle::close);
@@ -169,11 +176,14 @@ final class HttpResponseSink implements ResponseSink {
 
   /**
    * Gives Spring the status, headers and emitter; it applies them on a container thread. If the
-   * request has already timed out or failed, Spring ignores the result and the emitter only
-   * buffers.
+   * request has already ended (timed out, failed, or completed without a result, as on container
+   * shutdown), Spring ignores the result, so the request is closed to stop the handler.
    */
   private void handOver(ResponseEntity<ResponseBodyEmitter> entity) {
-    result.setResult(entity);
+    if (!result.setResult(entity)) {
+      LOG.debug("Request already ended; closing it");
+      lifecycle.close();
+    }
   }
 
   private void sendEvent(String json) {

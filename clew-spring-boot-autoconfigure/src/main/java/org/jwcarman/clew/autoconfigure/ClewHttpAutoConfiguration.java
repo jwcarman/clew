@@ -61,7 +61,8 @@ public class ClewHttpAutoConfiguration {
    * Maps the {@code clew.http.*} properties onto the transport's settings.
    *
    * @throws IllegalArgumentException if the body limit exceeds {@link
-   *     ClewHttpSettings#MAX_REQUEST_BYTES_LIMIT}
+   *     ClewHttpSettings#MAX_REQUEST_BYTES_LIMIT} or the request timeout exceeds {@link
+   *     ClewHttpSettings#MAX_REQUEST_TIMEOUT}
    */
   static ClewHttpSettings toSettings(ClewProperties.Http http) {
     long bytes = http.maxRequestBytes().toBytes();
@@ -69,6 +70,11 @@ public class ClewHttpAutoConfiguration {
       throw new IllegalArgumentException(
           "clew.http.max-request-bytes must not exceed %d bytes, but is %d"
               .formatted(ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT, bytes));
+    }
+    if (http.requestTimeout().compareTo(ClewHttpSettings.MAX_REQUEST_TIMEOUT) > 0) {
+      throw new IllegalArgumentException(
+          "clew.http.request-timeout must not exceed %s, but is %s"
+              .formatted(ClewHttpSettings.MAX_REQUEST_TIMEOUT, http.requestTimeout()));
     }
     return new ClewHttpSettings(http.allowedOrigins(), (int) bytes, http.requestTimeout());
   }

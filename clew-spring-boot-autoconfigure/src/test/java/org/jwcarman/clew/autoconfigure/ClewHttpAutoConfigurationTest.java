@@ -147,6 +147,16 @@ class ClewHttpAutoConfigurationTest {
           });
     }
 
+    @Test
+    void a_request_timeout_beyond_the_nanosecond_range_fails_startup() {
+      web.withPropertyValues("clew.http.request-timeout=110000d")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("clew.http.request-timeout");
+          });
+    }
+
     private static Throwable rootCause(Throwable failure) {
       Throwable current = failure;
       while (current.getCause() != null) {

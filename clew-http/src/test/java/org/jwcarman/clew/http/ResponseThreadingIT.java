@@ -79,11 +79,10 @@ class ResponseThreadingIT {
   }
 
   /** One recorded write: which response method ran, on which thread. */
-  record Write(String method, String thread, boolean virtual) {
+  record Write(String method, String thread) {
 
     static Write of(String method) {
-      Thread current = Thread.currentThread();
-      return new Write(method, current.getName(), current.isVirtual());
+      return new Write(method, Thread.currentThread().getName());
     }
   }
 
@@ -213,14 +212,12 @@ class ResponseThreadingIT {
   private final Logger controllerLogger =
       (Logger) LoggerFactory.getLogger(ClewHttpController.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
-  private Level originalLevel;
   private boolean originalAdditive;
 
   @BeforeEach
   void reset() {
     WRITES.clear();
     STREAM_INTERRUPTED.set(false);
-    originalLevel = controllerLogger.getLevel();
     originalAdditive = controllerLogger.isAdditive();
     controllerLogger.setAdditive(false);
     logs.start();
@@ -230,7 +227,6 @@ class ResponseThreadingIT {
   @AfterEach
   void restore_controller_logging() {
     controllerLogger.detachAppender(logs);
-    controllerLogger.setLevel(originalLevel);
     controllerLogger.setAdditive(originalAdditive);
     logs.stop();
     client.close();
@@ -252,8 +248,12 @@ class ResponseThreadingIT {
     return client.send(request, HttpResponse.BodyHandlers.ofString());
   }
 
+  /**
+   * Asserts no write came from a handler thread, by name: with {@code
+   * spring.threads.virtual.enabled} the container's own threads are virtual too.
+   */
   private static void assertWrittenOnlyOnContainerThreads() {
-    assertThat(WRITES).isNotEmpty().noneMatch(Write::virtual);
+    assertThat(WRITES).isNotEmpty().noneMatch(write -> write.thread().startsWith("clew-request-"));
   }
 
   @Nested

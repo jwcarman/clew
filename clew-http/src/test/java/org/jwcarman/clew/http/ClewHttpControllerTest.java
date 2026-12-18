@@ -277,11 +277,21 @@ class ClewHttpControllerTest {
 
     @Test
     void wire_body_is_byte_identical_to_the_codec_output() throws Exception {
-      byte[] json = exchange(greet()).getContentAsByteArray();
+      byte[] json =
+          exchange(
+                  mcp(
+                          "tools/call",
+                          requestBody(
+                              "tools/call",
+                              "\"name\":\"greet\",\"arguments\":{\"name\":\"Zoë ✓\"}," + META))
+                      .header("Mcp-Name", "greet"))
+              .getContentAsByteArray();
       String sse = exchange(call("test/notify")).getContentAsString(StandardCharsets.UTF_8);
 
+      // Non-ASCII text pins UTF-8 on the String converter path: a wrong charset would garble it.
+      assertThat(new String(json, StandardCharsets.UTF_8)).contains("Hello, Zoë ✓");
       assertThat(json).isEqualTo(resultAsCodecWritesIt(new String(json, StandardCharsets.UTF_8)));
-      assertThat(sse).endsWith("\n\n");
+      assertThat(sse).contains("half – ½").endsWith("\n\n");
       List<String> events = List.of(sse.split("\n\n"));
       assertThat(events).hasSize(2).allMatch(event -> event.startsWith(EVENT_PREFIX));
       String notification = events.get(0).substring(EVENT_PREFIX.length());

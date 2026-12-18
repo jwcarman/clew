@@ -34,7 +34,7 @@ import java.util.Locale;
  * @param maxRequestBytes the largest request body accepted; larger gets 413
  * @param requestTimeout how long a request may run before the container times it out and the
  *     handler is interrupted; zero means no timeout. A servlet container notices a vanished client
- *     only when a write fails, so this bounds an idle call
+ *     only when a write fails, so this bounds an idle call. At most {@link #MAX_REQUEST_TIMEOUT}
  */
 public record ClewHttpSettings(
     List<String> allowedOrigins, int maxRequestBytes, Duration requestTimeout) {
@@ -47,6 +47,9 @@ public record ClewHttpSettings(
 
   /** The default request timeout: five minutes. */
   public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofMinutes(5);
+
+  /** The longest request timeout: the most nanoseconds a {@code long} holds, about 292 years. */
+  public static final Duration MAX_REQUEST_TIMEOUT = Duration.ofNanos(Long.MAX_VALUE);
 
   /**
    * Applies defaults, copies the origin list and rejects nonsensical limits and any origin a
@@ -71,6 +74,11 @@ public record ClewHttpSettings(
     requestTimeout = requestTimeout == null ? DEFAULT_REQUEST_TIMEOUT : requestTimeout;
     if (requestTimeout.isNegative()) {
       throw new IllegalArgumentException("requestTimeout must not be negative");
+    }
+    if (requestTimeout.compareTo(MAX_REQUEST_TIMEOUT) > 0) {
+      throw new IllegalArgumentException(
+          "requestTimeout must be at most %s (Long.MAX_VALUE nanoseconds), but is %s"
+              .formatted(MAX_REQUEST_TIMEOUT, requestTimeout));
     }
   }
 

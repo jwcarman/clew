@@ -61,11 +61,11 @@ import tools.jackson.databind.JsonNode;
  * output completes the {@code DeferredResult} with a {@link ResponseEntity} that carries the
  * status, the headers and a {@link ResponseBodyEmitter}, so Spring writes status and headers on a
  * container thread and the handler's thread only sends body text through the emitter. Whether the
- * response is plain JSON or an event stream is decided then. The timeout and error callbacks of the
- * {@code DeferredResult} and of the emitter mean the client has gone; they interrupt the handler
- * thread and never write. The completion of the {@code DeferredResult} is not one of them: it
- * happens when the emitter is handed over. {@code GET} and {@code DELETE} get Spring's 405 with
- * {@code Allow: POST}; session and resumption headers are ignored.
+ * response is plain JSON or an event stream is decided then. Before that hand-over, the {@code
+ * DeferredResult}'s timeout (the request timed out) and error callbacks end the request; after it,
+ * the emitter's completion, timeout and error callbacks do. Either way they interrupt the handler
+ * thread and never write. {@code GET} and {@code DELETE} get Spring's 405 with {@code Allow: POST};
+ * session and resumption headers are ignored.
  */
 @Controller
 @RequestMapping("${clew.http.path:/mcp}")
@@ -147,19 +147,21 @@ public class ClewHttpController {
 
   private DeferredResult<ResponseEntity<ResponseBodyEmitter>> startRequest(
       JsonRpcRequest request, RequestContext context) {
+    long startNanos = System.nanoTime();
     Duration timeout = settings.requestTimeout();
     // Spring reads a timeout of 0 as none, so a nonzero timeout is at least 1 ms.
     long timeoutMillis = timeout.isZero() ? 0L : Math.max(1L, timeout.toMillis());
-    long deadlineNanos =
-        timeout.isZero() ? HttpResponseSink.NO_DEADLINE : System.nanoTime() + timeout.toNanos();
     RequestLifecycle lifecycle = new RequestLifecycle();
     DeferredResult<ResponseEntity<ResponseBodyEmitter>> result =
         new DeferredResult<>(timeoutMillis);
-    // No onCompletion: the result completes when the sink hands over the emitter, which is not the
-    // end of the request. The emitter's own callbacks take over from then on.
+    // These callbacks cover only the time before the hand-over: a timeout means the request timed
+    // out before any output, an error that the exchange failed. After the hand-over the emitter's
+    // callbacks own the lifecycle. No onCompletion: another container or a later Spring may fire it
+    // at the hand-over, which would interrupt a streaming handler. On Spring 7 with Tomcat it fires
+    // only when the whole exchange ends, so no test can catch that mistake; keep it out.
     result.onTimeout(lifecycle::close);
     result.onError(_ -> lifecycle.close());
-    HttpResponseSink sink = new HttpResponseSink(result, codec, lifecycle, deadlineNanos);
+    HttpResponseSink sink = new HttpResponseSink(result, codec, lifecycle, timeout, startNanos);
     start(() -> run(request, context, sink, lifecycle));
     return result;
   }

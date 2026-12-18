@@ -127,4 +127,20 @@ class ClewHttpSettingsTest {
     assertThatThrownBy(() -> new ClewHttpSettings(null, 10, negative))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void a_timeout_beyond_the_nanosecond_range_is_rejected() {
+    Duration tooLong = ClewHttpSettings.MAX_REQUEST_TIMEOUT.plusNanos(1);
+
+    assertThatThrownBy(() -> new ClewHttpSettings(null, 10, tooLong))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("requestTimeout");
+  }
+
+  @Test
+  void the_largest_timeout_is_accepted() {
+    assertThat(
+            new ClewHttpSettings(null, 10, ClewHttpSettings.MAX_REQUEST_TIMEOUT).requestTimeout())
+        .isEqualTo(Duration.ofNanos(Long.MAX_VALUE));
+  }
 }

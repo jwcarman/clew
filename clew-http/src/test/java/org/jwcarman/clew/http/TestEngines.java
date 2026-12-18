@@ -92,7 +92,9 @@ final class TestEngines {
         "test/notify",
         (params, ctx, sink) -> {
           sink.notify(
-              new JsonRpcNotification("notifications/progress", JSON.readTree("{\"progress\":1}")));
+              new JsonRpcNotification(
+                  "notifications/progress",
+                  JSON.readTree("{\"progress\":1,\"message\":\"half – ½\"}")));
           return JSON.readTree("{\"done\":true}");
         });
     methods.register(
