@@ -104,6 +104,8 @@ class MultiNodeIT {
   private static final String HOLD = "hold";
   private static final String QUICK = "quick";
   private static final String NAME = "name";
+  private static final String AFTER = "after";
+  private static final String RESULT_TYPE = "resultType";
 
   private static final String TASKS_GET = "tasks/get";
   private static final String STATUS = "status";
@@ -166,10 +168,25 @@ class MultiNodeIT {
     Probe.reset();
   }
 
+  /** Closes every node, even when one fails to close, then rethrows the first failure. */
   @AfterEach
   void stopNodes() {
-    nodes.forEach(Node::close);
+    RuntimeException failure = null;
+    for (Node node : nodes) {
+      try {
+        node.close();
+      } catch (RuntimeException e) {
+        if (failure == null) {
+          failure = e;
+        } else {
+          failure.addSuppressed(e);
+        }
+      }
+    }
     nodes.clear();
+    if (failure != null) {
+      throw failure;
+    }
   }
 
   private static String newKey() {
@@ -310,7 +327,7 @@ class MultiNodeIT {
   /** Asserts {@code response} creates a task and returns its ID. */
   private static String created(HttpResponse<String> response) {
     JsonNode creation = result(response);
-    assertThat(creation.get("resultType").asString()).isEqualTo("task");
+    assertThat(creation.get(RESULT_TYPE).asString()).isEqualTo("task");
     assertThat(status(creation)).isEqualTo(WORKING);
     return creation.get("taskId").asString();
   }
@@ -381,9 +398,11 @@ class MultiNodeIT {
       boolean interrupted = hold.awaitInterrupted(DEADLINE);
       Duration took = Duration.ofNanos(System.nanoTime() - acked);
 
-      assertThat(ack.propertyNames()).containsExactly("resultType");
+      assertThat(ack.propertyNames()).containsExactly(RESULT_TYPE);
       assertThat(interrupted).isTrue();
-      assertThat(took).isLessThanOrEqualTo(HEARTBEAT.multipliedBy(2));
+      // Within a lease, as wall time allows; the next-heartbeat contract itself is pinned by
+      // TaskRunnerTest.Heartbeat_and_cancel.cancel_is_seen_on_the_next_heartbeat_and_interrupts.
+      assertThat(took).isLessThanOrEqualTo(LEASE);
       assertThat(status(get(a, taskId))).isEqualTo(CANCELLED);
       assertThat(status(get(b, taskId))).isEqualTo(CANCELLED);
       assertThat(Probe.runs(NODE_B, HOLD)).isZero();
@@ -411,13 +430,19 @@ class MultiNodeIT {
 
       CompletableFuture<HttpResponse<String>> fromA = HTTP.sendAsync(toA, BodyHandlers.ofString());
       CompletableFuture<HttpResponse<String>> fromB = HTTP.sendAsync(toB, BodyHandlers.ofString());
-      JsonNode ackA = result(fromA.join());
-      JsonNode ackB = result(fromB.join());
+      HttpResponse<String> responseA = fromA.join();
+      HttpResponse<String> responseB = fromB.join();
       JsonNode task = awaitStatus(b, taskId, COMPLETED);
 
-      assertThat(ackA).isEqualTo(ackB);
+      assertThat(result(responseA).propertyNames()).containsExactly(RESULT_TYPE);
+      assertThat(result(responseB).propertyNames()).containsExactly(RESULT_TYPE);
       assertThat(Probe.runs("before")).isEqualTo(1);
-      assertThat(Probe.runs("after")).isEqualTo(1);
+      // A losing resume that ran late would add a run after the task completed.
+      await()
+          .during(HEARTBEAT.multipliedBy(2))
+          .atMost(DEADLINE)
+          .pollInterval(POLL)
+          .until(() -> Probe.runs(AFTER), runs -> runs == 1);
       assertThat(text(task)).isEqualTo("Hello, Ada!");
     }
   }
