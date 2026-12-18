@@ -1,0 +1,63 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ElicitResultTest {
+
+  private static String describe(ElicitResult<String> result) {
+    return switch (result) {
+      case ElicitResult.Accepted<String> accepted -> "accepted " + accepted.value();
+      case ElicitResult.Declined<String> ignored -> "declined";
+      case ElicitResult.Cancelled<String> ignored -> "cancelled";
+    };
+  }
+
+  @Nested
+  class Accepted {
+
+    @Test
+    void accepted_requires_a_value() {
+      assertThatThrownBy(() -> new ElicitResult.Accepted<String>(null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("value");
+    }
+
+    @Test
+    void accepted_carries_its_value() {
+      assertThat(new ElicitResult.Accepted<>("yes").value()).isEqualTo("yes");
+    }
+  }
+
+  @Nested
+  class Switching {
+
+    @Test
+    void a_switch_over_the_three_results_compiles_without_default() {
+      assertThat(describe(new ElicitResult.Accepted<>("x"))).isEqualTo("accepted x");
+      assertThat(describe(new ElicitResult.Declined<>())).isEqualTo("declined");
+      assertThat(describe(new ElicitResult.Cancelled<>())).isEqualTo("cancelled");
+    }
+  }
+}
