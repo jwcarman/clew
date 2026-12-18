@@ -814,6 +814,60 @@ class TaskRunnerTest {
     }
 
     @Test
+    void an_error_after_a_latched_failure_keeps_the_failure_and_is_rethrown()
+        throws InterruptedException {
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+
+      runner.resume(
+          ID,
+          "alice",
+          object("{\"name\":{\"action\":\"maybe\"}}"),
+          tool ->
+              (task, ctx) -> {
+                ctx.step("one", String.class, () -> "a");
+                try {
+                  ctx.elicit("name", "Your name?", Name.class);
+                } catch (JsonRpcException _) {
+                  // The round remembers its failure.
+                }
+                throw new Boom("bad");
+              });
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome())
+          .isEqualTo(error(-32602, "Invalid input response 'name'"));
+      assertThat(warnings()).isEmpty();
+      assertThat(errors()).hasSize(1);
+      assertThat(errors().getFirst().getThrowableProxy().getClassName())
+          .isEqualTo(Boom.class.getName());
+    }
+
+    @Test
+    void an_error_after_an_unanswered_elicit_parks_the_task_and_is_rethrown()
+        throws InterruptedException {
+      startTask(
+          runner,
+          (task, ctx) -> {
+            try {
+              ctx.elicit("name", "Your name?", Name.class);
+            } catch (RuntimeException _) {
+              // The round remembers it is suspended.
+            }
+            throw new Boom("bad");
+          });
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+      assertThat(stored().input().pendingKey()).isEqualTo("name");
+      assertThat(warnings()).isEmpty();
+      assertThat(errors()).hasSize(1);
+      assertThat(errors().getFirst().getThrowableProxy().getClassName())
+          .isEqualTo(Boom.class.getName());
+    }
+
+    @Test
     void a_store_that_fails_on_settle_is_logged_and_nothing_escapes() throws InterruptedException {
       AtomicBoolean failing = new AtomicBoolean();
       store.beforeUpdate(id -> {

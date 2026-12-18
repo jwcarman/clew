@@ -57,7 +57,7 @@ public final class TaskResults {
   /**
    * The {@code CreateTaskResult} of a task.
    *
-   * @param record the task
+   * @param task the task
    * @param settings gives the poll interval
    * @return the result, written by the wire mapper
    */
@@ -79,7 +79,7 @@ public final class TaskResults {
    * The {@code GetTaskResult} of a task: an {@code input_required} task carries its pending request
    * under its key, a completed one its {@code CallToolResult} and a failed one its JSON-RPC error.
    *
-   * @param record the task
+   * @param task the task
    * @param settings gives the poll interval
    * @return the result, written by the wire mapper
    */

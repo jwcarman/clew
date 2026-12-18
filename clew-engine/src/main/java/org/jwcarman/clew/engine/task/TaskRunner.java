@@ -400,7 +400,15 @@ public final class TaskRunner implements AutoCloseable {
       handled = true;
     } finally {
       if (!handled) {
-        conclude(execution, taskId, () -> abnormal(taskId, tool, clock.instant()));
+        Round escaped = round;
+        conclude(
+            execution,
+            taskId,
+            () -> {
+              Instant now = clock.instant();
+              return fromRound(taskId, tool, escaped, now)
+                  .orElseGet(() -> abnormal(taskId, tool, now));
+            });
       }
     }
     Round ran = round;
@@ -503,35 +511,9 @@ public final class TaskRunner implements AutoCloseable {
     if (round == null) {
       return unexpected(taskId, tool, thrown, now);
     }
-    Optional<JsonRpcException> failure = round.failure();
-    if (failure.isPresent()) {
-      return failed(error(failure.get()), now, null);
-    }
-    if (round.overCap().isPresent()) {
-      int size = round.overCap().getAsInt();
-      return failed(
-          error(ErrorCodes.INTERNAL_ERROR, OVER_CAP, null),
-          now,
-          () ->
-              LOG.warn(
-                  "The journal of task {} (tool '{}') is {} bytes, over {} ({} bytes); record"
-                      + " smaller step results",
-                  taskId,
-                  tool,
-                  size,
-                  CAP,
-                  settings.maxJournalBytes()));
-    }
-    if (round.suspended()) {
-      PendingInput pending = round.pendingInput().orElseThrow();
-      JsonNode request = services.wire().valueToTree(pending.request());
-      ArrayNode journal = round.journalJson();
-      return new Settlement(
-          current -> current.awaitInput(pending.key(), request, journal, now),
-          TaskState.INPUT_REQUIRED,
-          null,
-          now,
-          null);
+    Optional<Settlement> fromRound = fromRound(taskId, tool, round, now);
+    if (fromRound.isPresent()) {
+      return fromRound.get();
     }
     if (thrown instanceof JsonRpcException protocol) {
       return failed(error(protocol), now, null);
@@ -558,6 +540,49 @@ public final class TaskRunner implements AutoCloseable {
         null);
   }
 
+  /**
+   * What the round itself decided, whatever else ended the work: a latched failure, an over-cap
+   * journal, or a suspension for input. Empty for no round, or a round that decided nothing.
+   */
+  private Optional<Settlement> fromRound(String taskId, String tool, Round round, Instant now) {
+    if (round == null) {
+      return Optional.empty();
+    }
+    Optional<JsonRpcException> failure = round.failure();
+    if (failure.isPresent()) {
+      return Optional.of(failed(error(failure.get()), now, null));
+    }
+    if (round.overCap().isPresent()) {
+      int size = round.overCap().getAsInt();
+      return Optional.of(
+          failed(
+              error(ErrorCodes.INTERNAL_ERROR, OVER_CAP, null),
+              now,
+              () ->
+                  LOG.warn(
+                      "The journal of task {} (tool '{}') is {} bytes, over {} ({} bytes); record"
+                          + " smaller step results",
+                      taskId,
+                      tool,
+                      size,
+                      CAP,
+                      settings.maxJournalBytes())));
+    }
+    if (round.suspended()) {
+      PendingInput pending = round.pendingInput().orElseThrow();
+      JsonNode request = services.wire().valueToTree(pending.request());
+      ArrayNode journal = round.journalJson();
+      return Optional.of(
+          new Settlement(
+              current -> current.awaitInput(pending.key(), request, journal, now),
+              TaskState.INPUT_REQUIRED,
+              null,
+              now,
+              null));
+    }
+    return Optional.empty();
+  }
+
   private static Settlement failed(JsonNode error, Instant now, Runnable warning) {
     return new Settlement(
         current -> current.settle(TaskState.FAILED, error, now),
@@ -581,14 +606,18 @@ public final class TaskRunner implements AutoCloseable {
                 thrown));
   }
 
-  /** The settle for an Error that escaped the work; the Error itself propagates to the thread. */
+  /**
+   * The settle for anything that is not a RuntimeException escaping the work (an Error or another
+   * Throwable) when the round had decided nothing; the Throwable itself propagates to the thread.
+   */
   private Settlement abnormal(String taskId, String tool, Instant now) {
     return failed(
         error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null),
         now,
         () ->
             LOG.warn(
-                "Task {} (tool '{}') failed with an Error; the task failed with \"{}\"",
+                "Task {} (tool '{}') ended abruptly with an Error or other Throwable; the task failed"
+                    + " with \"{}\"",
                 taskId,
                 tool,
                 ErrorCodes.INTERNAL_ERROR_MESSAGE));

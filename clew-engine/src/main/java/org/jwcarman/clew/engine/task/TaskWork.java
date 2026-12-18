@@ -31,7 +31,7 @@ public interface TaskWork {
   /**
    * Runs the task's tool.
    *
-   * @param record the task as this execution claimed it; its trees must not be changed
+   * @param task the task as this execution claimed it; its trees must not be changed
    * @param ctx the task's context, in which steps and elicits run
    * @return the {@code CallToolResult} tree
    */
