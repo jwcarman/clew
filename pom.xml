@@ -98,6 +98,31 @@
                 <artifactId>migratory-spring-boot-starter</artifactId>
                 <version>${migratory.version}</version>
             </dependency>
+            <!--
+                Liquibase (through migratory) and its own dependencies disagree on these Apache Commons
+                versions, and Boot manages commons-lang3 below what Liquibase asks for. Pinned to the
+                highest version requested, so the dependency convergence and upper bound rules hold.
+            -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-lang3</artifactId>
+                <version>3.22.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-text</artifactId>
+                <version>1.15.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-collections4</artifactId>
+                <version>4.6.0</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-io</groupId>
+                <artifactId>commons-io</artifactId>
+                <version>2.22.0</version>
+            </dependency>
             <dependency>
                 <groupId>org.jwcarman.methodical</groupId>
                 <artifactId>methodical-core</artifactId>
