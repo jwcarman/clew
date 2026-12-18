@@ -107,9 +107,12 @@ is the least time between an execution's progress status messages. A failed task
 is its error's message.
 
 **Running several nodes.** All nodes share one store and the same `clew.replay` keys. Every node
-needs its own `clew.tasks.node-id`, unique across the cluster (a random one is generated when it
-is unset, so only a fixed ID needs care). If a node is lost, another resumes its tasks from the
-journal when a client next reads them.
+needs its own `clew.tasks.node-id`, unique across the cluster and at most 255 characters (a random
+one is generated when it is unset, so only a fixed ID needs care). If a node is lost, another
+resumes its tasks from the journal when a client next reads them; a task whose tool sets
+`@ClewTask(onTakeover = FAIL)` is failed instead of resumed. Keep the store client's command
+timeout shorter than `clew.tasks.lease-duration`, so that a hung store call ends before the lease
+it renews runs out.
 
 **Your own store.** `TaskStore` is a set of typed operations, each with a guard that the store
 checks and applies as one atomic step. Declare a `TaskStore` bean to use one, and run
