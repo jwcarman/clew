@@ -245,8 +245,8 @@ classPath:
 - {name: org.jwcarman.clew.model.ToolAnnotations, hash: 1876174895, hierarchicalHash: 6fd4282f}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
 - {name: org.jwcarman.clew.task.jdbc.ClewTaskChangelogTest, hash: 2031988569, hierarchicalHash: 791daf59}
-- {name: org.jwcarman.clew.task.jdbc.ClewTaskChangelogTest$Checksums, hash: 1131773102,
-  hierarchicalHash: bc932c07}
+- {name: org.jwcarman.clew.task.jdbc.ClewTaskChangelogTest$Checksums, hash: 4076687357,
+  hierarchicalHash: 16c1aff56}
 - {name: org.jwcarman.clew.task.jdbc.JdbcFixture, hash: 902772559, hierarchicalHash: 35cf374f}
 - {name: org.jwcarman.clew.task.jdbc.JdbcTaskColumns, hash: 1542599058, hierarchicalHash: 5bf23192}
 - {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 2288665315, hierarchicalHash: 886a42e3}
