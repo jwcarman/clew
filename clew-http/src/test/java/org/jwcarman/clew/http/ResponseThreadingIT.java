@@ -1,0 +1,320 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.http;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.slf4j.LoggerFactory;
+import org.slf4j.bridge.SLF4JBridgeHandler;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebServerAutoConfiguration;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.JsonNode;
+
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = {"spring.main.banner-mode=off", "spring.main.log-startup-info=false"})
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ResponseThreadingIT {
+
+  /** Every status or header write seen by the filter: the method, then the calling thread. */
+  private static final Queue<Write> WRITES = new ConcurrentLinkedQueue<>();
+
+  /** Set when the streaming handler finds itself interrupted. */
+  private static final AtomicBoolean STREAM_INTERRUPTED = new AtomicBoolean();
+
+  static {
+    // Tomcat logs through java.util.logging; route it to logback, where the test config mutes it.
+    SLF4JBridgeHandler.removeHandlersForRootLogger();
+    SLF4JBridgeHandler.install();
+  }
+
+  /** One recorded write: which response method ran, on which thread. */
+  record Write(String method, String thread, boolean virtual) {
+
+    static Write of(String method) {
+      Thread current = Thread.currentThread();
+      return new Write(method, current.getName(), current.isVirtual());
+    }
+  }
+
+  /** Records the calling thread of every status and header method. */
+  static final class RecordingResponse extends HttpServletResponseWrapper {
+
+    RecordingResponse(HttpServletResponse response) {
+      super(response);
+    }
+
+    @Override
+    public void setStatus(int sc) {
+      WRITES.add(Write.of("setStatus"));
+      super.setStatus(sc);
+    }
+
+    @Override
+    public void sendError(int sc) throws IOException {
+      WRITES.add(Write.of("sendError"));
+      super.sendError(sc);
+    }
+
+    @Override
+    public void sendError(int sc, String msg) throws IOException {
+      WRITES.add(Write.of("sendError"));
+      super.sendError(sc, msg);
+    }
+
+    @Override
+    public void setContentType(String type) {
+      WRITES.add(Write.of("setContentType"));
+      super.setContentType(type);
+    }
+
+    @Override
+    public void setCharacterEncoding(String charset) {
+      WRITES.add(Write.of("setCharacterEncoding"));
+      super.setCharacterEncoding(charset);
+    }
+
+    @Override
+    public void setHeader(String name, String value) {
+      WRITES.add(Write.of("setHeader " + name));
+      super.setHeader(name, value);
+    }
+
+    @Override
+    public void addHeader(String name, String value) {
+      WRITES.add(Write.of("addHeader " + name));
+      super.addHeader(name, value);
+    }
+
+    @Override
+    public void setIntHeader(String name, int value) {
+      WRITES.add(Write.of("setIntHeader " + name));
+      super.setIntHeader(name, value);
+    }
+
+    @Override
+    public void setDateHeader(String name, long date) {
+      WRITES.add(Write.of("setDateHeader " + name));
+      super.setDateHeader(name, date);
+    }
+  }
+
+  /** An embedded Tomcat and Spring MVC around the controller, with the recording filter. */
+  @SpringBootConfiguration
+  @ImportAutoConfiguration({
+    TomcatServletWebServerAutoConfiguration.class,
+    DispatcherServletAutoConfiguration.class,
+    WebMvcAutoConfiguration.class
+  })
+  static class App {
+
+    @Bean
+    ClewEngine engine() {
+      return TestEngines.create(methods -> methods.register("test/stream", App::stream));
+    }
+
+    /** Notifies, waits, notifies again, then answers: the switch to SSE must not cancel it. */
+    private static JsonNode stream(JsonNode params, RequestContext ctx, ResponseSink sink) {
+      sink.notify(
+          new JsonRpcNotification("notifications/progress", TestEngines.JSON.readTree("{}")));
+      try {
+        Thread.sleep(200);
+      } catch (InterruptedException _) {
+        STREAM_INTERRUPTED.set(true);
+        Thread.currentThread().interrupt();
+      }
+      sink.notify(
+          new JsonRpcNotification("notifications/progress", TestEngines.JSON.readTree("{}")));
+      if (Thread.currentThread().isInterrupted()) {
+        STREAM_INTERRUPTED.set(true);
+      }
+      return TestEngines.JSON.readTree("{\"done\":true}");
+    }
+
+    @Bean
+    JsonRpcCodec codec() {
+      return new JsonRpcCodec(TestEngines.JSON);
+    }
+
+    @Bean
+    ClewHttpController controller(ClewEngine engine, JsonRpcCodec codec) {
+      return new ClewHttpController(engine, codec, ClewHttpSettings.defaults());
+    }
+
+    @Bean
+    FilterRegistrationBean<Filter> recordingFilter() {
+      Filter filter =
+          (request, response, chain) ->
+              chain.doFilter(request, new RecordingResponse((HttpServletResponse) response));
+      FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>(filter);
+      registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC);
+      return registration;
+    }
+  }
+
+  @LocalServerPort private int port;
+
+  private final HttpClient client =
+      HttpClient.newBuilder()
+          .version(HttpClient.Version.HTTP_1_1)
+          .connectTimeout(Duration.ofSeconds(5))
+          .build();
+
+  private final Logger controllerLogger =
+      (Logger) LoggerFactory.getLogger(ClewHttpController.class);
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private Level originalLevel;
+  private boolean originalAdditive;
+
+  @BeforeEach
+  void reset() {
+    WRITES.clear();
+    STREAM_INTERRUPTED.set(false);
+    originalLevel = controllerLogger.getLevel();
+    originalAdditive = controllerLogger.isAdditive();
+    controllerLogger.setAdditive(false);
+    logs.start();
+    controllerLogger.addAppender(logs);
+  }
+
+  @AfterEach
+  void restore_controller_logging() {
+    controllerLogger.detachAppender(logs);
+    controllerLogger.setLevel(originalLevel);
+    controllerLogger.setAdditive(originalAdditive);
+    logs.stop();
+    client.close();
+  }
+
+  private HttpResponse<String> post(String method) throws Exception {
+    String body =
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"%s\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\"}}}"
+            .formatted(method, ProtocolVersion.CURRENT);
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
+            .timeout(Duration.ofSeconds(5))
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
+            .header("Mcp-Method", method)
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+    return client.send(request, HttpResponse.BodyHandlers.ofString());
+  }
+
+  private static void assertWrittenOnlyOnContainerThreads() {
+    assertThat(WRITES).isNotEmpty().noneMatch(Write::virtual);
+  }
+
+  @Nested
+  class Status_and_headers {
+
+    @Test
+    void json_result_sets_headers_on_a_container_thread() throws Exception {
+      HttpResponse<String> response = post("tools/list");
+
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.headers().firstValue("Content-Type"))
+          .hasValueSatisfying(type -> assertThat(type).startsWith("application/json"));
+      assertWrittenOnlyOnContainerThreads();
+    }
+
+    @Test
+    void unknown_method_sets_404_on_a_container_thread() throws Exception {
+      HttpResponse<String> response = post("no/such");
+
+      assertThat(response.statusCode()).isEqualTo(404);
+      assertWrittenOnlyOnContainerThreads();
+    }
+
+    @Test
+    void sse_response_sets_event_stream_headers_on_a_container_thread() throws Exception {
+      HttpResponse<String> response = post("test/notify");
+
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.headers().firstValue("Content-Type"))
+          .hasValueSatisfying(type -> assertThat(type).startsWith("text/event-stream"));
+      assertThat(response.headers().firstValue("Cache-Control")).hasValue("no-cache");
+      assertThat(response.headers().firstValue("X-Accel-Buffering")).hasValue("no");
+      assertWrittenOnlyOnContainerThreads();
+    }
+
+    @Test
+    void abort_after_unexpected_failure_sets_headers_on_a_container_thread() throws Exception {
+      HttpResponse<String> response = post("test/error");
+
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.body()).contains("\"code\":-32603");
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
+      assertWrittenOnlyOnContainerThreads();
+    }
+  }
+
+  @Nested
+  class Streaming {
+
+    @Test
+    void deferred_completion_does_not_interrupt_a_streaming_handler() throws Exception {
+      HttpResponse<String> response = post("test/stream");
+
+      List<String> events = List.of(response.body().split("\n\n"));
+      assertThat(events).hasSize(3).allMatch(e -> e.startsWith("event: message\ndata: {"));
+      assertThat(events.get(0)).contains("notifications/progress");
+      assertThat(events.get(1)).contains("notifications/progress");
+      assertThat(events.get(2)).contains("\"result\"").contains("\"done\":true");
+      assertThat(STREAM_INTERRUPTED).isFalse();
+    }
+  }
+}

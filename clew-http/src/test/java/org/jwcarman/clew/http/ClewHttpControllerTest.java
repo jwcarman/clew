@@ -46,6 +46,8 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -145,7 +147,8 @@ class ClewHttpControllerTest {
   private MockHttpServletResponse exchange(MockMvc mvc, MockHttpServletRequestBuilder request)
       throws Exception {
     MvcResult result = mvc.perform(request).andReturn();
-    if (result.getRequest().isAsyncStarted()) {
+    // A request hands over a ResponseEntity first, then streams through its emitter: two cycles.
+    while (result.getRequest().isAsyncStarted()) {
       result.getAsyncResult(TimeUnit.SECONDS.toMillis(5));
       result = mvc.perform(asyncDispatch(result)).andReturn();
     }
@@ -250,6 +253,42 @@ class ClewHttpControllerTest {
 
       assertThat(response.getStatus()).isEqualTo(200);
       assertThat(response.getHeader("Mcp-Session-Id")).isNull();
+    }
+  }
+
+  @Nested
+  class Wire_body {
+
+    private static final String EVENT_PREFIX = "event: message\ndata: ";
+
+    /** Returns the codec's bytes for the result the response in {@code json} carries. */
+    private byte[] resultAsCodecWritesIt(String json) {
+      JsonNode tree = TestEngines.JSON.readTree(json);
+      JsonRpcResult result = new JsonRpcResult(tree.get("id"), tree.get("result"));
+      return codec.write(result).toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** Returns the codec's bytes for the notification in {@code json}. */
+    private byte[] notificationAsCodecWritesIt(String json) {
+      JsonRpcNotification notification =
+          (JsonRpcNotification) codec.parse(codec.readTree(json.getBytes(StandardCharsets.UTF_8)));
+      return codec.write(notification).toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void wire_body_is_byte_identical_to_the_codec_output() throws Exception {
+      byte[] json = exchange(greet()).getContentAsByteArray();
+      String sse = exchange(call("test/notify")).getContentAsString(StandardCharsets.UTF_8);
+
+      assertThat(json).isEqualTo(resultAsCodecWritesIt(new String(json, StandardCharsets.UTF_8)));
+      assertThat(sse).endsWith("\n\n");
+      List<String> events = List.of(sse.split("\n\n"));
+      assertThat(events).hasSize(2).allMatch(event -> event.startsWith(EVENT_PREFIX));
+      String notification = events.get(0).substring(EVENT_PREFIX.length());
+      String result = events.get(1).substring(EVENT_PREFIX.length());
+      assertThat(notification.getBytes(StandardCharsets.UTF_8))
+          .isEqualTo(notificationAsCodecWritesIt(notification));
+      assertThat(result.getBytes(StandardCharsets.UTF_8)).isEqualTo(resultAsCodecWritesIt(result));
     }
   }
 

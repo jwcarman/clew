@@ -15,9 +15,9 @@
  */
 package org.jwcarman.clew.http;
 
-import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
@@ -27,6 +27,8 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import tools.jackson.databind.JsonNode;
 
@@ -38,10 +40,12 @@ import tools.jackson.databind.JsonNode;
  * {@code text/event-stream}: each notification is an SSE {@code message} event, then the response
  * is the last event and the status stays 200.
  *
- * <p>Only the handler's thread calls this class (the engine enforces it). It sets the status and
- * content type on the servlet response before the first write; that is safe because the emitter is
- * a bare {@link ResponseBodyEmitter}, so Spring writes neither before the first send. Once the
- * request is closed every write is dropped.
+ * <p>Only the handler's thread calls this class (the engine enforces it), and it never touches the
+ * servlet response. The first call hands a {@link ResponseEntity} carrying the status, the headers
+ * and a new {@link ResponseBodyEmitter} to the {@link DeferredResult}; Spring applies the status
+ * and headers on a container thread, and the handler's thread only sends body text through the
+ * emitter, which is Spring's supported cross-thread path. The emitter's completion, timeout and
+ * error callbacks close the request. Once the request is closed every write is dropped.
  */
 final class HttpResponseSink implements ResponseSink {
 
@@ -55,22 +59,30 @@ final class HttpResponseSink implements ResponseSink {
     SSE
   }
 
-  private final ResponseBodyEmitter emitter;
-  private final HttpServletResponse response;
+  /** The deadline that means the request has no timeout. */
+  static final long NO_DEADLINE = 0L;
+
+  private final DeferredResult<ResponseEntity<ResponseBodyEmitter>> result;
   private final JsonRpcCodec codec;
   private final RequestLifecycle lifecycle;
+  private final long deadlineNanos;
+  private ResponseBodyEmitter emitter;
   private Mode mode = Mode.UNDECIDED;
   private boolean responded;
 
+  /**
+   * Creates a sink that hands its response to {@code result}; {@code deadlineNanos} is the {@link
+   * System#nanoTime()} by which the response must end, or {@link #NO_DEADLINE}.
+   */
   HttpResponseSink(
-      ResponseBodyEmitter emitter,
-      HttpServletResponse response,
+      DeferredResult<ResponseEntity<ResponseBodyEmitter>> result,
       JsonRpcCodec codec,
-      RequestLifecycle lifecycle) {
-    this.emitter = emitter;
-    this.response = response;
+      RequestLifecycle lifecycle,
+      long deadlineNanos) {
+    this.result = result;
     this.codec = codec;
     this.lifecycle = lifecycle;
+    this.deadlineNanos = deadlineNanos;
   }
 
   @Override
@@ -91,8 +103,8 @@ final class HttpResponseSink implements ResponseSink {
     String json = codec.write(r).toString();
     if (mode == Mode.UNDECIDED) {
       mode = Mode.JSON;
-      response.setStatus(statusOf(r));
-      response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+      handOver(
+          ResponseEntity.status(statusOf(r)).contentType(MediaType.APPLICATION_JSON).body(open()));
       send(json, MediaType.APPLICATION_JSON);
     } else {
       sendEvent(json);
@@ -106,7 +118,7 @@ final class HttpResponseSink implements ResponseSink {
 
   /** Completes the response unless the client has already gone. */
   void complete() {
-    if (!lifecycle.isClosed()) {
+    if (!lifecycle.isClosed() && emitter != null) {
       emitter.complete();
     }
   }
@@ -130,10 +142,38 @@ final class HttpResponseSink implements ResponseSink {
   private void startStreaming() {
     if (mode == Mode.UNDECIDED) {
       mode = Mode.SSE;
-      response.setContentType(EVENT_STREAM.toString());
-      response.setHeader("Cache-Control", "no-cache");
-      response.setHeader("X-Accel-Buffering", "no");
+      handOver(
+          ResponseEntity.ok()
+              .contentType(EVENT_STREAM)
+              .header("Cache-Control", "no-cache")
+              .header("X-Accel-Buffering", "no")
+              .body(open()));
     }
+  }
+
+  /**
+   * Creates the emitter with the time left until the deadline, at least 1 ms because Spring reads 0
+   * as no timeout, or with no timeout when there is no deadline.
+   */
+  private ResponseBodyEmitter open() {
+    long timeoutMillis =
+        deadlineNanos == NO_DEADLINE
+            ? 0L
+            : Math.max(1L, TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()));
+    emitter = new ResponseBodyEmitter(timeoutMillis);
+    emitter.onCompletion(lifecycle::close);
+    emitter.onTimeout(lifecycle::close);
+    emitter.onError(_ -> lifecycle.close());
+    return emitter;
+  }
+
+  /**
+   * Gives Spring the status, headers and emitter; it applies them on a container thread. If the
+   * request has already timed out or failed, Spring ignores the result and the emitter only
+   * buffers.
+   */
+  private void handOver(ResponseEntity<ResponseBodyEmitter> entity) {
+    result.setResult(entity);
   }
 
   private void sendEvent(String json) {

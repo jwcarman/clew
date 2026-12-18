@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -42,10 +43,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import tools.jackson.databind.JsonNode;
 
@@ -53,13 +56,16 @@ import tools.jackson.databind.JsonNode;
  * Serves MCP's Streamable HTTP transport: {@code POST} of one JSON-RPC message to the endpoint.
  *
  * <p>Each request runs on its own virtual thread, named {@code clew-request-N} and carrying a
- * context-propagation snapshot of the servlet thread, while the servlet thread returns at once,
- * using Spring MVC async with a {@link ResponseBodyEmitter}. A bare emitter, unlike {@code
- * SseEmitter}, does not fix the content type or status when the method returns, so the response can
- * still turn out to be plain JSON or an event stream. The emitter's completion, timeout and error
- * callbacks mean the client has gone; they interrupt the handler thread and never write. {@code
- * GET} and {@code DELETE} get Spring's 405 with {@code Allow: POST}; session and resumption headers
- * are ignored.
+ * context-propagation snapshot of the servlet thread, while the servlet thread returns at once with
+ * a {@link DeferredResult}. The handler's thread never touches the servlet response: its first
+ * output completes the {@code DeferredResult} with a {@link ResponseEntity} that carries the
+ * status, the headers and a {@link ResponseBodyEmitter}, so Spring writes status and headers on a
+ * container thread and the handler's thread only sends body text through the emitter. Whether the
+ * response is plain JSON or an event stream is decided then. The timeout and error callbacks of the
+ * {@code DeferredResult} and of the emitter mean the client has gone; they interrupt the handler
+ * thread and never write. The completion of the {@code DeferredResult} is not one of them: it
+ * happens when the emitter is handed over. {@code GET} and {@code DELETE} get Spring's 405 with
+ * {@code Allow: POST}; session and resumption headers are ignored.
  */
 @Controller
 @RequestMapping("${clew.http.path:/mcp}")
@@ -83,9 +89,12 @@ public class ClewHttpController {
     this.settings = Objects.requireNonNull(settings, "settings");
   }
 
-  /** Handles one JSON-RPC request or notification. */
+  /**
+   * Handles one JSON-RPC request or notification. Rejections and the 202 for a notification are
+   * written on the servlet thread and return {@code null}.
+   */
   @PostMapping
-  public ResponseBodyEmitter post(
+  public DeferredResult<ResponseEntity<ResponseBodyEmitter>> post(
       @RequestHeader HttpHeaders headers, HttpServletRequest request, HttpServletResponse response)
       throws IOException {
     if (!acceptsJsonAndEventStream(headers)) {
@@ -113,7 +122,7 @@ public class ClewHttpController {
     RequestContext context =
         new RequestContext(HeaderValidator.bodyProtocolVersion(message), Map.of());
     return switch (message) {
-      case JsonRpcRequest r -> startRequest(r, context, response);
+      case JsonRpcRequest r -> startRequest(r, context);
       case JsonRpcNotification n -> acceptNotification(n, response);
       case JsonRpcResponse _ ->
           writeError(
@@ -136,16 +145,23 @@ public class ClewHttpController {
     return bytes.length > limit ? Optional.empty() : Optional.of(bytes);
   }
 
-  private ResponseBodyEmitter startRequest(
-      JsonRpcRequest request, RequestContext context, HttpServletResponse response) {
+  private DeferredResult<ResponseEntity<ResponseBodyEmitter>> startRequest(
+      JsonRpcRequest request, RequestContext context) {
+    Duration timeout = settings.requestTimeout();
+    // Spring reads a timeout of 0 as none, so a nonzero timeout is at least 1 ms.
+    long timeoutMillis = timeout.isZero() ? 0L : Math.max(1L, timeout.toMillis());
+    long deadlineNanos =
+        timeout.isZero() ? HttpResponseSink.NO_DEADLINE : System.nanoTime() + timeout.toNanos();
     RequestLifecycle lifecycle = new RequestLifecycle();
-    ResponseBodyEmitter emitter = new ResponseBodyEmitter(settings.requestTimeout().toMillis());
-    emitter.onCompletion(lifecycle::close);
-    emitter.onTimeout(lifecycle::close);
-    emitter.onError(_ -> lifecycle.close());
-    HttpResponseSink sink = new HttpResponseSink(emitter, response, codec, lifecycle);
+    DeferredResult<ResponseEntity<ResponseBodyEmitter>> result =
+        new DeferredResult<>(timeoutMillis);
+    // No onCompletion: the result completes when the sink hands over the emitter, which is not the
+    // end of the request. The emitter's own callbacks take over from then on.
+    result.onTimeout(lifecycle::close);
+    result.onError(_ -> lifecycle.close());
+    HttpResponseSink sink = new HttpResponseSink(result, codec, lifecycle, deadlineNanos);
     start(() -> run(request, context, sink, lifecycle));
-    return emitter;
+    return result;
   }
 
   /**
@@ -200,7 +216,7 @@ public class ClewHttpController {
     }
   }
 
-  private ResponseBodyEmitter acceptNotification(
+  private DeferredResult<ResponseEntity<ResponseBodyEmitter>> acceptNotification(
       JsonRpcNotification notification, HttpServletResponse response) {
     start(() -> runNotification(notification));
     response.setStatus(HttpServletResponse.SC_ACCEPTED);
@@ -217,14 +233,15 @@ public class ClewHttpController {
     }
   }
 
-  private static ResponseBodyEmitter reject(HttpServletResponse response, int status) {
+  private static DeferredResult<ResponseEntity<ResponseBodyEmitter>> reject(
+      HttpServletResponse response, int status) {
     response.setStatus(status);
     return null;
   }
 
   /** Writes an error for a message that never reached the engine; a null id is omitted. */
-  private ResponseBodyEmitter writeError(HttpServletResponse response, JsonNode id, ClewException e)
-      throws IOException {
+  private DeferredResult<ResponseEntity<ResponseBodyEmitter>> writeError(
+      HttpServletResponse response, JsonNode id, ClewException e) throws IOException {
     JsonRpcError error = new JsonRpcError(id, e.code(), e.getMessage(), e.data());
     response.setStatus(ErrorStatus.httpStatus(e.code()));
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
