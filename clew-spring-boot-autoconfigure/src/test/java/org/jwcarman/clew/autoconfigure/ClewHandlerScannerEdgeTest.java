@@ -41,6 +41,8 @@ import org.springframework.context.support.GenericApplicationContext;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHandlerScannerEdgeTest {
 
+  private static final String GREET = "greet";
+
   private static final String PROTOTYPE = "prototype";
 
   private final ApplicationContextRunner runner =
@@ -151,7 +153,7 @@ class ClewHandlerScannerEdgeTest {
           })
           .run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(ToolRegistry.class).find("greet")).isEmpty();
+            assertThat(context.getBean(ToolRegistry.class).find(GREET)).isEmpty();
           });
     }
 
@@ -163,7 +165,7 @@ class ClewHandlerScannerEdgeTest {
           .withInitializer(context -> registerTypeless(context, "singleton", created))
           .run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(ToolRegistry.class).find("greet")).isEmpty();
+            assertThat(context.getBean(ToolRegistry.class).find(GREET)).isEmpty();
             assertThat(created).hasValue(0);
           });
     }
@@ -190,7 +192,7 @@ class ClewHandlerScannerEdgeTest {
                   .withUserConfiguration(ScopedProxyConfig.class)
                   .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(ToolRegistry.class).find("greet")).isEmpty();
+                    assertThat(context.getBean(ToolRegistry.class).find(GREET)).isEmpty();
                   }));
 
       assertThat(warned)

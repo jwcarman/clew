@@ -33,6 +33,8 @@ import org.springframework.util.unit.DataSize;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewPropertiesTest {
 
+  private static final String HTTP_PATH = "clew.http.path";
+
   private final ApplicationContextRunner runner =
       new ApplicationContextRunner()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
@@ -128,8 +130,7 @@ class ClewPropertiesTest {
           .withPropertyValues("clew.http.path=")
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .contains("clew.http.path");
+            assertThat(rootCause(context.getStartupFailure()).getMessage()).contains(HTTP_PATH);
           });
     }
 
@@ -140,7 +141,7 @@ class ClewPropertiesTest {
           .run(context -> {
             assertThat(context).hasFailed();
             assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .contains("clew.http.path")
+                .contains(HTTP_PATH)
                 .contains("/");
           });
     }
@@ -190,7 +191,7 @@ class ClewPropertiesTest {
 
       assertThatThrownBy(() -> new ClewProperties.Http(null, origins, limit, timeout))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("clew.http.path");
+          .hasMessageContaining(HTTP_PATH);
     }
 
     @Test

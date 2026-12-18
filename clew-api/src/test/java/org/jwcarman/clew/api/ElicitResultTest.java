@@ -26,6 +26,8 @@ import org.junit.jupiter.api.Test;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ElicitResultTest {
 
+  private static final String YES = "yes";
+
   private static String describe(ElicitResult<String> result) {
     return switch (result) {
       case ElicitResult.Accepted<String> accepted -> "accepted " + accepted.value();
@@ -46,7 +48,7 @@ class ElicitResultTest {
 
     @Test
     void accepted_carries_its_value() {
-      assertThat(new ElicitResult.Accepted<>("yes").value()).isEqualTo("yes");
+      assertThat(new ElicitResult.Accepted<>(YES).value()).isEqualTo(YES);
     }
   }
 
@@ -55,9 +57,9 @@ class ElicitResultTest {
 
     @Test
     void is_present_when_the_user_accepted() {
-      ElicitResult<String> result = new ElicitResult.Accepted<>("yes");
+      ElicitResult<String> result = new ElicitResult.Accepted<>(YES);
 
-      assertThat(result.accepted()).contains("yes");
+      assertThat(result.accepted()).contains(YES);
     }
 
     @Test

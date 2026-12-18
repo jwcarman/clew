@@ -51,6 +51,9 @@ import tools.jackson.databind.node.ObjectNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class TaskRunnerTest {
 
+  static final String INTERNAL_ERROR = "Internal error";
+  static final String STORE_DOWN = "store down";
+
   static final JsonMapper JSON = JsonMapper.builder().build();
   static final Round.Services SERVICES =
       new Round.Services(new ElicitationShapes(JSON), JSON, JSON, ReplaySettings.DEFAULTS);
@@ -277,7 +280,7 @@ class TaskRunnerTest {
       threads.joinAll();
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, "Internal error"));
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
       assertThat(warnings()).hasSize(1);
       ILoggingEvent warning = warnings().getFirst();
       assertThat(warning.getFormattedMessage()).contains(ID).contains("job");
@@ -802,7 +805,7 @@ class TaskRunnerTest {
       threads.joinAll();
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, "Internal error"));
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
       assertThat(warnings()).hasSize(1);
       assertThat(warnings().getFirst().getFormattedMessage()).contains(ID).contains("'job'");
       assertThat(errors()).hasSize(1);
@@ -815,7 +818,7 @@ class TaskRunnerTest {
       AtomicBoolean failing = new AtomicBoolean();
       store.beforeUpdate(id -> {
         if (failing.get()) {
-          throw new IllegalStateException("store down");
+          throw new IllegalStateException(STORE_DOWN);
         }
       });
       startTask(
@@ -830,7 +833,7 @@ class TaskRunnerTest {
       assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
       assertThat(warnings()).hasSize(1);
       assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
-      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo("store down");
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo(STORE_DOWN);
       assertThat(errors()).isEmpty();
     }
 
@@ -1052,7 +1055,7 @@ class TaskRunnerTest {
       AtomicBoolean failing = new AtomicBoolean(true);
       store.beforeUpdate(id -> {
         if (failing.get()) {
-          throw new IllegalStateException("store down");
+          throw new IllegalStateException(STORE_DOWN);
         }
       });
 
@@ -1061,7 +1064,7 @@ class TaskRunnerTest {
 
       assertThat(warnings()).hasSize(1);
       assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
-      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo("store down");
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo(STORE_DOWN);
       assertThat(work.interrupted).isFalse();
       work.release.countDown();
     }
@@ -1089,7 +1092,7 @@ class TaskRunnerTest {
       threads.joinAll();
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, "Internal error"));
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
       assertThat(warnings()).hasSize(1);
       assertThat(warnings().getFirst().getThrowableProxy().getMessage()).contains("null");
     }
@@ -1121,7 +1124,7 @@ class TaskRunnerTest {
       threads.joinAll();
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, "Internal error"));
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
       assertThat(warnings()).hasSize(1);
     }
   }

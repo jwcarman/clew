@@ -65,6 +65,10 @@ import tools.jackson.databind.node.ObjectNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolHandlersEdgeTest {
 
+  private static final String AS_BUILT = "as built";
+  private static final String FIRST_TEXT = "/content/0/text";
+  private static final String REGION = "region";
+
   private static final RequestContext CTX =
       RequestContext.of(
           new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
@@ -93,7 +97,7 @@ class ToolHandlersEdgeTest {
     @ClewTool
     public CallToolResult wellFormed() {
       return new CallToolResult(
-          null, ResultType.COMPLETE, List.of(TextContent.of("as built")), null, null);
+          null, ResultType.COMPLETE, List.of(TextContent.of(AS_BUILT)), null, null);
     }
 
     @ClewTool
@@ -241,7 +245,7 @@ class ToolHandlersEdgeTest {
               "{\"name\":\"limit\",\"arguments\":{\"limit\":3}}",
               CTX.withParamHeaders(Map.of("limit", "3.0")));
 
-      assertThat(result.at("/content/0/text").asString()).isEqualTo("limit 3");
+      assertThat(result.at(FIRST_TEXT).asString()).isEqualTo("limit 3");
     }
 
     @Test
@@ -254,10 +258,10 @@ class ToolHandlersEdgeTest {
     @Test
     void an_argument_whose_advertised_schema_states_no_type_never_matches_its_header()
         throws Exception {
-      Method method = Tools.class.getMethod("region", String.class);
+      Method method = Tools.class.getMethod(REGION, String.class);
       ToolSignature sig = ToolSignature.of(method, Tools.class);
       ObjectNode untyped = json.createObjectNode().put("type", "object");
-      untyped.putObject("properties").putObject("region");
+      untyped.putObject("properties").putObject(REGION);
       ToolRegistry registry = new ToolRegistry();
       registry.register(
           new RegisteredTool(
@@ -274,7 +278,7 @@ class ToolHandlersEdgeTest {
           .registerWith(own);
       MethodHandler handler = own.find(TOOLS_CALL).orElseThrow();
       JsonNode params = json.readTree("{\"name\":\"region\",\"arguments\":{\"region\":\"eu\"}}");
-      RequestContext headers = CTX.withParamHeaders(Map.of("region", "eu"));
+      RequestContext headers = CTX.withParamHeaders(Map.of(REGION, "eu"));
 
       assertThatThrownBy(() -> handler.handle(params, headers, sink))
           .isInstanceOfSatisfying(
@@ -291,7 +295,7 @@ class ToolHandlersEdgeTest {
       JsonNode result = call("{\"name\":\"well-formed\"}", CTX);
 
       assertThat(result.get("isError")).isNull();
-      assertThat(result.at("/content/0/text").asString()).isEqualTo("as built");
+      assertThat(result.at(FIRST_TEXT).asString()).isEqualTo(AS_BUILT);
       assertThat(warnings()).isEmpty();
     }
 
@@ -299,7 +303,7 @@ class ToolHandlersEdgeTest {
     void a_context_without_meta_still_runs_the_tool() {
       JsonNode result = call("{\"name\":\"well-formed\"}", RequestContext.of(null));
 
-      assertThat(result.at("/content/0/text").asString()).isEqualTo("as built");
+      assertThat(result.at(FIRST_TEXT).asString()).isEqualTo(AS_BUILT);
     }
   }
 
@@ -311,7 +315,7 @@ class ToolHandlersEdgeTest {
       JsonNode result = call("{\"name\":\"echoes\"}", CTX);
 
       assertThat(result.get("isError").asBoolean()).isTrue();
-      assertThat(result.at("/content/0/text").asString()).isEqualTo("Tool execution failed");
+      assertThat(result.at(FIRST_TEXT).asString()).isEqualTo("Tool execution failed");
       assertThat(warnings())
           .singleElement()
           .satisfies(event ->

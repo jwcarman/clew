@@ -85,8 +85,9 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class CompletionHandlersTest {
 
+  private static final String PARIS = "paris";
   private static final StringConverter STRINGS = new DefaultStringConverter();
-  private static final List<String> CITIES = List.of("paris", "park", "party");
+  private static final List<String> CITIES = List.of(PARIS, "park", "party");
   private static final String HINT = "Throw ClewProtocolException to send a protocol error";
   private static final String TEMPLATE = "files://{bucket}/{+path}";
 
@@ -402,7 +403,7 @@ class CompletionHandlersTest {
     void the_partial_value_filters() {
       completePrompt("greeting", "name", "pari");
 
-      assertThat(values(onlyResult())).containsExactly("paris");
+      assertThat(values(onlyResult())).containsExactly(PARIS);
     }
 
     @Test
@@ -864,7 +865,7 @@ class CompletionHandlersTest {
               .orElseThrow()
               .handle(params, RequestContext.of(null), sink);
 
-      assertThat(values(result)).contains("paris");
+      assertThat(values(result)).contains(PARIS);
     }
   }
 }

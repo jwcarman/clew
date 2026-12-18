@@ -52,6 +52,10 @@ import tools.jackson.databind.node.ObjectNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class RegisteredToolTest {
 
+  private static final String REGION_HEADER = "\"x-mcp-header\": \"Region\"";
+  private static final String PROPERTIES = "properties";
+  private static final String OBJECT = "object";
+
   public static class Tools {
     @ClewTool
     public String greet(String name) {
@@ -459,7 +463,7 @@ class RegisteredToolTest {
       assertThatThrownBy(() -> tool.withInputSchema(supplied))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("'region'")
-          .hasMessageContaining("\"x-mcp-header\": \"Region\"");
+          .hasMessageContaining(REGION_HEADER);
     }
 
     @Test
@@ -471,7 +475,7 @@ class RegisteredToolTest {
       assertThatThrownBy(() -> tool.withInputSchema(supplied))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("'region'")
-          .hasMessageContaining("\"x-mcp-header\": \"Region\"");
+          .hasMessageContaining(REGION_HEADER);
     }
 
     @Test
@@ -511,7 +515,7 @@ class RegisteredToolTest {
           schema(AGREEING.formatted(", \"$defs\": {\"d\": {\"type\": \"string\"}}"));
       supplied
           .withObject("/properties/email")
-          .putObject("properties")
+          .putObject(PROPERTIES)
           .putObject("domain")
           .put("type", "string");
 
@@ -526,7 +530,7 @@ class RegisteredToolTest {
       RegisteredTool tool =
           new RegisteredTool(
               sig,
-              json.createObjectNode().put("type", "object"),
+              json.createObjectNode().put("type", OBJECT),
               null,
               new HandlerInvoker(sig.handler(), new Tools(), json));
       ObjectNode supplied =
@@ -563,7 +567,7 @@ class RegisteredToolTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith("Tool 'register'")
           .hasMessageContaining("'email'")
-          .hasMessageContaining("properties");
+          .hasMessageContaining(PROPERTIES);
     }
 
     @Test
@@ -587,7 +591,7 @@ class RegisteredToolTest {
       assertThatThrownBy(() -> tool.withInputSchema(supplied))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith("Tool 'register'")
-          .hasMessageContaining("properties");
+          .hasMessageContaining(PROPERTIES);
     }
 
     @Test
@@ -613,7 +617,7 @@ class RegisteredToolTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith("Tool 'register'")
           .hasMessageContaining("'region'")
-          .hasMessageContaining("\"x-mcp-header\": \"Region\"");
+          .hasMessageContaining(REGION_HEADER);
     }
 
     @Test
@@ -679,7 +683,7 @@ class RegisteredToolTest {
       ObjectNode supplied = schema(AGREEING.formatted(""));
       supplied
           .withObject("/properties/email")
-          .putObject("properties")
+          .putObject(PROPERTIES)
           .putObject("domain")
           .put("type", "string")
           .put("x-mcp-header", "Domain");
@@ -719,15 +723,15 @@ class RegisteredToolTest {
       ToolSignature sig = ToolSignature.of(method, Tools.class);
       return new RegisteredTool(
           sig,
-          json.createObjectNode().put("type", "object"),
+          json.createObjectNode().put("type", OBJECT),
           null,
           new HandlerInvoker(sig.handler(), new Tools(), json));
     }
 
     /** A schema for {@code typed} whose header properties have the types in {@code types}. */
     private ObjectNode schema(Map<String, String> types) {
-      ObjectNode schema = json.createObjectNode().put("type", "object");
-      ObjectNode properties = schema.putObject("properties");
+      ObjectNode schema = json.createObjectNode().put("type", OBJECT);
+      ObjectNode properties = schema.putObject(PROPERTIES);
       ArrayNode required = schema.putArray("required");
       types.forEach((name, type) -> {
         String header = Character.toUpperCase(name.charAt(0)) + name.substring(1);
