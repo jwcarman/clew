@@ -17,15 +17,19 @@ package org.jwcarman.clew.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -67,26 +71,48 @@ class ClewHttpSettingsTest {
   @Nested
   class Origins {
 
+    static Stream<Arguments> rejected() {
+      String shape = "scheme://host with an optional :port and nothing else";
+      return Stream.of(
+          arguments("https://app.example/", shape),
+          arguments("https://app.example/path", shape),
+          arguments("*", shape),
+          arguments("HTTPS://app.example", "lower case"),
+          arguments("https://App.Example", "lower case"),
+          arguments("http://app.example:80", "default port"),
+          arguments("https://app.example:443", "default port"),
+          arguments("https://user@app.example", shape),
+          arguments("https://app.example?x=1", shape),
+          arguments("https://app.example#top", shape),
+          arguments("app.example", shape),
+          arguments("https://", shape),
+          arguments("https://app.example.", "trailing dot"));
+    }
+
     @ParameterizedTest
-    @ValueSource(
-        strings = {
-          "*",
-          "https://app.example/",
-          "https://app.example/path",
-          "app.example",
-          "https://user@app.example",
-          "HTTPS://app.example",
-          "https://App.Example",
-          "http://app.example:80",
-          "https://app.example:443"
-        })
-    void an_origin_a_browser_would_never_send_is_rejected(String origin) {
+    @MethodSource("rejected")
+    void an_origin_a_browser_would_never_send_is_rejected(String origin, String fragment) {
       List<String> origins = List.of(origin);
 
       assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, null))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("allowedOrigins")
+          .hasMessageContaining(fragment)
           .hasMessageContaining(origin);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "https://app.example",
+          "http://localhost:8080",
+          "http://[::1]:3000",
+          "http://app.example:443",
+          "https://app.example:80"
+        })
+    void an_origin_as_a_browser_sends_it_is_accepted(String origin) {
+      assertThat(new ClewHttpSettings(List.of(origin), 10, null).allowedOrigins())
+          .containsExactly(origin);
     }
 
     @Test
@@ -97,15 +123,6 @@ class ClewHttpSettingsTest {
       assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, null))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("allowedOrigins");
-    }
-
-    @Test
-    void origins_as_a_browser_sends_them_are_accepted() {
-      List<String> origins =
-          List.of("https://app.example", "http://localhost:8080", "http://[::1]:3000");
-
-      assertThat(new ClewHttpSettings(origins, 10, null).allowedOrigins())
-          .containsExactlyElementsOf(origins);
     }
   }
 

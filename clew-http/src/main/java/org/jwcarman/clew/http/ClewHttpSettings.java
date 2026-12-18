@@ -111,6 +111,9 @@ public record ClewHttpSettings(
     if (!origin.equals(origin.toLowerCase(Locale.ROOT))) {
       return "be lower case, as browsers send them";
     }
+    if (uri.getHost().endsWith(".")) {
+      return "not end the host with a trailing dot";
+    }
     if (("http".equals(uri.getScheme()) && uri.getPort() == 80)
         || ("https".equals(uri.getScheme()) && uri.getPort() == 443)) {
       return "omit the scheme's default port, as browsers do";

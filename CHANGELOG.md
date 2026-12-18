@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gets -32602 "Invalid cursor":
   clew never issues one.
 
+- One rule for an allowed origin: `ClewHttpSettings` owns it and `clew.http.allowed-origins` startup
+  failures now start `clew.http.allowed-origins: `. A host with a trailing dot is rejected too.
+  An unset `clew.http.request-timeout` or `clew.http.max-request-bytes` means the default
+  everywhere, instead of failing with a `NullPointerException` when the properties are built by
+  hand.
+- The autoconfigure module's tests also run the engine on a classpath without `clew-http` and
+  Spring MVC (a second surefire execution, `without-http`).
+
 ### Added
 
 - MCP 2026-07-28 model types for discovery and tools (`clew-model`). The content and result

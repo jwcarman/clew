@@ -24,8 +24,6 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.http.ClewHttpSettings;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -129,61 +127,6 @@ class ClewPropertiesTest {
             assertThat(rootCause(context.getStartupFailure()).getMessage())
                 .contains("clew.http.path")
                 .contains("/");
-          });
-    }
-  }
-
-  @Nested
-  class Origin_validation {
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {
-          "*",
-          "https://app.example/",
-          "https://app.example/path",
-          "app.example",
-          "https://app.example?x=1",
-          "https://app.example#top",
-          "https://user@app.example",
-          "https://"
-        })
-    void an_allowed_origin_that_is_not_scheme_host_and_port_fails_startup(String origin) {
-      runner
-          .withPropertyValues("clew.http.allowed-origins=" + origin)
-          .run(context -> {
-            assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .contains("clew.http.allowed-origins")
-                .contains(origin);
-          });
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"HTTPS://app.example", "https://App.Example", "http://[::A]:3000"})
-    void an_allowed_origin_that_is_not_lower_case_fails_startup(String origin) {
-      runner
-          .withPropertyValues("clew.http.allowed-origins=" + origin)
-          .run(context -> {
-            assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .contains("clew.http.allowed-origins")
-                .contains("lower case")
-                .contains(origin);
-          });
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"http://app.example:80", "https://app.example:443"})
-    void an_allowed_origin_with_its_default_port_fails_startup(String origin) {
-      runner
-          .withPropertyValues("clew.http.allowed-origins=" + origin)
-          .run(context -> {
-            assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .contains("clew.http.allowed-origins")
-                .contains("default port")
-                .contains(origin);
           });
     }
   }

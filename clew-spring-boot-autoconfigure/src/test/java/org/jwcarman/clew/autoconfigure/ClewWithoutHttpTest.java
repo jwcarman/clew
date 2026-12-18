@@ -17,150 +17,43 @@
 package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.engine.RequestContext;
-import org.jwcarman.clew.engine.RequestMeta;
-import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.dispatch.MethodRegistry;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
-import org.jwcarman.clew.http.ClewHttpController;
-import org.jwcarman.clew.http.ClewHttpSettings;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.engine.ClewEngine;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
-import org.springframework.web.servlet.DispatcherServlet;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.JsonNodeFactory;
 
-/** {@code clew-http} and Spring MVC are optional: the engine works without them. */
+/**
+ * Runs in the {@code without-http} surefire execution, whose test classpath has neither {@code
+ * clew-http} nor Spring MVC, so it refers to no class from either (not even {@code
+ * ClewHttpAutoConfiguration}, which Spring would warn about when it introspects it reflectively).
+ * The default execution skips it.
+ */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewWithoutHttpTest {
 
-  private static final AutoConfigurations CLEW =
-      AutoConfigurations.of(ClewEngineAutoConfiguration.class, ClewHttpAutoConfiguration.class);
-
-  private static final JsonMapper JSON = JsonMapper.builder().build();
-
-  /** A tool bean. */
-  public static class Greeter {
-    @ClewTool(description = "Says hello")
-    public String greet(String name) {
-      return "Hello, " + name;
-    }
+  @Test
+  void http_classes_are_absent() {
+    assertThatThrownBy(() -> Class.forName("org.jwcarman.clew.http.ClewHttpController"))
+        .isInstanceOf(ClassNotFoundException.class);
   }
 
-  private static final class NoSink implements ResponseSink {
-    @Override
-    public void notify(JsonRpcNotification n) {
-      // nothing is sent in these tests
-    }
-
-    @Override
-    public void respond(JsonRpcResponse r) {
-      // nothing is sent in these tests
-    }
-
-    @Override
-    public void cancelled() {
-      // nothing is cancelled in these tests
-    }
+  @Test
+  void spring_mvc_is_absent() {
+    assertThatThrownBy(() -> Class.forName("org.springframework.web.servlet.DispatcherServlet"))
+        .isInstanceOf(ClassNotFoundException.class);
   }
 
-  @Nested
-  class Without_clew_http_or_spring_mvc {
-
-    @Test
-    void the_engine_starts_and_lists_tools() {
-      new ApplicationContextRunner()
-          .withClassLoader(new FilteredClassLoader(ClewHttpSettings.class, DispatcherServlet.class))
-          .withConfiguration(CLEW)
-          .withBean(Greeter.class)
-          .run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean(ClewHttpSettings.class);
-            JsonNode listed =
-                context
-                    .getBean(MethodRegistry.class)
-                    .find("tools/list")
-                    .orElseThrow()
-                    .handle(
-                        JSON.readTree("{}"),
-                        RequestContext.of(
-                            new RequestMeta(
-                                ProtocolVersion.CURRENT,
-                                JsonNodeFactory.instance.objectNode(),
-                                null)),
-                        new NoSink())
-                    .get("tools");
-            assertThat(listed).hasSize(1);
-            assertThat(listed.get(0).get("name").asString()).isEqualTo("greet");
-          });
-    }
-  }
-
-  @Nested
-  class With_spring_mvc_but_without_clew_http {
-
-    @Test
-    void a_servlet_application_starts_without_the_transport() {
-      new WebApplicationContextRunner()
-          .withClassLoader(
-              new FilteredClassLoader(ClewHttpController.class, ClewHttpSettings.class))
-          .withConfiguration(CLEW)
-          .run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean(ClewHttpController.class);
-            assertThat(context).doesNotHaveBean(ClewHttpSettings.class);
-          });
-    }
-  }
-
-  @Nested
-  class Engine_side_classes {
-
-    @ParameterizedTest
-    @ValueSource(
-        classes = {
-          ClewEngineAutoConfiguration.class,
-          ClewProperties.class,
-          ClewProperties.Server.class,
-          ClewProperties.Http.class,
-          ClewHandlerScanner.class
-        })
-    void do_not_link_to_clew_http(Class<?> type) throws IOException {
-      assertThat(refersToClewHttp(type)).as("%s refers to a clew-http type", type).isFalse();
-    }
-
-    @Test
-    void the_http_auto_configuration_does() throws IOException {
-      assertThat(refersToClewHttp(ClewHttpAutoConfiguration.class)).isTrue();
-    }
-
-    /**
-     * Whether the class file names a {@code clew-http} type. Read as Latin-1, the constant pool
-     * shows every type the class refers to by its internal name.
-     */
-    private static boolean refersToClewHttp(Class<?> type) throws IOException {
-      String resource = type.getName().replace('.', '/') + ".class";
-      try (InputStream in = type.getClassLoader().getResourceAsStream(resource)) {
-        assertThat(in).as(resource).isNotNull();
-        return new String(in.readAllBytes(), StandardCharsets.ISO_8859_1)
-            .contains("org/jwcarman/clew/http/");
-      }
-    }
+  @Test
+  void the_engine_context_starts() {
+    new ApplicationContextRunner()
+        .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertThat(context).hasSingleBean(ClewEngine.class);
+        });
   }
 }

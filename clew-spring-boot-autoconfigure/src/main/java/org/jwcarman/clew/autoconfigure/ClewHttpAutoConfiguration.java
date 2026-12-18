@@ -16,6 +16,8 @@
 
 package org.jwcarman.clew.autoconfigure;
 
+import java.time.Duration;
+import java.util.List;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.http.ClewHttpController;
@@ -58,24 +60,49 @@ public class ClewHttpAutoConfiguration {
   }
 
   /**
-   * Maps the {@code clew.http.*} properties onto the transport's settings.
+   * Maps the {@code clew.http.*} properties onto the transport's settings; an unset value means the
+   * transport's default. {@link ClewHttpSettings} owns the rule for an allowed origin, so a
+   * rejection is rethrown with the property name in front.
    *
-   * @throws IllegalArgumentException if the body limit exceeds {@link
-   *     ClewHttpSettings#MAX_REQUEST_BYTES_LIMIT} or the request timeout exceeds {@link
-   *     ClewHttpSettings#MAX_REQUEST_TIMEOUT}
+   * @throws IllegalArgumentException if an allowed origin is not one a browser sends, the body
+   *     limit exceeds {@link ClewHttpSettings#MAX_REQUEST_BYTES_LIMIT} or the request timeout
+   *     exceeds {@link ClewHttpSettings#MAX_REQUEST_TIMEOUT}
    */
   static ClewHttpSettings toSettings(ClewProperties.Http http) {
-    long bytes = http.maxRequestBytes().toBytes();
+    long bytes =
+        http.maxRequestBytes() == null
+            ? ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES
+            : http.maxRequestBytes().toBytes();
     if (bytes > ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT) {
       throw new IllegalArgumentException(
           "clew.http.max-request-bytes must not exceed %d bytes, but is %d"
               .formatted(ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT, bytes));
     }
-    if (http.requestTimeout().compareTo(ClewHttpSettings.MAX_REQUEST_TIMEOUT) > 0) {
+    Duration timeout =
+        http.requestTimeout() == null
+            ? ClewHttpSettings.DEFAULT_REQUEST_TIMEOUT
+            : http.requestTimeout();
+    if (timeout.compareTo(ClewHttpSettings.MAX_REQUEST_TIMEOUT) > 0) {
       throw new IllegalArgumentException(
           "clew.http.request-timeout must not exceed %s, but is %s"
-              .formatted(ClewHttpSettings.MAX_REQUEST_TIMEOUT, http.requestTimeout()));
+              .formatted(ClewHttpSettings.MAX_REQUEST_TIMEOUT, timeout));
     }
-    return new ClewHttpSettings(http.allowedOrigins(), (int) bytes, http.requestTimeout());
+    requireAllowedOrigins(http.allowedOrigins());
+    return new ClewHttpSettings(http.allowedOrigins(), (int) bytes, timeout);
+  }
+
+  /**
+   * Builds settings from the origins alone, with valid limits, so that a rejection can only be
+   * about an origin and is named after its property.
+   */
+  private static void requireAllowedOrigins(List<String> allowedOrigins) {
+    try {
+      new ClewHttpSettings(
+          allowedOrigins,
+          ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES,
+          ClewHttpSettings.DEFAULT_REQUEST_TIMEOUT);
+    } catch (IllegalArgumentException e) {
+      throw new IllegalArgumentException("clew.http.allowed-origins: " + e.getMessage());
+    }
   }
 }

@@ -16,11 +16,8 @@
 
 package org.jwcarman.clew.autoconfigure;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
@@ -64,69 +61,15 @@ public record ClewProperties(@DefaultValue Server server, @DefaultValue Http htt
       @DefaultValue("5m") Duration requestTimeout) {
 
     /**
-     * Rejects a path that is blank or does not start with a slash, and an allowed origin that is
-     * not exactly {@code scheme://host} with an optional {@code :port}, in lower case and without
-     * the scheme's default port.
+     * Rejects a path that is blank or does not start with a slash. The allowed origins are
+     * validated once, by {@code ClewHttpSettings}, when the transport's settings are built.
      *
-     * @throws IllegalArgumentException if the path is not usable as a request mapping, or an origin
-     *     could never equal a browser's {@code Origin} header
+     * @throws IllegalArgumentException if the path is not usable as a request mapping
      */
     public Http {
       if (path == null || path.isBlank() || !path.startsWith("/")) {
         throw new IllegalArgumentException(
             "clew.http.path must start with '/', but is '%s'".formatted(path));
-      }
-      if (allowedOrigins != null) {
-        allowedOrigins.forEach(Http::requireOrigin);
-      }
-    }
-
-    /**
-     * An {@code Origin} header is {@code scheme://host[:port]} and nothing else, in lower case and
-     * without the scheme's default port, and the transport compares it exactly, so any other entry
-     * would silently never match.
-     */
-    private static void requireOrigin(String origin) {
-      String problem = originProblem(origin);
-      if (problem != null) {
-        throw new IllegalArgumentException(
-            "clew.http.allowed-origins entries must %s, but one is '%s'"
-                .formatted(problem, origin));
-      }
-    }
-
-    /** Returns what keeps {@code origin} from equalling a browser's {@code Origin}, or null. */
-    private static String originProblem(String origin) {
-      URI uri = parse(origin);
-      if (uri == null
-          || uri.getScheme() == null
-          || uri.getHost() == null
-          || !origin.equals(
-              uri.getScheme()
-                  + "://"
-                  + uri.getHost()
-                  + (uri.getPort() == -1 ? "" : ":" + uri.getPort()))) {
-        return "be scheme://host with an optional :port and nothing else (no path, trailing slash"
-            + " or wildcard)";
-      }
-      if (!origin.equals(origin.toLowerCase(Locale.ROOT))) {
-        return "be lower case, as browsers send them";
-      }
-      if (("http".equals(uri.getScheme()) && uri.getPort() == 80)
-          || ("https".equals(uri.getScheme()) && uri.getPort() == 443)) {
-        return "omit the scheme's default port, as browsers do";
-      }
-      return null;
-    }
-
-    private static URI parse(String origin) {
-      if (origin == null) {
-        return null;
-      }
-      try {
-        return new URI(origin);
-      } catch (URISyntaxException _) {
-        return null;
       }
     }
   }
