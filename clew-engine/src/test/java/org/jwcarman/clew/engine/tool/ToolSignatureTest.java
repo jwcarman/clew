@@ -161,12 +161,11 @@ class ToolSignatureTest {
     }
 
     @Test
-    void parameters_and_result_come_from_the_handler_method() {
+    void parameters_come_from_the_handler_method() {
       var sig = signature("getWeather");
       HandlerMethod handler = sig.handler();
 
       assertThat(sig.parameters()).isEqualTo(handler.parameters());
-      assertThat(sig.resultType()).isEqualTo(handler.resultType());
       assertThat(sig.returnsVoid()).isFalse();
     }
 

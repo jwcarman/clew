@@ -48,6 +48,7 @@ class InFlightRequestsTest {
     @Test
     void cancel_interrupts_the_registered_thread() throws Exception {
       var registered = new CountDownLatch(1);
+      var neverReleased = new CountDownLatch(1);
       var interrupted = new AtomicBoolean();
       var cancelRequested = new AtomicBoolean();
       Thread worker =
@@ -56,7 +57,7 @@ class InFlightRequestsTest {
                 try (Registration registration = inFlight.register("alice", ID)) {
                   registered.countDown();
                   try {
-                    Thread.sleep(TimeUnit.SECONDS.toMillis(5));
+                    neverReleased.await();
                   } catch (InterruptedException _) {
                     interrupted.set(true);
                   }
@@ -68,6 +69,8 @@ class InFlightRequestsTest {
       assertThat(inFlight.cancel("alice", ID)).isTrue();
 
       worker.join(TimeUnit.SECONDS.toMillis(5));
+      // Frees the worker if the cancel failed to interrupt it, so it cannot outlive the test.
+      neverReleased.countDown();
       assertThat(interrupted).isTrue();
       assertThat(cancelRequested).isTrue();
       assertThat(inFlight.size()).isZero();

@@ -84,8 +84,7 @@ class UserValuesTest {
     void is_written_by_the_binding_mapper() {
       Object written = values.value(Map.of("fieldName", 1));
 
-      assertThat(written).isInstanceOf(JsonNode.class);
-      assertThat(written).hasToString("{\"fieldName\":1}");
+      assertThat(written).isInstanceOf(JsonNode.class).hasToString("{\"fieldName\":1}");
     }
 
     @Test

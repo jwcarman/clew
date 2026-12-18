@@ -153,11 +153,11 @@ public final class ToolSchemaGenerator {
    * raw {@code JsonNode}.
    */
   public Optional<ObjectNode> outputSchema(ToolSignature sig) {
-    if (!isStructured(sig.resultType())) {
+    if (!isStructured(sig.handler().resultType())) {
       return Optional.empty();
     }
     SchemaBuilder builder = generator.buildMultipleSchemaDefinitions();
-    ObjectNode schema = builder.createSchemaReference(sig.resultType().type());
+    ObjectNode schema = builder.createSchemaReference(sig.handler().resultType().type());
     ObjectNode defs = builder.collectDefinitions(DEFS);
     if (!defs.isEmpty()) {
       schema.set(DEFS, defs);

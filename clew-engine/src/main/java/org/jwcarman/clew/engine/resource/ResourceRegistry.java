@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 
 /**
@@ -33,7 +34,7 @@ import org.jwcarman.clew.engine.handler.HandlerMethod;
  * {+name}} variables, then in registration order.
  *
  * <p>Registration happens at startup, before requests are served. Lookups never lock: they read a
- * concurrent map, a copy-on-write list and a list replaced whole on each template registration.
+ * concurrent map, a copy-on-write list and an immutable template list published atomically.
  */
 public final class ResourceRegistry {
 
@@ -53,7 +54,11 @@ public final class ResourceRegistry {
   private final List<RegisteredResource> ordered = new CopyOnWriteArrayList<>();
   private final Map<String, RegisteredResourceTemplate> bySkeleton = new ConcurrentHashMap<>();
   private final Map<String, RegisteredResourceTemplate> byTemplate = new ConcurrentHashMap<>();
-  private volatile List<RegisteredResourceTemplate> templates = List.of();
+
+  /** An immutable list in precedence order, replaced whole on each template registration. */
+  private final AtomicReference<List<RegisteredResourceTemplate>> templates =
+      new AtomicReference<>(List.of());
+
   private volatile boolean frozen;
 
   /**
@@ -94,11 +99,7 @@ public final class ResourceRegistry {
                   describe(signature)));
     }
     byTemplate.put(signature.uriTemplate(), template);
-    List<RegisteredResourceTemplate> next = new ArrayList<>(templates);
-    next.add(template);
-    // A stable sort, so registration order breaks a tie.
-    next.sort(PRECEDENCE);
-    templates = List.copyOf(next);
+    templates.updateAndGet(current -> withTemplate(current, template));
   }
 
   /** Returns every resource, in registration order. */
@@ -111,7 +112,7 @@ public final class ResourceRegistry {
    * them and the order {@code resources/templates/list} lists them.
    */
   public List<RegisteredResourceTemplate> templates() {
-    return templates;
+    return templates.get();
   }
 
   /** Returns the resource at exactly that URI, or empty if there is none. */
@@ -145,7 +146,7 @@ public final class ResourceRegistry {
     if (uri.length() > MAX_TEMPLATE_URI_LENGTH) {
       return Optional.empty();
     }
-    for (RegisteredResourceTemplate template : templates) {
+    for (RegisteredResourceTemplate template : templates.get()) {
       ResourceTemplateSignature signature = template.signature();
       Optional<Map<String, String>> variables = signature.template().match(uri);
       if (variables.isPresent()) {
@@ -166,7 +167,7 @@ public final class ResourceRegistry {
    * cover every kind of entry the registry holds.
    */
   public boolean isEmpty() {
-    return ordered.isEmpty() && templates.isEmpty();
+    return ordered.isEmpty() && templates.get().isEmpty();
   }
 
   /** Rejects every later registration; called once the resource handlers are registered. */
@@ -179,6 +180,16 @@ public final class ResourceRegistry {
       throw new IllegalStateException(
           "Cannot register %s '%s': the resource list was already published".formatted(kind, uri));
     }
+  }
+
+  /** Returns {@code current} with {@code template} added, in precedence order. */
+  private static List<RegisteredResourceTemplate> withTemplate(
+      List<RegisteredResourceTemplate> current, RegisteredResourceTemplate template) {
+    List<RegisteredResourceTemplate> next = new ArrayList<>(current);
+    next.add(template);
+    // A stable sort, so registration order breaks a tie.
+    next.sort(PRECEDENCE);
+    return List.copyOf(next);
   }
 
   private static String describe(ResourceTemplateSignature signature) {

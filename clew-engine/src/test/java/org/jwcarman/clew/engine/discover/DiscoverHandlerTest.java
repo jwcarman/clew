@@ -303,8 +303,8 @@ class DiscoverHandlerTest {
                   noCompletions()));
 
       assertThat(validate(result)).isEmpty();
-      assertThat(result.get("capabilities").get("resources").toString())
-          .isEqualTo("{\"listChanged\":false}");
+      assertThat(result.get("capabilities").get("resources"))
+          .hasToString("{\"listChanged\":false}");
     }
 
     @Test
@@ -335,7 +335,7 @@ class DiscoverHandlerTest {
                   registryWithOneCompleter()));
 
       assertThat(validate(result)).isEmpty();
-      assertThat(result.get("capabilities").get("completions").toString()).isEqualTo("{}");
+      assertThat(result.get("capabilities").get("completions")).hasToString("{}");
     }
   }
 }

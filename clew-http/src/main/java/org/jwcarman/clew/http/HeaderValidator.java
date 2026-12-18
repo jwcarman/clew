@@ -77,6 +77,20 @@ final class HeaderValidator {
       case JsonRpcResponse _ ->
           throw new IllegalArgumentException("A server does not accept JSON-RPC responses");
     }
+    validateProtocolVersion(headers, params);
+    String headerMethod = single(headers, METHOD_HEADER, METHOD_HEADER);
+    String nameHeader = single(headers, NAME_HEADER, NAME_HEADER);
+    if (!Objects.equals(headerMethod, method)) {
+      throw mismatch(METHOD_HEADER + " header is missing or does not match the body's method");
+    }
+    String field = NAMED_METHODS.get(method);
+    if (field != null) {
+      validateName(nameHeader, params, field);
+    }
+  }
+
+  /** Requires the protocol version header, agreeing with the body's version if it has one. */
+  private static void validateProtocolVersion(HttpHeaders headers, JsonNode params) {
     String headerVersion = single(headers, PROTOCOL_VERSION_HEADER, PROTOCOL_VERSION_HEADER);
     if (headerVersion == null) {
       throw mismatch(PROTOCOL_VERSION_HEADER + " header is required");
@@ -85,20 +99,16 @@ final class HeaderValidator {
     if (bodyVersion != null && !bodyVersion.equals(headerVersion)) {
       throw mismatch(PROTOCOL_VERSION_HEADER + " header does not match the body's protocolVersion");
     }
-    String headerMethod = single(headers, METHOD_HEADER, METHOD_HEADER);
-    String nameHeader = single(headers, NAME_HEADER, NAME_HEADER);
-    if (!Objects.equals(headerMethod, method)) {
-      throw mismatch(METHOD_HEADER + " header is missing or does not match the body's method");
-    }
-    String field = NAMED_METHODS.get(method);
-    if (field != null) {
-      JsonNode name = params == null ? null : params.get(field);
-      String expected = name != null && name.isString() ? name.asString() : null;
-      Optional<String> decoded =
-          nameHeader == null ? Optional.empty() : ParamHeaders.decode(nameHeader);
-      if (expected == null || !decoded.map(expected::equals).orElse(false)) {
-        throw mismatch(NAME_HEADER + " header is missing or does not match params." + field);
-      }
+  }
+
+  /** Requires {@code nameHeader}, decoded, to equal the string {@code params.field}. */
+  private static void validateName(String nameHeader, JsonNode params, String field) {
+    JsonNode name = params == null ? null : params.get(field);
+    String expected = name != null && name.isString() ? name.asString() : null;
+    Optional<String> decoded =
+        nameHeader == null ? Optional.empty() : ParamHeaders.decode(nameHeader);
+    if (expected == null || !decoded.map(expected::equals).orElse(false)) {
+      throw mismatch(NAME_HEADER + " header is missing or does not match params." + field);
     }
   }
 

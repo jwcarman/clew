@@ -873,8 +873,7 @@ class ClewEngineAutoConfigurationTest {
             assertThat(contents.get("text").asString()).isEqualTo("# Read me");
             assertThat(contents.get("mimeType").asString()).isEqualTo("text/markdown");
             JsonNode capabilities = call(context, "server/discover", "{}").get("capabilities");
-            assertThat(capabilities.get("resources").toString())
-                .isEqualTo("{\"listChanged\":false}");
+            assertThat(capabilities.get("resources")).hasToString("{\"listChanged\":false}");
             assertThat(capabilities.has("tools")).isFalse();
             assertThat(capabilities.has("prompts")).isFalse();
           });
@@ -994,7 +993,7 @@ class ClewEngineAutoConfigurationTest {
                         "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"review\"},"
                             + "\"argument\":{\"name\":\"code\",\"value\":\"al\"}}")
                     .get("completion");
-            assertThat(completion.get("values").toString()).isEqualTo("[\"alpha\"]");
+            assertThat(completion.get("values")).hasToString("[\"alpha\"]");
             // Spring's conversion reaches a completer's argument: "10s" is a Boot-only format.
             JsonNode paths =
                 call(
@@ -1003,7 +1002,7 @@ class ClewEngineAutoConfigurationTest {
                         "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"docs://{+path}\"},"
                             + "\"argument\":{\"name\":\"path\",\"value\":\"10s\"}}")
                     .get("completion");
-            assertThat(paths.get("values").toString()).isEqualTo("[\"PT10S\"]");
+            assertThat(paths.get("values")).hasToString("[\"PT10S\"]");
             assertThat(
                     call(context, "server/discover", "{}").get("capabilities").get("completions"))
                 .isEmpty();

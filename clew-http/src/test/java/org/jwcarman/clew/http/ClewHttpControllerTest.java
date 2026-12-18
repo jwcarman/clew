@@ -215,11 +215,11 @@ class ClewHttpControllerTest {
               .toList();
       assertValid("ProgressNotification", messages.get(0));
       assertValid("ProgressNotification", messages.get(1));
-      assertThat(messages.get(0).path("params").toString())
-          .isEqualTo(
+      assertThat(messages.get(0).path("params"))
+          .hasToString(
               "{\"progressToken\":\"p1\",\"progress\":1.0,\"total\":2.0,\"message\":\"half\"}");
-      assertThat(messages.get(1).path("params").toString())
-          .isEqualTo("{\"progressToken\":\"p1\",\"progress\":2.0,\"total\":2.0}");
+      assertThat(messages.get(1).path("params"))
+          .hasToString("{\"progressToken\":\"p1\",\"progress\":2.0,\"total\":2.0}");
       assertThat(messages.get(2).path("id").asInt()).isEqualTo(1);
       assertThat(messages.get(2).path("result").toString()).contains("progressed");
     }

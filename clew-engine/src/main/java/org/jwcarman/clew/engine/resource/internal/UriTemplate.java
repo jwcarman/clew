@@ -51,8 +51,10 @@ import java.util.regex.Pattern;
 public final class UriTemplate {
 
   private static final String OPERATORS = "#./;?&=,!@|";
-  private static final Pattern VARIABLE_NAME =
-      Pattern.compile("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");
+
+  /** Dot-separated runs of word characters; possessive, so a long name never recurses deeply. */
+  private static final Pattern VARIABLE_NAME = Pattern.compile("\\w++(?:\\.\\w++)*+");
+
   private static final String SEGMENT_EXCLUDES = "/?#";
   private static final String RESERVED = "([^?#]+)";
 
@@ -93,14 +95,15 @@ public final class UriTemplate {
     int i = 0;
     while (i < template.length()) {
       char c = template.charAt(i);
-      if (c == '{') {
-        i = parser.expression(i);
-      } else if (c == '}') {
-        throw invalid(template, "has a '}' with no '{' before it");
-      } else {
-        parser.literal.append(c);
-        i++;
-      }
+      i =
+          switch (c) {
+            case '{' -> parser.expression(i);
+            case '}' -> throw invalid(template, "has a '}' with no '{' before it");
+            default -> {
+              parser.literal.append(c);
+              yield i + 1;
+            }
+          };
     }
     return parser.build();
   }
@@ -245,52 +248,52 @@ public final class UriTemplate {
         literal.setLength(0);
       }
     }
-  }
 
-  /**
-   * The group of a {@code {name}} variable followed by {@code next} (empty at the end of the
-   * template): one or more characters other than {@code / ? #} and the first character of the
-   * literal that follows, matched possessively. Excluding that character is what makes the
-   * possessive match correct (the variable can never need to give it back), and possessive groups
-   * keep matching linear: only the single {@code {+name}} group ever backtracks.
-   */
-  private static String simpleGroup(String next) {
-    StringBuilder excluded = new StringBuilder(SEGMENT_EXCLUDES);
-    if (!next.isEmpty() && SEGMENT_EXCLUDES.indexOf(next.charAt(0)) < 0) {
-      char c = next.charAt(0);
-      if (!Character.isLetterOrDigit(c)) {
-        excluded.append('\\');
+    /**
+     * The group of a {@code {name}} variable followed by {@code next} (empty at the end of the
+     * template): one or more characters other than {@code / ? #} and the first character of the
+     * literal that follows, matched possessively. Excluding that character is what makes the
+     * possessive match correct (the variable can never need to give it back), and possessive groups
+     * keep matching linear: only the single {@code {+name}} group ever backtracks.
+     */
+    private static String simpleGroup(String next) {
+      StringBuilder excluded = new StringBuilder(SEGMENT_EXCLUDES);
+      if (!next.isEmpty() && SEGMENT_EXCLUDES.indexOf(next.charAt(0)) < 0) {
+        char c = next.charAt(0);
+        if (!Character.isLetterOrDigit(c)) {
+          excluded.append('\\');
+        }
+        excluded.append(c);
       }
-      excluded.append(c);
+      return "([^" + excluded + "]++)";
     }
-    return "([^" + excluded + "]++)";
-  }
 
-  /** The variable named by an expression, with its {@code +} already removed. */
-  private static String variableName(String template, String expression) {
-    if (expression.isEmpty()) {
-      throw invalid(template, "has an empty expression");
+    /** The variable named by an expression, with its {@code +} already removed. */
+    private static String variableName(String template, String expression) {
+      if (expression.isEmpty()) {
+        throw invalid(template, "has an empty expression");
+      }
+      char first = expression.charAt(0);
+      if (OPERATORS.indexOf(first) >= 0 || first == '+') {
+        throw invalid(
+            template,
+            "uses the operator '%c'; only {name} and {+name} expressions are supported"
+                .formatted(first));
+      }
+      if (expression.indexOf(',') >= 0) {
+        throw invalid(template, "has a list expression; name one variable per expression");
+      }
+      if (expression.endsWith("*") || expression.indexOf(':') >= 0) {
+        throw invalid(template, "uses a modifier (* or :n), which is not supported");
+      }
+      if (!VARIABLE_NAME.matcher(expression).matches()) {
+        throw invalid(
+            template,
+            "has the invalid variable name '%s'; use letters, digits and underscores"
+                .formatted(expression));
+      }
+      return expression;
     }
-    char first = expression.charAt(0);
-    if (OPERATORS.indexOf(first) >= 0 || first == '+') {
-      throw invalid(
-          template,
-          "uses the operator '%c'; only {name} and {+name} expressions are supported"
-              .formatted(first));
-    }
-    if (expression.indexOf(',') >= 0) {
-      throw invalid(template, "has a list expression; name one variable per expression");
-    }
-    if (expression.endsWith("*") || expression.indexOf(':') >= 0) {
-      throw invalid(template, "uses a modifier (* or :n), which is not supported");
-    }
-    if (!VARIABLE_NAME.matcher(expression).matches()) {
-      throw invalid(
-          template,
-          "has the invalid variable name '%s'; use letters, digits and underscores"
-              .formatted(expression));
-    }
-    return expression;
   }
 
   private static IllegalArgumentException invalid(String template, String problem) {
@@ -311,32 +314,50 @@ public final class UriTemplate {
         i++;
         continue;
       }
-      bytes.clear();
-      while (i < raw.length() && raw.charAt(i) == '%') {
-        if (i + 2 >= raw.length()) {
-          return Optional.empty();
-        }
-        int high = hexValue(raw.charAt(i + 1));
-        int low = hexValue(raw.charAt(i + 2));
-        if (high < 0 || low < 0) {
-          return Optional.empty();
-        }
-        bytes.put((byte) (high << 4 | low));
-        i += 3;
-      }
-      bytes.flip();
-      try {
-        decoded.append(
-            StandardCharsets.UTF_8
-                .newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(bytes));
-      } catch (CharacterCodingException e) {
+      i = readEscapes(raw, i, bytes);
+      if (i < 0 || !appendUtf8(bytes, decoded)) {
         return Optional.empty();
       }
     }
     return Optional.of(decoded.toString());
+  }
+
+  /**
+   * Reads the run of {@code %XX} escapes starting at {@code start} into {@code bytes}, ready to be
+   * read; returns the index after the run, or -1 if an escape in it is malformed.
+   */
+  private static int readEscapes(String raw, int start, ByteBuffer bytes) {
+    bytes.clear();
+    int i = start;
+    while (i < raw.length() && raw.charAt(i) == '%') {
+      if (i + 2 >= raw.length()) {
+        return -1;
+      }
+      int high = hexValue(raw.charAt(i + 1));
+      int low = hexValue(raw.charAt(i + 2));
+      if (high < 0 || low < 0) {
+        return -1;
+      }
+      bytes.put((byte) (high << 4 | low));
+      i += 3;
+    }
+    bytes.flip();
+    return i;
+  }
+
+  /** Appends {@code bytes} decoded as UTF-8; returns false if they are not valid UTF-8. */
+  private static boolean appendUtf8(ByteBuffer bytes, StringBuilder decoded) {
+    try {
+      decoded.append(
+          StandardCharsets.UTF_8
+              .newDecoder()
+              .onMalformedInput(CodingErrorAction.REPORT)
+              .onUnmappableCharacter(CodingErrorAction.REPORT)
+              .decode(bytes));
+      return true;
+    } catch (CharacterCodingException _) {
+      return false;
+    }
   }
 
   /** The value of an ASCII hex digit, or -1 for any other character. */

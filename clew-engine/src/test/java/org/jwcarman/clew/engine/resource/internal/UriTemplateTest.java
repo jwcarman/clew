@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.resource.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.jwcarman.clew.engine.resource.ResourceRegistry.MAX_TEMPLATE_URI_LENGTH;
 
 import java.time.Duration;
 import java.util.Map;
@@ -130,20 +131,11 @@ class UriTemplateTest {
     }
 
     @ParameterizedTest
-    @ValueSource(
-        strings = {
-          "test://template/%/data",
-          "test://template/%2/data",
-          "test://template/%zz/data",
-          "test://template/a%2/data",
-          "test://template/%C3/data",
-          "test://template/%C3%28/data",
-          "test://template/%FF/data"
-        })
-    void malformed_escape_does_not_match(String uri) {
+    @ValueSource(strings = {"%", "%2", "%zz", "a%2", "%C3", "%C3%28", "%FF"})
+    void malformed_escape_does_not_match(String value) {
       UriTemplate template = UriTemplate.parse("test://template/{id}/data");
 
-      assertThat(template.match(uri)).isEmpty();
+      assertThat(template.match("test://template/" + value + "/data")).isEmpty();
     }
 
     @Test
@@ -227,6 +219,30 @@ class UriTemplateTest {
 
       assertThat(uri).hasSizeLessThanOrEqualTo(2048);
       assertThat(result).isEmpty();
+    }
+
+    @Test
+    void a_simple_value_of_the_longest_matched_length_matches() {
+      UriTemplate template = UriTemplate.parse("notes://{id}");
+      String value = "a".repeat(MAX_TEMPLATE_URI_LENGTH - "notes://".length());
+
+      Optional<Map<String, String>> result =
+          assertTimeoutPreemptively(FAST, () -> template.match("notes://" + value));
+
+      assertThat(result).contains(Map.of("id", value));
+    }
+
+    @Test
+    void a_reserved_value_of_the_longest_matched_length_matches() {
+      UriTemplate template = UriTemplate.parse("files://{+path}");
+      String value = "a/".repeat(1019) + "bc";
+      String uri = "files://" + value;
+
+      Optional<Map<String, String>> result =
+          assertTimeoutPreemptively(FAST, () -> template.match(uri));
+
+      assertThat(uri).hasSize(MAX_TEMPLATE_URI_LENGTH);
+      assertThat(result).contains(Map.of("path", value));
     }
 
     @Test
@@ -330,6 +346,13 @@ class UriTemplateTest {
       assertThatThrownBy(() -> UriTemplate.parse(text))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining(text);
+    }
+
+    @Test
+    void accepts_a_long_dotted_variable_name() {
+      String name = "a.".repeat(2000) + "z";
+
+      assertThat(UriTemplate.parse("test://{" + name + "}").variables()).containsExactly(name);
     }
 
     @Test

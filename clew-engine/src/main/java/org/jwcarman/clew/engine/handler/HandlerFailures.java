@@ -115,12 +115,14 @@ public final class HandlerFailures {
     }
     if (thrown instanceof ArgumentException argument) {
       // The cause's message would quote the client's value, so only its class is logged.
-      LOG.debug(
-          "{}: argument '{}' could not be bound ({}); the client was told \"{}\"",
-          LogSafe.clientString(handlerLabel),
-          argument.parameterName(),
-          argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
-          argument.getMessage());
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "{}: argument '{}' could not be bound ({}); the client was told \"{}\"",
+            LogSafe.clientString(handlerLabel),
+            argument.parameterName(),
+            argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
+            argument.getMessage());
+      }
       return new JsonRpcException.InvalidParams(argument.getMessage());
     }
     // Only clew's own invoker wrapper is unwrapped: a checked exception from the handler body
@@ -177,12 +179,14 @@ public final class HandlerFailures {
    * @param problem what the handler did, such as {@code "returned null"}
    */
   public JsonRpcException badResult(String handlerLabel, String problem) {
-    LOG.warn(
-        "{} {}; the client was told only \"{}\". Return a value, or throw"
-            + " ClewProtocolException to send a protocol error.",
-        LogSafe.clientString(handlerLabel),
-        problem,
-        ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    if (LOG.isWarnEnabled()) {
+      LOG.warn(
+          "{} {}; the client was told only \"{}\". Return a value, or throw"
+              + " ClewProtocolException to send a protocol error.",
+          LogSafe.clientString(handlerLabel),
+          problem,
+          ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    }
     return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
   }
 

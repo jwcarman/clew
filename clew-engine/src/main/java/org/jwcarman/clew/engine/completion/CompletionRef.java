@@ -25,34 +25,34 @@ import tools.jackson.databind.JsonNode;
  * a resource template by its URI template as written ({@code ref/resource}, spec {@code
  * ResourceTemplateReference}).
  *
- * @param type the spec reference type, {@link #PROMPT} or {@link #RESOURCE}
+ * @param type the spec reference type, {@link #PROMPT_TYPE} or {@link #RESOURCE_TYPE}
  * @param name the prompt name, or the URI template
  */
 public record CompletionRef(String type, String name) {
 
   /** The spec type of a prompt reference. */
-  public static final String PROMPT = "ref/prompt";
+  public static final String PROMPT_TYPE = "ref/prompt";
 
   /** The spec type of a resource template reference. */
-  public static final String RESOURCE = "ref/resource";
+  public static final String RESOURCE_TYPE = "ref/resource";
 
-  /** Requires the type, one of {@link #PROMPT} and {@link #RESOURCE}, and the name. */
+  /** Requires the type, one of {@link #PROMPT_TYPE} and {@link #RESOURCE_TYPE}, and the name. */
   public CompletionRef {
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(name, "name");
-    if (!type.equals(PROMPT) && !type.equals(RESOURCE)) {
+    if (!type.equals(PROMPT_TYPE) && !type.equals(RESOURCE_TYPE)) {
       throw new IllegalArgumentException("Unknown reference type: " + type);
     }
   }
 
   /** Returns a reference to the prompt named {@code name}. */
   public static CompletionRef prompt(String name) {
-    return new CompletionRef(PROMPT, name);
+    return new CompletionRef(PROMPT_TYPE, name);
   }
 
   /** Returns a reference to the resource template written as {@code uriTemplate}. */
   public static CompletionRef resourceTemplate(String uriTemplate) {
-    return new CompletionRef(RESOURCE, uriTemplate);
+    return new CompletionRef(RESOURCE_TYPE, uriTemplate);
   }
 
   /**
@@ -71,8 +71,8 @@ public record CompletionRef(String type, String name) {
       throw new JsonRpcException.InvalidParams("completion/complete ref requires a type");
     }
     return switch (type.asString()) {
-      case PROMPT -> prompt(requiredString(ref, "name"));
-      case RESOURCE -> resourceTemplate(requiredString(ref, "uri"));
+      case PROMPT_TYPE -> prompt(requiredString(ref, "name"));
+      case RESOURCE_TYPE -> resourceTemplate(requiredString(ref, "uri"));
       default ->
           throw new JsonRpcException.InvalidParams(
               "Unknown reference type: " + LogSafe.clientString(type.asString()));
@@ -81,7 +81,7 @@ public record CompletionRef(String type, String name) {
 
   /** Returns whether this refers to a prompt rather than a resource template. */
   public boolean isPrompt() {
-    return type.equals(PROMPT);
+    return type.equals(PROMPT_TYPE);
   }
 
   /**

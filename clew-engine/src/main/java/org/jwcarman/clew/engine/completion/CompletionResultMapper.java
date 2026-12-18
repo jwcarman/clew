@@ -31,11 +31,11 @@ import tools.jackson.databind.ObjectMapper;
  */
 public final class CompletionResultMapper {
 
-  private final UserValues values;
+  private final UserValues userValues;
 
   /** Creates a mapper whose user values inside the result are written by {@code binding}. */
   public CompletionResultMapper(ObjectMapper binding) {
-    this.values = new UserValues(binding);
+    this.userValues = new UserValues(binding);
   }
 
   /** The most values a {@code CompleteResult} may carry (spec {@code CompleteResult.values}). */
@@ -51,7 +51,7 @@ public final class CompletionResultMapper {
   public CompleteResult map(Object value) {
     return switch (value) {
       case CompleteResult result ->
-          capped(withResultType(result.withMeta(values.meta(result.meta()))));
+          capped(withResultType(result.withMeta(userValues.meta(result.meta()))));
       case List<?> values -> capped(CompleteResult.of(strings(values)));
       default ->
           throw new IllegalArgumentException(

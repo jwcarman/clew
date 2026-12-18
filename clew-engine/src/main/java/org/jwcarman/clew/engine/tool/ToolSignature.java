@@ -28,7 +28,6 @@ import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
-import org.jwcarman.specular.TypeRef;
 
 /**
  * Everything clew knows about one tool method, derived once at startup: its name, title and
@@ -64,11 +63,6 @@ public record ToolSignature(String name, String title, String description, Handl
   /** Returns the tool's arguments, in method parameter order. */
   public List<HandlerParameter> parameters() {
     return handler.parameters();
-  }
-
-  /** Returns the tool's result type, or {@link HandlerMethod#VOID} for none. */
-  public TypeRef<?> resultType() {
-    return handler.resultType();
   }
 
   /** Names the tool method in a startup error, as {@link HandlerMethod#describe} does. */

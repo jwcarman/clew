@@ -82,7 +82,7 @@ class PromptSignatureTest {
     }
 
     @ClewPrompt
-    public String record(Person person) {
+    public String withRecord(Person person) {
       return person.name();
     }
 
@@ -254,11 +254,11 @@ class PromptSignatureTest {
 
     @Test
     void record_parameter_fails_startup() {
-      var m = declared("record");
+      var m = declared("withRecord");
 
       assertThatThrownBy(() -> PromptSignature.of(m, Prompts.class, STRINGS))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageStartingWith(subject("record"))
+          .hasMessageStartingWith(subject("withRecord"))
           .hasMessageContaining("'person'");
     }
 
@@ -272,7 +272,7 @@ class PromptSignatureTest {
 
     @Test
     void the_converter_in_use_decides_which_types_are_arguments() {
-      var m = declared("record");
+      var m = declared("withRecord");
       StringConverter people =
           new StringConverter() {
             @Override

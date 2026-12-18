@@ -55,11 +55,16 @@ public final class UserValues {
     return value == null || value instanceof JsonNode ? value : binding.valueToTree(value);
   }
 
-  /** Returns {@code meta} with each value written by {@link #value}; keys and order unchanged. */
+  /**
+   * Returns {@code meta} with each value written by {@link #value}; keys and order unchanged. A
+   * null {@code meta} is an absent {@code _meta}, which stays absent rather than becoming an empty
+   * object on the wire.
+   */
   public Map<String, Object> meta(Map<String, Object> meta) {
-    if (meta == null) {
-      return null;
-    }
+    return meta == null ? null : written(meta);
+  }
+
+  private Map<String, Object> written(Map<String, Object> meta) {
     Map<String, Object> json = new LinkedHashMap<>();
     meta.forEach((key, value) -> json.put(key, value(value)));
     return Collections.unmodifiableMap(json);

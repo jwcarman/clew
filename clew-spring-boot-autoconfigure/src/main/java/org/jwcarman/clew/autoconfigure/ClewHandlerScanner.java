@@ -379,9 +379,11 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         existing != null
             ? AopProxyUtils.ultimateTargetClass(existing)
             : userClass(beanFactory.getType(beanName, false));
-    if (userClass != null) {
-      warnAboutInterfaceOnlyHandlers(beanName, userClass);
+    if (userClass == null) {
+      // Spring cannot tell the bean's type without creating it, so there are no methods to scan.
+      return;
     }
+    warnAboutInterfaceOnlyHandlers(beanName, userClass);
     List<Method> handlerMethods = handlerMethods(userClass);
     if (handlerMethods.isEmpty()) {
       return;
@@ -433,8 +435,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
    */
   private void warnIfHandlers(String beanName, String reason) {
     Class<?> type = userClass(beanFactory.getType(beanName, false));
+    if (type == null) {
+      // Spring cannot tell the bean's type without creating it, so there are no methods to check.
+      return;
+    }
     List<Method> handlerMethods = handlerMethods(type);
-    if (!handlerMethods.isEmpty()) {
+    if (!handlerMethods.isEmpty() && LOG.isWarnEnabled()) {
       LOG.warn(
           "Bean '{}' ({}) has {} methods but {}, so they are not registered.",
           beanName,
@@ -503,9 +509,6 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   private static List<Method> handlerMethods(Class<?> type) {
-    if (type == null) {
-      return List.of();
-    }
     try {
       return MethodIntrospector.selectMethods(
               type, (MethodIntrospector.MetadataLookup<Method>) m -> isHandler(m) ? m : null)

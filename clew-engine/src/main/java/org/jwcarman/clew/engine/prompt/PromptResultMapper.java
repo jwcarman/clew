@@ -75,12 +75,16 @@ public final class PromptResultMapper {
     List<PromptMessage> messages =
         result.messages() == null
             ? null
-            : result.messages().stream()
-                .map(
-                    m -> m == null ? null : PromptMessage.of(m.role(), values.content(m.content())))
-                .toList();
+            : result.messages().stream().map(this::normalisedMessage).toList();
     return new GetPromptResult(
         values.meta(result.meta()), result.resultType(), result.description(), messages);
+  }
+
+  /** The message (null stays null, for the result check to reject) with its content normalised. */
+  private PromptMessage normalisedMessage(PromptMessage message) {
+    return message == null
+        ? null
+        : PromptMessage.of(message.role(), values.content(message.content()));
   }
 
   private static GetPromptResult built(List<PromptMessage> messages, String description) {

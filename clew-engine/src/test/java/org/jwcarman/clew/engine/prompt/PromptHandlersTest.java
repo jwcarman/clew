@@ -25,6 +25,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import java.lang.reflect.Method;
 import java.time.LocalDate;
 import java.util.AbstractList;
 import java.util.Arrays;
@@ -215,7 +216,7 @@ class PromptHandlersTest {
     Prompts bean = new Prompts();
     Arrays.stream(Prompts.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewPrompt.class))
-        .sorted(Comparator.comparing(m -> m.getName()))
+        .sorted(Comparator.comparing(Method::getName))
         .map(m -> RegisteredPrompt.of(PromptSignature.of(m, Prompts.class, STRINGS), bean, STRINGS))
         .forEach(prompts::register);
     handlers(prompts).registerWith(methods);
@@ -297,8 +298,8 @@ class PromptHandlersTest {
       assertThat(greeting.get("name").asString()).isEqualTo("greeting");
       assertThat(greeting.get("title").asString()).isEqualTo("Greeting");
       assertThat(greeting.get("description").asString()).isEqualTo("Greets someone");
-      assertThat(greeting.get("arguments").toString())
-          .isEqualTo(
+      assertThat(greeting.get("arguments"))
+          .hasToString(
               "[{\"name\":\"name\",\"description\":\"Who to greet\",\"required\":true},"
                   + "{\"name\":\"tone\",\"required\":false},"
                   + "{\"name\":\"times\",\"required\":false}]");
@@ -310,8 +311,8 @@ class PromptHandlersTest {
 
       JsonNode contextual = onlyResult().get("prompts").get(1);
       assertThat(contextual.get("name").asString()).isEqualTo("contextual");
-      assertThat(contextual.get("arguments").toString())
-          .isEqualTo("[{\"name\":\"topic\",\"required\":true}]");
+      assertThat(contextual.get("arguments"))
+          .hasToString("[{\"name\":\"topic\",\"required\":true}]");
     }
 
     @Test

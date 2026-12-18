@@ -471,29 +471,6 @@ class CompletionHandlersTest {
     }
 
     @Test
-    void unknown_template_is_invalid_params() {
-      complete(
-          "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"files://{id}\"},"
-              + "\"argument\":{\"name\":\"id\",\"value\":\"x\"}}");
-
-      JsonRpcError error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error.message()).isEqualTo("Unknown resource template: files://{id}");
-    }
-
-    @Test
-    void a_static_resource_has_no_arguments_to_complete() {
-      complete(
-          "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"files://readme\"},"
-              + "\"argument\":{\"name\":\"id\",\"value\":\"x\"}}");
-
-      JsonRpcError error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error.message())
-          .isEqualTo("Resource 'files://readme' has no arguments to complete");
-    }
-
-    @Test
     void an_unknown_prompt_name_is_echoed_log_safe() {
       String name = "a\nb" + "x".repeat(150);
       complete(
@@ -523,15 +500,36 @@ class CompletionHandlersTest {
       assertThat(error.message()).isEqualTo("Unknown argument 'nickname' of prompt 'greeting'");
     }
 
-    @Test
-    void unknown_ref_type_is_invalid_params() {
-      complete(
-          "{\"ref\":{\"type\":\"ref/tool\",\"name\":\"greeting\"},"
-              + "\"argument\":{\"name\":\"name\",\"value\":\"x\"}}");
+    static Stream<Arguments> refs_to_nothing_completable() {
+      return Stream.of(
+          arguments(
+              named(
+                  "an_unknown_template",
+                  "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"files://{id}\"},"
+                      + "\"argument\":{\"name\":\"id\",\"value\":\"x\"}}"),
+              "Unknown resource template: files://{id}"),
+          arguments(
+              named(
+                  "a_static_resource_which_has_no_arguments",
+                  "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"files://readme\"},"
+                      + "\"argument\":{\"name\":\"id\",\"value\":\"x\"}}"),
+              "Resource 'files://readme' has no arguments to complete"),
+          arguments(
+              named(
+                  "an_unknown_ref_type",
+                  "{\"ref\":{\"type\":\"ref/tool\",\"name\":\"greeting\"},"
+                      + "\"argument\":{\"name\":\"name\",\"value\":\"x\"}}"),
+              "Unknown reference type: ref/tool"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("refs_to_nothing_completable")
+    void a_ref_to_nothing_completable_is_invalid_params(String params, String message) {
+      complete(params);
 
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error.message()).isEqualTo("Unknown reference type: ref/tool");
+      assertThat(error.message()).isEqualTo(message);
     }
 
     static Stream<Arguments> malformed_params() {

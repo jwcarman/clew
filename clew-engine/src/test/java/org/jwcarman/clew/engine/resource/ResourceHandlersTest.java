@@ -250,7 +250,7 @@ class ResourceHandlersTest {
     Resources bean = new Resources();
     Arrays.stream(Resources.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewResource.class))
-        .sorted(Comparator.comparing(m -> m.getName()))
+        .sorted(Comparator.comparing(Method::getName))
         .map(m -> RegisteredResource.of(ResourceSignature.of(m, Resources.class), bean))
         .forEach(resources::register);
     Templates templates = new Templates();
@@ -357,11 +357,12 @@ class ResourceHandlersTest {
       assertThat(result.has("nextCursor")).isFalse();
       assertThat(result.get("resources")).hasSize(14);
       JsonNode bytes = result.get("resources").get(1);
-      assertThat(bytes.toString())
-          .isEqualTo("{\"uri\":\"test://bytes\",\"name\":\"picture\",\"mimeType\":\"image/png\"}");
+      assertThat(bytes)
+          .hasToString(
+              "{\"uri\":\"test://bytes\",\"name\":\"picture\",\"mimeType\":\"image/png\"}");
       JsonNode text = result.get("resources").get(10);
-      assertThat(text.toString())
-          .isEqualTo(
+      assertThat(text)
+          .hasToString(
               "{\"uri\":\"test://text\",\"name\":\"text\",\"title\":\"Text\","
                   + "\"description\":\"Some text\",\"mimeType\":\"text/plain\"}");
     }
@@ -388,8 +389,8 @@ class ResourceHandlersTest {
       assertThat(result.get("resultType").asString()).isEqualTo("complete");
       assertThat(result.get("ttlMs").asInt()).isZero();
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
-      assertThat(onlyContents(result).toString())
-          .isEqualTo("{\"uri\":\"test://text\",\"mimeType\":\"text/plain\",\"text\":\"hello\"}");
+      assertThat(onlyContents(result))
+          .hasToString("{\"uri\":\"test://text\",\"mimeType\":\"text/plain\",\"text\":\"hello\"}");
     }
 
     @Test
@@ -498,8 +499,8 @@ class ResourceHandlersTest {
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode templates = result.get("resourceTemplates");
       assertThat(templates).hasSize(5);
-      assertThat(templates.get(0).toString())
-          .isEqualTo(
+      assertThat(templates.get(0))
+          .hasToString(
               "{\"uriTemplate\":\"test://template/{id}/data\",\"name\":\"data\","
                   + "\"title\":\"Data\",\"description\":\"Data by id\","
                   + "\"mimeType\":\"application/json\"}");
@@ -532,8 +533,8 @@ class ResourceHandlersTest {
 
       JsonNode result = onlyResult();
       assertThat(validate("ReadResourceResult", result)).isEmpty();
-      assertThat(onlyContents(result).toString())
-          .isEqualTo(
+      assertThat(onlyContents(result))
+          .hasToString(
               "{\"uri\":\"test://template/123/data\",\"mimeType\":\"application/json\","
                   + "\"text\":\"{\\\"id\\\":\\\"123\\\",\\\"context\\\":true}\"}");
     }
@@ -679,9 +680,17 @@ class ResourceHandlersTest {
   @Nested
   class Rendering {
 
-    @Test
-    void a_null_contents_is_the_resources_failure_and_a_warning() {
-      read("test://holey");
+    static Stream<Arguments> null_contents() {
+      return Stream.of(
+          arguments(named("a_null_contents", "test://holey")),
+          arguments(named("a_result_without_contents", "test://result-without-contents")),
+          arguments(named("a_result_holding_null_contents", "test://result-holding-null")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("null_contents")
+    void null_contents_are_the_resources_failure_and_a_warning(String uri) {
+      read(uri);
 
       assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(warnings())
@@ -689,7 +698,7 @@ class ResourceHandlersTest {
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage())
-                .contains("resource 'test://holey'")
+                .contains("resource '" + uri + "'")
                 .contains("null contents");
           });
     }
@@ -706,36 +715,6 @@ class ResourceHandlersTest {
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage()).contains("resource 'test://exploding-list'");
-          });
-    }
-
-    @Test
-    void a_result_without_contents_is_the_resources_failure_and_a_warning() {
-      read("test://result-without-contents");
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(warnings())
-          .singleElement()
-          .satisfies(event -> {
-            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
-            assertThat(event.getFormattedMessage())
-                .contains("resource 'test://result-without-contents'")
-                .contains("null contents");
-          });
-    }
-
-    @Test
-    void a_result_holding_null_contents_is_the_resources_failure_and_a_warning() {
-      read("test://result-holding-null");
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(warnings())
-          .singleElement()
-          .satisfies(event -> {
-            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
-            assertThat(event.getFormattedMessage())
-                .contains("resource 'test://result-holding-null'")
-                .contains("null contents");
           });
     }
 

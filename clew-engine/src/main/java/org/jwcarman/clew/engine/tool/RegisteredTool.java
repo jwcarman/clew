@@ -50,9 +50,12 @@ public record RegisteredTool(
    */
   private static final Set<String> DATA_KEYWORDS = Set.of("default", "examples", "const", "enum");
 
+  /** The keyword mapping an object schema's property names to their schemas. */
+  private static final String PROPERTIES = "properties";
+
   /** Keywords whose values map names to schemas. */
   private static final Set<String> SCHEMA_MAPS =
-      Set.of("properties", "patternProperties", "$defs", "definitions", "dependentSchemas");
+      Set.of(PROPERTIES, "patternProperties", "$defs", "definitions", "dependentSchemas");
 
   /** The Java types an {@code "integer"} header suits. */
   private static final Set<Class<?>> INTEGRAL =
@@ -120,7 +123,7 @@ public record RegisteredTool(
       throw new IllegalStateException(
           subject + ": its input schema's root must be \"type\": \"object\"");
     }
-    if (!(schema.get("properties") instanceof ObjectNode properties)) {
+    if (!(schema.get(PROPERTIES) instanceof ObjectNode properties)) {
       throw new IllegalStateException(
           subject + ": its input schema has no \"properties\" object naming its arguments");
     }
@@ -230,7 +233,7 @@ public record RegisteredTool(
       if (key.equals(ToolSchemaGenerator.X_MCP_HEADER)) {
         throw misplacedHeader(subject, at);
       }
-      if (key.equals("properties") && value instanceof ObjectNode arguments) {
+      if (key.equals(PROPERTIES) && value instanceof ObjectNode arguments) {
         for (String argument : arguments.propertyNames()) {
           requireNestedHeaderFree(subject, arguments.get(argument), at + "/" + argument);
         }

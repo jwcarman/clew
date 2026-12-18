@@ -81,40 +81,40 @@ class HandlerMethodTest {
 
     public String contextNamedLikeAnArgument(
         @ClewParam(name = "city") String town, ClewContext city) {
-      return town;
+      return town + city;
     }
 
     public String withContext(ClewContext ctx, String city) {
-      return city;
+      return city + ctx;
     }
 
     public String annotatedContext(
         String city, @ClewParam(required = true, description = "Ignored") ClewContext ctx) {
-      return city;
+      return city + ctx;
     }
 
     public String optionalContext(Optional<ClewContext> ctx) {
-      return "";
+      return String.valueOf(ctx);
     }
 
     public String contextList(List<? extends ClewContext> contexts) {
-      return "";
+      return String.valueOf(contexts);
     }
 
     public String contextArray(ClewContext[] contexts) {
-      return "";
+      return Arrays.toString(contexts);
     }
 
     public String contextMap(Map<String, ClewContext> contexts) {
-      return "";
+      return String.valueOf(contexts);
     }
 
     public String contextImplementation(OwnContext ctx) {
-      return "";
+      return String.valueOf(ctx);
     }
 
     public String genericContextImplementation(GenericContext<String> ctx) {
-      return "";
+      return String.valueOf(ctx);
     }
 
     public void nothing() {
@@ -179,7 +179,7 @@ class HandlerMethodTest {
     }
 
     String packagePrivate() {
-      return "";
+      return hidden();
     }
 
     private String hidden() {

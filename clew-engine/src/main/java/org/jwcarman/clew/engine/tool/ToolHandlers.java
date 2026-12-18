@@ -68,7 +68,7 @@ public final class ToolHandlers {
   private static final TypeReference<Map<String, Object>> SCHEMA_TYPE = new TypeReference<>() {};
 
   /** An integer header: a plain decimal, optionally with a zero fraction (SEP-2243: 42.0 is 42). */
-  private static final Pattern INTEGER_HEADER = Pattern.compile("-?(0|[1-9][0-9]*)(\\.0+)?");
+  private static final Pattern INTEGER_HEADER = Pattern.compile("-?(0|[1-9]\\d*)(\\.0+)?");
 
   /** The largest integer SEP-2243 allows in a header: JavaScript's 2^53 - 1. */
   private static final BigInteger MAX_SAFE_INTEGER =

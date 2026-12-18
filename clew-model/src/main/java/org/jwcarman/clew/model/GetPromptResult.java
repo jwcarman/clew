@@ -41,7 +41,7 @@ public record GetPromptResult(
   }
 
   /** Returns a complete result with the given messages. */
-  public static GetPromptResult of(List<? extends PromptMessage> messages) {
+  public static GetPromptResult of(List<PromptMessage> messages) {
     return new GetPromptResult(null, ResultType.COMPLETE, null, List.copyOf(messages));
   }
 

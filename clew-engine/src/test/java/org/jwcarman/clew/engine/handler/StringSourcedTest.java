@@ -44,7 +44,7 @@ class StringSourcedTest {
       return name + count + color + id + ctx;
     }
 
-    public String record(String name, Person person) {
+    public String withRecord(String name, Person person) {
       return name + person;
     }
 
@@ -86,12 +86,12 @@ class StringSourcedTest {
 
   @Test
   void an_unconvertible_parameter_fails_startup_naming_the_method_and_the_parameter() {
-    HandlerMethod handler = handler("record");
+    HandlerMethod handler = handler("withRecord");
     StringConverter converter = new DefaultStringConverter();
 
     assertThatThrownBy(() -> StringSourced.requireConvertible(handler, "Prompt method", converter))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageStartingWith("Prompt method " + Handlers.class.getName() + ".record")
+        .hasMessageStartingWith("Prompt method " + Handlers.class.getName() + ".withRecord")
         .hasMessageContaining("'person'")
         .hasMessageContaining(Person.class.getName())
         .hasMessageContaining(DefaultStringConverter.class.getName());
@@ -112,7 +112,7 @@ class StringSourcedTest {
 
   @Test
   void the_converter_in_use_decides() {
-    HandlerMethod handler = handler("record");
+    HandlerMethod handler = handler("withRecord");
     StringConverter converter = new PersonConverter();
 
     assertThatCode(() -> StringSourced.requireConvertible(handler, "Prompt method", converter))

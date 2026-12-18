@@ -18,6 +18,9 @@ package org.jwcarman.clew.http;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
@@ -46,6 +49,14 @@ final class TestEngines {
 
   /** A value the tests set on the servlet thread, to check it reaches the tool's thread. */
   static final ThreadLocal<String> CALLER = new ThreadLocal<>();
+
+  /**
+   * Released once a response has switched to SSE, which a container thread does after the first
+   * notification. A handler that must still be running at that moment waits for it; a test that
+   * calls one installs a fresh latch and releases it when it sees the switch.
+   */
+  static final AtomicReference<CountDownLatch> SWITCHED_TO_SSE =
+      new AtomicReference<>(new CountDownLatch(0));
 
   /** Tools the transport tests call. */
   public static class Tools {
@@ -92,15 +103,15 @@ final class TestEngines {
     }
 
     /**
-     * Reports progress, waits 200 ms, reports again, then answers whether anything interrupted it:
-     * the switch to SSE must not.
+     * Reports progress, waits until the response has switched to SSE, reports again, then answers
+     * whether anything interrupted it: the switch must not.
      */
     @ClewTool
     public String slowProgress(ClewContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       boolean interrupted = false;
       try {
-        Thread.sleep(200);
+        awaitSwitchToSse();
       } catch (InterruptedException _) {
         interrupted = true;
         Thread.currentThread().interrupt();
@@ -111,6 +122,17 @@ final class TestEngines {
   }
 
   private TestEngines() {}
+
+  /**
+   * Waits for {@link #SWITCHED_TO_SSE}.
+   *
+   * @throws IllegalStateException if the response has not switched within five seconds
+   */
+  static void awaitSwitchToSse() throws InterruptedException {
+    if (!SWITCHED_TO_SSE.get().await(5, TimeUnit.SECONDS)) {
+      throw new IllegalStateException("The response never switched to SSE");
+    }
+  }
 
   /**
    * Returns an engine with the tools, {@code test/notify}, {@code test/principal} (echoes the

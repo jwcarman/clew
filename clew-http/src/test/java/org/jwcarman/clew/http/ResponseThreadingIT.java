@@ -34,6 +34,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -115,6 +116,7 @@ class ResponseThreadingIT {
     public void setContentType(String type) {
       WRITES.add(Write.of("setContentType"));
       super.setContentType(type);
+      noteContentType(type);
     }
 
     @Override
@@ -127,12 +129,25 @@ class ResponseThreadingIT {
     public void setHeader(String name, String value) {
       WRITES.add(Write.of("setHeader " + name));
       super.setHeader(name, value);
+      if ("Content-Type".equalsIgnoreCase(name)) {
+        noteContentType(value);
+      }
     }
 
     @Override
     public void addHeader(String name, String value) {
       WRITES.add(Write.of("addHeader " + name));
       super.addHeader(name, value);
+      if ("Content-Type".equalsIgnoreCase(name)) {
+        noteContentType(value);
+      }
+    }
+
+    /** Releases a handler waiting for the switch to SSE once the response says event-stream. */
+    private static void noteContentType(String type) {
+      if (type != null && type.startsWith("text/event-stream")) {
+        TestEngines.SWITCHED_TO_SSE.get().countDown();
+      }
     }
 
     @Override
@@ -162,12 +177,15 @@ class ResponseThreadingIT {
       return TestEngines.create(methods -> methods.register("test/stream", App::stream));
     }
 
-    /** Notifies, waits, notifies again, then answers: the switch to SSE must not cancel it. */
+    /**
+     * Notifies, waits until the response has switched to SSE, notifies again, then answers: the
+     * switch must not cancel it.
+     */
     private static JsonNode stream(JsonNode params, RequestContext ctx, ResponseSink sink) {
       sink.notify(
           new JsonRpcNotification("notifications/progress", TestEngines.JSON.readTree("{}")));
       try {
-        Thread.sleep(200);
+        TestEngines.awaitSwitchToSse();
       } catch (InterruptedException _) {
         STREAM_INTERRUPTED.set(true);
         Thread.currentThread().interrupt();
@@ -218,6 +236,7 @@ class ResponseThreadingIT {
   void reset() {
     WRITES.clear();
     STREAM_INTERRUPTED.set(false);
+    TestEngines.SWITCHED_TO_SSE.set(new CountDownLatch(1));
     originalAdditive = controllerLogger.isAdditive();
     controllerLogger.setAdditive(false);
     logs.start();
