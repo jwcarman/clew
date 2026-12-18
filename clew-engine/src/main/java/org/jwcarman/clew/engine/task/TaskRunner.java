@@ -30,6 +30,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -261,7 +262,7 @@ public final class TaskRunner implements AutoCloseable {
     }
     Lease lease = newLease(now);
     return launch(
-        () -> store.resume(taskId, principal, inputResponses, lease, now), lease, workFor);
+        taskId, () -> store.resume(taskId, principal, inputResponses, lease, now), lease, workFor);
   }
 
   /**
@@ -299,7 +300,7 @@ public final class TaskRunner implements AutoCloseable {
       return Optional.empty();
     }
     Lease lease = newLease(now);
-    return launch(() -> store.claim(taskId, lease, now), lease, workFor);
+    return launch(taskId, () -> store.claim(taskId, lease, now), lease, workFor);
   }
 
   /**
@@ -336,10 +337,13 @@ public final class TaskRunner implements AutoCloseable {
    * takes it.
    */
   private Optional<TaskRecord> launch(
-      Supplier<Optional<TaskRecord>> acquire, Lease lease, Function<String, TaskWork> workFor) {
+      String taskId,
+      Supplier<Optional<TaskRecord>> acquire,
+      Lease lease,
+      Function<String, TaskWork> workFor) {
     boolean handed = false;
     try {
-      TaskRecord task = acquire.get().orElse(null);
+      TaskRecord task = acquired(taskId, acquire, lease).orElse(null);
       if (task == null) {
         return Optional.empty();
       }
@@ -355,6 +359,37 @@ public final class TaskRunner implements AutoCloseable {
       if (!handed) {
         release();
       }
+    }
+  }
+
+  /**
+   * Makes the claim or resume. One that throws may still have applied, its reply lost: the task is
+   * read back, and if it is working under {@code lease}, the lease just minted for this call, the
+   * call applied and the task is this node's to run. Otherwise the failure escapes and the task is
+   * left as it is.
+   */
+  private Optional<TaskRecord> acquired(
+      String taskId, Supplier<Optional<TaskRecord>> acquire, Lease lease) {
+    try {
+      return acquire.get();
+    } catch (RuntimeException e) {
+      Optional<TaskRecord> stored;
+      try {
+        stored = store.get(taskId);
+      } catch (RuntimeException readFailure) {
+        e.addSuppressed(readFailure);
+        throw e;
+      }
+      TaskRecord task =
+          stored
+              .filter(read -> read.phase().state() == TaskState.WORKING)
+              .filter(read -> lease.equals(read.lease()))
+              .orElseThrow(() -> e);
+      LOG.debug(
+          "The claim or resume of task {} threw after the store applied it; it runs on node {}",
+          taskId,
+          settings.nodeId());
+      return Optional.of(task);
     }
   }
 
@@ -693,13 +728,35 @@ public final class TaskRunner implements AutoCloseable {
   /**
    * Settles the task, retrying a settle the store threw on while the lease lasts; a failure that
    * outlasts the retries is logged, and the lease lapses into a takeover.
+   *
+   * <p>The settlement's WARN is logged once if its write applied. A settle that threw and was then
+   * refused may have applied before its reply was lost: the task is read back, and the WARN is
+   * logged if the task holds exactly this settlement's outcome, not if it was cancelled or settled
+   * otherwise in between.
    */
   private void settle(TaskExecution execution, Supplier<Settlement> outcome) {
     try {
       // Building the outcome writes trees (the pending request, the journal), so it fails here too.
       Settlement settlement = outcome.get();
-      if (retry.write(execution, () -> fenced(execution, settlement.write()))
-          && settlement.warning() != null) {
+      AtomicBoolean threw = new AtomicBoolean();
+      boolean applied =
+          retry.write(
+              execution,
+              () -> {
+                try {
+                  return fenced(execution, settlement.write());
+                } catch (RuntimeException e) {
+                  threw.set(true);
+                  throw e;
+                }
+              });
+      if (settlement.warning() == null) {
+        return;
+      }
+      if (!applied && threw.get()) {
+        applied = store.get(execution.taskId()).filter(settlement.landed()).isPresent();
+      }
+      if (applied) {
         settlement.warning().run();
       }
     } catch (RuntimeException e) {
@@ -735,13 +792,18 @@ public final class TaskRunner implements AutoCloseable {
                 execution,
                 () -> fenced(execution, held -> store.recordJournal(taskId, held, journal)));
       } catch (RuntimeException e) {
-        execution.abandon();
-        LOG.warn(
-            "Recording the journal of task {} failed; it stops on node {}, and once its lease lapses"
-                + " the next read takes it over",
-            taskId,
-            settings.nodeId(),
-            e);
+        if (execution.stopped()) {
+          // Cancelled, or the lease was lost, while the write was retried: nothing to warn about.
+          LOG.debug("Task {} stopped while its journal write was retried", taskId);
+        } else {
+          execution.abandon();
+          LOG.warn(
+              "Recording the journal of task {} failed; it stops on node {}, and once its lease"
+                  + " lapses the next read takes it over",
+              taskId,
+              settings.nodeId(),
+              e);
+        }
         throw new IllegalStateException("Task " + taskId + " could not record its journal", e);
       }
       if (recorded) {
@@ -765,10 +827,28 @@ public final class TaskRunner implements AutoCloseable {
         execution.statusWritten(now);
       }
     } catch (RuntimeException e) {
-      LOG.warn(
-          "Writing the status of task {} failed; the report was dropped and the task goes on",
-          execution.taskId(),
-          e);
+      statusFailed(execution, now, e);
+    }
+  }
+
+  /**
+   * Logs a failed status write: the first of an outage in full, then at most one WARN per lease
+   * duration, without the stack trace.
+   */
+  private void statusFailed(TaskExecution execution, Instant now, RuntimeException e) {
+    switch (execution.statusFailed(now, settings.leaseDuration())) {
+      case FIRST ->
+          LOG.warn(
+              "Writing the status of task {} failed; the report was dropped and the task goes on",
+              execution.taskId(),
+              e);
+      case REPEAT ->
+          LOG.warn(
+              "Writing the status of task {} still fails ({}); reports are dropped and the task goes"
+                  + " on",
+              execution.taskId(),
+              e.toString());
+      case QUIET -> LOG.debug("Writing the status of task {} failed", execution.taskId());
     }
   }
 
@@ -777,8 +857,10 @@ public final class TaskRunner implements AutoCloseable {
    *
    * @param write the store write, fenced by the lease it is given
    * @param warning the WARN, or null for none
+   * @param landed whether a task read back holds this settlement's outcome; null with no warning
    */
-  private record Settlement(Predicate<Lease> write, Runnable warning) {}
+  private record Settlement(
+      Predicate<Lease> write, Runnable warning, Predicate<TaskRecord> landed) {}
 
   /** The settle, in the order a plain round settles. */
   private Settlement outcome(
@@ -809,7 +891,7 @@ public final class TaskRunner implements AutoCloseable {
           taskId, tool, new IllegalStateException("The task's work returned null"), now);
     }
     return new Settlement(
-        held -> store.settle(taskId, held, TaskState.COMPLETED, result, now), null);
+        held -> store.settle(taskId, held, TaskState.COMPLETED, result, now), null, null);
   }
 
   /**
@@ -847,14 +929,18 @@ public final class TaskRunner implements AutoCloseable {
       ArrayNode journal = round.journalJson();
       return Optional.of(
           new Settlement(
-              held -> store.awaitInput(taskId, held, pending.key(), request, journal, now), null));
+              held -> store.awaitInput(taskId, held, pending.key(), request, journal, now),
+              null,
+              null));
     }
     return Optional.empty();
   }
 
   private Settlement failed(String taskId, JsonNode error, Instant now, Runnable warning) {
     return new Settlement(
-        held -> store.settle(taskId, held, TaskState.FAILED, error, now), warning);
+        held -> store.settle(taskId, held, TaskState.FAILED, error, now),
+        warning,
+        read -> read.phase().state() == TaskState.FAILED && error.equals(read.phase().outcome()));
   }
 
   private Settlement unexpected(String taskId, String tool, Throwable thrown, Instant now) {

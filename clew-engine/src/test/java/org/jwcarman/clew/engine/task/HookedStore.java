@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 
@@ -35,11 +36,15 @@ final class HookedStore implements TaskStore {
   enum Write {
     RECORD_JOURNAL,
     REPORT_STATUS,
-    SETTLE
+    SETTLE,
+    AWAIT_INPUT,
+    CLAIM,
+    RESUME
   }
 
   private final InMemoryTaskStore delegate;
   private final Map<Write, AtomicInteger> failures = counters();
+  private final Map<Write, AtomicInteger> lostReplies = counters();
   private final Map<Write, AtomicInteger> attempts = counters();
   private final AtomicReference<Consumer<String>> beforeUpdate =
       new AtomicReference<>(taskId -> {});
@@ -84,6 +89,14 @@ final class HookedStore implements TaskStore {
     failures.get(write).set(times);
   }
 
+  /**
+   * Makes the next {@code times} calls of {@code write} reach the store and then throw, as a reply
+   * lost after the store applied the write would; the calls after them return normally.
+   */
+  void applyThenThrowNext(Write write, int times) {
+    lostReplies.get(write).set(times);
+  }
+
   /** Makes every later call of {@code write} throw before it reaches the store. */
   void failAlways(Write write) {
     failNext(write, Integer.MAX_VALUE);
@@ -123,7 +136,8 @@ final class HookedStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
-    return writes(taskId) ? delegate.claim(taskId, lease, now) : Optional.empty();
+    return attempt(
+        Write.CLAIM, () -> writes(taskId) ? delegate.claim(taskId, lease, now) : Optional.empty());
   }
 
   @Override
@@ -142,21 +156,23 @@ final class HookedStore implements TaskStore {
 
   @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
-    attempt(Write.RECORD_JOURNAL);
-    return writes(taskId) && delegate.recordJournal(taskId, held, journal);
+    return attempt(
+        Write.RECORD_JOURNAL,
+        () -> writes(taskId) && delegate.recordJournal(taskId, held, journal));
   }
 
   @Override
   public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
     statusWrites.incrementAndGet();
-    attempt(Write.REPORT_STATUS);
-    return writes(taskId) && delegate.reportStatus(taskId, held, message, now);
+    return attempt(
+        Write.REPORT_STATUS,
+        () -> writes(taskId) && delegate.reportStatus(taskId, held, message, now));
   }
 
   @Override
   public boolean settle(String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
-    attempt(Write.SETTLE);
-    return writes(taskId) && delegate.settle(taskId, held, state, outcome, now);
+    return attempt(
+        Write.SETTLE, () -> writes(taskId) && delegate.settle(taskId, held, state, outcome, now));
   }
 
   @Override
@@ -167,15 +183,21 @@ final class HookedStore implements TaskStore {
       JsonNode pendingRequest,
       ArrayNode journal,
       Instant now) {
-    return writes(taskId) && delegate.awaitInput(taskId, held, key, pendingRequest, journal, now);
+    return attempt(
+        Write.AWAIT_INPUT,
+        () ->
+            writes(taskId) && delegate.awaitInput(taskId, held, key, pendingRequest, journal, now));
   }
 
   @Override
   public Optional<TaskRecord> resume(
       String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
-    return writes(taskId)
-        ? delegate.resume(taskId, principal, inputResponses, lease, now)
-        : Optional.empty();
+    return attempt(
+        Write.RESUME,
+        () ->
+            writes(taskId)
+                ? delegate.resume(taskId, principal, inputResponses, lease, now)
+                : Optional.empty());
   }
 
   @Override
@@ -183,12 +205,25 @@ final class HookedStore implements TaskStore {
     return writes(taskId) && delegate.cancel(taskId, principal, now);
   }
 
-  /** Counts a call of {@code write}, and throws if it is to fail. */
-  private void attempt(Write write) {
+  /**
+   * Counts a call of {@code write} and makes it, throwing before or after it reaches the store if
+   * the call is to fail.
+   */
+  private <T> T attempt(Write write, Supplier<T> call) {
     attempts.get(write).incrementAndGet();
-    if (failures.get(write).getAndUpdate(left -> left > 0 ? left - 1 : 0) > 0) {
+    if (take(failures, write)) {
       throw new IllegalStateException(STORE_DOWN);
     }
+    T result = call.get();
+    if (take(lostReplies, write)) {
+      throw new IllegalStateException(STORE_DOWN);
+    }
+    return result;
+  }
+
+  /** Uses up one of the failures left for {@code write}; whether there was one. */
+  private static boolean take(Map<Write, AtomicInteger> left, Write write) {
+    return left.get(write).getAndUpdate(n -> n > 0 ? n - 1 : 0) > 0;
   }
 
   private static Map<Write, AtomicInteger> counters() {

@@ -44,6 +44,7 @@ final class TaskExecution {
   private final AtomicReference<Lease> lease;
   private final AtomicReference<List<Lease>> pending = new AtomicReference<>(List.of());
   private final AtomicReference<Instant> lastStatus = new AtomicReference<>();
+  private final AtomicReference<Instant> lastStatusFailureLogged = new AtomicReference<>();
   private volatile boolean stopped;
 
   /**
@@ -159,8 +160,35 @@ final class TaskExecution {
     return last == null || !now.isBefore(last.plus(interval));
   }
 
-  /** A status reported at {@code now} was written. */
+  /** How a failed status write is logged. */
+  enum StatusFailure {
+    /** The first failure since a status was last written: logged in full. */
+    FIRST,
+    /** A failure at least the quiet period after the last one logged: logged briefly. */
+    REPEAT,
+    /** A failure within the quiet period of the last one logged: not logged. */
+    QUIET
+  }
+
+  /**
+   * A status write failed at {@code now}: how to log it, so that an outage logs its first failure
+   * and then at most one per {@code quiet}.
+   */
+  StatusFailure statusFailed(Instant now, Duration quiet) {
+    while (true) {
+      Instant last = lastStatusFailureLogged.get();
+      if (last != null && now.isBefore(last.plus(quiet))) {
+        return StatusFailure.QUIET;
+      }
+      if (lastStatusFailureLogged.compareAndSet(last, now)) {
+        return last == null ? StatusFailure.FIRST : StatusFailure.REPEAT;
+      }
+    }
+  }
+
+  /** A status reported at {@code now} was written; the next failure is a first one again. */
   void statusWritten(Instant now) {
+    lastStatusFailureLogged.set(null);
     lastStatus.accumulateAndGet(
         now, (last, next) -> last == null || next.isAfter(last) ? next : last);
   }

@@ -2080,6 +2080,203 @@ class TaskRunnerTest {
       assertThat(sleeps).containsExactly(first);
       assertThat(store.attempts(Write.SETTLE)).isZero();
       assertThat(stored().phase().state()).isEqualTo(TaskState.CANCELLED);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_journal_write_that_applied_then_threw_is_sent_again_and_the_step_runs_once()
+        throws InterruptedException {
+      store.applyThenThrowNext(Write.RECORD_JOURNAL, 1);
+      AtomicInteger stepRuns = new AtomicInteger();
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.step("one", Integer.class, stepRuns::incrementAndGet);
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(stepRuns).hasValue(1);
+      assertThat(store.attempts(Write.RECORD_JOURNAL)).isEqualTo(2);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().journal()).hasSize(1);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_settle_that_applied_then_threw_keeps_its_outcome() throws InterruptedException {
+      store.applyThenThrowNext(Write.SETTLE, 1);
+      startTask(runner, (task, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.SETTLE)).isEqualTo(2);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().phase().outcome()).isEqualTo(RESULT);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_failing_settle_that_applied_then_threw_still_warns_once() throws InterruptedException {
+      store.applyThenThrowNext(Write.SETTLE, 1);
+      startTask(
+          runner,
+          (task, ctx) -> {
+            throw new IllegalArgumentException("boom");
+          });
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.SETTLE)).isEqualTo(2);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage())
+          .contains(ID)
+          .contains(IllegalArgumentException.class.getName());
+    }
+
+    @Test
+    void a_failing_settle_refused_after_a_throw_because_of_a_cancel_does_not_warn()
+        throws InterruptedException {
+      store.failNext(Write.SETTLE, 1);
+      onSleep.set(() -> store.cancel(ID, "alice", clock.instant()));
+      startTask(
+          runner,
+          (task, ctx) -> {
+            throw new IllegalArgumentException("boom");
+          });
+      threads.joinAll();
+      onSleep.set(() -> {});
+
+      assertThat(store.attempts(Write.SETTLE)).isEqualTo(2);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.CANCELLED);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_await_input_that_throws_once_is_retried() throws InterruptedException {
+      store.failNext(Write.AWAIT_INPUT, 1);
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.AWAIT_INPUT)).isEqualTo(2);
+      assertThat(sleeps).containsExactly(first);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+      assertThat(stored().input().pendingKey()).isEqualTo("name");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_await_input_that_applied_then_threw_leaves_the_task_waiting()
+        throws InterruptedException {
+      store.applyThenThrowNext(Write.AWAIT_INPUT, 1);
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.AWAIT_INPUT)).isEqualTo(2);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+      assertThat(stored().input().pendingKey()).isEqualTo("name");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_claim_that_applied_then_threw_runs_the_task() throws InterruptedException {
+      store.create(unleased(ID, TakeoverPolicy.FAIL));
+      store.applyThenThrowNext(Write.CLAIM, 1);
+
+      Optional<TaskRecord> taken = runner.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(taken).isPresent();
+      assertThat(taken.get().lease().owner()).isEqualTo(NODE_A);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().phase().outcome()).isEqualTo(RESULT);
+    }
+
+    @Test
+    void a_resume_that_applied_then_threw_runs_the_task() throws InterruptedException {
+      AtomicInteger stepTwoRuns = new AtomicInteger();
+      startTask(runner, parkAfterOneStep(stepTwoRuns));
+      threads.joinAll();
+      store.applyThenThrowNext(Write.RESUME, 1);
+
+      Optional<TaskRecord> resumed =
+          runner.resume(ID, "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
+      threads.joinAll();
+
+      assertThat(resumed).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stepTwoRuns).hasValue(1);
+    }
+
+    @Test
+    void a_claim_that_threw_before_applying_frees_its_slot_and_leaves_the_task()
+        throws InterruptedException {
+      TaskRunner single = capped(1);
+      try {
+        store.create(unleased(ID));
+        store.failNext(Write.CLAIM, 1);
+        TaskWork work = (t, ctx) -> RESULT;
+
+        assertThatThrownBy(() -> single.takeOverIfAbandoned(stored(), tool -> work))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage(HookedStore.STORE_DOWN);
+        assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+        assertThat(stored().lease()).isNull();
+        assertThat(single.isRunning(ID)).isFalse();
+
+        // The slot was freed, so the next read claims it.
+        assertThat(single.takeOverIfAbandoned(stored(), tool -> work)).isPresent();
+        threads.joinAll();
+        assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      } finally {
+        single.close();
+      }
+    }
+
+    @Test
+    void a_resume_that_threw_before_applying_leaves_the_task_waiting() throws InterruptedException {
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+      store.failNext(Write.RESUME, 1);
+
+      assertThatThrownBy(() -> runner.resume(ID, "alice", ANSWER, tool -> (t, ctx) -> RESULT))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(HookedStore.STORE_DOWN);
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+      assertThat(runner.isRunning(ID)).isFalse();
+    }
+
+    @Test
+    void status_write_warnings_are_rate_limited_during_an_outage() throws InterruptedException {
+      store.failAlways(Write.REPORT_STATUS);
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("first failure"));
+            clock.advance(STATUS_INTERVAL);
+            ctx.progress(Progress.of(2).withMessage("quiet failure"));
+            clock.advance(LEASE);
+            ctx.progress(Progress.of(3).withMessage("repeated failure"));
+            store.failNext(Write.REPORT_STATUS, 0);
+            clock.advance(STATUS_INTERVAL);
+            ctx.progress(Progress.of(4).withMessage("written"));
+            store.failAlways(Write.REPORT_STATUS);
+            clock.advance(STATUS_INTERVAL);
+            ctx.progress(Progress.of(5).withMessage("a new outage"));
+            store.failNext(Write.REPORT_STATUS, 0);
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.REPORT_STATUS)).isEqualTo(5);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().phase().statusMessage()).isEqualTo("written");
+      assertThat(warnings()).hasSize(3);
+      assertThat(warnings().get(0).getThrowableProxy()).isNotNull();
+      assertThat(warnings().get(1).getThrowableProxy()).isNull();
+      assertThat(warnings().get(1).getFormattedMessage()).contains(ID).contains("still fails");
+      assertThat(warnings().get(2).getThrowableProxy()).isNotNull();
     }
   }
 }
