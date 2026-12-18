@@ -50,6 +50,8 @@ import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ElicitResult;
+import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -84,6 +86,7 @@ import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import tools.jackson.databind.jsontype.TypeSerializer;
 import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.ser.std.StdSerializer;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -847,6 +850,121 @@ class ResourceHandlersTest {
         SerializationContext context,
         TypeSerializer typeSerializer) {
       serialize(value, generator, context);
+    }
+  }
+
+  record Context(String context) {}
+
+  /** Resources that ask the user a question. */
+  public static class AskingResources {
+    @ClewResource(uri = "ask://doc")
+    public String doc(ClewContext ctx) {
+      return answer(ctx.elicit("user_context", "What context?", Context.class));
+    }
+
+    @ClewResource(uri = "ask://other")
+    public String other(ClewContext ctx) {
+      return answer(ctx.elicit("user_context", "What context?", Context.class));
+    }
+
+    @ClewResourceTemplate(uriTemplate = "ask://item/{id}")
+    public String item(String id, ClewContext ctx) {
+      return id + ": " + answer(ctx.elicit("user_context", "What context?", Context.class));
+    }
+
+    private static String answer(ElicitResult<Context> result) {
+      return result instanceof Accepted<Context> accepted
+          ? "Context " + accepted.value().context()
+          : "No context";
+    }
+  }
+
+  @Nested
+  class Replay_of_resources_read {
+
+    private static final String ANSWER =
+        "{\"user_context\":{\"action\":\"accept\",\"content\":{\"context\":\"billing\"}}}";
+
+    private final MethodRegistry own = new MethodRegistry();
+    private final ClewEngine ownEngine = new ClewEngine(own);
+
+    @BeforeEach
+    void register_asking_resources() {
+      ResourceRegistry registry = new ResourceRegistry();
+      AskingResources bean = new AskingResources();
+      for (Method m : sorted(AskingResources.class)) {
+        if (m.isAnnotationPresent(ClewResource.class)) {
+          registry.register(
+              RegisteredResource.of(ResourceSignature.of(m, AskingResources.class), bean));
+        } else if (m.isAnnotationPresent(ClewResourceTemplate.class)) {
+          registry.register(
+              RegisteredResourceTemplate.of(
+                  ResourceTemplateSignature.of(m, AskingResources.class, STRINGS), bean, STRINGS));
+        }
+      }
+      handlers(registry).registerWith(own);
+    }
+
+    private void readAs(String params) {
+      ownEngine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7), "resources/read", json.readTree(params)),
+          RequestContext.of(
+              new RequestMeta(
+                  ProtocolVersion.CURRENT,
+                  (ObjectNode) json.readTree("{\"elicitation\":{}}"),
+                  null)),
+          sink);
+    }
+
+    private String retry(String uri, String state) {
+      return "{\"uri\":\"%s\",\"requestState\":\"%s\",\"inputResponses\":%s}"
+          .formatted(uri, state, ANSWER);
+    }
+
+    private String firstState(String uri) {
+      readAs("{\"uri\":\"" + uri + "\"}");
+      String state = onlyResult().get("requestState").stringValue();
+      sink.responses().clear();
+      return state;
+    }
+
+    @Test
+    void resource_elicit_returns_input_required_and_retry_reads() {
+      readAs("{\"uri\":\"ask://doc\"}");
+      JsonNode first = onlyResult();
+      assertThat(first.get("resultType").stringValue()).isEqualTo("input_required");
+      assertThat(first.get("inputRequests").get("user_context").get("method").stringValue())
+          .isEqualTo("elicitation/create");
+      String state = first.get("requestState").stringValue();
+      sink.responses().clear();
+
+      readAs(retry("ask://doc", state));
+
+      JsonNode result = onlyResult();
+      assertThat(validate("ReadResourceResult", result)).isEmpty();
+      assertThat(result.at("/contents/0/text").stringValue()).isEqualTo("Context billing");
+    }
+
+    @Test
+    void a_template_resource_keeps_its_variables_across_the_retry() {
+      String state = firstState("ask://item/42");
+
+      readAs(retry("ask://item/42", state));
+
+      assertThat(onlyResult().at("/contents/0/text").stringValue())
+          .isEqualTo("42: Context billing");
+    }
+
+    @Test
+    void resource_state_for_other_uri_is_rejected() {
+      String state = firstState("ask://doc");
+
+      readAs(retry("ask://other", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("requestState does not match this request");
     }
   }
 }

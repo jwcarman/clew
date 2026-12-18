@@ -75,13 +75,15 @@ import org.jwcarman.specular.TypeRef;
  * (-32602). Let the exceptions that stop a round propagate. Catching one does not help: every later
  * step or elicit in the round throws it again, and the request still gets the round's outcome.
  *
- * <p>Elicitation is available in {@code tools/call}; {@code prompts/get} and {@code resources/read}
- * follow in Task 10. In any other method an elicit throws {@link IllegalStateException}. A step
- * works everywhere; outside {@code tools/call} it just runs and is never journaled.
+ * <p>Elicitation is available in {@code tools/call}, {@code prompts/get} and {@code
+ * resources/read}. In any other method, such as {@code completion/complete}, an elicit throws
+ * {@link IllegalStateException}. A step works everywhere; outside those three methods it just runs
+ * and is never journaled.
  *
  * <p>A client that has not declared the elicitation capability in the request's client capabilities
- * gets the JSON-RPC error -32021 (HTTP 400) when an elicit must reach it. An elicit whose answer is
- * already recorded needs no capability.
+ * gets the JSON-RPC error -32021 when an elicit must reach it. That is HTTP 400 unless the response
+ * has already switched to SSE (for example after progress), in which case the error arrives as an
+ * SSE event. An elicit whose answer is already recorded needs no capability.
  *
  * <p>The client carries the journal in an opaque {@code requestState} token. Tokens are reusable
  * within their TTL ({@code clew.replay.token-ttl}) and are not single-use: a client that sends a

@@ -17,6 +17,8 @@ package org.jwcarman.clew.engine.resource;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -27,6 +29,8 @@ import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayRequest;
+import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.ListResourceTemplatesResult;
 import org.jwcarman.clew.model.ListResourcesResult;
@@ -161,13 +165,34 @@ public final class ResourceHandlers {
     String uri = requested.asString();
     ResourceMatch match = resources.resolve(uri).orElseThrow(() -> notFound("resources/read", uri));
     String label = match.label();
+    ReplayRequest request =
+        ReplayRequest.of("resources/read", uri, wire.createObjectNode(), params);
+    Round round = replay.begin(request, ctx);
     HandlerContext context =
         new HandlerContext(
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             Character.toUpperCase(label.charAt(0)) + label.substring(1),
             wire,
-            replay.ephemeral("resources/read"));
+            round);
+    return execute(match, uri, request, round, ctx, context);
+  }
+
+  /**
+   * Runs the resource and settles its round before it maps the value or the exception, so a
+   * resource that caught and swallowed the round's signal or failure still gets the right outcome.
+   * The template variables come from the URI, which the token binds, so every round binds the same
+   * ones.
+   */
+  private JsonNode execute(
+      ResourceMatch match,
+      String uri,
+      ReplayRequest request,
+      Round round,
+      RequestContext ctx,
+      ClewContext context) {
+    // The label holds no client input: a registered URI or template, never the requested URI.
+    String label = match.label();
     Object value;
     String problem;
     try {
@@ -175,7 +200,15 @@ public final class ResourceHandlers {
       // Reading the returned list is still the resource's code: a list that throws is its failure.
       problem = contentsProblem(value);
     } catch (RuntimeException e) {
+      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false);
+      if (settled.isPresent()) {
+        return settled.get();
+      }
       throw failures.toProtocolFailure(label, e);
+    }
+    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true);
+    if (settled.isPresent()) {
+      return settled.get();
     }
     if (value == null) {
       // A resource that returns null does not exist right now (SEP-2164).

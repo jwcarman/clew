@@ -276,9 +276,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   required, and the calls work only on the handler's own thread (`IllegalStateException`
   otherwise). The `ClewContext` Javadoc states the replay rules. `tools/call` supports both: an
   elicit with no answer yet returns an `InputRequiredResult` carrying a sealed `requestState`
-  token, and a retry with the token and the client's `inputResponses` replays the tool. A client
-  that has not declared the elicitation capability gets -32021 (HTTP 400) when an elicit must
-  reach it; a recorded answer needs no capability. Prompts and resources follow in Task 10.
+  token, and a retry with the token and the client's `inputResponses` replays the tool.
+  `prompts/get` and `resources/read` work the same way; `completion/complete` cannot ask, so an
+  elicit there is an internal error (-32603) and a WARN, while a step runs and is never journaled.
+  A client that has not declared the elicitation capability gets -32021 when an elicit must reach
+  it, which is HTTP 400 unless the response has already switched to SSE (for example after
+  progress), in which case the error arrives as an SSE event; a recorded answer needs no
+  capability.
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
   context (the security context, the current observation, MDC) reaches tool methods.

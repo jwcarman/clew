@@ -1522,6 +1522,20 @@ class ToolHandlersTest {
     }
 
     @Test
+    void tools_list_never_returns_input_required() {
+      ownEngine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7), "tools/list", json.readTree("{}")),
+          elicitingClient(),
+          sink);
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("resultType").stringValue()).isEqualTo("complete");
+      assertThat(result.has("requestState")).isFalse();
+      assertThat(result.has("inputRequests")).isFalse();
+    }
+
+    @Test
     void swallowed_signal_still_returns_input_required() {
       callAs(elicitingClient(), "{\"name\":\"swallowing\"}");
 

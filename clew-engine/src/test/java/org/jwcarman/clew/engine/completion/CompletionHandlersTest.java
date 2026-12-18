@@ -119,6 +119,11 @@ class CompletionHandlersTest {
           + unwritable;
     }
 
+    @ClewPrompt(name = "asks")
+    public String asks(String eliciting, String stepping) {
+      return eliciting + stepping;
+    }
+
     @ClewResourceTemplate(uriTemplate = TEMPLATE)
     public String file(String bucket, String path) {
       return bucket + path;
@@ -130,6 +135,8 @@ class CompletionHandlersTest {
     }
   }
 
+  record Context(String context) {}
+
   public static class Completers {
     @ClewCompletion(prompt = "greeting", argument = "name")
     public List<String> names(String name, @ClewParam(required = false) String tone) {
@@ -137,6 +144,17 @@ class CompletionHandlersTest {
           .filter(city -> city.startsWith(name))
           .map(city -> tone == null ? city : tone + ":" + city)
           .toList();
+    }
+
+    @ClewCompletion(prompt = "asks", argument = "eliciting")
+    public List<String> eliciting(String eliciting, ClewContext ctx) {
+      ctx.elicit("user_context", "What context?", Context.class);
+      return List.of(eliciting);
+    }
+
+    @ClewCompletion(prompt = "asks", argument = "stepping")
+    public List<String> stepping(String stepping, ClewContext ctx) {
+      return List.of(ctx.step("suffix", String.class, () -> stepping + "-step"));
     }
 
     @ClewCompletion(prompt = "greeting", argument = "tone")
@@ -239,7 +257,7 @@ class CompletionHandlersTest {
   @BeforeEach
   void register_primitives_completers_and_handlers() {
     Primitives primitives = new Primitives();
-    for (String name : List.of("greeting", "many")) {
+    for (String name : List.of("greeting", "many", "asks")) {
       prompts.register(
           RegisteredPrompt.of(
               PromptSignature.of(method(Primitives.class, name), Primitives.class, STRINGS),
@@ -598,6 +616,31 @@ class CompletionHandlersTest {
               + "\"context\":{\"arguments\":{\"tone\":1}}}");
 
       assertThat(onlyError().message()).isEqualTo("Context argument 'tone' must be a string");
+    }
+  }
+
+  @Nested
+  class Replay_of_completion_complete {
+
+    @Test
+    void completion_elicit_is_internal_error_with_warn() {
+      completePrompt("asks", "eliciting", "x");
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
+            assertThat(event.getFormattedMessage())
+                .contains("completer of argument 'eliciting' of prompt 'asks'");
+          });
+    }
+
+    @Test
+    void completion_step_runs() {
+      completePrompt("asks", "stepping", "x");
+
+      assertThat(values(onlyResult())).containsExactly("x-step");
     }
   }
 
