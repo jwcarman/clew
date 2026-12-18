@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import tools.jackson.databind.ObjectMapper;

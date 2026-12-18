@@ -30,6 +30,7 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
@@ -240,13 +241,12 @@ public final class ToolHandlers {
           "Tool '{}' failed with {}; its translator {}; the client was told only \"{}\"",
           toolName,
           thrown.getClass().getName(),
-          translatorFailure instanceof ExceptionTranslators.TranslatorReturnedNull
+          ExceptionTranslators.returnedNull(translatorFailure)
               ? "returned null"
               : "threw " + translatorFailure.getClass().getName(),
           GENERIC_FAILURE,
           thrown);
-      if (translatorFailure != thrown
-          && !(translatorFailure instanceof ExceptionTranslators.TranslatorReturnedNull)) {
+      if (translatorFailure != thrown && !ExceptionTranslators.returnedNull(translatorFailure)) {
         LOG.warn(
             "The translator for {} used by tool '{}' threw",
             thrown.getClass().getName(),

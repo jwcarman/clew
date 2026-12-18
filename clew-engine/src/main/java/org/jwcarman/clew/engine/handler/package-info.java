@@ -15,9 +15,12 @@
  */
 /**
  * The handler model every primitive shares: one parameter and result model per method, derived once
- * at startup, with argument binding and invocation built on it.
+ * at startup, with argument binding and invocation built on it, and the failure policy and
+ * exception translators every handler type uses.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
- * version, without notice. Write against {@code clew-api} and {@code clew-model} instead.
+ * version, without notice. Write against {@code clew-api} and {@code clew-model} instead. The
+ * exception is {@link ExceptionTranslators}, a supported override point whose class Javadoc says
+ * what users may rely on.
  */
 package org.jwcarman.clew.engine.handler;

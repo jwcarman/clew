@@ -89,6 +89,15 @@ class ProtocolErrorTypesTest {
     }
 
     @Test
+    void resource_not_found_rejects_a_null_uri() {
+      String none = null;
+
+      assertThatThrownBy(() -> ProtocolError.resourceNotFound(none))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("uri");
+    }
+
+    @Test
     void with_data_returns_a_copy() {
       Map<String, Object> data = Map.of("city", "Atlantis");
       ProtocolError plain = ProtocolError.of(-32000, "bad");

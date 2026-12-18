@@ -70,6 +70,7 @@ public record ProtocolError(int code, String message, Object data) implements Tr
 
   /** Returns the error for a resource that does not exist: -32602 with {@code {"uri": uri}}. */
   public static ProtocolError resourceNotFound(String uri) {
+    Objects.requireNonNull(uri, "uri");
     return new ProtocolError(INVALID_PARAMS, "Resource not found", Map.of("uri", uri));
   }
 

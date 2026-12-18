@@ -67,7 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dependency to add for a server over Streamable HTTP. In `clew-spring-boot-autoconfigure`,
   `clew-http` and Spring MVC are optional: without them the engine still starts. A user bean
   replaces clew's `ToolRegistry`, `ExceptionTranslators` or `ClewHttpSettings` (the first two
-  live in an internal package; their Javadoc says what users may rely on); clew's other beans are
+  live in internal packages, `org.jwcarman.clew.engine.tool` and `org.jwcarman.clew.engine.handler`; their Javadoc says what users may rely on); clew's other beans are
   internal and not extension points, and a `@Primary` bean of another clew type is unsupported. Every package outside `clew-api` and `clew-model` is documented as
   internal. The properties:
   - `clew.server.name`, `clew.server.version`, `clew.server.title`: the server identity;

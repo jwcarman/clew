@@ -38,7 +38,6 @@ import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
-import org.jwcarman.clew.engine.tool.ExceptionTranslators;
 import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
@@ -61,6 +60,14 @@ class HandlerFailuresTest {
     @Serial private static final long serialVersionUID = 1L;
 
     Translated() {
+      super(ProtocolError.of(-32000, "own error"));
+    }
+  }
+
+  static class ToolTranslatedProtocol extends ClewProtocolException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    ToolTranslatedProtocol() {
       super(ProtocolError.of(-32000, "own error"));
     }
   }
@@ -102,6 +109,8 @@ class HandlerFailuresTest {
                   ClewExceptionTranslator.of(
                       Translated.class, e -> ProtocolError.of(-32001, "translated")),
                   ClewExceptionTranslator.of(ToolTranslated.class, e -> ToolError.of("for tools")),
+                  ClewExceptionTranslator.of(
+                      ToolTranslatedProtocol.class, e -> ToolError.of("for tools")),
                   ClewExceptionTranslator.of(
                       Fragile.class,
                       e -> {
@@ -210,6 +219,36 @@ class HandlerFailuresTest {
       assertThat(error).hasMessage("Missing required argument: city");
       assertThat(warnings()).isEmpty();
     }
+
+    @Test
+    void is_logged_at_debug_with_the_cause_class_and_never_the_client_value() {
+      failure(
+          new ArgumentException(
+              "count",
+              "Argument 'count' is not a valid integer",
+              new NumberFormatException("For input string: \"secret-value\"")));
+
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(event.getFormattedMessage())
+                .contains(LABEL)
+                .contains("'count'")
+                .contains(NumberFormatException.class.getName())
+                .doesNotContain("secret-value");
+            assertThat(event.getThrowableProxy()).isNull();
+          });
+    }
+
+    @Test
+    void without_a_cause_is_logged_as_missing() {
+      failure(new ArgumentException("city", "Missing required argument: city"));
+
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> assertThat(event.getFormattedMessage()).contains("(missing)"));
+    }
   }
 
   @Nested
@@ -228,6 +267,16 @@ class HandlerFailuresTest {
       assertThat(error.data().get("city").asString()).isEqualTo("Atlantis");
       assertThat(error.data().toString()).doesNotContain("cause secret");
       assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void with_a_tool_error_translator_is_an_internal_error_with_the_hint() {
+      ClewException error = failure(new ToolTranslatedProtocol());
+
+      assertInternalError(error, "own error");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> assertThat(event.getFormattedMessage()).contains(HINT));
     }
 
     @Test

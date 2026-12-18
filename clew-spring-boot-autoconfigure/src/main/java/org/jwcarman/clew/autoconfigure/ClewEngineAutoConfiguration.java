@@ -20,8 +20,8 @@ import java.util.List;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
-import org.jwcarman.clew.engine.tool.ExceptionTranslators;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -49,10 +49,10 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Exactly three beans are supported overrides: a user bean of type {@link ToolRegistry} or
  * {@link ExceptionTranslators} replaces clew's (see those classes for what users may rely on, since
- * they live in an internal package), as does a {@code ClewHttpSettings} bean for the HTTP
- * transport. Every other bean is internal and is not an extension point: a plain user bean of
- * another clew type fails startup with {@code NoUniqueBeanDefinitionException}, and a
- * {@code @Primary} one, which Spring would silently prefer, is unsupported.
+ * they live in internal packages), as does a {@code ClewHttpSettings} bean for the HTTP transport.
+ * Every other bean is internal and is not an extension point: a plain user bean of another clew
+ * type fails startup with {@code NoUniqueBeanDefinitionException}, and a {@code @Primary} one,
+ * which Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)

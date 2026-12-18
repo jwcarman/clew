@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.jwcarman.clew.engine.tool;
+package org.jwcarman.clew.engine.handler;
 
 import java.io.Serial;
 import java.util.HashMap;
@@ -74,7 +74,8 @@ public final class ExceptionTranslators {
    * none does.
    *
    * @throws RuntimeException whatever the translator throws
-   * @throws TranslatorReturnedNull if the translator returned null
+   * @throws RuntimeException for which {@link #returnedNull(RuntimeException)} is true, if the
+   *     translator returned null
    */
   public Optional<TranslatedError> translate(Throwable exception) {
     return find(exception.getClass()).map(translator -> apply(translator, exception));
@@ -90,10 +91,15 @@ public final class ExceptionTranslators {
   }
 
   /**
-   * Signals that a translator returned null instead of an error. Internal, like the lookup methods:
-   * it may change in any minor version.
+   * Returns whether {@code translatorFailure}, thrown by {@link #translate(Throwable)}, means the
+   * translator returned null rather than threw.
    */
-  public static final class TranslatorReturnedNull extends RuntimeException {
+  public static boolean returnedNull(RuntimeException translatorFailure) {
+    return translatorFailure instanceof TranslatorReturnedNull;
+  }
+
+  /** Signals that a translator returned null instead of an error. */
+  static final class TranslatorReturnedNull extends RuntimeException {
     @Serial private static final long serialVersionUID = 1L;
 
     TranslatorReturnedNull() {

@@ -25,7 +25,6 @@ import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
-import org.jwcarman.clew.engine.tool.ExceptionTranslators;
 import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -90,6 +89,13 @@ public final class HandlerFailures {
       throw thrown;
     }
     if (thrown instanceof ArgumentException argument) {
+      // The cause's message would quote the client's value, so only its class is logged.
+      LOG.debug(
+          "{}: argument '{}' could not be bound ({}); the client was told \"{}\"",
+          LogSafe.clientString(handlerLabel),
+          argument.parameterName(),
+          argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
+          argument.getMessage());
       return new ClewException.InvalidParams(argument.getMessage());
     }
     // Only clew's own invoker wrapper is unwrapped: a checked exception from the handler body
@@ -111,6 +117,8 @@ public final class HandlerFailures {
     if (translated instanceof ProtocolError error) {
       return fromProtocolError(error);
     }
+    // A matching translator wins over the exception's own error, as in the tool path: one that
+    // returns a ToolError for a ClewProtocolException subclass leads to the internal error below.
     if (translated == null && cause instanceof ClewProtocolException protocol) {
       LOG.debug("{} failed with a protocol error for the client", label, protocol);
       return fromProtocolError(protocol.protocolError());
@@ -128,7 +136,7 @@ public final class HandlerFailures {
 
   private static ClewException translatorFailed(
       String label, Throwable cause, RuntimeException translatorFailure) {
-    boolean returnedNull = translatorFailure instanceof ExceptionTranslators.TranslatorReturnedNull;
+    boolean returnedNull = ExceptionTranslators.returnedNull(translatorFailure);
     LOG.warn(
         "{} failed with {}; its translator {}; the client was told only \"{}\"",
         label,
