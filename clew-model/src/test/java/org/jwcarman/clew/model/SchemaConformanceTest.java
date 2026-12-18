@@ -117,7 +117,7 @@ class SchemaConformanceTest {
         Arguments.of(
             new ServerCapabilities(
                 Map.of("x", Map.of()),
-                Map.of(),
+                ServerCapabilities.Completions.of(),
                 new ServerCapabilities.Prompts(true),
                 new ServerCapabilities.Resources(true, false),
                 new ServerCapabilities.Tools(true),

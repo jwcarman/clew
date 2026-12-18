@@ -79,6 +79,22 @@ public final class ArgumentResolver implements ParameterResolver<Invocation> {
     return new ArgumentResolver(parameters, parameter -> stringReader(parameter, converter));
   }
 
+  /**
+   * Returns a resolver for {@code parameters}, in method parameter order, that only injects the
+   * context: a handler that takes no arguments, such as a static resource.
+   *
+   * @throws IllegalArgumentException when binding a parameter that is not a context
+   */
+  public static ArgumentResolver contextOnly(List<HandlerParameter> parameters) {
+    return new ArgumentResolver(
+        parameters,
+        parameter -> {
+          throw new IllegalArgumentException(
+              "Parameter '%s' is not a ClewContext, but the handler takes no arguments"
+                  .formatted(parameter.name()));
+        });
+  }
+
   @Override
   public Optional<Binding<Invocation>> bind(ParameterInfo info) {
     HandlerParameter parameter = parameters.get(info.index());

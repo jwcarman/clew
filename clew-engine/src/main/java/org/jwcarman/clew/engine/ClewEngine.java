@@ -203,7 +203,8 @@ public final class ClewEngine {
     }
     MethodHandler handler = registry.find(request.method()).orElse(null);
     if (handler == null) {
-      throw new JsonRpcException.MethodNotFound("Method not found: " + request.method());
+      throw new JsonRpcException.MethodNotFound(
+          "Method not found: " + LogSafe.clientString(request.method()));
     }
     JsonNode result = handler.handle(request.params(), ctx, sink);
     if (result == null) {

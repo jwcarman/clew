@@ -42,7 +42,9 @@ public final class ProtocolVersions {
     data.put("requested", version);
     data.set("supported", nodes.arrayNode().add(ProtocolVersion.CURRENT));
     throw new JsonRpcException.ProtocolError(
-        ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION, "Unsupported protocol version: " + version, data);
+        ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION,
+        "Unsupported protocol version: " + LogSafe.clientString(version),
+        data);
   }
 
   /** Returns whether {@code version} is one clew supports. */

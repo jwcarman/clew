@@ -109,13 +109,11 @@ public record HandlerMethod(
           "its type variables " + type.unresolvedVariables() + " cannot be resolved");
     }
     if (type.isWildcard()) {
-      return Optional.of("a bare wildcard type cannot be described by a JSON schema");
+      return Optional.of("a bare wildcard type is not a concrete result type; name the type");
     }
     Class<?> erasure = type.erasure();
     if (erasure == Optional.class) {
-      return Optional.of(
-          "return the value instead of an Optional; for an absent value return a type with a"
-              + " nullable field");
+      return Optional.of("return the value instead of an Optional");
     }
     if (Future.class.isAssignableFrom(erasure) || CompletionStage.class.isAssignableFrom(erasure)) {
       return Optional.of(

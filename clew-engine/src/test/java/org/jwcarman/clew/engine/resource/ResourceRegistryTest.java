@@ -99,9 +99,7 @@ class ResourceRegistryTest {
 
   private RegisteredResource resource(String method) throws NoSuchMethodException {
     return RegisteredResource.of(
-        ResourceSignature.of(Resources.class.getMethod(method), Resources.class),
-        new Resources(),
-        json);
+        ResourceSignature.of(Resources.class.getMethod(method), Resources.class), new Resources());
   }
 
   private RegisteredResourceTemplate template(String method) {

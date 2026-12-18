@@ -33,6 +33,7 @@ import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.api.TranslatedError;
+import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -189,8 +190,9 @@ public final class ToolHandlers {
     RegisteredTool tool =
         tools
             .find(name.asString())
-            .orElseThrow(
-                () -> new JsonRpcException.InvalidParams("Unknown tool: " + name.asString()));
+            .orElseThrow(() ->
+                new JsonRpcException.InvalidParams(
+                    "Unknown tool: " + LogSafe.clientString(name.asString())));
     JsonNode arguments = params.get("arguments");
     if (arguments == null) {
       arguments = wire.createObjectNode();
@@ -283,11 +285,25 @@ public final class ToolHandlers {
 
   private JsonNode execute(RegisteredTool tool, JsonNode arguments, ClewContext context) {
     Object value;
+    String problem;
     try {
       value = tool.invoker().invoke(arguments, context);
+      // Reading the returned content is still the tool's code: a list that throws is its failure.
+      problem = contentProblem(value);
     } catch (RuntimeException e) {
       ToolError failed = failure(tool, e);
       return render(tool, () -> mapper.error(failed));
+    }
+    if (problem != null) {
+      // The content is required (spec CallToolResult), so a client would reject the result. This
+      // counts as the tool's own failure, as a null with an output schema does.
+      LOG.warn(
+          "Tool '{}' {}; the client was told only \"{}\". Return content, or throw"
+              + " ClewToolException.",
+          tool.signature().name(),
+          problem,
+          GENERIC_FAILURE);
+      return render(tool, () -> ToolResultMapper.error(GENERIC_FAILURE));
     }
     if (value == null && tool.outputSchema() != null) {
       // The tool advertises an output schema, so a client expects structuredContent matching it,
@@ -303,18 +319,38 @@ public final class ToolHandlers {
     return render(tool, () -> mapper.map(value));
   }
 
+  /** What is wrong with the content of a {@code CallToolResult} a tool returned, or null. */
+  private static String contentProblem(Object value) {
+    return switch (value) {
+      case CallToolResult result when result.content() == null ->
+          "returned a CallToolResult with null content";
+      case CallToolResult result when result.content().stream().anyMatch(Objects::isNull) ->
+          "returned a CallToolResult holding a null content block";
+      case null, default -> null;
+    };
+  }
+
   /**
-   * Builds and serializes the result. A failure here (a value the binding mapper cannot write, or a
-   * clew bug) is not a tool error, so it is an internal error and its text never reaches the
-   * client.
+   * Builds and serializes the result. A failure here (a value the application mapper cannot write,
+   * such as a {@code _meta} value, or a clew bug) is not a tool error, so it is an internal error
+   * and its text never reaches the client.
    */
   private JsonNode render(RegisteredTool tool, Supplier<CallToolResult> result) {
     try {
       return wire.valueToTree(result.get());
     } catch (RuntimeException e) {
-      LOG.warn("Mapping the result of tool '{}' failed", tool.signature().name(), e);
+      LOG.warn(
+          "The result of {} could not be written; the client was told only \"{}\"",
+          label(tool.signature().name()),
+          ErrorCodes.INTERNAL_ERROR_MESSAGE,
+          e);
       throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
+  }
+
+  /** Names the tool in the log, as the other primitives' labels name theirs. */
+  private static String label(String toolName) {
+    return "tool '" + toolName + "'";
   }
 
   private ToolError failure(RegisteredTool tool, RuntimeException e) {
@@ -357,7 +393,7 @@ public final class ToolHandlers {
     }
     if (thrown instanceof ClewProtocolException protocol) {
       LOG.debug("Tool '{}' failed with a protocol error for the client", name, protocol);
-      throw failures.fromProtocolError(protocol.protocolError());
+      throw failures.fromProtocolError(label(name), protocol.protocolError());
     }
     LOG.warn(
         "Tool '{}' failed; the client was told only \"{}\". Throw ClewToolException, or register a"
@@ -399,7 +435,7 @@ public final class ToolHandlers {
     return switch (result) {
       case null -> Optional.empty();
       case ToolError error -> Optional.of(error);
-      case ProtocolError error -> throw failures.fromProtocolError(error);
+      case ProtocolError error -> throw failures.fromProtocolError(label(toolName), error);
     };
   }
 }

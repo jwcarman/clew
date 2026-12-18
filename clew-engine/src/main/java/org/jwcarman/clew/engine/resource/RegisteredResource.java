@@ -17,7 +17,6 @@ package org.jwcarman.clew.engine.resource;
 
 import java.util.Objects;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * A resource ready to serve: its signature and invoker.
@@ -34,15 +33,13 @@ public record RegisteredResource(ResourceSignature signature, HandlerInvoker inv
   }
 
   /**
-   * Builds a resource whose invoker derives from {@code signature}, binding arguments with {@code
-   * binding}.
+   * Builds a resource whose invoker derives from {@code signature}. A resource takes no arguments,
+   * so its invoker binds nothing but a {@code ClewContext}.
    *
    * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
    *     class
    */
-  public static RegisteredResource of(
-      ResourceSignature signature, Object bean, ObjectMapper binding) {
-    return new RegisteredResource(
-        signature, new HandlerInvoker(signature.handler(), bean, binding));
+  public static RegisteredResource of(ResourceSignature signature, Object bean) {
+    return new RegisteredResource(signature, new HandlerInvoker(signature.handler(), bean));
   }
 }

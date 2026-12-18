@@ -251,13 +251,13 @@ class ResourceHandlersTest {
     Arrays.stream(Resources.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewResource.class))
         .sorted(Comparator.comparing(m -> m.getName()))
-        .map(m -> RegisteredResource.of(ResourceSignature.of(m, Resources.class), bean, json))
+        .map(m -> RegisteredResource.of(ResourceSignature.of(m, Resources.class), bean))
         .forEach(resources::register);
     Templates templates = new Templates();
     for (Method m : sorted(Templates.class)) {
       if (m.isAnnotationPresent(ClewResource.class)) {
         resources.register(
-            RegisteredResource.of(ResourceSignature.of(m, Templates.class), templates, json));
+            RegisteredResource.of(ResourceSignature.of(m, Templates.class), templates));
       } else if (m.isAnnotationPresent(ClewResourceTemplate.class)) {
         resources.register(
             RegisteredResourceTemplate.of(
@@ -750,7 +750,9 @@ class ResourceHandlersTest {
           .singleElement()
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(ResourceHandlers.class.getName());
-            assertThat(event.getFormattedMessage()).contains("resource 'test://exploding-meta'");
+            assertThat(event.getFormattedMessage())
+                .contains("resource 'test://exploding-meta'")
+                .contains("could not be written");
           });
     }
   }
@@ -806,7 +808,7 @@ class ResourceHandlersTest {
               .findFirst()
               .orElseThrow();
       onlyResources.register(
-          RegisteredResource.of(ResourceSignature.of(m, Resources.class), new Resources(), json));
+          RegisteredResource.of(ResourceSignature.of(m, Resources.class), new Resources()));
       MethodRegistry registered = new MethodRegistry();
       handlers(onlyResources).registerWith(registered);
       RecordingSink recorded = new RecordingSink();

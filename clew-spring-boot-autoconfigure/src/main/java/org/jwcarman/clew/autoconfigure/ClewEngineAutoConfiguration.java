@@ -66,8 +66,10 @@ import tools.jackson.databind.json.JsonMapper;
  * schemas match what binding accepts. The data of an error clew raises itself (such as "Resource
  * not found") is clew's, so clew's own mapper writes it. Clew never customizes the application's
  * mapper, and it is not an override seam of its own: configure Jackson as usual (for example {@code
- * spring.jackson.*} or a {@code JsonMapperBuilderCustomizer}). A custom serializer or deserializer
- * is invisible to the schema generator: annotate the type, or supply
+ * spring.jackson.*} or a {@code JsonMapperBuilderCustomizer}). Its settings are the application's
+ * own choice: one that changes a value's shape applies too, so with {@code WRAP_ROOT_VALUE} a
+ * structured result is wrapped and no longer matches the generated {@code outputSchema}. A custom
+ * serializer or deserializer is invisible to the schema generator: annotate the type, or supply
  * {@code @ClewTool(inputSchema)}. Prompt arguments, resource template variables and completion
  * values are strings, converted by the {@link StringConverter}, not by Jackson.
  *

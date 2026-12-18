@@ -205,14 +205,19 @@ public final class CompletionHandlers {
   }
 
   /**
-   * Maps and serializes the result. A failure here is a clew bug, not the completer's, so it is an
-   * internal error and its text never reaches the client.
+   * Maps and serializes the result. A failure here (a value the application mapper cannot write,
+   * such as a {@code _meta} value, or a clew bug) is not a protocol error the completer chose, so
+   * it is an internal error and its text never reaches the client.
    */
   private JsonNode render(Object value, String label) {
     try {
       return wire.valueToTree(mapper.map(value));
     } catch (RuntimeException e) {
-      LOG.warn("Mapping the result of the {} failed", label, e);
+      LOG.warn(
+          "The result of {} could not be written; the client was told only \"{}\"",
+          label,
+          ErrorCodes.INTERNAL_ERROR_MESSAGE,
+          e);
       throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
   }

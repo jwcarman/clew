@@ -118,8 +118,9 @@ public final class PromptHandlers {
     RegisteredPrompt prompt =
         prompts
             .find(name.asString())
-            .orElseThrow(
-                () -> new JsonRpcException.InvalidParams("Unknown prompt: " + name.asString()));
+            .orElseThrow(() ->
+                new JsonRpcException.InvalidParams(
+                    "Unknown prompt: " + LogSafe.clientString(name.asString())));
     JsonNode arguments = params.get("arguments");
     if (arguments == null) {
       arguments = wire.createObjectNode();
@@ -136,21 +137,37 @@ public final class PromptHandlers {
             wire);
     String label = "prompt '" + promptName + "'";
     Object value;
-    boolean holdsNull;
+    String problem;
     try {
       value = prompt.invoker().invoke(arguments, context);
       // Reading the returned list is still the prompt's code: a list that throws is its failure.
-      holdsNull = value instanceof List<?> messages && messages.stream().anyMatch(Objects::isNull);
+      problem = messagesProblem(value);
     } catch (RuntimeException e) {
       throw failures.toProtocolFailure(label, e);
     }
     if (value == null) {
       throw failures.nullResult(label);
     }
-    if (holdsNull) {
-      throw failures.badResult(label, "returned a null message in its list");
+    if (problem != null) {
+      throw failures.badResult(label, problem);
     }
-    return render(promptName, value, prompt.signature().description());
+    return render(label, value, prompt.signature().description());
+  }
+
+  /** What is wrong with the messages a prompt returned, or null if nothing is. */
+  private static String messagesProblem(Object value) {
+    return switch (value) {
+      case List<?> messages when hasNull(messages) -> "returned a null message in its list";
+      case GetPromptResult result when result.messages() == null ->
+          "returned a GetPromptResult with null messages";
+      case GetPromptResult result when hasNull(result.messages()) ->
+          "returned a GetPromptResult holding a null message";
+      case null, default -> null;
+    };
+  }
+
+  private static boolean hasNull(List<?> values) {
+    return values.stream().anyMatch(Objects::isNull);
   }
 
   /**
@@ -167,15 +184,20 @@ public final class PromptHandlers {
   }
 
   /**
-   * Maps and serializes the result. A failure here is a clew bug, not the prompt's, so it is an
-   * internal error and its text never reaches the client.
+   * Maps and serializes the result. A failure here (a value the application mapper cannot write,
+   * such as a {@code _meta} value, or a clew bug) is not a protocol error the prompt chose, so it
+   * is an internal error and its text never reaches the client.
    */
-  private JsonNode render(String promptName, Object value, String description) {
+  private JsonNode render(String label, Object value, String description) {
     try {
       GetPromptResult result = mapper.map(value, description);
       return wire.valueToTree(result);
     } catch (RuntimeException e) {
-      LOG.warn("Mapping the result of prompt '{}' failed", promptName, e);
+      LOG.warn(
+          "The result of {} could not be written; the client was told only \"{}\"",
+          label,
+          ErrorCodes.INTERNAL_ERROR_MESSAGE,
+          e);
       throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
   }

@@ -154,7 +154,7 @@ public final class ResourceHandlers {
       throw new JsonRpcException.InvalidParams("resources/read requires a resource uri");
     }
     String uri = requested.asString();
-    ResourceMatch match = resources.resolve(uri).orElseThrow(() -> notFound(uri));
+    ResourceMatch match = resources.resolve(uri).orElseThrow(() -> notFound("resources/read", uri));
     String label = match.label();
     HandlerContext context =
         new HandlerContext(
@@ -173,7 +173,7 @@ public final class ResourceHandlers {
     }
     if (value == null) {
       // A resource that returns null does not exist right now (SEP-2164).
-      throw notFound(uri);
+      throw notFound(label, uri);
     }
     if (problem != null) {
       throw failures.badResult(label, problem);
@@ -211,20 +211,25 @@ public final class ResourceHandlers {
    * The one "Resource not found" of {@code resources/read}: -32602 with the URI as data, which is
    * clew's own, so clew's mapper writes it.
    */
-  private JsonRpcException notFound(String uri) {
-    return failures.fromClewProtocolError(ProtocolError.resourceNotFound(uri));
+  private JsonRpcException notFound(String label, String uri) {
+    return failures.fromClewProtocolError(label, ProtocolError.resourceNotFound(uri));
   }
 
   /**
-   * Maps and serializes the result. A failure here is a clew bug, not the resource's, so it is an
-   * internal error and its text never reaches the client.
+   * Maps and serializes the result. A failure here (a value the application mapper cannot write,
+   * such as a {@code _meta} value, or a clew bug) is not a protocol error the resource chose, so it
+   * is an internal error and its text never reaches the client.
    */
   private JsonNode render(String uri, Object value, String mimeType, String label) {
     try {
       ReadResourceResult result = mapper.map(value, uri, mimeType);
       return wire.valueToTree(result);
     } catch (RuntimeException e) {
-      LOG.warn("Mapping the result of {} failed", label, e);
+      LOG.warn(
+          "The result of {} could not be written; the client was told only \"{}\"",
+          label,
+          ErrorCodes.INTERNAL_ERROR_MESSAGE,
+          e);
       throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
   }

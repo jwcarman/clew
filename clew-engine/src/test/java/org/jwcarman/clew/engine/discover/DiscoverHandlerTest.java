@@ -22,7 +22,6 @@ import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
 import java.lang.reflect.Method;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -155,7 +154,7 @@ class DiscoverHandlerTest {
     Method m = Resources.class.getDeclaredMethod("readme");
     ResourceRegistry resources = new ResourceRegistry();
     resources.register(
-        RegisteredResource.of(ResourceSignature.of(m, Resources.class), new Resources(), json));
+        RegisteredResource.of(ResourceSignature.of(m, Resources.class), new Resources()));
     return resources;
   }
 
@@ -320,7 +319,7 @@ class DiscoverHandlerTest {
           DiscoverHandler.capabilitiesFor(
               new ToolRegistry(), registryWithOnePrompt(), new ResourceRegistry(), noCompletions());
 
-      assertThat(with.completions()).isEqualTo(Map.of());
+      assertThat(with.completions()).isEqualTo(ServerCapabilities.Completions.of());
       assertThat(without.completions()).isNull();
     }
 

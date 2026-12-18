@@ -112,6 +112,16 @@ class HandlerInvokerTest {
     }
   }
 
+  static class ContextHandlers {
+    public ClewContext only(ClewContext ctx) {
+      return ctx;
+    }
+
+    public String none() {
+      return "none";
+    }
+  }
+
   /** Shouts every value back; "nothing" converts to null and "bad" is not a valid value. */
   static final class ShoutingConverter implements StringConverter {
     @Override
@@ -426,6 +436,37 @@ class HandlerInvokerTest {
           .isInstanceOf(ArgumentException.class)
           .hasMessage("Invalid value for argument 'text'")
           .hasRootCauseMessage("bad value secret");
+    }
+  }
+
+  @Nested
+  class Without_arguments {
+
+    @Test
+    void a_context_parameter_is_injected() {
+      var invoker =
+          new HandlerInvoker(handler(ContextHandlers.class, "only"), new ContextHandlers());
+      ClewContext context = new StubContext();
+
+      assertThat(invoker.invoke(null, context)).isSameAs(context);
+    }
+
+    @Test
+    void a_handler_without_parameters_is_invoked() {
+      var invoker =
+          new HandlerInvoker(handler(ContextHandlers.class, "none"), new ContextHandlers());
+
+      assertThat(invoker.invoke(null, NONE)).isEqualTo("none");
+    }
+
+    @Test
+    void a_parameter_other_than_a_context_is_rejected() {
+      var method = handler(Handlers.class, "stock");
+      var bean = new Handlers();
+
+      assertThatThrownBy(() -> new HandlerInvoker(method, bean))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("qty");
     }
   }
 

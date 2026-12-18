@@ -72,8 +72,11 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.SpecSchema;
+import org.jwcarman.clew.model.TextContent;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.JsonNode;
@@ -317,6 +320,17 @@ class ToolHandlersTest {
       ctx.progress(Progress.of(2).withTotal(2).withMessage("done"));
       return ctx.isCancelled() ? "cancelled" : "finished";
     }
+
+    @ClewTool
+    public CallToolResult resultWithoutContent() {
+      return new CallToolResult(null, ResultType.COMPLETE, null, null, null);
+    }
+
+    @ClewTool
+    public CallToolResult resultHoldingNull() {
+      return new CallToolResult(
+          null, ResultType.COMPLETE, Arrays.asList(TextContent.of("a"), null), null, null);
+    }
   }
 
   private static final RequestContext CTX =
@@ -437,7 +451,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(31);
+      assertThat(listed).hasSize(33);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -578,6 +592,13 @@ class ToolHandlersTest {
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error.message()).contains("nope");
+    }
+
+    @Test
+    void an_unknown_tool_name_is_echoed_without_control_characters() {
+      call("{\"name\":\"no\\npe\\u0007\"}");
+
+      assertThat(onlyError().message()).isEqualTo("Unknown tool: nope");
     }
 
     @Test
@@ -885,6 +906,32 @@ class ToolHandlersTest {
       assertThat(errorText(result)).isEqualTo("Tool execution failed");
       assertThat(result.toString()).doesNotContain("locked");
       assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void a_returned_result_without_content_is_a_generic_tool_error_and_a_warning() {
+      call("{\"name\":\"result-without-content\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("'result-without-content'")
+                  .contains("null content"));
+    }
+
+    @Test
+    void a_returned_result_holding_a_null_block_is_a_generic_tool_error_and_a_warning() {
+      call("{\"name\":\"result-holding-null\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("'result-holding-null'")
+                  .contains("null content block"));
     }
   }
 

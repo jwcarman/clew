@@ -66,6 +66,7 @@ import org.jwcarman.clew.model.EmbeddedResource;
 import org.jwcarman.clew.model.GetPromptResult;
 import org.jwcarman.clew.model.PromptMessage;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.Role;
 import org.jwcarman.clew.model.SpecSchema;
 import org.jwcarman.clew.model.TextContent;
@@ -150,6 +151,33 @@ class PromptHandlersTest {
     @ClewPrompt
     public List<PromptMessage> explodingList() {
       return new ExplodingList();
+    }
+
+    @ClewPrompt
+    public GetPromptResult resultWithoutMessages() {
+      return new GetPromptResult(null, ResultType.COMPLETE, null, null);
+    }
+
+    @ClewPrompt
+    public GetPromptResult resultHoldingNull() {
+      return new GetPromptResult(
+          null,
+          ResultType.COMPLETE,
+          null,
+          Arrays.asList(PromptMessage.of(Role.USER, TextContent.of("a")), null));
+    }
+
+    @ClewPrompt
+    public GetPromptResult unwritableMeta() {
+      return GetPromptResult.of(PromptMessage.of(Role.USER, TextContent.of("a")))
+          .withMeta(Map.of("bad", new Unwritable()));
+    }
+  }
+
+  /** A bean the application mapper cannot write: its one property fails when read. */
+  public static final class Unwritable {
+    public String getValue() {
+      throw new IllegalStateException("meta secret");
     }
   }
 
@@ -264,7 +292,7 @@ class PromptHandlersTest {
       assertThat(result.get("ttlMs").asInt()).isZero();
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
-      assertThat(result.get("prompts")).hasSize(11);
+      assertThat(result.get("prompts")).hasSize(14);
       JsonNode greeting = result.get("prompts").get(4);
       assertThat(greeting.get("name").asString()).isEqualTo("greeting");
       assertThat(greeting.get("title").asString()).isEqualTo("Greeting");
@@ -420,6 +448,13 @@ class PromptHandlersTest {
       assertThat(error.message()).isEqualTo("Unknown prompt: nope");
     }
 
+    @Test
+    void an_unknown_prompt_name_is_echoed_without_control_characters() {
+      get("{\"name\":\"no\\npe\\u0007\"}");
+
+      assertThat(onlyError().message()).isEqualTo("Unknown prompt: nope");
+    }
+
     static Stream<Arguments> malformed_params() {
       return Stream.of(
           arguments(named("a_missing_name", "{\"arguments\":{}}")),
@@ -534,6 +569,52 @@ class PromptHandlersTest {
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage()).contains("prompt 'exploding-list'");
+          });
+    }
+
+    @Test
+    void a_result_without_messages_is_the_prompts_failure_and_a_warning() {
+      get("{\"name\":\"result-without-messages\"}");
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
+            assertThat(event.getFormattedMessage())
+                .contains("prompt 'result-without-messages'")
+                .contains("null messages");
+          });
+    }
+
+    @Test
+    void a_result_holding_a_null_message_is_the_prompts_failure_and_a_warning() {
+      get("{\"name\":\"result-holding-null\"}");
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
+            assertThat(event.getFormattedMessage())
+                .contains("prompt 'result-holding-null'")
+                .contains("null message");
+          });
+    }
+
+    @Test
+    void a_meta_value_the_application_mapper_cannot_write_is_internal_error_and_a_warning() {
+      get("{\"name\":\"unwritable-meta\"}");
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLoggerName()).isEqualTo(PromptHandlers.class.getName());
+            assertThat(event.getFormattedMessage())
+                .contains("prompt 'unwritable-meta'")
+                .contains("could not be written");
+            assertThat(event.getThrowableProxy()).isNotNull();
           });
     }
   }

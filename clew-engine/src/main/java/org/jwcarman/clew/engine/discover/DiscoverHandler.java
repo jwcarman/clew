@@ -70,8 +70,8 @@ public final class DiscoverHandler {
         prompts.all().isEmpty() ? null : new ServerCapabilities.Prompts(false);
     ServerCapabilities.Resources resourcesCapability =
         resources.isEmpty() ? null : new ServerCapabilities.Resources(null, false);
-    // The spec's completions capability is an empty object: it has no settings.
-    Map<String, Object> completionsCapability = completions.isEmpty() ? null : Map.of();
+    ServerCapabilities.Completions completionsCapability =
+        completions.isEmpty() ? null : ServerCapabilities.Completions.of();
     return new ServerCapabilities(
         null, completionsCapability, promptsCapability, resourcesCapability, toolsCapability, null);
   }

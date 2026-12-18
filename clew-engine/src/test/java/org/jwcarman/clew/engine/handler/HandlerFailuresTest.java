@@ -165,7 +165,8 @@ class HandlerFailuresTest {
     @Test
     void code_message_and_data_are_kept() {
       JsonRpcException error =
-          failures.fromProtocolError(ProtocolError.of(-32000, "bad").withData(Map.of("id", 7)));
+          failures.fromProtocolError(
+              LABEL, ProtocolError.of(-32000, "bad").withData(Map.of("id", 7)));
 
       assertThat(error).isInstanceOf(JsonRpcException.ProtocolError.class);
       assertThat(error.code()).isEqualTo(-32000);
@@ -175,7 +176,8 @@ class HandlerFailuresTest {
 
     @Test
     void no_data_means_no_data_node() {
-      JsonRpcException error = failures.fromProtocolError(ProtocolError.invalidParams("bad"));
+      JsonRpcException error =
+          failures.fromProtocolError(LABEL, ProtocolError.invalidParams("bad"));
 
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error.data()).isNull();
@@ -184,7 +186,7 @@ class HandlerFailuresTest {
     @Test
     void resource_not_found_carries_the_uri() {
       JsonRpcException error =
-          failures.fromProtocolError(ProtocolError.resourceNotFound("test://missing"));
+          failures.fromProtocolError(LABEL, ProtocolError.resourceNotFound("test://missing"));
 
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error).hasMessage("Resource not found");
@@ -195,13 +197,13 @@ class HandlerFailuresTest {
     void data_that_will_not_serialize_is_an_internal_error_and_a_warning() {
       JsonRpcException error =
           failures.fromProtocolError(
-              ProtocolError.of(-32000, "bad").withData(new Unserializable()));
+              LABEL, ProtocolError.of(-32000, "bad").withData(new Unserializable()));
 
       assertInternalError(error, "cannot serialize");
       assertThat(warnings())
           .singleElement()
           .satisfies(event -> {
-            assertThat(event.getFormattedMessage()).contains("-32000");
+            assertThat(event.getFormattedMessage()).contains("-32000").contains(LABEL);
             assertThat(event.getThrowableProxy()).isNotNull();
           });
     }

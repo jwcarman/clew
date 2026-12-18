@@ -124,7 +124,10 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
   }
 
-  /** The collaborators that describe, run and answer for tools. */
+  /**
+   * The tool-only collaborators: the registry, the schema generator, the result mapper and the
+   * exception translators that turn a tool's exception into an error result.
+   */
   record ToolServices(
       ToolRegistry tools,
       ToolSchemaGenerator schemas,
@@ -132,8 +135,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ExceptionTranslators translators) {}
 
   /**
-   * The collaborators that describe, run and answer for every kind of handler; later primitives add
-   * their registries here. {@code strings} converts the arguments of string-sourced handlers.
+   * Everything the scanner registers handlers with: the tool collaborators, the prompt, resource
+   * and completion registries, the failure policy of prompts, resources and completions, and {@code
+   * strings}, which converts the arguments of prompts, resource templates and completers.
    */
   record HandlerServices(
       ToolServices tools,
@@ -280,7 +284,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     for (Found handler : annotated(found, ClewResource.class)) {
       ResourceSignature signature = ResourceSignature.of(handler.method(), handler.userClass());
       requireUnique("resource URI", signature.uri(), handler, seen);
-      resources.register(RegisteredResource.of(signature, handler.bean(), binding));
+      resources.register(RegisteredResource.of(signature, handler.bean()));
     }
   }
 

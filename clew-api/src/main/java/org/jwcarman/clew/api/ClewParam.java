@@ -61,8 +61,9 @@ public @interface ClewParam {
    * {@code boolean} must be a JSON boolean and the header exactly {@code true} or {@code false}; an
    * {@code integer} must be a JSON number with an integral value within -(2^53-1) to 2^53-1, and
    * the header a plain decimal of the same value ({@code 42} or {@code 42.0}; no exponent, no
-   * {@code +}, no leading zeros). Any other JSON value is a mismatch. An {@code Mcp-Param-*} header
-   * sent more than once is rejected with -32020 on any request or notification, which is stricter
+   * {@code +}, no leading zeros). Any other JSON value is a mismatch. Any routing header sent more
+   * than once is rejected: an {@code Mcp-Param-*}, {@code MCP-Protocol-Version}, {@code Mcp-Method}
+   * or {@code Mcp-Name} header repeated on any request or notification is -32020, which is stricter
    * than the spec.
    *
    * <p>Only tool parameters may set this: on a prompt, resource template or completer parameter it

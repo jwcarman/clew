@@ -20,18 +20,31 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import java.util.Map;
 
 /**
- * Spec type {@code ServerCapabilities}; only the tools capability is exercised so far.
+ * Spec type {@code ServerCapabilities}: the {@code tools}, {@code prompts}, {@code resources} and
+ * {@code completions} capabilities are exercised; {@code experimental} and {@code extensions} are
+ * carried as given.
  *
- * <p>The {@code logging} capability is deliberately omitted because it is deprecated in 2026-07-28.
+ * <p>Build the {@code completions} capability with {@link Completions#of()}. The {@code logging}
+ * capability is deliberately omitted because it is deprecated in 2026-07-28.
  */
 @JsonInclude(Include.NON_NULL)
 public record ServerCapabilities(
     Map<String, Map<String, Object>> experimental,
-    Map<String, Object> completions,
+    Completions completions,
     Prompts prompts,
     Resources resources,
     Tools tools,
     Map<String, Map<String, Object>> extensions) {
+
+  /** The {@code completions} capability: an empty object, since it has no settings. */
+  @JsonInclude(Include.NON_NULL)
+  public record Completions() {
+
+    /** Returns the {@code completions} capability. */
+    public static Completions of() {
+      return new Completions();
+    }
+  }
 
   /**
    * The {@code prompts} capability.

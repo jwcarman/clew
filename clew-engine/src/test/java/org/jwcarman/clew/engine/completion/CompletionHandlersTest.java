@@ -104,8 +104,18 @@ class CompletionHandlersTest {
         String lots,
         String count,
         String uncompleted,
-        String exploding) {
-      return empty + holey + boom + toolish + rejects + lots + count + uncompleted + exploding;
+        String exploding,
+        String unwritable) {
+      return empty
+          + holey
+          + boom
+          + toolish
+          + rejects
+          + lots
+          + count
+          + uncompleted
+          + exploding
+          + unwritable;
     }
 
     @ClewResourceTemplate(uriTemplate = TEMPLATE)
@@ -180,6 +190,18 @@ class CompletionHandlersTest {
     public List<String> exploding(String exploding) {
       return new ExplodingList();
     }
+
+    @ClewCompletion(prompt = "many", argument = "unwritable")
+    public CompleteResult unwritable(String unwritable) {
+      return CompleteResult.of(List.of(unwritable)).withMeta(Map.of("bad", new Unwritable()));
+    }
+  }
+
+  /** A bean the application mapper cannot write: its one property fails when read. */
+  public static final class Unwritable {
+    public String getValue() {
+      throw new IllegalStateException("meta secret");
+    }
   }
 
   /** A list that fails as soon as it is read. */
@@ -232,8 +254,7 @@ class CompletionHandlersTest {
     resources.register(
         RegisteredResource.of(
             ResourceSignature.of(method(Primitives.class, "readme"), Primitives.class),
-            primitives,
-            json));
+            primitives));
     Completers completers = new Completers();
     Arrays.stream(Completers.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewCompletion.class))
@@ -623,6 +644,22 @@ class CompletionHandlersTest {
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage()).contains("argument 'exploding'");
+          });
+    }
+
+    @Test
+    void a_meta_value_the_application_mapper_cannot_write_is_internal_error_and_a_warning() {
+      completePrompt("many", "unwritable", "x");
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLoggerName()).isEqualTo(CompletionHandlers.class.getName());
+            assertThat(event.getFormattedMessage())
+                .contains("argument 'unwritable' of prompt 'many'")
+                .contains("could not be written");
+            assertThat(event.getThrowableProxy()).isNotNull();
           });
     }
 

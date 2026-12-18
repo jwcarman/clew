@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -41,8 +42,9 @@ import tools.jackson.databind.JsonNode;
  * params.uri} on {@code resources/read}, after decoding a {@code =?base64?...?=} value (SEP-2243);
  * it is ignored on every other method.
  *
- * <p>{@code Mcp-Param-*} headers are collected here, each at most once, and checked against the
- * tool's arguments by the engine, which knows which arguments they mirror.
+ * <p>{@code Mcp-Param-*} headers are collected here and checked against the tool's arguments by the
+ * engine, which knows which arguments they mirror. Any of these routing headers sent more than once
+ * is rejected, on any method, since a router and clew could then read different values.
  */
 final class HeaderValidator {
 
@@ -57,7 +59,8 @@ final class HeaderValidator {
   /**
    * Validates the headers against the message.
    *
-   * @throws JsonRpcException.ProtocolError with code -32020 if a header is missing or disagrees
+   * @throws JsonRpcException.ProtocolError with code -32020 if a header is missing, sent more than
+   *     once or disagrees
    */
   void validate(HttpHeaders headers, JsonRpcMessage message) {
     String method;
@@ -74,7 +77,7 @@ final class HeaderValidator {
       case JsonRpcResponse _ ->
           throw new IllegalArgumentException("A server does not accept JSON-RPC responses");
     }
-    String headerVersion = headers.getFirst(PROTOCOL_VERSION_HEADER);
+    String headerVersion = single(headers, PROTOCOL_VERSION_HEADER, PROTOCOL_VERSION_HEADER);
     if (headerVersion == null) {
       throw mismatch(PROTOCOL_VERSION_HEADER + " header is required");
     }
@@ -82,15 +85,17 @@ final class HeaderValidator {
     if (bodyVersion != null && !bodyVersion.equals(headerVersion)) {
       throw mismatch(PROTOCOL_VERSION_HEADER + " header does not match the body's protocolVersion");
     }
-    if (!Objects.equals(headers.getFirst(METHOD_HEADER), method)) {
+    String headerMethod = single(headers, METHOD_HEADER, METHOD_HEADER);
+    String nameHeader = single(headers, NAME_HEADER, NAME_HEADER);
+    if (!Objects.equals(headerMethod, method)) {
       throw mismatch(METHOD_HEADER + " header is missing or does not match the body's method");
     }
     String field = NAMED_METHODS.get(method);
     if (field != null) {
       JsonNode name = params == null ? null : params.get(field);
       String expected = name != null && name.isString() ? name.asString() : null;
-      String header = headers.getFirst(NAME_HEADER);
-      Optional<String> decoded = header == null ? Optional.empty() : ParamHeaders.decode(header);
+      Optional<String> decoded =
+          nameHeader == null ? Optional.empty() : ParamHeaders.decode(nameHeader);
       if (expected == null || !decoded.map(expected::equals).orElse(false)) {
         throw mismatch(NAME_HEADER + " header is missing or does not match params." + field);
       }
@@ -109,15 +114,29 @@ final class HeaderValidator {
     int prefix = ParamHeaders.PREFIX.length();
     for (String name : headers.headerNames()) {
       if (name.length() > prefix && name.regionMatches(true, 0, ParamHeaders.PREFIX, 0, prefix)) {
-        List<String> sent = headers.get(name);
         String suffix = name.substring(prefix);
-        if (sent.size() != 1) {
-          throw mismatch(ParamHeaders.PREFIX + suffix + " header must be sent once");
-        }
-        values.put(suffix.toLowerCase(Locale.ROOT), sent.getFirst());
+        String value = single(headers, name, ParamHeaders.PREFIX + LogSafe.clientString(suffix));
+        values.put(suffix.toLowerCase(Locale.ROOT), value);
       }
     }
     return values;
+  }
+
+  /**
+   * Returns the one value of header {@code name}, or null if it is absent.
+   *
+   * @param shown how the header is named in the error, already safe to echo
+   * @throws JsonRpcException.ProtocolError with code -32020 if it is sent more than once
+   */
+  private static String single(HttpHeaders headers, String name, String shown) {
+    List<String> sent = headers.get(name);
+    if (sent == null || sent.isEmpty()) {
+      return null;
+    }
+    if (sent.size() != 1) {
+      throw mismatch(shown + " header must be sent once");
+    }
+    return sent.getFirst();
   }
 
   private static JsonRpcException.ProtocolError mismatch(String message) {

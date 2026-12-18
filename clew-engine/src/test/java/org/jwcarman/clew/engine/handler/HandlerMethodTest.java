@@ -447,9 +447,19 @@ class HandlerMethodTest {
       assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("java.util.Optional<java.lang.String>")
-          .hasMessageContaining("nullable field")
+          .hasMessageContaining("return the value instead of an Optional")
           .hasMessageNotContaining("ClewToolException")
           .hasMessageNotContaining("or null");
+    }
+
+    @Test
+    void optional_advice_is_worded_for_every_primitive() {
+      var m = method(Handlers.class, "optional");
+
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageNotContaining("nullable field")
+          .hasMessageNotContaining("schema");
     }
 
     @Test
@@ -496,7 +506,8 @@ class HandlerMethodTest {
       var wildcard = listOfAnything.typeArguments().getFirst();
 
       assertThat(HandlerMethod.resultTypeProblem(wildcard))
-          .hasValueSatisfying(problem -> assertThat(problem).contains("wildcard"));
+          .hasValueSatisfying(
+              problem -> assertThat(problem).contains("wildcard").doesNotContain("schema"));
     }
   }
 

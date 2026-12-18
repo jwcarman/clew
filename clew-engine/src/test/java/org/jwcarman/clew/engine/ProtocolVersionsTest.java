@@ -67,5 +67,12 @@ class ProtocolVersionsTest {
             assertThat(clew.data()).isEqualTo(expected);
           });
     }
+
+    @Test
+    void echoes_the_requested_version_in_its_message_without_control_characters() {
+      assertThatThrownBy(() -> ProtocolVersions.requireSupported("2025\n-11-25\u0007"))
+          .isInstanceOf(JsonRpcException.ProtocolError.class)
+          .hasMessage("Unsupported protocol version: 2025-11-25");
+    }
   }
 }

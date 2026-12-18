@@ -172,6 +172,13 @@ class ClewEngineTest {
     }
 
     @Test
+    void an_unknown_method_is_echoed_without_control_characters() {
+      engine.handle(request("no\npe\u0007"), CTX, sink);
+
+      assertThat(onlyError().message()).isEqualTo("Method not found: nope");
+    }
+
+    @Test
     void clew_exception_becomes_error_preserving_code_message_and_data() {
       var data = NODES.objectNode().put("why", "because");
       registry.register(

@@ -73,6 +73,15 @@ class HeaderValidatorTest {
             e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH));
   }
 
+  private void assertRepeated(HttpHeaders headers, String header) {
+    JsonRpcRequest call = toolsCall(ProtocolVersion.CURRENT);
+    assertThatThrownBy(() -> validator.validate(headers, call))
+        .isInstanceOfSatisfying(
+            JsonRpcException.ProtocolError.class,
+            e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH))
+        .hasMessage(header + " header must be sent once");
+  }
+
   @Nested
   class Protocol_version {
 
@@ -94,6 +103,14 @@ class HeaderValidatorTest {
               validator.validate(
                   headers(ProtocolVersion.CURRENT, "tools/call", "greet"), toolsCall(null)))
           .doesNotThrowAnyException();
+    }
+
+    @Test
+    void sent_more_than_once_is_header_mismatch() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", "greet");
+      headers.add("MCP-Protocol-Version", ProtocolVersion.CURRENT);
+
+      assertRepeated(headers, "MCP-Protocol-Version");
     }
   }
 
@@ -119,6 +136,14 @@ class HeaderValidatorTest {
       assertHeaderMismatch(
           headers(ProtocolVersion.CURRENT, "tools/call", null),
           new JsonRpcNotification("notifications/initialized", params));
+    }
+
+    @Test
+    void sent_more_than_once_is_header_mismatch() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", "greet");
+      headers.add("Mcp-Method", "tools/call");
+
+      assertRepeated(headers, "Mcp-Method");
     }
   }
 
@@ -231,6 +256,27 @@ class HeaderValidatorTest {
                   request("tools/list", "{}")))
           .doesNotThrowAnyException();
     }
+
+    @Test
+    void sent_more_than_once_is_header_mismatch() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", "greet");
+      headers.add("Mcp-Name", "greet");
+
+      assertRepeated(headers, "Mcp-Name");
+    }
+
+    @Test
+    void sent_more_than_once_is_header_mismatch_even_where_it_is_ignored() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/list", "anything");
+      headers.add("Mcp-Name", "else");
+      JsonRpcRequest list = request("tools/list", "{}");
+
+      assertThatThrownBy(() -> validator.validate(headers, list))
+          .isInstanceOfSatisfying(
+              JsonRpcException.ProtocolError.class,
+              e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH))
+          .hasMessage("Mcp-Name header must be sent once");
+    }
   }
 
   @Test
@@ -276,6 +322,17 @@ class HeaderValidatorTest {
               JsonRpcException.ProtocolError.class,
               e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH))
           .hasMessageContaining("Mcp-Param-Region");
+    }
+
+    @Test
+    void a_repeated_param_header_is_named_without_control_characters() {
+      HttpHeaders headers = new HttpHeaders();
+      headers.add("Mcp-Param-Re\u0007gion", "us-west1");
+      headers.add("Mcp-Param-Re\u0007gion", "eu-west1");
+
+      assertThatThrownBy(() -> validator.paramHeaders(headers))
+          .isInstanceOf(JsonRpcException.ProtocolError.class)
+          .hasMessage("Mcp-Param-Region header must be sent once");
     }
   }
 }

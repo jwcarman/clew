@@ -62,28 +62,35 @@ public final class HandlerFailures {
    * Returns the JSON-RPC error for {@code error}, a user's: its data is written by the binding
    * mapper. Data that will not serialize is a clew-side failure: it is logged and the client gets
    * only an internal error.
+   *
+   * @param handlerLabel names the handler in the log, for example {@code tool 'weather'}
    */
-  public JsonRpcException fromProtocolError(ProtocolError error) {
-    return toWire(error, binding);
+  public JsonRpcException fromProtocolError(String handlerLabel, ProtocolError error) {
+    return toWire(handlerLabel, error, binding);
   }
 
   /**
    * Returns the JSON-RPC error for {@code error}, one clew built (such as {@link
    * ProtocolError#resourceNotFound}): its data is clew's, so clew's own mapper writes it and no
    * application Jackson setting can change its shape.
+   *
+   * @param handlerLabel names the handler or method in the log, for example {@code resources/read}
    */
-  public JsonRpcException fromClewProtocolError(ProtocolError error) {
-    return toWire(error, wire);
+  public JsonRpcException fromClewProtocolError(String handlerLabel, ProtocolError error) {
+    return toWire(handlerLabel, error, wire);
   }
 
-  private static JsonRpcException toWire(ProtocolError error, ObjectMapper mapper) {
+  private static JsonRpcException toWire(
+      String handlerLabel, ProtocolError error, ObjectMapper mapper) {
     JsonNode data;
     try {
       data = error.data() == null ? null : mapper.valueToTree(error.data());
     } catch (RuntimeException e) {
       LOG.warn(
-          "The data of protocol error {} could not be serialized; the client was told only \"{}\"",
+          "The data of protocol error {} from {} could not be serialized; the client was told only"
+              + " \"{}\"",
           error.code(),
+          LogSafe.clientString(handlerLabel),
           ErrorCodes.INTERNAL_ERROR_MESSAGE,
           e);
       return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
@@ -133,13 +140,13 @@ public final class HandlerFailures {
       return translatorFailed(label, cause, translatorFailure);
     }
     if (translated instanceof ProtocolError error) {
-      return fromProtocolError(error);
+      return fromProtocolError(label, error);
     }
     // A matching translator wins over the exception's own error, as in the tool path: one that
     // returns a ToolError for a ClewProtocolException subclass leads to the internal error below.
     if (translated == null && cause instanceof ClewProtocolException protocol) {
       LOG.debug("{} failed with a protocol error for the client", label, protocol);
-      return fromProtocolError(protocol.protocolError());
+      return fromProtocolError(label, protocol.protocolError());
     }
     boolean toolType = translated instanceof ToolError || cause instanceof ClewToolException;
     LOG.warn(

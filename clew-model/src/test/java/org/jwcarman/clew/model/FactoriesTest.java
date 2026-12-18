@@ -462,4 +462,17 @@ class FactoriesTest {
       assertValid(link);
     }
   }
+
+  @Nested
+  class Server_capabilities {
+
+    @Test
+    void completions_of_is_an_empty_object() {
+      ServerCapabilities capabilities =
+          new ServerCapabilities(null, ServerCapabilities.Completions.of(), null, null, null, null);
+
+      assertThat(MAPPER.writeValueAsString(capabilities)).isEqualTo("{\"completions\":{}}");
+      assertValid(capabilities);
+    }
+  }
 }

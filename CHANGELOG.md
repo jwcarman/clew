@@ -82,8 +82,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or `false`; an `integer` a JSON number with an integral value within ±(2^53−1), with the header
   a plain decimal of the same value (`42` or `42.0`; no exponent, `+` or leading zeros). Header
   values in the `=?base64?...?=` form are decoded strictly (padding required, standard alphabet
-  only, valid UTF-8); any other value is literal and must be printable ASCII. An `Mcp-Param-*`
-  header sent more than once is -32020 on any request or notification, stricter than the spec.
+  only, valid UTF-8); any other value is literal and must be printable ASCII. Any routing header
+  sent more than once (an `Mcp-Param-*`, `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name`
+  header) is -32020 with HTTP 400 on any request or notification, stricter than the spec.
   In a supplied input schema, a header property must state its type as `string`, `integer` or
   `boolean`, suited to its parameter's Java type, and `x-mcp-header` anywhere but directly on a
   top-level property fails startup; an `x-mcp-header` key inside a data keyword (`default`,
@@ -102,6 +103,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew-model` records) and the data of errors clew raises itself (the `{"uri": ...}` of
   "Resource not found"), so an application Jackson setting never changes the protocol's field
   names. A tool's text block repeats its structured content's JSON exactly. There is no property for this and no new override seam: configure Jackson as usual.
+  The mapper's settings are the application's own, including ones that change a value's shape:
+  with `WRAP_ROOT_VALUE` a structured result is wrapped, so its `structuredContent` no longer
+  matches the generated `outputSchema`.
   Prompt arguments, template variables and completion values are still converted from strings
   by the `StringConverter`, not by Jackson. Known gaps: a custom serializer or deserializer is
   invisible to the schema generator, which still describes the Java type's members; names come
@@ -154,8 +158,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   JSON string, declared or not: any other value, `null` included, gets -32602 naming the
   argument; extra string arguments are ignored. A prompt that throws gets -32603
   "Internal error" and a WARN unless it throws `ClewProtocolException` (or a translator returns
-  a `ProtocolError`); a prompt that returns `null`, or a list holding `null`, gets -32603 and a
-  WARN. The
+  a `ProtocolError`); a prompt that returns `null`, a list holding `null`, or a
+  `GetPromptResult` whose `messages` are `null` or hold `null`, gets -32603 and a WARN; so does a
+  result the application mapper cannot write (such as a `_meta` value), on every primitive. The
   `Mcp-Name` header must equal `params.name` on `prompts/get`, as on `tools/call`. Prompt
   methods follow the startup rules of tool methods, and a duplicate prompt name fails startup
   naming both beans. A method carrying two clew handler annotations (say `@ClewTool` and
@@ -226,7 +231,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `StringConverter` bean of your own replaces it.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
-  not match its schema.
+  not match its schema. So is a returned `CallToolResult` whose `content` is `null` or holds a
+  `null` block, since the spec requires the content.
+- `ServerCapabilities.Completions` (`clew-model`): the `completions` capability is now a record,
+  built with `ServerCapabilities.Completions.of()` and written as `{}`, instead of a
+  `Map<String, Object>`.
+- Every client-supplied string an error message echoes (an unknown tool, prompt, method, protocol
+  version or reference, an argument name, a repeated `Mcp-Param-*` header) is stripped of control
+  characters and cut to 100 characters first.
 - The Streamable HTTP transport (`clew-http`): one `POST` endpoint answering with JSON, or with
   SSE once a handler sends a notification; MCP routing headers validated against the body.
   Error responses omit an unknown `id` and echo the request's `id` once the message has parsed.
@@ -269,8 +281,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Spring Boot auto-configuration and `clew-streamable-http-spring-boot-starter`, the one
   dependency to add for a server over Streamable HTTP. In `clew-spring-boot-autoconfigure`,
   `clew-http` and Spring MVC are optional: without them the engine still starts. A user bean
-  replaces clew's `ToolRegistry`, `ExceptionTranslators` or `ClewHttpSettings` (the first two
-  live in internal packages, `org.jwcarman.clew.engine.tool` and `org.jwcarman.clew.engine.handler`; their Javadoc says what users may rely on); clew's other beans are
+  replaces clew's `ToolRegistry`, `ExceptionTranslators`, `StringConverter` or `ClewHttpSettings`
+  (the first three live in internal packages, `org.jwcarman.clew.engine.tool` and
+  `org.jwcarman.clew.engine.handler`; their Javadoc says what users may rely on); clew's other beans are
   internal and not extension points, and a `@Primary` bean of another clew type is unsupported. Every package outside `clew-api` and `clew-model` is documented as
   internal. The properties:
   - `clew.server.name`, `clew.server.version`, `clew.server.title`: the server identity;
