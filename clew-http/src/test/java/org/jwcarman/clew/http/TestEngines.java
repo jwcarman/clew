@@ -1,0 +1,94 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.http;
+
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.function.Consumer;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.tool.RegisteredTool;
+import org.jwcarman.clew.engine.tool.ToolHandlers;
+import org.jwcarman.clew.engine.tool.ToolInvoker;
+import org.jwcarman.clew.engine.tool.ToolRegistry;
+import org.jwcarman.clew.engine.tool.ToolResultMapper;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import org.jwcarman.clew.engine.tool.ToolSignature;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Builds engines for the transport tests: a few tools plus hand-registered methods. */
+final class TestEngines {
+
+  static final JsonMapper JSON = JsonMapper.builder().build();
+
+  /** Tools the transport tests call. */
+  public static class Tools {
+    @ClewTool
+    public String greet(String name) {
+      return "Hello, " + name;
+    }
+
+    @ClewTool
+    public String boom() {
+      throw new IllegalStateException("kaboom");
+    }
+  }
+
+  private TestEngines() {}
+
+  /** Returns an engine with the tools, {@code test/notify}, {@code test/fail} and the extras. */
+  static ClewEngine create(Consumer<MethodRegistry> extras) {
+    MethodRegistry methods = new MethodRegistry();
+    ToolRegistry tools = new ToolRegistry();
+    ToolSchemaGenerator schemas = new ToolSchemaGenerator(JSON);
+    Tools bean = new Tools();
+    Arrays.stream(Tools.class.getDeclaredMethods())
+        .filter(m -> m.isAnnotationPresent(ClewTool.class))
+        .map(m -> registered(m, bean, schemas))
+        .forEach(tools::register);
+    new ToolHandlers(tools, new ToolResultMapper(JSON), JSON).registerWith(methods);
+    methods.register(
+        "test/notify",
+        (params, ctx, sink) -> {
+          sink.notify(
+              new JsonRpcNotification("notifications/progress", JSON.readTree("{\"progress\":1}")));
+          return JSON.readTree("{\"done\":true}");
+        });
+    methods.register(
+        "test/fail",
+        (params, ctx, sink) -> {
+          throw new ClewException.InvalidParams("nope");
+        });
+    extras.accept(methods);
+    return new ClewEngine(methods);
+  }
+
+  static ClewEngine create() {
+    return create(methods -> {});
+  }
+
+  private static RegisteredTool registered(Method m, Tools bean, ToolSchemaGenerator schemas) {
+    ToolSignature sig = ToolSignature.of(m, Tools.class);
+    return new RegisteredTool(
+        sig,
+        schemas.inputSchema(sig),
+        schemas.outputSchema(sig).orElse(null),
+        new ToolInvoker(sig, bean, JSON));
+  }
+}

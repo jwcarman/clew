@@ -1,0 +1,331 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.http;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import java.util.List;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.JsonNode;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ClewHttpControllerTest {
+
+  private static final String META =
+      "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"" + ProtocolVersion.CURRENT + "\"}";
+
+  private final ClewEngine engine = TestEngines.create();
+  private final JsonRpcCodec codec = new JsonRpcCodec(TestEngines.JSON);
+
+  private MockMvc mvc(ClewHttpSettings settings) {
+    return MockMvcBuilders.standaloneSetup(new ClewHttpController(engine, codec, settings)).build();
+  }
+
+  private MockMvc mvc() {
+    return mvc(ClewHttpSettings.defaults());
+  }
+
+  private static String requestBody(String method, String params) {
+    return "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"%s\",\"params\":{%s}}"
+        .formatted(method, params);
+  }
+
+  private static MockHttpServletRequestBuilder mcp(String method, String body) {
+    return mcp(ProtocolVersion.CURRENT, method, body);
+  }
+
+  private static MockHttpServletRequestBuilder mcp(String version, String method, String body) {
+    return post("/mcp")
+        .contentType(MediaType.APPLICATION_JSON)
+        .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+        .header("MCP-Protocol-Version", version)
+        .header("Mcp-Method", method)
+        .content(body);
+  }
+
+  private static MockHttpServletRequestBuilder greet() {
+    return mcp(
+            "tools/call",
+            requestBody(
+                "tools/call", "\"name\":\"greet\",\"arguments\":{\"name\":\"Ada\"}," + META))
+        .header("Mcp-Name", "greet");
+  }
+
+  private static MockHttpServletRequestBuilder call(String method) {
+    return mcp(method, requestBody(method, META));
+  }
+
+  private MockHttpServletResponse exchange(MockMvc mvc, MockHttpServletRequestBuilder request)
+      throws Exception {
+    MvcResult result = mvc.perform(request).andReturn();
+    if (result.getRequest().isAsyncStarted()) {
+      result.getAsyncResult();
+      result = mvc.perform(asyncDispatch(result)).andReturn();
+    }
+    return result.getResponse();
+  }
+
+  private MockHttpServletResponse exchange(MockHttpServletRequestBuilder request) throws Exception {
+    return exchange(mvc(), request);
+  }
+
+  private static JsonNode body(MockHttpServletResponse response) throws Exception {
+    return TestEngines.JSON.readTree(response.getContentAsString());
+  }
+
+  @Nested
+  class Responses {
+
+    @Test
+    void json_response_when_no_notifications() throws Exception {
+      MockHttpServletResponse response = exchange(greet());
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getContentType()).startsWith("application/json");
+      assertThat(body(response).path("id").asInt()).isEqualTo(1);
+      assertThat(body(response).path("result").toString()).contains("Hello, Ada");
+    }
+
+    @Test
+    void sse_response_when_handler_notifies_first() throws Exception {
+      MockHttpServletResponse response = exchange(call("test/notify"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getContentType()).startsWith("text/event-stream");
+      assertThat(response.getHeader("X-Accel-Buffering")).isEqualTo("no");
+      List<String> events = List.of(response.getContentAsString().split("\n\n"));
+      assertThat(events).hasSize(2).allMatch(e -> e.startsWith("event: message\ndata: {"));
+      assertThat(events.get(0)).contains("notifications/progress");
+      assertThat(events.get(1)).contains("\"result\"").contains("\"id\":1");
+    }
+
+    @Test
+    void notification_gets_202_and_no_body() throws Exception {
+      String body = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
+
+      MockHttpServletResponse response = exchange(mcp("notifications/initialized", body));
+
+      assertThat(response.getStatus()).isEqualTo(202);
+      assertThat(response.getContentAsString()).isEmpty();
+    }
+
+    @Test
+    void a_tool_that_throws_is_still_http_200() throws Exception {
+      MockHttpServletResponse response =
+          exchange(
+              mcp("tools/call", requestBody("tools/call", "\"name\":\"boom\"," + META))
+                  .header("Mcp-Name", "boom"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void other_json_rpc_errors_are_http_200_with_the_error_body() throws Exception {
+      MockHttpServletResponse response = exchange(call("test/fail"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INVALID_PARAMS);
+    }
+
+    @Test
+    void unknown_method_is_404() throws Exception {
+      MockHttpServletResponse response = exchange(call("no/such"));
+
+      assertThat(response.getStatus()).isEqualTo(404);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.METHOD_NOT_FOUND);
+    }
+
+    @Test
+    void unsupported_protocol_version_is_400() throws Exception {
+      String params = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1999-01-01\"}";
+
+      MockHttpServletResponse response =
+          exchange(mcp("1999-01-01", "tools/list", requestBody("tools/list", params)));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
+    }
+
+    @Test
+    void session_id_header_is_ignored() throws Exception {
+      MockHttpServletResponse response =
+          exchange(greet().header("Mcp-Session-Id", "abc").header("Last-Event-ID", "7"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getHeader("Mcp-Session-Id")).isNull();
+    }
+  }
+
+  @Nested
+  class Rejections {
+
+    @Test
+    void malformed_json_is_400_parse_error_with_null_id() throws Exception {
+      MockHttpServletResponse response = exchange(mcp("tools/list", "{not json"));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      assertThat(response.getContentType()).startsWith("application/json");
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.PARSE_ERROR);
+      assertThat(body(response).path("id").isNull()).isTrue();
+    }
+
+    @Test
+    void an_empty_body_is_400_parse_error() throws Exception {
+      MockHttpServletResponse response = exchange(mcp("tools/list", ""));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.PARSE_ERROR);
+    }
+
+    @Test
+    void array_body_is_400_invalid_request() throws Exception {
+      MockHttpServletResponse response = exchange(mcp("tools/list", "[]"));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INVALID_REQUEST);
+    }
+
+    @Test
+    void header_mismatch_is_400_with_32020() throws Exception {
+      MockHttpServletResponse response =
+          exchange(mcp("tools/call", requestBody("tools/list", META)));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.HEADER_MISMATCH);
+    }
+
+    @Test
+    void missing_accept_is_406() throws Exception {
+      MockHttpServletResponse response =
+          exchange(post("/mcp").contentType(MediaType.APPLICATION_JSON).content("{}"));
+
+      assertThat(response.getStatus()).isEqualTo(406);
+    }
+
+    @Test
+    void accept_without_event_stream_is_406() throws Exception {
+      MockHttpServletResponse response = exchange(greet().accept(MediaType.APPLICATION_JSON));
+
+      assertThat(response.getStatus()).isEqualTo(406);
+    }
+
+    @Test
+    void wildcard_accept_is_accepted() throws Exception {
+      MockHttpServletResponse response = exchange(greet().accept(MediaType.ALL));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void get_is_405_with_allow_post() throws Exception {
+      MockHttpServletResponse response = exchange(get("/mcp"));
+
+      assertThat(response.getStatus()).isEqualTo(405);
+      assertThat(response.getHeader("Allow")).isEqualTo("POST");
+    }
+
+    @Test
+    void delete_is_405_with_allow_post() throws Exception {
+      MockHttpServletResponse response = exchange(delete("/mcp"));
+
+      assertThat(response.getStatus()).isEqualTo(405);
+      assertThat(response.getHeader("Allow")).isEqualTo("POST");
+    }
+  }
+
+  @Nested
+  class Origin_policy {
+
+    @Test
+    void bad_origin_is_403_before_the_body_is_parsed() throws Exception {
+      MockHttpServletResponse response =
+          exchange(mcp("tools/list", "{not json").header("Origin", "https://evil.example"));
+
+      assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void an_absent_origin_is_allowed() throws Exception {
+      assertThat(exchange(greet()).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void with_no_allow_list_the_requests_own_origin_is_allowed() throws Exception {
+      MockHttpServletResponse response = exchange(greet().header("Origin", "http://localhost"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void with_no_allow_list_the_same_host_on_another_port_is_rejected() throws Exception {
+      MockHttpServletResponse response =
+          exchange(greet().header("Origin", "http://localhost:9999"));
+
+      assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void an_unparseable_origin_is_rejected() throws Exception {
+      MockHttpServletResponse response = exchange(greet().header("Origin", "null"));
+
+      assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void with_an_allow_list_a_listed_origin_is_allowed() throws Exception {
+      MockMvc mvc = mvc(new ClewHttpSettings("/mcp", List.of("https://app.example")));
+
+      MockHttpServletResponse response =
+          exchange(mvc, greet().header("Origin", "https://app.example"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void with_an_allow_list_the_requests_own_origin_is_not_special() throws Exception {
+      MockMvc mvc = mvc(new ClewHttpSettings("/mcp", List.of("https://app.example")));
+
+      MockHttpServletResponse response =
+          exchange(mvc, greet().header("Origin", "http://localhost"));
+
+      assertThat(response.getStatus()).isEqualTo(403);
+    }
+  }
+}

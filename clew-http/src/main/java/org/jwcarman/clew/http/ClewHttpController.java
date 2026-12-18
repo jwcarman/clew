@@ -1,0 +1,203 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.http;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Objects;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
+
+/**
+ * Serves MCP's Streamable HTTP transport: {@code POST} of one JSON-RPC message to the endpoint.
+ *
+ * <p>Each request runs on its own virtual thread while the servlet thread returns at once, using
+ * Spring MVC async with a {@link ResponseBodyEmitter}. A bare emitter, unlike {@code SseEmitter},
+ * does not fix the content type or status when the method returns, so the response can still turn
+ * out to be plain JSON or an event stream. The emitter's completion, timeout and error callbacks
+ * mean the client has gone; they interrupt the handler thread and never write. {@code GET} and
+ * {@code DELETE} get Spring's 405 with {@code Allow: POST}; session and resumption headers are
+ * ignored.
+ */
+@Controller
+@RequestMapping("${clew.http.path:/mcp}")
+public class ClewHttpController {
+
+  private static final Logger LOG = LoggerFactory.getLogger(ClewHttpController.class);
+  private static final long NO_TIMEOUT = 0L;
+
+  private final ClewEngine engine;
+  private final JsonRpcCodec codec;
+  private final ClewHttpSettings settings;
+  private final HeaderValidator headerValidator = new HeaderValidator();
+
+  /** Creates a controller that serves the engine. */
+  public ClewHttpController(ClewEngine engine, JsonRpcCodec codec, ClewHttpSettings settings) {
+    this.engine = Objects.requireNonNull(engine, "engine");
+    this.codec = Objects.requireNonNull(codec, "codec");
+    this.settings = Objects.requireNonNull(settings, "settings");
+  }
+
+  /** Handles one JSON-RPC request or notification. */
+  @PostMapping
+  public ResponseBodyEmitter post(
+      @RequestHeader HttpHeaders headers, HttpServletRequest request, HttpServletResponse response)
+      throws IOException {
+    if (!acceptsJsonAndEventStream(headers)) {
+      return reject(response, HttpServletResponse.SC_NOT_ACCEPTABLE);
+    }
+    if (!originAllowed(headers.getOrigin(), request)) {
+      return reject(response, HttpServletResponse.SC_FORBIDDEN);
+    }
+    JsonRpcMessage message;
+    try {
+      message = codec.parse(codec.readTree(request.getInputStream().readAllBytes()));
+      headerValidator.validate(headers, message);
+    } catch (ClewException e) {
+      return writeError(response, e);
+    }
+    RequestContext context =
+        new RequestContext(HeaderValidator.bodyProtocolVersion(message), Map.of());
+    return switch (message) {
+      case JsonRpcRequest r -> startRequest(r, context, response);
+      case JsonRpcNotification n -> acceptNotification(n, context, response);
+      case JsonRpcResponse _ ->
+          writeError(response, new ClewException.InvalidRequest("Responses are not accepted"));
+    };
+  }
+
+  private ResponseBodyEmitter startRequest(
+      JsonRpcRequest request, RequestContext context, HttpServletResponse response) {
+    RequestLifecycle lifecycle = new RequestLifecycle();
+    ResponseBodyEmitter emitter = new ResponseBodyEmitter(NO_TIMEOUT);
+    emitter.onCompletion(lifecycle::close);
+    emitter.onTimeout(lifecycle::close);
+    emitter.onError(_ -> lifecycle.close());
+    HttpResponseSink sink = new HttpResponseSink(emitter, response, codec, lifecycle);
+    Thread.ofVirtual().start(() -> run(request, context, sink, lifecycle));
+    return emitter;
+  }
+
+  private void run(
+      JsonRpcRequest request,
+      RequestContext context,
+      HttpResponseSink sink,
+      RequestLifecycle lifecycle) {
+    lifecycle.bind();
+    try {
+      engine.handle(request, context, sink);
+    } catch (RuntimeException e) {
+      LOG.warn("Request {} failed outside the engine", request.method(), e);
+      lifecycle.finish();
+      sink.fail(e);
+      return;
+    }
+    lifecycle.finish();
+    sink.complete();
+  }
+
+  private ResponseBodyEmitter acceptNotification(
+      JsonRpcNotification notification, RequestContext context, HttpServletResponse response) {
+    Thread.ofVirtual().start(() -> runNotification(notification, context));
+    response.setStatus(HttpServletResponse.SC_ACCEPTED);
+    return null;
+  }
+
+  private void runNotification(JsonRpcNotification notification, RequestContext context) {
+    try {
+      engine.handleNotification(notification, context);
+    } catch (RuntimeException e) {
+      LOG.warn("Notification {} failed", notification.method(), e);
+    }
+  }
+
+  private static ResponseBodyEmitter reject(HttpServletResponse response, int status) {
+    response.setStatus(status);
+    return null;
+  }
+
+  private ResponseBodyEmitter writeError(HttpServletResponse response, ClewException e)
+      throws IOException {
+    JsonRpcError error = new JsonRpcError(null, e.code(), e.getMessage(), e.data());
+    response.setStatus(ErrorStatus.httpStatus(e.code()));
+    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+    response
+        .getOutputStream()
+        .write(codec.write(error).toString().getBytes(StandardCharsets.UTF_8));
+    return null;
+  }
+
+  private static boolean acceptsJsonAndEventStream(HttpHeaders headers) {
+    try {
+      var accept = headers.getAccept();
+      return accept.stream().anyMatch(range -> range.includes(MediaType.APPLICATION_JSON))
+          && accept.stream().anyMatch(range -> range.includes(MediaType.TEXT_EVENT_STREAM));
+    } catch (IllegalArgumentException _) {
+      return false;
+    }
+  }
+
+  private boolean originAllowed(String origin, HttpServletRequest request) {
+    if (origin == null) {
+      return true;
+    }
+    if (settings.allowedOrigins().isEmpty()) {
+      return isOwnOrigin(origin, request);
+    }
+    return settings.allowedOrigins().contains(origin);
+  }
+
+  private static boolean isOwnOrigin(String origin, HttpServletRequest request) {
+    URI uri;
+    try {
+      uri = new URI(origin);
+    } catch (URISyntaxException _) {
+      return false;
+    }
+    if (uri.getScheme() == null || uri.getHost() == null) {
+      return false;
+    }
+    int port = uri.getPort() == -1 ? defaultPort(uri.getScheme()) : uri.getPort();
+    return uri.getScheme().equalsIgnoreCase(request.getScheme())
+        && uri.getHost().equalsIgnoreCase(request.getServerName())
+        && port == request.getServerPort();
+  }
+
+  private static int defaultPort(String scheme) {
+    return "https".equalsIgnoreCase(scheme) ? 443 : 80;
+  }
+}

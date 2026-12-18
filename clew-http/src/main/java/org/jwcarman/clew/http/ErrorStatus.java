@@ -1,0 +1,49 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.http;
+
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+
+/** The one place that maps a JSON-RPC error code to the HTTP status that carries it. */
+final class ErrorStatus {
+
+  private static final int OK = 200;
+  private static final int BAD_REQUEST = 400;
+  private static final int NOT_FOUND = 404;
+
+  private ErrorStatus() {}
+
+  /**
+   * Returns the HTTP status for a response whose JSON-RPC error has this code.
+   *
+   * <p>The transport rejects malformed input (-32700, -32600), header mismatches (-32020) and
+   * unsupported protocol versions (-32022) with 400, and unknown methods (-32601) with 404. Every
+   * other error is a well-formed exchange, so it is 200 with the error in the body. A successful
+   * result is always 200 and never reaches this method. Once a response is streaming as SSE the
+   * status is already sent, so this applies to the plain JSON path only.
+   */
+  static int httpStatus(int code) {
+    return switch (code) {
+      case ErrorCodes.PARSE_ERROR,
+          ErrorCodes.INVALID_REQUEST,
+          ErrorCodes.HEADER_MISMATCH,
+          ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION ->
+          BAD_REQUEST;
+      case ErrorCodes.METHOD_NOT_FOUND -> NOT_FOUND;
+      default -> OK;
+    };
+  }
+}

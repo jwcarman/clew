@@ -1,0 +1,178 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.http;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.slf4j.LoggerFactory;
+import org.slf4j.bridge.SLF4JBridgeHandler;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebServerAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.JsonNode;
+
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = {"spring.main.banner-mode=off", "spring.main.log-startup-info=false"})
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ClewHttpDisconnectIT {
+
+  private static final long TIMEOUT_SECONDS = 5;
+  private static final Probe PROBE = new Probe();
+
+  static {
+    // Tomcat logs through java.util.logging; route it to logback, where the test config mutes it.
+    SLF4JBridgeHandler.removeHandlersForRootLogger();
+    SLF4JBridgeHandler.install();
+  }
+
+  /** What the blocking method reports back to the test. */
+  static final class Probe {
+    final CountDownLatch started = new CountDownLatch(1);
+    final CountDownLatch release = new CountDownLatch(1);
+    final CountDownLatch interrupted = new CountDownLatch(1);
+    final CountDownLatch done = new CountDownLatch(1);
+  }
+
+  /**
+   * A minimal application: an embedded Tomcat and Spring MVC around the controller. A servlet
+   * container reports a client that vanished only when a write fails, so the handler reports
+   * progress while it waits, as a long-running tool would.
+   */
+  @SpringBootConfiguration
+  @ImportAutoConfiguration({
+    TomcatServletWebServerAutoConfiguration.class,
+    DispatcherServletAutoConfiguration.class,
+    WebMvcAutoConfiguration.class
+  })
+  static class App {
+
+    @Bean
+    ClewEngine engine() {
+      return TestEngines.create(methods -> methods.register("test/block", App::block));
+    }
+
+    private static JsonNode block(JsonNode params, RequestContext ctx, ResponseSink sink) {
+      try {
+        while (true) {
+          sink.notify(new JsonRpcNotification("notifications/progress", params));
+          PROBE.started.countDown();
+          if (PROBE.release.await(100, TimeUnit.MILLISECONDS)) {
+            return TestEngines.JSON.readTree("{}");
+          }
+        }
+      } catch (InterruptedException e) {
+        PROBE.interrupted.countDown();
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("cancelled", e);
+      } finally {
+        PROBE.done.countDown();
+      }
+    }
+
+    @Bean
+    JsonRpcCodec codec() {
+      return new JsonRpcCodec(TestEngines.JSON);
+    }
+
+    @Bean
+    ClewHttpController controller(ClewEngine engine, JsonRpcCodec codec) {
+      return new ClewHttpController(engine, codec, ClewHttpSettings.defaults());
+    }
+  }
+
+  @LocalServerPort private int port;
+
+  private final Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+
+  @BeforeEach
+  void capture_logs() {
+    logs.start();
+    root.addAppender(logs);
+  }
+
+  @AfterEach
+  void release_capture() {
+    root.detachAppender(logs);
+    logs.stop();
+  }
+
+  private void send(Socket socket) throws IOException {
+    String body =
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"test/block\",\"params\":{\"_meta\":"
+            + "{\"io.modelcontextprotocol/protocolVersion\":\""
+            + ProtocolVersion.CURRENT
+            + "\"}}}";
+    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+    String head =
+        "POST /mcp HTTP/1.1\r\n"
+            + "Host: localhost:"
+            + port
+            + "\r\nContent-Type: application/json\r\n"
+            + "Accept: application/json, text/event-stream\r\n"
+            + "MCP-Protocol-Version: "
+            + ProtocolVersion.CURRENT
+            + "\r\nMcp-Method: test/block\r\n"
+            + "Content-Length: "
+            + bytes.length
+            + "\r\n\r\n";
+    OutputStream out = socket.getOutputStream();
+    out.write(head.getBytes(StandardCharsets.US_ASCII));
+    out.write(bytes);
+    out.flush();
+  }
+
+  @Test
+  void client_disconnect_interrupts_handler() throws Exception {
+    try (Socket socket = new Socket("localhost", port)) {
+      // Reset on close, so the server's next write fails at once.
+      socket.setSoLinger(true, 0);
+      send(socket);
+      assertThat(PROBE.started.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+    }
+
+    assertThat(PROBE.interrupted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+    assertThat(PROBE.done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+    assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.ERROR));
+  }
+}
