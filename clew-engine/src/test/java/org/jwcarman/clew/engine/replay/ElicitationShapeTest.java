@@ -18,6 +18,9 @@ package org.jwcarman.clew.engine.replay;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.networknt.schema.InputFormat;
 import java.math.BigDecimal;
@@ -31,9 +34,17 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.engine.replay.elsewhere.Elsewhere;
 import org.jwcarman.clew.model.SpecSchema;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -121,6 +132,45 @@ class ElicitationShapeTest {
   }
 
   private record Hidden(String value) {}
+
+  record Profile(String firstName, int shoeSize) {}
+
+  record Renamed(@JsonProperty("user_name") String name) {}
+
+  record Masked(String name, @JsonIgnore Optional<String> secret) {}
+
+  record Leaky(String name, @JsonIgnore String secret) {}
+
+  record Converted(String name, int age) {
+    @JsonCreator
+    Converted(@JsonProperty("full") String full) {
+      this(full, 0);
+    }
+  }
+
+  enum Twin {
+    ONE,
+    TWO;
+
+    @JsonValue
+    String wire() {
+      return "same";
+    }
+  }
+
+  record Twins(Twin twin) {}
+
+  enum Nothing {}
+
+  record Empty(Nothing nothing) {}
+
+  /** A String deserializer that upper-cases, visible in what binding produces. */
+  static final class Shouting extends ValueDeserializer<String> {
+    @Override
+    public String deserialize(JsonParser parser, DeserializationContext context) {
+      return parser.getString().toUpperCase();
+    }
+  }
 
   private static ElicitationShape shape(Class<?> type) {
     return ElicitationShape.of(type, BINDING);
@@ -300,11 +350,35 @@ class ElicitationShapeTest {
     }
 
     @Test
-    void inaccessible_record_is_rejected() {
-      assertThatThrownBy(() -> shape(Hidden.class))
+    void ignored_component_that_is_not_optional_is_rejected() {
+      assertThatThrownBy(() -> shape(Leaky.class))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining(Hidden.class.getName() + " cannot be elicited: ")
-          .hasMessageContaining("not accessible");
+          .hasMessageContaining(Leaky.class.getName() + " cannot be elicited: secret is ")
+          .hasMessageContaining("ignored by the binding mapper");
+    }
+
+    @Test
+    void record_built_through_another_creator_is_rejected() {
+      assertThatThrownBy(() -> shape(Converted.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(Converted.class.getName() + " cannot be elicited: ")
+          .hasMessageContaining("canonical constructor");
+    }
+
+    @Test
+    void enum_whose_values_do_not_read_back_is_rejected() {
+      assertThatThrownBy(() -> shape(Twins.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(Twins.class.getName() + " cannot be elicited: twin is ")
+          .hasMessageContaining("read back");
+    }
+
+    @Test
+    void enum_with_no_constants_is_rejected() {
+      assertThatThrownBy(() -> shape(Empty.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(Empty.class.getName() + " cannot be elicited: nothing is ")
+          .hasMessageContaining("no constants");
     }
 
     @Test
@@ -418,8 +492,112 @@ class ElicitationShapeTest {
 
       assertThatThrownBy(() -> shape.read(content))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining(NonBlank.class.getName())
+          .hasMessage(NonBlank.class.getName() + " cannot be read from the elicited content")
           .hasRootCauseMessage("blank");
+    }
+  }
+
+  @Nested
+  class Application_mapper {
+
+    @Test
+    void private_record_binds() {
+      assertThat(shape(Hidden.class).read(json("{\"value\":\"x\"}"))).isEqualTo(new Hidden("x"));
+    }
+
+    @Test
+    void package_private_record_in_another_package_binds() {
+      Object read = shape(Elsewhere.type()).read(json("{\"value\":\"x\",\"count\":2}"));
+
+      assertThat(read).isEqualTo(Elsewhere.of("x", 2));
+    }
+
+    @Test
+    void local_record_binds() {
+      record Local(String value) {}
+
+      assertThat(shape(Local.class).read(json("{\"value\":\"x\"}"))).isEqualTo(new Local("x"));
+    }
+
+    @Test
+    void naming_strategy_names_the_properties() {
+      JsonMapper snake =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+      ElicitationShape shape = ElicitationShape.of(Profile.class, snake);
+
+      assertThat(shape.requestedSchema())
+          .isEqualTo(
+              json(
+                  "{\"type\":\"object\",\"properties\":{\"first_name\":{\"type\":\"string\"},"
+                      + "\"shoe_size\":{\"type\":\"integer\"}},"
+                      + "\"required\":[\"first_name\",\"shoe_size\"]}"));
+      assertThat(shape.read(json("{\"first_name\":\"Ada\",\"shoe_size\":7}")))
+          .isEqualTo(new Profile("Ada", 7));
+    }
+
+    @Test
+    void naming_strategy_names_are_the_required_ones() {
+      JsonMapper snake =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+      ElicitationShape shape = ElicitationShape.of(Profile.class, snake);
+      JsonNode content = json("{\"firstName\":\"Ada\",\"shoeSize\":7}");
+
+      assertThatThrownBy(() -> shape.read(content))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("first_name is required");
+    }
+
+    @Test
+    void json_property_renames_a_component() {
+      ElicitationShape shape = shape(Renamed.class);
+
+      assertThat(shape.requestedSchema().get("properties").propertyNames())
+          .containsExactly("user_name");
+      assertThat(shape.read(json("{\"user_name\":\"Ada\"}"))).isEqualTo(new Renamed("Ada"));
+    }
+
+    @Test
+    void ignored_optional_component_is_absent_and_reads_empty() {
+      ElicitationShape shape = shape(Masked.class);
+
+      assertThat(shape.requestedSchema())
+          .isEqualTo(
+              json(
+                  "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}},"
+                      + "\"required\":[\"name\"]}"));
+      assertThat(shape.read(json("{\"name\":\"Ada\",\"secret\":\"s\"}")))
+          .isEqualTo(new Masked("Ada", Optional.empty()));
+    }
+
+    @Test
+    void extra_keys_are_ignored_even_when_the_mapper_fails_on_unknown_properties() {
+      JsonMapper strict =
+          JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+
+      assertThat(
+              ElicitationShape.of(Name.class, strict).read(json("{\"name\":\"Ada\",\"extra\":1}")))
+          .isEqualTo(new Name("Ada"));
+    }
+
+    @Test
+    void binding_uses_the_application_mapper() {
+      JsonMapper shouting =
+          JsonMapper.builder()
+              .addModule(new SimpleModule().addDeserializer(String.class, new Shouting()))
+              .build();
+
+      assertThat(ElicitationShape.of(Name.class, shouting).read(json("{\"name\":\"ada\"}")))
+          .isEqualTo(new Name("ADA"));
+    }
+
+    @Test
+    void a_missing_primitive_is_required_not_defaulted() {
+      ElicitationShape shape = shape(Profile.class);
+      JsonNode content = json("{\"firstName\":\"Ada\"}");
+
+      assertThatThrownBy(() -> shape.read(content))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("shoeSize is required");
     }
   }
 
@@ -441,8 +619,54 @@ class ElicitationShapeTest {
     }
 
     @Test
-    void whole_decimal_does_not_bind_an_int() {
-      assertRejected(OneInt.class, "{\"value\":1.0}", "value must be an integer");
+    void whole_decimal_binds_an_int() {
+      assertThat(shape(OneInt.class).read(json("{\"value\":1.0}"))).isEqualTo(new OneInt(1));
+      assertRejected(OneInt.class, "{\"value\":1.5}", "value must be an integer");
+    }
+
+    @Test
+    void whole_decimal_binds_even_when_the_mapper_refuses_floats_as_ints() {
+      JsonMapper refusing =
+          JsonMapper.builder().disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT).build();
+
+      assertThat(ElicitationShape.of(OneInt.class, refusing).read(json("{\"value\":2.0}")))
+          .isEqualTo(new OneInt(2));
+    }
+
+    @Test
+    void whole_decimal_out_of_range_is_rejected() {
+      assertRejected(OneInt.class, "{\"value\":3.0e9}", "value is out of range");
+    }
+
+    @Test
+    void big_decimal_with_integral_value_binds() {
+      ObjectNode content = JsonNodeFactory.instance.objectNode();
+      content.put("value", new BigDecimal("1.2300E+2"));
+
+      assertThat(shape(OneInt.class).read(content)).isEqualTo(new OneInt(123));
+      assertThat(shape(OneBig.class).read(content)).isEqualTo(new OneBig(BigInteger.valueOf(123)));
+    }
+
+    @Test
+    void big_decimal_with_a_fraction_is_rejected() {
+      ElicitationShape shape = shape(OneBig.class);
+      ObjectNode content = JsonNodeFactory.instance.objectNode();
+      content.put("value", new BigDecimal("12.50"));
+
+      assertThatThrownBy(() -> shape.read(content))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("value must be an integer");
+    }
+
+    @Test
+    void big_decimal_with_a_huge_exponent_is_rejected_without_expanding_it() {
+      ElicitationShape shape = shape(OneBig.class);
+      ObjectNode content = JsonNodeFactory.instance.objectNode();
+      content.put("value", new BigDecimal("1E+999999999"));
+
+      assertThatThrownBy(() -> shape.read(content))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("value is out of range");
     }
 
     @Test

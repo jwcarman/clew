@@ -15,26 +15,25 @@
  */
 package org.jwcarman.clew.engine.replay;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandleProxies;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JavaType;
+import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -50,11 +49,19 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code Set} of an enum, or an {@link Optional} of one of these. Every non-{@code Optional}
  * component is required.
  *
- * <p>The schema is clew's wire, built from plain JSON nodes. The enum values in it, and the binding
- * of each accepted value, come from the application's binding mapper. Before a value is bound, its
- * JSON type is checked against its schema type, and integers against their Java range, so the
- * binding mapper never coerces: {@code 1.5} does not bind an {@code int} and {@code 1} does not
- * bind a {@code boolean}.
+ * <p>What the client fills in is the user's data, so the application's binding mapper decides it,
+ * as it does for tool arguments: its own introspection of the record (through {@link
+ * BindingIntrospection}, which tool schemas use too) names the properties, so a naming strategy,
+ * {@code @JsonProperty} and {@code @JsonIgnore} all agree with binding, and the mapper builds the
+ * record. An ignored component is not asked for, so it must be an {@code Optional}. The schema
+ * nodes themselves are clew's wire, built from plain JSON nodes.
+ *
+ * <p>Before binding, each present value's JSON type is checked against its schema type, and
+ * integers against their Java range, so the binding mapper never coerces: {@code 1.5} does not bind
+ * an {@code int} and {@code 1} does not bind a {@code boolean}. An integral decimal such as {@code
+ * 1.0} is an integer, as JSON Schema says, and is normalised to an integer node first. Only the
+ * schema's properties reach the mapper, so extra keys are ignored whatever the mapper's
+ * unknown-property setting.
  */
 final class ElicitationShape {
 
@@ -62,7 +69,15 @@ final class ElicitationShape {
       "; elicit a record whose components are String, boolean, an integer or number type, an enum,"
           + " a List or Set of an enum, or an Optional of one of these";
 
+  /**
+   * The most digits an integral decimal may have before it is out of range: the parser's default
+   * limit on a number's length, so a decimal with a huge exponent is never expanded.
+   */
+  private static final int MAX_INTEGER_DIGITS = 1000;
+
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
+
+  private static final Predicate<JsonNode> ANY = node -> true;
 
   private static final Map<Class<?>, Predicate<JsonNode>> INTEGERS =
       Map.of(
@@ -74,7 +89,7 @@ final class ElicitationShape {
           Integer.class, range(Integer.MIN_VALUE, Integer.MAX_VALUE),
           long.class, range(Long.MIN_VALUE, Long.MAX_VALUE),
           Long.class, range(Long.MIN_VALUE, Long.MAX_VALUE),
-          BigInteger.class, node -> true);
+          BigInteger.class, ANY);
 
   private static final Map<Class<?>, Predicate<JsonNode>> NUMBERS =
       Map.of(
@@ -82,24 +97,11 @@ final class ElicitationShape {
           Float.class, ElicitationShape::fitsFloat,
           double.class, ElicitationShape::fitsDouble,
           Double.class, ElicitationShape::fitsDouble,
-          BigDecimal.class, node -> true);
+          BigDecimal.class, ANY);
 
   private static final Set<Class<?>> BOOLEANS = Set.of(boolean.class, Boolean.class);
 
   private static final Set<Class<?>> COLLECTIONS = Set.of(List.class, Set.class);
-
-  /**
-   * The record's canonical constructor, spread over an array of its arguments. It is public only
-   * because {@link MethodHandleProxies} implements public interfaces alone; the enclosing class
-   * keeps it package-private. Calling the handle through it needs no {@code catch (Throwable)}: a
-   * canonical constructor cannot declare checked exceptions, so only unchecked ones come through.
-   */
-  @FunctionalInterface
-  public interface Canonical {
-
-    /** Builds the record from its component values, in component order. */
-    Object construct(Object[] arguments);
-  }
 
   private enum Kind {
     STRING,
@@ -113,42 +115,35 @@ final class ElicitationShape {
   /**
    * One record component as a schema property.
    *
-   * @param name the component name, which is the property name
+   * @param name the property name, as the binding mapper names it
    * @param kind the schema type
-   * @param optional whether the component is an {@code Optional}, so not required
-   * @param target the type the binding mapper reads the value into, without the {@code Optional}
+   * @param required whether the component is not an {@code Optional}
    * @param values the enum values, as the binding mapper writes them; empty unless an enum kind
-   * @param inRange whether a value of the right JSON type fits {@code target}
+   * @param inRange whether a value of the right JSON type fits the component's Java type
    */
   private record Property(
-      String name,
-      Kind kind,
-      boolean optional,
-      JavaType target,
-      List<String> values,
-      Predicate<JsonNode> inRange) {}
+      String name, Kind kind, boolean required, List<String> values, Predicate<JsonNode> inRange) {}
 
   private final Class<?> type;
   private final ObjectMapper binding;
   private final List<Property> properties;
   private final ObjectNode schema;
-  private final Canonical canonical;
 
-  private ElicitationShape(
-      Class<?> type, ObjectMapper binding, List<Property> properties, Canonical canonical) {
+  private ElicitationShape(Class<?> type, ObjectMapper binding, List<Property> properties) {
     this.type = type;
     this.binding = binding;
     this.properties = properties;
     this.schema = schema(properties);
-    this.canonical = canonical;
   }
 
   /**
-   * The shape of {@code type}, with enum values and bindings from {@code binding}.
+   * The shape of {@code type}, as {@code binding} sees and builds it.
    *
-   * @throws IllegalArgumentException naming the type and the offending component, if {@code type}
-   *     is not a record, a component is outside the flat-schema rule, or the canonical constructor
-   *     is not accessible
+   * @throws IllegalArgumentException naming the type, and the component where there is one, if
+   *     {@code type} is not a record, the mapper does not build it from its components through its
+   *     canonical constructor, a component is outside the flat-schema rule, an ignored component is
+   *     not an {@code Optional}, or an enum has no constants or does not read its written values
+   *     back
    */
   static ElicitationShape of(Class<?> type, ObjectMapper binding) {
     Objects.requireNonNull(type, "type");
@@ -157,13 +152,40 @@ final class ElicitationShape {
       throw new IllegalArgumentException(
           type.getName() + " cannot be elicited: it is not a record" + RULE);
     }
-    RecordComponent[] components = type.getRecordComponents();
-    List<Property> properties = new ArrayList<>(components.length);
-    for (RecordComponent component : components) {
-      properties.add(property(type, component, binding));
+    BeanDescription description = BindingIntrospection.forDeserialization(binding, type);
+    Map<String, BeanPropertyDefinition> creator = new HashMap<>();
+    for (BeanPropertyDefinition definition : description.findProperties()) {
+      if (definition.hasConstructorParameter()) {
+        creator.put(definition.getInternalName(), definition);
+      }
     }
-    return new ElicitationShape(
-        type, binding, List.copyOf(properties), canonical(type, components));
+    // Only known once findProperties() has collected the properties.
+    Set<String> ignored = description.getIgnoredPropertyNames();
+    List<Property> properties = new ArrayList<>();
+    for (RecordComponent component : type.getRecordComponents()) {
+      BeanPropertyDefinition definition = creator.get(component.getName());
+      Component resolved = new Component(type, component, binding);
+      if (definition == null || definition.getRawPrimaryType() != component.getType()) {
+        throw new IllegalArgumentException(
+            type.getName()
+                + " cannot be elicited: the binding mapper does not build it from "
+                + component.getName()
+                + " through its canonical constructor; elicit a record the binding mapper builds"
+                + " through its canonical constructor");
+      }
+      Property property = resolved.property(definition.getName());
+      if (ignored.contains(definition.getInternalName())
+          || ignored.contains(definition.getName())) {
+        if (property.required()) {
+          throw new IllegalArgumentException(
+              resolved.rejected()
+                  + "; it is ignored by the binding mapper, so it must be an Optional");
+        }
+      } else {
+        properties.add(property);
+      }
+    }
+    return new ElicitationShape(type, binding, List.copyOf(properties));
   }
 
   /** A copy of the {@code requestedSchema} for this shape; changing it changes nothing here. */
@@ -172,63 +194,82 @@ final class ElicitationShape {
   }
 
   /**
-   * Reads accepted content into the record.
+   * Reads accepted content into the record with the binding mapper.
    *
    * @throws IllegalArgumentException if the content is not an object, a required property is
-   *     missing, a value has the wrong JSON type or is out of range, the binding mapper cannot read
-   *     a value, or the record's constructor rejects the values
+   *     missing, a value has the wrong JSON type or is out of range, or the binding mapper cannot
+   *     build the record (its constructor's own checks included); no message echoes client values
    */
   Object read(JsonNode content) {
     if (content == null || !content.isObject()) {
       throw new IllegalArgumentException("The elicited content must be an object");
     }
-    Object[] arguments = new Object[properties.size()];
-    for (int i = 0; i < arguments.length; i++) {
-      Property property = properties.get(i);
-      arguments[i] = value(property, content.get(property.name()));
-    }
-    try {
-      return canonical.construct(arguments);
-    } catch (RuntimeException e) {
-      throw new IllegalArgumentException(type.getName() + " rejected the elicited content", e);
-    }
-  }
-
-  private Object value(Property property, JsonNode node) {
-    if (node == null) {
-      if (property.optional()) {
-        return Optional.empty();
+    ObjectNode filtered = NODES.objectNode();
+    for (Property property : properties) {
+      JsonNode node = content.get(property.name());
+      if (node != null) {
+        filtered.set(property.name(), checked(property, node));
+      } else if (property.required()) {
+        throw new IllegalArgumentException(property.name() + " is required");
       }
-      throw new IllegalArgumentException(property.name() + " is required");
     }
-    check(property, node);
-    Object value;
     try {
-      value = binding.treeToValue(node, property.target());
+      return binding.treeToValue(filtered, type);
     } catch (JacksonException e) {
       throw new IllegalArgumentException(
-          property.name() + " cannot be read as " + property.target().toCanonical(), e);
+          type.getName() + " cannot be read from the elicited content", e);
     }
-    return property.optional() ? Optional.of(value) : value;
   }
 
-  private static void check(Property property, JsonNode node) {
+  /** {@code node} checked against the property's schema type, integral decimals normalised. */
+  private static JsonNode checked(Property property, JsonNode node) {
     String name = property.name();
-    switch (property.kind()) {
-      case STRING -> require(node.isString(), name + " must be a string");
-      case BOOLEAN -> require(node.isBoolean(), name + " must be a boolean");
+    return switch (property.kind()) {
+      case STRING -> require(node, node.isString(), name + " must be a string");
+      case BOOLEAN -> require(node, node.isBoolean(), name + " must be a boolean");
       case INTEGER -> {
-        require(node.isIntegralNumber(), name + " must be an integer");
-        require(property.inRange().test(node), name + " is out of range");
+        JsonNode integral = integral(name, node);
+        yield require(integral, property.inRange().test(integral), name + " is out of range");
       }
       case NUMBER -> {
-        require(node.isNumber(), name + " must be a number");
-        require(property.inRange().test(node), name + " is out of range");
+        require(node, node.isNumber(), name + " must be a number");
+        yield require(node, property.inRange().test(node), name + " is out of range");
       }
-      case ENUM -> require(isValue(property, node), name + " must be one of the enum values");
+      case ENUM -> require(node, isValue(property, node), name + " must be one of the enum values");
       case ENUM_ARRAY ->
-          require(isValueArray(property, node), name + " must be an array of the enum values");
+          require(
+              node, isValueArray(property, node), name + " must be an array of the enum values");
+    };
+  }
+
+  /**
+   * {@code node} as an integer node: an integer as it is, a decimal with an integral value
+   * converted. A decimal's size is checked before it is expanded.
+   */
+  private static JsonNode integral(String name, JsonNode node) {
+    if (node.isIntegralNumber()) {
+      return node;
     }
+    String notInteger = name + " must be an integer";
+    require(node, node.isNumber(), notInteger);
+    if (node.isBigDecimal()) {
+      BigDecimal value = node.decimalValue().stripTrailingZeros();
+      require(node, value.scale() <= 0, notInteger);
+      require(
+          node,
+          (long) value.precision() - value.scale() <= MAX_INTEGER_DIGITS,
+          name + " is out of range");
+      return integer(value.toBigIntegerExact());
+    }
+    double value = node.doubleValue();
+    require(node, Double.isFinite(value) && value == Math.rint(value), notInteger);
+    return integer(BigDecimal.valueOf(value).toBigIntegerExact());
+  }
+
+  private static JsonNode integer(BigInteger value) {
+    return value.bitLength() < Long.SIZE
+        ? NODES.numberNode(value.longValue())
+        : NODES.numberNode(value);
   }
 
   private static boolean isValue(Property property, JsonNode node) {
@@ -247,10 +288,11 @@ final class ElicitationShape {
     return true;
   }
 
-  private static void require(boolean condition, String message) {
+  private static JsonNode require(JsonNode node, boolean condition, String message) {
     if (!condition) {
       throw new IllegalArgumentException(message);
     }
+    return node;
   }
 
   private static Predicate<JsonNode> range(long min, long max) {
@@ -270,110 +312,97 @@ final class ElicitationShape {
     return Double.isFinite(node.doubleValue());
   }
 
-  private static Property property(
-      Class<?> record, RecordComponent component, ObjectMapper binding) {
-    Type declared = component.getGenericType();
-    Type valueType = declared;
-    boolean optional = false;
-    if (declared instanceof ParameterizedType parameterized
-        && parameterized.getRawType() == Optional.class) {
-      optional = true;
-      valueType = parameterized.getActualTypeArguments()[0];
-    }
-    String rejected =
-        record.getName()
-            + " cannot be elicited: "
-            + component.getName()
-            + " is "
-            + declared.getTypeName();
-    Component resolved = new Component(component.getName(), optional, rejected, binding);
-    if (valueType instanceof Class<?> raw) {
-      return resolved.scalar(raw);
-    }
-    if (valueType instanceof ParameterizedType parameterized
-        && COLLECTIONS.contains(parameterized.getRawType())
-        && parameterized.getActualTypeArguments()[0] instanceof Class<?> element
-        && element.isEnum()) {
-      return resolved.of(Kind.ENUM_ARRAY, valueType, resolved.enumValues(element), node -> true);
-    }
-    throw resolved.outsideTheRule();
-  }
-
   /**
    * A record component being resolved into a {@link Property}.
    *
-   * @param name the component name
-   * @param optional whether the component is an {@code Optional}
-   * @param rejected the start of the message that rejects the component
+   * @param record the record type
+   * @param component the component
    * @param binding the binding mapper
    */
-  private record Component(String name, boolean optional, String rejected, ObjectMapper binding) {
+  private record Component(Class<?> record, RecordComponent component, ObjectMapper binding) {
 
-    Property scalar(Class<?> raw) {
+    /** The start of every message that rejects this component. */
+    String rejected() {
+      return record.getName()
+          + " cannot be elicited: "
+          + component.getName()
+          + " is "
+          + component.getGenericType().getTypeName();
+    }
+
+    Property property(String name) {
+      Type declared = component.getGenericType();
+      if (declared instanceof ParameterizedType parameterized
+          && parameterized.getRawType() == Optional.class) {
+        return property(name, false, parameterized.getActualTypeArguments()[0]);
+      }
+      return property(name, true, declared);
+    }
+
+    private Property property(String name, boolean required, Type valueType) {
+      if (valueType instanceof Class<?> raw) {
+        return scalar(name, required, raw);
+      }
+      if (valueType instanceof ParameterizedType parameterized
+          && COLLECTIONS.contains(parameterized.getRawType())
+          && parameterized.getActualTypeArguments()[0] instanceof Class<?> element
+          && element.isEnum()) {
+        return new Property(name, Kind.ENUM_ARRAY, required, enumValues(element), ANY);
+      }
+      throw new IllegalArgumentException(rejected() + RULE);
+    }
+
+    private Property scalar(String name, boolean required, Class<?> raw) {
       if (raw == String.class) {
-        return of(Kind.STRING, raw, List.of(), node -> true);
+        return new Property(name, Kind.STRING, required, List.of(), ANY);
       }
       if (BOOLEANS.contains(raw)) {
-        return of(Kind.BOOLEAN, raw, List.of(), node -> true);
+        return new Property(name, Kind.BOOLEAN, required, List.of(), ANY);
       }
       if (INTEGERS.containsKey(raw)) {
-        return of(Kind.INTEGER, raw, List.of(), INTEGERS.get(raw));
+        return new Property(name, Kind.INTEGER, required, List.of(), INTEGERS.get(raw));
       }
       if (NUMBERS.containsKey(raw)) {
-        return of(Kind.NUMBER, raw, List.of(), NUMBERS.get(raw));
+        return new Property(name, Kind.NUMBER, required, List.of(), NUMBERS.get(raw));
       }
       if (raw.isEnum()) {
-        return of(Kind.ENUM, raw, enumValues(raw), node -> true);
+        return new Property(name, Kind.ENUM, required, enumValues(raw), ANY);
       }
-      throw outsideTheRule();
+      throw new IllegalArgumentException(rejected() + RULE);
     }
 
-    Property of(Kind kind, Type valueType, List<String> values, Predicate<JsonNode> inRange) {
-      return new Property(name, kind, optional, binding.constructType(valueType), values, inRange);
-    }
-
-    /** The constants as the binding mapper writes them, each of which must be a string. */
-    List<String> enumValues(Class<?> enumType) {
+    /**
+     * The constants as the binding mapper writes them: each must be a string that the mapper reads
+     * back as the same constant.
+     */
+    private List<String> enumValues(Class<?> enumType) {
       Object[] constants = enumType.getEnumConstants();
+      if (constants.length == 0) {
+        throw new IllegalArgumentException(rejected() + "; the enum has no constants");
+      }
       List<String> values = new ArrayList<>(constants.length);
       for (Object constant : constants) {
         JsonNode written = binding.valueToTree(constant);
         if (!written.isString()) {
           throw new IllegalArgumentException(
-              rejected + "; the binding mapper must write its constants as strings");
+              rejected() + "; the binding mapper must write its constants as strings");
+        }
+        if (!readsBack(written, enumType, constant)) {
+          throw new IllegalArgumentException(
+              rejected() + "; the binding mapper does not read back each constant it writes");
         }
         values.add(written.stringValue());
       }
       return List.copyOf(values);
     }
 
-    IllegalArgumentException outsideTheRule() {
-      return new IllegalArgumentException(rejected + RULE);
+    private boolean readsBack(JsonNode written, Class<?> enumType, Object constant) {
+      try {
+        return constant.equals(binding.treeToValue(written, enumType));
+      } catch (JacksonException e) {
+        return false;
+      }
     }
-  }
-
-  private static Canonical canonical(Class<?> type, RecordComponent[] components) {
-    Class<?>[] parameters = new Class<?>[components.length];
-    for (int i = 0; i < components.length; i++) {
-      parameters[i] = components[i].getType();
-    }
-    MethodHandle constructor;
-    try {
-      constructor =
-          MethodHandles.lookup()
-              .findConstructor(type, MethodType.methodType(void.class, parameters));
-    } catch (NoSuchMethodException | IllegalAccessException e) {
-      throw new IllegalArgumentException(
-          type.getName()
-              + " cannot be elicited: its canonical constructor is not accessible; make the record"
-              + " public",
-          e);
-    }
-    MethodHandle spread =
-        constructor
-            .asSpreader(Object[].class, parameters.length)
-            .asType(MethodType.methodType(Object.class, Object[].class));
-    return MethodHandleProxies.asInterfaceInstance(Canonical.class, spread);
   }
 
   private static ObjectNode schema(List<Property> properties) {
@@ -383,7 +412,7 @@ final class ElicitationShape {
     ArrayNode required = NODES.arrayNode();
     for (Property property : properties) {
       members.set(property.name(), propertySchema(property));
-      if (!property.optional()) {
+      if (property.required()) {
         required.add(property.name());
       }
     }

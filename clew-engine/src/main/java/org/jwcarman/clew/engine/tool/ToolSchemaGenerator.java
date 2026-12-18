@@ -31,15 +31,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
+import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.specular.TypeRef;
 import tools.jackson.databind.BeanDescription;
-import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
-import tools.jackson.databind.introspect.ClassIntrospector;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -211,11 +210,7 @@ public final class ToolSchemaGenerator {
 
   /** Asks the binding mapper's bean introspection for {@code type}'s property names. */
   private Map<String, String> introspect(Class<?> type) {
-    ClassIntrospector introspector = mapper.serializationConfig().classIntrospectorInstance();
-    JavaType javaType = mapper.getTypeFactory().constructType(type);
-    BeanDescription description =
-        introspector.introspectForSerialization(
-            javaType, introspector.introspectClassAnnotations(javaType));
+    BeanDescription description = BindingIntrospection.forSerialization(mapper, type);
     Map<String, String> names = new HashMap<>();
     for (BeanPropertyDefinition property : description.findProperties()) {
       names.put(property.getInternalName(), property.getName());
