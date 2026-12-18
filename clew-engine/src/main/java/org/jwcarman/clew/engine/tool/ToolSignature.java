@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,7 +31,6 @@ import java.util.concurrent.Future;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.methodical.Named;
 import org.jwcarman.specular.TypeRef;
 
 /**
@@ -71,16 +71,20 @@ public record ToolSignature(
    * Derives the signature of {@code method} as a tool of {@code beanClass}.
    *
    * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}
-   * @throws IllegalStateException if a parameter or the result has a type clew cannot describe, or
-   *     the result is an {@code Optional}, a future or a reactive publisher
+   * @throws IllegalStateException if the method is not public or is static, if the tool name has a
+   *     control or non-ASCII character, if a parameter or the result has a type clew cannot
+   *     describe, or if the result is an {@code Optional}, a future or a reactive publisher
    */
   public static ToolSignature of(Method method, Class<?> beanClass) {
     if (!method.getDeclaringClass().isAssignableFrom(beanClass)) {
       throw new IllegalArgumentException(
           "Method %s is not a method of %s".formatted(method, beanClass.getName()));
     }
+    requireCallable(method, beanClass);
     ClewTool tool = method.getAnnotation(ClewTool.class);
-    String name = tool == null ? "" : tool.name();
+    String declaredName = tool == null ? "" : tool.name();
+    String name = declaredName.isEmpty() ? kebabCase(method.getName()) : declaredName;
+    requireHeaderSafe(name, method, beanClass);
     Parameter[] declared = method.getParameters();
     List<ToolParameter> parameters = new ArrayList<>(declared.length);
     Map<String, Integer> positions = new HashMap<>();
@@ -95,13 +99,44 @@ public record ToolSignature(
       parameters.add(parameter);
     }
     return new ToolSignature(
-        name.isEmpty() ? kebabCase(method.getName()) : name,
+        name,
         tool == null ? null : emptyToNull(tool.title()),
         tool == null ? null : emptyToNull(tool.description()),
         method,
         beanClass,
         parameters,
         resultType(method, beanClass));
+  }
+
+  /**
+   * A tool method must be a public instance method: clew calls it on the bean (through any proxy,
+   * so advice applies), and a proxy only intercepts public instance methods.
+   */
+  private static void requireCallable(Method method, Class<?> beanClass) {
+    int modifiers = method.getModifiers();
+    if (!Modifier.isPublic(modifiers)) {
+      throw new IllegalStateException(
+          "Tool method %s.%s must be public".formatted(beanClass.getName(), method.getName()));
+    }
+    if (Modifier.isStatic(modifiers)) {
+      throw new IllegalStateException(
+          "Tool method %s.%s must not be static".formatted(beanClass.getName(), method.getName()));
+    }
+  }
+
+  /** The tool name travels in the {@code Mcp-Name} HTTP header, so it must be printable ASCII. */
+  private static void requireHeaderSafe(String name, Method method, Class<?> beanClass) {
+    for (int i = 0; i < name.length(); i++) {
+      char c = name.charAt(i);
+      if (c < 0x20 || c > 0x7E) {
+        throw new IllegalStateException(
+            ("Tool method %s.%s has the name '%s', which has a control or non-ASCII character at"
+                    + " index %d; tool names travel in the Mcp-Name header and must be printable"
+                    + " ASCII")
+                .formatted(
+                    beanClass.getName(), method.getName(), name.replaceAll("\\p{Cntrl}", "?"), i));
+      }
+    }
   }
 
   private static ToolParameter parameter(
@@ -131,10 +166,6 @@ public record ToolSignature(
       Parameter parameter, int position, ClewParam clewParam, Method method, Class<?> beanClass) {
     if (clewParam != null && !clewParam.name().isEmpty()) {
       return clewParam.name();
-    }
-    Named named = parameter.getAnnotation(Named.class);
-    if (named != null) {
-      return named.value();
     }
     if (!parameter.isNamePresent()) {
       throw new IllegalStateException(

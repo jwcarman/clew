@@ -28,8 +28,8 @@ import java.lang.annotation.Target;
 public @interface ClewParam {
 
   /**
-   * The argument name; empty falls back to methodical's {@code @Named}, then to the Java parameter
-   * name.
+   * The argument name; empty means the Java parameter name, which needs the {@code -parameters}
+   * compiler flag.
    */
   String name() default "";
 

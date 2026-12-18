@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aopalliance.intercept.MethodInterceptor;
+import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -48,11 +49,13 @@ import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.runner.ContextConsumer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -152,6 +155,38 @@ class ClewEngineAutoConfigurationTest {
           };
       factory.addAdvice(counting);
       return (Greeter) factory.getProxy();
+    }
+  }
+
+  /** A tool whose method is final, so a class-based proxy cannot intercept it. */
+  public static class FinalGreeter {
+    @ClewTool
+    public final String hail(String name) {
+      return "Hail, " + name;
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class CglibProxiedFinalGreeter {
+    @Bean
+    FinalGreeter finalGreeter() {
+      ProxyFactory factory = new ProxyFactory(new FinalGreeter());
+      factory.setProxyTargetClass(true);
+      factory.addAdvice((MethodInterceptor) MethodInvocation::proceed);
+      return (FinalGreeter) factory.getProxy();
+    }
+  }
+
+  /** Produces a {@link Greeter}, whose tools a FactoryBean product cannot register. */
+  public static class GreeterFactory implements FactoryBean<Greeter> {
+    @Override
+    public Greeter getObject() {
+      return new Greeter();
+    }
+
+    @Override
+    public Class<?> getObjectType() {
+      return Greeter.class;
     }
   }
 
@@ -265,6 +300,28 @@ class ClewEngineAutoConfigurationTest {
     return call(context, "server/discover", "{}")
         .get("_meta")
         .get("io.modelcontextprotocol/serverInfo");
+  }
+
+  /** Runs {@code runner}, which must start, and returns what the scanner logged at WARN. */
+  private static List<ILoggingEvent> scannerWarnings(
+      ApplicationContextRunner runner, ContextConsumer<AssertableApplicationContext> check) {
+    Logger scanner = (Logger) LoggerFactory.getLogger(ClewToolScanner.class);
+    ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    boolean additive = scanner.isAdditive();
+    scanner.setAdditive(false);
+    logs.start();
+    scanner.addAppender(logs);
+    try {
+      runner.run(context -> {
+        assertThat(context).hasNotFailed();
+        check.accept(context);
+      });
+    } finally {
+      scanner.detachAppender(logs);
+      scanner.setAdditive(additive);
+      logs.stop();
+    }
+    return logs.list.stream().filter(event -> event.getLevel() == Level.WARN).toList();
   }
 
   @BeforeEach
@@ -533,13 +590,38 @@ class ClewEngineAutoConfigurationTest {
     }
 
     @Test
-    void a_prototype_scoped_bean_is_skipped() {
-      runner
-          .withBean(Greeter.class, Greeter::new, definition -> definition.setScope("prototype"))
-          .run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context.getBean(ToolRegistry.class).find("greet")).isEmpty();
-          });
+    void a_prototype_scoped_tool_bean_is_skipped_with_a_warning_naming_it() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(
+                  "protoGreeter",
+                  Greeter.class,
+                  Greeter::new,
+                  definition -> definition.setScope("prototype")),
+              context -> assertThat(context.getBean(ToolRegistry.class).find("greet")).isEmpty());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("protoGreeter")
+                  .contains("prototype")
+                  .contains("singleton"));
+    }
+
+    @Test
+    void a_factory_bean_product_with_tools_is_skipped_with_a_warning_naming_it() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean("greeterFactory", GreeterFactory.class),
+              context -> assertThat(context.getBean(ToolRegistry.class).find("greet")).isEmpty());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("greeterFactory")
+                  .contains("FactoryBean"));
     }
   }
 
@@ -570,6 +652,29 @@ class ClewEngineAutoConfigurationTest {
             JsonNode result = callTool(context, "greet", "{\"name\":\"Ada\"}");
             assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("Hello, Ada");
             assertThat(ADVISED_CALLS).hasValue(1);
+          });
+    }
+
+    @Test
+    void a_final_tool_method_on_a_proxied_bean_fails_startup() {
+      runner
+          .withUserConfiguration(CglibProxiedFinalGreeter.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("finalGreeter")
+                .contains("hail")
+                .contains("final");
+          });
+    }
+
+    @Test
+    void a_final_tool_method_on_a_plain_bean_is_fine() {
+      runner
+          .withBean(FinalGreeter.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ToolRegistry.class).find("hail")).isPresent();
           });
     }
 

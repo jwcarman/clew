@@ -17,6 +17,7 @@
 package org.jwcarman.clew.autoconfigure;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +36,7 @@ import org.jwcarman.clew.model.Implementation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.framework.AopProxyUtils;
+import org.springframework.aop.scope.ScopedProxyUtils;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanDefinition;
@@ -54,7 +56,9 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>A tool's signature comes from the bean's user class, but the tool is invoked on the bean
  * itself, so advice such as {@code @Transactional} still applies. That needs a class-based (CGLIB)
- * proxy; a JDK dynamic proxy hides the tool methods, so a bean like that fails startup.
+ * proxy; a JDK dynamic proxy hides the tool methods, so a bean like that fails startup, as does a
+ * {@code final} tool method on a proxied bean. A non-singleton bean or a {@code FactoryBean}
+ * product with tool methods is skipped with a warning naming it.
  */
 final class ClewToolScanner implements SmartInitializingSingleton {
 
@@ -112,7 +116,24 @@ final class ClewToolScanner implements SmartInitializingSingleton {
 
   private void scan(String beanName, Map<String, Origin> seen) {
     BeanDefinition definition = beanFactory.getMergedBeanDefinition(beanName);
-    if (definition.isAbstract() || !definition.isSingleton()) {
+    if (definition.isAbstract()) {
+      return;
+    }
+    if (!definition.isSingleton()) {
+      warnIfTools(
+          beanName,
+          "is %s-scoped; clew registers tools only from singleton beans"
+              .formatted(scope(definition)));
+      return;
+    }
+    if (beanFactory.isFactoryBean(beanName)) {
+      // A scoped proxy is a FactoryBean too; its target bean was already warned about above.
+      if (!beanFactory.containsBeanDefinition(ScopedProxyUtils.getTargetBeanName(beanName))) {
+        warnIfTools(
+            beanName,
+            "is produced by a FactoryBean; clew registers tools only from singleton beans declared"
+                + " directly");
+      }
       return;
     }
     Object existing = beanFactory.getSingleton(beanName);
@@ -135,9 +156,37 @@ final class ClewToolScanner implements SmartInitializingSingleton {
                   + " spring.aop.proxy-target-class=true.")
               .formatted(beanName, userClass.getName()));
     }
+    boolean proxied = AopUtils.isAopProxy(bean);
     for (Method method : toolMethods) {
+      if (proxied && Modifier.isFinal(method.getModifiers())) {
+        throw new IllegalStateException(
+            ("Bean '%s' is a proxy, but its @ClewTool method %s.%s is final, so the proxy cannot"
+                    + " intercept it: it would run against the proxy's own empty fields. Remove"
+                    + " final from the method.")
+                .formatted(beanName, userClass.getName(), method.getName()));
+      }
       register(beanName, userClass, method, bean, seen);
     }
+  }
+
+  /**
+   * Warns, naming the bean, when a bean clew cannot register tools from has {@code @ClewTool}
+   * methods. It may be intentional, so startup goes on.
+   */
+  private void warnIfTools(String beanName, String reason) {
+    Class<?> type = userClass(beanFactory.getType(beanName, false));
+    if (!toolMethods(type).isEmpty()) {
+      LOG.warn(
+          "Bean '{}' ({}) has @ClewTool methods but {}, so they are not registered as tools.",
+          beanName,
+          type.getName(),
+          reason);
+    }
+  }
+
+  private static String scope(BeanDefinition definition) {
+    String scope = definition.getScope();
+    return scope == null || scope.isEmpty() ? BeanDefinition.SCOPE_PROTOTYPE : scope;
   }
 
   /** Warns about {@code @ClewTool} on an interface method whose implementation lacks it. */

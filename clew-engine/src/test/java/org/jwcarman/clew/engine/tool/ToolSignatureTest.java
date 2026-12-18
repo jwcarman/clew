@@ -63,10 +63,9 @@ class ToolSignatureTest {
     @ClewTool
     public String params(
         @ClewParam(name = "fromClewParam") @Named("ignored") String a,
-        @Named("fromNamed") String b,
+        @Named("notUsed") String b,
         String fromParameterName,
-        @ClewParam(name = "", description = "blank name falls through") @Named("namedAgain")
-            String d) {
+        @ClewParam(name = "", description = "blank name falls through") String d) {
       return a + b + fromParameterName + d;
     }
 
@@ -149,13 +148,44 @@ class ToolSignatureTest {
     }
 
     @ClewTool
-    public String duplicateNames(@ClewParam(name = "x") String a, String b, @Named("x") String c) {
+    public String duplicateNames(
+        @ClewParam(name = "x") String a, String b, @ClewParam(name = "x") String c) {
       return a + b + c;
     }
 
     @ClewTool
     public <T> String unresolvedParameter(T value) {
       return String.valueOf(value);
+    }
+
+    @ClewTool
+    String packagePrivate() {
+      return "";
+    }
+
+    @ClewTool
+    private String hidden() {
+      return "";
+    }
+
+    @ClewTool
+    public static String shared() {
+      return "";
+    }
+
+    @ClewTool(name = "bad\nname")
+    public String controlCharacterName() {
+      return "";
+    }
+
+    @ClewTool(name = "caf\u00e9")
+    public String nonAsciiName() {
+      return "";
+    }
+
+    @ClewTool(name = "spaced name")
+    public String spacedName() {
+      return "";
     }
   }
 
@@ -185,6 +215,13 @@ class ToolSignatureTest {
 
   private static Method method(Class<?> type, String name) {
     return Arrays.stream(type.getMethods())
+        .filter(m -> m.getName().equals(name))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static Method declared(String name) {
+    return Arrays.stream(Tools.class.getDeclaredMethods())
         .filter(m -> m.getName().equals(name))
         .findFirst()
         .orElseThrow();
@@ -235,13 +272,71 @@ class ToolSignatureTest {
   }
 
   @Nested
+  class Method_modifiers {
+
+    private void assertRejected(String methodName, String reason) {
+      var m = declared(methodName);
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName())
+          .hasMessageContaining(methodName)
+          .hasMessageContaining(reason);
+    }
+
+    @Test
+    void a_package_private_tool_method_is_rejected() {
+      assertRejected("packagePrivate", "must be public");
+    }
+
+    @Test
+    void a_private_tool_method_is_rejected() {
+      assertRejected("hidden", "must be public");
+    }
+
+    @Test
+    void a_static_tool_method_is_rejected() {
+      assertRejected("shared", "must not be static");
+    }
+  }
+
+  @Nested
+  class Tool_names {
+
+    @Test
+    void a_name_with_a_control_character_is_rejected() {
+      var m = declared("controlCharacterName");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("controlCharacterName")
+          .hasMessageContaining("Mcp-Name");
+    }
+
+    @Test
+    void a_non_ascii_name_is_rejected() {
+      var m = declared("nonAsciiName");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("nonAsciiName")
+          .hasMessageContaining("ASCII");
+    }
+
+    @Test
+    void a_name_of_printable_ascii_is_accepted() {
+      assertThat(signature("spacedName").name()).isEqualTo("spaced name");
+    }
+  }
+
+  @Nested
   class Parameters {
 
     @Test
-    void param_name_from_clew_param_then_named_then_parameter_name() {
+    void param_name_from_clew_param_then_the_parameter_name_and_never_methodicals_named() {
       assertThat(signature("params").parameters())
           .extracting(ToolParameter::name)
-          .containsExactly("fromClewParam", "fromNamed", "fromParameterName", "namedAgain");
+          .containsExactly("fromClewParam", "b", "fromParameterName", "d");
     }
 
     @Test

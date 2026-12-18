@@ -25,6 +25,12 @@ import java.lang.annotation.Target;
  * Marks a bean method as an MCP tool. Annotate the concrete method: an annotation on an interface
  * method alone is not seen, and the scanner warns about it at startup.
  *
+ * <p>The method must be a public instance method, and not {@code final} on a proxied bean;
+ * otherwise startup fails. Tools are registered only from singleton beans declared directly: a
+ * prototype or scoped bean, or a {@code FactoryBean} product, with tool methods gets a startup
+ * warning instead. The tool name travels in the {@code Mcp-Name} HTTP header, so it must be
+ * printable ASCII.
+ *
  * <p>Failures are safe by default. A {@link ClewToolException} shows its message to the model, as
  * does an exception a registered {@link ClewExceptionTranslator} maps to a {@link ToolError}; both
  * reach the client as an error result. Any other exception is logged and the model sees only "Tool
@@ -43,7 +49,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface ClewTool {
 
-  /** The tool name; empty means the method name converted to kebab-case. */
+  /** The tool name, printable ASCII only; empty means the method name converted to kebab-case. */
   String name() default "";
 
   /** A human-readable title; empty means none. */
