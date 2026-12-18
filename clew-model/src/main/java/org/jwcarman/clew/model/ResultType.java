@@ -24,5 +24,8 @@ public final class ResultType {
   /** The request needs more input from the client before it can complete. */
   public static final String INPUT_REQUIRED = "input_required";
 
+  /** The request continues as a task; the result is a {@code CreateTaskResult}. */
+  public static final String TASK = "task";
+
   private ResultType() {}
 }
