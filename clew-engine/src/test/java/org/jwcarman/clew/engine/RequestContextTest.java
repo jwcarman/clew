@@ -1,0 +1,108 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.JsonNodeFactory;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class RequestContextTest {
+
+  private static final RequestMeta META =
+      new RequestMeta("2026-07-28", JsonNodeFactory.instance.objectNode(), null);
+
+  @Nested
+  class Construction {
+
+    @Test
+    void of_has_no_principal_and_empty_maps() {
+      RequestContext ctx = RequestContext.of(META);
+
+      assertThat(ctx.meta()).isSameAs(META);
+      assertThat(ctx.principal()).isNull();
+      assertThat(ctx.paramHeaders()).isEmpty();
+      assertThat(ctx.attributes()).isEmpty();
+    }
+
+    @Test
+    void null_maps_become_empty() {
+      RequestContext ctx = new RequestContext(META, null, null, null);
+
+      assertThat(ctx.paramHeaders()).isEmpty();
+      assertThat(ctx.attributes()).isEmpty();
+    }
+
+    @Test
+    void maps_are_copied() {
+      Map<String, String> headers = new HashMap<>(Map.of("Region", "us"));
+      Map<String, Object> attributes = new HashMap<>(Map.of("k", "v"));
+
+      RequestContext ctx = new RequestContext(META, null, headers, attributes);
+      headers.clear();
+      attributes.clear();
+
+      assertThat(ctx.paramHeaders()).containsExactly(Map.entry("Region", "us"));
+      assertThat(ctx.attributes()).containsExactly(Map.entry("k", "v"));
+    }
+  }
+
+  @Nested
+  class Withers {
+
+    @Test
+    void with_principal_returns_a_copy_with_the_principal() {
+      RequestContext ctx = RequestContext.of(META);
+
+      RequestContext named = ctx.withPrincipal("ada");
+
+      assertThat(named.principal()).isEqualTo("ada");
+      assertThat(named.meta()).isSameAs(META);
+      assertThat(ctx.principal()).isNull();
+    }
+
+    @Test
+    void with_param_headers_returns_a_copy_with_the_headers() {
+      RequestContext ctx = RequestContext.of(META).withPrincipal("ada");
+
+      RequestContext withHeaders = ctx.withParamHeaders(Map.of("Region", "us"));
+
+      assertThat(withHeaders.paramHeaders()).containsExactly(Map.entry("Region", "us"));
+      assertThat(withHeaders.principal()).isEqualTo("ada");
+      assertThat(ctx.paramHeaders()).isEmpty();
+    }
+  }
+
+  @Nested
+  class Protocol_version {
+
+    @Test
+    void comes_from_the_meta() {
+      assertThat(RequestContext.of(META).protocolVersion()).isEqualTo("2026-07-28");
+    }
+
+    @Test
+    void is_null_without_a_meta() {
+      assertThat(RequestContext.of(null).protocolVersion()).isNull();
+    }
+  }
+}

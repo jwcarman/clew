@@ -49,7 +49,9 @@ class StarterSmokeIT {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String META =
-      "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"" + ProtocolVersion.CURRENT + "\"}";
+      "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\""
+          + ProtocolVersion.CURRENT
+          + "\",\"io.modelcontextprotocol/clientCapabilities\":{}}";
 
   static {
     // Tomcat logs through java.util.logging; route it to logback, where the test config mutes it.

@@ -23,7 +23,6 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
@@ -37,6 +36,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -62,12 +62,15 @@ import org.springframework.core.annotation.Order;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewEngineAutoConfigurationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
+  private static final RequestContext CTX =
+      RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
   private static final AtomicInteger ADVISED_CALLS = new AtomicInteger();
 
   private final ApplicationContextRunner runner =

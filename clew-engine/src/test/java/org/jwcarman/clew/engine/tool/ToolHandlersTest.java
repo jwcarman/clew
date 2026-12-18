@@ -53,6 +53,7 @@ import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -67,6 +68,7 @@ import org.jwcarman.clew.model.SpecSchema;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolHandlersTest {
@@ -272,7 +274,9 @@ class ToolHandlersTest {
     }
   }
 
-  private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
+  private static final RequestContext CTX =
+      RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final ToolRegistry tools = new ToolRegistry();

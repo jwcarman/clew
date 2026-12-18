@@ -21,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -30,6 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -44,6 +44,7 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.web.servlet.DispatcherServlet;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 /** {@code clew-http} and Spring MVC are optional: the engine works without them. */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -93,7 +94,11 @@ class ClewWithoutHttpTest {
                     .orElseThrow()
                     .handle(
                         JSON.readTree("{}"),
-                        new RequestContext(ProtocolVersion.CURRENT, Map.of()),
+                        RequestContext.of(
+                            new RequestMeta(
+                                ProtocolVersion.CURRENT,
+                                JsonNodeFactory.instance.objectNode(),
+                                null)),
                         new NoSink())
                     .get("tools");
             assertThat(listed).hasSize(1);

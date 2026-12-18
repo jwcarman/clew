@@ -56,7 +56,7 @@ class StarterCustomPathIT {
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":"
             + "{\"io.modelcontextprotocol/protocolVersion\":\""
             + ProtocolVersion.CURRENT
-            + "\"}}}";
+            + "\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}";
     HttpRequest request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Content-Type", "application/json")

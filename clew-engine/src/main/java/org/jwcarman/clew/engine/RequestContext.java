@@ -18,17 +18,46 @@ package org.jwcarman.clew.engine;
 import java.util.Map;
 
 /**
- * Per-request facts the transport hands to the engine: the protocol version the client declared and
- * transport-owned attributes (identity arrives in a later milestone).
+ * Per-request facts the transport hands to the engine: the request's {@code _meta}, the caller's
+ * identity, the {@code Mcp-Param-*} header values and transport-owned attributes.
  *
- * @param protocolVersion the protocol version declared for this request, or null if absent
+ * @param meta the validated {@code _meta}, or null if the transport did not parse one (the engine
+ *     then rejects a request with -32602)
+ * @param principal the authenticated caller's name, or null when unauthenticated
+ * @param paramHeaders {@code Mcp-Param-*} header values by name; null is treated as empty, and the
+ *     map is copied defensively
  * @param attributes transport-private attributes; null is treated as empty, and the map is copied
  *     defensively (so it must not contain null values)
  */
-public record RequestContext(String protocolVersion, Map<String, Object> attributes) {
+public record RequestContext(
+    RequestMeta meta,
+    String principal,
+    Map<String, String> paramHeaders,
+    Map<String, Object> attributes) {
 
-  /** Defensively copies the attributes. */
+  /** Defensively copies the maps. */
   public RequestContext {
+    paramHeaders = paramHeaders == null ? Map.of() : Map.copyOf(paramHeaders);
     attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
+  }
+
+  /** Returns an unauthenticated context with no headers or attributes. */
+  public static RequestContext of(RequestMeta meta) {
+    return new RequestContext(meta, null, Map.of(), Map.of());
+  }
+
+  /** Returns a copy with the given principal. */
+  public RequestContext withPrincipal(String principal) {
+    return new RequestContext(meta, principal, paramHeaders, attributes);
+  }
+
+  /** Returns a copy with the given {@code Mcp-Param-*} header values. */
+  public RequestContext withParamHeaders(Map<String, String> paramHeaders) {
+    return new RequestContext(meta, principal, paramHeaders, attributes);
+  }
+
+  /** Returns the protocol version declared for this request, or null if there is no meta. */
+  public String protocolVersion() {
+    return meta == null ? null : meta.protocolVersion();
   }
 }

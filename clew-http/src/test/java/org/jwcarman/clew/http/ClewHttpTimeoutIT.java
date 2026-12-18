@@ -142,7 +142,7 @@ class ClewHttpTimeoutIT {
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"test/block\",\"params\":{\"_meta\":"
             + "{\"io.modelcontextprotocol/protocolVersion\":\""
             + ProtocolVersion.CURRENT
-            + "\"}}}";
+            + "\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}";
     byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
     String head =
         "POST /mcp HTTP/1.1\r\n"

@@ -58,6 +58,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Streamable HTTP transport (`clew-http`): one `POST` endpoint answering with JSON, or with
   SSE once a handler sends a notification; MCP routing headers validated against the body.
   Error responses omit an unknown `id` and echo the request's `id` once the message has parsed.
+- Request envelope checks on the Streamable HTTP transport, all before dispatch: every request
+  must carry `_meta` with `io.modelcontextprotocol/protocolVersion` and
+  `io.modelcontextprotocol/clientCapabilities` (an object; `clientInfo` stays optional), and a
+  `progressToken`, when present, must be a string or an integer; otherwise the client gets
+  -32602 with HTTP 400 and the request's `id`. A notification whose `MCP-Protocol-Version`
+  header names an unsupported version gets -32022 with HTTP 400 and no `id`. Every rejection
+  before dispatch is HTTP 400, whatever its JSON-RPC code. A body whose `Content-Type` is
+  missing or not `application/json` (parameters such as `charset` are allowed) gets HTTP 415,
+  checked after `Accept` (406) and `Origin` (403) and before the body limit (413).
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
   context (the security context, the current observation, MDC) reaches tool methods.

@@ -22,7 +22,6 @@ import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
 import java.lang.reflect.Method;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -31,6 +30,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -45,13 +45,16 @@ import org.jwcarman.clew.model.ServerCapabilities;
 import org.jwcarman.clew.model.SpecSchema;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class DiscoverHandlerTest {
 
   private static final String SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo";
-  private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
+  private static final RequestContext CTX =
+      RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
 
   public static class Tools {
     @ClewTool

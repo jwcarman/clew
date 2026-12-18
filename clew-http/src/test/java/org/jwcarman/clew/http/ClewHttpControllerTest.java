@@ -60,8 +60,8 @@ import tools.jackson.databind.JsonNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHttpControllerTest {
 
-  private static final String META =
-      "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"" + ProtocolVersion.CURRENT + "\"}";
+  private static final String CAPABILITIES = "\"io.modelcontextprotocol/clientCapabilities\":{}";
+  private static final String META = meta(ProtocolVersion.CURRENT);
 
   private final ClewEngine engine = TestEngines.create();
   private final JsonRpcCodec codec = new JsonRpcCodec(TestEngines.JSON);
@@ -101,6 +101,11 @@ class ClewHttpControllerTest {
 
   private MockMvc mvc() {
     return mvc(ClewHttpSettings.defaults());
+  }
+
+  private static String meta(String version) {
+    return "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",%s}"
+        .formatted(version, CAPABILITIES);
   }
 
   private static String requestBody(String method, String params) {
@@ -230,7 +235,7 @@ class ClewHttpControllerTest {
 
     @Test
     void unsupported_protocol_version_is_400() throws Exception {
-      String params = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1999-01-01\"}";
+      String params = meta("1999-01-01");
 
       MockHttpServletResponse response =
           exchange(mcp("1999-01-01", "tools/list", requestBody("tools/list", params)));
@@ -339,6 +344,144 @@ class ClewHttpControllerTest {
     }
 
     @Test
+    void missing_meta_is_400_invalid_params() throws Exception {
+      MockHttpServletResponse response = exchange(mcp("tools/list", requestBody("tools/list", "")));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(body.path("error").path("message").asString()).isEqualTo("Missing _meta");
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+    }
+
+    @Test
+    void missing_client_capabilities_is_400_invalid_params() throws Exception {
+      String params =
+          "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\"}"
+              .formatted(ProtocolVersion.CURRENT);
+
+      MockHttpServletResponse response =
+          exchange(mcp("tools/list", requestBody("tools/list", params)));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(body.path("error").path("message").asString())
+          .isEqualTo("Missing client capabilities");
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+    }
+
+    @Test
+    void missing_protocol_version_in_meta_is_400() throws Exception {
+      String params = "\"_meta\":{" + CAPABILITIES + "}";
+
+      MockHttpServletResponse response =
+          exchange(mcp("tools/list", requestBody("tools/list", params)));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(body.path("error").path("message").asString())
+          .isEqualTo("Missing protocol version");
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+    }
+
+    @Test
+    void notification_with_unsupported_version_header_is_400_unsupported_version()
+        throws Exception {
+      String notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\"}";
+
+      MockHttpServletResponse response =
+          exchange(mcp("1999-01-01", "notifications/cancelled", notification));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.has("id")).isFalse();
+      assertThat(body.path("error").path("data").path("requested").asString())
+          .isEqualTo("1999-01-01");
+      assertValid("JSONRPCErrorResponse", body);
+      assertValid("UnsupportedProtocolVersionError", body);
+    }
+
+    @Test
+    void non_json_content_type_is_415() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").contentType(MediaType.TEXT_PLAIN));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+      assertThat(response.getContentAsString()).isEmpty();
+    }
+
+    @Test
+    void missing_content_type_is_415() throws Exception {
+      MockHttpServletResponse response =
+          exchange(
+              post("/mcp")
+                  .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+                  .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
+                  .header("Mcp-Method", "tools/list")
+                  .content(requestBody("tools/list", META)));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+    }
+
+    @Test
+    void an_unparseable_content_type_is_415() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").header(HttpHeaders.CONTENT_TYPE, "not a media type"));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+    }
+
+    @Test
+    void json_content_type_with_charset_is_accepted() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").contentType("application/json;charset=UTF-8"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void json_content_type_is_matched_case_insensitively() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").header(HttpHeaders.CONTENT_TYPE, "Application/JSON"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void a_json_suffixed_content_type_is_415() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").contentType("application/merge-patch+json"));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+    }
+
+    @Test
+    void content_type_is_checked_after_origin() throws Exception {
+      MockHttpServletResponse response =
+          exchange(
+              call("tools/list")
+                  .contentType(MediaType.TEXT_PLAIN)
+                  .header(HttpHeaders.ORIGIN, "https://evil.example"));
+
+      assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void content_type_is_checked_before_the_body_size() throws Exception {
+      MockMvc small = mvc(new ClewHttpSettings(List.of(), 8, Duration.ofMinutes(1)));
+
+      MockHttpServletResponse response =
+          exchange(small, call("tools/list").contentType(MediaType.TEXT_PLAIN));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+    }
+
+    @Test
     void missing_accept_is_406() throws Exception {
       MockHttpServletResponse response =
           exchange(post("/mcp").contentType(MediaType.APPLICATION_JSON).content("{}"));
@@ -419,7 +562,7 @@ class ClewHttpControllerTest {
 
     @Test
     void an_unsupported_version_echoes_the_request_id() throws Exception {
-      String params = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1999-01-01\"}";
+      String params = meta("1999-01-01");
 
       JsonNode body =
           body(exchange(mcp("1999-01-01", "tools/list", requestBody("tools/list", params))));
@@ -541,6 +684,7 @@ class ClewHttpControllerTest {
           };
       HttpHeaders headers = new HttpHeaders();
       headers.set("Accept", "application/json, text/event-stream");
+      headers.setContentType(MediaType.APPLICATION_JSON);
       request.setContent(requestBody("tools/list", META).getBytes(StandardCharsets.UTF_8));
       MockHttpServletResponse response = new MockHttpServletResponse();
       ClewHttpController controller =

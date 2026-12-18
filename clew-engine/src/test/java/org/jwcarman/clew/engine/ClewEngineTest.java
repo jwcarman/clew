@@ -23,7 +23,6 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -46,7 +45,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 class ClewEngineTest {
 
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
-  private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
+  private static final RequestContext CTX = context(ProtocolVersion.CURRENT);
 
   private final MethodRegistry registry = new MethodRegistry();
   private final ClewEngine engine = new ClewEngine(registry);
@@ -74,6 +73,10 @@ class ClewEngineTest {
     logs.stop();
     // clear any interrupt flag a test left behind
     Thread.interrupted();
+  }
+
+  private static RequestContext context(String version) {
+    return RequestContext.of(new RequestMeta(version, NODES.objectNode(), null));
   }
 
   private static JsonRpcRequest request(String method) {
@@ -143,7 +146,7 @@ class ClewEngineTest {
 
     @Test
     void unknown_notifications_are_ignored_and_logged_at_debug() {
-      engine.handleNotification(new JsonRpcNotification("notifications/unknown", null));
+      engine.handleNotification(new JsonRpcNotification("notifications/unknown", null), CTX);
 
       assertThat(logs.list).extracting(ILoggingEvent::getLevel).containsExactly(Level.DEBUG);
     }
@@ -232,7 +235,7 @@ class ClewEngineTest {
           (p, ctx, s) -> {
             throw new AssertionError("handler must not run");
           });
-      var old = new RequestContext("2025-01-01", Map.of());
+      var old = context("2025-01-01");
 
       engine.handle(request("ping"), old, sink);
 
@@ -245,35 +248,86 @@ class ClewEngineTest {
     }
 
     @Test
-    void missing_version_is_invalid_params_and_never_invokes_the_handler() {
+    void missing_meta_is_invalid_params_and_never_invokes_the_handler() {
       registry.register(
           "ping",
           (p, ctx, s) -> {
             throw new AssertionError("handler must not run");
           });
-      var none = new RequestContext(null, Map.of());
-      var blank = new RequestContext("  ", Map.of());
 
-      engine.handle(request("ping"), none, sink);
-      engine.handle(request("ping"), blank, sink);
+      engine.handle(request("ping"), RequestContext.of(null), sink);
 
-      assertThat(sink.responses())
-          .hasSize(2)
-          .allSatisfy(r -> {
-            var error = (JsonRpcError) r;
-            assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-            assertThat(error.message()).isEqualTo("Missing protocol version");
-            assertThat(error.id()).isEqualTo(NODES.numberNode(7));
-          });
+      var error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Missing _meta");
+      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
     }
 
     @Test
     void server_discover_is_not_exempt() {
-      var old = new RequestContext("2025-01-01", Map.of());
-
-      engine.handle(request("server/discover"), old, sink);
+      engine.handle(request("server/discover"), context("2025-01-01"), sink);
 
       assertThat(onlyError().code()).isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
+    }
+  }
+
+  @Nested
+  class Notification_version {
+
+    private final JsonRpcNotification notification =
+        new JsonRpcNotification("notifications/cancelled", null);
+
+    private List<String> debugMessages() {
+      return logs.list.stream()
+          .filter(e -> e.getLevel() == Level.DEBUG)
+          .map(ILoggingEvent::getFormattedMessage)
+          .toList();
+    }
+
+    @Test
+    void a_notification_with_an_unsupported_version_is_ignored_at_debug() {
+      engine.handleNotification(
+          notification, RequestContext.of(RequestMeta.notification("2025-01-01")));
+
+      assertThat(debugMessages())
+          .singleElement()
+          .asString()
+          .contains("unsupported protocol version")
+          .contains("2025-01-01")
+          .contains("notifications/cancelled");
+    }
+
+    @Test
+    void a_notification_without_meta_is_ignored_as_unsupported() {
+      engine.handleNotification(notification, RequestContext.of(null));
+
+      assertThat(debugMessages())
+          .singleElement()
+          .asString()
+          .contains("unsupported protocol version");
+    }
+
+    @Test
+    void a_notification_with_the_supported_version_is_not_reported_as_unsupported() {
+      engine.handleNotification(
+          notification, RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT)));
+
+      assertThat(debugMessages())
+          .singleElement()
+          .asString()
+          .doesNotContain("unsupported")
+          .contains("notifications/cancelled");
+    }
+
+    @Test
+    void handle_routes_a_notification_with_its_context() {
+      engine.handle(notification, RequestContext.of(RequestMeta.notification("2025-01-01")), sink);
+
+      assertThat(sink.events()).isEmpty();
+      assertThat(debugMessages())
+          .singleElement()
+          .asString()
+          .contains("unsupported protocol version");
     }
   }
 

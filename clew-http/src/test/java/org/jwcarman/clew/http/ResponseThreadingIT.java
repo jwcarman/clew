@@ -234,7 +234,7 @@ class ResponseThreadingIT {
 
   private HttpResponse<String> post(String method) throws Exception {
     String body =
-        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"%s\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\"}}}"
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"%s\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
             .formatted(method, ProtocolVersion.CURRENT);
     HttpRequest request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))

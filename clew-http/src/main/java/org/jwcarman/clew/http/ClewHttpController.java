@@ -24,14 +24,15 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.LogSafe;
+import org.jwcarman.clew.engine.ProtocolVersions;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
@@ -103,30 +104,56 @@ public class ClewHttpController {
     if (!originAllowed(headers.getOrigin())) {
       return reject(response, HttpServletResponse.SC_FORBIDDEN);
     }
+    if (!isJson(headers)) {
+      return reject(response, HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE);
+    }
     Optional<byte[]> body = readBody(request);
     if (body.isEmpty()) {
       return reject(response, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
     }
-    byte[] bytes = body.get();
     JsonRpcMessage message;
     try {
-      message = codec.parse(codec.readTree(bytes));
+      message = codec.parse(codec.readTree(body.get()));
     } catch (ClewException e) {
-      return writeError(response, null, e);
+      return writeError(response, HttpServletResponse.SC_BAD_REQUEST, null, e);
     }
+    // Every rejection before dispatch is 400, whatever its JSON-RPC code.
+    RequestContext context;
     try {
       headerValidator.validate(headers, message);
+      context = contextOf(message, headers);
     } catch (ClewException e) {
-      return writeError(response, idOf(message), e);
+      return writeError(response, HttpServletResponse.SC_BAD_REQUEST, idOf(message), e);
     }
-    RequestContext context =
-        new RequestContext(HeaderValidator.bodyProtocolVersion(message), Map.of());
     return switch (message) {
       case JsonRpcRequest r -> startRequest(r, context);
-      case JsonRpcNotification n -> acceptNotification(n, response);
+      case JsonRpcNotification n -> acceptNotification(n, context, response);
       case JsonRpcResponse _ ->
           writeError(
-              response, null, new ClewException.InvalidRequest("Responses are not accepted"));
+              response,
+              HttpServletResponse.SC_BAD_REQUEST,
+              null,
+              new ClewException.InvalidRequest("Responses are not accepted"));
+    };
+  }
+
+  /**
+   * Returns the context of a message whose headers passed: a request's validated {@code _meta}, or
+   * for a notification, which carries no {@code _meta} version, the {@code MCP-Protocol-Version}
+   * header once it names a supported version.
+   *
+   * @throws ClewException.InvalidParams if a request's {@code _meta} is missing or invalid
+   * @throws ClewException.ProtocolError if a notification's version is unsupported
+   */
+  private static RequestContext contextOf(JsonRpcMessage message, HttpHeaders headers) {
+    return switch (message) {
+      case JsonRpcRequest r -> RequestContext.of(RequestMeta.parse(r.params()));
+      case JsonRpcNotification _ -> {
+        String version = headers.getFirst(HeaderValidator.PROTOCOL_VERSION_HEADER);
+        ProtocolVersions.requireSupported(version);
+        yield RequestContext.of(RequestMeta.notification(version));
+      }
+      case JsonRpcResponse _ -> null;
     };
   }
 
@@ -219,15 +246,15 @@ public class ClewHttpController {
   }
 
   private DeferredResult<ResponseEntity<ResponseBodyEmitter>> acceptNotification(
-      JsonRpcNotification notification, HttpServletResponse response) {
-    start(() -> runNotification(notification));
+      JsonRpcNotification notification, RequestContext context, HttpServletResponse response) {
+    start(() -> runNotification(notification, context));
     response.setStatus(HttpServletResponse.SC_ACCEPTED);
     return null;
   }
 
-  private void runNotification(JsonRpcNotification notification) {
+  private void runNotification(JsonRpcNotification notification, RequestContext context) {
     try {
-      engine.handleNotification(notification);
+      engine.handleNotification(notification, context);
     } catch (VirtualMachineError fatal) {
       throw fatal;
     } catch (RuntimeException | Error e) {
@@ -243,9 +270,9 @@ public class ClewHttpController {
 
   /** Writes an error for a message that never reached the engine; a null id is omitted. */
   private DeferredResult<ResponseEntity<ResponseBodyEmitter>> writeError(
-      HttpServletResponse response, JsonNode id, ClewException e) throws IOException {
+      HttpServletResponse response, int status, JsonNode id, ClewException e) throws IOException {
     JsonRpcError error = new JsonRpcError(id, e.code(), e.getMessage(), e.data());
-    response.setStatus(ErrorStatus.httpStatus(e.code()));
+    response.setStatus(status);
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response
         .getOutputStream()
@@ -258,6 +285,21 @@ public class ClewHttpController {
       var accept = headers.getAccept();
       return accept.stream().anyMatch(range -> range.includes(MediaType.APPLICATION_JSON))
           && accept.stream().anyMatch(range -> range.includes(MediaType.TEXT_EVENT_STREAM));
+    } catch (IllegalArgumentException _) {
+      return false;
+    }
+  }
+
+  /**
+   * Returns whether the body is declared as JSON; parameters such as {@code charset} are allowed.
+   */
+  private static boolean isJson(HttpHeaders headers) {
+    try {
+      MediaType type = headers.getContentType();
+      // MimeType lower-cases both parts, so plain equality is case-insensitive.
+      return type != null
+          && MediaType.APPLICATION_JSON.getType().equals(type.getType())
+          && MediaType.APPLICATION_JSON.getSubtype().equals(type.getSubtype());
     } catch (IllegalArgumentException _) {
       return false;
     }

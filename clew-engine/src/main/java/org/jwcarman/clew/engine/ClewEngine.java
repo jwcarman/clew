@@ -28,12 +28,9 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
-import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Transport-agnostic core: dispatches one parsed JSON-RPC message to its handler.
@@ -75,7 +72,7 @@ public final class ClewEngine {
   public void handle(JsonRpcMessage message, RequestContext ctx, ResponseSink sink) {
     switch (message) {
       case JsonRpcRequest request -> handleRequest(request, ctx, new GuardedSink(sink));
-      case JsonRpcNotification notification -> handleNotification(notification);
+      case JsonRpcNotification notification -> handleNotification(notification, ctx);
       case JsonRpcResponse response ->
           throw new IllegalArgumentException(
               "A server does not accept JSON-RPC responses: "
@@ -83,8 +80,20 @@ public final class ClewEngine {
     }
   }
 
-  /** Handles a notification. M1 has no notification handlers, so unknown ones are ignored. */
-  public void handleNotification(JsonRpcNotification n) {
+  /**
+   * Handles a notification. A notification whose context carries no supported protocol version is
+   * ignored at DEBUG; clew has no notification handlers yet, so every other one is ignored too.
+   */
+  public void handleNotification(JsonRpcNotification n, RequestContext ctx) {
+    if (!ProtocolVersions.isSupported(ctx.protocolVersion())) {
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "Ignoring notification {} with unsupported protocol version {}",
+            LogSafe.clientString(n.method()),
+            LogSafe.clientString(ctx.protocolVersion()));
+      }
+      return;
+    }
     if (LOG.isDebugEnabled()) {
       LOG.debug("Ignoring notification {}", LogSafe.clientString(n.method()));
     }
@@ -105,14 +114,11 @@ public final class ClewEngine {
   }
 
   private JsonRpcResponse dispatch(JsonRpcRequest request, RequestContext ctx, GuardedSink sink) {
-    String version = ctx.protocolVersion();
-    if (version == null || version.isBlank()) {
-      // The spec requires _meta io.modelcontextprotocol/protocolVersion on every request.
-      throw new ClewException.InvalidParams("Missing protocol version");
+    if (ctx.meta() == null) {
+      // The spec requires _meta on every request; a transport that did not parse one gets -32602.
+      throw new ClewException.InvalidParams("Missing _meta");
     }
-    if (!ProtocolVersion.CURRENT.equals(version)) {
-      return unsupportedVersion(request, ctx.protocolVersion());
-    }
+    ProtocolVersions.requireSupported(ctx.protocolVersion());
     MethodHandler handler = registry.find(request.method()).orElse(null);
     if (handler == null) {
       throw new ClewException.MethodNotFound("Method not found: " + request.method());
@@ -141,21 +147,5 @@ public final class ClewEngine {
     }
     return new JsonRpcError(
         request.id(), ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
-  }
-
-  /**
-   * Builds the error {@code schema.ts} defines for {@code UnsupportedProtocolVersionError}: code
-   * -32022 with {@code data} of {@code requested} and {@code supported}.
-   */
-  private static JsonRpcError unsupportedVersion(JsonRpcRequest request, String requested) {
-    JsonNodeFactory nodes = JsonNodeFactory.instance;
-    ObjectNode data = nodes.objectNode();
-    data.put("requested", requested);
-    data.set("supported", nodes.arrayNode().add(ProtocolVersion.CURRENT));
-    return new JsonRpcError(
-        request.id(),
-        ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION,
-        "Unsupported protocol version: " + requested,
-        data);
   }
 }

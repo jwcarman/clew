@@ -16,6 +16,7 @@
 package org.jwcarman.clew.http;
 
 import java.util.Objects;
+import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
@@ -38,7 +39,6 @@ final class HeaderValidator {
   static final String PROTOCOL_VERSION_HEADER = "MCP-Protocol-Version";
   static final String METHOD_HEADER = "Mcp-Method";
   static final String NAME_HEADER = "Mcp-Name";
-  private static final String META_VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
   private static final String TOOLS_CALL = "tools/call";
 
   /**
@@ -65,7 +65,7 @@ final class HeaderValidator {
     if (headerVersion == null) {
       throw mismatch(PROTOCOL_VERSION_HEADER + " header is required");
     }
-    String bodyVersion = bodyProtocolVersion(message);
+    String bodyVersion = RequestMeta.protocolVersionOf(params);
     if (bodyVersion != null && !bodyVersion.equals(headerVersion)) {
       throw mismatch(PROTOCOL_VERSION_HEADER + " header does not match the body's protocolVersion");
     }
@@ -79,18 +79,6 @@ final class HeaderValidator {
         throw mismatch(NAME_HEADER + " header is missing or does not match the tool name");
       }
     }
-  }
-
-  /** Returns the protocol version in the body's {@code _meta}, or null if it has none. */
-  static String bodyProtocolVersion(JsonRpcMessage message) {
-    JsonNode params =
-        switch (message) {
-          case JsonRpcRequest r -> r.params();
-          case JsonRpcNotification n -> n.params();
-          case JsonRpcResponse _ -> null;
-        };
-    JsonNode version = params == null ? null : params.path("_meta").get(META_VERSION_KEY);
-    return version != null && version.isString() ? version.asString() : null;
   }
 
   private static ClewException.ProtocolError mismatch(String message) {

@@ -79,9 +79,5 @@ yet treat as settled, and are not part of the gate.
 Found by running `--suite draft` and `--suite pending` against this app; carried into the
 milestone 2 plan:
 
-- `server-stateless`: a request with no `_meta`, or with no protocol version in it, gets
-  JSON-RPC `-32602` with HTTP 200; the draft scenario expects HTTP 400.
-- `server-stateless`: a request whose `_meta` has no `io.modelcontextprotocol/clientCapabilities`
-  is accepted; the draft scenario expects `-32602`.
 - `http-custom-header-server-validation`: SEP-2243 custom headers (`x-mcp-header` in a tool's
   input schema, validated against `Mcp-Param-*` headers) are not supported.
