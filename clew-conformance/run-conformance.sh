@@ -46,13 +46,28 @@ trap stop_app EXIT
 echo "Building the conformance app..."
 ./mvnw -q -pl clew-conformance -am package -DskipTests
 
-if curl -s -o /dev/null "http://localhost:${PORT}/"; then
+# The Spring Boot repackaged jar, whatever the version; the plain jar is kept beside it as
+# *.jar.original, and attached sources, javadoc or test jars are skipped.
+JARS=()
+for candidate in "${ROOT}"/clew-conformance/target/clew-conformance-*.jar; do
+  case "${candidate}" in
+    *-sources.jar | *-javadoc.jar | *-tests.jar) ;;
+    *) [[ -f "${candidate}" ]] && JARS+=("${candidate}") ;;
+  esac
+done
+if [[ "${#JARS[@]}" -ne 1 ]]; then
+  echo "Expected one clew-conformance jar in clew-conformance/target, found ${#JARS[@]}" >&2
+  exit 1
+fi
+JAR="${JARS[0]}"
+
+if curl -s --max-time 2 -o /dev/null "http://localhost:${PORT}/"; then
   echo "Port ${PORT} is already in use; stop whatever is listening there first." >&2
   exit 1
 fi
 
 echo "Starting the conformance app on port ${PORT} (log: ${LOG})..."
-java -jar "${ROOT}/clew-conformance/target/clew-conformance-0.1.0-SNAPSHOT.jar" >"${LOG}" 2>&1 &
+java -jar "${JAR}" >"${LOG}" 2>&1 &
 APP_PID=$!
 
 # Any HTTP answer means the server is up: a bare GET on the endpoint gets 405.
@@ -62,7 +77,7 @@ for _ in $(seq 1 "${READY_TIMEOUT_SECONDS}"); do
     echo "The conformance app exited during startup; see ${LOG}" >&2
     exit 1
   fi
-  if curl -s -o /dev/null "${URL}"; then
+  if curl -s --max-time 2 -o /dev/null "${URL}"; then
     ready=true
     break
   fi
