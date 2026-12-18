@@ -96,12 +96,14 @@ written to them. Decision 7 still depends on the spec-text check at the start of
     `tools/list` on a server with no tools becomes -32601 (it is 200 with an empty list in M1).
 13. **Cursors:** clew never issues one, so any `cursor` on a `*/list` request gets -32602 "Invalid
     cursor" (tools included).
-14. **Application-mapper seam** (carry-over 5): the property `clew.binding.mapper` = `clew`
-    (default) or `application`. With `application`, argument binding, structured results, error
-    details and the generated schemas use the application's `JsonMapper` bean, and the schema
-    generator takes property names from that mapper so a global naming strategy stays accurate.
-    The JSON-RPC wire always keeps clew's mapper. A named `JsonMapper` bean was rejected: declaring
-    one switches off Boot's Jackson auto-configuration.
+14. **The application mapper binds** (carry-over 5; amended by James, 2026-12-18): there is no
+    `clew.binding.mapper` property. Argument binding, structured results, error details,
+    `ProtocolError.data` and the schema generator always use the application's `JsonMapper` bean
+    (Boot's auto-configured one); with no such bean, a plain default `JsonMapper`. The schema
+    generator is built from that mapper (its naming strategy, annotations introspection and
+    modules), so the advertised schema matches what binding accepts. The JSON-RPC wire always keeps
+    clew's own mapper. A custom serializer the generator cannot see is documented: annotate the
+    type or supply `@ClewTool(inputSchema)`.
 15. **Completions:** more than 100 values are cut to 100 with `hasMore: true` and `total` set; a
     known argument without a completer gets an empty list; an unknown prompt, template or argument
     gets -32602.
@@ -150,8 +152,8 @@ Carried from M1 (verbatim where possible):
   except the in-flight request map of Task 7 (it only points at running threads; losing it loses
   nothing but a cancel).
 - **Two mappers:** clew's own `JsonMapper` writes the JSON-RPC wire and the `clew-model` records,
-  always. The binding mapper (clew's own by default, Task 15) binds arguments and serializes user
-  values (structured results, error details, `ProtocolError.data`).
+  always. The binding mapper (the application's `JsonMapper`, Task 15) binds arguments, serializes user
+  values (structured results, error details, `ProtocolError.data`) and drives the schema generator.
 - **Spec-defined values:** every wire name and code comes from `schema.json` or the conformance
   scenario text. Never invent one.
 
@@ -241,7 +243,7 @@ clew-http/       http/ClewHttpController, HttpResponseSink, RequestLifecycle,
 clew-spring-boot-autoconfigure/
                  autoconfigure/ClewHandlerScanner (renamed from ClewToolScanner),
                       ClewEngineAutoConfiguration, ClewHttpAutoConfiguration,
-                      ClewProperties (+binding.mapper, -origin check)                 (changed)
+                      ClewProperties (-origin check)                 (changed)
                  resources/META-INF/spring-configuration-metadata.json                (changed)
 clew-conformance/ ConformancePrompts, ConformanceResources, ConformanceCompletions    (new)
                  ConformanceApp, ConformanceTools, JsonSchemaTool                     (changed)
@@ -969,23 +971,20 @@ same model as tools (design §7, "one parameter model").
   recorded in the conformance README.
 - [ ] **Step 7:** Commit `feat(tools): user-supplied input schemas and SEP-2243 parameter headers`.
 
-### Task 15: The application-mapper seam
+### Task 15: The application mapper binds and generates schemas
 
 **Files:**
-- Modify: `clew-spring-boot-autoconfigure/.../ClewProperties.java` (+`Binding binding`),
-  `ClewEngineAutoConfiguration.java` (binding mapper selection; Javadoc's mapper paragraph),
-  `resources/META-INF/spring-configuration-metadata.json`; `clew-engine/.../tool/ToolSchemaGenerator.java`
+- Modify: `ClewEngineAutoConfiguration.java` (binding mapper = the application's `JsonMapper`
+  via `ObjectProvider`, else a plain default; Javadoc's mapper paragraph); `clew-engine/.../tool/ToolSchemaGenerator.java`
   (property names from the binding mapper), `ToolResultMapper.java`, `ToolHandlers.java`,
   `HandlerFailures.java` and each `*Handlers`/`Registered*` constructor that takes a mapper
   (split into `wire` and `binding` where both are used); `CHANGELOG.md`, `llms.txt`.
-- Test: `ToolSchemaGeneratorTest`, `ClewEngineAutoConfigurationTest`, `ClewPropertiesTest`,
-  `ClewConfigurationMetadataTest`.
+- Test: `ToolSchemaGeneratorTest`, `ClewEngineAutoConfigurationTest`.
 
 **Interfaces:**
 - Produces:
-  - `ClewProperties.Binding(@DefaultValue("clew") Mapper mapper)` with `enum Mapper { CLEW, APPLICATION }`,
-    bound from `clew.binding.mapper`. `APPLICATION` with no `JsonMapper` bean fails startup saying
-    so.
+  - No new property. The binding mapper is the application's `JsonMapper` bean when present,
+    else a plain default `JsonMapper`; clew's wire mapper is never the binding mapper.
   - `ToolSchemaGenerator(ObjectMapper binding)`: victools gets a property-name override that asks
     the binding mapper's own bean introspection for each field and getter name, so a global
     `PropertyNamingStrategy` and Jackson annotations agree with binding. This replaces the Javadoc
@@ -997,16 +996,16 @@ same model as tools (design §7, "one parameter model").
 - [ ] **Step 1:** Add to `ToolSchemaGeneratorTest`: `global_snake_case_strategy_names_schema_properties`
   and `binding_reads_the_advertised_snake_case_name` (one record, one mapper with
   `PropertyNamingStrategies.SNAKE_CASE`).
-- [ ] **Step 2:** Add to `ClewEngineAutoConfigurationTest`: `default_binding_ignores_the_application_mapper`,
-  `application_binding_uses_the_application_mapper_for_arguments_results_and_schema`,
-  `wire_format_is_unchanged_under_application_binding` (a `tools/list` and `server/discover` body
-  byte-identical to the default's), `application_binding_without_a_mapper_bean_fails_startup`; to
-  `ClewPropertiesTest`: `binding_mapper_binds`; the metadata drift test covers the new entry.
+- [ ] **Step 2:** Add to `ClewEngineAutoConfigurationTest`:
+  `the_application_mapper_binds_arguments_results_and_schema` (a snake_case application mapper),
+  `wire_format_ignores_the_application_mapper` (a `tools/list` and `server/discover` envelope with
+  a snake_case application mapper keeps the spec's camelCase names),
+  `without_an_application_mapper_a_default_mapper_binds`.
 - [ ] **Step 3:** Run `./mvnw -pl clew-spring-boot-autoconfigure -am test`. Expected: FAIL.
 - [ ] **Step 4:** Implement.
 - [ ] **Step 5:** Run `./mvnw -Pci verify` and `clew-conformance/run-conformance.sh`. Expected:
   BUILD SUCCESS; exit 0.
-- [ ] **Step 6:** Commit `feat(autoconfigure): opt-in application mapper for binding and schemas`.
+- [ ] **Step 6:** Commit `feat(autoconfigure): the application mapper binds and generates schemas`.
 
 ### Task 16: Autoconfigure hardening: one origin rule, a real no-HTTP run
 
