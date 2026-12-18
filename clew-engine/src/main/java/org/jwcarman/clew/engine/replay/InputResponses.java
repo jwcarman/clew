@@ -121,7 +121,7 @@ final class InputResponses {
 
     /** Checks that the action is present. */
     Answer {
-      Objects.requireNonNull(action, "action");
+      Objects.requireNonNull(action, ACTION);
     }
   }
 }

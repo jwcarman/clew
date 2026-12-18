@@ -372,13 +372,16 @@ public final class Replay {
     long now = clock.millis();
     boolean due = now >= next || next - now > interval;
     if (due && nextUnknownKeyWarning.compareAndSet(next, now + interval)) {
-      LOG.warn(
-          "requestState was issued under a key this node does not have; nodes may hold different"
-              + " keys, or this node restarted with an ephemeral key; configure"
-              + " clew.replay.active-key. Key ID: {} ({} more unknown-key tokens since the last"
-              + " warning)",
-          InvalidRequestState.hex(keyId),
-          suppressedUnknownKeys.getAndSet(0));
+      long heldBack = suppressedUnknownKeys.getAndSet(0);
+      if (LOG.isWarnEnabled()) {
+        LOG.warn(
+            "requestState was issued under a key this node does not have; nodes may hold"
+                + " different keys, or this node restarted with an ephemeral key; configure"
+                + " clew.replay.active-key. Key ID: {} ({} more unknown-key tokens since the last"
+                + " warning)",
+            InvalidRequestState.hex(keyId),
+            heldBack);
+      }
     } else {
       suppressedUnknownKeys.incrementAndGet();
       LOG.debug(REJECTED, reason);

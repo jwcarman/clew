@@ -366,12 +366,12 @@ public final class ToolHandlers {
    * round's own stops are left to the runner, which reads them from the round.
    */
   private TaskWork taskWork(RegisteredTool tool) {
-    return (record, context) -> {
+    return (task, context) -> {
       // The runner always gives a handler context, which carries the task's round.
       Round round = ((HandlerContext) context).round();
       return execute(
           tool,
-          record.request().arguments(),
+          task.request().arguments(),
           context,
           thrown -> {
             if (thrown == null) {

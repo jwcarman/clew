@@ -61,15 +61,15 @@ public final class TaskResults {
    * @param settings gives the poll interval
    * @return the result, written by the wire mapper
    */
-  public JsonNode created(TaskRecord record, TaskSettings settings) {
-    TaskPhase phase = record.phase();
+  public JsonNode created(TaskRecord task, TaskSettings settings) {
+    TaskPhase phase = task.phase();
     CreateTaskResult result =
         CreateTaskResult.of(
-                record.taskId(),
+                task.taskId(),
                 phase.state().wireName(),
-                timestamp(record.request().createdAt()),
+                timestamp(task.request().createdAt()),
                 timestamp(phase.lastUpdatedAt()),
-                record.request().ttl().toMillis())
+                task.request().ttl().toMillis())
             .withStatusMessage(phase.statusMessage())
             .withPollIntervalMs(settings.pollInterval().toMillis());
     return wire.valueToTree(result);
@@ -83,22 +83,22 @@ public final class TaskResults {
    * @param settings gives the poll interval
    * @return the result, written by the wire mapper
    */
-  public JsonNode detailed(TaskRecord record, TaskSettings settings) {
-    TaskPhase phase = record.phase();
+  public JsonNode detailed(TaskRecord task, TaskSettings settings) {
+    TaskPhase phase = task.phase();
     // A payload sets its own status, so the base is payload-free.
     String base = phase.state() == TaskState.CANCELLED ? TaskStatus.CANCELLED : TaskStatus.WORKING;
     GetTaskResult result =
         GetTaskResult.of(
-                record.taskId(),
+                task.taskId(),
                 base,
-                timestamp(record.request().createdAt()),
+                timestamp(task.request().createdAt()),
                 timestamp(phase.lastUpdatedAt()),
-                record.request().ttl().toMillis())
+                task.request().ttl().toMillis())
             .withStatusMessage(phase.statusMessage())
             .withPollIntervalMs(settings.pollInterval().toMillis());
     GetTaskResult detailed =
         switch (phase.state()) {
-          case INPUT_REQUIRED -> result.withInputRequests(inputRequests(record.input()));
+          case INPUT_REQUIRED -> result.withInputRequests(inputRequests(task.input()));
           case COMPLETED -> result.withResult(members(phase.outcome()));
           case FAILED -> result.withError(members(phase.outcome()));
           case WORKING, CANCELLED -> result;

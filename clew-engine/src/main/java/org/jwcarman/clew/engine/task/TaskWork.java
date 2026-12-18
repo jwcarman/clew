@@ -35,5 +35,5 @@ public interface TaskWork {
    * @param ctx the task's context, in which steps and elicits run
    * @return the {@code CallToolResult} tree
    */
-  JsonNode run(TaskRecord record, ClewContext ctx);
+  JsonNode run(TaskRecord task, ClewContext ctx);
 }

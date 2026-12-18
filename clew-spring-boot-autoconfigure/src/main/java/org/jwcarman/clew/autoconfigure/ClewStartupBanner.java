@@ -79,7 +79,7 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationReadyEve
 
   @Override
   public void onApplicationEvent(ApplicationReadyEvent event) {
-    if (event.getApplicationContext() == context) {
+    if (event.getApplicationContext() == context && LOG.isInfoEnabled()) {
       LOG.info("{}", banner());
     }
   }

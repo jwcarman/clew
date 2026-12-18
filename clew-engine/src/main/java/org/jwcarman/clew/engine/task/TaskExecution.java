@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.util.Objects;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
@@ -32,8 +33,8 @@ final class TaskExecution {
 
   private final String taskId;
   private final Thread thread;
-  private volatile Lease lease;
-  private volatile Lease renewing;
+  private final AtomicReference<Lease> lease;
+  private final AtomicReference<Lease> renewing = new AtomicReference<>();
   private volatile boolean stopped;
 
   /**
@@ -53,7 +54,7 @@ final class TaskExecution {
       Consumer<TaskExecution> body,
       Thread.UncaughtExceptionHandler uncaught) {
     this.taskId = Objects.requireNonNull(taskId, "taskId");
-    this.lease = Objects.requireNonNull(lease, "lease");
+    this.lease = new AtomicReference<>(Objects.requireNonNull(lease, "lease"));
     Thread made = threads.newThread(() -> body.accept(this));
     if (made == null) {
       throw new IllegalStateException("The task thread factory made no thread");
@@ -75,20 +76,20 @@ final class TaskExecution {
     // The order is load-bearing: renewed() writes lease before it clears renewing, so reading
     // renewing first means a reader that finds it cleared reads the new lease after it. Reading
     // lease first could see the old lease, then a cleared renewing, and refuse a valid write.
-    Lease next = renewing;
-    Lease current = lease;
+    Lease next = renewing.get();
+    Lease current = lease.get();
     return stored != null && (stored.equals(next) || stored.equals(current));
   }
 
   /** Accepts {@code next} as well, from just before the store is asked to renew to it. */
   void renewing(Lease next) {
-    renewing = next;
+    renewing.set(next);
   }
 
   /** The store renewed the lease to {@code next}. */
   void renewed(Lease next) {
-    lease = next;
-    renewing = null;
+    lease.set(next);
+    renewing.set(null);
   }
 
   /** Whether the execution was told to stop: cancelled, its lease lost, or the node closing. */

@@ -130,13 +130,13 @@ public final class TaskHandlers {
       throw TasksExtension.missing();
     }
     String taskId = taskId(params);
-    TaskRecord record = store.get(taskId).orElse(null);
-    if (record == null
-        || record.expired(clock.instant())
-        || !Objects.equals(record.request().principal(), ctx.principal())) {
+    TaskRecord task = store.get(taskId).orElse(null);
+    if (task == null
+        || task.expired(clock.instant())
+        || !Objects.equals(task.request().principal(), ctx.principal())) {
       throw new JsonRpcException.InvalidParams(NOT_FOUND);
     }
-    return record;
+    return task;
   }
 
   private static String taskId(JsonNode params) {

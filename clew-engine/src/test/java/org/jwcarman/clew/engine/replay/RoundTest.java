@@ -620,7 +620,7 @@ class RoundTest {
       assertThat(round.failure()).isEmpty();
       Round.PendingInput pending = round.pendingInput().orElseThrow();
       assertThat(pending.key()).isEqualTo(KEY);
-      assertThat(pending.request().method()).isEqualTo(ElicitRequest.METHOD);
+      assertThat(pending.request().method()).isEqualTo(ElicitRequest.METHOD_NAME);
       assertThat(pending.request().params().message()).isEqualTo(MESSAGE);
       assertThat(pending.request().params().mode()).isNull();
       JsonNode schema = JSON.valueToTree(pending.request().params().requestedSchema());
@@ -1028,7 +1028,7 @@ class RoundTest {
     private void handlerWithFallback(Round round) {
       try {
         round.step("a", String.class, failing());
-      } catch (RuntimeException e) {
+      } catch (RuntimeException _) {
         catchThrowable(() -> round.step("fallback", String.class, key -> "F"));
       }
     }
@@ -1139,7 +1139,7 @@ class RoundTest {
       Round round = fresh();
       try {
         round.elicit(KEY, MESSAGE, Name.class);
-      } catch (RuntimeException swallowed) {
+      } catch (RuntimeException _) {
         // A handler that catches everything around elicit.
       }
 
@@ -1850,9 +1850,9 @@ class RoundTest {
     @Test
     void input_responses_must_be_an_object() {
       JsonNode notAnObject = JSON.readTree("[1]");
+      ArrayNode journal = JSON.createArrayNode();
 
-      assertThatThrownBy(() ->
-              new Round.TaskInputs(EXEC, JSON.createArrayNode(), notAnObject, null, NO_ARGUMENTS))
+      assertThatThrownBy(() -> new Round.TaskInputs(EXEC, journal, notAnObject, null, NO_ARGUMENTS))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessage("inputResponses must be an object");
     }

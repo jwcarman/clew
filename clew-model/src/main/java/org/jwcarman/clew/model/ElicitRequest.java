@@ -28,10 +28,10 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 public record ElicitRequest(String method, ElicitRequestFormParams params) {
 
   /** The {@code method} of every elicitation request. */
-  public static final String METHOD = "elicitation/create";
+  public static final String METHOD_NAME = "elicitation/create";
 
   /** Returns an elicitation request carrying the given form parameters. */
   public static ElicitRequest of(ElicitRequestFormParams params) {
-    return new ElicitRequest(METHOD, params);
+    return new ElicitRequest(METHOD_NAME, params);
   }
 }

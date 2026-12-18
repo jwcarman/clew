@@ -182,7 +182,7 @@ public final class BindingIntrospection {
     }
     Set<String> dropped = new HashSet<>();
     kept.forEach((internalName, keep) -> {
-      if (!keep) {
+      if (Boolean.FALSE.equals(keep)) {
         dropped.add(internalName);
       }
     });

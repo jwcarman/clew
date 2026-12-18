@@ -141,7 +141,7 @@ public final class CompletionHandlers {
             sink,
             Character.toUpperCase(label.charAt(0)) + label.substring(1),
             wire,
-            replay.ephemeral("completion/complete"));
+            replay.ephemeral(METHOD));
     Object value;
     String problem;
     try {

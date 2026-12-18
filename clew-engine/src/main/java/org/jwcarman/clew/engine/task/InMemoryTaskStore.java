@@ -73,6 +73,6 @@ public final class InMemoryTaskStore implements TaskStore {
     if (now.isBefore(last.plus(SWEEP_INTERVAL)) || !lastSweep.compareAndSet(last, now)) {
       return;
     }
-    tasks.values().removeIf(record -> record.expired(now));
+    tasks.values().removeIf(task -> task.expired(now));
   }
 }

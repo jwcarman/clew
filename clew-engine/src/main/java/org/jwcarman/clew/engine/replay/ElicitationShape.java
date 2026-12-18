@@ -65,6 +65,8 @@ import tools.jackson.databind.node.ObjectNode;
  */
 final class ElicitationShape {
 
+  private static final String OUT_OF_RANGE = " is out of range";
+
   private static final String RULE =
       "; elicit a record whose components are String, boolean, an integer or number type, an enum,"
           + " a List or Set of an enum, or an Optional of one of these";
@@ -224,11 +226,11 @@ final class ElicitationShape {
       case BOOLEAN -> require(node, node.isBoolean(), name + " must be a boolean");
       case INTEGER -> {
         JsonNode integral = integral(name, node);
-        yield require(integral, property.inRange().test(integral), name + " is out of range");
+        yield require(integral, property.inRange().test(integral), name + OUT_OF_RANGE);
       }
       case NUMBER -> {
         require(node, node.isNumber(), name + " must be a number");
-        yield require(node, property.inRange().test(node), name + " is out of range");
+        yield require(node, property.inRange().test(node), name + OUT_OF_RANGE);
       }
       case ENUM -> require(node, isValue(property, node), name + " must be one of the enum values");
       case ENUM_ARRAY ->
@@ -253,7 +255,7 @@ final class ElicitationShape {
       require(
           node,
           (long) value.precision() - value.scale() <= MAX_INTEGER_DIGITS,
-          name + " is out of range");
+          name + OUT_OF_RANGE);
       return NODES.numberNode(value.toBigIntegerExact());
     }
     double value = node.doubleValue();
@@ -315,15 +317,15 @@ final class ElicitationShape {
   /**
    * A record component being resolved into a {@link Property}.
    *
-   * @param record the record type
+   * @param owner the record type
    * @param component the component
    * @param binding the binding mapper
    */
-  private record Component(Class<?> record, RecordComponent component, ObjectMapper binding) {
+  private record Component(Class<?> owner, RecordComponent component, ObjectMapper binding) {
 
     /** The start of every message that rejects this component. */
     String rejected() {
-      return record.getName()
+      return owner.getName()
           + " cannot be elicited: "
           + component.getName()
           + " is "

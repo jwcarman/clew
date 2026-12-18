@@ -53,18 +53,26 @@ final class HeaderValidator {
   static final String METHOD_HEADER = "Mcp-Method";
   static final String NAME_HEADER = "Mcp-Name";
 
+  private static final String TASK_ID = "taskId";
+
   /**
    * The methods whose {@code Mcp-Name} header mirrors a body field, and that field. The {@code
    * tasks/*} entries carry the task id, as SEP-2663 requires.
    */
   private static final Map<String, String> NAMED_METHODS =
       Map.of(
-          "tools/call", "name",
-          "prompts/get", "name",
-          "resources/read", "uri",
-          "tasks/get", "taskId",
-          "tasks/update", "taskId",
-          "tasks/cancel", "taskId");
+          "tools/call",
+          "name",
+          "prompts/get",
+          "name",
+          "resources/read",
+          "uri",
+          "tasks/get",
+          TASK_ID,
+          "tasks/update",
+          TASK_ID,
+          "tasks/cancel",
+          TASK_ID);
 
   /**
    * Validates the headers against the message.

@@ -211,7 +211,7 @@ public final class TaskRunner implements AutoCloseable {
               taskId,
               current ->
                   abandoned(current, now) ? current.settle(TaskState.FAILED, lost, now) : current);
-      return failed.filter(record -> settled(record, TaskState.FAILED, lost, now));
+      return failed.filter(task -> settled(task, TaskState.FAILED, lost, now));
     }
     Lease lease = newLease(now);
     Optional<TaskRecord> claimed =
@@ -247,18 +247,18 @@ public final class TaskRunner implements AutoCloseable {
    * made.
    */
   private Optional<TaskRecord> launch(
-      TaskRecord record, Lease lease, Function<String, TaskWork> workFor) {
-    if (record == null || !lease.equals(record.lease())) {
+      TaskRecord task, Lease lease, Function<String, TaskWork> workFor) {
+    if (task == null || !lease.equals(task.lease())) {
       return Optional.empty();
     }
-    String tool = record.request().toolName();
+    String tool = task.request().toolName();
     TaskWork work = workFor.apply(tool);
     if (work == null) {
       Instant now = clock.instant();
       JsonNode lost = lost();
       Optional<TaskRecord> failed =
           store.update(
-              record.taskId(),
+              task.taskId(),
               current ->
                   current.phase().state() == TaskState.WORKING && lease.equals(current.lease())
                       ? current.settle(TaskState.FAILED, lost, now)
@@ -268,29 +268,29 @@ public final class TaskRunner implements AutoCloseable {
         LOG.warn(
             "Task {} cannot run: its tool '{}' is not registered on node {}; the task failed with"
                 + " \"{}\"",
-            record.taskId(),
+            task.taskId(),
             tool,
             settings.nodeId(),
             LOST);
       }
       return failed;
     }
-    start(record, work);
-    return Optional.of(record);
+    start(task, work);
+    return Optional.of(task);
   }
 
   /** Whether {@code record} shows the settle into this state and outcome, made at {@code at}. */
-  private static boolean settled(TaskRecord record, TaskState state, JsonNode outcome, Instant at) {
-    return record.phase().state() == state
-        && at.equals(record.phase().lastUpdatedAt())
-        && Objects.equals(outcome, record.phase().outcome());
+  private static boolean settled(TaskRecord task, TaskState state, JsonNode outcome, Instant at) {
+    return task.phase().state() == state
+        && at.equals(task.phase().lastUpdatedAt())
+        && Objects.equals(outcome, task.phase().outcome());
   }
 
   /** A working task whose lease has run out, or that has none, and whose ttl has not. */
-  private static boolean abandoned(TaskRecord record, Instant now) {
-    Lease lease = record.lease();
-    return record.phase().state() == TaskState.WORKING
-        && !record.expired(now)
+  private static boolean abandoned(TaskRecord task, Instant now) {
+    Lease lease = task.lease();
+    return task.phase().state() == TaskState.WORKING
+        && !task.expired(now)
         && (lease == null || lease.expired(now));
   }
 
@@ -307,8 +307,8 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /** Whether the task is working under one of the execution's leases. */
-  private static boolean fencedBy(TaskExecution execution, TaskRecord record) {
-    return record.phase().state() == TaskState.WORKING && execution.holds(record.lease());
+  private static boolean fencedBy(TaskExecution execution, TaskRecord task) {
+    return task.phase().state() == TaskState.WORKING && execution.holds(task.lease());
   }
 
   /** Applies {@code change} only while the task is working under the execution's own lease. */
@@ -371,14 +371,18 @@ public final class TaskRunner implements AutoCloseable {
     String tool = claimed.request().toolName();
     Round round = null;
     JsonNode result = null;
-    Throwable thrown = null;
+    RuntimeException thrown = null;
+    // Set once the work has returned or a RuntimeException has been taken as its failure. Left
+    // unset, an Error is leaving the work: the finally below settles the task for it, and the
+    // Error goes on propagating, never downgraded.
+    boolean handled = false;
     try {
       round =
           Round.forTask(
               services,
               inputs(claimed),
               settings.maxJournalBytes(),
-              journal -> record(execution, journal));
+              journal -> recordJournal(execution, journal));
       TaskSink sink =
           new TaskSink(message -> statusMessage(execution, message), execution::stopped);
       // The task ID stands in for a progress token, so every report reaches the sink.
@@ -390,10 +394,23 @@ public final class TaskRunner implements AutoCloseable {
               services.wire(),
               round);
       result = work.run(claimed, ctx);
-    } catch (RuntimeException | Error e) {
-      // An Error fails the task as well, and is rethrown below: it is never downgraded.
+      handled = true;
+    } catch (RuntimeException e) {
       thrown = e;
+      handled = true;
+    } finally {
+      if (!handled) {
+        conclude(execution, taskId, () -> abnormal(taskId, tool, clock.instant()));
+      }
     }
+    Round ran = round;
+    JsonNode returned = result;
+    RuntimeException failure = thrown;
+    conclude(execution, taskId, () -> outcome(taskId, tool, ran, returned, failure));
+  }
+
+  /** Takes the execution off the map, then settles the task unless the execution was stopped. */
+  private void conclude(TaskExecution execution, String taskId, Supplier<Settlement> outcome) {
     // Leaving the map before settling: a resume on this node is refused while the execution is
     // mapped, and only this settle can make the task waiting for input again, so a resume right
     // after it finds the map free.
@@ -403,13 +420,7 @@ public final class TaskRunner implements AutoCloseable {
     } else {
       // A work that left its thread interrupted must not fail the store call.
       Thread.interrupted();
-      Round ran = round;
-      JsonNode returned = result;
-      Throwable failure = thrown;
-      settle(execution, () -> outcome(taskId, tool, ran, returned, failure));
-    }
-    if (thrown instanceof Error error) {
-      throw error;
+      settle(execution, outcome);
     }
   }
 
@@ -441,7 +452,7 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /** Writes the round's journal; if the execution no longer holds the task, stops it. */
-  private void record(TaskExecution execution, ArrayNode journal) {
+  private void recordJournal(TaskExecution execution, ArrayNode journal) {
     if (!execution.stopped()) {
       Optional<TaskRecord> after = fenced(execution, current -> current.withJournal(journal));
       // The stored journal itself confirms the write; the fence could read differently now.
@@ -568,6 +579,19 @@ public final class TaskRunner implements AutoCloseable {
                 thrown.getClass().getName(),
                 ErrorCodes.INTERNAL_ERROR_MESSAGE,
                 thrown));
+  }
+
+  /** The settle for an Error that escaped the work; the Error itself propagates to the thread. */
+  private Settlement abnormal(String taskId, String tool, Instant now) {
+    return failed(
+        error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null),
+        now,
+        () ->
+            LOG.warn(
+                "Task {} (tool '{}') failed with an Error; the task failed with \"{}\"",
+                taskId,
+                tool,
+                ErrorCodes.INTERNAL_ERROR_MESSAGE));
   }
 
   private JsonNode lost() {

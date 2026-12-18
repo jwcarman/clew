@@ -134,24 +134,29 @@ public record RegisteredTool(
    */
   private static void requireCanonicalRecords(ToolSignature signature, ObjectMapper binding) {
     for (HandlerParameter parameter : signature.parameters()) {
-      if (parameter.isContext()) {
-        continue;
-      }
-      Class<?> type = argumentType(parameter.type());
-      if (!type.isRecord()) {
-        continue;
-      }
-      List<String> outside = BindingIntrospection.outsideCanonicalConstructor(binding, type);
-      if (!outside.isEmpty()) {
-        throw new IllegalStateException(
-            ("%s: parameter '%s' is the record %s, but its creator does not take %s; remove the"
-                    + " extra creator, or make it take every component")
-                .formatted(
-                    signature.subject(),
-                    parameter.name(),
-                    type.getName(),
-                    String.join(", ", outside)));
-      }
+      requireCanonicalRecord(signature, parameter, binding);
+    }
+  }
+
+  private static void requireCanonicalRecord(
+      ToolSignature signature, HandlerParameter parameter, ObjectMapper binding) {
+    if (parameter.isContext()) {
+      return;
+    }
+    Class<?> type = argumentType(parameter.type());
+    if (!type.isRecord()) {
+      return;
+    }
+    List<String> outside = BindingIntrospection.outsideCanonicalConstructor(binding, type);
+    if (!outside.isEmpty()) {
+      throw new IllegalStateException(
+          ("%s: parameter '%s' is the record %s, but its creator does not take %s; remove the"
+                  + " extra creator, or make it take every component")
+              .formatted(
+                  signature.subject(),
+                  parameter.name(),
+                  type.getName(),
+                  String.join(", ", outside)));
     }
   }
 

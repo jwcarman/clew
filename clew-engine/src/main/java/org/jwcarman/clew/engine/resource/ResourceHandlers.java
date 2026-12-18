@@ -52,6 +52,7 @@ import tools.jackson.databind.node.ObjectNode;
 public final class ResourceHandlers {
 
   private static final Logger LOG = LoggerFactory.getLogger(ResourceHandlers.class);
+  private static final String READ_METHOD = "resources/read";
 
   private final ResourceRegistry resources;
   private final ResourceResultMapper mapper;
@@ -109,7 +110,7 @@ public final class ResourceHandlers {
           Pagination.requireNoCursor(params);
           return templatesResult;
         });
-    registry.register("resources/read", this::read);
+    registry.register(READ_METHOD, this::read);
   }
 
   private ListResourcesResult listResourcesResult() {
@@ -163,10 +164,9 @@ public final class ResourceHandlers {
       throw new JsonRpcException.InvalidParams("resources/read requires a resource uri");
     }
     String uri = requested.asString();
-    ResourceMatch match = resources.resolve(uri).orElseThrow(() -> notFound("resources/read", uri));
+    ResourceMatch match = resources.resolve(uri).orElseThrow(() -> notFound(READ_METHOD, uri));
     String label = match.label();
-    ReplayRequest request =
-        ReplayRequest.of("resources/read", uri, wire.createObjectNode(), params);
+    ReplayRequest request = ReplayRequest.of(READ_METHOD, uri, wire.createObjectNode(), params);
     Round round = replay.begin(request, ctx);
     HandlerContext context =
         new HandlerContext(

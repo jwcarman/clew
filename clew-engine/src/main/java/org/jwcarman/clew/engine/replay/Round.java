@@ -79,6 +79,7 @@ public final class Round {
   private static final Logger LOG = LoggerFactory.getLogger(Round.class);
   private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
   private static final String ACTION = "action";
+  private static final String SERVICES = "services";
   private static final String CONTENT = "content";
   private static final String ACCEPT = "accept";
   private static final String DECLINE = "decline";
@@ -160,7 +161,7 @@ public final class Round {
      *     objects and their value nodes are shared with the round and the arrays recorded before,
      *     and must never be changed
      */
-    void record(ArrayNode journal);
+    void recordJournal(ArrayNode journal);
   }
 
   /**
@@ -304,13 +305,13 @@ public final class Round {
         new Mode(
             null,
             handOff,
-            Objects.requireNonNull(services, "services").settings().maxJournalBytes(),
+            Objects.requireNonNull(services, SERVICES).settings().maxJournalBytes(),
             REPLAY_CAP,
             null));
   }
 
   private Round(Services services, Execution execution, Mode mode) {
-    this.services = Objects.requireNonNull(services, "services");
+    this.services = Objects.requireNonNull(services, SERVICES);
     this.exact = new ExactJson(services.wire());
     this.executionId = execution.executionId();
     this.arguments = execution.arguments();
@@ -351,7 +352,7 @@ public final class Round {
    */
   public static Round forTask(
       Services services, TaskInputs inputs, int maxJournalBytes, Recorder recorder) {
-    Objects.requireNonNull(services, "services");
+    Objects.requireNonNull(services, SERVICES);
     Objects.requireNonNull(inputs, "inputs");
     Objects.requireNonNull(recorder, "recorder");
     if (maxJournalBytes <= 0) {
@@ -456,7 +457,7 @@ public final class Round {
       append(new JournalEntry(at, Kind.STEP, name, fingerprint, tree));
       position++;
       checkCap();
-      record();
+      recordJournal();
       return copy;
     }
     T result = run(new StepKey(executionId, name, at), work);
@@ -518,7 +519,7 @@ public final class Round {
       throw fail(
           new InvalidParams("Input response '" + LogSafe.clientString(key) + "' is too large"));
     }
-    record();
+    recordJournal();
     return result(key, tree, type);
   }
 
@@ -616,12 +617,14 @@ public final class Round {
         && failedStep.position() == entry.position()
         && !failedStep.fingerprint().equals(entry.fingerprint())) {
       warnedCaughtFailure = true;
-      LOG.warn(
-          "Step '{}' failed and was caught, then '{}' was journaled at the same position; the next"
-              + " round will diverge. Fall back inside the step's work or let the failure"
-              + " propagate.",
-          LogSafe.clientString(failedStep.name()),
-          LogSafe.clientString(entry.name()));
+      if (LOG.isWarnEnabled()) {
+        LOG.warn(
+            "Step '{}' failed and was caught, then '{}' was journaled at the same position; the"
+                + " next round will diverge. Fall back inside the step's work or let the failure"
+                + " propagate.",
+            LogSafe.clientString(failedStep.name()),
+            LogSafe.clientString(entry.name()));
+      }
     }
   }
 
@@ -825,10 +828,10 @@ public final class Round {
   }
 
   /** Gives the journal to the recorder, if the round has one. */
-  private void record() {
+  private void recordJournal() {
     if (mode.recorder() != null) {
       try {
-        mode.recorder().record(journalJson());
+        mode.recorder().recordJournal(journalJson());
       } catch (RuntimeException e) {
         // Latched like any other stop, so a handler that swallows it cannot carry on.
         stop = e;
