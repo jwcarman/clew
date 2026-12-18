@@ -22,7 +22,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a bean method as an MCP tool.
+ * Marks a bean method as an MCP tool. Annotate the concrete method: an annotation on an interface
+ * method alone is not seen, and the scanner warns about it at startup.
  *
  * <p>Failures are safe by default. A {@link ClewToolException} shows its message to the model, as
  * does an exception a registered {@link ClewExceptionTranslator} maps to a {@link ToolError}; both

@@ -71,4 +71,35 @@ class ClewPropertiesTest {
           assertThat(properties.server().title()).isEqualTo("Why");
         });
   }
+
+  private static Throwable rootCause(Throwable failure) {
+    Throwable current = failure;
+    while (current.getCause() != null) {
+      current = current.getCause();
+    }
+    return current;
+  }
+
+  @Test
+  void a_blank_path_fails_startup() {
+    runner
+        .withPropertyValues("clew.http.path=")
+        .run(context -> {
+          assertThat(context).hasFailed();
+          assertThat(rootCause(context.getStartupFailure()).getMessage())
+              .contains("clew.http.path");
+        });
+  }
+
+  @Test
+  void a_path_without_a_leading_slash_fails_startup() {
+    runner
+        .withPropertyValues("clew.http.path=mcp")
+        .run(context -> {
+          assertThat(context).hasFailed();
+          assertThat(rootCause(context.getStartupFailure()).getMessage())
+              .contains("clew.http.path")
+              .contains("/");
+        });
+  }
 }

@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.util.List;
 import org.jwcarman.clew.http.ClewHttpSettings;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
 
 /**
@@ -29,13 +30,7 @@ import org.springframework.util.unit.DataSize;
  * @param http the HTTP transport
  */
 @ConfigurationProperties("clew")
-public record ClewProperties(Server server, Http http) {
-
-  /** Replaces missing groups with their defaults. */
-  public ClewProperties {
-    server = server == null ? new Server(null, null, null) : server;
-    http = http == null ? new Http(null, null, null, null) : http;
-  }
+public record ClewProperties(@DefaultValue Server server, @DefaultValue Http http) {
 
   /**
    * The server's identity.
@@ -45,16 +40,7 @@ public record ClewProperties(Server server, Http http) {
    * @param version the server version; {@code 0.0.0} by default
    * @param title an optional human-readable title
    */
-  public record Server(String name, String version, String title) {
-
-    /** The version reported when none is configured. */
-    public static final String DEFAULT_VERSION = "0.0.0";
-
-    /** Applies the default version. */
-    public Server {
-      version = version == null || version.isBlank() ? DEFAULT_VERSION : version;
-    }
-  }
+  public record Server(String name, @DefaultValue("0.0.0") String version, String title) {}
 
   /**
    * The HTTP transport.
@@ -68,21 +54,21 @@ public record ClewProperties(Server server, Http http) {
    *     timeout
    */
   public record Http(
-      String path, List<String> allowedOrigins, DataSize maxRequestBytes, Duration requestTimeout) {
+      @DefaultValue("/mcp") String path,
+      @DefaultValue List<String> allowedOrigins,
+      @DefaultValue("4MB") DataSize maxRequestBytes,
+      @DefaultValue("5m") Duration requestTimeout) {
 
-    /** The endpoint path used when none is configured; the same default the controller maps. */
-    public static final String DEFAULT_PATH = "/mcp";
-
-    /** Applies defaults. */
+    /**
+     * Rejects a path that is blank or does not start with a slash.
+     *
+     * @throws IllegalArgumentException if the path is not usable as a request mapping
+     */
     public Http {
-      path = path == null || path.isBlank() ? DEFAULT_PATH : path;
-      allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
-      maxRequestBytes =
-          maxRequestBytes == null
-              ? DataSize.ofBytes(ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES)
-              : maxRequestBytes;
-      requestTimeout =
-          requestTimeout == null ? ClewHttpSettings.DEFAULT_REQUEST_TIMEOUT : requestTimeout;
+      if (path == null || path.isBlank() || !path.startsWith("/")) {
+        throw new IllegalArgumentException(
+            "clew.http.path must start with '/', but is '%s'".formatted(path));
+      }
     }
 
     /**

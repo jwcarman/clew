@@ -47,6 +47,7 @@ import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -54,6 +55,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -174,13 +176,53 @@ class ClewEngineAutoConfigurationTest {
 
   @Configuration(proxyBeanMethods = false)
   static class CustomMapper {
-    static final ToolResultMapper MAPPER = new ToolResultMapper(JSON);
+    static final ToolResultMapper MAPPER =
+        new ToolResultMapper(
+            JsonMapper.builder()
+                .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                .build());
 
     @Bean
     ToolResultMapper toolResultMapper() {
       return MAPPER;
     }
   }
+
+  /** A structured result with a camelCase component. */
+  public record Person(String fullName) {}
+
+  /** A tool with a camelCase argument and a structured result. */
+  public static class People {
+    @ClewTool
+    public Person find(String firstName) {
+      return new Person(firstName + " Lovelace");
+    }
+  }
+
+  /** An interface that carries the annotation on its method only. */
+  public interface Annotated {
+    @ClewTool
+    String ping();
+  }
+
+  /** Implements {@link Annotated} without repeating the annotation. */
+  public static class UnannotatedImpl implements Annotated {
+    @Override
+    public String ping() {
+      return "pong";
+    }
+  }
+
+  /** Declares an annotated tool for subclasses. */
+  public static class Base {
+    @ClewTool
+    public String inherited() {
+      return "from base";
+    }
+  }
+
+  /** Inherits a tool without declaring one. */
+  public static class Derived extends Base {}
 
   /** Discards notifications and responses: the handlers under test only return their result. */
   private static final class NoSink implements ResponseSink {
@@ -359,6 +401,7 @@ class ClewEngineAutoConfigurationTest {
     void user_bean_overrides_default() {
       runner
           .withUserConfiguration(CustomMapper.class)
+          .withBean(People.class)
           .run(context -> {
             assertThat(context).hasSingleBean(ToolResultMapper.class);
             assertThat(context.getBean(ToolResultMapper.class)).isSameAs(CustomMapper.MAPPER);
@@ -366,14 +409,126 @@ class ClewEngineAutoConfigurationTest {
     }
 
     @Test
+    void a_custom_result_mapper_visibly_changes_the_tool_output() {
+      runner
+          .withBean(People.class)
+          .run(context ->
+              assertThat(
+                      callTool(context, "find", "{\"firstName\":\"Ada\"}")
+                          .get("structuredContent")
+                          .has("fullName"))
+                  .isTrue());
+      runner
+          .withUserConfiguration(CustomMapper.class)
+          .withBean(People.class)
+          .run(context -> {
+            JsonNode structured =
+                callTool(context, "find", "{\"firstName\":\"Ada\"}").get("structuredContent");
+            assertThat(structured.has("full_name")).isTrue();
+            assertThat(structured.has("fullName")).isFalse();
+          });
+    }
+
+    @Test
     void the_application_object_mapper_is_not_used_and_not_replaced() {
-      JsonMapper applicationMapper = JsonMapper.builder().build();
+      JsonMapper applicationMapper =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
       runner
           .withBean(JsonMapper.class, () -> applicationMapper)
+          .withBean(People.class)
           .run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).getBeans(JsonMapper.class).hasSize(1);
             assertThat(context.getBean(JsonMapper.class)).isSameAs(applicationMapper);
+
+            // Arguments bind by the camelCase parameter name, and the result keeps its names.
+            JsonNode result = callTool(context, "find", "{\"firstName\":\"Ada\"}");
+            assertThat(result.get("structuredContent").get("fullName").asString())
+                .isEqualTo("Ada Lovelace");
+            assertThat(result.has("resultType")).isTrue();
+            assertThat(result.has("result_type")).isFalse();
+            assertThat(call(context, "server/discover", "{}").has("supportedVersions")).isTrue();
+          });
+    }
+  }
+
+  @Nested
+  class Laziness {
+
+    @Test
+    void tools_are_discovered_and_callable_under_global_lazy_initialization() {
+      runner
+          .withInitializer(context ->
+              context.addBeanFactoryPostProcessor(new LazyInitializationBeanFactoryPostProcessor()))
+          .withBean(Greeter.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(MethodRegistry.class).find("tools/call")).isPresent();
+            JsonNode result = callTool(context, "greet", "{\"name\":\"Ada\"}");
+            assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("Hello, Ada");
+          });
+    }
+  }
+
+  @Nested
+  class Annotation_lookup {
+
+    @Test
+    void an_annotation_on_an_interface_method_only_is_not_registered_and_is_warned_about() {
+      Logger scanner = (Logger) LoggerFactory.getLogger(ClewToolScanner.class);
+      ListAppender<ILoggingEvent> logs = new ListAppender<>();
+      boolean additive = scanner.isAdditive();
+      scanner.setAdditive(false);
+      logs.start();
+      scanner.addAppender(logs);
+      try {
+        runner
+            .withBean("impl", UnannotatedImpl.class)
+            .run(context -> {
+              assertThat(context).hasNotFailed();
+              assertThat(context.getBean(ToolRegistry.class).find("ping")).isEmpty();
+            });
+      } finally {
+        scanner.detachAppender(logs);
+        scanner.setAdditive(additive);
+        logs.stop();
+      }
+
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                .contains("impl")
+                .contains("Annotated")
+                .contains("ping")
+                .contains("concrete");
+          });
+    }
+
+    @Test
+    void an_annotated_superclass_method_is_registered() {
+      runner
+          .withBean(Derived.class)
+          .run(context -> {
+            assertThat(context.getBean(ToolRegistry.class).find("inherited")).isPresent();
+            assertThat(
+                    callTool(context, "inherited", "{}")
+                        .get("content")
+                        .get(0)
+                        .get("text")
+                        .asString())
+                .isEqualTo("from base");
+          });
+    }
+
+    @Test
+    void a_prototype_scoped_bean_is_skipped() {
+      runner
+          .withBean(Greeter.class, Greeter::new, definition -> definition.setScope("prototype"))
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ToolRegistry.class).find("greet")).isEmpty();
           });
     }
   }

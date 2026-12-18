@@ -120,6 +120,9 @@ final class ClewToolScanner implements SmartInitializingSingleton {
         existing != null
             ? AopProxyUtils.ultimateTargetClass(existing)
             : userClass(beanFactory.getType(beanName, false));
+    if (userClass != null) {
+      warnAboutInterfaceOnlyTools(beanName, userClass);
+    }
     List<Method> toolMethods = toolMethods(userClass);
     if (toolMethods.isEmpty()) {
       return;
@@ -134,6 +137,25 @@ final class ClewToolScanner implements SmartInitializingSingleton {
     }
     for (Method method : toolMethods) {
       register(beanName, userClass, method, bean, seen);
+    }
+  }
+
+  /** Warns about {@code @ClewTool} on an interface method whose implementation lacks it. */
+  private static void warnAboutInterfaceOnlyTools(String beanName, Class<?> userClass) {
+    for (Class<?> iface : ClassUtils.getAllInterfacesForClassAsSet(userClass)) {
+      for (Method declared : iface.getDeclaredMethods()) {
+        if (declared.isAnnotationPresent(ClewTool.class)
+            && ClassUtils.getMostSpecificMethod(declared, userClass).getAnnotation(ClewTool.class)
+                == null) {
+          LOG.warn(
+              "Bean '{}': {}.{} is annotated with @ClewTool, but {} does not repeat it, so it is"
+                  + " not a tool. Annotate the concrete method.",
+              beanName,
+              iface.getName(),
+              declared.getName(),
+              userClass.getName());
+        }
+      }
     }
   }
 

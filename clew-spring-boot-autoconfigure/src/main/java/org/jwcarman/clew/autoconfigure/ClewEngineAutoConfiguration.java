@@ -32,6 +32,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
@@ -98,7 +99,10 @@ public class ClewEngineAutoConfiguration {
     return new ClewEngine(methods);
   }
 
+  // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,
+  // and no handler would be registered.
   @Bean
+  @Lazy(false)
   @ConditionalOnMissingBean
   ClewToolScanner clewToolScanner(
       ConfigurableListableBeanFactory beanFactory,
