@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.task;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
@@ -24,6 +25,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.DecimalNode;
+import tools.jackson.databind.node.DoubleNode;
+import tools.jackson.databind.node.FloatNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Encodes a {@link TaskRecord} as versioned JSON text and decodes it, for durable task stores. */
@@ -35,6 +39,7 @@ public final class TaskRecordCodec {
   private static final String REQUEST = "request";
   private static final String PHASE = "phase";
   private static final String INPUT = "input";
+  private static final String CLIENT_CAPABILITIES = "clientCapabilities";
   private static final String LEASE = "lease";
   private static final String STATUS_MESSAGE = "statusMessage";
   private static final String OUTCOME = "outcome";
@@ -70,7 +75,7 @@ public final class TaskRecordCodec {
     root.put("executionId", task.executionId());
     root.set(REQUEST, requestNode(task.request()));
     root.set(PHASE, phaseNode(task.phase()));
-    root.set("journal", task.journal());
+    root.set("journal", exact(task.journal()));
     if (task.input() != null) {
       root.set(INPUT, inputNode(task.input()));
     }
@@ -120,7 +125,7 @@ public final class TaskRecordCodec {
     ObjectNode node = MAPPER.createObjectNode();
     node.put("toolName", request.toolName());
     setIfPresent(node, "arguments", request.arguments());
-    setIfPresent(node, "clientCapabilities", request.clientCapabilities());
+    setIfPresent(node, CLIENT_CAPABILITIES, request.clientCapabilities());
     if (request.principal() != null) {
       node.put("principal", request.principal());
     }
@@ -144,23 +149,47 @@ public final class TaskRecordCodec {
   private static ObjectNode inputNode(TaskInput input) {
     ObjectNode node = MAPPER.createObjectNode();
     node.put("pendingKey", input.pendingKey());
-    node.set(PENDING_REQUEST, input.pendingRequest());
+    node.set(PENDING_REQUEST, exact(input.pendingRequest()));
     setIfPresent(node, INPUT_RESPONSES, input.inputResponses());
     return node;
   }
 
+  /**
+   * A copy of {@code tree} with every float node as a {@code BigDecimal} node, so the first write
+   * already has the form every later round gives it. The caller's tree is shared and never changed.
+   */
+  private static JsonNode exact(JsonNode tree) {
+    if (tree instanceof ObjectNode object) {
+      ObjectNode copy = MAPPER.createObjectNode();
+      object.properties().forEach(entry -> copy.set(entry.getKey(), exact(entry.getValue())));
+      return copy;
+    }
+    if (tree instanceof ArrayNode array) {
+      ArrayNode copy = MAPPER.createArrayNode();
+      array.forEach(element -> copy.add(exact(element)));
+      return copy;
+    }
+    if (tree instanceof DoubleNode number && Double.isFinite(number.doubleValue())) {
+      return DecimalNode.valueOf(BigDecimal.valueOf(number.doubleValue()));
+    }
+    if (tree instanceof FloatNode number && Float.isFinite(number.floatValue())) {
+      return DecimalNode.valueOf(new BigDecimal(Float.toString(number.floatValue())));
+    }
+    return tree;
+  }
+
   private static void setIfPresent(ObjectNode node, String field, JsonNode value) {
     if (value != null) {
-      node.set(field, value);
+      node.set(field, exact(value));
     }
   }
 
   private static TaskRequest requestOf(ObjectNode node) {
-    JsonNode capabilities = node.get("clientCapabilities");
+    JsonNode capabilities = node.get(CLIENT_CAPABILITIES);
     return new TaskRequest(
         text(node, "toolName"),
         node.get("arguments"),
-        capabilities == null ? null : objectValue(capabilities, "clientCapabilities"),
+        capabilities == null ? null : objectValue(capabilities, CLIENT_CAPABILITIES),
         optionalText(node, "principal"),
         TakeoverPolicy.valueOf(text(node, "onTakeover")),
         Instant.parse(text(node, "createdAt")),

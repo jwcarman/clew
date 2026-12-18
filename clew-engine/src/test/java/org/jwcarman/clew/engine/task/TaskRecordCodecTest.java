@@ -107,6 +107,23 @@ class TaskRecordCodecTest {
   }
 
   @Test
+  void large_doubles_round_trip_byte_for_byte_everywhere() {
+    ArrayNode journal = JSON.createArrayNode();
+    journal.add(1e20).add(1e300);
+    ObjectNode arguments = JSON.createObjectNode().put("d", 1e20);
+    arguments.put("f", 1e300);
+    TaskRecord working = TaskRecord.of(TASK_ID, "exec-1", request(arguments), journal);
+    ObjectNode outcome = JSON.createObjectNode().put("d", 1e20);
+    outcome.putArray("list").add(1e300);
+    TaskRecord task = working.withPhase(new TaskPhase(TaskState.COMPLETED, null, NANOS, outcome));
+
+    String text = TaskRecordCodec.encode(task);
+
+    assertThat(TaskRecordCodec.encode(TaskRecordCodec.decode(text))).isEqualTo(text);
+    assertThat(journal.get(0).isDouble()).isTrue();
+  }
+
+  @Test
   void a_minimal_record_round_trips() {
     TaskRequest bare =
         new TaskRequest("job", null, null, null, TakeoverPolicy.RESUME, NANOS, Duration.ofHours(1));
