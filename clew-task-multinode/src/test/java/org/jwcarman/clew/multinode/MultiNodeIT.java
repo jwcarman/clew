@@ -1,0 +1,460 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.multinode;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import com.redis.testcontainers.RedisContainer;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.multinode.Probe.Gate;
+import org.slf4j.bridge.SLF4JBridgeHandler;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Two clew nodes in one JVM, on random ports, sharing one task store: Redis or PostgreSQL. Each
+ * scenario starts its own nodes A and B, and runs once over each store. The leases are short (one
+ * second, renewed every 200 milliseconds), so a lost node's task is taken over quickly.
+ */
+@Testcontainers
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class MultiNodeIT {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final HttpClient HTTP =
+      HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+
+  private static final String HOST = "127.0.0.1";
+  private static final String REDIS = "redis";
+  private static final String JDBC = "jdbc";
+  private static final String TASKS = "io.modelcontextprotocol/tasks";
+  private static final String KEY = newKey();
+
+  private static final Duration LEASE = Duration.ofSeconds(1);
+  private static final Duration HEARTBEAT = Duration.ofMillis(200);
+
+  /** Only reached when a test fails: every wait ends as soon as what it waits for happens. */
+  private static final Duration DEADLINE = LEASE.multipliedBy(15);
+
+  private static final Duration POLL = HEARTBEAT.dividedBy(4);
+
+  private static final String ALICE = "alice";
+  private static final String BOB = "bob";
+  private static final String NODE_A = "a";
+  private static final String NODE_B = "b";
+
+  private static final String THREE = "three";
+  private static final String HOLD = "hold";
+  private static final String QUICK = "quick";
+  private static final String NAME = "name";
+
+  private static final String TASKS_GET = "tasks/get";
+  private static final String STATUS = "status";
+  private static final String RESULT = "result";
+  private static final String COMPLETED = "completed";
+  private static final String CANCELLED = "cancelled";
+  private static final String WORKING = "working";
+  private static final String INPUT_REQUIRED = "input_required";
+  private static final Set<String> TERMINAL = Set.of(COMPLETED, "failed", CANCELLED);
+
+  private static final String BOTH_PRESENT =
+      "Both clew-task-redis and clew-task-jdbc are on the classpath; set clew.tasks.store to redis"
+          + " or jdbc";
+
+  @Container
+  private static final RedisContainer REDIS_SERVER =
+      new RedisContainer(DockerImageName.parse("redis:8-alpine"));
+
+  @Container
+  private static final PostgreSQLContainer POSTGRES =
+      new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"));
+
+  private final List<Node> nodes = new ArrayList<>();
+
+  /** Runs a scenario once over each store. */
+  @Target(ElementType.METHOD)
+  @Retention(RetentionPolicy.RUNTIME)
+  @ParameterizedTest(name = "over {0}")
+  @ValueSource(strings = {REDIS, JDBC})
+  @interface OverEachStore {}
+
+  /** A started node: its port and its application context. */
+  private record Node(int port, ConfigurableApplicationContext context) {
+
+    void close() {
+      context.close();
+    }
+  }
+
+  @BeforeAll
+  static void prepare() {
+    // Tomcat logs through java.util.logging; route it to logback, where the test config mutes it.
+    SLF4JBridgeHandler.removeHandlersForRootLogger();
+    SLF4JBridgeHandler.install();
+    // The store never runs DDL: the application applies the shipped schema, once.
+    new ResourceDatabasePopulator(
+            new ClassPathResource("org/jwcarman/clew/task/jdbc/schema-postgresql.sql"))
+        .execute(
+            new DriverManagerDataSource(jdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+  }
+
+  @AfterAll
+  static void release() {
+    HTTP.close();
+    SLF4JBridgeHandler.uninstall();
+  }
+
+  @BeforeEach
+  void resetProbe() {
+    Probe.reset();
+  }
+
+  @AfterEach
+  void stopNodes() {
+    nodes.forEach(Node::close);
+    nodes.clear();
+  }
+
+  private static String newKey() {
+    byte[] bytes = new byte[32];
+    new SecureRandom().nextBytes(bytes);
+    return Base64.getEncoder().encodeToString(bytes);
+  }
+
+  /** The PostgreSQL URL, reached at {@link #HOST}. */
+  private static String jdbcUrl() {
+    return POSTGRES.getJdbcUrl().replace("//" + POSTGRES.getHost() + ":", "//" + HOST + ":");
+  }
+
+  /** What every node needs to reach both backends, whichever store it uses. */
+  private static List<String> connections() {
+    return List.of(
+        "spring.data.redis.host=" + HOST,
+        "spring.data.redis.port=" + REDIS_SERVER.getMappedPort(6379),
+        "spring.datasource.url=" + jdbcUrl(),
+        "spring.datasource.username=" + POSTGRES.getUsername(),
+        "spring.datasource.password=" + POSTGRES.getPassword(),
+        "clew.replay.active-key=" + KEY);
+  }
+
+  /** Starts a node that keeps its tasks in {@code store}, with any extra properties. */
+  private Node start(String store, String id, String... extra) {
+    List<String> properties =
+        new ArrayList<>(
+            List.of(
+                "spring.main.banner-mode=off",
+                "spring.main.log-startup-info=false",
+                "server.address=" + HOST,
+                "server.port=0",
+                "clew.tasks.store=" + store,
+                MultiNodeApp.NODE_ID + "=" + id,
+                "clew.tasks.lease-duration=" + LEASE.toMillis() + "ms",
+                "clew.tasks.heartbeat-interval=" + HEARTBEAT.toMillis() + "ms"));
+    properties.addAll(connections());
+    properties.addAll(List.of(extra));
+    ConfigurableApplicationContext context =
+        new SpringApplicationBuilder(MultiNodeApp.class)
+            .web(WebApplicationType.SERVLET)
+            .properties(properties.toArray(String[]::new))
+            .run();
+    Node node = new Node(((WebServerApplicationContext) context).getWebServer().getPort(), context);
+    nodes.add(node);
+    return node;
+  }
+
+  /**
+   * One JSON-RPC request from {@code user} to {@code node}, with {@code Mcp-Method} set to {@code
+   * method} and {@code Mcp-Name} to {@code name}. The client declares elicitation and the tasks
+   * extension.
+   */
+  private static HttpRequest request(
+      Node node, String user, String method, String name, ObjectNode params) {
+    ObjectNode capabilities = JSON.createObjectNode();
+    capabilities.putObject("elicitation");
+    capabilities.putObject("extensions").putObject(TASKS);
+    ObjectNode meta = params.putObject("_meta");
+    meta.put("io.modelcontextprotocol/protocolVersion", ProtocolVersion.CURRENT);
+    meta.set("io.modelcontextprotocol/clientCapabilities", capabilities);
+    ObjectNode body = JSON.createObjectNode();
+    body.put("jsonrpc", "2.0");
+    body.put("id", 1);
+    body.put("method", method);
+    body.set("params", params);
+    return HttpRequest.newBuilder(URI.create("http://" + HOST + ":" + node.port() + "/mcp"))
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
+        .header("Mcp-Method", method)
+        .header("Mcp-Name", name)
+        .header(MultiNodeApp.USER_HEADER, user)
+        .POST(BodyPublishers.ofString(JSON.writeValueAsString(body)))
+        .build();
+  }
+
+  private static HttpResponse<String> send(HttpRequest request) {
+    try {
+      return HTTP.send(request, BodyHandlers.ofString());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** A {@code tools/call} of {@code tool} from Alice. */
+  private static HttpResponse<String> call(Node node, String tool) {
+    ObjectNode params = JSON.createObjectNode();
+    params.put(NAME, tool);
+    return send(request(node, ALICE, "tools/call", tool, params));
+  }
+
+  /** A {@code tasks/*} request for {@code taskId} from {@code user}. */
+  private static HttpRequest taskRequest(
+      Node node, String user, String method, String taskId, ObjectNode extra) {
+    ObjectNode params = extra.deepCopy();
+    params.put("taskId", taskId);
+    return request(node, user, method, taskId, params);
+  }
+
+  private static HttpResponse<String> task(Node node, String user, String method, String taskId) {
+    return send(taskRequest(node, user, method, taskId, JSON.createObjectNode()));
+  }
+
+  /** Alice's {@code tasks/get}. */
+  private static JsonNode get(Node node, String taskId) {
+    return result(task(node, ALICE, TASKS_GET, taskId));
+  }
+
+  /** Polls {@code tasks/get} on {@code node} until the task reaches {@code status} or ends. */
+  private static JsonNode awaitStatus(Node node, String taskId, String status) {
+    JsonNode task =
+        await()
+            .atMost(DEADLINE)
+            .pollInterval(POLL)
+            .until(
+                () -> get(node, taskId),
+                read -> status.equals(status(read)) || TERMINAL.contains(status(read)));
+    assertThat(status(task)).as(task.toString()).isEqualTo(status);
+    return task;
+  }
+
+  private static String status(JsonNode task) {
+    return task.get(STATUS).asString();
+  }
+
+  private static JsonNode result(HttpResponse<String> response) {
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    JsonNode message = JSON.readTree(response.body());
+    assertThat(message.has("error")).as(response.body()).isFalse();
+    return message.get(RESULT);
+  }
+
+  /** Asserts {@code response} creates a task and returns its ID. */
+  private static String created(HttpResponse<String> response) {
+    JsonNode creation = result(response);
+    assertThat(creation.get("resultType").asString()).isEqualTo("task");
+    assertThat(status(creation)).isEqualTo(WORKING);
+    return creation.get("taskId").asString();
+  }
+
+  private static String text(JsonNode task) {
+    return task.get(RESULT).get("content").get(0).get("text").asString();
+  }
+
+  private static boolean entered(Gate gate) {
+    return gate.awaitEntered(DEADLINE);
+  }
+
+  @Nested
+  class Takeover {
+
+    @OverEachStore
+    void takeover_resumes_at_the_first_unfinished_step(String store) {
+      Node a = start(store, NODE_A);
+      Node b = start(store, NODE_B);
+      Gate three = Probe.gate(THREE);
+
+      String taskId = created(call(a, "steps"));
+      assertThat(entered(three)).isTrue();
+      a.close();
+      assertThat(three.awaitInterrupted(DEADLINE)).isTrue();
+      three.open();
+      JsonNode task = awaitStatus(b, taskId, COMPLETED);
+
+      assertThat(Probe.runs("one")).isEqualTo(1);
+      assertThat(Probe.runs("two")).isEqualTo(1);
+      assertThat(Probe.runs(THREE)).isEqualTo(2);
+      assertThat(Probe.runs(NODE_B, THREE)).isEqualTo(1);
+      assertThat(text(task)).isEqualTo("one two three");
+    }
+
+    @OverEachStore
+    void a_full_node_leaves_the_task_to_another(String store) {
+      Node a = start(store, NODE_A, "clew.tasks.max-running=1");
+      Node b = start(store, NODE_B);
+      Gate hold = Probe.gate(HOLD);
+      String held = created(call(a, HOLD));
+      assertThat(entered(hold)).isTrue();
+
+      String taskId = created(call(a, QUICK));
+      JsonNode task = awaitStatus(b, taskId, COMPLETED);
+
+      assertThat(Probe.runs(NODE_A, QUICK)).isZero();
+      assertThat(Probe.runs(NODE_B, QUICK)).isEqualTo(1);
+      assertThat(text(task)).isEqualTo(QUICK);
+      hold.open();
+      assertThat(text(awaitStatus(a, held, COMPLETED))).isEqualTo(HOLD);
+    }
+  }
+
+  @Nested
+  class Cancellation {
+
+    @OverEachStore
+    void cancel_on_one_node_stops_the_execution_on_the_other(String store) {
+      Node a = start(store, NODE_A);
+      Node b = start(store, NODE_B);
+      Gate hold = Probe.gate(HOLD);
+      String taskId = created(call(a, HOLD));
+      assertThat(entered(hold)).isTrue();
+
+      JsonNode ack = result(task(b, ALICE, "tasks/cancel", taskId));
+      long acked = System.nanoTime();
+      boolean interrupted = hold.awaitInterrupted(DEADLINE);
+      Duration took = Duration.ofNanos(System.nanoTime() - acked);
+
+      assertThat(ack.propertyNames()).containsExactly("resultType");
+      assertThat(interrupted).isTrue();
+      assertThat(took).isLessThanOrEqualTo(HEARTBEAT.multipliedBy(2));
+      assertThat(status(get(a, taskId))).isEqualTo(CANCELLED);
+      assertThat(status(get(b, taskId))).isEqualTo(CANCELLED);
+      assertThat(Probe.runs(NODE_B, HOLD)).isZero();
+    }
+  }
+
+  @Nested
+  class Resume {
+
+    @OverEachStore
+    void concurrent_resumes_on_two_nodes_run_once(String store) {
+      Node a = start(store, NODE_A);
+      Node b = start(store, NODE_B);
+      String taskId = created(call(a, "ask"));
+      awaitStatus(a, taskId, INPUT_REQUIRED);
+      ObjectNode update = JSON.createObjectNode();
+      update
+          .putObject("inputResponses")
+          .putObject(NAME)
+          .put("action", "accept")
+          .putObject("content")
+          .put(NAME, "Ada");
+      HttpRequest toA = taskRequest(a, ALICE, "tasks/update", taskId, update);
+      HttpRequest toB = taskRequest(b, ALICE, "tasks/update", taskId, update);
+
+      CompletableFuture<HttpResponse<String>> fromA = HTTP.sendAsync(toA, BodyHandlers.ofString());
+      CompletableFuture<HttpResponse<String>> fromB = HTTP.sendAsync(toB, BodyHandlers.ofString());
+      JsonNode ackA = result(fromA.join());
+      JsonNode ackB = result(fromB.join());
+      JsonNode task = awaitStatus(b, taskId, COMPLETED);
+
+      assertThat(ackA).isEqualTo(ackB);
+      assertThat(Probe.runs("before")).isEqualTo(1);
+      assertThat(Probe.runs("after")).isEqualTo(1);
+      assertThat(text(task)).isEqualTo("Hello, Ada!");
+    }
+  }
+
+  @Nested
+  class Ownership {
+
+    @OverEachStore
+    void another_principals_task_is_not_found_on_either_node(String store) {
+      Node a = start(store, NODE_A);
+      Node b = start(store, NODE_B);
+      String taskId = created(call(a, QUICK));
+
+      HttpResponse<String> onA = task(a, BOB, TASKS_GET, taskId);
+      HttpResponse<String> onB = task(b, BOB, TASKS_GET, taskId);
+
+      JsonNode error = JSON.readTree(onA.body()).get("error");
+      assertThat(error.get("code").asInt()).as(onA.body()).isEqualTo(-32602);
+      assertThat(onB.statusCode()).isEqualTo(onA.statusCode());
+      assertThat(onB.body()).isEqualTo(onA.body());
+      assertThat(status(get(b, taskId))).isIn(WORKING, COMPLETED);
+    }
+  }
+
+  @Nested
+  class StoreSelection {
+
+    @Test
+    void both_stores_on_the_classpath_without_a_choice_fail_startup() {
+      List<String> properties = new ArrayList<>(connections());
+      properties.add(MultiNodeApp.NODE_ID + "=" + NODE_A);
+
+      new ApplicationContextRunner()
+          .withUserConfiguration(MultiNodeApp.class)
+          .withPropertyValues(properties.toArray(String[]::new))
+          .run(context ->
+              assertThat(context.getStartupFailure()).rootCause().hasMessage(BOTH_PRESENT));
+    }
+  }
+}

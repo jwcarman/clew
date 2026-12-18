@@ -55,6 +55,7 @@
         <module>clew-spring-boot-autoconfigure</module>
         <module>clew-streamable-http-spring-boot-starter</module>
         <module>clew-conformance</module>
+        <module>clew-task-multinode</module>
     </modules>
 
     <properties>
