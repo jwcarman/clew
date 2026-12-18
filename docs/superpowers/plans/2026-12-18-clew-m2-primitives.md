@@ -33,10 +33,10 @@ maps to a task below; see the carry-over table) (its last section holds the I3 d
 **Protocol authority:** `clew-model/src/test/resources/mcp/schema.json` (MCP 2026-07-28, tag commit
 in `SOURCE.md`) and the conformance suite's scenario texts.
 
-## Decisions for James
+## Decisions (accepted by James, 2026-12-18)
 
-The design leaves these open. Each line is the plan's recommendation; the tasks are written to it.
-Overrule any before its task starts.
+The design leaves these open. James accepted every recommendation below on 2026-12-18; the tasks are
+written to them. Decision 7 still depends on the spec-text check at the start of Task 6.
 
 1. **Annotation names and attributes** (design §5, §7 name the annotations only):
    `@ClewPrompt(name, title, description)`; `@ClewResource(uri, name, title, description, mimeType)`;
