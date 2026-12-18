@@ -77,7 +77,7 @@ every design decision.
   - The fewest dependencies that do the job. The core is the engine and
     the model on top of methodical, Specular, Jackson and victools.
     Spring Security lives only in `clew-oauth2`, and Redis only in
-    `clew-redis`.
+    `clew-task-redis`, and JDBC only in `clew-task-jdbc`.
   - No feature or extension point without a real user. Small modules,
     small public surface.
 - **Fast.**
@@ -137,8 +137,8 @@ every design decision.
 - **No ripcurl.** JSON-RPC lives in clew's engine.
 - The JSON Schema for tool inputs is generated with victools
   jsonschema-generator (5.x).
-- GraalVM native must work for everything in 1.0, the Redis store
-  included.
+- GraalVM native must work for everything in 1.0, the Redis and
+  JDBC stores included.
 - **Spec sources (pinned):**
   - the final MCP 2026-07-28 `schema.ts` and `schema.json` from the spec
     repo's release tag;
@@ -174,13 +174,16 @@ every design decision.
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
 | `clew-oauth2` | Slim OAuth2 resource-server support |
-| `clew-redis` | Redis `TaskStore` |
+| `clew-task-redis` | Redis `TaskStore`, with its auto-configuration and `clew.tasks.redis.*` properties |
+| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL/MariaDB and H2, with its auto-configuration and `clew.tasks.jdbc.*` properties |
+| `clew-task-tck` | Published contract tests that every `TaskStore` must pass |
 | `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors. `clew-http` and Spring MVC are optional dependencies: without them the engine still auto-configures and the HTTP transport backs off |
 | `clew-streamable-http-spring-boot-starter` | Dependency bundle for an MCP server over Streamable HTTP: api + engine + http + autoconfigure. A later transport gets its own starter |
 | `clew-bom` | BOM |
 
 Plus `clew-conformance`, a runnable app driven by the official MCP
-conformance suite, and `clew-examples`. Neither is published.
+conformance suite, `clew-task-multinode`, the multi-node tests (§14), and
+`clew-examples`. None of them is published.
 
 *My call:* OAuth2 is a separate module so the starter doesn't drag in
 Spring Security. The starter plus `clew-oauth2` gives the secured setup.
@@ -200,7 +203,7 @@ node takes over. Plain calls keep no such map (James, 2026-12-18).
 
 The `requestState` token is self-contained. The only configuration nodes
 must share is the token encryption key (§8.6) and, for multi-node tasks,
-the Redis store.
+a durable task store (Redis or JDBC).
 
 ### Engine ↔ transport contract
 
@@ -439,9 +442,26 @@ interface TaskStore {
   (SEP-2663's strong create).
 - Implementations:
   - in-memory (default, single node), in `clew-engine`;
-  - Redis, in `clew-redis`: one key per task, with optimistic
-    compare-and-set via `WATCH`/`MULTI` or a Lua script. That choice is
-    the builder's.
+  - Redis, in `clew-task-redis`: one hash per task, holding a version
+    and the record text. Create and update are each one Lua script, an
+    atomic compare-and-set on the version. The key expires at the task's
+    deadline, as garbage collection only.
+  - JDBC, in `clew-task-jdbc`: one table, keyed by task ID, with a version
+    column. Update is a portable conditional `UPDATE ... WHERE version = ?`,
+    and a count of 0 means the record changed, so the caller re-reads and
+    retries. Every store call runs in its own `REQUIRES_NEW` transaction,
+    so a create is visible at once even when the tool method is
+    `@Transactional`. A timer deletes expired rows, and every node may run
+    it.
+  - All three store the same text, written by `TaskRecordCodec`: a JSON
+    object with a format version. Equal records may not be equal after a
+    round trip, but encoding a decoded text gives the same text.
+- Store selection: `clew.tasks.store` takes `memory`, `redis` or `jdbc`.
+  - Unset, a store module activates when it is the only durable store
+    module on the classpath.
+  - Unset with two durable stores, or with a store whose connection
+    factory or `DataSource` is missing, startup fails and names the fix.
+  - `memory` always means in-memory.
 
 ### 9.3 Execution, leases and takeover
 
@@ -472,6 +492,20 @@ store before execution continues.
   first unfinished step.
 - Takeover is triggered lazily, by `tasks/get` or `tasks/update` landing
   on any node. 1.0 has no background sweeper (*my call*).
+
+**Running cap.** `clew.tasks.max-running` (default 256) bounds the
+executions running on one node.
+- A handoff or resume on a node at its cap still creates or resumes the
+  task, but with a lease that has already expired. It starts no execution
+  there.
+- Lazy takeover then lets any node with room claim the task on its next
+  `tasks/get` or `tasks/update`. A node with no room leaves it alone.
+- The lease is the back-pressure, so no new error code is needed.
+
+**Status updates.** `clew.tasks.status-interval` (default 1 s) limits an
+execution to one progress status message per interval. A newer message
+replaces one not yet written. The settle writes its own status. A failed
+task's status message is its error's message.
 
 **Takeover policy per tool**, set by `@ClewTask(onTakeover = ...)`:
 - **`RESUME`** (default): replay from the journal.
@@ -651,12 +685,17 @@ Native is a first-class target, not a follow-up.
   mutation testing where the project's tooling supports it.
 - **Conformance:** `clew-conformance` is driven by
   `@modelcontextprotocol/conformance` in CI, on both JVM and native.
-- **Multi-node:** a Testcontainers integration test with two engines
-  sharing one Redis store. It proves:
+- **Store contract:** `clew-task-tck` runs the same tests against every
+  store, and each store module runs them against its real backend in
+  Testcontainers.
+- **Multi-node:** `clew-task-multinode` runs two engines sharing one
+  store, over Redis and over PostgreSQL. It proves:
   - takeover after a simulated node death resumes at the first unfinished
     step;
   - cancel on node A interrupts the execution on node B;
-  - concurrent `tasks/update` calls resume exactly once.
+  - concurrent `tasks/update` calls resume exactly once;
+  - a caller with a different principal on the other node gets the same
+    error as for an unknown task.
 - **Replay:** tests for fingerprint drift, a replayed old token reusing
   the same `StepKey`, the journal size cap, key rotation, and token
   tampering.
@@ -683,11 +722,10 @@ None. The builder check's questions were answered in §3, §8.3, §9.3,
 - Exact Java signatures of the engine/transport contract and context
   APIs, within the shapes above.
 - Annotation attribute names beyond those named here.
-- Redis atomicity mechanism: `WATCH`/`MULTI` or Lua.
 - Internal package layout.
 - Plan ordering. Suggested: model → JSON-RPC core and dispatch → tools
   with the parameter model → HTTP transport → conformance green on JVM →
-  journal and elicitation → tasks in memory → Redis and multi-node →
+  journal and elicitation → tasks in memory → durable stores and multi-node →
   OAuth2 → native CI → remaining primitives.
 
 ## 18. Brand
