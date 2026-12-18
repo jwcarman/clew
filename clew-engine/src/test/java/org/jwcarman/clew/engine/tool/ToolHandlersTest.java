@@ -490,16 +490,31 @@ class ToolHandlersTest {
     }
 
     @Test
-    void a_binding_failure_logs_its_cause_at_debug_naming_tool_and_parameter() {
+    void a_binding_failure_logs_the_cause_class_at_debug_naming_tool_and_parameter() {
       call("{\"name\":\"add\",\"arguments\":{\"a\":\"x\",\"b\":2}}");
 
       assertThat(logs.list)
           .filteredOn(event -> event.getLevel() == Level.DEBUG)
           .singleElement()
           .satisfies(event -> {
-            assertThat(event.getFormattedMessage()).contains("'add'").contains("'a'");
-            assertThat(event.getThrowableProxy()).isNotNull();
-            assertThat(event.getThrowableProxy().getCause()).isNotNull();
+            assertThat(event.getFormattedMessage())
+                .contains("'add'")
+                .contains("'a'")
+                .containsPattern("tools\\.jackson\\.[\\w.]+Exception");
+            assertThat(event.getThrowableProxy()).isNull();
+          });
+    }
+
+    @Test
+    void a_binding_failure_never_logs_the_client_value() {
+      call("{\"name\":\"add\",\"arguments\":{\"a\":\"FORGED\\r\\nINFO fake line\",\"b\":2}}");
+
+      assertThat(logs.list)
+          .filteredOn(event -> event.getLevel() == Level.DEBUG)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage()).doesNotContain("FORGED");
+            assertThat(event.getThrowableProxy()).isNull();
           });
     }
 

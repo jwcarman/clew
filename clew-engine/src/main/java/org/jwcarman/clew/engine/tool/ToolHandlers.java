@@ -170,12 +170,13 @@ public final class ToolHandlers {
       throw e;
     }
     if (e instanceof ToolArgumentException argument) {
+      // The cause's message would quote the client's value, so only its class is logged.
       LOG.debug(
-          "Tool '{}': argument '{}' could not be bound; the model was told \"{}\"",
+          "Tool '{}': argument '{}' could not be bound ({}); the model was told \"{}\"",
           tool.signature().name(),
           argument.parameterName(),
-          argument.getMessage(),
-          argument);
+          argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
+          argument.getMessage());
       return ToolResultMapper.error(argument.getMessage());
     }
     // Only clew's own invoker wrapper is unwrapped: a checked exception from the tool body arrives
