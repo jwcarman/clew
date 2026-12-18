@@ -14,8 +14,9 @@
 # limitations under the License.
 #
 
-# Scenarios of the draft suite (--suite draft) that fail, each with the reason and its owner.
-# Every other draft scenario must pass. The suite fails on a listed scenario that passes, so
+# Scenarios and checks (scenario:check-id) of the draft suite (--suite draft) that fail, each with
+# the reason and its owner. The four input-required-result scenarios below have one check each, so
+# they are listed whole. Every other draft scenario and check must pass. The suite fails on a listed scenario that passes, so
 # delete an entry when its scenario starts passing.
 server:
   # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
@@ -26,6 +27,9 @@ server:
   - input-required-result-multiple-input-requests
   # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
   - input-required-result-capability-check
-  # test_missing_capability needs sampling (deprecated Sampling/Roots, SEP-2577; not implemented
-  # by owner decision); test_logging_tool: logging deprecated; owner to decide
-  - server-stateless
+  # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
+  - server-stateless:sep-2575-server-rejects-undeclared-capability
+  # deprecated Sampling/Roots (SEP-2577); not implemented by owner decision
+  - server-stateless:sep-2575-missing-capability-http-400
+  # logging deprecated; owner to decide
+  - server-stateless:sep-2575-server-no-log-without-loglevel

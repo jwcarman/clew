@@ -61,8 +61,8 @@ suite expects (`test_simple_text`, `test_image_content`, `test_audio_content`,
 `test_embedded_resource`, `test_multiple_content_types`, `test_error_handling`,
 `test_tool_with_progress`), as ordinary `@ClewTool` methods. `test_header_param` mirrors its
 `region` argument into the `Mcp-Param-Region` header with `@ClewParam(header = "Region")`, for
-the draft `http-custom-header-server-validation` scenario (SEP-2243). clew checks such headers by the
-advertised schema type, and rejects an `Mcp-Param-*` header sent more than once on any message
+the draft `http-custom-header-server-validation` scenario (SEP-2243). clew checks such headers by
+the advertised schema type, and rejects an `Mcp-Param-*` header sent more than once on any message
 (request or notification), which is stricter than the spec.
 
 `JsonSchemaTool` holds `json_schema_2020_12_tool`, whose input schema uses keywords no Java
@@ -88,24 +88,27 @@ text's values (`paris`, `park`, `party`) that start with the partial value.
 `ConformanceElicitation` holds the tools and prompt of the `input-required-result-*` scenarios and
 `server-stateless`'s streaming check, which ask the user through `ClewContext.elicitOrThrow`:
 `test_input_required_result_elicitation`, `..._request_state`, `..._multi_round`,
-`..._tampered_state`, `test_streaming_elicitation` and the prompt `test_input_required_result_prompt`.
+`..._tampered_state`, `test_streaming_elicitation` and the prompt
+`test_input_required_result_prompt`.
 Its answers are plain records, bound through the application's mapper.
 
 ## Expected failures
 
 `expected-failures.yaml` lists the scenarios of the active suite that fail because clew does not
-implement them yet, each with the roadmap milestone that will
-(`docs/superpowers/plans/2026-12-17-clew-roadmap.md`). Milestone 2 implemented every active
-scenario, so the list is empty (`server: []`) and the suite fails on any failing scenario. Were an
-entry added later, the suite would fail only on *unexpected* failures.
+implement them. Every active scenario is implemented, so the list is empty (`server: []`) and the
+suite fails on any failing scenario. Were an entry added later, the suite would fail only on
+*unexpected* failures.
 
-The list must only shrink. When a milestone lands, delete its entries: the suite also fails when
-a listed scenario starts passing, so a stale entry cannot linger. Discovery, tools, header,
-error and transport scenarios belong to milestone 1 and are never listed.
+The list must only shrink: the suite also fails when a listed scenario starts passing, so a stale
+entry cannot linger. Discovery, tools, header, error and transport scenarios are never listed.
+
+`expected-failures-draft.yaml` does the same for the draft pass, with entries for a whole scenario
+or, as `scenario:check-id`, for one check, so that the other checks of that scenario stay gated.
 
 ## The other suites
 
-Without `--suite`, the suite runs its *active* scenarios, which is the gate above. The *pending* suite (`--suite pending`) holds scenarios the suite itself does not yet treat as
+Without `--suite`, the suite runs its *active* scenarios, which is the first pass above. The
+*pending* suite (`--suite pending`) holds scenarios the suite itself does not yet treat as
 settled, and is not part of the gate; all three of its scenarios pass (`json-schema-2020-12` 7/7,
 `http-header-validation` 13/13, `http-custom-header-server-validation` 9/9). The *draft* suite
 (`--suite draft`) is the second pass of the script, gated by `expected-failures-draft.yaml`.
@@ -122,6 +125,7 @@ Found by running `--suite draft` against this app (suite 0.2.0-alpha.10):
   - `input-required-result-basic-sampling`, `-basic-list-roots`, `-multiple-input-requests` and
     `-capability-check`: they need Sampling or Roots, deprecated under SEP-2577 and not
     implemented by owner decision.
-  - `server-stateless`: `test_missing_capability` needs sampling (deprecated, as above), and
-    `test_logging_tool` needs logging, which is deprecated; whether to implement it is the
-    owner's to decide.
+  - `server-stateless`, three checks: `sep-2575-server-rejects-undeclared-capability` and
+    `sep-2575-missing-capability-http-400` need sampling (deprecated, as above), and
+    `sep-2575-server-no-log-without-loglevel` needs logging, which is deprecated; whether to
+    implement it is the owner's to decide.
