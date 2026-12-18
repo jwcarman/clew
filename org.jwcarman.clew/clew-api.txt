@@ -15,16 +15,18 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewTaskTest, hash: 1663955650, hierarchicalHash: 632df2c2}
 - {name: org.jwcarman.clew.api.ClewTaskTest$Defaults, hash: 2992455494, hierarchicalHash: 1158b3208}
 - {name: org.jwcarman.clew.api.ClewTaskTest$Explicit, hash: 4283516738, hierarchicalHash: 1627f3a04}
-- {name: org.jwcarman.clew.api.ClewTaskTest$Fixture, hash: 3984763235, hierarchicalHash: 150b09c25}
+- {name: org.jwcarman.clew.api.ClewTaskTest$Fixture, hash: 4026181993, hierarchicalHash: 153289c2b}
 - {name: org.jwcarman.clew.api.ClewTool, hash: 19045184, hierarchicalHash: 1229b40}
 - {name: org.jwcarman.clew.api.ClewToolException, hash: 2719183662, hierarchicalHash: a213732e}
-- {name: org.jwcarman.clew.api.ElicitResult, hash: 1358791189, hierarchicalHash: 50fd8215}
-- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 3755136228, hierarchicalHash: 130d056f9}
-- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 4221604983, hierarchicalHash: 14c9e168c}
-- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 1803129247, hierarchicalHash: bc7713b4}
-- {name: org.jwcarman.clew.api.ElicitResultTest, hash: 3167688217, hierarchicalHash: bccf1619}
-- {name: org.jwcarman.clew.api.ElicitResultTest$Accepted, hash: 2159535474, hierarchicalHash: 13d86fb8b}
-- {name: org.jwcarman.clew.api.ElicitResultTest$Switching, hash: 3104618697, hierarchicalHash: 175dbcee2}
+- {name: org.jwcarman.clew.api.ElicitResult, hash: 4071499517, hierarchicalHash: f2ae26fd}
+- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 1545852212, hierarchicalHash: 14ed1fc31}
+- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 594121887, hierarchicalHash: 11617bb9c}
+- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 2469630407, hierarchicalHash: 185e1b8c4}
+- {name: org.jwcarman.clew.api.ElicitResultTest, hash: 3417065060, hierarchicalHash: cbac4664}
+- {name: org.jwcarman.clew.api.ElicitResultTest$Accepted, hash: 4174964094, hierarchicalHash: 1c4852be2}
+- {name: org.jwcarman.clew.api.ElicitResultTest$Switching, hash: 10336592, hierarchicalHash: cc49ffb4}
+- {name: org.jwcarman.clew.api.ElicitResultTest$The_accepted_value, hash: 2678268307,
+  hierarchicalHash: 16b4f67f7}
 - {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
 - {name: org.jwcarman.clew.api.ProtocolError, hash: 1248172118, hierarchicalHash: 4a659856}
 - {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
@@ -141,6 +143,28 @@ files:
       killingTest: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]/[method:cancelled_has_code_ELICITATION_CANCELLED()]
       killingTestClass: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest
       coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]
+- name: ElicitResult.java
+  classes:
+  - name: org.jwcarman.clew.api.ElicitResult
+    mutants:
+    - line: 37
+      method: accepted
+      methodDesc: ()Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitResultTest]/[nested-class:The_accepted_value]/[method:is_present_when_the_user_accepted()]
+      killingTestClass: org.jwcarman.clew.api.ElicitResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitResultTest]
+    - line: 37
+      method: accepted
+      methodDesc: ()Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitResultTest]/[nested-class:The_accepted_value]/[method:is_empty_when_the_user_cancelled()]
+      killingTestClass: org.jwcarman.clew.api.ElicitResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitResultTest]
 - name: Progress.java
   classes:
   - name: org.jwcarman.clew.api.Progress

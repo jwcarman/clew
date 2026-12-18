@@ -10,7 +10,7 @@ classPath:
 - {name: org.jwcarman.clew.model.ContentBlock, hash: 1981594367, hierarchicalHash: 761cbaff}
 - {name: org.jwcarman.clew.model.CreateTaskResult, hash: 189877827, hierarchicalHash: b514e43}
 - {name: org.jwcarman.clew.model.DiscoverResult, hash: 3879561734, hierarchicalHash: e73d6a06}
-- {name: org.jwcarman.clew.model.ElicitRequest, hash: 3775409786, hierarchicalHash: e1082e7a}
+- {name: org.jwcarman.clew.model.ElicitRequest, hash: 1441411071, hierarchicalHash: 55ea2fff}
 - {name: org.jwcarman.clew.model.ElicitRequestFormParams, hash: 2877834023, hierarchicalHash: ab884327}
 - {name: org.jwcarman.clew.model.EmbeddedResource, hash: 1333881853, hierarchicalHash: 4f816bfd}
 - {name: org.jwcarman.clew.model.FactoriesTest, hash: 1969965674, hierarchicalHash: 756b4a6a}
@@ -71,7 +71,7 @@ classPath:
 - {name: org.jwcarman.clew.model.TaskModelTest$1, hash: 1163110124, hierarchicalHash: 186c8a8a9}
 - {name: org.jwcarman.clew.model.TaskModelTest$Create_task_result, hash: 1611516056,
   hierarchicalHash: a8154e20}
-- {name: org.jwcarman.clew.model.TaskModelTest$Get_task_result, hash: 2908124562, hierarchicalHash: f55dfb1a}
+- {name: org.jwcarman.clew.model.TaskModelTest$Get_task_result, hash: 126658103, hierarchicalHash: 4f942bbf}
 - {name: org.jwcarman.clew.model.TaskStatus, hash: 1618062430, hierarchicalHash: 6071ac5e}
 - {name: org.jwcarman.clew.model.TextContent, hash: 1506549454, hierarchicalHash: 59cc1ece}
 - {name: org.jwcarman.clew.model.TextResourceContents, hash: 3849727756, hierarchicalHash: e5762f0c}
