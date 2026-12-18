@@ -9,26 +9,30 @@ classPath:
 - {name: org.jwcarman.clew.model.CompleteResult$Completion, hash: 3904794171, hierarchicalHash: 1910ba868}
 - {name: org.jwcarman.clew.model.ContentBlock, hash: 1981594367, hierarchicalHash: 761cbaff}
 - {name: org.jwcarman.clew.model.DiscoverResult, hash: 3879561734, hierarchicalHash: e73d6a06}
+- {name: org.jwcarman.clew.model.ElicitRequest, hash: 3775409786, hierarchicalHash: e1082e7a}
+- {name: org.jwcarman.clew.model.ElicitRequestFormParams, hash: 2877834023, hierarchicalHash: ab884327}
 - {name: org.jwcarman.clew.model.EmbeddedResource, hash: 1333881853, hierarchicalHash: 4f816bfd}
-- {name: org.jwcarman.clew.model.FactoriesTest, hash: 5778748, hierarchicalHash: 582d3c}
-- {name: org.jwcarman.clew.model.FactoriesTest$Call_tool_results, hash: 1207432337,
-  hierarchicalHash: 485021cd}
-- {name: org.jwcarman.clew.model.FactoriesTest$Complete_results, hash: 1830279197, hierarchicalHash: 6d700559}
-- {name: org.jwcarman.clew.model.FactoriesTest$Content_blocks, hash: 2323347093, hierarchicalHash: 8ad3a3d1}
-- {name: org.jwcarman.clew.model.FactoriesTest$Get_prompt_results, hash: 3781156254,
-  hierarchicalHash: e1b80ada}
-- {name: org.jwcarman.clew.model.FactoriesTest$Prompt_messages, hash: 2271344714, hierarchicalHash: 87ba2586}
-- {name: org.jwcarman.clew.model.FactoriesTest$Read_resource_results, hash: 210299949,
-  hierarchicalHash: ce11969}
-- {name: org.jwcarman.clew.model.FactoriesTest$Resource_contents, hash: 2842904487,
-  hierarchicalHash: a9cb74e3}
-- {name: org.jwcarman.clew.model.FactoriesTest$Resource_links, hash: 3706880425, hierarchicalHash: dd4aaee5}
-- {name: org.jwcarman.clew.model.FactoriesTest$Server_capabilities, hash: 2243528108,
-  hierarchicalHash: 8611b2e8}
+- {name: org.jwcarman.clew.model.FactoriesTest, hash: 1969965674, hierarchicalHash: 756b4a6a}
+- {name: org.jwcarman.clew.model.FactoriesTest$Call_tool_results, hash: 3988255963,
+  hierarchicalHash: 163233f45}
+- {name: org.jwcarman.clew.model.FactoriesTest$Complete_results, hash: 2377373763, hierarchicalHash: 1031f22ad}
+- {name: org.jwcarman.clew.model.FactoriesTest$Content_blocks, hash: 1724413675, hierarchicalHash: dc33c155}
+- {name: org.jwcarman.clew.model.FactoriesTest$Get_prompt_results, hash: 914546136,
+  hierarchicalHash: abee2842}
+- {name: org.jwcarman.clew.model.FactoriesTest$Input_required, hash: 2887530235, hierarchicalHash: '121878165'}
+- {name: org.jwcarman.clew.model.FactoriesTest$Prompt_messages, hash: 2348415060, hierarchicalHash: 1016542be}
+- {name: org.jwcarman.clew.model.FactoriesTest$Read_resource_results, hash: 2604461175,
+  hierarchicalHash: 110a836e1}
+- {name: org.jwcarman.clew.model.FactoriesTest$Resource_contents, hash: 3635627981,
+  hierarchicalHash: 14e1e9237}
+- {name: org.jwcarman.clew.model.FactoriesTest$Resource_links, hash: 809206251, hierarchicalHash: a5a6cc55}
+- {name: org.jwcarman.clew.model.FactoriesTest$Server_capabilities, hash: 2359395768,
+  hierarchicalHash: 1020cd022}
 - {name: org.jwcarman.clew.model.GetPromptResult, hash: 1328411752, hierarchicalHash: 4f2df468}
 - {name: org.jwcarman.clew.model.Icon, hash: 443229781, hierarchicalHash: 1a6b2655}
 - {name: org.jwcarman.clew.model.ImageContent, hash: 1072580260, hierarchicalHash: 3fee46a4}
 - {name: org.jwcarman.clew.model.Implementation, hash: 1091209795, hierarchicalHash: 410a8a43}
+- {name: org.jwcarman.clew.model.InputRequiredResult, hash: 1618169222, hierarchicalHash: 60734d86}
 - {name: org.jwcarman.clew.model.ListPromptsResult, hash: 2666536889, hierarchicalHash: 9ef01fb9}
 - {name: org.jwcarman.clew.model.ListResourceTemplatesResult, hash: 1381125201, hierarchicalHash: 52524c51}
 - {name: org.jwcarman.clew.model.ListResourcesResult, hash: 1654466641, hierarchicalHash: 629d2851}
@@ -43,16 +47,18 @@ classPath:
 - {name: org.jwcarman.clew.model.ResourceContents, hash: 3112249490, hierarchicalHash: b9812892}
 - {name: org.jwcarman.clew.model.ResourceLink, hash: 641989081, hierarchicalHash: 2643f9d9}
 - {name: org.jwcarman.clew.model.ResourceTemplate, hash: 1820352418, hierarchicalHash: 6c805fa2}
-- {name: org.jwcarman.clew.model.ResultType, hash: 1028675346, hierarchicalHash: 3d505712}
+- {name: org.jwcarman.clew.model.ResultType, hash: 1716871666, hierarchicalHash: 665561f2}
 - {name: org.jwcarman.clew.model.Role, hash: 3269472116, hierarchicalHash: c2e02f74}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest, hash: 2950536848, hierarchicalHash: afdd9e90}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Content_block_polymorphism, hash: 3919566809,
-  hierarchicalHash: 1997d7669}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Records, hash: 1965241951, hierarchicalHash: 12500d4ef}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Round_trip, hash: 2122046431,
-  hierarchicalHash: 12e597a6f}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Validator_wiring, hash: 3389962162,
-  hierarchicalHash: 179ec5642}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest, hash: 3129130121, hierarchicalHash: ba82bc89}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Content_block_polymorphism, hash: 3272333977,
+  hierarchicalHash: 17d8e9722}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Input_required, hash: 1763369301,
+  hierarchicalHash: 1239d9dde}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Records, hash: 2023700068, hierarchicalHash: 13321f2ed}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Round_trip, hash: 805494563,
+  hierarchicalHash: ea859bac}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Validator_wiring, hash: 2962864358,
+  hierarchicalHash: 16b1c756f}
 - {name: org.jwcarman.clew.model.ServerCapabilities, hash: 1662474761, hierarchicalHash: 63175a09}
 - {name: org.jwcarman.clew.model.ServerCapabilities$Completions, hash: 1817046638, hierarchicalHash: cf654877}
 - {name: org.jwcarman.clew.model.ServerCapabilities$Prompts, hash: 3625118498, hierarchicalHash: 13b2a452b}
@@ -238,6 +244,41 @@ files:
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Complete_results]/[method:complete_result_withers_return_copies()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
+- name: ElicitRequest.java
+  classes:
+  - name: org.jwcarman.clew.model.ElicitRequest
+    mutants:
+    - line: 35
+      method: of
+      methodDesc: (Lorg/jwcarman/clew/model/ElicitRequestFormParams;)Lorg/jwcarman/clew/model/ElicitRequest;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:input_required_result_of_requires_the_state()]
+      killingTestClass: org.jwcarman.clew.model.FactoriesTest
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest]
+- name: ElicitRequestFormParams.java
+  classes:
+  - name: org.jwcarman.clew.model.ElicitRequestFormParams
+    mutants:
+    - line: 39
+      method: of
+      methodDesc: (Ljava/lang/String;Ljava/util/Map;)Lorg/jwcarman/clew/model/ElicitRequestFormParams;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:elicit_request_form_params_with_meta_sets_only_the_meta()]
+      killingTestClass: org.jwcarman.clew.model.FactoriesTest
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest]
+    - line: 44
+      method: withMeta
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/ElicitRequestFormParams;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [13]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:elicit_request_form_params_with_meta_sets_only_the_meta()]
+      killingTestClass: org.jwcarman.clew.model.FactoriesTest
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: EmbeddedResource.java
   classes:
   - name: org.jwcarman.clew.model.EmbeddedResource
@@ -338,6 +379,46 @@ files:
       indexes: [13]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Content_blocks]/[method:image_withers_keep_the_data_and_mime_type()]
+      killingTestClass: org.jwcarman.clew.model.FactoriesTest
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
+- name: InputRequiredResult.java
+  classes:
+  - name: org.jwcarman.clew.model.InputRequiredResult
+    mutants:
+    - line: 46
+      method: <init>
+      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:input_required_result_rejects_neither_requests_nor_state()]
+      killingTestClass: org.jwcarman.clew.model.FactoriesTest
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest]
+    - line: 46
+      method: <init>
+      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:input_required_result_rejects_neither_requests_nor_state()]
+      killingTestClass: org.jwcarman.clew.model.FactoriesTest
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
+    - line: 57
+      method: of
+      methodDesc: (Ljava/util/Map;Ljava/lang/String;)Lorg/jwcarman/clew/model/InputRequiredResult;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [30]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.SchemaConformanceTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.SchemaConformanceTest]/[nested-class:Input_required]/[method:serialized_input_required_result_has_result_type_input_required()]
+      killingTestClass: org.jwcarman.clew.model.SchemaConformanceTest
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest]
+    - line: 66
+      method: withMeta
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/InputRequiredResult;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [13]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:input_required_result_with_meta_keeps_the_rest()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: PromptMessage.java
