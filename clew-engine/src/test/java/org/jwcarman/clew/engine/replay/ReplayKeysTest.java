@@ -69,6 +69,12 @@ class ReplayKeysTest {
     }
 
     @Test
+    void count_is_the_active_key_plus_the_previous_keys() {
+      assertThat(ReplayKeys.of(key(), List.of()).count()).isEqualTo(1);
+      assertThat(ReplayKeys.of(key(), List.of(key(), key())).count()).isEqualTo(3);
+    }
+
+    @Test
     void to_string_counts_the_keys_and_never_shows_them() {
       String active = key();
       String previous = key();
@@ -92,6 +98,7 @@ class ReplayKeysTest {
       assertThat(keys.active().getEncoded()).hasSize(32);
       assertThat(keys.activeId()).isEqualTo(ReplayKeys.keyId(keys.active().getEncoded()));
       assertThat(keys).hasToString("ReplayKeys[keys=1]");
+      assertThat(keys.count()).isEqualTo(1);
     }
 
     @Test

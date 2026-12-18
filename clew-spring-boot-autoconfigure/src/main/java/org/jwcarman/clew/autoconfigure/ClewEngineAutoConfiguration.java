@@ -247,6 +247,31 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
+   * The startup banner. It is created even when disabled, so that the check is made when the
+   * application is ready.
+   */
+  @Bean
+  @Lazy(false)
+  ClewStartupBanner clewStartupBanner(
+      ToolRegistry tools,
+      PromptRegistry prompts,
+      ResourceRegistry resources,
+      CompletionRegistry completions,
+      ReplayKeys replayKeys,
+      ClewProperties properties,
+      ObjectProvider<BannerTransport> transport) {
+    BannerTransport described = transport.getIfAvailable(() -> new BannerTransport("engine only"));
+    return new ClewStartupBanner(
+        tools,
+        prompts,
+        resources,
+        completions,
+        replayKeys,
+        described.description(),
+        properties.banner().enabled());
+  }
+
+  /**
    * The binding mapper: the application's {@code JsonMapper} bean, else a plain default. Two
    * candidates with no primary one fail startup, as they would for any other single-bean lookup.
    */

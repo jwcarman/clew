@@ -174,6 +174,16 @@ class CompletionRegistryTest {
     }
 
     @Test
+    void all_lists_the_completers_in_registration_order() {
+      RegisteredCompletion paths = completer("paths");
+      RegisteredCompletion names = completer("names");
+      registry.register(paths);
+      registry.register(names);
+
+      assertThat(registry.all()).containsExactly(paths, names);
+    }
+
+    @Test
     void size_counts_the_completers() {
       assertThat(registry.size()).isZero();
       registry.register(completer("names"));

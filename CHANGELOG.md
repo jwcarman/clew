@@ -327,3 +327,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against clew on the JVM. Every scenario of its active suite passes and none is listed as an
   expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'
   remaining gaps, each with its owning milestone, are in the module's README.
+- A startup banner, logged once at INFO when the application is ready (so with or without a web
+  server): a small `clew` ASCII block, the clew version (the jar's `Implementation-Version`, or
+  `dev` when the classes are not run from a jar) with the MCP version, the transport (`Streamable
+  HTTP at /mcp`, or `engine only` without `clew-http`), the count of tools, prompts, resources,
+  resource templates and completions (zero shown as 0) with their names in registration order
+  when there are ten or fewer, and the replay key status (`ephemeral key`, or `N keys
+  configured`; a key and its ID are never printed). It is a single log event. Set
+  `clew.banner.enabled=false` to silence it. The ephemeral-key warning stays a separate WARN.
+- Each handler registration logs one DEBUG line from the handler scanner, `Registered tool
+  'get-weather' → com.example.Weather.weather` (likewise for a prompt, resource, resource template
+  and completion), so a large server stays quiet by default.

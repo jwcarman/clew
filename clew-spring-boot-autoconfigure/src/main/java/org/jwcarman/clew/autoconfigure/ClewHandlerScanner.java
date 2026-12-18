@@ -265,6 +265,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       RegisteredTool tool = RegisteredTool.of(signature, schemas, handler.bean(), binding);
       String inputSchema = handler.method().getAnnotation(ClewTool.class).inputSchema();
       tools.register(inputSchema.isEmpty() ? tool : withInputSchema(tool, handler, inputSchema));
+      logRegistered("tool", signature.name(), handler);
     }
   }
 
@@ -310,6 +311,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
           PromptSignature.of(handler.method(), handler.userClass(), strings);
       requireUnique("prompt name", signature.name(), handler, seen);
       prompts.register(RegisteredPrompt.of(signature, handler.bean(), strings));
+      logRegistered("prompt", signature.name(), handler);
     }
   }
 
@@ -319,6 +321,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ResourceSignature signature = ResourceSignature.of(handler.method(), handler.userClass());
       requireUnique("resource URI", signature.uri(), handler, seen);
       resources.register(RegisteredResource.of(signature, handler.bean()));
+      logRegistered("resource", signature.name(), handler);
     }
   }
 
@@ -345,6 +348,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
                     current.origin()));
       }
       resources.register(RegisteredResourceTemplate.of(signature, handler.bean(), strings));
+      logRegistered("resource template", signature.name(), handler);
     }
   }
 
@@ -366,7 +370,21 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
                 .formatted(target, earlier, handler.origin()));
       }
       completions.register(RegisteredCompletion.of(signature, handler.bean(), strings));
+      logRegistered("completion", ClewStartupBanner.completionName(signature), handler);
     }
+  }
+
+  /**
+   * Logs one handler at DEBUG, so a large server stays quiet by default, naming the handler method
+   * as {@code HandlerMethod.describe} does: its class and its method.
+   */
+  private static void logRegistered(String kind, String name, Found handler) {
+    LOG.debug(
+        "Registered {} '{}' → {}.{}",
+        kind,
+        name,
+        handler.userClass().getName(),
+        handler.method().getName());
   }
 
   /** A template as written and where it was declared, for the duplicate message. */

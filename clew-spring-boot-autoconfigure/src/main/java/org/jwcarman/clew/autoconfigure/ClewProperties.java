@@ -29,10 +29,21 @@ import org.springframework.util.unit.DataSize;
  * @param http the HTTP transport
  * @param replay journaled replay: the keys that seal {@code requestState} tokens and the limits on
  *     them
+ * @param banner the startup banner
  */
 @ConfigurationProperties("clew")
 public record ClewProperties(
-    @DefaultValue Server server, @DefaultValue Http http, @DefaultValue Replay replay) {
+    @DefaultValue Server server,
+    @DefaultValue Http http,
+    @DefaultValue Replay replay,
+    @DefaultValue Banner banner) {
+
+  /**
+   * The startup banner: one INFO log event when the application is ready.
+   *
+   * @param enabled whether to log the banner; {@code true} by default
+   */
+  public record Banner(@DefaultValue("true") boolean enabled) {}
 
   /**
    * The server's identity.

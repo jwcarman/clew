@@ -53,6 +53,12 @@ public class ClewHttpAutoConfiguration {
     return toSettings(properties.http());
   }
 
+  /** What the startup banner says about this transport. */
+  @Bean
+  BannerTransport clewHttpBannerTransport(ClewProperties properties) {
+    return new BannerTransport("Streamable HTTP at " + properties.http().path());
+  }
+
   @Bean
   ClewHttpController clewHttpController(
       ClewEngine engine, JsonRpcCodec codec, ClewHttpSettings settings) {

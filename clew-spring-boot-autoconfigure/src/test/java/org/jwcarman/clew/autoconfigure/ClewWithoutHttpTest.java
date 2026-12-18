@@ -19,11 +19,19 @@ package org.jwcarman.clew.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
@@ -67,5 +75,36 @@ class ClewWithoutHttpTest {
           assertThat(context).hasNotFailed();
           assertThat(context).hasSingleBean(ClewEngine.class);
         });
+  }
+
+  @Test
+  void the_banner_reports_the_engine_only() {
+    Logger banner = (Logger) LoggerFactory.getLogger(ClewStartupBanner.class);
+    ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    Level level = banner.getLevel();
+    boolean additive = banner.isAdditive();
+    banner.setLevel(Level.INFO);
+    banner.setAdditive(false);
+    logs.start();
+    banner.addAppender(logs);
+    try {
+      new ApplicationContextRunner()
+          .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
+          .run(context -> {
+            context.publishEvent(
+                new ApplicationReadyEvent(
+                    new SpringApplication(),
+                    new String[0],
+                    context.getSourceApplicationContext(),
+                    Duration.ZERO));
+            assertThat(logs.list).hasSize(1);
+            assertThat(logs.list.getFirst().getFormattedMessage())
+                .contains("transport engine only");
+          });
+    } finally {
+      banner.detachAppender(logs);
+      banner.setAdditive(additive);
+      banner.setLevel(level);
+    }
   }
 }

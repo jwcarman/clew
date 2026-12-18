@@ -88,6 +88,20 @@ class ClewPropertiesTest {
     }
 
     @Test
+    void the_banner_is_enabled_by_default() {
+      runner.run(
+          context -> assertThat(context.getBean(ClewProperties.class).banner().enabled()).isTrue());
+    }
+
+    @Test
+    void the_banner_can_be_disabled() {
+      runner
+          .withPropertyValues("clew.banner.enabled=false")
+          .run(context ->
+              assertThat(context.getBean(ClewProperties.class).banner().enabled()).isFalse());
+    }
+
+    @Test
     void a_port_that_is_only_another_schemes_default_binds() {
       runner
           .withPropertyValues(
@@ -148,7 +162,7 @@ class ClewPropertiesTest {
           .contains("tokenTtl=PT10M")
           .doesNotContain(active)
           .doesNotContain(previous);
-      assertThat(new ClewProperties(null, null, replay).toString())
+      assertThat(new ClewProperties(null, null, replay, null).toString())
           .doesNotContain(active)
           .doesNotContain(previous);
     }

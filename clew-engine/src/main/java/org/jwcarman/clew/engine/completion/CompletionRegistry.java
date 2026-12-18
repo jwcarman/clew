@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
@@ -37,6 +38,7 @@ public final class CompletionRegistry {
   private final PromptRegistry prompts;
   private final ResourceRegistry resources;
   private final Map<Key, RegisteredCompletion> byKey = new ConcurrentHashMap<>();
+  private final List<RegisteredCompletion> ordered = new CopyOnWriteArrayList<>();
   private volatile boolean frozen;
 
   /** A completer's identity: what it completes. */
@@ -84,6 +86,7 @@ public final class CompletionRegistry {
               .formatted(
                   describe(existing.signature()), subject, signature.argument(), ref.describe()));
     }
+    ordered.add(completion);
   }
 
   /** Returns the completer of {@code argument} of {@code ref}, or empty if there is none. */
@@ -110,6 +113,11 @@ public final class CompletionRegistry {
    */
   public boolean isEmpty() {
     return byKey.isEmpty();
+  }
+
+  /** Returns every completer, in registration order. */
+  public List<RegisteredCompletion> all() {
+    return List.copyOf(ordered);
   }
 
   /** Returns how many completers are registered. */

@@ -14,6 +14,11 @@
       "name": "clew.replay",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
+      "name": "clew.banner",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
     }
   ],
   "properties": [
@@ -88,6 +93,13 @@
       "description": "The largest journal a round may build; must be positive and at most 2147483647 bytes.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay",
       "defaultValue": "64KB"
+    },
+    {
+      "name": "clew.banner.enabled",
+      "type": "boolean",
+      "description": "Whether to log the startup banner when the application is ready.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
+      "defaultValue": true
     }
   ],
   "hints": []

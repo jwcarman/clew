@@ -101,6 +101,14 @@ public final class ReplayKeys {
     return ephemeral;
   }
 
+  /**
+   * How many keys there are: the active key and the previous keys. Only the count is exposed, never
+   * a key or its ID.
+   */
+  public int count() {
+    return keysById.size();
+  }
+
   /** The active key's ID. */
   long activeId() {
     return activeId;
@@ -170,6 +178,6 @@ public final class ReplayKeys {
 
   @Override
   public String toString() {
-    return "ReplayKeys[keys=" + keysById.size() + "]";
+    return "ReplayKeys[keys=" + count() + "]";
   }
 }

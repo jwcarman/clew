@@ -93,7 +93,8 @@ class ClewConfigurationMetadataTest {
               "clew.replay.active-key",
               "clew.replay.previous-keys",
               "clew.replay.token-ttl",
-              "clew.replay.max-journal-size");
+              "clew.replay.max-journal-size",
+              "clew.banner.enabled");
       assertThat(properties.get("clew.replay.token-ttl").get("defaultValue").asString())
           .isEqualTo("10m");
       assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())
@@ -103,6 +104,7 @@ class ClewConfigurationMetadataTest {
       assertThat(properties.get("clew.server.version").get("defaultValue").asString())
           .isEqualTo("0.0.0");
       assertThat(properties.get("clew.http.path").get("defaultValue").asString()).isEqualTo("/mcp");
+      assertThat(properties.get("clew.banner.enabled").get("defaultValue").asBoolean()).isTrue();
       assertThat(properties.get("clew.http.max-request-bytes").get("defaultValue").asString())
           .isEqualTo("4MB");
       assertThat(properties.get("clew.http.request-timeout").get("defaultValue").asString())
@@ -115,6 +117,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.server.", ClewProperties.Server.class);
       addComponents(expected, "clew.http.", ClewProperties.Http.class);
       addComponents(expected, "clew.replay.", ClewProperties.Replay.class);
+      addComponents(expected, "clew.banner.", ClewProperties.Banner.class);
 
       assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
     }
@@ -165,6 +168,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.server.", ClewProperties.Server.class);
       addTypes(expected, "clew.http.", ClewProperties.Http.class);
       addTypes(expected, "clew.replay.", ClewProperties.Replay.class);
+      addTypes(expected, "clew.banner.", ClewProperties.Banner.class);
 
       Map<String, String> listed = new HashMap<>();
       properties().forEach((name, property) -> listed.put(name, property.get("type").asString()));
