@@ -51,6 +51,12 @@ class ErrorStatusTest {
     }
 
     @Test
+    void missing_capability_is_400() {
+      assertThat(ErrorStatus.httpStatus(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY))
+          .isEqualTo(400);
+    }
+
+    @Test
     void method_not_found_is_404() {
       assertThat(ErrorStatus.httpStatus(ErrorCodes.METHOD_NOT_FOUND)).isEqualTo(404);
     }
@@ -61,12 +67,7 @@ class ErrorStatusTest {
 
     @Test
     void every_other_error_is_200() {
-      List<Integer> codes =
-          List.of(
-              ErrorCodes.INVALID_PARAMS,
-              ErrorCodes.INTERNAL_ERROR,
-              ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY,
-              -32000);
+      List<Integer> codes = List.of(ErrorCodes.INVALID_PARAMS, ErrorCodes.INTERNAL_ERROR, -32000);
 
       assertThat(codes).isNotEmpty().allMatch(code -> ErrorStatus.httpStatus(code) == 200);
     }

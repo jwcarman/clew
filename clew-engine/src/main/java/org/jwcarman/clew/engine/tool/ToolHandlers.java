@@ -48,6 +48,8 @@ import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayRequest;
+import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ListToolsResult;
@@ -208,14 +210,17 @@ public final class ToolHandlers {
         headerArguments.getOrDefault(tool.signature().name(), List.of()),
         arguments,
         ctx.paramHeaders());
+    ReplayRequest request =
+        ReplayRequest.of("tools/call", tool.signature().name(), arguments, params);
+    Round round = replay.begin(request, ctx);
     HandlerContext context =
         new HandlerContext(
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             "Tool '" + tool.signature().name() + "'",
             wire,
-            replay.ephemeral("tools/call"));
-    return execute(tool, arguments, context);
+            round);
+    return execute(tool, round, request, ctx, context);
   }
 
   /**
@@ -289,16 +294,35 @@ public final class ToolHandlers {
     return new JsonRpcException.ProtocolError(ErrorCodes.HEADER_MISMATCH, message);
   }
 
-  private JsonNode execute(RegisteredTool tool, JsonNode arguments, ClewContext context) {
+  /**
+   * Runs the tool and settles its round before it maps the value or the exception, so a tool that
+   * caught and swallowed the round's signal or failure still gets the right outcome. The tool binds
+   * the round's canonical arguments.
+   */
+  private JsonNode execute(
+      RegisteredTool tool,
+      Round round,
+      ReplayRequest request,
+      RequestContext ctx,
+      ClewContext context) {
+    String settleLabel = "tool '" + LogSafe.clientString(tool.signature().name()) + "'";
     Object value;
     String problem;
     try {
-      value = tool.invoker().invoke(arguments, context);
+      value = tool.invoker().invoke(round.arguments(), context);
       // Reading the returned content is still the tool's code: a list that throws is its failure.
       problem = contentProblem(value);
     } catch (RuntimeException e) {
+      Optional<JsonNode> settled = replay.settle(round, request, ctx, settleLabel, false);
+      if (settled.isPresent()) {
+        return settled.get();
+      }
       ToolError failed = failure(tool, e);
       return render(tool, () -> mapper.error(failed));
+    }
+    Optional<JsonNode> settled = replay.settle(round, request, ctx, settleLabel, true);
+    if (settled.isPresent()) {
+      return settled.get();
     }
     if (problem != null) {
       // The content is required (spec CallToolResult), so a client would reject the result. This

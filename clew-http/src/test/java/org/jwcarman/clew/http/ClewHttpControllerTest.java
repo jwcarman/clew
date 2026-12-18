@@ -383,6 +383,19 @@ class ClewHttpControllerTest {
     }
 
     @Test
+    void elicit_without_capability_is_http_400_with_32021_and_required_capabilities()
+        throws Exception {
+      MockHttpServletResponse response = exchange(tool("ask"));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode error = body(response).path("error");
+      assertThat(error.path("code").asInt())
+          .isEqualTo(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY);
+      assertThat(error.path("data").toString())
+          .isEqualTo("{\"requiredCapabilities\":{\"elicitation\":{}}}");
+    }
+
+    @Test
     void missing_meta_is_400_invalid_params() throws Exception {
       MockHttpServletResponse response = exchange(mcp("tools/list", requestBody("tools/list", "")));
 

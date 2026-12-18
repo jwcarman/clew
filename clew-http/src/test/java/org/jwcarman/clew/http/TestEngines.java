@@ -68,9 +68,15 @@ final class TestEngines {
    * Released once a response has switched to SSE, which a container thread does after the first
    * notification. A handler that must still be running at that moment waits for it; a test that
    * calls one installs a fresh latch and releases it when it sees the switch.
+   *
+   * <p>Integration tests in {@code clew-http} run serially (failsafe's default; do not enable
+   * parallel forks), which is why the latch is static.
    */
   static final AtomicReference<CountDownLatch> SWITCHED_TO_SSE =
       new AtomicReference<>(new CountDownLatch(0));
+
+  /** What the {@code ask} tool asks for. */
+  public record Name(String name) {}
 
   /** Tools the transport tests call. */
   public static class Tools {
@@ -106,6 +112,12 @@ final class TestEngines {
     @ClewTool
     public String route(@ClewParam(header = "Region") String region) {
       return "routed to " + region;
+    }
+
+    /** Asks the user a question, which a client without the elicitation capability cannot get. */
+    @ClewTool
+    public String ask(ClewContext ctx) {
+      return ctx.elicitOrThrow("user_name", "What is your name?", Name.class).name();
     }
 
     /** Reports two progress steps, then answers. */
