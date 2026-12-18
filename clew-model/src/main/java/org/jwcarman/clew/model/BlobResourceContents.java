@@ -24,4 +24,10 @@ import java.util.Map;
 @JsonInclude(Include.NON_NULL)
 public record BlobResourceContents(
     String uri, String mimeType, String blob, @JsonProperty("_meta") Map<String, Object> meta)
-    implements ResourceContents {}
+    implements ResourceContents {
+
+  /** Returns base64 {@code blob} contents of the resource at {@code uri}, with no metadata. */
+  public static BlobResourceContents of(String uri, String mimeType, String blob) {
+    return new BlobResourceContents(uri, mimeType, blob, null);
+  }
+}

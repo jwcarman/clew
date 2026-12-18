@@ -27,4 +27,10 @@ public record AudioContent(
     String mimeType,
     Annotations annotations,
     @JsonProperty("_meta") Map<String, Object> meta)
-    implements ContentBlock {}
+    implements ContentBlock {
+
+  /** Returns an audio block of base64 {@code data} with no annotations or metadata. */
+  public static AudioContent of(String data, String mimeType) {
+    return new AudioContent(data, mimeType, null, null);
+  }
+}

@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- MCP 2026-07-28 model types for discovery and tools (`clew-model`).
+- MCP 2026-07-28 model types for discovery and tools (`clew-model`). The content and result
+  types are public API under semver; build them with static factories such as
+  `TextContent.of(text)`, `ImageContent.of(data, mimeType)`, `AudioContent.of(data, mimeType)`,
+  `EmbeddedResource.of(contents)`, `CallToolResult.of(blocks...)` and
+  `CallToolResult.error(blocks...)`, which set `resultType` to `ResultType.COMPLETE`. A
+  `CallToolResult` a tool returns without a `resultType` is sent with `"complete"`.
 - A JSON-RPC 2.0 core with strict parsing, method dispatch and the engine/transport contract:
   each request runs on its own virtual thread and is cancelled by interrupt (`clew-engine`).
 - `server/discover`, reporting the supported version, the `tools` capability and the server's

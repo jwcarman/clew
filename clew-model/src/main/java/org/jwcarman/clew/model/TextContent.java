@@ -24,4 +24,10 @@ import java.util.Map;
 @JsonInclude(Include.NON_NULL)
 public record TextContent(
     String text, Annotations annotations, @JsonProperty("_meta") Map<String, Object> meta)
-    implements ContentBlock {}
+    implements ContentBlock {
+
+  /** Returns a text block with no annotations or metadata. */
+  public static TextContent of(String text) {
+    return new TextContent(text, null, null);
+  }
+}

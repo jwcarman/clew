@@ -16,7 +16,6 @@
 
 package org.jwcarman.clew.conformance;
 
-import java.util.List;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.model.AudioContent;
@@ -47,46 +46,33 @@ public class ConformanceTools {
 
   @ClewTool(name = "test_image_content", description = "Returns image content")
   public ImageContent imageContent() {
-    return new ImageContent(RED_PIXEL_PNG, "image/png", null, null);
+    return ImageContent.of(RED_PIXEL_PNG, "image/png");
   }
 
   @ClewTool(name = "test_audio_content", description = "Returns audio content")
   public AudioContent audioContent() {
-    return new AudioContent(SILENT_WAV, "audio/wav", null, null);
+    return AudioContent.of(SILENT_WAV, "audio/wav");
   }
 
   @ClewTool(name = "test_embedded_resource", description = "Returns an embedded resource")
   public EmbeddedResource embeddedResource() {
-    return new EmbeddedResource(
-        new TextResourceContents(
-            "test://embedded-resource",
-            "text/plain",
-            "This is an embedded resource content.",
-            null),
-        null,
-        null);
+    return EmbeddedResource.of(
+        TextResourceContents.of(
+            "test://embedded-resource", "text/plain", "This is an embedded resource content."));
   }
 
   @ClewTool(
       name = "test_multiple_content_types",
       description = "Returns text, image and resource content together")
   public CallToolResult multipleContentTypes() {
-    return new CallToolResult(
-        null,
-        "complete",
-        List.of(
-            new TextContent("Multiple content types test:", null, null),
-            new ImageContent(RED_PIXEL_PNG, "image/png", null, null),
-            new EmbeddedResource(
-                new TextResourceContents(
-                    "test://mixed-content-resource",
-                    "application/json",
-                    "{\"test\":\"data\",\"value\":123}",
-                    null),
-                null,
-                null)),
-        null,
-        null);
+    return CallToolResult.of(
+        TextContent.of("Multiple content types test:"),
+        ImageContent.of(RED_PIXEL_PNG, "image/png"),
+        EmbeddedResource.of(
+            TextResourceContents.of(
+                "test://mixed-content-resource",
+                "application/json",
+                "{\"test\":\"data\",\"value\":123}")));
   }
 
   @ClewTool(name = "test_error_handling", description = "Always fails")

@@ -25,6 +25,7 @@ import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.DiscoverResult;
 import org.jwcarman.clew.model.Implementation;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.ServerCapabilities;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -74,7 +75,7 @@ public final class DiscoverHandler {
     // not yet know whether discovery differs per caller, it picks "private" (as for tools/list).
     return new DiscoverResult(
         Map.of(SERVER_INFO_KEY, serverInfo),
-        "complete",
+        ResultType.COMPLETE,
         0L,
         CacheScope.PRIVATE,
         List.of(ProtocolVersion.CURRENT),

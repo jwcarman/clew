@@ -26,10 +26,10 @@ Clew is a from-scratch Spring Boot framework for building
 |---|---|
 | `clew-bom` | Bill of materials for version alignment |
 | `clew-api` | The user-facing contract: what a server author writes against |
-| `clew-model` | Protocol data model |
-| `clew-engine` | Protocol engine |
-| `clew-http` | Streamable HTTP transport |
-| `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration |
+| `clew-model` | Protocol data model; public API: tools return its content types, built with its static factories |
+| `clew-engine` | Protocol engine (internal) |
+| `clew-http` | Streamable HTTP transport (internal) |
+| `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal) |
 | `clew-spring-boot-starter` | The one dependency to add |
 | `clew-conformance` | Conformance suite (not published) |
 

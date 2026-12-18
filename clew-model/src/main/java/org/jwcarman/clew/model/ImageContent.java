@@ -27,4 +27,10 @@ public record ImageContent(
     String mimeType,
     Annotations annotations,
     @JsonProperty("_meta") Map<String, Object> meta)
-    implements ContentBlock {}
+    implements ContentBlock {
+
+  /** Returns an image block of base64 {@code data} with no annotations or metadata. */
+  public static ImageContent of(String data, String mimeType) {
+    return new ImageContent(data, mimeType, null, null);
+  }
+}

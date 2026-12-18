@@ -23,6 +23,7 @@ import java.util.Objects;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
+import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.TextContent;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -30,15 +31,14 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Maps a tool's return value to a {@link CallToolResult}; the one place that mapping lives.
  *
- * <p>Rules, in order: a {@code CallToolResult} passes through unchanged (even if its {@code
- * resultType} is missing); a {@code String} becomes one text block; a {@code ContentBlock} becomes
- * a one-block list; {@code null} (a {@code void} tool included) becomes empty content; anything
- * else becomes {@code structuredContent} plus one text block holding the same JSON. Every result
- * clew builds has {@code resultType} {@code "complete"}.
+ * <p>Rules, in order: a {@code CallToolResult} passes through unchanged, except that a missing
+ * {@code resultType} becomes {@code "complete"} (the spec requires it); a {@code String} becomes
+ * one text block; a {@code ContentBlock} becomes a one-block list; {@code null} (a {@code void}
+ * tool included) becomes empty content; anything else becomes {@code structuredContent} plus one
+ * text block holding the same JSON. Every result clew builds has {@code resultType} {@code
+ * "complete"}.
  */
 public final class ToolResultMapper {
-
-  private static final String COMPLETE = "complete";
 
   /** The {@code _meta} key under which an error's code and details are sent. */
   static final String ERROR_META_KEY = "org.jwcarman.clew/error";
@@ -53,17 +53,17 @@ public final class ToolResultMapper {
   /** Maps the value a tool returned (null for none). */
   public CallToolResult map(Object returnValue) {
     return switch (returnValue) {
-      case null -> result(List.of(), null);
-      case CallToolResult passthrough -> passthrough;
-      case String text -> result(List.of(text(text)), null);
-      case ContentBlock block -> result(List.of(block), null);
+      case null -> CallToolResult.of();
+      case CallToolResult passthrough -> complete(passthrough);
+      case String text -> CallToolResult.of(TextContent.of(text));
+      case ContentBlock block -> CallToolResult.of(block);
       default -> structured(returnValue);
     };
   }
 
   /** Builds an {@code isError} result with one text block. */
   public static CallToolResult error(String message) {
-    return new CallToolResult(null, COMPLETE, List.of(text(message)), null, true);
+    return CallToolResult.error(TextContent.of(message));
   }
 
   /**
@@ -84,19 +84,29 @@ public final class ToolResultMapper {
       }
       meta = Map.of(ERROR_META_KEY, body);
     }
-    return new CallToolResult(meta, COMPLETE, List.of(text(error.message())), null, true);
+    return new CallToolResult(
+        meta, ResultType.COMPLETE, List.of(TextContent.of(error.message())), null, true);
+  }
+
+  private static CallToolResult complete(CallToolResult result) {
+    if (result.resultType() != null) {
+      return result;
+    }
+    return new CallToolResult(
+        result.meta(),
+        ResultType.COMPLETE,
+        result.content(),
+        result.structuredContent(),
+        result.isError());
   }
 
   private CallToolResult structured(Object value) {
     JsonNode tree = json.valueToTree(value);
-    return result(List.of(text(json.writeValueAsString(tree))), tree);
-  }
-
-  private static CallToolResult result(List<ContentBlock> content, Object structured) {
-    return new CallToolResult(null, COMPLETE, content, structured, null);
-  }
-
-  private static TextContent text(String text) {
-    return new TextContent(text, null, null);
+    return new CallToolResult(
+        null,
+        ResultType.COMPLETE,
+        List.of(TextContent.of(json.writeValueAsString(tree))),
+        tree,
+        null);
   }
 }

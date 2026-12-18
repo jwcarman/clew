@@ -24,4 +24,10 @@ import java.util.Map;
 @JsonInclude(Include.NON_NULL)
 public record TextResourceContents(
     String uri, String mimeType, String text, @JsonProperty("_meta") Map<String, Object> meta)
-    implements ResourceContents {}
+    implements ResourceContents {
+
+  /** Returns text contents of the resource at {@code uri}, with no metadata. */
+  public static TextResourceContents of(String uri, String mimeType, String text) {
+    return new TextResourceContents(uri, mimeType, text, null);
+  }
+}

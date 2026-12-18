@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ImageContent;
+import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.TextContent;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -46,11 +47,23 @@ class ToolResultMapperTest {
   class Passthrough {
 
     @Test
-    void a_call_tool_result_is_returned_unchanged_even_without_a_result_type() {
-      var own =
-          new CallToolResult(null, null, List.of(new TextContent("x", null, null)), null, true);
+    void a_complete_call_tool_result_is_returned_unchanged() {
+      var own = CallToolResult.error(TextContent.of("x"));
 
       assertThat(mapper.map(own)).isSameAs(own);
+    }
+
+    @Test
+    void a_call_tool_result_without_a_result_type_gets_complete_and_keeps_the_rest() {
+      Map<String, Object> meta = Map.of("k", "v");
+      var own = new CallToolResult(meta, null, List.of(TextContent.of("x")), Map.of("a", 1), true);
+
+      var result = mapper.map(own);
+
+      assertThat(result)
+          .isEqualTo(
+              new CallToolResult(
+                  meta, ResultType.COMPLETE, List.of(TextContent.of("x")), Map.of("a", 1), true));
     }
   }
 
@@ -61,8 +74,8 @@ class ToolResultMapperTest {
     void a_string_becomes_one_text_block() {
       var result = mapper.map("hello");
 
-      assertThat(result.resultType()).isEqualTo("complete");
-      assertThat(result.content()).containsExactly(new TextContent("hello", null, null));
+      assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
+      assertThat(result.content()).containsExactly(TextContent.of("hello"));
       assertThat(result.structuredContent()).isNull();
       assertThat(result.isError()).isNull();
     }
@@ -73,11 +86,11 @@ class ToolResultMapperTest {
 
     @Test
     void a_content_block_becomes_a_one_element_content_list() {
-      var image = new ImageContent("aGk=", "image/png", null, null);
+      var image = ImageContent.of("aGk=", "image/png");
 
       var result = mapper.map(image);
 
-      assertThat(result.resultType()).isEqualTo("complete");
+      assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
       assertThat(result.content()).containsExactly(image);
     }
   }
@@ -89,7 +102,7 @@ class ToolResultMapperTest {
     void null_becomes_empty_content() {
       var result = mapper.map(null);
 
-      assertThat(result.resultType()).isEqualTo("complete");
+      assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
       assertThat(result.content()).isEmpty();
       assertThat(result.structuredContent()).isNull();
     }
@@ -102,7 +115,7 @@ class ToolResultMapperTest {
     void an_object_becomes_structured_content_plus_the_same_json_as_text() {
       var result = mapper.map(new Weather("Paris", 21));
 
-      assertThat(result.resultType()).isEqualTo("complete");
+      assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
       assertThat(tree(result.structuredContent()))
           .isEqualTo(json.readTree("{\"city\":\"Paris\",\"tempC\":21}"));
       assertThat(result.content()).hasSize(1);
@@ -151,9 +164,9 @@ class ToolResultMapperTest {
     void an_error_result_has_one_text_block_and_is_flagged() {
       var result = ToolResultMapper.error("bad");
 
-      assertThat(result.resultType()).isEqualTo("complete");
+      assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
       assertThat(result.isError()).isTrue();
-      assertThat(result.content()).containsExactly(new TextContent("bad", null, null));
+      assertThat(result.content()).containsExactly(TextContent.of("bad"));
     }
   }
 }

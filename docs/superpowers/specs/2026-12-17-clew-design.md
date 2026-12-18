@@ -89,9 +89,15 @@ every design decision.
     the network, is added in milestone 7. Its numbers become a CI
     regression budget, so speed is measured, not assumed.
 - **Stable.**
-  - **`clew-api` is the only semver contract.** Everything else is
-    internal, may change in any minor version, and lives in
-    `...internal...` packages where practical.
+  - **`clew-api` and `clew-model` are the semver contract.** Tools build
+    content and results from `clew-model`'s wire types (`TextContent`,
+    `ImageContent`, `CallToolResult` and the rest), so those types are
+    public API; users create them through static factories such as
+    `TextContent.of(text)` and `CallToolResult.of(blocks...)`, which survive
+    the spec adding fields, rather than the canonical record constructors.
+    Everything else is internal, may change in any minor version, says so
+    in its `package-info.java`, and lives in `...internal...` packages where
+    practical.
   - Behaviour is pinned three ways: by the conformance suite on JVM and
     native, by mutation testing (oss-parent's PIT and Arcmutate), and by
     fuzz-style tests of the JSON-RPC parser and HTTP edge cases.
@@ -158,7 +164,7 @@ every design decision.
 | Module | Contents |
 |---|---|
 | `clew-api` | **Everything a user compiles against, and nothing else.** That's the annotations (`@ClewTool`, `@ClewParam`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`, `@ClewTask`), the handler context (`ClewContext` with `step`, `elicit`, progress and `isCancelled`), `ElicitResult`, `StepKey`, `ClewIdentity` and the exceptions handlers may throw. It depends only on `clew-model`. This is the semver contract (§2) |
-| `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types |
+| `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types. Public API under semver (§2): tools return its content types, built with its static factories |
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
 | `clew-oauth2` | Slim OAuth2 resource-server support |

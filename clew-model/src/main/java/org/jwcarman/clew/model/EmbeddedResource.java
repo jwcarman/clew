@@ -26,4 +26,10 @@ public record EmbeddedResource(
     ResourceContents resource,
     Annotations annotations,
     @JsonProperty("_meta") Map<String, Object> meta)
-    implements ContentBlock {}
+    implements ContentBlock {
+
+  /** Returns a block embedding {@code resource}, with no annotations or metadata. */
+  public static EmbeddedResource of(ResourceContents resource) {
+    return new EmbeddedResource(resource, null, null);
+  }
+}

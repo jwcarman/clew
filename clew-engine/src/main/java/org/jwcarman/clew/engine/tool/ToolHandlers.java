@@ -32,6 +32,7 @@ import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ListToolsResult;
+import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.Tool;
 import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.Logger;
@@ -84,7 +85,8 @@ public final class ToolHandlers {
     // Spec CacheScope: "private" is reusable only within one authorization context, the least
     // sharing; "public" lets any client or intermediary serve it across contexts. Since clew does
     // not yet know whether the tools differ per caller, it picks "private".
-    return new ListToolsResult(null, "complete", 0L, CacheScope.PRIVATE, descriptors, null);
+    return new ListToolsResult(
+        null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, descriptors, null);
   }
 
   private Tool descriptor(RegisteredTool tool) {

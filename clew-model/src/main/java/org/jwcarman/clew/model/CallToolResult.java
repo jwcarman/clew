@@ -21,11 +21,41 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
 
-/** Spec type {@code CallToolResult}: the result of {@code tools/call}. */
+/**
+ * Spec type {@code CallToolResult}: the result of {@code tools/call}.
+ *
+ * <p>Build one with {@link #of} or {@link #error}, which set {@code resultType} to {@link
+ * ResultType#COMPLETE}; the canonical constructor gains a parameter whenever the spec adds a field.
+ */
 @JsonInclude(Include.NON_NULL)
 public record CallToolResult(
     @JsonProperty("_meta") Map<String, Object> meta,
     String resultType,
     List<ContentBlock> content,
     Object structuredContent,
-    Boolean isError) {}
+    Boolean isError) {
+
+  /** Returns a complete, successful result with the given content. */
+  public static CallToolResult of(ContentBlock... content) {
+    return of(List.of(content));
+  }
+
+  /** Returns a complete, successful result with the given content. */
+  public static CallToolResult of(List<? extends ContentBlock> content) {
+    return new CallToolResult(null, ResultType.COMPLETE, List.copyOf(content), null, null);
+  }
+
+  /**
+   * Returns a complete result flagged as a tool error ({@code isError}), with the given content.
+   */
+  public static CallToolResult error(ContentBlock... content) {
+    return error(List.of(content));
+  }
+
+  /**
+   * Returns a complete result flagged as a tool error ({@code isError}), with the given content.
+   */
+  public static CallToolResult error(List<? extends ContentBlock> content) {
+    return new CallToolResult(null, ResultType.COMPLETE, List.copyOf(content), null, true);
+  }
+}
