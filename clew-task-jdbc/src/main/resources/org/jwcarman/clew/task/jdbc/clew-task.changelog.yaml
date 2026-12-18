@@ -16,13 +16,14 @@
 # with one table name must keep it. ClewTaskChangelogTest pins the checksums.
 #
 # Table name. The changelog parameter clew_task_table (default clew_task) names the table and must
-# equal clew.tasks.jdbc.table-name. It must be a plain identifier, because the index is named after
-# it; the table is created in Liquibase's default schema. modifySql replaces the whole word
-# clew_task, and clew_task at the start of the index name clew_task_expires_at, so a column such as
-# clew_task_id is left alone.
+# equal clew.tasks.jdbc.table-name. It must be letters, digits and underscore only, because the
+# index is named after it; the table is created in Liquibase's default schema. modifySql replaces
+# the whole word clew_task, and clew_task at the start of the index name clew_task_expires_at, so
+# a column such as clew_task_id is left alone.
 #
 # An existing table of that name, created by hand from the plain script, is adopted: its change set
-# is marked as ran. A database other than PostgreSQL, MySQL or H2 halts the update.
+# is marked as ran. Only the name is checked: not the table's shape, and a missing index is not
+# created. A database other than PostgreSQL, MySQL or H2 halts the update.
 #
 # The logical file path keeps the change sets' identity the same whether migratory or your own
 # changelog runs this file, so switching between the two applies nothing twice.
@@ -31,8 +32,8 @@ databaseChangeLog:
   - preConditions:
       - onFail: HALT
       - onFailMessage: >-
-          clew's task table supports PostgreSQL, MySQL 8.0 or later and H2 only
-          (MariaDB is not supported)
+          clew's task table supports PostgreSQL, MySQL (8.0 or later is required by the
+          schema) and H2 only (MariaDB is not supported)
       - or:
           - dbms:
               type: postgresql

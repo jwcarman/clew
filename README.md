@@ -113,15 +113,16 @@ spring.liquibase.parameters.clew_task_table=mcp_tasks
 clew.tasks.jdbc.table-name=mcp_tasks
 ```
 
-The parameter must equal `clew.tasks.jdbc.table-name`, and it must be a plain identifier: the
-index is named after it, and the table goes into Liquibase's default schema.
+The parameter must equal `clew.tasks.jdbc.table-name`, and it must be letters, digits and
+underscore only: the index is named after it, and the table goes into Liquibase's default schema.
 
 **The changelog.** `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml` has one change set
 each for PostgreSQL, MySQL and H2 (ids `clew-task-1-<dbms>`, author `clew`). Each applies the
 plain script beside it, so the two cannot drift. On any other database (MariaDB included) the
 update halts with a message saying so. A table of the same name that already exists, created by
-hand, is adopted: its change set is marked as ran. With `migratory.enabled=false`, include it
-from your own changelog:
+hand, is adopted: its change set is marked as ran. Only the name is checked: the table's shape is
+not, and a missing index is not created. With `migratory.enabled=false`, include the changelog
+from your own:
 
 ```yaml
 databaseChangeLog:
