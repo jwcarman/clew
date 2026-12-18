@@ -41,13 +41,13 @@
     {
       "name": "clew.http.allowed-origins",
       "type": "java.util.List<java.lang.String>",
-      "description": "The exact Origin values to accept; empty means loopback only.",
+      "description": "The exact Origin values to accept, each scheme://host with an optional :port and nothing else; empty means loopback only.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Http"
     },
     {
       "name": "clew.http.max-request-bytes",
       "type": "org.springframework.util.unit.DataSize",
-      "description": "The largest request body accepted; must fit an int.",
+      "description": "The largest request body accepted; at most 2147483646 bytes.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Http",
       "defaultValue": "4MB"
     },

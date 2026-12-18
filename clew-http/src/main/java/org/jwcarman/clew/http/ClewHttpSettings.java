@@ -38,6 +38,9 @@ public record ClewHttpSettings(
   /** The default body limit: 4 MiB. */
   public static final int DEFAULT_MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 
+  /** The largest body limit: one byte below {@code Integer.MAX_VALUE}. */
+  public static final int MAX_REQUEST_BYTES_LIMIT = Integer.MAX_VALUE - 1;
+
   /** The default request timeout: five minutes. */
   public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofMinutes(5);
 
@@ -46,6 +49,12 @@ public record ClewHttpSettings(
     allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
     if (maxRequestBytes <= 0) {
       throw new IllegalArgumentException("maxRequestBytes must be positive");
+    }
+    if (maxRequestBytes > MAX_REQUEST_BYTES_LIMIT) {
+      throw new IllegalArgumentException(
+          ("maxRequestBytes must be at most %d, since one byte past the limit is read to detect an"
+                  + " oversized body, but is %d")
+              .formatted(MAX_REQUEST_BYTES_LIMIT, maxRequestBytes));
     }
     requestTimeout = requestTimeout == null ? DEFAULT_REQUEST_TIMEOUT : requestTimeout;
     if (requestTimeout.isNegative()) {

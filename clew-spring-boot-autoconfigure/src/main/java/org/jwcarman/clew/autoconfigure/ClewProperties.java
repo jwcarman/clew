@@ -16,6 +16,8 @@
 
 package org.jwcarman.clew.autoconfigure;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.List;
 import org.jwcarman.clew.http.ClewHttpSettings;
@@ -47,9 +49,10 @@ public record ClewProperties(@DefaultValue Server server, @DefaultValue Http htt
    *
    * @param path the endpoint path, {@code /mcp} by default. The controller maps {@code
    *     clew.http.path} itself, so this value only mirrors what is served
-   * @param allowedOrigins the exact {@code Origin} values to accept; empty means loopback only
-   * @param maxRequestBytes the largest request body accepted, 4 MiB by default; must fit an {@code
-   *     int}
+   * @param allowedOrigins the exact {@code Origin} values to accept, each {@code scheme://host}
+   *     with an optional {@code :port}; empty means loopback only
+   * @param maxRequestBytes the largest request body accepted, 4 MiB by default; at most {@code
+   *     Integer.MAX_VALUE - 1} bytes
    * @param requestTimeout how long a request may run, five minutes by default; zero means no
    *     timeout
    */
@@ -60,28 +63,68 @@ public record ClewProperties(@DefaultValue Server server, @DefaultValue Http htt
       @DefaultValue("5m") Duration requestTimeout) {
 
     /**
-     * Rejects a path that is blank or does not start with a slash.
+     * Rejects a path that is blank or does not start with a slash, and an allowed origin that is
+     * not exactly {@code scheme://host} with an optional {@code :port}.
      *
-     * @throws IllegalArgumentException if the path is not usable as a request mapping
+     * @throws IllegalArgumentException if the path is not usable as a request mapping, or an origin
+     *     could never equal a browser's {@code Origin} header
      */
     public Http {
       if (path == null || path.isBlank() || !path.startsWith("/")) {
         throw new IllegalArgumentException(
             "clew.http.path must start with '/', but is '%s'".formatted(path));
       }
+      if (allowedOrigins != null) {
+        allowedOrigins.forEach(Http::requireOrigin);
+      }
+    }
+
+    /**
+     * An {@code Origin} header is {@code scheme://host[:port]} and nothing else, and the transport
+     * compares it exactly, so an entry with a path, a trailing slash, user info, a query, a
+     * fragment or a wildcard would silently never match.
+     */
+    private static void requireOrigin(String origin) {
+      if (!isOrigin(origin)) {
+        throw new IllegalArgumentException(
+            ("clew.http.allowed-origins entries must be scheme://host with an optional :port and"
+                    + " nothing else (no path, trailing slash or wildcard), but one is '%s'")
+                .formatted(origin));
+      }
+    }
+
+    private static boolean isOrigin(String origin) {
+      if (origin == null) {
+        return false;
+      }
+      try {
+        URI uri = new URI(origin);
+        if (uri.getScheme() == null || uri.getHost() == null) {
+          return false;
+        }
+        String expected =
+            uri.getScheme()
+                + "://"
+                + uri.getHost()
+                + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
+        return expected.equals(origin);
+      } catch (URISyntaxException _) {
+        return false;
+      }
     }
 
     /**
      * Maps these properties onto the transport's settings.
      *
-     * @throws IllegalArgumentException if the body limit does not fit an {@code int}
+     * @throws IllegalArgumentException if the body limit exceeds {@link
+     *     ClewHttpSettings#MAX_REQUEST_BYTES_LIMIT}
      */
     ClewHttpSettings toSettings() {
       long bytes = maxRequestBytes.toBytes();
-      if (bytes > Integer.MAX_VALUE) {
+      if (bytes > ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT) {
         throw new IllegalArgumentException(
             "clew.http.max-request-bytes must not exceed %d bytes, but is %d"
-                .formatted(Integer.MAX_VALUE, bytes));
+                .formatted(ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT, bytes));
       }
       return new ClewHttpSettings(allowedOrigins, (int) bytes, requestTimeout);
     }

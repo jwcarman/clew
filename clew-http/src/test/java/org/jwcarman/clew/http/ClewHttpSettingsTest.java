@@ -64,6 +64,20 @@ class ClewHttpSettingsTest {
   }
 
   @Test
+  void a_body_limit_of_integer_max_value_is_rejected_because_the_reader_needs_one_more_byte() {
+    assertThatThrownBy(() -> new ClewHttpSettings(null, Integer.MAX_VALUE, null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("maxRequestBytes")
+        .hasMessageContaining(String.valueOf(Integer.MAX_VALUE - 1));
+  }
+
+  @Test
+  void the_largest_body_limit_is_accepted() {
+    assertThat(new ClewHttpSettings(null, Integer.MAX_VALUE - 1, null).maxRequestBytes())
+        .isEqualTo(Integer.MAX_VALUE - 1);
+  }
+
+  @Test
   void a_negative_timeout_is_rejected() {
     assertThatThrownBy(() -> new ClewHttpSettings(null, 10, Duration.ofSeconds(-1)))
         .isInstanceOf(IllegalArgumentException.class);

@@ -23,6 +23,8 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.http.ClewHttpSettings;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -104,5 +106,36 @@ class ClewPropertiesTest {
               .contains("clew.http.path")
               .contains("/");
         });
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "*",
+        "https://app.example/",
+        "https://app.example/path",
+        "app.example",
+        "https://app.example?x=1",
+        "https://app.example#top",
+        "https://user@app.example",
+        "https://"
+      })
+  void an_allowed_origin_that_is_not_scheme_host_and_port_fails_startup(String origin) {
+    runner
+        .withPropertyValues("clew.http.allowed-origins=" + origin)
+        .run(context -> {
+          assertThat(context).hasFailed();
+          assertThat(rootCause(context.getStartupFailure()).getMessage())
+              .contains("clew.http.allowed-origins")
+              .contains(origin);
+        });
+  }
+
+  @Test
+  void origins_of_scheme_host_and_optional_port_bind() {
+    runner
+        .withPropertyValues(
+            "clew.http.allowed-origins=https://app.example,http://localhost:8080,http://[::1]:3000")
+        .run(context -> assertThat(context).hasNotFailed());
   }
 }
