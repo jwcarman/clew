@@ -163,7 +163,7 @@ class ClewHttpDisconnectIT {
   }
 
   @Test
-  void client_disconnect_interrupts_handler() throws Exception {
+  void client_disconnect_interrupts_a_handler_that_writes() throws Exception {
     try (Socket socket = new Socket("localhost", port)) {
       // Reset on close, so the server's next write fails at once.
       socket.setSoLinger(true, 0);

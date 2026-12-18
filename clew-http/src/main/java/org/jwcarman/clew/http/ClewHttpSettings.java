@@ -15,28 +15,46 @@
  */
 package org.jwcarman.clew.http;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
- * Settings for the HTTP transport.
+ * Settings for the HTTP transport. The endpoint path is not here: the controller maps the Spring
+ * property {@code clew.http.path} (default {@code /mcp}) directly, because a request mapping can
+ * only take its path from the environment.
  *
- * @param path the endpoint path; the controller itself maps {@code ${clew.http.path:/mcp}}
- * @param allowedOrigins the exact {@code Origin} values to accept; empty means only the request's
- *     own origin (or no {@code Origin} at all)
+ * @param allowedOrigins the exact {@code Origin} values to accept. When empty, only a missing
+ *     {@code Origin} or a loopback one ({@code localhost}, {@code 127.0.0.1}, {@code [::1]}, any
+ *     port) is accepted, so a deployment reachable from anywhere else, or behind a reverse proxy
+ *     used from a browser, must configure this list
+ * @param maxRequestBytes the largest request body accepted; larger gets 413
+ * @param requestTimeout how long a request may run before the container times it out and the
+ *     handler is interrupted; zero means no timeout. A servlet container notices a vanished client
+ *     only when a write fails, so this bounds an idle call
  */
-public record ClewHttpSettings(String path, List<String> allowedOrigins) {
+public record ClewHttpSettings(
+    List<String> allowedOrigins, int maxRequestBytes, Duration requestTimeout) {
 
-  /** The default endpoint path. */
-  public static final String DEFAULT_PATH = "/mcp";
+  /** The default body limit: 4 MiB. */
+  public static final int DEFAULT_MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 
-  /** Applies the default path and copies the origin list. */
+  /** The default request timeout: five minutes. */
+  public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofMinutes(5);
+
+  /** Applies defaults, copies the origin list and rejects nonsensical limits. */
   public ClewHttpSettings {
-    path = path == null || path.isBlank() ? DEFAULT_PATH : path;
     allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
+    if (maxRequestBytes <= 0) {
+      throw new IllegalArgumentException("maxRequestBytes must be positive");
+    }
+    requestTimeout = requestTimeout == null ? DEFAULT_REQUEST_TIMEOUT : requestTimeout;
+    if (requestTimeout.isNegative()) {
+      throw new IllegalArgumentException("requestTimeout must not be negative");
+    }
   }
 
-  /** Returns the defaults: path {@code /mcp} and only same-origin browsers allowed. */
+  /** Returns the defaults: loopback origins only, 4 MiB bodies, a five minute timeout. */
   public static ClewHttpSettings defaults() {
-    return new ClewHttpSettings(DEFAULT_PATH, List.of());
+    return new ClewHttpSettings(List.of(), DEFAULT_MAX_REQUEST_BYTES, DEFAULT_REQUEST_TIMEOUT);
   }
 }

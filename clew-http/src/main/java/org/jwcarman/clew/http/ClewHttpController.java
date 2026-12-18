@@ -21,8 +21,10 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
@@ -58,7 +60,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
 public class ClewHttpController {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewHttpController.class);
-  private static final long NO_TIMEOUT = 0L;
+
+  private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
 
   private final ClewEngine engine;
   private final JsonRpcCodec codec;
@@ -80,12 +83,16 @@ public class ClewHttpController {
     if (!acceptsJsonAndEventStream(headers)) {
       return reject(response, HttpServletResponse.SC_NOT_ACCEPTABLE);
     }
-    if (!originAllowed(headers.getOrigin(), request)) {
+    if (!originAllowed(headers.getOrigin())) {
       return reject(response, HttpServletResponse.SC_FORBIDDEN);
+    }
+    byte[] bytes = readBody(request);
+    if (bytes == null) {
+      return reject(response, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
     }
     JsonRpcMessage message;
     try {
-      message = codec.parse(codec.readTree(request.getInputStream().readAllBytes()));
+      message = codec.parse(codec.readTree(bytes));
       headerValidator.validate(headers, message);
     } catch (ClewException e) {
       return writeError(response, e);
@@ -100,10 +107,20 @@ public class ClewHttpController {
     };
   }
 
+  /** Reads the body, or returns null if it exceeds the limit (declared or not). */
+  private byte[] readBody(HttpServletRequest request) throws IOException {
+    int limit = settings.maxRequestBytes();
+    if (request.getContentLengthLong() > limit) {
+      return null;
+    }
+    byte[] bytes = request.getInputStream().readNBytes(limit + 1);
+    return bytes.length > limit ? null : bytes;
+  }
+
   private ResponseBodyEmitter startRequest(
       JsonRpcRequest request, RequestContext context, HttpServletResponse response) {
     RequestLifecycle lifecycle = new RequestLifecycle();
-    ResponseBodyEmitter emitter = new ResponseBodyEmitter(NO_TIMEOUT);
+    ResponseBodyEmitter emitter = new ResponseBodyEmitter(settings.requestTimeout().toMillis());
     emitter.onCompletion(lifecycle::close);
     emitter.onTimeout(lifecycle::close);
     emitter.onError(_ -> lifecycle.close());
@@ -118,16 +135,23 @@ public class ClewHttpController {
       HttpResponseSink sink,
       RequestLifecycle lifecycle) {
     lifecycle.bind();
+    Throwable failure = null;
     try {
       engine.handle(request, context, sink);
-    } catch (RuntimeException e) {
-      LOG.warn("Request {} failed outside the engine", request.method(), e);
+    } catch (RuntimeException | Error e) {
+      failure = e;
+      LOG.error("Request {} failed outside the engine", request.method(), e);
+    } finally {
       lifecycle.finish();
-      sink.fail(e);
-      return;
     }
-    lifecycle.finish();
-    sink.complete();
+    if (failure == null) {
+      sink.complete();
+    } else {
+      sink.abort(request.id());
+    }
+    if (failure instanceof VirtualMachineError fatal) {
+      throw fatal;
+    }
   }
 
   private ResponseBodyEmitter acceptNotification(
@@ -140,8 +164,10 @@ public class ClewHttpController {
   private void runNotification(JsonRpcNotification notification, RequestContext context) {
     try {
       engine.handleNotification(notification, context);
-    } catch (RuntimeException e) {
-      LOG.warn("Notification {} failed", notification.method(), e);
+    } catch (VirtualMachineError fatal) {
+      throw fatal;
+    } catch (RuntimeException | Error e) {
+      LOG.error("Notification {} failed", notification.method(), e);
     }
   }
 
@@ -171,33 +197,26 @@ public class ClewHttpController {
     }
   }
 
-  private boolean originAllowed(String origin, HttpServletRequest request) {
+  private boolean originAllowed(String origin) {
     if (origin == null) {
       return true;
     }
     if (settings.allowedOrigins().isEmpty()) {
-      return isOwnOrigin(origin, request);
+      return isLoopbackOrigin(origin);
     }
     return settings.allowedOrigins().contains(origin);
   }
 
-  private static boolean isOwnOrigin(String origin, HttpServletRequest request) {
-    URI uri;
+  /**
+   * Accepts a loopback origin on any port. The request's own Host is not trusted: after DNS
+   * rebinding a browser sends a hostile name as both Host and Origin.
+   */
+  private static boolean isLoopbackOrigin(String origin) {
     try {
-      uri = new URI(origin);
+      String host = new URI(origin).getHost();
+      return host != null && LOOPBACK_HOSTS.contains(host.toLowerCase(Locale.ROOT));
     } catch (URISyntaxException _) {
       return false;
     }
-    if (uri.getScheme() == null || uri.getHost() == null) {
-      return false;
-    }
-    int port = uri.getPort() == -1 ? defaultPort(uri.getScheme()) : uri.getPort();
-    return uri.getScheme().equalsIgnoreCase(request.getScheme())
-        && uri.getHost().equalsIgnoreCase(request.getServerName())
-        && port == request.getServerPort();
-  }
-
-  private static int defaultPort(String scheme) {
-    return "https".equalsIgnoreCase(scheme) ? 443 : 80;
   }
 }

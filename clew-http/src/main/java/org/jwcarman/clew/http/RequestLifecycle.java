@@ -46,9 +46,11 @@ final class RequestLifecycle {
     finished.set(true);
   }
 
-  /** Marks the request closed and interrupts the handler thread, if it is still running. */
+  /** Marks the request closed and, the first time only, interrupts the running handler thread. */
   void close() {
-    closed.set(true);
+    if (closed.getAndSet(true)) {
+      return;
+    }
     Thread thread = handler.get();
     if (thread != null && !finished.get()) {
       thread.interrupt();

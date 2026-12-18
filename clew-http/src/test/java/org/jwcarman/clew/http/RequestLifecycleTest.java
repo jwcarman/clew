@@ -93,6 +93,39 @@ class RequestLifecycleTest {
   }
 
   @Test
+  void a_second_close_does_not_interrupt_again() throws InterruptedException {
+    CountDownLatch bound = new CountDownLatch(1);
+    CountDownLatch firstSeen = new CountDownLatch(1);
+    CountDownLatch secondClosed = new CountDownLatch(1);
+    AtomicBoolean interruptedAgain = new AtomicBoolean();
+    Thread handler =
+        Thread.ofVirtual()
+            .start(() -> {
+              lifecycle.bind();
+              bound.countDown();
+              try {
+                new CountDownLatch(1).await();
+              } catch (InterruptedException _) {
+                firstSeen.countDown();
+              }
+              try {
+                secondClosed.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+              } catch (InterruptedException _) {
+                interruptedAgain.set(true);
+              }
+            });
+    assertThat(bound.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+    lifecycle.close();
+    assertThat(firstSeen.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+    lifecycle.close();
+    secondClosed.countDown();
+    handler.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS));
+
+    assertThat(interruptedAgain).isFalse();
+  }
+
+  @Test
   void a_new_lifecycle_is_open() {
     assertThat(lifecycle.isClosed()).isFalse();
   }

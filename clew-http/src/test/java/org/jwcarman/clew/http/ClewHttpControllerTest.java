@@ -21,7 +21,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -30,7 +39,10 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -46,6 +58,35 @@ class ClewHttpControllerTest {
 
   private final ClewEngine engine = TestEngines.create();
   private final JsonRpcCodec codec = new JsonRpcCodec(TestEngines.JSON);
+  private final Logger controllerLogger =
+      (Logger) LoggerFactory.getLogger(ClewHttpController.class);
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private Level originalLevel;
+  private boolean originalAdditive;
+
+  private static ClewHttpSettings withOrigins(String... origins) {
+    return new ClewHttpSettings(
+        List.of(origins),
+        ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES,
+        ClewHttpSettings.DEFAULT_REQUEST_TIMEOUT);
+  }
+
+  @BeforeEach
+  void capture_controller_logs() {
+    originalLevel = controllerLogger.getLevel();
+    originalAdditive = controllerLogger.isAdditive();
+    controllerLogger.setAdditive(false);
+    logs.start();
+    controllerLogger.addAppender(logs);
+  }
+
+  @AfterEach
+  void restore_controller_logging() {
+    controllerLogger.detachAppender(logs);
+    controllerLogger.setLevel(originalLevel);
+    controllerLogger.setAdditive(originalAdditive);
+    logs.stop();
+  }
 
   private MockMvc mvc(ClewHttpSettings settings) {
     return MockMvcBuilders.standaloneSetup(new ClewHttpController(engine, codec, settings)).build();
@@ -89,7 +130,7 @@ class ClewHttpControllerTest {
       throws Exception {
     MvcResult result = mvc.perform(request).andReturn();
     if (result.getRequest().isAsyncStarted()) {
-      result.getAsyncResult();
+      result.getAsyncResult(TimeUnit.SECONDS.toMillis(5));
       result = mvc.perform(asyncDispatch(result)).andReturn();
     }
     return result.getResponse();
@@ -271,6 +312,73 @@ class ClewHttpControllerTest {
   }
 
   @Nested
+  class Request_limits {
+
+    private MockMvc small() {
+      return mvc(new ClewHttpSettings(List.of(), 64, Duration.ofMinutes(1)));
+    }
+
+    @Test
+    void a_declared_content_length_over_the_limit_is_413() throws Exception {
+      MockHttpServletResponse response = exchange(small(), call("tools/list"));
+
+      assertThat(response.getStatus()).isEqualTo(413);
+    }
+
+    @Test
+    void an_undeclared_length_over_the_limit_is_413() throws Exception {
+      MockHttpServletRequest request =
+          new MockHttpServletRequest("POST", "/mcp") {
+            @Override
+            public int getContentLength() {
+              return -1;
+            }
+
+            @Override
+            public long getContentLengthLong() {
+              return -1;
+            }
+          };
+      HttpHeaders headers = new HttpHeaders();
+      headers.set("Accept", "application/json, text/event-stream");
+      request.setContent(requestBody("tools/list", META).getBytes(StandardCharsets.UTF_8));
+      MockHttpServletResponse response = new MockHttpServletResponse();
+      ClewHttpController controller =
+          new ClewHttpController(
+              engine, codec, new ClewHttpSettings(List.of(), 64, Duration.ofMinutes(1)));
+
+      controller.post(headers, request, response);
+
+      assertThat(response.getStatus()).isEqualTo(413);
+    }
+
+    @Test
+    void a_body_exactly_at_the_limit_is_read() throws Exception {
+      String exact = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/x\"}";
+      MockMvc mvc = mvc(new ClewHttpSettings(List.of(), exact.length(), Duration.ofMinutes(1)));
+
+      MockHttpServletResponse response = exchange(mvc, mcp("notifications/x", exact));
+
+      assertThat(response.getStatus()).isEqualTo(202);
+    }
+  }
+
+  @Nested
+  class Failures {
+
+    @Test
+    void an_error_escaping_the_engine_still_gets_a_terminal_response() throws Exception {
+      MockHttpServletResponse response = exchange(call("test/error"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(logs.list)
+          .anySatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
+    }
+  }
+
+  @Nested
   class Origin_policy {
 
     @Test
@@ -287,16 +395,23 @@ class ClewHttpControllerTest {
     }
 
     @Test
-    void with_no_allow_list_the_requests_own_origin_is_allowed() throws Exception {
-      MockHttpServletResponse response = exchange(greet().header("Origin", "http://localhost"));
+    void with_no_allow_list_loopback_origins_are_allowed_on_any_port() throws Exception {
+      for (String origin :
+          List.of(
+              "http://localhost",
+              "http://localhost:9999",
+              "http://127.0.0.1:3000",
+              "https://[::1]:8443")) {
+        MockHttpServletResponse response = exchange(greet().header("Origin", origin));
 
-      assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getStatus()).as(origin).isEqualTo(200);
+      }
     }
 
     @Test
-    void with_no_allow_list_the_same_host_on_another_port_is_rejected() throws Exception {
+    void a_rebound_host_is_rejected_even_when_origin_and_host_agree() throws Exception {
       MockHttpServletResponse response =
-          exchange(greet().header("Origin", "http://localhost:9999"));
+          exchange(greet().header("Host", "evil.example").header("Origin", "http://evil.example"));
 
       assertThat(response.getStatus()).isEqualTo(403);
     }
@@ -310,7 +425,7 @@ class ClewHttpControllerTest {
 
     @Test
     void with_an_allow_list_a_listed_origin_is_allowed() throws Exception {
-      MockMvc mvc = mvc(new ClewHttpSettings("/mcp", List.of("https://app.example")));
+      MockMvc mvc = mvc(withOrigins("https://app.example"));
 
       MockHttpServletResponse response =
           exchange(mvc, greet().header("Origin", "https://app.example"));
@@ -320,7 +435,7 @@ class ClewHttpControllerTest {
 
     @Test
     void with_an_allow_list_the_requests_own_origin_is_not_special() throws Exception {
-      MockMvc mvc = mvc(new ClewHttpSettings("/mcp", List.of("https://app.example")));
+      MockMvc mvc = mvc(withOrigins("https://app.example"));
 
       MockHttpServletResponse response =
           exchange(mvc, greet().header("Origin", "http://localhost"));

@@ -19,6 +19,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -27,6 +28,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Writes one POST's response, choosing its shape from whichever call comes first.
@@ -58,6 +60,7 @@ final class HttpResponseSink implements ResponseSink {
   private final JsonRpcCodec codec;
   private final RequestLifecycle lifecycle;
   private Mode mode = Mode.UNDECIDED;
+  private boolean responded;
 
   HttpResponseSink(
       ResponseBodyEmitter emitter,
@@ -84,6 +87,7 @@ final class HttpResponseSink implements ResponseSink {
     if (dropped("response")) {
       return;
     }
+    responded = true;
     String json = codec.write(r).toString();
     if (mode == Mode.UNDECIDED) {
       mode = Mode.JSON;
@@ -102,11 +106,15 @@ final class HttpResponseSink implements ResponseSink {
     }
   }
 
-  /** Fails the response, for an unexpected error before anything was written. */
-  void fail(Throwable failure) {
-    if (!lifecycle.isClosed()) {
-      emitter.completeWithError(failure);
+  /**
+   * Ends a request that failed unexpectedly: sends an internal error unless a response already went
+   * out, then completes.
+   */
+  void abort(JsonNode id) {
+    if (!responded) {
+      respond(new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, "Internal error", null));
     }
+    complete();
   }
 
   private static int statusOf(JsonRpcResponse r) {

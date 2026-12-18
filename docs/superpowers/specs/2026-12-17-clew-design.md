@@ -468,6 +468,13 @@ Cross-node delivery is deliberately not offered, which keeps the "no
 shared state except tasks" rule. The engine/transport contract therefore
 includes a cancel callback from transport to engine.
 
+Tomcat, like other servlet containers, detects a disconnect only when the
+next write fails. A handler that writes (progress notifications, SSE) is
+interrupted promptly; an idle JSON call is bounded instead by
+`clew.http.request-timeout` (default 5 minutes), which interrupts the
+handler, or ended earlier by a `notifications/cancelled` that reaches the
+same node.
+
 ### 9.5 Progress and status
 
 Inside a task, progress updates the record's `statusMessage` through a

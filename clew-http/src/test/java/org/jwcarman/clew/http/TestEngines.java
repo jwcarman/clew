@@ -75,6 +75,11 @@ final class TestEngines {
         (params, ctx, sink) -> {
           throw new ClewException.InvalidParams("nope");
         });
+    methods.register(
+        "test/error",
+        (params, ctx, sink) -> {
+          throw new AssertionError("an Error, not an Exception");
+        });
     extras.accept(methods);
     return new ClewEngine(methods);
   }

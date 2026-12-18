@@ -16,7 +16,9 @@
 package org.jwcarman.clew.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -27,29 +29,43 @@ import org.junit.jupiter.api.Test;
 class ClewHttpSettingsTest {
 
   @Test
-  void defaults_to_the_mcp_path_and_no_allowed_origins() {
+  void defaults_to_loopback_origins_4_mib_and_five_minutes() {
     ClewHttpSettings settings = ClewHttpSettings.defaults();
 
-    assertThat(settings.path()).isEqualTo("/mcp");
     assertThat(settings.allowedOrigins()).isEmpty();
-  }
-
-  @Test
-  void a_missing_path_falls_back_to_the_default() {
-    assertThat(new ClewHttpSettings(null, List.of()).path()).isEqualTo("/mcp");
+    assertThat(settings.maxRequestBytes()).isEqualTo(4 * 1024 * 1024);
+    assertThat(settings.requestTimeout()).isEqualTo(Duration.ofMinutes(5));
   }
 
   @Test
   void a_missing_origin_list_is_empty() {
-    assertThat(new ClewHttpSettings("/x", null).allowedOrigins()).isEmpty();
+    assertThat(new ClewHttpSettings(null, 10, null).allowedOrigins()).isEmpty();
+  }
+
+  @Test
+  void a_missing_timeout_falls_back_to_the_default() {
+    assertThat(new ClewHttpSettings(null, 10, null).requestTimeout())
+        .isEqualTo(Duration.ofMinutes(5));
   }
 
   @Test
   void the_origin_list_is_copied() {
     List<String> origins = new ArrayList<>(List.of("https://a.example"));
-    ClewHttpSettings settings = new ClewHttpSettings("/x", origins);
+    ClewHttpSettings settings = new ClewHttpSettings(origins, 10, Duration.ZERO);
     origins.add("https://b.example");
 
     assertThat(settings.allowedOrigins()).containsExactly("https://a.example");
+  }
+
+  @Test
+  void a_non_positive_body_limit_is_rejected() {
+    assertThatThrownBy(() -> new ClewHttpSettings(null, 0, null))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void a_negative_timeout_is_rejected() {
+    assertThatThrownBy(() -> new ClewHttpSettings(null, 10, Duration.ofSeconds(-1)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }
