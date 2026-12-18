@@ -22,9 +22,9 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
  * Where the engine delivers one request's output: any number of notifications, then exactly one
  * response.
  *
- * <p>Implementations are used by a single request only. After {@link #respond} every call throws
- * {@link IllegalStateException}. The engine itself never calls {@code notify} after {@code
- * respond}.
+ * <p>A sink serves a single request and is only ever called from the request thread, so
+ * implementations need not be thread-safe. After {@link #respond} every call throws {@link
+ * IllegalStateException}. The engine itself never calls {@code notify} after {@code respond}.
  */
 public interface ResponseSink {
 

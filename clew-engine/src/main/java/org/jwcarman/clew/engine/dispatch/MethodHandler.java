@@ -19,7 +19,12 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import tools.jackson.databind.JsonNode;
 
-/** Handles one JSON-RPC method; returns the {@code result} or throws a {@code ClewException}. */
+/**
+ * Handles one JSON-RPC method; returns the {@code result} or throws a {@code ClewException}.
+ *
+ * <p>The sink may only be used from the thread that invokes the handler. Calls from other threads
+ * throw {@link IllegalStateException}.
+ */
 @FunctionalInterface
 public interface MethodHandler {
 

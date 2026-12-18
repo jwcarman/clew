@@ -21,7 +21,6 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.internal.GuardedSink;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -57,12 +56,9 @@ public final class ClewEngine {
 
   private final MethodRegistry registry;
 
-  /**
-   * Creates an engine over the given registry. The codec is required but not otherwise used yet.
-   */
-  public ClewEngine(MethodRegistry registry, JsonRpcCodec codec) {
+  /** Creates an engine over the given registry. Transports own the JSON codec. */
+  public ClewEngine(MethodRegistry registry) {
     this.registry = Objects.requireNonNull(registry, "registry");
-    Objects.requireNonNull(codec, "codec");
   }
 
   /**
@@ -102,7 +98,12 @@ public final class ClewEngine {
   }
 
   private JsonRpcResponse dispatch(JsonRpcRequest request, RequestContext ctx, GuardedSink sink) {
-    if (!ProtocolVersion.CURRENT.equals(ctx.protocolVersion())) {
+    String version = ctx.protocolVersion();
+    if (version == null || version.isBlank()) {
+      // The spec requires _meta io.modelcontextprotocol/protocolVersion on every request.
+      throw new ClewException.InvalidParams("Missing protocol version");
+    }
+    if (!ProtocolVersion.CURRENT.equals(version)) {
       return unsupportedVersion(request, ctx.protocolVersion());
     }
     MethodHandler handler = registry.find(request.method()).orElse(null);

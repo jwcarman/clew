@@ -33,7 +33,6 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -41,19 +40,16 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewEngineTest {
 
-  private static final ObjectMapper MAPPER = JsonMapper.builder().build();
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
   private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
 
   private final MethodRegistry registry = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(registry, new JsonRpcCodec(MAPPER));
+  private final ClewEngine engine = new ClewEngine(registry);
   private final RecordingSink sink = new RecordingSink();
   private final Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
@@ -236,19 +232,32 @@ class ClewEngineTest {
       var error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
       assertThat(error.id()).isEqualTo(NODES.numberNode(7));
-      assertThat(error.data().get("requested").asString()).isEqualTo("2025-01-01");
-      assertThat(error.data().get("supported").get(0).asString())
-          .isEqualTo(ProtocolVersion.CURRENT);
-      assertThat(error.data().get("supported")).hasSize(1);
+      var expected = NODES.objectNode().put("requested", "2025-01-01");
+      expected.set("supported", NODES.arrayNode().add("2026-07-28"));
+      assertThat(error.data()).isEqualTo(expected);
     }
 
     @Test
-    void missing_version_is_unsupported() {
+    void missing_version_is_invalid_params_and_never_invokes_the_handler() {
+      registry.register(
+          "ping",
+          (p, ctx, s) -> {
+            throw new AssertionError("handler must not run");
+          });
       var none = new RequestContext(null, Map.of());
+      var blank = new RequestContext("  ", Map.of());
 
       engine.handle(request("ping"), none, sink);
+      engine.handle(request("ping"), blank, sink);
 
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
+      assertThat(sink.responses())
+          .hasSize(2)
+          .allSatisfy(r -> {
+            var error = (JsonRpcError) r;
+            assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+            assertThat(error.message()).isEqualTo("Missing protocol version");
+            assertThat(error.id()).isEqualTo(NODES.numberNode(7));
+          });
     }
 
     @Test
@@ -305,6 +314,46 @@ class ClewEngineTest {
 
       assertThat(seen[0]).isNotNull();
       assertThat(sink.events()).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Thread_confinement {
+
+    @Test
+    void sink_use_from_another_thread_is_rejected_and_reaches_nothing() {
+      var seen = new IllegalStateException[2];
+      registry.register(
+          "fanout",
+          (p, ctx, s) -> {
+            var worker =
+                new Thread(() -> {
+                  try {
+                    s.notify(new JsonRpcNotification("notifications/progress", null));
+                  } catch (IllegalStateException e) {
+                    seen[0] = e;
+                  }
+                  try {
+                    s.respond(new JsonRpcResult(NODES.numberNode(7), NODES.objectNode()));
+                  } catch (IllegalStateException e) {
+                    seen[1] = e;
+                  }
+                });
+            worker.start();
+            try {
+              worker.join();
+            } catch (InterruptedException e) {
+              throw new IllegalStateException(e);
+            }
+            return NODES.objectNode();
+          });
+
+      engine.handle(request("fanout"), CTX, sink);
+
+      assertThat(seen[0]).hasMessageContaining("request thread");
+      assertThat(seen[1]).hasMessageContaining("request thread");
+      assertThat(sink.events()).hasSize(1);
+      assertThat(sink.responses()).hasSize(1);
     }
   }
 
