@@ -22,21 +22,24 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import tools.jackson.databind.JsonNode;
 
 /**
  * Spec type {@code DetailedTask} as returned by {@code tasks/get}: a task with its status-specific
  * payload inlined.
  *
+ * <p>{@code result} and {@code error} are plain maps, like {@code _meta}, so the model needs no
+ * JSON tree type.
+ *
  * <p>{@link #of} builds a task with no payload, which is valid only for the {@code working} and
  * {@code cancelled} statuses. {@link #withInputRequests}, {@link #withResult} and {@link
  * #withError} each return a copy that carries that payload and the status it belongs to ({@code
  * input_required}, {@code completed} and {@code failed}), with the other payloads cleared. {@code
- * ttlMs} is required but nullable, so it is written as {@code null} when unlimited. The canonical
- * constructor rejects a {@code resultType} other than {@code complete}, an unknown {@code status},
- * {@code inputRequests} unless the status is {@code input_required} (where they are required and
- * non-empty), {@code result} unless {@code completed} (where it is required) and {@code error}
- * unless {@code failed} (where it is required).
+ * ttlMs} is required but nullable, so it is written as {@code null} when unlimited. In short,
+ * {@code of} makes payload-free tasks and the {@code with} payload methods set the matching status.
+ * The canonical constructor rejects a {@code resultType} other than {@code complete}, an unknown
+ * {@code status}, {@code inputRequests} unless the status is {@code input_required} (where they are
+ * required and non-empty), {@code result} unless {@code completed} (where it is required) and
+ * {@code error} unless {@code failed} (where it is required).
  */
 @JsonInclude(Include.NON_NULL)
 public record GetTaskResult(
@@ -50,8 +53,8 @@ public record GetTaskResult(
     @JsonInclude(Include.ALWAYS) Long ttlMs,
     Long pollIntervalMs,
     Map<String, ElicitRequest> inputRequests,
-    JsonNode result,
-    JsonNode error) {
+    Map<String, Object> result,
+    Map<String, Object> error) {
 
   /** Rejects a payload that does not match the status, and a missing one that the status needs. */
   public GetTaskResult {
@@ -72,7 +75,8 @@ public record GetTaskResult(
     requirePayload(TaskStatus.FAILED, "error", status, error);
   }
 
-  private static void requirePayload(String owner, String name, String status, JsonNode payload) {
+  private static void requirePayload(
+      String owner, String name, String status, Map<String, Object> payload) {
     if (owner.equals(status) && payload == null) {
       throw new IllegalArgumentException("A " + owner + " task needs " + name);
     }
@@ -167,22 +171,26 @@ public record GetTaskResult(
   }
 
   /** Returns a {@code completed} copy carrying the given result. */
-  public GetTaskResult withResult(JsonNode result) {
+  public GetTaskResult withResult(Map<String, Object> result) {
     Objects.requireNonNull(result, "result");
-    return withPayload(TaskStatus.COMPLETED, null, result, null);
+    return withPayload(TaskStatus.COMPLETED, null, copy(result), null);
   }
 
   /** Returns a {@code failed} copy carrying the given JSON-RPC error. */
-  public GetTaskResult withError(JsonNode error) {
+  public GetTaskResult withError(Map<String, Object> error) {
     Objects.requireNonNull(error, "error");
-    return withPayload(TaskStatus.FAILED, null, null, error);
+    return withPayload(TaskStatus.FAILED, null, null, copy(error));
+  }
+
+  private static Map<String, Object> copy(Map<String, Object> payload) {
+    return Collections.unmodifiableMap(new LinkedHashMap<>(payload));
   }
 
   private GetTaskResult withPayload(
       String newStatus,
       Map<String, ElicitRequest> requests,
-      JsonNode newResult,
-      JsonNode newError) {
+      Map<String, Object> newResult,
+      Map<String, Object> newError) {
     return new GetTaskResult(
         meta,
         resultType,

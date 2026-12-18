@@ -20,12 +20,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -50,6 +52,10 @@ class TaskModelTest {
 
   private static JsonNode json(String text) {
     return MAPPER.readTree(text);
+  }
+
+  private static Map<String, Object> map(String text) {
+    return MAPPER.readValue(text, new TypeReference<LinkedHashMap<String, Object>>() {});
   }
 
   private static List<String> keys(Object value) {
@@ -149,7 +155,7 @@ class TaskModelTest {
     @Test
     void a_completed_detailed_task_inlines_its_result() {
       GetTaskResult task =
-          detailed(TaskStatus.WORKING).withResult(json("{\"content\":[],\"isError\":false}"));
+          detailed(TaskStatus.WORKING).withResult(map("{\"content\":[],\"isError\":false}"));
 
       JsonNode tree = MAPPER.valueToTree(task);
       assertThat(tree.get("status").asString()).isEqualTo("completed");
@@ -161,7 +167,7 @@ class TaskModelTest {
     @Test
     void a_failed_detailed_task_inlines_its_error() {
       GetTaskResult task =
-          detailed(TaskStatus.WORKING).withError(json("{\"code\":-32603,\"message\":\"x\"}"));
+          detailed(TaskStatus.WORKING).withError(map("{\"code\":-32603,\"message\":\"x\"}"));
 
       JsonNode tree = MAPPER.valueToTree(task);
       assertThat(tree.get("status").asString()).isEqualTo("failed");
@@ -241,7 +247,7 @@ class TaskModelTest {
                   null,
                   null,
                   null,
-                  json("{}"),
+                  map("{}"),
                   null))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("result");
@@ -262,7 +268,7 @@ class TaskModelTest {
                   null,
                   null,
                   null,
-                  json("{}")))
+                  map("{}")))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("error");
     }
@@ -295,16 +301,29 @@ class TaskModelTest {
     }
 
     @Test
+    void result_and_error_are_copied_defensively() {
+      Map<String, Object> source = new LinkedHashMap<>(map("{\"a\":1}"));
+      GetTaskResult completed = detailed(TaskStatus.WORKING).withResult(source);
+      GetTaskResult failed = detailed(TaskStatus.WORKING).withError(source);
+      source.put("b", 2);
+
+      assertThat(completed.result()).containsOnlyKeys("a");
+      assertThat(failed.error()).containsOnlyKeys("a");
+      assertThatThrownBy(() -> completed.result().put("c", 3))
+          .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
     void with_status_message_poll_interval_and_meta_keep_the_payload() {
       GetTaskResult task =
           detailed(TaskStatus.WORKING)
-              .withResult(json("{}"))
+              .withResult(map("{}"))
               .withStatusMessage("done")
               .withPollIntervalMs(500L)
               .withMeta(Map.of("example.com/k", "v"));
 
       assertThat(task.status()).isEqualTo(TaskStatus.COMPLETED);
-      assertThat(task.result()).isEqualTo(json("{}"));
+      assertThat(task.result()).isEmpty();
       assertThat(keys(task)).contains("statusMessage", "pollIntervalMs", "_meta");
     }
   }
