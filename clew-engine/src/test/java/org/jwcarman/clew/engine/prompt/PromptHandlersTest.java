@@ -25,6 +25,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -135,6 +136,24 @@ class PromptHandlersTest {
     public List<PromptMessage> holey() {
       return Arrays.asList(PromptMessage.of(Role.USER, TextContent.of("a")), null);
     }
+
+    @ClewPrompt
+    public List<PromptMessage> explodingList() {
+      return new ExplodingList();
+    }
+  }
+
+  /** A list that fails as soon as it is read. */
+  static final class ExplodingList extends AbstractList<PromptMessage> {
+    @Override
+    public PromptMessage get(int index) {
+      throw new IllegalStateException("list secret");
+    }
+
+    @Override
+    public int size() {
+      return 1;
+    }
   }
 
   private static final RequestContext CTX =
@@ -235,8 +254,8 @@ class PromptHandlersTest {
       assertThat(result.get("ttlMs").asInt()).isZero();
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
-      assertThat(result.get("prompts")).hasSize(9);
-      JsonNode greeting = result.get("prompts").get(3);
+      assertThat(result.get("prompts")).hasSize(10);
+      JsonNode greeting = result.get("prompts").get(4);
       assertThat(greeting.get("name").asString()).isEqualTo("greeting");
       assertThat(greeting.get("title").asString()).isEqualTo("Greeting");
       assertThat(greeting.get("description").asString()).isEqualTo("Greets someone");
@@ -470,6 +489,21 @@ class PromptHandlersTest {
             assertThat(event.getFormattedMessage())
                 .contains("prompt 'holey'")
                 .contains("null message");
+          });
+    }
+
+    @Test
+    void a_list_that_fails_while_read_is_the_prompts_failure_and_a_warning() {
+      get("{\"name\":\"exploding-list\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.toString()).doesNotContain("list secret");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
+            assertThat(event.getFormattedMessage()).contains("prompt 'exploding-list'");
           });
     }
   }

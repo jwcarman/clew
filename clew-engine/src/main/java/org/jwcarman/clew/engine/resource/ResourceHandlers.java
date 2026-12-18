@@ -128,8 +128,11 @@ public final class ResourceHandlers {
             wire);
     String label = "resource '" + uri + "'";
     Object value;
+    String problem;
     try {
       value = resource.invoker().invoke(null, context);
+      // Reading the returned list is still the resource's code: a list that throws is its failure.
+      problem = contentsProblem(value);
     } catch (RuntimeException e) {
       throw failures.toProtocolFailure(label, e);
     }
@@ -137,10 +140,26 @@ public final class ResourceHandlers {
       // A resource that returns null does not exist right now (SEP-2164).
       throw notFound(uri);
     }
-    if (value instanceof List<?> contents && contents.stream().anyMatch(Objects::isNull)) {
-      throw failures.badResult(label, "returned a null contents in its list");
+    if (problem != null) {
+      throw failures.badResult(label, problem);
     }
     return render(uri, value, resource.signature().mimeType());
+  }
+
+  /** What is wrong with the contents a resource returned, or null if nothing is. */
+  private static String contentsProblem(Object value) {
+    return switch (value) {
+      case List<?> contents when hasNull(contents) -> "returned a null contents in its list";
+      case ReadResourceResult result when result.contents() == null ->
+          "returned a ReadResourceResult with null contents";
+      case ReadResourceResult result when hasNull(result.contents()) ->
+          "returned a ReadResourceResult holding a null contents";
+      case null, default -> null;
+    };
+  }
+
+  private static boolean hasNull(List<?> values) {
+    return values.stream().anyMatch(Objects::isNull);
   }
 
   /** The one "Resource not found" of {@code resources/read}: -32602 with the URI as data. */

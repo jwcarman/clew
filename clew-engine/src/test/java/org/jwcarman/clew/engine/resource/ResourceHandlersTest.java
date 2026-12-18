@@ -25,7 +25,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
-import java.util.ArrayList;
+import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Comparator;
@@ -61,6 +61,7 @@ import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.model.ReadResourceResult;
 import org.jwcarman.clew.model.ResourceContents;
+import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.SpecSchema;
 import org.jwcarman.clew.model.TextResourceContents;
 import org.slf4j.LoggerFactory;
@@ -127,12 +128,50 @@ class ResourceHandlersTest {
       return Arrays.asList(TextResourceContents.of("test://holey", "a"), null);
     }
 
-    /** A list holding a value that is not contents, which only reflection can build. */
-    @ClewResource(uri = "test://mismatched")
-    public List<ResourceContents> mismatched() throws ReflectiveOperationException {
-      List<ResourceContents> contents = new ArrayList<>();
-      List.class.getMethod("add", Object.class).invoke(contents, "not contents");
-      return contents;
+    @ClewResource(uri = "test://exploding-list")
+    public List<ResourceContents> explodingList() {
+      return new ExplodingList();
+    }
+
+    @ClewResource(uri = "test://exploding-meta")
+    public TextResourceContents explodingMeta() {
+      return TextResourceContents.of("test://exploding-meta", "x")
+          .withMeta(Map.of("bad", new Exploding()));
+    }
+
+    @ClewResource(uri = "test://result-without-contents")
+    public ReadResourceResult resultWithoutContents() {
+      return new ReadResourceResult(null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, null);
+    }
+
+    @ClewResource(uri = "test://result-holding-null")
+    public ReadResourceResult resultHoldingNull() {
+      return new ReadResourceResult(
+          null,
+          ResultType.COMPLETE,
+          0L,
+          CacheScope.PRIVATE,
+          Arrays.asList(TextResourceContents.of("test://result-holding-null", "a"), null));
+    }
+  }
+
+  /** A list that fails as soon as it is read. */
+  static final class ExplodingList extends AbstractList<ResourceContents> {
+    @Override
+    public ResourceContents get(int index) {
+      throw new IllegalStateException("list secret");
+    }
+
+    @Override
+    public int size() {
+      return 1;
+    }
+  }
+
+  /** A value whose only property cannot be read, so it cannot be serialized. */
+  public static final class Exploding {
+    public String getValue() {
+      throw new IllegalStateException("meta secret");
     }
   }
 
@@ -242,11 +281,11 @@ class ResourceHandlersTest {
       assertThat(result.get("ttlMs").asInt()).isZero();
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
-      assertThat(result.get("resources")).hasSize(10);
+      assertThat(result.get("resources")).hasSize(13);
       JsonNode bytes = result.get("resources").get(1);
       assertThat(bytes.toString())
           .isEqualTo("{\"uri\":\"test://bytes\",\"name\":\"picture\",\"mimeType\":\"image/png\"}");
-      JsonNode text = result.get("resources").get(7);
+      JsonNode text = result.get("resources").get(10);
       assertThat(text.toString())
           .isEqualTo(
               "{\"uri\":\"test://text\",\"name\":\"text\",\"title\":\"Text\","
@@ -409,17 +448,62 @@ class ResourceHandlersTest {
     }
 
     @Test
-    void a_value_that_cannot_be_mapped_is_internal_error_and_a_warning() {
-      read("test://mismatched");
+    void a_list_that_fails_while_read_is_the_resources_failure_and_a_warning() {
+      read("test://exploding-list");
 
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(error.toString()).doesNotContain("not contents");
+      assertThat(error.toString()).doesNotContain("list secret");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
+            assertThat(event.getFormattedMessage()).contains("resource 'test://exploding-list'");
+          });
+    }
+
+    @Test
+    void a_result_without_contents_is_the_resources_failure_and_a_warning() {
+      read("test://result-without-contents");
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
+            assertThat(event.getFormattedMessage())
+                .contains("resource 'test://result-without-contents'")
+                .contains("null contents");
+          });
+    }
+
+    @Test
+    void a_result_holding_null_contents_is_the_resources_failure_and_a_warning() {
+      read("test://result-holding-null");
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
+            assertThat(event.getFormattedMessage())
+                .contains("resource 'test://result-holding-null'")
+                .contains("null contents");
+          });
+    }
+
+    @Test
+    void a_value_the_wire_cannot_write_is_internal_error_and_a_warning() {
+      read("test://exploding-meta");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.toString()).doesNotContain("meta secret");
       assertThat(warnings())
           .singleElement()
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(ResourceHandlers.class.getName());
-            assertThat(event.getFormattedMessage()).contains("resource 'test://mismatched'");
+            assertThat(event.getFormattedMessage()).contains("resource 'test://exploding-meta'");
           });
     }
   }

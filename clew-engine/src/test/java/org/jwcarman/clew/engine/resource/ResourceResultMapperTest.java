@@ -126,6 +126,14 @@ class ResourceResultMapperTest {
   }
 
   @Test
+  void a_list_holding_a_value_that_is_not_contents_is_rejected() {
+    List<String> notContents = List.of("not contents");
+
+    assertThatThrownBy(() -> mapper.map(notContents, URI, null))
+        .isInstanceOf(ClassCastException.class);
+  }
+
+  @Test
   void an_unsupported_value_is_rejected_naming_its_type() {
     TextContent content = TextContent.of("x");
 

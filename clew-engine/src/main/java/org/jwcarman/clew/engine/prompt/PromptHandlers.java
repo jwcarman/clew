@@ -136,15 +136,18 @@ public final class PromptHandlers {
             wire);
     String label = "prompt '" + promptName + "'";
     Object value;
+    boolean holdsNull;
     try {
       value = prompt.invoker().invoke(arguments, context);
+      // Reading the returned list is still the prompt's code: a list that throws is its failure.
+      holdsNull = value instanceof List<?> messages && messages.stream().anyMatch(Objects::isNull);
     } catch (RuntimeException e) {
       throw failures.toProtocolFailure(label, e);
     }
     if (value == null) {
       throw failures.nullResult(label);
     }
-    if (value instanceof List<?> messages && messages.stream().anyMatch(Objects::isNull)) {
+    if (holdsNull) {
       throw failures.badResult(label, "returned a null message in its list");
     }
     return render(promptName, value, prompt.signature().description());
