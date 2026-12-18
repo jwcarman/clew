@@ -216,7 +216,8 @@ class HandlerContextTest {
 
     @Test
     void a_cancel_the_sink_reports_is_seen_although_the_interrupt_was_swallowed() {
-      GuardedSink cancelled = new GuardedSink(sink, () -> true);
+      sink.cancelByTransport();
+      GuardedSink cancelled = new GuardedSink(sink);
       HandlerContext context = new HandlerContext(NODES.stringNode("t1"), cancelled, LABEL, wire);
 
       context.progress(Progress.of(1));
@@ -228,7 +229,7 @@ class HandlerContextTest {
 
     @Test
     void a_sink_that_reports_no_cancel_leaves_the_context_running() {
-      GuardedSink running = new GuardedSink(sink, () -> false);
+      GuardedSink running = new GuardedSink(sink);
       HandlerContext context = new HandlerContext(NODES.stringNode("t1"), running, LABEL, wire);
 
       context.progress(Progress.of(1));

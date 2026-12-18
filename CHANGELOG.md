@@ -7,22 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- A primitive's JSON-RPC methods are registered, and its capability advertised in
-  `server/discover`, only when it has at least one entry: `tools/list` and `tools/call` on a
-  server with no tools now get -32601 (method not found) instead of an empty list.
-- A `cursor` on `tools/list`, `prompts/list`, `resources/list` or `resources/templates/list`
-  gets -32602 "Invalid cursor":
-  clew never issues one.
-- One rule for an allowed origin: `ClewHttpSettings` owns it and `clew.http.allowed-origins` startup
-  failures now start `clew.http.allowed-origins: `. A host with a trailing dot is rejected too.
-  An unset `clew.http.request-timeout` or `clew.http.max-request-bytes` means the default
-  everywhere, instead of failing with a `NullPointerException` when the properties are built by
-  hand.
-- The autoconfigure module's tests also run the engine on a classpath without `clew-http` and
-  Spring MVC (a second surefire execution, `without-http`).
-
 ### Added
 
 - MCP 2026-07-28 model types for discovery and tools (`clew-model`). The content and result
@@ -48,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each request runs on its own virtual thread and is cancelled by interrupt (`clew-engine`).
 - `server/discover`, reporting the supported version, the `tools` capability and the server's
   identity under `_meta["io.modelcontextprotocol/serverInfo"]`.
+- A primitive's JSON-RPC methods are registered, and its capability advertised in
+  `server/discover`, only when it has at least one entry: `tools/list` and `tools/call` on a
+  server with no tools get -32601 (method not found).
+- A `cursor` on `tools/list`, `prompts/list`, `resources/list` or `resources/templates/list`
+  gets -32602 "Invalid cursor": clew never issues one.
 - Tools: `@ClewTool` and `@ClewParam` on Spring bean methods, with one parameter model driving
   both the generated JSON Schema (draft 2020-12, with `$defs`) and argument binding;
   `tools/list` (with an `outputSchema` for structured results) and `tools/call`. An argument's
@@ -251,13 +240,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before dispatch is HTTP 400, whatever its JSON-RPC code. A body whose `Content-Type` is
   missing or not `application/json` (parameters such as `charset` are allowed) gets HTTP 415,
   checked after `Accept` (406) and `Origin` (403) and before the body limit (413).
-- `notifications/cancelled`: a client cancels a running request by its `requestId`. The cancel
-  is honoured only from the authenticated principal (the servlet `Principal`'s name) that issued
-  the request, on the node running it; an anonymous cancel, one from another principal, one for
-  an unknown or finished request, and a repeated one are ignored at DEBUG. An honoured cancel
-  interrupts the handler's thread and the exchange ends with no JSON-RPC response: HTTP 204 with
-  an empty body, or the end of the stream once it is SSE. A non-HTTP engine caller now gets
-  -32022 for an unsupported protocol version even when `clientCapabilities` is also missing.
+- Cancellation of a plain call: the call is cancelled when its stream closes (the client
+  disconnects or the exchange fails) or when `clew.http.request-timeout` passes. Either way the
+  handler's thread is interrupted and nothing more is written to the client. A
+  `notifications/cancelled` is accepted with HTTP 202 like any other notification and ignored at
+  DEBUG; the call it names runs on and answers as usual.
+- A non-HTTP engine caller gets -32022 for an unsupported protocol version even when
+  `clientCapabilities` is also missing.
 - Progress notifications (`clew-api`): declare a `ClewContext` parameter on a handler method
   (it is never an argument and never in the input schema; one with `@ClewParam`, or wrapped in
   another type such as `Optional<ClewContext>`, fails startup) and call
@@ -270,8 +259,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one sent is dropped with one WARN per request, never failing the handler, and a report after
   the request was cancelled is dropped at DEBUG. Call `progress` only on the handler's own
   thread: any other thread gets `IllegalStateException`. `ctx.isCancelled()` is true once the
-  client's cancel reached the request (even if the handler swallowed the interrupt) or the
-  handler's thread is interrupted. Clew implements
+  call was cancelled (even if the handler swallowed the interrupt) or the handler's thread is
+  interrupted. Clew implements
   `ClewContext`; users must not, since later milestones add methods to it.
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
@@ -290,11 +279,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `clew.http.path`: the endpoint path (default `/mcp`);
   - `clew.http.allowed-origins`: the exact `Origin` values to accept, each `scheme://host` with
     an optional `:port` and nothing else, in lower case and without the scheme's default port, as
-    a browser sends it; any other entry fails startup, and `ClewHttpSettings` applies the same
-    check to a user bean (default: loopback only);
+    a browser sends it; a host with a trailing dot or any other entry fails startup with a
+    message that starts `clew.http.allowed-origins: `, and `ClewHttpSettings`, which owns the
+    rule, applies the same check to a user bean (default: loopback only);
   - `clew.http.max-request-bytes`: the request body limit (default 4 MiB, at most
     2147483646 bytes);
   - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none).
+
+  An unset `clew.http.request-timeout` or `clew.http.max-request-bytes` means its default
+  everywhere, including when `ClewHttpSettings` is built by hand.
 - A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
   against clew on the JVM. Every scenario of its active suite passes and none is listed as an
   expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'

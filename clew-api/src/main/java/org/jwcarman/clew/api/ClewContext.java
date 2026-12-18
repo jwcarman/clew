@@ -45,10 +45,10 @@ public interface ClewContext {
   void progress(Progress progress);
 
   /**
-   * Returns whether this request was cancelled: the client's cancel reached it, or the handler's
-   * thread is interrupted (as on a disconnect or timeout). A cancel stays visible even if the
-   * handler caught the {@code InterruptedException} without restoring the interrupt. A long-running
-   * handler should stop.
+   * Returns whether this request was cancelled: its client disconnected, its exchange failed or it
+   * timed out, or the handler's thread is interrupted. A cancel stays visible even if the handler
+   * caught the {@code InterruptedException} without restoring the interrupt. A long-running handler
+   * should stop.
    */
   boolean isCancelled();
 }

@@ -15,17 +15,15 @@
  */
 package org.jwcarman.clew.engine.internal;
 
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 
 /**
  * Per-request view of a {@link ResponseSink} that enforces "any notifications, then exactly one
- * response or one cancellation": nothing is accepted after a response or a cancellation, and only
- * the engine can report a cancellation ({@link #tryCancelled()}); {@link #cancelled()} always
- * throws for a handler.
+ * response": nothing is accepted after the response. {@link #cancelRequested()} forwards to the
+ * transport's sink, which knows whether the request was cancelled.
  *
  * <p>It is bound to the thread that created it, the request thread. Calls from any other thread
  * throw {@link IllegalStateException}. That keeps the delegate single-threaded, so the contract
@@ -34,33 +32,19 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
  */
 public final class GuardedSink implements ResponseSink {
 
-  private static final int OPEN = 0;
-  private static final int RESPONDED = 1;
-  private static final int CANCELLED = 2;
-
   private final ResponseSink delegate;
   private final Thread owner = Thread.currentThread();
-  private final AtomicInteger state = new AtomicInteger(OPEN);
-  private final BooleanSupplier cancelRequested;
+  private final AtomicBoolean responded = new AtomicBoolean();
 
   /** Wraps the transport's sink for one request; must be created on the request thread. */
   public GuardedSink(ResponseSink delegate) {
-    this(delegate, () -> false);
-  }
-
-  /**
-   * Wraps the transport's sink for one request whose cancel state {@code cancelRequested} reports;
-   * must be created on the request thread.
-   */
-  public GuardedSink(ResponseSink delegate, BooleanSupplier cancelRequested) {
     this.delegate = delegate;
-    this.cancelRequested = cancelRequested;
   }
 
   @Override
   public void notify(JsonRpcNotification n) {
     requireOwner();
-    if (state.get() != OPEN) {
+    if (responded.get()) {
       throw ended();
     }
     delegate.notify(n);
@@ -77,45 +61,21 @@ public final class GuardedSink implements ResponseSink {
   /** Sends the response unless the request already ended; returns whether this call sent it. */
   public boolean tryRespond(JsonRpcResponse r) {
     requireOwner();
-    if (!state.compareAndSet(OPEN, RESPONDED)) {
+    if (!responded.compareAndSet(false, true)) {
       return false;
     }
     delegate.respond(r);
     return true;
   }
 
-  /**
-   * Always throws: only the engine reports a cancellation, through {@link #tryCancelled()}, and a
-   * handler that calls this leaves the request open.
-   */
-  @Override
-  public void cancelled() {
-    requireOwner();
-    throw new IllegalStateException("only the engine reports a cancellation");
-  }
-
-  /**
-   * Reports the client's cancellation unless the request already ended; returns whether this call
-   * did. The engine's own path; handlers cannot reach it through {@link ResponseSink}.
-   */
-  public boolean tryCancelled() {
-    requireOwner();
-    if (!state.compareAndSet(OPEN, CANCELLED)) {
-      return false;
-    }
-    delegate.cancelled();
-    return true;
-  }
-
-  /** Returns what the cancel state given at construction reports; callable from any thread. */
+  /** Returns what the transport's sink reports; callable from any thread. */
   @Override
   public boolean cancelRequested() {
-    return cancelRequested.getAsBoolean();
+    return delegate.cancelRequested();
   }
 
-  private IllegalStateException ended() {
-    return new IllegalStateException(
-        state.get() == CANCELLED ? "Request already cancelled" : "Response already sent");
+  private static IllegalStateException ended() {
+    return new IllegalStateException("Response already sent");
   }
 
   private void requireOwner() {

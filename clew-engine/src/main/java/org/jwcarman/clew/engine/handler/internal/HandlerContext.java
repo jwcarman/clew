@@ -32,8 +32,8 @@ import tools.jackson.databind.ObjectMapper;
  * <p>{@link #progress} sends {@code notifications/progress} through the request's sink when the
  * request carried a {@code progressToken}, and does nothing otherwise. A value not greater than the
  * last one sent is dropped, with one WARN per request, since the spec says progress increases. A
- * report after a cancel is dropped at DEBUG. {@link #isCancelled} is true once the client's cancel
- * reached the request (the sink's {@link ResponseSink#cancelRequested()}, which a swallowed
+ * report after a cancel is dropped at DEBUG. {@link #isCancelled} is true once the transport
+ * cancelled the request (the sink's {@link ResponseSink#cancelRequested()}, which a swallowed
  * interrupt does not clear) or the handler's thread is interrupted. Only the creating thread may
  * report progress (the sink is not thread-safe), so its state needs no lock.
  */

@@ -20,7 +20,6 @@ import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.internal.GuardedSink;
-import org.jwcarman.clew.engine.internal.InFlightRequests;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -46,43 +45,25 @@ import tools.jackson.databind.JsonNode;
  * error if it is. Likewise an {@link Error} escapes {@code handle} unanswered, and the transport
  * must answer for it.
  *
- * <p>A client may also cancel a request with {@code notifications/cancelled}. The engine honours it
- * only when the notification's principal is the authenticated principal that issued the request, on
- * this node; a cancel with no principal is ignored at DEBUG, since request ids are small integers
- * any client could guess. An honoured cancel interrupts the request's thread, and the request then
- * ends with {@link ResponseSink#cancelled()} instead of a response, whatever the handler returned
- * or threw. A cancel that arrives after the request ended, or names no running request, does
- * nothing.
+ * <p>The engine keeps no record of running requests. A {@code notifications/cancelled} is accepted
+ * like any other notification and does nothing: a plain call is cancelled only by its transport,
+ * which interrupts the request thread and reports the cancel through {@link
+ * ResponseSink#cancelRequested()}.
  *
- * <p>The engine is stateless with one documented exception: the map of in-flight requests a cancel
- * can reach. It only points at running threads, each entry is removed however its request ends, and
- * losing it loses nothing but a cancel. Every other field is an immutable collaborator, so one
- * instance serves all requests concurrently. It calls {@code sink.respond} or {@code
- * sink.cancelled} at most once per request and never calls {@code notify} afterwards; handlers
- * receive a guarded view of the sink that enforces the same rule.
+ * <p>The engine is stateless: every field is an immutable collaborator, so one instance serves all
+ * requests concurrently. It calls {@code sink.respond} at most once per request and never calls
+ * {@code notify} afterwards; handlers receive a guarded view of the sink that enforces the same
+ * rule.
  */
 public final class ClewEngine {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewEngine.class);
 
-  private static final String CANCELLED = "notifications/cancelled";
-  private static final String REQUEST_ID = "requestId";
-  private static final String REASON = "reason";
-
   private final MethodRegistry registry;
-  private final InFlightRequests inFlight = new InFlightRequests();
 
   /** Creates an engine over the given registry. Transports own the JSON codec. */
   public ClewEngine(MethodRegistry registry) {
     this.registry = Objects.requireNonNull(registry, "registry");
-  }
-
-  /**
-   * Returns how many requests are registered for cancellation: a diagnostics hook, for a gauge or a
-   * test that checks no entry outlives its request.
-   */
-  public int inFlightCount() {
-    return inFlight.size();
   }
 
   /**
@@ -106,8 +87,8 @@ public final class ClewEngine {
 
   /**
    * Handles a notification. A notification whose context carries no supported protocol version is
-   * ignored at DEBUG. {@code notifications/cancelled} cancels the named request when it was issued
-   * by the context's principal; every other notification is ignored.
+   * ignored at DEBUG. Every other notification, {@code notifications/cancelled} included, is
+   * accepted and ignored at DEBUG.
    */
   public void handleNotification(JsonRpcNotification n, RequestContext ctx) {
     if (!ProtocolVersions.isSupported(ctx.protocolVersion())) {
@@ -119,69 +100,18 @@ public final class ClewEngine {
       }
       return;
     }
-    if (CANCELLED.equals(n.method())) {
-      cancel(n.params(), ctx.principal());
-      return;
-    }
     if (LOG.isDebugEnabled()) {
       LOG.debug("Ignoring notification {}", LogSafe.clientString(n.method()));
     }
   }
 
-  private void cancel(JsonNode params, String principal) {
-    JsonNode requestId = params == null ? null : params.get(REQUEST_ID);
-    if (requestId == null || !(requestId.isString() || requestId.isIntegralNumber())) {
-      LOG.debug("Ignoring notifications/cancelled without a valid requestId");
-      return;
-    }
-    if (principal == null) {
-      if (LOG.isDebugEnabled()) {
-        LOG.debug(
-            "Ignoring anonymous notifications/cancelled for request {}",
-            LogSafe.clientString(requestId.toString()));
-      }
-      return;
-    }
-    boolean found = inFlight.cancel(principal, requestId);
-    if (LOG.isDebugEnabled()) {
-      JsonNode reason = params.get(REASON);
-      LOG.debug(
-          found
-              ? "Cancelled request {} (reason: {})"
-              : "Ignoring notifications/cancelled for {}: no request in flight (reason: {})",
-          LogSafe.clientString(requestId.toString()),
-          LogSafe.clientString(reason != null && reason.isString() ? reason.asString() : null));
-    }
-  }
-
   private void handleRequest(JsonRpcRequest request, RequestContext ctx, ResponseSink transport) {
-    JsonRpcResponse response = null;
-    RuntimeException failure = null;
-    InFlightRequests.Registration registration = inFlight.register(ctx.principal(), request.id());
-    GuardedSink sink = new GuardedSink(transport, registration::cancelRequested);
+    GuardedSink sink = new GuardedSink(transport);
+    JsonRpcResponse response;
     try {
       response = dispatch(request, ctx, sink);
     } catch (RuntimeException e) {
-      failure = e;
-    } finally {
-      registration.close();
-    }
-    if (registration.cancelRequested()) {
-      // The client cancelled: whatever the handler produced, result or failure, is discarded
-      // unexamined, so a handler that swallowed the interrupt and threw logs no WARN.
-      Thread.currentThread().interrupt();
-      if (failure != null && LOG.isDebugEnabled()) {
-        // The class only: the message may carry details never meant for logs at this level.
-        LOG.debug(
-            "Cancelled request {} ended with {}",
-            LogSafe.clientString(request.method()),
-            failure.getClass().getName());
-      }
-      sink.tryCancelled();
-      return;
-    }
-    if (failure != null) {
-      response = failureResponse(request, failure);
+      response = failureResponse(request, e);
     }
     if (response != null && !sink.tryRespond(response) && LOG.isWarnEnabled()) {
       LOG.warn(
