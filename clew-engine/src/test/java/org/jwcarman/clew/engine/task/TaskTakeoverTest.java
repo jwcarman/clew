@@ -104,7 +104,7 @@ class TaskTakeoverTest {
   private static Function<String, TaskWork> never(AtomicBoolean asked) {
     return tool -> {
       asked.set(true);
-      return (record, ctx) -> RESULT;
+      return (task, ctx) -> RESULT;
     };
   }
 
@@ -122,7 +122,7 @@ class TaskTakeoverTest {
       CountDownLatch inThree = new CountDownLatch(1);
       CountDownLatch never = new CountDownLatch(1);
       TaskWork work =
-          (record, ctx) -> {
+          (task, ctx) -> {
             ctx.step("one", Integer.class, one::incrementAndGet);
             ctx.step("two", Integer.class, two::incrementAndGet);
             String three =
@@ -147,9 +147,9 @@ class TaskTakeoverTest {
             result.put("three", three);
             return result;
           };
-      TaskRecord record = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
-      store.create(record);
-      nodeA.start(record, work);
+      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      store.create(task);
+      nodeA.start(task, work);
       inThree.await();
       nodeA.close();
       threads.joinAll();
@@ -180,7 +180,7 @@ class TaskTakeoverTest {
       AtomicInteger runs = new AtomicInteger();
       Function<String, TaskWork> counting =
           tool ->
-              (record, ctx) -> {
+              (task, ctx) -> {
                 runs.incrementAndGet();
                 return RESULT;
               };

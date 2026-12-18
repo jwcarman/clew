@@ -391,8 +391,7 @@ class ClewHttpControllerTest {
       JsonNode error = body(response).path("error");
       assertThat(error.path("code").asInt())
           .isEqualTo(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY);
-      assertThat(error.path("data").toString())
-          .isEqualTo("{\"requiredCapabilities\":{\"elicitation\":{}}}");
+      assertThat(error.path("data")).hasToString("{\"requiredCapabilities\":{\"elicitation\":{}}}");
     }
 
     @Test

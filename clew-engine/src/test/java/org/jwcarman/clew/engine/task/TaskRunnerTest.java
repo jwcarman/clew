@@ -118,9 +118,9 @@ class TaskRunnerTest {
   }
 
   private void startTask(TaskRunner on, TaskWork work) {
-    TaskRecord record = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
-    store.create(record);
-    on.start(record, work);
+    TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+    store.create(task);
+    on.start(task, work);
   }
 
   private TaskRecord stored() {
@@ -172,21 +172,21 @@ class TaskRunnerTest {
     final AtomicInteger lateStepRuns = new AtomicInteger();
 
     @Override
-    public JsonNode run(TaskRecord record, ClewContext ctx) {
+    public JsonNode run(TaskRecord task, ClewContext ctx) {
       started.countDown();
       boolean interrupted = false;
       while (true) {
         try {
           release.await();
           break;
-        } catch (InterruptedException e) {
+        } catch (InterruptedException _) {
           interrupted = true;
         }
       }
       ctx.progress(Progress.of(1).withMessage("late"));
       try {
         ctx.step("late", Integer.class, lateStepRuns::incrementAndGet);
-      } catch (IllegalStateException refused) {
+      } catch (IllegalStateException _) {
         lateStepFailed.set(true);
       }
       if (interrupted) {
@@ -205,13 +205,13 @@ class TaskRunnerTest {
     final AtomicBoolean cancelledSeen = new AtomicBoolean();
 
     @Override
-    public JsonNode run(TaskRecord record, ClewContext ctx) {
+    public JsonNode run(TaskRecord task, ClewContext ctx) {
       started.countDown();
       while (true) {
         try {
           release.await();
           return RESULT;
-        } catch (InterruptedException e) {
+        } catch (InterruptedException _) {
           // This work ignores interrupts, as a blocking call that swallows them would.
           interrupted.set(true);
           cancelledSeen.set(ctx.isCancelled());
@@ -226,14 +226,14 @@ class TaskRunnerTest {
 
     @Test
     void a_returned_value_completes_with_the_tool_result() throws InterruptedException {
-      startTask(runner, (record, ctx) -> RESULT);
+      startTask(runner, (task, ctx) -> RESULT);
       threads.joinAll();
 
-      TaskRecord record = stored();
-      assertThat(record.phase().state()).isEqualTo(TaskState.COMPLETED);
-      assertThat(record.phase().outcome()).isEqualTo(RESULT);
-      assertThat(record.phase().lastUpdatedAt()).isEqualTo(T0);
-      assertThat(record.lease()).isNull();
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(task.phase().outcome()).isEqualTo(RESULT);
+      assertThat(task.phase().lastUpdatedAt()).isEqualTo(T0);
+      assertThat(task.lease()).isNull();
       assertThat(runner.isRunning(ID)).isFalse();
       assertThat(threads.threads()).allMatch(Thread::isVirtual);
     }
@@ -242,7 +242,7 @@ class TaskRunnerTest {
     void a_tool_error_completes_with_is_error_true() throws InterruptedException {
       ObjectNode toolError =
           object("{\"content\":[{\"type\":\"text\",\"text\":\"nope\"}],\"isError\":true}");
-      startTask(runner, (record, ctx) -> toolError);
+      startTask(runner, (task, ctx) -> toolError);
       threads.joinAll();
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
@@ -253,7 +253,7 @@ class TaskRunnerTest {
     void a_protocol_error_fails_with_that_error() throws InterruptedException {
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             throw new JsonRpcException.ProtocolError(-32042, "Nope", object("{\"x\":1}"));
           });
       threads.joinAll();
@@ -271,7 +271,7 @@ class TaskRunnerTest {
         throws InterruptedException {
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             throw new IllegalStateException("boom");
           });
       threads.joinAll();
@@ -290,10 +290,10 @@ class TaskRunnerTest {
       TaskRunner small = runner(NODE_A, 100);
       startTask(
           small,
-          (record, ctx) -> {
+          (task, ctx) -> {
             try {
               ctx.step("big", String.class, () -> "x".repeat(200));
-            } catch (IllegalStateException swallowed) {
+            } catch (IllegalStateException _) {
               // The round remembers it is over the cap.
             }
             return RESULT;
@@ -318,7 +318,7 @@ class TaskRunnerTest {
       threads.joinAll();
 
       Optional<TaskRecord> resumed =
-          runner.resume(ID, "alice", ANSWER, tool -> (record, ctx) -> RESULT);
+          runner.resume(ID, "alice", ANSWER, tool -> (task, ctx) -> RESULT);
       threads.joinAll();
 
       assertThat(resumed).isPresent();
@@ -338,11 +338,11 @@ class TaskRunnerTest {
           "alice",
           object("{\"name\":{\"action\":\"maybe\"}}"),
           tool ->
-              (record, ctx) -> {
+              (task, ctx) -> {
                 ctx.step("one", String.class, () -> "a");
                 try {
                   ctx.elicit("name", "Your name?", Name.class);
-                } catch (JsonRpcException swallowed) {
+                } catch (JsonRpcException _) {
                   // The round remembers its failure.
                 }
                 return RESULT;
@@ -360,7 +360,7 @@ class TaskRunnerTest {
 
   /** Runs step one, then asks for a name; once answered, runs step two and returns. */
   static TaskWork parkAfterOneStep(AtomicInteger stepTwoRuns) {
-    return (record, ctx) -> {
+    return (task, ctx) -> {
       ctx.step("one", String.class, () -> "a");
       Name name = ctx.elicitOrThrow("name", "Your name?", Name.class);
       ctx.step(
@@ -387,17 +387,17 @@ class TaskRunnerTest {
       startTask(runner, parkAfterOneStep());
       threads.joinAll();
 
-      TaskRecord record = stored();
-      assertThat(record.phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
-      assertThat(record.lease()).isNull();
-      assertThat(record.input().pendingKey()).isEqualTo("name");
-      assertThat(record.input().inputResponses()).isNull();
-      JsonNode request = record.input().pendingRequest();
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+      assertThat(task.lease()).isNull();
+      assertThat(task.input().pendingKey()).isEqualTo("name");
+      assertThat(task.input().inputResponses()).isNull();
+      JsonNode request = task.input().pendingRequest();
       assertThat(request.get("method").asString()).isEqualTo("elicitation/create");
       assertThat(request.at("/params/message").asString()).isEqualTo("Your name?");
       assertThat(request.at("/params/requestedSchema/properties/name/type").asString())
           .isEqualTo("string");
-      assertThat(record.journal()).hasSize(2);
+      assertThat(task.journal()).hasSize(2);
       assertThat(runner.isRunning(ID)).isFalse();
     }
 
@@ -495,7 +495,7 @@ class TaskRunnerTest {
       List<String> seen = new CopyOnWriteArrayList<>();
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             ctx.progress(Progress.of(1).withTotal(4));
             seen.add(stored().phase().statusMessage());
             ctx.progress(Progress.of(2.5));
@@ -524,7 +524,7 @@ class TaskRunnerTest {
       List<Integer> sizes = new CopyOnWriteArrayList<>();
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             ctx.step("one", String.class, () -> "a");
             ctx.step(
                 "two",
@@ -574,7 +574,7 @@ class TaskRunnerTest {
       startTask(runner, work);
       work.started.await();
 
-      store.update(ID, record -> record.cancel(clock.instant()));
+      store.update(ID, task -> task.cancel(clock.instant()));
       assertThat(threads.threads()).allMatch(Thread::isAlive);
       assertThat(work.interrupted).isFalse();
       heartbeat.beat();
@@ -593,7 +593,7 @@ class TaskRunnerTest {
       startTask(runner, work);
       work.started.await();
 
-      store.update(ID, record -> record.cancel(clock.instant()));
+      store.update(ID, task -> task.cancel(clock.instant()));
       heartbeat.beat();
       threads.joinAll();
 
@@ -610,7 +610,7 @@ class TaskRunnerTest {
       work.started.await();
       Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
 
-      store.update(ID, record -> record.withLease(other));
+      store.update(ID, task -> task.withLease(other));
       heartbeat.beat();
       threads.joinAll();
 
@@ -642,7 +642,7 @@ class TaskRunnerTest {
       AtomicInteger stepTwoRuns = new AtomicInteger();
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             try {
               ctx.step(
                   "one",
@@ -651,12 +651,12 @@ class TaskRunnerTest {
                     store.update(ID, current -> current.withLease(other));
                     return "a";
                   });
-            } catch (IllegalStateException swallowed) {
+            } catch (IllegalStateException _) {
               // The round latches the recorder's failure.
             }
             try {
               ctx.step("two", Integer.class, stepTwoRuns::incrementAndGet);
-            } catch (IllegalStateException swallowed) {
+            } catch (IllegalStateException _) {
               // Still latched.
             }
             return RESULT;
@@ -689,21 +689,20 @@ class TaskRunnerTest {
     @Test
     void a_closed_runner_starts_nothing() {
       runner.close();
-      TaskRecord record = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
-      store.create(record);
+      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      store.create(task);
       TaskWork work = (r, ctx) -> RESULT;
 
-      assertThatThrownBy(() -> runner.start(record, work))
-          .isInstanceOf(IllegalStateException.class);
+      assertThatThrownBy(() -> runner.start(task, work)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void a_record_held_by_another_node_is_not_started() {
-      TaskRecord record = claimed(ID, NODE_B, TakeoverPolicy.RESUME);
-      store.create(record);
+      TaskRecord task = claimed(ID, NODE_B, TakeoverPolicy.RESUME);
+      store.create(task);
       TaskWork work = (r, ctx) -> RESULT;
 
-      assertThatThrownBy(() -> runner.start(record, work))
+      assertThatThrownBy(() -> runner.start(task, work))
           .isInstanceOf(IllegalArgumentException.class);
     }
   }
@@ -744,17 +743,17 @@ class TaskRunnerTest {
       startTask(runner, stale);
       stale.started.await();
       Lease newer = new Lease(NODE_A, T0.plus(Duration.ofMinutes(5)));
-      store.update(ID, record -> record.withLease(newer));
+      store.update(ID, task -> task.withLease(newer));
 
       stale.release.countDown();
       threads.joinAll();
 
       assertThat(stale.lateStepFailed).isTrue();
-      TaskRecord record = stored();
-      assertThat(record.phase().state()).isEqualTo(TaskState.WORKING);
-      assertThat(record.phase().statusMessage()).isNull();
-      assertThat(record.lease()).isEqualTo(newer);
-      assertThat(record.journal()).isEmpty();
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(task.phase().statusMessage()).isNull();
+      assertThat(task.lease()).isEqualTo(newer);
+      assertThat(task.journal()).isEmpty();
       assertThat(warnings()).isEmpty();
     }
 
@@ -763,7 +762,7 @@ class TaskRunnerTest {
       AtomicInteger stepTwoRuns = new AtomicInteger();
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             try {
               ctx.step(
                   "one",
@@ -772,12 +771,12 @@ class TaskRunnerTest {
                     store.ignoreMutations(true);
                     return "a";
                   });
-            } catch (IllegalStateException refused) {
+            } catch (IllegalStateException _) {
               // The round latches the refused write.
             }
             try {
               ctx.step("two", Integer.class, stepTwoRuns::incrementAndGet);
-            } catch (IllegalStateException refused) {
+            } catch (IllegalStateException _) {
               // Still latched.
             }
             return RESULT;
@@ -786,10 +785,10 @@ class TaskRunnerTest {
       store.ignoreMutations(false);
 
       assertThat(stepTwoRuns).hasValue(0);
-      TaskRecord record = stored();
-      assertThat(record.phase().state()).isEqualTo(TaskState.WORKING);
-      assertThat(record.journal()).isEmpty();
-      assertThat(record.lease().owner()).isEqualTo(NODE_A);
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(task.journal()).isEmpty();
+      assertThat(task.lease().owner()).isEqualTo(NODE_A);
       assertThat(warnings()).isEmpty();
     }
 
@@ -797,7 +796,7 @@ class TaskRunnerTest {
     void an_error_from_the_work_fails_the_task_and_is_rethrown() throws InterruptedException {
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             throw new Boom("bad");
           });
       threads.joinAll();
@@ -821,7 +820,7 @@ class TaskRunnerTest {
       });
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             failing.set(true);
             return RESULT;
           });
@@ -844,7 +843,7 @@ class TaskRunnerTest {
       });
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             Thread.currentThread().interrupt();
             return RESULT;
           });
@@ -861,7 +860,7 @@ class TaskRunnerTest {
       Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
       startTask(
           runner,
-          (record, ctx) -> {
+          (task, ctx) -> {
             store.update(ID, current -> current.withLease(other));
             throw new IllegalStateException("boom");
           });

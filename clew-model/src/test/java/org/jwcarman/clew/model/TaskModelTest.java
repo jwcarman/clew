@@ -194,7 +194,9 @@ class TaskModelTest {
 
     @Test
     void input_required_rejects_empty_input_requests() {
-      assertThatThrownBy(() -> detailed(TaskStatus.WORKING).withInputRequests(Map.of()))
+      GetTaskResult working = detailed(TaskStatus.WORKING);
+
+      assertThatThrownBy(() -> working.withInputRequests(Map.of()))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("inputRequests");
     }
@@ -235,6 +237,8 @@ class TaskModelTest {
 
     @Test
     void a_result_is_rejected_unless_completed() {
+      Map<String, Object> result = map("{}");
+
       assertThatThrownBy(() ->
               new GetTaskResult(
                   null,
@@ -247,7 +251,7 @@ class TaskModelTest {
                   null,
                   null,
                   null,
-                  map("{}"),
+                  result,
                   null))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("result");
@@ -255,6 +259,8 @@ class TaskModelTest {
 
     @Test
     void an_error_is_rejected_unless_failed() {
+      Map<String, Object> error = map("{}");
+
       assertThatThrownBy(() ->
               new GetTaskResult(
                   null,
@@ -268,7 +274,7 @@ class TaskModelTest {
                   null,
                   null,
                   null,
-                  map("{}")))
+                  error))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("error");
     }
@@ -309,7 +315,9 @@ class TaskModelTest {
 
       assertThat(completed.result()).containsOnlyKeys("a");
       assertThat(failed.error()).containsOnlyKeys("a");
-      assertThatThrownBy(() -> completed.result().put("c", 3))
+      Map<String, Object> result = completed.result();
+
+      assertThatThrownBy(() -> result.put("c", 3))
           .isInstanceOf(UnsupportedOperationException.class);
     }
 

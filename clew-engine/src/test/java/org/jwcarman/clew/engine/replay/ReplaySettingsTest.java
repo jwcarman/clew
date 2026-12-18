@@ -28,8 +28,8 @@ class ReplaySettingsTest {
 
   @Test
   void defaults_are_ten_minutes_and_64_kib() {
-    assertThat(ReplaySettings.DEFAULTS)
-        .isEqualTo(new ReplaySettings(Duration.ofMinutes(10), 65_536));
+    assertThat(new ReplaySettings(Duration.ofMinutes(10), 65_536))
+        .isEqualTo(ReplaySettings.DEFAULTS);
   }
 
   @Test

@@ -347,6 +347,7 @@ class ElicitationShapeTest {
               Choices.class);
 
       assertThat(types)
+          .isNotEmpty()
           .allSatisfy(type -> {
             ObjectNode params = BINDING.createObjectNode();
             params.put("mode", "form");

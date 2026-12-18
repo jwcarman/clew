@@ -187,7 +187,7 @@ class ToolHandlersTaskTest {
     public String swallowing(ClewContext ctx) {
       try {
         return ctx.step("work", String.class, () -> "worked " + work.incrementAndGet());
-      } catch (Exception e) {
+      } catch (Exception _) {
         return "swallowed";
       }
     }
@@ -260,17 +260,17 @@ class ToolHandlersTaskTest {
   private boolean originalAdditive;
 
   @BeforeEach
-  void capture_handler_logs() {
+  void capture_handler_logs_and_register_tools() {
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
     handlerLogger.setLevel(Level.DEBUG);
     handlerLogger.setAdditive(false);
     logs.start();
     handlerLogger.addAppender(logs);
+    registerTools();
   }
 
-  @BeforeEach
-  void register_tools() {
+  private void registerTools() {
     ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
     ToolRegistry registry = new ToolRegistry();
     Arrays.stream(TaskTools.class.getDeclaredMethods())
@@ -564,7 +564,7 @@ class ToolHandlersTaskTest {
                   .orElseThrow(),
               new ToolSchemaGenerator(json)));
       ExceptionTranslators none = new ExceptionTranslators(List.of());
-      ToolHandlers handlers =
+      ToolHandlers withoutRunner =
           new ToolHandlers(
               registry,
               new ToolResultMapper(json),
@@ -574,7 +574,7 @@ class ToolHandlersTaskTest {
               new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock));
       MethodRegistry registered = new MethodRegistry();
 
-      assertThatThrownBy(() -> handlers.registerWith(registered))
+      assertThatThrownBy(() -> withoutRunner.registerWith(registered))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith("Tool 'slow' (")
           .hasMessageEndingWith(") is a task tool, but no task runner was given");

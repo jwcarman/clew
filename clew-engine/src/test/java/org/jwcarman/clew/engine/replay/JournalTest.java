@@ -191,7 +191,8 @@ class JournalTest {
       Journal answered = sample().answer(tree("{\"action\":\"cancel\"}"));
 
       assertThat(answered).isNotEqualTo(sample());
-      assertThat(Journal.empty()).isNotEqualTo(sample()).isNotEqualTo("[]");
+      Object notAJournal = "[]";
+      assertThat(Journal.empty()).isNotEqualTo(sample()).isNotEqualTo(notAJournal);
     }
 
     @Test

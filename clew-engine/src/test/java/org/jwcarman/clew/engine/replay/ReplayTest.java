@@ -980,7 +980,7 @@ class ReplayTest {
 
     @Test
     void the_interval_is_one_minute() {
-      assertThat(Replay.UNKNOWN_KEY_WARNING_INTERVAL).isEqualTo(Duration.ofMinutes(1));
+      assertThat(Duration.ofMinutes(1)).isEqualTo(Replay.UNKNOWN_KEY_WARNING_INTERVAL);
     }
 
     @Test
@@ -1036,7 +1036,7 @@ class ReplayTest {
     private static void awaitQuietly(CountDownLatch latch) {
       try {
         latch.await();
-      } catch (InterruptedException e) {
+      } catch (InterruptedException _) {
         Thread.currentThread().interrupt();
       }
     }
@@ -1134,7 +1134,7 @@ class ReplayTest {
           round -> {
             try {
               return round.step("big", String.class, k -> "x".repeat(200));
-            } catch (IllegalStateException e) {
+            } catch (IllegalStateException _) {
               throw new ClewToolException("could not look it up");
             }
           };
@@ -1165,7 +1165,7 @@ class ReplayTest {
           round -> {
             try {
               round.step("other", String.class, k -> "x");
-            } catch (InvalidParams e) {
+            } catch (InvalidParams _) {
               return "swallowed";
             }
             return "unreachable";
@@ -1186,7 +1186,7 @@ class ReplayTest {
           round -> {
             try {
               round.step("other", String.class, k -> "x");
-            } catch (InvalidParams e) {
+            } catch (InvalidParams _) {
               throw new ClewToolException("replaced");
             }
             return "unreachable";
@@ -1205,7 +1205,7 @@ class ReplayTest {
           round -> {
             try {
               return greeter(round);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException _) {
               return "swallowed";
             }
           };
@@ -1379,7 +1379,7 @@ class ReplayTest {
       boolean returned = true;
       try {
         handler.apply(round);
-      } catch (RuntimeException e) {
+      } catch (RuntimeException _) {
         returned = false;
       }
       return replay.settle(round, request, ANONYMOUS, LABEL, returned, handoff);
@@ -1435,7 +1435,7 @@ class ReplayTest {
           round -> {
             try {
               return worker(round);
-            } catch (Exception e) {
+            } catch (Exception _) {
               return "swallowed";
             }
           };

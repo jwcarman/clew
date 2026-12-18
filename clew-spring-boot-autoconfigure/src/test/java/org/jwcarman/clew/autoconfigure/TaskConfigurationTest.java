@@ -23,6 +23,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -44,6 +46,7 @@ import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.engine.task.TaskSettings;
+import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.engine.tool.ToolHandlers;
 import org.jwcarman.clew.model.ProtocolVersion;
@@ -114,6 +117,31 @@ class TaskConfigurationTest {
     @Override
     public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
       return delegate.update(taskId, mutation);
+    }
+  }
+
+  /** A store that signals once a task it holds has settled as completed. */
+  public static class CompletionSignalStore implements TaskStore {
+    private final InMemoryTaskStore delegate = new InMemoryTaskStore(Clock.systemUTC());
+    final CountDownLatch completed = new CountDownLatch(1);
+
+    @Override
+    public TaskRecord create(TaskRecord initial) {
+      return delegate.create(initial);
+    }
+
+    @Override
+    public Optional<TaskRecord> get(String taskId) {
+      return delegate.get(taskId);
+    }
+
+    @Override
+    public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
+      Optional<TaskRecord> updated = delegate.update(taskId, mutation);
+      if (updated.filter(task -> task.phase().state() == TaskState.COMPLETED).isPresent()) {
+        completed.countDown();
+      }
+      return updated;
     }
   }
 
@@ -256,28 +284,26 @@ class TaskConfigurationTest {
             assertThat(tasks.settings()).isSameAs(settings);
             assertThat(tasks.runner()).isSameAs(context.getBean(TaskRunner.class));
             // The runner accepts a task only under a lease held by its own node ID.
-            tasks.runner().start(leasedTo(settings.nodeId(), "mine"), (record, ctx) -> RESULT);
+            tasks.runner().start(leasedTo(settings.nodeId(), "mine"), (task, ctx) -> RESULT);
             TaskRecord foreign = leasedTo(settings.nodeId() + "-other", "theirs");
-            assertThatThrownBy(() -> tasks.runner().start(foreign, (record, ctx) -> RESULT))
+            TaskRunner taskRunner = tasks.runner();
+            assertThatThrownBy(() -> taskRunner.start(foreign, (task, ctx) -> RESULT))
                 .isInstanceOf(IllegalArgumentException.class);
           });
     }
 
     @Test
     void a_task_tool_runs_end_to_end_with_the_configured_node_id() {
+      CompletionSignalStore store = new CompletionSignalStore();
       runner
           .withBean(Slow.class)
+          .withBean(TaskStore.class, () -> store)
           .withPropertyValues("clew.tasks.node-id=node-a", "clew.tasks.poll-interval=50ms")
           .run(context -> {
             JsonNode created = call(context, "tools/call", "{\"name\":\"slow\",\"arguments\":{}}");
             String taskId = created.get("taskId").asString();
-            JsonNode finished = created;
-            for (int i = 0;
-                i < 200 && !"completed".equals(finished.path("status").asString());
-                i++) {
-              Thread.sleep(25);
-              finished = call(context, "tasks/get", "{\"taskId\":\"" + taskId + "\"}");
-            }
+            assertThat(store.completed.await(10, TimeUnit.SECONDS)).isTrue();
+            JsonNode finished = call(context, "tasks/get", "{\"taskId\":\"" + taskId + "\"}");
             assertThat(finished.get("status").asString()).isEqualTo("completed");
             assertThat(context.getBean(TaskSettings.class).nodeId()).isEqualTo("node-a");
           });
@@ -317,15 +343,18 @@ class TaskConfigurationTest {
     @Test
     void closing_the_context_closes_the_runner() {
       AtomicReference<TaskRunner> seen = new AtomicReference<>();
-      AtomicReference<TaskRecord> record = new AtomicReference<>();
+      AtomicReference<TaskRecord> task = new AtomicReference<>();
       runner
           .withBean(Slow.class)
           .run(context -> {
             seen.set(context.getBean(TaskRunner.class));
-            record.set(leasedTo(context.getBean(TaskSettings.class).nodeId(), "late"));
+            task.set(leasedTo(context.getBean(TaskSettings.class).nodeId(), "late"));
           });
 
-      assertThatThrownBy(() -> seen.get().start(record.get(), (r, ctx) -> RESULT))
+      TaskRunner started = seen.get();
+      TaskRecord late = task.get();
+
+      assertThatThrownBy(() -> started.start(late, (r, ctx) -> RESULT))
           .isInstanceOf(IllegalStateException.class);
     }
 

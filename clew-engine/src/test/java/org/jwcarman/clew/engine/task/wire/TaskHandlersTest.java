@@ -134,7 +134,7 @@ class TaskHandlersTest {
           heartbeat);
   private final Function<String, TaskWork> workFor =
       tool ->
-          (record, ctx) -> {
+          (task, ctx) -> {
             try {
               release.await();
             } catch (InterruptedException e) {
@@ -207,7 +207,7 @@ class TaskHandlersTest {
     return "{\"taskId\":\"" + taskId + "\"}";
   }
 
-  private static TaskRecord record(String taskId, String principal) {
+  private static TaskRecord taskRecord(String taskId, String principal) {
     TaskRequest request =
         new TaskRequest(
             "slow",
@@ -221,7 +221,7 @@ class TaskHandlersTest {
   }
 
   private static TaskRecord newRecord(String taskId, String principal) {
-    TaskRecord base = record(taskId, principal);
+    TaskRecord base = taskRecord(taskId, principal);
     TaskRequest old = base.request();
     TaskRequest request =
         new TaskRequest(
@@ -238,7 +238,8 @@ class TaskHandlersTest {
 
   private TaskRecord waitingForName() {
     TaskRecord waiting =
-        record(ID, "alice").awaitInput("name", JSON.readTree(ELICIT), JSON.createArrayNode(), T0);
+        taskRecord(ID, "alice")
+            .awaitInput("name", JSON.readTree(ELICIT), JSON.createArrayNode(), T0);
     return store.create(waiting);
   }
 
@@ -258,7 +259,7 @@ class TaskHandlersTest {
 
     @Test
     void each_task_method_needs_the_extension_and_answers_32021() {
-      store.create(record(ID, "alice"));
+      store.create(taskRecord(ID, "alice"));
 
       for (String method : List.of("tasks/get", "tasks/update", "tasks/cancel")) {
         JsonRpcError error =
@@ -282,7 +283,7 @@ class TaskHandlersTest {
 
     @Test
     void tasks_result_and_tasks_list_are_method_not_found() {
-      store.create(record(ID, "alice"));
+      store.create(taskRecord(ID, "alice"));
 
       assertThat(errorOf(asAlice("tasks/result", params(ID))).code())
           .isEqualTo(ErrorCodes.METHOD_NOT_FOUND);
@@ -297,7 +298,7 @@ class TaskHandlersTest {
     @Test
     void unknown_expired_and_foreign_tasks_are_indistinguishable() {
       // Both are abandoned (working, no lease), so any takeover would change them.
-      TaskRecord expiredOne = store.create(record("expired", "alice"));
+      TaskRecord expiredOne = store.create(taskRecord("expired", "alice"));
       // Created while the first is live (the store evicts on create), but it outlives it.
       TaskRecord bobs = store.create(newRecord("bobs", "bob"));
       clock.advance(TTL);
@@ -343,7 +344,7 @@ class TaskHandlersTest {
 
     @Test
     void an_anonymous_caller_owns_only_anonymous_tasks() {
-      store.create(record(ID, null));
+      store.create(taskRecord(ID, null));
 
       JsonRpcResponse anonymous = send("tasks/get", params(ID), ctx(DECLARED, null));
       JsonRpcResponse alice = asAlice("tasks/get", params(ID));
@@ -354,7 +355,7 @@ class TaskHandlersTest {
 
     @Test
     void an_anonymous_caller_cannot_read_alices_task() {
-      store.create(record(ID, "alice"));
+      store.create(taskRecord(ID, "alice"));
 
       JsonRpcResponse anonymous = send("tasks/get", params(ID), ctx(DECLARED, null));
 
@@ -372,7 +373,7 @@ class TaskHandlersTest {
 
     @Test
     void a_task_stays_readable_for_its_whole_ttl() {
-      store.create(record(ID, "alice"));
+      store.create(taskRecord(ID, "alice"));
 
       clock.advance(TTL.minusMillis(1));
       assertThat(resultOf(asAlice("tasks/get", params(ID))).get("status").asString())
@@ -388,7 +389,7 @@ class TaskHandlersTest {
 
     @Test
     void get_is_complete_typed_and_never_carries_request_state() {
-      store.create(record(ID, "alice"));
+      store.create(taskRecord(ID, "alice"));
 
       JsonNode result = resultOf(asAlice("tasks/get", params(ID)));
 
@@ -413,7 +414,8 @@ class TaskHandlersTest {
     @Test
     void get_answers_with_the_state_it_read_even_when_it_takes_the_task_over() {
       TaskRecord abandoned =
-          record(ID, "alice").withLease(new Lease("node-gone", T0.plus(Duration.ofSeconds(30))));
+          taskRecord(ID, "alice")
+              .withLease(new Lease("node-gone", T0.plus(Duration.ofSeconds(30))));
       store.create(abandoned);
       clock.advance(Duration.ofSeconds(31));
 
@@ -474,7 +476,8 @@ class TaskHandlersTest {
     void update_of_a_working_task_acks_and_changes_nothing() {
       TaskRecord working =
           store.create(
-              record(ID, "alice").withLease(new Lease("node-b", T0.plus(Duration.ofSeconds(30)))));
+              taskRecord(ID, "alice")
+                  .withLease(new Lease("node-b", T0.plus(Duration.ofSeconds(30)))));
 
       JsonNode ack =
           resultOf(asAlice("tasks/update", "{\"taskId\":\"task-1\",\"inputResponses\":{}}"));
@@ -501,7 +504,7 @@ class TaskHandlersTest {
 
     @Test
     void cancel_acks_and_get_shows_cancelled() {
-      store.create(record(ID, "alice"));
+      store.create(taskRecord(ID, "alice"));
 
       JsonNode ack = resultOf(asAlice("tasks/cancel", params(ID)));
 
@@ -512,7 +515,7 @@ class TaskHandlersTest {
 
     @Test
     void cancel_of_a_terminal_task_is_the_same_ack() {
-      store.create(record(ID, "alice").settle(TaskState.COMPLETED, RESULT, T0));
+      store.create(taskRecord(ID, "alice").settle(TaskState.COMPLETED, RESULT, T0));
 
       JsonNode ack = resultOf(asAlice("tasks/cancel", params(ID)));
 

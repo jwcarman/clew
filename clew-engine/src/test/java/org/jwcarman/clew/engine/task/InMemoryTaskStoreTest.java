@@ -43,9 +43,9 @@ class InMemoryTaskStoreTest {
 
   @Test
   void create_then_get_resolves_immediately() {
-    TaskRecord record = store.create(TaskFixtures.working("t1"));
+    TaskRecord task = store.create(TaskFixtures.working("t1"));
 
-    assertThat(store.get("t1")).containsSame(record);
+    assertThat(store.get("t1")).containsSame(task);
   }
 
   @Test
@@ -63,12 +63,12 @@ class InMemoryTaskStoreTest {
 
   @Test
   void update_of_an_absent_task_is_empty() {
-    assertThat(store.update("nope", record -> record)).isEmpty();
+    assertThat(store.update("nope", task -> task)).isEmpty();
   }
 
   @Test
   void update_needs_a_task_id() {
-    assertThatThrownBy(() -> store.update(null, record -> record))
+    assertThatThrownBy(() -> store.update(null, task -> task))
         .isInstanceOf(NullPointerException.class);
   }
 
@@ -87,7 +87,7 @@ class InMemoryTaskStoreTest {
     store.create(TaskFixtures.working("t1"));
     Lease lease = new Lease("node-a", T0.plusSeconds(30));
 
-    TaskRecord updated = store.update("t1", record -> record.withLease(lease)).orElseThrow();
+    TaskRecord updated = store.update("t1", task -> task.withLease(lease)).orElseThrow();
 
     assertThat(updated.lease()).isEqualTo(lease);
     assertThat(store.get("t1")).containsSame(updated);
@@ -144,7 +144,7 @@ class InMemoryTaskStoreTest {
   private Boolean claim(CountDownLatch start, String owner) throws InterruptedException {
     start.await();
     Lease mine = new Lease(owner, T0.plusSeconds(30));
-    TaskRecord result = store.update("t1", record -> record.claim(mine, T0)).orElseThrow();
+    TaskRecord result = store.update("t1", task -> task.claim(mine, T0)).orElseThrow();
     return result.lease().owner().equals(owner);
   }
 

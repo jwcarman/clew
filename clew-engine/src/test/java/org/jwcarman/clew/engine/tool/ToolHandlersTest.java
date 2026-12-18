@@ -183,7 +183,7 @@ class ToolHandlersTest {
     public String swallowing(ClewContext ctx) {
       try {
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
-      } catch (RuntimeException e) {
+      } catch (RuntimeException _) {
         throw new ClewToolException("The question failed");
       }
     }
@@ -192,7 +192,7 @@ class ToolHandlersTest {
     public String tolerant(ClewContext ctx) {
       try {
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
-      } catch (RuntimeException e) {
+      } catch (RuntimeException _) {
         return "carried on";
       }
     }
@@ -202,7 +202,7 @@ class ToolHandlersTest {
       try {
         ctx.step(diverge ? "other" : "lookup", String.class, () -> "x");
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
-      } catch (RuntimeException e) {
+      } catch (RuntimeException _) {
         return "swallowed";
       }
     }
@@ -1514,8 +1514,8 @@ class ToolHandlersTest {
       assertThat(asking.untypedValues)
           .hasSize(2)
           .allSatisfy(values -> {
-            assertThat(values.get("x")).isEqualTo(1.5);
-            assertThat(values.get("z")).isEqualTo(-0.0);
+            assertThat(values).containsEntry("x", 1.5);
+            assertThat(values).containsEntry("z", -0.0);
           });
     }
 
@@ -1578,8 +1578,7 @@ class ToolHandlersTest {
 
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY);
-      assertThat(error.data().toString())
-          .isEqualTo("{\"requiredCapabilities\":{\"elicitation\":{}}}");
+      assertThat(error.data()).hasToString("{\"requiredCapabilities\":{\"elicitation\":{}}}");
     }
 
     @Test

@@ -317,8 +317,7 @@ class HandlerContextTest {
 
       List<Order> result = journaled(round(null)).step("orders", type, () -> orders);
 
-      assertThat(result).isEqualTo(orders).isNotSameAs(orders);
-      assertThat(result).hasOnlyElementsOfType(Order.class);
+      assertThat(result).isEqualTo(orders).isNotSameAs(orders).hasOnlyElementsOfType(Order.class);
     }
 
     @Test

@@ -53,10 +53,14 @@ class ClewTaskTest {
 
     @ClewTool
     @ClewTask
-    void defaults() {}
+    void defaults() {
+      // Empty on purpose: a fixture whose annotations the tests read by reflection.
+    }
 
     @ClewTool
     @ClewTask(required = true, onTakeover = TakeoverPolicy.FAIL)
-    void explicit() {}
+    void explicit() {
+      // Empty on purpose: a fixture whose annotations the tests read by reflection.
+    }
   }
 }

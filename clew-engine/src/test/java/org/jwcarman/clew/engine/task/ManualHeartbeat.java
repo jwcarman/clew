@@ -144,7 +144,7 @@ final class ManualHeartbeat extends AbstractExecutorService implements Scheduled
 
     @Override
     public boolean isDone() {
-      return cancelled;
+      return isCancelled();
     }
 
     @Override

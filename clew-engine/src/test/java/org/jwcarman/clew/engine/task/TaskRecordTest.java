@@ -50,13 +50,13 @@ class TaskRecordTest {
 
     @Test
     void a_new_record_is_working_at_its_creation_time_with_no_input_or_lease() {
-      TaskRecord record = TaskFixtures.working("t1");
+      TaskRecord task = TaskFixtures.working("t1");
 
-      assertThat(record.phase().state()).isEqualTo(TaskState.WORKING);
-      assertThat(record.phase().lastUpdatedAt()).isEqualTo(T0);
-      assertThat(record.phase().outcome()).isNull();
-      assertThat(record.input()).isNull();
-      assertThat(record.lease()).isNull();
+      assertThat(task.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(task.phase().lastUpdatedAt()).isEqualTo(T0);
+      assertThat(task.phase().outcome()).isNull();
+      assertThat(task.input()).isNull();
+      assertThat(task.lease()).isNull();
     }
 
     @Test
@@ -83,20 +83,19 @@ class TaskRecordTest {
         names = {"COMPLETED", "FAILED", "CANCELLED"})
     void terminal_states_are_final(TaskState state) {
       JsonNode outcome = state == TaskState.CANCELLED ? null : NODES.objectNode();
-      TaskRecord record =
+      TaskRecord task =
           TaskFixtures.working("t1")
               .awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW)
               .withPhase(new TaskPhase(state, null, NOW, outcome));
       ObjectNode responses = answers("k");
       assertThat(state.terminal()).isTrue();
 
-      assertThat(record.settle(TaskState.COMPLETED, NODES.objectNode(), NOW)).isSameAs(record);
-      assertThat(record.settle(TaskState.FAILED, NODES.objectNode(), NOW)).isSameAs(record);
-      assertThat(record.cancel(NOW)).isSameAs(record);
-      assertThat(record.awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW))
-          .isSameAs(record);
-      assertThat(record.resume(responses, LEASE, NOW)).isSameAs(record);
-      assertThat(record.claim(LEASE, NOW)).isSameAs(record);
+      assertThat(task.settle(TaskState.COMPLETED, NODES.objectNode(), NOW)).isSameAs(task);
+      assertThat(task.settle(TaskState.FAILED, NODES.objectNode(), NOW)).isSameAs(task);
+      assertThat(task.cancel(NOW)).isSameAs(task);
+      assertThat(task.awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW)).isSameAs(task);
+      assertThat(task.resume(responses, LEASE, NOW)).isSameAs(task);
+      assertThat(task.claim(LEASE, NOW)).isSameAs(task);
     }
 
     @Test
@@ -114,19 +113,19 @@ class TaskRecordTest {
 
     @Test
     void settle_refuses_a_state_that_is_not_an_ending() {
-      TaskRecord record = TaskFixtures.working("t1");
+      TaskRecord task = TaskFixtures.working("t1");
       ObjectNode result = NODES.objectNode();
 
-      assertThatThrownBy(() -> record.settle(TaskState.WORKING, result, NOW))
+      assertThatThrownBy(() -> task.settle(TaskState.WORKING, result, NOW))
           .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void settle_needs_a_state() {
-      TaskRecord record = TaskFixtures.working("t1");
+      TaskRecord task = TaskFixtures.working("t1");
       ObjectNode result = NODES.objectNode();
 
-      assertThatThrownBy(() -> record.settle(null, result, NOW))
+      assertThatThrownBy(() -> task.settle(null, result, NOW))
           .isInstanceOf(NullPointerException.class);
     }
 
@@ -249,10 +248,10 @@ class TaskRecordTest {
 
     @Test
     void expired_at_created_plus_ttl() {
-      TaskRecord record = TaskFixtures.working("t1", Duration.ofMinutes(10));
+      TaskRecord task = TaskFixtures.working("t1", Duration.ofMinutes(10));
 
-      assertThat(record.expired(T0.plus(Duration.ofMinutes(10)).minusMillis(1))).isFalse();
-      assertThat(record.expired(T0.plus(Duration.ofMinutes(10)))).isTrue();
+      assertThat(task.expired(T0.plus(Duration.ofMinutes(10)).minusMillis(1))).isFalse();
+      assertThat(task.expired(T0.plus(Duration.ofMinutes(10)))).isTrue();
     }
 
     @Test

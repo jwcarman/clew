@@ -74,10 +74,12 @@ class TaskSettingsTest {
 
     @Test
     void durations_must_be_positive() {
+      Duration negativeSecond = SECOND.negated();
+
       assertThatThrownBy(() -> new TaskSettings(Duration.ZERO, SECOND, LEASE, BEAT, 1024, "n"))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("clew.tasks.ttl must be positive, but was PT0S");
-      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND.negated(), LEASE, BEAT, 1024, "n"))
+      assertThatThrownBy(() -> new TaskSettings(HOUR, negativeSecond, LEASE, BEAT, 1024, "n"))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("clew.tasks.poll-interval must be positive, but was PT-1S");
       assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, Duration.ZERO, 1024, "n"))

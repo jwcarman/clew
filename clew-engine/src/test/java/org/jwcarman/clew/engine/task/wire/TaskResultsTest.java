@@ -90,9 +90,9 @@ class TaskResultsTest {
 
     @Test
     void carries_the_status_message_and_the_last_update() {
-      TaskRecord record = working().withPhase(new TaskPhase(TaskState.WORKING, "1/2", LATER, null));
+      TaskRecord task = working().withPhase(new TaskPhase(TaskState.WORKING, "1/2", LATER, null));
 
-      JsonNode result = results.created(record, SETTINGS);
+      JsonNode result = results.created(task, SETTINGS);
 
       assertThat(result.get("statusMessage").asString()).isEqualTo("1/2");
       assertThat(result.get("lastUpdatedAt").asString()).isEqualTo("2026-12-18T10:00:01.250Z");
@@ -118,10 +118,10 @@ class TaskResultsTest {
 
     @Test
     void an_input_required_task_carries_its_request_under_its_key() {
-      TaskRecord record =
+      TaskRecord task =
           working().awaitInput("user_name", json(ELICIT), JSON.createArrayNode(), LATER);
 
-      JsonNode result = results.detailed(record, SETTINGS);
+      JsonNode result = results.detailed(task, SETTINGS);
 
       assertThat(result.get("status").asString()).isEqualTo("input_required");
       assertThat(result.get("inputRequests").get("user_name")).isEqualTo(json(ELICIT));
@@ -135,9 +135,9 @@ class TaskResultsTest {
           json(
               "{\"content\":[{\"type\":\"text\",\"text\":\"done\"}],\"isError\":true,"
                   + "\"structuredContent\":{\"n\":12.50}}");
-      TaskRecord record = working().settle(TaskState.COMPLETED, outcome, LATER);
+      TaskRecord task = working().settle(TaskState.COMPLETED, outcome, LATER);
 
-      JsonNode result = results.detailed(record, SETTINGS);
+      JsonNode result = results.detailed(task, SETTINGS);
 
       assertThat(result.get("status").asString()).isEqualTo("completed");
       assertThat(result.get("result")).isEqualTo(outcome);
@@ -148,9 +148,9 @@ class TaskResultsTest {
     @Test
     void a_failed_task_carries_its_error() {
       JsonNode error = json("{\"code\":-32603,\"message\":\"Task execution was lost\"}");
-      TaskRecord record = working().settle(TaskState.FAILED, error, LATER);
+      TaskRecord task = working().settle(TaskState.FAILED, error, LATER);
 
-      JsonNode result = results.detailed(record, SETTINGS);
+      JsonNode result = results.detailed(task, SETTINGS);
 
       assertThat(result.get("status").asString()).isEqualTo("failed");
       assertThat(result.get("error")).isEqualTo(error);
@@ -159,10 +159,10 @@ class TaskResultsTest {
 
     @Test
     void a_cancelled_task_has_no_payload_and_keeps_its_status_message() {
-      TaskRecord record =
+      TaskRecord task =
           working().withPhase(new TaskPhase(TaskState.WORKING, "halfway", T0, null)).cancel(LATER);
 
-      JsonNode result = results.detailed(record, SETTINGS);
+      JsonNode result = results.detailed(task, SETTINGS);
 
       assertThat(result.get("status").asString()).isEqualTo("cancelled");
       assertThat(result.get("statusMessage").asString()).isEqualTo("halfway");
@@ -174,9 +174,9 @@ class TaskResultsTest {
     @Test
     void the_record_trees_are_left_unchanged() {
       JsonNode outcome = json("{\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}");
-      TaskRecord record = working().settle(TaskState.COMPLETED, outcome, LATER);
+      TaskRecord task = working().settle(TaskState.COMPLETED, outcome, LATER);
 
-      JsonNode result = results.detailed(record, SETTINGS);
+      JsonNode result = results.detailed(task, SETTINGS);
       ((ObjectNode) result.get("result")).put("extra", 1);
 
       assertThat(outcome).isEqualTo(json("{\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}"));
