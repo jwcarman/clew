@@ -16,6 +16,7 @@
 package org.jwcarman.clew.task.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import javax.sql.DataSource;
@@ -46,6 +47,13 @@ class MigratoryH2Test {
         .queryForList(
             "SELECT LOWER(table_name) FROM information_schema.tables"
                 + " WHERE table_schema = 'PUBLIC' ORDER BY 1",
+            String.class);
+  }
+
+  private static String column(DataSource dataSource, String column) {
+    return new JdbcTemplate(dataSource)
+        .queryForObject(
+            "SELECT " + column + " FROM DATABASECHANGELOG WHERE id = 'clew-task-1-h2'",
             String.class);
   }
 
@@ -103,6 +111,35 @@ class MigratoryH2Test {
 
       assertThat(tables(database.dataSource())).contains(JdbcFixture.TABLE);
       assertThat(history(database.dataSource())).containsExactly(CHANGESET);
+    }
+
+    @Test
+    void records_the_released_checksum() {
+      Database database = Database.h2("startup-checksum");
+      MigratoryFixture.migrate(database);
+
+      assertThat(column(database.dataSource(), "MD5SUM"))
+          .isEqualTo(ClewTaskChangelogTest.CHECKSUMS.get("clew-task-1-h2"));
+    }
+
+    @Test
+    void adopts_a_table_created_by_hand() {
+      Database database = Database.h2("startup-adopt");
+      JdbcFixture.applySchema(database.dataSource(), "h2");
+      MigratoryFixture.migrate(database);
+
+      assertThat(column(database.dataSource(), "EXECTYPE")).isEqualTo("MARK_RAN");
+    }
+
+    @Test
+    void halts_on_a_database_it_does_not_support() {
+      Database hsqldb = new Database("jdbc:hsqldb:mem:unsupported", "sa", "");
+
+      assertThatThrownBy(() -> MigratoryFixture.migrate(hsqldb))
+          .rootCause()
+          .hasMessageContaining(
+              "clew's task table supports PostgreSQL, MySQL 8.0 or later and H2 only"
+                  + " (MariaDB is not supported)");
     }
 
     @Test

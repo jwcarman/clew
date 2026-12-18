@@ -6,14 +6,40 @@
 #       file: org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml
 #
 # Each change set applies the plain schema script beside this file, so the two never differ.
-# The changelog parameter clew_task_table (default clew_task) names the table; keep it equal to
-# clew.tasks.jdbc.table-name. It must be a plain identifier, because the index is named after it;
-# the table is created in Liquibase's default schema.
+# Times are epoch milliseconds, and expires_at is created_at + ttl_ms; the JSON columns hold
+# TaskJson text. On MySQL (8.0 or later) the table uses utf8mb4_0900_bin, so that IDs, principals
+# and keys compare exactly, as on the other databases, rather than ignoring case and accents.
+#
+# Identity. A change set's checksum covers the whole script, comments included, and its modifySql
+# with the table name in it. So the scripts carry no comments (this file holds the prose), they
+# are never edited once released (a schema change is a new change set), and a database migrated
+# with one table name must keep it. ClewTaskChangelogTest pins the checksums.
+#
+# Table name. The changelog parameter clew_task_table (default clew_task) names the table and must
+# equal clew.tasks.jdbc.table-name. It must be a plain identifier, because the index is named after
+# it; the table is created in Liquibase's default schema. modifySql replaces the whole word
+# clew_task, and clew_task at the start of the index name clew_task_expires_at, so a column such as
+# clew_task_id is left alone.
+#
+# An existing table of that name, created by hand from the plain script, is adopted: its change set
+# is marked as ran. A database other than PostgreSQL, MySQL or H2 halts the update.
 #
 # The logical file path keeps the change sets' identity the same whether migratory or your own
 # changelog runs this file, so switching between the two applies nothing twice.
 databaseChangeLog:
   - logicalFilePath: org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml
+  - preConditions:
+      - onFail: HALT
+      - onFailMessage: >-
+          clew's task table supports PostgreSQL, MySQL 8.0 or later and H2 only
+          (MariaDB is not supported)
+      - or:
+          - dbms:
+              type: postgresql
+          - dbms:
+              type: mysql
+          - dbms:
+              type: h2
   - property:
       name: clew_task_table
       value: clew_task
@@ -21,38 +47,50 @@ databaseChangeLog:
       id: clew-task-1-postgresql
       author: clew
       dbms: postgresql
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: ${clew_task_table}
       changes:
         - sqlFile:
             path: schema-postgresql.sql
             relativeToChangelogFile: true
-            stripComments: true
       modifySql:
-        - replace:
-            replace: clew_task
+        - regExpReplace:
+            replace: '\bclew_task(?=\b|_expires_at\b)'
             with: ${clew_task_table}
   - changeSet:
       id: clew-task-1-mysql
       author: clew
       dbms: mysql
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: ${clew_task_table}
       changes:
         - sqlFile:
             path: schema-mysql.sql
             relativeToChangelogFile: true
-            stripComments: true
       modifySql:
-        - replace:
-            replace: clew_task
+        - regExpReplace:
+            replace: '\bclew_task(?=\b|_expires_at\b)'
             with: ${clew_task_table}
   - changeSet:
       id: clew-task-1-h2
       author: clew
       dbms: h2
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: ${clew_task_table}
       changes:
         - sqlFile:
             path: schema-h2.sql
             relativeToChangelogFile: true
-            stripComments: true
       modifySql:
-        - replace:
-            replace: clew_task
+        - regExpReplace:
+            replace: '\bclew_task(?=\b|_expires_at\b)'
             with: ${clew_task_table}

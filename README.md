@@ -96,29 +96,16 @@ prefix (default `clew:task:`).
 **JDBC.** The table appears by itself. `clew-task-jdbc` brings
 [migratory](https://jwcarman.org/migratory/), which runs clew's Liquibase changelog at startup,
 before your own, on the application's `DataSource` and `spring.liquibase.*` settings. The store
-itself never runs DDL. Spring Boot's Liquibase, which migratory turns on, needs a changelog of your
-own: add one (`databaseChangeLog: []` is enough) or set `spring.liquibase.enabled=false`;
-migratory runs either way.
+itself never runs DDL. `clew-task-jdbc` therefore brings Liquibase too, and Liquibase 5.x is
+licensed under the FSL, not Apache. Spring Boot's Liquibase, which migratory turns on, then needs a
+changelog of your own: add one (`databaseChangeLog: []` is enough) or set
+`spring.liquibase.enabled=false`; migratory runs either way. Migratory creates the table whenever
+`clew-task-jdbc` is on the classpath with a `DataSource`, even with `clew.tasks.store=memory` or
+`redis`; set `migratory.enabled=false` to stop it.
 
-The changelog is `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml`, with one change set each
-for PostgreSQL, MySQL and H2 (ids `clew-task-1-<dbms>`, author `clew`). Each applies the plain
-script beside it, so the two cannot drift. To run it from your own changelog instead, set
-`migratory.enabled=false` and include it:
-
-```yaml
-databaseChangeLog:
-  - include:
-      file: org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml
-```
-
-The change sets keep the same identity either way, so switching applies nothing twice.
-
-**Table name.** The changelog parameter `clew_task_table` names the table (default `clew_task`).
-For another name, set `spring.liquibase.parameters.clew_task_table` and
-`clew.tasks.jdbc.table-name` to the same value. The parameter is a plain identifier: the index
-is named after it, and the table goes into Liquibase's default schema. Migratory 0.2.0 does not
-pass `spring.liquibase.parameters` to its run, so it always creates `clew_task`. For another name,
-set `migratory.enabled=false` and include the changelog from your own, as above:
+**Table name.** Migratory 0.2.0 always creates `clew_task`: it does not pass
+`spring.liquibase.parameters` to its run. For another name, set `migratory.enabled=false`,
+include the changelog from your own (below), and set the changelog parameter `clew_task_table`:
 
 ```properties
 migratory.enabled=false
@@ -126,12 +113,37 @@ spring.liquibase.parameters.clew_task_table=mcp_tasks
 clew.tasks.jdbc.table-name=mcp_tasks
 ```
 
+The parameter must equal `clew.tasks.jdbc.table-name`, and it must be a plain identifier: the
+index is named after it, and the table goes into Liquibase's default schema.
+
+**The changelog.** `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml` has one change set
+each for PostgreSQL, MySQL and H2 (ids `clew-task-1-<dbms>`, author `clew`). Each applies the
+plain script beside it, so the two cannot drift. On any other database (MariaDB included) the
+update halts with a message saying so. A table of the same name that already exists, created by
+hand, is adopted: its change set is marked as ran. With `migratory.enabled=false`, include it
+from your own changelog:
+
+```yaml
+databaseChangeLog:
+  - include:
+      file: org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml
+```
+
+The change sets keep the same identity either way, so switching applies nothing twice. Their
+checksums cover the scripts and the table name, so a database migrated with one table name keeps
+it.
+
+**The schema.** Times are epoch milliseconds, and `expires_at` is `created_at + ttl_ms`; the JSON
+columns hold `TaskJson` text. On MySQL the table uses `utf8mb4_0900_bin`, so that IDs, principals
+and keys compare exactly, as on the other databases, rather than ignoring case and accents.
+
 **Without Liquibase.** Apply the plain script for your database from the `clew-task-jdbc` jar,
 `org/jwcarman/clew/task/jdbc/schema-postgresql.sql`, `schema-mysql.sql` or `schema-h2.sql`,
 before the application starts. Then either exclude `migratory-spring-boot-starter` from
 `clew-task-jdbc`, which takes Liquibase off the classpath, or set `migratory.enabled=false` and
-`spring.liquibase.enabled=false`. To use another table name, change it in the script and set
-`clew.tasks.jdbc.table-name` (default `clew_task`; an identifier, optionally `schema.name`).
+`spring.liquibase.enabled=false`. To use another table name, replace `clew_task` in the script
+(the table and the start of the index name) and set `clew.tasks.jdbc.table-name` (default
+`clew_task`; an identifier, optionally `schema.name`).
 
 Each store call runs in its own transaction, so the `DataSource` must be able to hand out a
 second connection to a thread that already holds one.
