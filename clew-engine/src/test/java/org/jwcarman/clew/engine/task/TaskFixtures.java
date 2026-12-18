@@ -24,6 +24,9 @@ final class TaskFixtures {
 
   static final Instant T0 = Instant.parse("2026-12-18T10:00:00Z");
 
+  /** The ownership key of an issuer-less caller named alice. */
+  static final String ALICE = "[null,\"alice\"]";
+
   private TaskFixtures() {}
 
   static TaskRecord working(String taskId, Duration ttl) {
@@ -32,7 +35,7 @@ final class TaskFixtures {
             "slow",
             JsonNodeFactory.instance.objectNode(),
             JsonNodeFactory.instance.objectNode(),
-            "alice",
+            ALICE,
             TakeoverPolicy.RESUME,
             T0,
             ttl);

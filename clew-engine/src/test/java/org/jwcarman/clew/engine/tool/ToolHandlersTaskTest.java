@@ -453,7 +453,7 @@ class ToolHandlersTaskTest {
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(text(done.phase().outcome())).isEqualTo("done 1");
       assertThat(bean.work).hasValue(1);
-      assertThat(done.request().principal()).isEqualTo("alice");
+      assertThat(done.request().principal()).isEqualTo("[null,\"alice\"]");
       assertThat(done.request().toolName()).isEqualTo("slow");
       assertThat(done.request().clientCapabilities()).isEqualTo(json.readTree(DECLARING));
     }

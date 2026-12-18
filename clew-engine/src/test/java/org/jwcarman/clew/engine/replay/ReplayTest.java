@@ -330,7 +330,7 @@ class ReplayTest {
                   TOOLS_CALL,
                   GREET,
                   JSON.readTree(ARGS),
-                  PRINCIPAL,
+                  new ClewIdentity(null, PRINCIPAL, Map.of()).key(),
                   clock.instant(),
                   outcome.round().executionId(),
                   outcome.round().journal()));

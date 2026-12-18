@@ -105,7 +105,7 @@ class RequestContextTest {
       RequestContext named = ctx.withIdentity(ADA);
 
       assertThat(named.identity()).isSameAs(ADA);
-      assertThat(named.principal()).isEqualTo("ada");
+      assertThat(named.principal()).isEqualTo("[null,\"ada\"]");
       assertThat(named.meta()).isSameAs(META);
       assertThat(ctx.identity()).isSameAs(ClewIdentity.ANONYMOUS);
     }

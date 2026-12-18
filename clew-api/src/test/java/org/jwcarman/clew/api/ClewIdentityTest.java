@@ -80,8 +80,8 @@ class ClewIdentityTest {
     }
 
     @Test
-    void a_subject_without_issuer_keys_on_the_subject() {
-      assertThat(new ClewIdentity(null, "bob", Map.of()).key()).isEqualTo("bob");
+    void a_subject_without_issuer_keys_on_null_and_the_subject() {
+      assertThat(new ClewIdentity(null, "bob", Map.of()).key()).isEqualTo("[null,\"bob\"]");
     }
 
     @Test
@@ -90,6 +90,20 @@ class ClewIdentityTest {
       ClewIdentity second = new ClewIdentity("a", "b\",\"c", Map.of());
 
       assertThat(first.key()).isNotEqualTo(second.key());
+    }
+
+    @Test
+    void an_issuerless_subject_that_looks_like_a_key_does_not_share_it() {
+      ClewIdentity spoof = new ClewIdentity(null, "[\"iss\",\"sub\"]", Map.of());
+      ClewIdentity real = new ClewIdentity("iss", "sub", Map.of());
+
+      assertThat(spoof.key()).isNotEqualTo(real.key());
+    }
+
+    @Test
+    void every_key_is_a_two_element_array() {
+      assertThat(new ClewIdentity(null, "bob", Map.of()).key()).startsWith("[").endsWith("]");
+      assertThat(new ClewIdentity("iss", "bob", Map.of()).key()).startsWith("[").endsWith("]");
     }
 
     @Test
@@ -119,6 +133,23 @@ class ClewIdentityTest {
       ClewIdentity identity = new ClewIdentity(text, text + "-sub", Map.of());
 
       assertThat(identity.key()).isEqualTo(WIRE.writeValueAsString(array));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "plain",
+          "",
+          "quote \" and backslash \\",
+          "[\"iss\",\"sub\"]",
+          "\b\f\n\r\t",
+          "\u007f é ✓ 😀"
+        })
+    void an_issuerless_key_is_exactly_what_the_wire_mapper_writes(String text) {
+      ArrayNode array = WIRE.createArrayNode().addNull().add(text);
+
+      assertThat(new ClewIdentity(null, text, Map.of()).key())
+          .isEqualTo(WIRE.writeValueAsString(array));
     }
 
     @Test
@@ -155,6 +186,25 @@ class ClewIdentityTest {
     @Test
     void null_claims_become_empty() {
       assertThat(new ClewIdentity(null, "bob", null).claims()).isEmpty();
+    }
+  }
+
+  @Nested
+  class Text {
+
+    @Test
+    void to_string_shows_the_issuer_and_subject() {
+      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", Map.of());
+
+      assertThat(identity).hasToString("ClewIdentity[issuer=https://kc/realms/a, subject=u1]");
+    }
+
+    @Test
+    void to_string_never_shows_the_claims() {
+      ClewIdentity identity =
+          new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "secret@example.com"));
+
+      assertThat(identity.toString()).doesNotContain("secret@example.com").doesNotContain("email");
     }
   }
 

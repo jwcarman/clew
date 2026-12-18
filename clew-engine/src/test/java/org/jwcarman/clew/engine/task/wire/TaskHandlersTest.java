@@ -175,14 +175,16 @@ class TaskHandlersTest {
     logs.stop();
   }
 
+  /** The identity of the caller named {@code name}, or anonymous for null. */
+  private static ClewIdentity identity(String name) {
+    return name == null ? ClewIdentity.ANONYMOUS : new ClewIdentity(null, name, Map.of());
+  }
+
   private static RequestContext ctx(String capabilities, String principal) {
     return RequestContext.of(
             new RequestMeta(
                 ProtocolVersion.CURRENT, (ObjectNode) JSON.readTree(capabilities), null))
-        .withIdentity(
-            principal == null
-                ? ClewIdentity.ANONYMOUS
-                : new ClewIdentity(null, principal, Map.of()));
+        .withIdentity(identity(principal));
   }
 
   private JsonRpcResponse send(String method, String params, RequestContext ctx) {
@@ -219,7 +221,7 @@ class TaskHandlersTest {
             "slow",
             JSON.createObjectNode(),
             JSON.createObjectNode(),
-            principal,
+            identity(principal).key(),
             TakeoverPolicy.RESUME,
             T0,
             TTL);
@@ -234,7 +236,7 @@ class TaskHandlersTest {
             old.toolName(),
             old.arguments(),
             old.clientCapabilities(),
-            principal,
+            old.principal(),
             old.onTakeover(),
             T0.plus(TTL),
             TTL);

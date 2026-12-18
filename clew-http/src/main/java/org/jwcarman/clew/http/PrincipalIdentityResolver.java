@@ -22,7 +22,7 @@ import org.jwcarman.clew.api.ClewIdentity;
 
 /**
  * The default {@link ClewIdentityResolver}: the servlet request's user principal, by name, as the
- * subject, with no issuer and no claims, so that its key is the principal's name.
+ * subject, with no issuer and no claims, so that its key is {@code [null,"<name>"]}.
  */
 final class PrincipalIdentityResolver implements ClewIdentityResolver {
 

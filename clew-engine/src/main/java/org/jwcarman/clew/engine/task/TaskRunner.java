@@ -90,6 +90,7 @@ public final class TaskRunner implements AutoCloseable {
   private static final String CAP = "clew.tasks.max-journal-size";
   private static final String OVER_CAP = "The journal is over " + CAP;
   private static final String MAX_RUNNING = "clew.tasks.max-running";
+  private static final String NOT_AN_IDENTITY_KEY = "The task's owner is not an identity key";
 
   private final TaskStore store;
   private final TaskSettings settings;
@@ -608,12 +609,31 @@ public final class TaskRunner implements AutoCloseable {
 
   /**
    * The identity a task's handler sees, rebuilt from the ownership key the task keeps: anonymous
-   * without one, otherwise the key as the subject with no issuer or claims. Its {@link
-   * ClewIdentity#key()} is the task's key, so ownership reads the same.
+   * without one, otherwise the issuer and subject the key's two-element array names, with no
+   * claims. Its {@link ClewIdentity#key()} is the task's key, so ownership reads the same.
+   *
+   * @throws IllegalStateException if the key is not one {@link ClewIdentity#key()} writes, which
+   *     fails the task rather than run it as someone else
    */
-  private static ClewIdentity identityOf(TaskRequest request) {
+  static ClewIdentity identityOf(TaskRequest request) {
     String key = request.principal();
-    return key == null ? ClewIdentity.ANONYMOUS : new ClewIdentity(null, key, Map.of());
+    if (key == null) {
+      return ClewIdentity.ANONYMOUS;
+    }
+    JsonNode node;
+    try {
+      node = TaskJson.read(key);
+    } catch (IllegalArgumentException e) {
+      throw new IllegalStateException(NOT_AN_IDENTITY_KEY, e);
+    }
+    if (!node.isArray()
+        || node.size() != 2
+        || !(node.get(0).isNull() || node.get(0).isString())
+        || !node.get(1).isString()) {
+      throw new IllegalStateException(NOT_AN_IDENTITY_KEY);
+    }
+    String issuer = node.get(0).isNull() ? null : node.get(0).stringValue();
+    return new ClewIdentity(issuer, node.get(1).stringValue(), Map.of());
   }
 
   private void runAndSettle(TaskExecution execution, TaskRecord claimed, TaskWork work) {

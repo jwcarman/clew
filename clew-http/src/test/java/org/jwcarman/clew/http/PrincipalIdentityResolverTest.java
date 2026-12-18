@@ -51,11 +51,11 @@ class PrincipalIdentityResolverTest {
     }
 
     @Test
-    void the_key_is_the_principal_name() {
+    void the_key_is_the_principal_name_with_no_issuer() {
       MockHttpServletRequest request = new MockHttpServletRequest();
       request.setUserPrincipal(() -> "bob");
 
-      assertThat(resolver.resolve(request).key()).isEqualTo("bob");
+      assertThat(resolver.resolve(request).key()).isEqualTo("[null,\"bob\"]");
     }
   }
 

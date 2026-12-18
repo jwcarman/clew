@@ -815,7 +815,8 @@ class ClewHttpControllerTest {
     void the_authenticated_principal_reaches_the_engine() throws Exception {
       MockHttpServletResponse response = exchange(call("test/principal").principal(() -> "alice"));
 
-      assertThat(body(response).path("result").path("principal").asString()).isEqualTo("alice");
+      assertThat(body(response).path("result").path("principal").asString())
+          .isEqualTo("[null,\"alice\"]");
     }
 
     @Test
@@ -845,7 +846,7 @@ class ClewHttpControllerTest {
                       engine, codec, ClewHttpSettings.defaults(), request -> resolved))
               .build();
 
-      assertThat(whoIs(mvc, tool("who-is"))).isEqualTo(resolved.toString());
+      assertThat(whoIs(mvc, tool("who-is"))).isEqualTo(resolved + " " + resolved.claims());
     }
 
     @Test
@@ -866,7 +867,7 @@ class ClewHttpControllerTest {
     void by_default_a_tool_sees_the_servlet_principal_as_its_subject() throws Exception {
       String text = whoIs(mvc(), tool("who-is").principal(() -> "alice"));
 
-      assertThat(text).isEqualTo(new ClewIdentity(null, "alice", Map.of()).toString());
+      assertThat(text).isEqualTo(new ClewIdentity(null, "alice", Map.of()) + " {}");
     }
 
     @Test
@@ -889,7 +890,7 @@ class ClewHttpControllerTest {
 
     @Test
     void by_default_an_anonymous_request_gives_the_anonymous_identity() throws Exception {
-      assertThat(whoIs(mvc(), tool("who-is"))).isEqualTo(ClewIdentity.ANONYMOUS.toString());
+      assertThat(whoIs(mvc(), tool("who-is"))).isEqualTo(ClewIdentity.ANONYMOUS + " {}");
     }
   }
 

@@ -28,6 +28,9 @@ import java.util.Map;
  * <p>{@link #key()} is what clew compares to decide whether two requests come from the same caller,
  * for example whether a caller owns a task. Claims never take part in it.
  *
+ * <p>{@link #toString()} shows the issuer and subject only, never the claims, so that logging an
+ * identity cannot leak what the claims hold.
+ *
  * @param issuer the issuer that vouched for the caller, such as a token's {@code iss}; null when
  *     the identity comes from a plain principal, or is anonymous
  * @param subject the caller's subject at the issuer, such as a token's {@code sub}, or the
@@ -60,23 +63,32 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
   }
 
   /**
-   * Returns the key that tells callers apart: the JSON array text {@code ["<issuer>","<subject>"]}
-   * when there is an issuer, so that no two issuer and subject pairs share a key whatever their
-   * strings hold; the subject alone when there is no issuer; and null when anonymous.
+   * Returns the key that tells callers apart: always the two-element JSON array text {@code
+   * ["<issuer>","<subject>"]}, with {@code null} in place of a missing issuer (as in {@code
+   * [null,"bob"]}), so that no two issuer and subject pairs share a key whatever their strings
+   * hold; null when anonymous.
    */
   public String key() {
     if (subject == null) {
       return null;
     }
-    if (issuer == null) {
-      return subject;
-    }
-    StringBuilder json = new StringBuilder(issuer.length() + subject.length() + 7);
+    StringBuilder json =
+        new StringBuilder((issuer == null ? 4 : issuer.length() + 2) + subject.length() + 5);
     json.append('[');
-    appendJsonString(json, issuer);
+    if (issuer == null) {
+      json.append("null");
+    } else {
+      appendJsonString(json, issuer);
+    }
     json.append(',');
     appendJsonString(json, subject);
     return json.append(']').toString();
+  }
+
+  /** Returns the issuer and subject; the claims are left out, so that logs never show them. */
+  @Override
+  public String toString() {
+    return "ClewIdentity[issuer=" + issuer + ", subject=" + subject + "]";
   }
 
   /**
