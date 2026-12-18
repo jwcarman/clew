@@ -153,6 +153,14 @@ class ElicitationShapeTest {
     }
   }
 
+  /** Every component optional, yet built through another creator. */
+  record ConvertedOptional(Optional<String> name) {
+    @JsonCreator
+    ConvertedOptional(@JsonProperty("full") String full) {
+      this(Optional.ofNullable(full));
+    }
+  }
+
   enum Twin {
     ONE,
     TWO;
@@ -399,6 +407,14 @@ class ElicitationShapeTest {
       assertThatThrownBy(() -> shape(Converted.class))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining(Converted.class.getName() + " cannot be elicited: ")
+          .hasMessageContaining("canonical constructor");
+    }
+
+    @Test
+    void record_of_optionals_built_through_another_creator_is_rejected() {
+      assertThatThrownBy(() -> shape(ConvertedOptional.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(ConvertedOptional.class.getName() + " cannot be elicited: ")
           .hasMessageContaining("canonical constructor");
     }
 
@@ -1032,6 +1048,16 @@ class ElicitationShapeTest {
     @JsonIgnoreProperties({"secretCode"})
     record SnakeIgnoredByInternalName(String userName, Optional<String> secretCode) {}
 
+    /** Read as {@code in}, written as {@code out}; reading ignores {@code in}. */
+    @JsonIgnoreProperties({"in"})
+    record RecIgnIn(String name, @JsonProperty("in") String x) {
+      @Override
+      @JsonProperty("out")
+      public String x() {
+        return x;
+      }
+    }
+
     @JsonIncludeProperties({"user_name"})
     record SnakeIncluded(String userName, Optional<String> secretCode) {}
 
@@ -1119,6 +1145,18 @@ class ElicitationShapeTest {
     void read_only_access() {
       assertNotAsked(BINDING, ReadOnly.class);
       assertRejected(BINDING, ReadOnlyRequired.class);
+    }
+
+    @Test
+    void a_component_ignored_under_its_read_name_is_dropped_though_its_written_name_is_not() {
+      JsonMapper plain = JsonMapper.builder().build();
+
+      assertThatThrownBy(() -> ElicitationShape.of(RecIgnIn.class, plain))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              RecIgnIn.class.getName()
+                  + " cannot be elicited: x is java.lang.String; it is ignored by the binding"
+                  + " mapper, so it must be an Optional");
     }
 
     @Test

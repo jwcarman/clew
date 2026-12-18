@@ -66,7 +66,8 @@ public final class BindingIntrospection {
    * The internal names (field and record component names) of {@code type}'s properties that {@code
    * binding} drops when it reads JSON: ignored ({@code @JsonIgnore}, read-only access), named by a
    * class-level or config-override ignoral that applies to reading, or left out by an inclusion
-   * list.
+   * list. A field whose getter and setter carry different names is dropped when its read name is:
+   * the getter's name alone cannot bind it.
    */
   public static Set<String> droppedOnRead(ObjectMapper binding, Class<?> type) {
     BeanDescription description = forDeserialization(binding, type);
@@ -79,7 +80,8 @@ public final class BindingIntrospection {
         type,
         description,
         ignorals.findIgnoredForDeserialization(),
-        property -> false);
+        BeanPropertyDefinition::couldDeserialize,
+        Unusable.ABSTAINS);
   }
 
   /**
@@ -90,13 +92,25 @@ public final class BindingIntrospection {
     BeanDescription description = forSerialization(binding, type);
     JsonIgnoreProperties.Value ignorals =
         binding.serializationConfig().getDefaultPropertyIgnorals(type, description.getClassInfo());
-    // Write-only access leaves the property listed, without anything to write it from.
     return dropped(
         binding.serializationConfig(),
         type,
         description,
         ignorals.findIgnoredForSerialization(),
-        property -> !property.couldSerialize());
+        BeanPropertyDefinition::couldSerialize,
+        Unusable.DROPS);
+  }
+
+  /** What a property this side cannot use says about its field. */
+  private enum Unusable {
+    /**
+     * Nothing: the field is decided by its usable properties alone and kept when it has none. A
+     * record component with no creator parameter is left for {@code ElicitationShape} to report as
+     * a record not built through its canonical constructor, rather than passing as ignored.
+     */
+    ABSTAINS,
+    /** The field is dropped unless a usable property keeps it: write-only access, for one. */
+    DROPS
   }
 
   /**
@@ -108,20 +122,22 @@ public final class BindingIntrospection {
       Class<?> type,
       BeanDescription description,
       Set<String> ignored,
-      Predicate<BeanPropertyDefinition> unusable) {
+      Predicate<BeanPropertyDefinition> usable,
+      Unusable unusable) {
     // Null when there is no inclusion list: every property is included.
     Set<String> included =
         config.getDefaultPropertyInclusions(type, description.getClassInfo()).getIncluded();
     // A getter and a setter with different names are two properties with one internal name: the
-    // field is kept while either of them survives.
+    // field is kept while one of them this side can use survives.
     Map<String, Boolean> kept = new HashMap<>();
     for (BeanPropertyDefinition property : description.findProperties()) {
       String name = property.getName();
-      boolean keep =
-          !ignored.contains(name)
-              && (included == null || included.contains(name))
-              && !unusable.test(property);
-      kept.merge(property.getInternalName(), keep, Boolean::logicalOr);
+      if (usable.test(property)) {
+        boolean keep = !ignored.contains(name) && (included == null || included.contains(name));
+        kept.merge(property.getInternalName(), keep, Boolean::logicalOr);
+      } else if (unusable == Unusable.DROPS) {
+        kept.merge(property.getInternalName(), false, Boolean::logicalOr);
+      }
     }
     Set<String> dropped = new HashSet<>();
     kept.forEach((internalName, keep) -> {

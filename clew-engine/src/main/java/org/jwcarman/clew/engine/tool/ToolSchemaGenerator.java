@@ -176,7 +176,10 @@ public final class ToolSchemaGenerator {
   /**
    * Property names by internal (field) name, as {@code description} introspects them. A property
    * whose getter and setter carry different names is two properties with one internal name; only
-   * the one this side can use ({@code usable}) names the field.
+   * the one this side can use ({@code usable}) names the field. A field carrying a third name of
+   * its own (a {@code @JsonProperty} on the field besides differently named getter and setter) is
+   * named after only one of the properties this side can use, whichever introspection lists last;
+   * the other name is left out of the schema, so the schema promises less than binding accepts.
    */
   private static Map<String, String> names(
       BeanDescription description, Predicate<BeanPropertyDefinition> usable) {

@@ -788,6 +788,22 @@ class ToolSchemaGeneratorTest {
       }
     }
 
+    /** {@link Split} with its read name ignored: binding reads nothing. */
+    @JsonIgnoreProperties({"in"})
+    public static class SplitIgnoringIn {
+      private String value;
+
+      @JsonProperty("out")
+      public String getValue() {
+        return value;
+      }
+
+      @JsonProperty("in")
+      public void setValue(String value) {
+        this.value = value;
+      }
+    }
+
     record ReadOnly(
         String name, @JsonProperty(access = JsonProperty.Access.READ_ONLY) String secret) {}
 
@@ -822,6 +838,11 @@ class ToolSchemaGeneratorTest {
 
       @ClewTool
       public Split split(Split value) {
+        return value;
+      }
+
+      @ClewTool
+      public SplitIgnoringIn splitIgnoringIn(SplitIgnoringIn value) {
         return value;
       }
 
@@ -898,6 +919,15 @@ class ToolSchemaGeneratorTest {
 
       assertThat(inputNames(mixedIn, "mixedIn")).containsExactly("secret-code", "user-name");
       assertThat(outputNames(mixedIn, "mixedIn")).containsExactly("secret-code", "user-name");
+    }
+
+    @Test
+    void a_property_ignored_under_its_read_name_is_not_an_input() {
+      ObjectNode input = new ToolSchemaGenerator(mapper).inputSchema(tool("splitIgnoringIn"));
+      JsonNode properties = deref(input, input.at("/properties/value")).path("properties");
+
+      assertThat(properties.propertyNames()).isEmpty();
+      assertThat(outputNames(mapper, "splitIgnoringIn")).containsExactly("out");
     }
 
     @Test
