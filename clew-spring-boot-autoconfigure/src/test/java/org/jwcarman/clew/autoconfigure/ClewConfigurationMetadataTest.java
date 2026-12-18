@@ -100,6 +100,9 @@ class ClewConfigurationMetadataTest {
               "clew.tasks.heartbeat-interval",
               "clew.tasks.max-journal-size",
               "clew.tasks.node-id",
+              "clew.tasks.store",
+              "clew.tasks.max-running",
+              "clew.tasks.status-interval",
               "clew.banner.enabled");
       assertThat(properties.get("clew.tasks.ttl").get("defaultValue").asString()).isEqualTo("1h");
       assertThat(properties.get("clew.tasks.poll-interval").get("defaultValue").asString())
@@ -111,6 +114,11 @@ class ClewConfigurationMetadataTest {
       assertThat(properties.get("clew.tasks.max-journal-size").get("defaultValue").asString())
           .isEqualTo("1MB");
       assertThat(properties.get("clew.tasks.node-id").has("defaultValue")).isFalse();
+      assertThat(properties.get("clew.tasks.store").has("defaultValue")).isFalse();
+      assertThat(properties.get("clew.tasks.max-running").get("defaultValue").asInt())
+          .isEqualTo(256);
+      assertThat(properties.get("clew.tasks.status-interval").get("defaultValue").asString())
+          .isEqualTo("1s");
       assertThat(properties.get("clew.replay.token-ttl").get("defaultValue").asString())
           .isEqualTo("10m");
       assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())

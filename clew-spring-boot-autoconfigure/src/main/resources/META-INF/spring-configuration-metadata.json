@@ -141,6 +141,26 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks"
     },
     {
+      "name": "clew.tasks.store",
+      "type": "java.lang.String",
+      "description": "Which store keeps the tasks: memory, redis or jdbc. When unset, a durable store module that is the only one on the classpath is used, and otherwise memory.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks"
+    },
+    {
+      "name": "clew.tasks.max-running",
+      "type": "int",
+      "description": "The most task executions this node runs at once; at least 1. A task handed off beyond it is created with an expired lease, for a node with room to take over.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
+      "defaultValue": 256
+    },
+    {
+      "name": "clew.tasks.status-interval",
+      "type": "java.time.Duration",
+      "description": "The least time between an execution's progress status messages; must be positive.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
+      "defaultValue": "1s"
+    },
+    {
       "name": "clew.banner.enabled",
       "type": "boolean",
       "description": "Whether to log the startup banner when the application is ready.",

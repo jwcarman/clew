@@ -105,7 +105,13 @@ class TaskRunnerTest {
 
   static TaskSettings settings(String nodeId, int maxJournalBytes) {
     return new TaskSettings(
-        Duration.ofHours(1), Duration.ofSeconds(1), LEASE, HEARTBEAT, maxJournalBytes, nodeId);
+        Duration.ofHours(1),
+        Duration.ofSeconds(1),
+        LEASE,
+        HEARTBEAT,
+        maxJournalBytes,
+        nodeId,
+        TaskSettings.Limits.defaults());
   }
 
   static TaskRecord claimed(String taskId, String owner, TakeoverPolicy policy) {

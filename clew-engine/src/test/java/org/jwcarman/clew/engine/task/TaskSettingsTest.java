@@ -31,6 +31,7 @@ class TaskSettingsTest {
   private static final Duration SECOND = Duration.ofSeconds(1);
   private static final Duration LEASE = Duration.ofSeconds(30);
   private static final Duration BEAT = Duration.ofSeconds(10);
+  private static final TaskSettings.Limits LIMITS = new TaskSettings.Limits(256, SECOND);
 
   @Nested
   class Defaults {
@@ -45,6 +46,8 @@ class TaskSettingsTest {
       assertThat(defaults.heartbeatInterval()).isEqualTo(BEAT);
       assertThat(defaults.maxJournalBytes()).isEqualTo(1_048_576);
       assertThat(defaults.nodeId()).matches("[0-9a-f]{16}");
+      assertThat(defaults.maxRunning()).isEqualTo(256);
+      assertThat(defaults.statusInterval()).isEqualTo(SECOND);
     }
 
     @Test
@@ -65,7 +68,7 @@ class TaskSettingsTest {
 
     @Test
     void the_heartbeat_must_be_shorter_than_the_lease() {
-      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, LEASE, 1024, "n"))
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, LEASE, 1024, "n", LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(
               "clew.tasks.heartbeat-interval (PT30S) must be less than clew.tasks.lease-duration"
@@ -76,13 +79,16 @@ class TaskSettingsTest {
     void durations_must_be_positive() {
       Duration negativeSecond = SECOND.negated();
 
-      assertThatThrownBy(() -> new TaskSettings(Duration.ZERO, SECOND, LEASE, BEAT, 1024, "n"))
+      assertThatThrownBy(
+              () -> new TaskSettings(Duration.ZERO, SECOND, LEASE, BEAT, 1024, "n", LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("clew.tasks.ttl must be positive, but was PT0S");
-      assertThatThrownBy(() -> new TaskSettings(HOUR, negativeSecond, LEASE, BEAT, 1024, "n"))
+      assertThatThrownBy(
+              () -> new TaskSettings(HOUR, negativeSecond, LEASE, BEAT, 1024, "n", LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("clew.tasks.poll-interval must be positive, but was PT-1S");
-      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, Duration.ZERO, 1024, "n"))
+      assertThatThrownBy(
+              () -> new TaskSettings(HOUR, SECOND, LEASE, Duration.ZERO, 1024, "n", LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("clew.tasks.heartbeat-interval must be positive, but was PT0S");
     }
@@ -91,31 +97,56 @@ class TaskSettingsTest {
     void the_ttl_is_at_most_a_year() {
       Duration tooLong = TaskRequest.MAX_TTL.plusSeconds(1);
 
-      assertThatThrownBy(() -> new TaskSettings(tooLong, SECOND, LEASE, BEAT, 1024, "n"))
+      assertThatThrownBy(() -> new TaskSettings(tooLong, SECOND, LEASE, BEAT, 1024, "n", LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("clew.tasks.ttl must be at most 365 days, but was " + tooLong);
     }
 
     @Test
     void the_journal_cap_must_be_positive() {
-      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 0, "n"))
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 0, "n", LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("clew.tasks.max-journal-size must be positive, but was 0");
     }
 
     @Test
     void the_node_id_must_not_be_blank() {
-      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, " "))
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, " ", LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("clew.tasks.node-id must not be blank");
     }
 
     @Test
+    void the_running_cap_must_be_at_least_one() {
+      TaskSettings.Limits none = new TaskSettings.Limits(0, SECOND);
+
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", none))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.max-running must be at least 1, but was 0");
+    }
+
+    @Test
+    void the_status_interval_must_be_positive() {
+      TaskSettings.Limits never = new TaskSettings.Limits(1, Duration.ZERO);
+
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", never))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.status-interval must be positive, but was PT0S");
+    }
+
+    @Test
+    void the_limits_are_required() {
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("limits");
+    }
+
+    @Test
     void every_value_is_required() {
-      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, null))
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, null, LIMITS))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("nodeId");
-      assertThatThrownBy(() -> new TaskSettings(null, SECOND, LEASE, BEAT, 1024, "n"))
+      assertThatThrownBy(() -> new TaskSettings(null, SECOND, LEASE, BEAT, 1024, "n", LIMITS))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("ttl");
     }

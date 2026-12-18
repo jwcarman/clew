@@ -119,7 +119,8 @@ class TaskHandlersTest {
           Duration.ofSeconds(30),
           Duration.ofSeconds(10),
           1_048_576,
-          "node-a");
+          "node-a",
+          TaskSettings.Limits.defaults());
   private final TaskRunner runner =
       new TaskRunner(
           store,

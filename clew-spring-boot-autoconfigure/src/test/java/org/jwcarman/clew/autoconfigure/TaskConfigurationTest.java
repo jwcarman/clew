@@ -180,10 +180,15 @@ class TaskConfigurationTest {
         assertThat(tasks.heartbeatInterval()).isEqualTo(Duration.ofSeconds(10));
         assertThat(tasks.maxJournalSize()).isEqualTo(DataSize.ofMegabytes(1));
         assertThat(tasks.nodeId()).isNull();
+        assertThat(tasks.store()).isNull();
+        assertThat(tasks.maxRunning()).isEqualTo(256);
+        assertThat(tasks.statusInterval()).isEqualTo(Duration.ofSeconds(1));
         TaskSettings settings = context.getBean(TaskSettings.class);
         assertThat(settings.ttl()).isEqualTo(Duration.ofHours(1));
         assertThat(settings.maxJournalBytes()).isEqualTo(1_048_576);
         assertThat(settings.nodeId()).matches("[0-9a-f]{16}");
+        assertThat(settings.maxRunning()).isEqualTo(256);
+        assertThat(settings.statusInterval()).isEqualTo(Duration.ofSeconds(1));
       });
     }
 
@@ -196,7 +201,9 @@ class TaskConfigurationTest {
               "clew.tasks.lease-duration=20s",
               "clew.tasks.heartbeat-interval=5s",
               "clew.tasks.max-journal-size=2KB",
-              "clew.tasks.node-id=node-a")
+              "clew.tasks.node-id=node-a",
+              "clew.tasks.max-running=8",
+              "clew.tasks.status-interval=250ms")
           .run(context -> {
             TaskSettings settings = context.getBean(TaskSettings.class);
             assertThat(settings)
@@ -207,7 +214,8 @@ class TaskConfigurationTest {
                         Duration.ofSeconds(20),
                         Duration.ofSeconds(5),
                         2048,
-                        "node-a"));
+                        "node-a",
+                        new TaskSettings.Limits(8, Duration.ofMillis(250))));
           });
     }
 

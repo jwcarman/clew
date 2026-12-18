@@ -207,8 +207,9 @@ class ClewPropertiesTest {
     void a_tasks_journal_size_over_an_int_is_refused() {
       Duration second = Duration.ofSeconds(1);
 
-      assertThatThrownBy(
-              () -> new ClewProperties.Tasks(second, second, second, second, TOO_BIG, null))
+      assertThatThrownBy(() ->
+              new ClewProperties.Tasks(
+                  second, second, second, second, TOO_BIG, null, null, 1, second))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("clew.tasks.max-journal-size");
     }

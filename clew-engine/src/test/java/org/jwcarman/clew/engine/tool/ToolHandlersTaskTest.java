@@ -230,7 +230,8 @@ class ToolHandlersTaskTest {
           Duration.ofSeconds(30),
           Duration.ofSeconds(10),
           1_048_576,
-          "node-a");
+          "node-a",
+          TaskSettings.Limits.defaults());
   private final List<Thread> taskThreads = new CopyOnWriteArrayList<>();
   private final ThreadFactory virtual = Thread.ofVirtual().name("task-", 0).factory();
   private final ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor();

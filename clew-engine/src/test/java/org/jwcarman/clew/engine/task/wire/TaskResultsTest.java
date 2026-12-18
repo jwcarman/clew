@@ -46,7 +46,8 @@ class TaskResultsTest {
           Duration.ofSeconds(30),
           Duration.ofSeconds(10),
           1024,
-          "node-a");
+          "node-a",
+          TaskSettings.Limits.defaults());
   private static final String ELICIT =
       "{\"method\":\"elicitation/create\",\"params\":{\"mode\":\"form\",\"message\":\"Name?\","
           + "\"requestedSchema\":{\"type\":\"object\",\"properties\":{\"name\":"
