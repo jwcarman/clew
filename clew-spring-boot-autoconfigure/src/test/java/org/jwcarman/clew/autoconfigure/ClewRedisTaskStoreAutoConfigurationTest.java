@@ -28,6 +28,9 @@ import org.jwcarman.clew.task.redis.RedisTaskStore;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 /** Runs with clew-task-redis on the classpath, which the other tests of this module do without. */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -94,6 +97,20 @@ class ClewRedisTaskStoreAutoConfigurationTest {
           .run(context ->
               assertThat(context.getBean(ClewRedisTaskStoreProperties.class).keyPrefix())
                   .isEqualTo("mine:"));
+    }
+
+    @Test
+    void a_connection_factory_alone_is_enough() {
+      new ApplicationContextRunner()
+          .withConfiguration(
+              AutoConfigurations.of(
+                  ClewRedisTaskStoreAutoConfiguration.class, ClewEngineAutoConfiguration.class))
+          .withBean(
+              RedisConnectionFactory.class, () -> new LettuceConnectionFactory("127.0.0.1", 6379))
+          .run(context -> {
+            assertThat(context).doesNotHaveBean(StringRedisTemplate.class);
+            assertThat(context.getBean(TaskStore.class)).isInstanceOf(RedisTaskStore.class);
+          });
     }
 
     @Test

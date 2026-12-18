@@ -30,7 +30,6 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
  * Runs in the {@code without-http} surefire execution, whose test classpath has neither {@code
@@ -67,7 +66,7 @@ class ClewWithoutHttpTest {
 
   @Test
   void the_engine_context_starts() {
-    new ApplicationContextRunner()
+    ClewTestRunners.applicationContext()
         .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
         .run(context -> {
           assertThat(context).hasNotFailed();
@@ -82,7 +81,7 @@ class ClewWithoutHttpTest {
             ClewStartupBanner.class,
             Level.INFO,
             () ->
-                new ApplicationContextRunner()
+                ClewTestRunners.applicationContext()
                     .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
                     .run(context ->
                         context.publishEvent(

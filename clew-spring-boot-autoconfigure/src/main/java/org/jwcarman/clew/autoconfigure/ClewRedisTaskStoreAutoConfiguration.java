@@ -51,8 +51,8 @@ public class ClewRedisTaskStoreAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(TaskStore.class)
     RedisTaskStore clewTaskStore(
-        StringRedisTemplate redis, ClewRedisTaskStoreProperties properties) {
-      return new RedisTaskStore(redis, properties.keyPrefix());
+        RedisConnectionFactory connectionFactory, ClewRedisTaskStoreProperties properties) {
+      return new RedisTaskStore(new StringRedisTemplate(connectionFactory), properties.keyPrefix());
     }
   }
 }

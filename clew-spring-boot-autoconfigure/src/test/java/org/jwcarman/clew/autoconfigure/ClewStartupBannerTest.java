@@ -46,11 +46,11 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 class ClewStartupBannerTest {
 
   private final ApplicationContextRunner engine =
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
 
   private final WebApplicationContextRunner web =
-      new WebApplicationContextRunner()
+      ClewTestRunners.webApplicationContext()
           .withConfiguration(
               AutoConfigurations.of(
                   ClewEngineAutoConfiguration.class, ClewHttpAutoConfiguration.class));

@@ -187,25 +187,7 @@
                         <configuration>
                             <excludes>
                                 <exclude>**/ClewWithoutHttpTest.java</exclude>
-                                <exclude>**/ClewRedisTaskStoreAutoConfigurationTest.java</exclude>
                             </excludes>
-                            <!-- With the Redis store on the classpath, the engine refuses to fall back to
-                                 memory, which the other tests rely on. -->
-                            <classpathDependencyExcludes>
-                                <classpathDependencyExclude>org.jwcarman.clew:clew-task-redis</classpathDependencyExclude>
-                            </classpathDependencyExcludes>
-                        </configuration>
-                    </execution>
-                    <!-- The engine with clew-task-redis on the classpath. -->
-                    <execution>
-                        <id>with-redis</id>
-                        <goals>
-                            <goal>test</goal>
-                        </goals>
-                        <configuration>
-                            <includes>
-                                <include>**/ClewRedisTaskStoreAutoConfigurationTest.java</include>
-                            </includes>
                         </configuration>
                     </execution>
                     <!-- The engine without clew-http and Spring MVC on the classpath at all. -->
@@ -220,7 +202,6 @@
                             </includes>
                             <classpathDependencyExcludes>
                                 <classpathDependencyExclude>org.jwcarman.clew:clew-http</classpathDependencyExclude>
-                                <classpathDependencyExclude>org.jwcarman.clew:clew-task-redis</classpathDependencyExclude>
                                 <classpathDependencyExclude>org.springframework:spring-web</classpathDependencyExclude>
                                 <classpathDependencyExclude>org.springframework:spring-webmvc</classpathDependencyExclude>
                                 <classpathDependencyExclude>org.springframework.boot:spring-boot-webmvc</classpathDependencyExclude>
@@ -236,17 +217,6 @@
                 </executions>
             </plugin>
             <plugin>
-                <!-- The ITs run apps that keep their tasks in memory, which the engine refuses to do
-                     with the Redis store on the classpath and no Redis configured. -->
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <configuration>
-                    <classpathDependencyExcludes>
-                        <classpathDependencyExclude>org.jwcarman.clew:clew-task-redis</classpathDependencyExclude>
-                    </classpathDependencyExcludes>
-                </configuration>
-            </plugin>
-            <plugin>
                 <!-- ClewWithoutHttpTest asserts that clew-http is absent, which holds only in the
                      without-http execution. -->
                 <groupId>org.pitest</groupId>
@@ -254,7 +224,6 @@
                 <configuration>
                     <excludedTestClasses>
                         <excludedTestClass>org.jwcarman.clew.autoconfigure.ClewWithoutHttpTest</excludedTestClass>
-                        <excludedTestClass>org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfigurationTest</excludedTestClass>
                     </excludedTestClasses>
                 </configuration>
             </plugin>

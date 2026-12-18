@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure;
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
 import java.lang.reflect.AccessFlag;
+import java.util.List;
 
 /**
  * A class loader that has the classes a durable store module would have, as empty classes, so a
@@ -35,6 +36,19 @@ final class DurableStoreClasses extends ClassLoader {
   DurableStoreClasses(String... present) {
     super(DurableStoreClasses.class.getClassLoader());
     this.present = present.clone();
+  }
+
+  /**
+   * Hides a durable store class that the test classpath really has, unless the test asked for it,
+   * so "absent" means absent whatever modules the build puts on the test classpath.
+   */
+  @Override
+  protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+    boolean durableStore = REDIS.equals(name) || JDBC.equals(name);
+    if (durableStore && !List.of(present).contains(name)) {
+      throw new ClassNotFoundException(name);
+    }
+    return super.loadClass(name, resolve);
   }
 
   @Override

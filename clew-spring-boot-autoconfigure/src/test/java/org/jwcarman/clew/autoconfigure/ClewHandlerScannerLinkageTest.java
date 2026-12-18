@@ -28,7 +28,6 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.config.InstantiationAwareBeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHandlerScannerLinkageTest {
@@ -105,7 +104,7 @@ class ClewHandlerScannerLinkageTest {
     void a_bean_whose_interface_cannot_be_introspected_never_fails_startup() throws Exception {
       Class<?> leaky = new FilteringLoader().loadClass(LeakyBean.class.getName());
 
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
           .withBean(
               "shortcut", Shortcut.class, () -> new Shortcut(BeanUtils.instantiateClass(leaky)))

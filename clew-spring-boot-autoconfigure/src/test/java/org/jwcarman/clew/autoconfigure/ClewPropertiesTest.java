@@ -36,7 +36,7 @@ class ClewPropertiesTest {
   private static final String HTTP_PATH = "clew.http.path";
 
   private final ApplicationContextRunner runner =
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
 
   private static Throwable rootCause(Throwable failure) {

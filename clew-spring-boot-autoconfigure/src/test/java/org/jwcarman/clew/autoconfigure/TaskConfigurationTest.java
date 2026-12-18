@@ -65,7 +65,7 @@ class TaskConfigurationTest {
   private static final ObjectNode RESULT = JSON.createObjectNode();
 
   private final ApplicationContextRunner runner =
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
 
   /** A task tool that takes no context, so it becomes a task before it runs. */
@@ -180,7 +180,6 @@ class TaskConfigurationTest {
         assertThat(tasks.heartbeatInterval()).isEqualTo(Duration.ofSeconds(10));
         assertThat(tasks.maxJournalSize()).isEqualTo(DataSize.ofMegabytes(1));
         assertThat(tasks.nodeId()).isNull();
-        assertThat(tasks.store()).isNull();
         assertThat(tasks.maxRunning()).isEqualTo(256);
         assertThat(tasks.statusInterval()).isEqualTo(Duration.ofSeconds(1));
         TaskSettings settings = context.getBean(TaskSettings.class);

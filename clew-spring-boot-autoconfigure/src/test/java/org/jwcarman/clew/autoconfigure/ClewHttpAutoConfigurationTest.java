@@ -37,7 +37,6 @@ import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewHttpSettings;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
@@ -52,14 +51,14 @@ class ClewHttpAutoConfigurationTest {
       AutoConfigurations.of(ClewEngineAutoConfiguration.class, ClewHttpAutoConfiguration.class);
 
   private final WebApplicationContextRunner web =
-      new WebApplicationContextRunner().withConfiguration(CLEW);
+      ClewTestRunners.webApplicationContext().withConfiguration(CLEW);
 
   @Nested
   class Conditions {
 
     @Test
     void http_auto_config_only_with_web_mvc() {
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(CLEW)
           .run(context -> {
             assertThat(context).hasNotFailed();

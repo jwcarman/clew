@@ -64,7 +64,7 @@ class ReplayConfigurationTest {
           new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
 
   private final ApplicationContextRunner runner =
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
 
   /** A tool that journals a step, so it needs the replay. */

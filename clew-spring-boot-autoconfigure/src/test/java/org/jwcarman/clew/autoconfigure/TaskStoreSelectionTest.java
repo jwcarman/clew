@@ -39,7 +39,8 @@ class TaskStoreSelectionTest {
 
   private final ApplicationContextRunner plain =
       new ApplicationContextRunner()
-          .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
+          .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
+          .withClassLoader(new DurableStoreClasses());
 
   private final ApplicationContextRunner redisOnly =
       plain.withClassLoader(new DurableStoreClasses(DurableStoreClasses.REDIS));
@@ -87,6 +88,12 @@ class TaskStoreSelectionTest {
     void is_the_store_when_the_property_is_unset_and_no_durable_store_is_present() {
       plain.run(context ->
           assertThat(context.getBean(TaskStore.class)).isInstanceOf(InMemoryTaskStore.class));
+    }
+
+    @Test
+    void the_property_has_no_default() {
+      plain.run(
+          context -> assertThat(context.getBean(ClewProperties.class).tasks().store()).isNull());
     }
 
     @Test

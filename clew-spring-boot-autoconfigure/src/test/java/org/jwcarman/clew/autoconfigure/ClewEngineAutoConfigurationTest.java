@@ -102,7 +102,7 @@ class ClewEngineAutoConfigurationTest {
   private static final String ERROR_DETAILS = "/_meta/org.jwcarman.clew~1error/details";
 
   private final ApplicationContextRunner runner =
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
 
   /** A tool bean. */

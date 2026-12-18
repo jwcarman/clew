@@ -30,7 +30,6 @@ import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHandlerScannerRegistrationLogTest {
@@ -68,7 +67,7 @@ class ClewHandlerScannerRegistrationLogTest {
         ClewHandlerScanner.class,
         level,
         () ->
-            new ApplicationContextRunner()
+            ClewTestRunners.applicationContext()
                 .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
                 .withBean(Handlers.class)
                 .run(context -> assertThat(context).hasNotFailed()));

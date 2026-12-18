@@ -39,8 +39,6 @@ import org.jwcarman.clew.http.ClewHttpSettings;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.web.servlet.DispatcherServlet;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -84,7 +82,7 @@ class ClewFilteredHttpClassesTest {
 
     @Test
     void the_engine_starts_and_lists_tools() {
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withClassLoader(new FilteredClassLoader(ClewHttpSettings.class, DispatcherServlet.class))
           .withConfiguration(CLEW)
           .withBean(Greeter.class)
@@ -116,7 +114,7 @@ class ClewFilteredHttpClassesTest {
 
     @Test
     void a_servlet_application_starts_without_the_transport() {
-      new WebApplicationContextRunner()
+      ClewTestRunners.webApplicationContext()
           .withClassLoader(
               new FilteredClassLoader(ClewHttpController.class, ClewHttpSettings.class))
           .withConfiguration(CLEW)
