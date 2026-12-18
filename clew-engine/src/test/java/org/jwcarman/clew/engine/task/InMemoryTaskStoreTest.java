@@ -34,6 +34,8 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class InMemoryTaskStoreTest {
@@ -62,19 +64,37 @@ class InMemoryTaskStoreTest {
   }
 
   @Test
-  void update_of_an_absent_task_is_empty() {
-    assertThat(store.update("nope", task -> task)).isEmpty();
+  void a_claim_of_an_absent_task_is_empty() {
+    Lease lease = new Lease("node-a", T0.plusSeconds(30));
+
+    assertThat(store.claim("nope", lease, T0)).isEmpty();
   }
 
   @Test
-  void update_needs_a_task_id() {
-    assertThatThrownBy(() -> store.update(null, task -> task))
+  void a_claim_needs_a_task_id() {
+    Lease lease = new Lease("node-a", T0.plusSeconds(30));
+
+    assertThatThrownBy(() -> store.claim(null, lease, T0)).isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void a_fenced_write_needs_the_held_lease() {
+    store.create(TaskFixtures.working("t1"));
+    Lease next = new Lease("node-a", T0.plusSeconds(30));
+
+    assertThatThrownBy(() -> store.renewLease("t1", null, next))
         .isInstanceOf(NullPointerException.class);
   }
 
   @Test
-  void update_needs_a_mutation() {
-    assertThatThrownBy(() -> store.update("t1", null)).isInstanceOf(NullPointerException.class);
+  void a_settle_into_a_state_that_is_not_final_is_refused() {
+    store.create(TaskFixtures.working("t1"));
+    Lease lease = new Lease("node-a", T0.plusSeconds(30));
+    JsonNode outcome = JsonNodeFactory.instance.objectNode();
+
+    assertThatThrownBy(() -> store.settle("t1", lease, TaskState.WORKING, outcome, T0))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("working");
   }
 
   @Test
@@ -83,18 +103,18 @@ class InMemoryTaskStoreTest {
   }
 
   @Test
-  void update_stores_and_returns_the_mutation_result() {
+  void a_claim_stores_and_returns_the_claimed_task() {
     store.create(TaskFixtures.working("t1"));
     Lease lease = new Lease("node-a", T0.plusSeconds(30));
 
-    TaskRecord updated = store.update("t1", task -> task.withLease(lease)).orElseThrow();
+    TaskRecord claimed = store.claim("t1", lease, T0).orElseThrow();
 
-    assertThat(updated.lease()).isEqualTo(lease);
-    assertThat(store.get("t1")).containsSame(updated);
+    assertThat(claimed.lease()).isEqualTo(lease);
+    assertThat(store.get("t1")).containsSame(claimed);
   }
 
   @Test
-  void update_is_atomic_under_contention() throws Exception {
+  void a_claim_is_atomic_under_contention() throws Exception {
     store.create(TaskFixtures.working("t1"));
     int contenders = 64;
     CountDownLatch start = new CountDownLatch(1);
@@ -144,8 +164,7 @@ class InMemoryTaskStoreTest {
   private Boolean claim(CountDownLatch start, String owner) throws InterruptedException {
     start.await();
     Lease mine = new Lease(owner, T0.plusSeconds(30));
-    TaskRecord result = store.update("t1", task -> task.claim(mine, T0)).orElseThrow();
-    return result.lease().owner().equals(owner);
+    return store.claim("t1", mine, T0).isPresent();
   }
 
   private static int winners(List<Future<Boolean>> outcomes)

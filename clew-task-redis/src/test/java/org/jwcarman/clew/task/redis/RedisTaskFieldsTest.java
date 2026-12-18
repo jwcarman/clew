@@ -198,83 +198,6 @@ class RedisTaskFieldsTest {
   }
 
   @Nested
-  class Changes {
-
-    @Test
-    void a_lease_renewal_changes_only_the_lease_fields() {
-      TaskRecord before = full().withPhase(working().phase());
-      TaskRecord after = before.withLease(new Lease("node-a", NOW.plusSeconds(60)));
-
-      assertThat(RedisTaskFields.changes(before, after))
-          .containsOnlyKeys(RedisTaskFields.LEASE_EXPIRES_AT)
-          .containsEntry(
-              RedisTaskFields.LEASE_EXPIRES_AT, Long.toString(NOW.plusSeconds(60).toEpochMilli()));
-    }
-
-    @Test
-    void taking_a_lease_changes_both_lease_fields() {
-      TaskRecord before = working();
-      TaskRecord after = before.withLease(new Lease("node-b", NOW.plusSeconds(30)));
-
-      assertThat(RedisTaskFields.changes(before, after))
-          .containsOnlyKeys(RedisTaskFields.LEASE_OWNER, RedisTaskFields.LEASE_EXPIRES_AT);
-    }
-
-    @Test
-    void releasing_a_lease_removes_both_lease_fields() {
-      TaskRecord before = working().withLease(new Lease("node-b", NOW.plusSeconds(30)));
-      TaskRecord after = before.withLease(null);
-
-      Map<String, String> expected = new HashMap<>();
-      expected.put(RedisTaskFields.LEASE_OWNER, null);
-      expected.put(RedisTaskFields.LEASE_EXPIRES_AT, null);
-      assertThat(RedisTaskFields.changes(before, after)).isEqualTo(expected);
-    }
-
-    @Test
-    void settling_changes_the_phase_fields_and_leaves_the_trees_alone() {
-      TaskRecord before = working();
-      TaskRecord after =
-          before.withPhase(
-              new TaskPhase(
-                  TaskState.COMPLETED, "ok", NOW.plusSeconds(1), JSON.createObjectNode()));
-
-      assertThat(RedisTaskFields.changes(before, after))
-          .containsOnlyKeys(
-              RedisTaskFields.STATE,
-              RedisTaskFields.STATUS_MESSAGE,
-              RedisTaskFields.LAST_UPDATED_AT,
-              RedisTaskFields.OUTCOME);
-    }
-
-    @Test
-    void an_unchanged_record_has_no_changes() {
-      assertThat(RedisTaskFields.changes(full(), full())).isEmpty();
-    }
-
-    @Test
-    void applying_the_changes_to_the_fields_gives_the_new_fields() {
-      TaskRecord before = working();
-      TaskRecord after =
-          before
-              .withLease(new Lease("node-b", NOW.plusSeconds(30)))
-              .withInput(new TaskInput("ask", JSON.createObjectNode(), null));
-      Map<String, String> applied = new HashMap<>(RedisTaskFields.toFields(before));
-
-      RedisTaskFields.changes(before, after)
-          .forEach((field, value) -> {
-            if (value == null) {
-              applied.remove(field);
-            } else {
-              applied.put(field, value);
-            }
-          });
-
-      assertThat(applied).isEqualTo(RedisTaskFields.toFields(after));
-    }
-  }
-
-  @Nested
   class Bad_fields {
 
     @Test
@@ -334,7 +257,7 @@ class RedisTaskFieldsTest {
     }
 
     @Test
-    void unknown_fields_such_as_a_stores_version_are_ignored() {
+    void unknown_fields_are_ignored() {
       Map<String, String> fields = new HashMap<>(RedisTaskFields.toFields(full()));
       fields.put("version", "7");
 

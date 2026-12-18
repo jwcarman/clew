@@ -15,29 +15,44 @@
  */
 package org.jwcarman.clew.engine.task;
 
+import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import java.util.function.UnaryOperator;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 
-/** An in-memory store that runs a test's hook on each update's thread before the update. */
+/** An in-memory store that runs a test's hook on each write's thread before the write. */
 final class HookedStore implements TaskStore {
 
   private final InMemoryTaskStore delegate;
-  private volatile Consumer<String> beforeUpdate = taskId -> {};
+  private final AtomicReference<Consumer<String>> beforeUpdate =
+      new AtomicReference<>(taskId -> {});
   private volatile boolean ignoreMutations;
 
   HookedStore(InMemoryTaskStore delegate) {
     this.delegate = delegate;
   }
 
-  /** Runs {@code hook} before every later update, with the task ID. */
+  /** Runs {@code hook} before every later write, with the task ID. */
   void beforeUpdate(Consumer<String> hook) {
-    this.beforeUpdate = hook;
+    beforeUpdate.set(hook);
   }
 
-  /** From now on, updates leave the record as it is, as a store that lost the write would. */
+  /** From now on, writes change nothing and report so, as a store that lost the write would. */
   void ignoreMutations(boolean ignore) {
     this.ignoreMutations = ignore;
+  }
+
+  /**
+   * Moves the working task to {@code other}, as another node or execution taking it would; runs no
+   * hook.
+   */
+  void moveLease(String taskId, Lease other) {
+    Lease current = delegate.get(taskId).orElseThrow().lease();
+    if (!delegate.renewLease(taskId, current, other)) {
+      throw new IllegalStateException("Task " + taskId + " is not working under a lease");
+    }
   }
 
   @Override
@@ -51,11 +66,62 @@ final class HookedStore implements TaskStore {
   }
 
   @Override
-  public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
-    beforeUpdate.accept(taskId);
-    if (ignoreMutations) {
-      return delegate.get(taskId);
-    }
-    return delegate.update(taskId, mutation);
+  public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
+    return writes(taskId) ? delegate.claim(taskId, lease, now) : Optional.empty();
+  }
+
+  @Override
+  public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
+    return writes(taskId) ? delegate.failAbandoned(taskId, error, now) : Optional.empty();
+  }
+
+  @Override
+  public boolean renewLease(String taskId, Lease held, Lease next) {
+    return writes(taskId) && delegate.renewLease(taskId, held, next);
+  }
+
+  @Override
+  public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
+    return writes(taskId) && delegate.recordJournal(taskId, held, journal);
+  }
+
+  @Override
+  public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
+    return writes(taskId) && delegate.reportStatus(taskId, held, message, now);
+  }
+
+  @Override
+  public boolean settle(String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
+    return writes(taskId) && delegate.settle(taskId, held, state, outcome, now);
+  }
+
+  @Override
+  public boolean awaitInput(
+      String taskId,
+      Lease held,
+      String key,
+      JsonNode pendingRequest,
+      ArrayNode journal,
+      Instant now) {
+    return writes(taskId) && delegate.awaitInput(taskId, held, key, pendingRequest, journal, now);
+  }
+
+  @Override
+  public Optional<TaskRecord> resume(
+      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+    return writes(taskId)
+        ? delegate.resume(taskId, principal, inputResponses, lease, now)
+        : Optional.empty();
+  }
+
+  @Override
+  public boolean cancel(String taskId, String principal, Instant now) {
+    return writes(taskId) && delegate.cancel(taskId, principal, now);
+  }
+
+  /** Runs the hook; whether the write should go on to the store. */
+  private boolean writes(String taskId) {
+    beforeUpdate.get().accept(taskId);
+    return !ignoreMutations;
   }
 }

@@ -26,7 +26,6 @@ import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -56,6 +55,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -115,8 +115,56 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
-      return delegate.update(taskId, mutation);
+    public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
+      return delegate.claim(taskId, lease, now);
+    }
+
+    @Override
+    public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
+      return delegate.failAbandoned(taskId, error, now);
+    }
+
+    @Override
+    public boolean renewLease(String taskId, Lease held, Lease next) {
+      return delegate.renewLease(taskId, held, next);
+    }
+
+    @Override
+    public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
+      return delegate.recordJournal(taskId, held, journal);
+    }
+
+    @Override
+    public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
+      return delegate.reportStatus(taskId, held, message, now);
+    }
+
+    @Override
+    public boolean settle(
+        String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
+      return delegate.settle(taskId, held, state, outcome, now);
+    }
+
+    @Override
+    public boolean awaitInput(
+        String taskId,
+        Lease held,
+        String key,
+        JsonNode pendingRequest,
+        ArrayNode journal,
+        Instant now) {
+      return delegate.awaitInput(taskId, held, key, pendingRequest, journal, now);
+    }
+
+    @Override
+    public Optional<TaskRecord> resume(
+        String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+      return delegate.resume(taskId, principal, inputResponses, lease, now);
+    }
+
+    @Override
+    public boolean cancel(String taskId, String principal, Instant now) {
+      return delegate.cancel(taskId, principal, now);
     }
   }
 
@@ -136,12 +184,60 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
-      Optional<TaskRecord> updated = delegate.update(taskId, mutation);
-      if (updated.filter(task -> task.phase().state() == TaskState.COMPLETED).isPresent()) {
+    public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
+      return delegate.claim(taskId, lease, now);
+    }
+
+    @Override
+    public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
+      return delegate.failAbandoned(taskId, error, now);
+    }
+
+    @Override
+    public boolean renewLease(String taskId, Lease held, Lease next) {
+      return delegate.renewLease(taskId, held, next);
+    }
+
+    @Override
+    public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
+      return delegate.recordJournal(taskId, held, journal);
+    }
+
+    @Override
+    public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
+      return delegate.reportStatus(taskId, held, message, now);
+    }
+
+    @Override
+    public boolean settle(
+        String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
+      boolean settled = delegate.settle(taskId, held, state, outcome, now);
+      if (settled && state == TaskState.COMPLETED) {
         completed.countDown();
       }
-      return updated;
+      return settled;
+    }
+
+    @Override
+    public boolean awaitInput(
+        String taskId,
+        Lease held,
+        String key,
+        JsonNode pendingRequest,
+        ArrayNode journal,
+        Instant now) {
+      return delegate.awaitInput(taskId, held, key, pendingRequest, journal, now);
+    }
+
+    @Override
+    public Optional<TaskRecord> resume(
+        String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+      return delegate.resume(taskId, principal, inputResponses, lease, now);
+    }
+
+    @Override
+    public boolean cancel(String taskId, String principal, Instant now) {
+      return delegate.cancel(taskId, principal, now);
     }
   }
 

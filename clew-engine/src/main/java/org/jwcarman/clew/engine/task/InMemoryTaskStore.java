@@ -22,7 +22,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 
 /**
  * A {@link TaskStore} in this JVM's memory. Expired records are swept out during {@link #create},
@@ -58,13 +61,138 @@ public final class InMemoryTaskStore implements TaskStore {
   }
 
   @Override
-  public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
-    Objects.requireNonNull(taskId, "taskId");
-    Objects.requireNonNull(mutation, "mutation");
-    return Optional.ofNullable(
-        tasks.computeIfPresent(
+  public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
+    Objects.requireNonNull(lease, "lease");
+    Objects.requireNonNull(now, "now");
+    return apply(taskId, current -> abandoned(current, now), current -> current.claim(lease, now));
+  }
+
+  @Override
+  public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
+    Objects.requireNonNull(error, "error");
+    Objects.requireNonNull(now, "now");
+    return apply(
+        taskId,
+        current -> abandoned(current, now),
+        current -> current.settle(TaskState.FAILED, error, now));
+  }
+
+  @Override
+  public boolean renewLease(String taskId, Lease held, Lease next) {
+    Objects.requireNonNull(next, "next");
+    return fenced(taskId, held, current -> current.withLease(next));
+  }
+
+  @Override
+  public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
+    Objects.requireNonNull(journal, "journal");
+    return fenced(taskId, held, current -> current.withJournal(journal));
+  }
+
+  @Override
+  public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
+    TaskPhase reported = new TaskPhase(TaskState.WORKING, message, now, null);
+    return fenced(taskId, held, current -> current.withPhase(reported));
+  }
+
+  @Override
+  public boolean settle(String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
+    Objects.requireNonNull(state, "state");
+    if (state != TaskState.COMPLETED && state != TaskState.FAILED) {
+      throw new IllegalArgumentException("Cannot settle as " + state.wireName());
+    }
+    Objects.requireNonNull(outcome, "outcome");
+    Objects.requireNonNull(now, "now");
+    return fenced(taskId, held, current -> current.settle(state, outcome, now));
+  }
+
+  @Override
+  public boolean awaitInput(
+      String taskId,
+      Lease held,
+      String key,
+      JsonNode pendingRequest,
+      ArrayNode journal,
+      Instant now) {
+    Objects.requireNonNull(key, "key");
+    Objects.requireNonNull(pendingRequest, "pendingRequest");
+    Objects.requireNonNull(journal, "journal");
+    Objects.requireNonNull(now, "now");
+    return fenced(taskId, held, current -> current.awaitInput(key, pendingRequest, journal, now));
+  }
+
+  @Override
+  public Optional<TaskRecord> resume(
+      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+    Objects.requireNonNull(inputResponses, "inputResponses");
+    Objects.requireNonNull(lease, "lease");
+    Objects.requireNonNull(now, "now");
+    return apply(
+        taskId,
+        current ->
+            current.phase().state() == TaskState.INPUT_REQUIRED
+                && current.input() != null
+                && owns(current, principal)
+                && !current.expired(now)
+                && inputResponses.has(current.input().pendingKey()),
+        current -> current.resume(inputResponses, lease, now));
+  }
+
+  @Override
+  public boolean cancel(String taskId, String principal, Instant now) {
+    Objects.requireNonNull(now, "now");
+    return apply(
             taskId,
-            (id, current) -> Objects.requireNonNull(mutation.apply(current), "mutation result")));
+            current ->
+                !current.phase().state().terminal()
+                    && owns(current, principal)
+                    && !current.expired(now),
+            current -> current.cancel(now))
+        .isPresent();
+  }
+
+  /**
+   * Applies {@code effect} to the stored task as one atomic step if {@code guard} holds for it.
+   *
+   * @return the task after the effect, or empty if there is no such task or the guard failed
+   */
+  private Optional<TaskRecord> apply(
+      String taskId, Predicate<TaskRecord> guard, UnaryOperator<TaskRecord> effect) {
+    Objects.requireNonNull(taskId, "taskId");
+    AtomicReference<TaskRecord> applied = new AtomicReference<>();
+    tasks.computeIfPresent(
+        taskId,
+        (id, current) -> {
+          if (!guard.test(current)) {
+            return current;
+          }
+          TaskRecord after = effect.apply(current);
+          applied.set(after);
+          return after;
+        });
+    return Optional.ofNullable(applied.get());
+  }
+
+  /** Applies {@code effect} if the task is working under {@code held}. */
+  private boolean fenced(String taskId, Lease held, UnaryOperator<TaskRecord> effect) {
+    Objects.requireNonNull(held, "held");
+    return apply(
+            taskId,
+            current -> current.phase().state() == TaskState.WORKING && held.equals(current.lease()),
+            effect)
+        .isPresent();
+  }
+
+  /** A working task, not expired at {@code now}, with no lease or an expired one. */
+  private static boolean abandoned(TaskRecord task, Instant now) {
+    Lease lease = task.lease();
+    return task.phase().state() == TaskState.WORKING
+        && !task.expired(now)
+        && (lease == null || lease.expired(now));
+  }
+
+  private static boolean owns(TaskRecord task, String principal) {
+    return Objects.equals(task.request().principal(), principal);
   }
 
   private void sweepIfDue() {

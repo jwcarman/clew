@@ -16,15 +16,15 @@
 package org.jwcarman.clew.engine.task;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A store that behaves like a durable one: every record goes in and comes out through {@link
- * TaskFields}, so no caller sees the tree it wrote.
+ * A store that behaves like a durable one: every tree goes in and every record comes out through
+ * {@link TaskJson} text, so no caller sees the tree it wrote.
  */
 final class SerializingTaskStore implements TaskStore {
 
@@ -45,10 +45,58 @@ final class SerializingTaskStore implements TaskStore {
   }
 
   @Override
-  public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
+  public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
+    return delegate.claim(taskId, lease, now).map(SerializingTaskStore::roundTrip);
+  }
+
+  @Override
+  public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
+    return delegate.failAbandoned(taskId, through(error), now).map(SerializingTaskStore::roundTrip);
+  }
+
+  @Override
+  public boolean renewLease(String taskId, Lease held, Lease next) {
+    return delegate.renewLease(taskId, held, next);
+  }
+
+  @Override
+  public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
+    return delegate.recordJournal(taskId, held, (ArrayNode) through(journal));
+  }
+
+  @Override
+  public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
+    return delegate.reportStatus(taskId, held, message, now);
+  }
+
+  @Override
+  public boolean settle(String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
+    return delegate.settle(taskId, held, state, through(outcome), now);
+  }
+
+  @Override
+  public boolean awaitInput(
+      String taskId,
+      Lease held,
+      String key,
+      JsonNode pendingRequest,
+      ArrayNode journal,
+      Instant now) {
+    return delegate.awaitInput(
+        taskId, held, key, through(pendingRequest), (ArrayNode) through(journal), now);
+  }
+
+  @Override
+  public Optional<TaskRecord> resume(
+      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
     return delegate
-        .update(taskId, current -> roundTrip(mutation.apply(roundTrip(current))))
+        .resume(taskId, principal, through(inputResponses), lease, now)
         .map(SerializingTaskStore::roundTrip);
+  }
+
+  @Override
+  public boolean cancel(String taskId, String principal, Instant now) {
+    return delegate.cancel(taskId, principal, now);
   }
 
   private static TaskRecord roundTrip(TaskRecord task) {

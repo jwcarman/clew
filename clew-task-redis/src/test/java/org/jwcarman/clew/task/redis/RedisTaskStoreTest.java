@@ -23,8 +23,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -35,11 +33,13 @@ import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
+import org.jwcarman.clew.engine.task.TaskState;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 
@@ -51,6 +51,10 @@ class RedisTaskStoreTest {
   private static final String TASK_ID = "task-1";
   private static final Instant CREATED_AT = Instant.parse("2030-01-01T00:00:00Z");
   private static final Duration TTL = Duration.ofHours(1);
+  private static final String JOURNAL = "journal";
+  private static final Lease OWN = new Lease("node-a", CREATED_AT.plusSeconds(30));
+  private static final Lease NEXT = new Lease("node-a", CREATED_AT.plusSeconds(40));
+  private static final JsonNode RESULT = JsonNodeFactory.instance.objectNode().put("answer", 42);
 
   @Container private static final RedisContainer REDIS = RedisFixture.container();
 
@@ -101,11 +105,12 @@ class RedisTaskStoreTest {
     }
 
     @Test
-    void an_update_keeps_the_expiry_at_created_plus_ttl() {
+    void a_write_keeps_the_expiry_at_created_plus_ttl() {
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
-      store.create(task());
+      store.create(task().withLease(OWN));
 
-      store.update(TASK_ID, current -> current);
+      assertThat(store.renewLease(TASK_ID, OWN, NEXT)).isTrue();
+      assertThat(store.settle(TASK_ID, NEXT, TaskState.COMPLETED, RESULT, CREATED_AT)).isTrue();
 
       assertThat(expireTimeMillis(PREFIX + TASK_ID)).isEqualTo(CREATED_AT.plus(TTL).toEpochMilli());
     }
@@ -135,7 +140,6 @@ class RedisTaskStoreTest {
 
     @Test
     void a_record_with_a_missing_field_fails_reads_loudly() {
-      redis.opsForHash().put(PREFIX + TASK_ID, "version", "1");
       redis.opsForHash().put(PREFIX + TASK_ID, "task_id", TASK_ID);
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
 
@@ -147,15 +151,6 @@ class RedisTaskStoreTest {
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
       store.create(task());
       redis.opsForHash().put(PREFIX + TASK_ID, "state", "DANCING");
-
-      assertThatThrownBy(() -> store.get(TASK_ID)).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void a_record_without_a_version_fails_reads_loudly() {
-      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
-      store.create(task());
-      redis.opsForHash().delete(PREFIX + TASK_ID, "version");
 
       assertThatThrownBy(() -> store.get(TASK_ID)).isInstanceOf(IllegalArgumentException.class);
     }
@@ -182,109 +177,59 @@ class RedisTaskStoreTest {
   @Nested
   class Writing_only_what_changed {
 
+    /** Plants a journal text no rewrite would produce: only an untouched field keeps it. */
+    private static final String PLANTED = "[ \"step\" ]";
+
     private Map<Object, Object> hash() {
       return redis.opsForHash().entries(PREFIX + TASK_ID);
     }
 
-    @Test
-    void a_lease_renewal_leaves_the_journal_untouched() {
+    private RedisTaskStore storeWithPlantedJournal() {
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
       ArrayNode journal = JsonNodeFactory.instance.arrayNode().add("step");
-      store.create(task().withJournal(journal).withLease(new Lease("node-a", CREATED_AT)));
-      // Plant a journal text that no rewrite would produce: only an untouched field keeps it.
-      String planted = "[ \"step\" ]";
-      redis.opsForHash().put(PREFIX + TASK_ID, "journal", planted);
-
-      store.update(
-          TASK_ID, current -> current.withLease(new Lease("node-a", CREATED_AT.plusSeconds(30))));
-
-      Map<Object, Object> after = hash();
-      assertThat(after.get("journal")).isEqualTo(planted);
-      assertThat(after.get("lease_expires_at"))
-          .isEqualTo(Long.toString(CREATED_AT.plusSeconds(30).toEpochMilli()));
-      assertThat(after.get("version")).isEqualTo("2");
+      store.create(task().withJournal(journal).withLease(OWN));
+      redis.opsForHash().put(PREFIX + TASK_ID, JOURNAL, PLANTED);
+      return store;
     }
 
     @Test
-    void releasing_the_lease_removes_its_fields() {
-      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
-      store.create(task().withLease(new Lease("node-a", CREATED_AT)));
+    void a_lease_renewal_leaves_the_journal_untouched() {
+      RedisTaskStore store = storeWithPlantedJournal();
 
-      store.update(TASK_ID, current -> current.withLease(null));
+      assertThat(store.renewLease(TASK_ID, OWN, NEXT)).isTrue();
 
+      Map<Object, Object> after = hash();
+      assertThat(after.get(JOURNAL)).isEqualTo(PLANTED);
+      assertThat(after.get("lease_expires_at"))
+          .isEqualTo(Long.toString(NEXT.expiresAt().toEpochMilli()));
+    }
+
+    @Test
+    void a_status_report_leaves_the_journal_untouched() {
+      RedisTaskStore store = storeWithPlantedJournal();
+
+      assertThat(store.reportStatus(TASK_ID, OWN, "halfway", CREATED_AT)).isTrue();
+
+      assertThat(hash().get(JOURNAL)).isEqualTo(PLANTED);
+      assertThat(hash().get("status_message")).isEqualTo("halfway");
+    }
+
+    @Test
+    void a_settle_leaves_the_journal_untouched_and_removes_the_lease_fields() {
+      RedisTaskStore store = storeWithPlantedJournal();
+
+      assertThat(store.settle(TASK_ID, OWN, TaskState.COMPLETED, RESULT, CREATED_AT)).isTrue();
+
+      assertThat(hash().get(JOURNAL)).isEqualTo(PLANTED);
       assertThat(hash()).doesNotContainKeys("lease_owner", "lease_expires_at");
       assertThat(store.get(TASK_ID).orElseThrow().lease()).isNull();
     }
 
     @Test
-    void the_version_counts_the_changes() {
-      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
-      store.create(task());
-      assertThat(hash().get("version")).isEqualTo("1");
+    void a_task_has_a_field_per_part_and_nothing_else() {
+      new RedisTaskStore(redis, PREFIX).create(task().withLease(OWN));
 
-      store.update(TASK_ID, current -> current);
-      store.update(TASK_ID, current -> current);
-
-      assertThat(hash().get("version")).isEqualTo("3");
-    }
-  }
-
-  @Nested
-  class Updating {
-
-    @Test
-    void the_mutation_never_receives_the_callers_record() {
-      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
-      TaskRecord created = task();
-      store.create(created);
-      AtomicInteger sameInstance = new AtomicInteger();
-
-      store.update(
-          TASK_ID,
-          current -> {
-            if (current == created) {
-              sameInstance.incrementAndGet();
-            }
-            return current;
-          });
-
-      assertThat(sameInstance).hasValue(0);
-    }
-
-    @Test
-    void updating_a_missing_task_returns_empty_without_calling_the_mutation() {
-      AtomicInteger calls = new AtomicInteger();
-
-      Optional<TaskRecord> result =
-          new RedisTaskStore(redis, PREFIX)
-              .update(
-                  TASK_ID,
-                  current -> {
-                    calls.incrementAndGet();
-                    return current;
-                  });
-
-      assertThat(result).isEmpty();
-      assertThat(calls).hasValue(0);
-    }
-
-    @Test
-    void a_task_that_keeps_changing_under_the_update_gives_up_after_64_rounds() {
-      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
-      store.create(task());
-      AtomicInteger rounds = new AtomicInteger();
-
-      assertThatThrownBy(() ->
-              store.update(
-                  TASK_ID,
-                  current -> {
-                    rounds.incrementAndGet();
-                    redis.opsForHash().increment(PREFIX + TASK_ID, "version", 1);
-                    return current;
-                  }))
-          .isExactlyInstanceOf(IllegalStateException.class)
-          .hasMessage("Task " + TASK_ID + " is updated too often to apply a change");
-      assertThat(rounds).hasValue(RedisTaskStore.MAX_ROUNDS);
+      assertThat(hash().keySet()).allMatch(RedisTaskFields.NAMES::contains);
     }
   }
 }

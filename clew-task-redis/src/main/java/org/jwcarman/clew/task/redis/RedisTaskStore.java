@@ -15,65 +15,204 @@
  */
 package org.jwcarman.clew.task.redis;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.locks.LockSupport;
-import java.util.function.UnaryOperator;
+import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskJson;
 import org.jwcarman.clew.engine.task.TaskRecord;
+import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A {@link TaskStore} in Redis. Each task is one hash at {@code <prefix><taskId>} with a field for
- * each part of the task and a {@code version}. A Lua script creates it, and another changes it only
- * if the version is the one that was read, writing just the fields the change touched: a lease
- * renewal writes the lease's deadline and the version, and leaves the journal alone. Redis expires
- * the key when the task's ttl is up, which only collects garbage: the engine decides what counts as
- * expired.
+ * each part of the task ({@link RedisTaskFields}). Every operation is one Lua script that checks
+ * its guard against the stored fields and writes only the fields its effect changes: a lease
+ * renewal writes the lease and leaves the journal alone. Nothing is read first and nothing is
+ * retried. Redis expires the key when the task's ttl is up, which only collects garbage: the engine
+ * decides what counts as expired.
  */
 public final class RedisTaskStore implements TaskStore {
 
-  /** The most compare-and-set rounds {@link #update} tries before giving up. */
-  static final int MAX_ROUNDS = 64;
+  private static final Long APPLIED = 1L;
+  private static final String NAMED = "1";
+  private static final String UNNAMED = "0";
 
-  private static final long BACKOFF_STEP_NANOS = 200_000L;
-  private static final int MAX_BACKOFF_STEPS = 10;
-
-  static final String VERSION_FIELD = "version";
+  /**
+   * What every script starts with: {@code key}, and functions over the task's fields. {@code held}
+   * is the fence of a running task's writes; {@code abandoned} is the guard of a takeover.
+   */
+  private static final String PRELUDE =
+      """
+      local key = KEYS[1]
+      local function field(name) return redis.call('HGET', key, name) end
+      local function held(owner, expires)
+        return field('state') == 'WORKING' and field('lease_owner') == owner
+          and field('lease_expires_at') == expires
+      end
+      local function live(now)
+        return tonumber(field('created_at')) + tonumber(field('ttl_ms')) > tonumber(now)
+      end
+      local function abandoned(now)
+        if field('state') ~= 'WORKING' or not live(now) then return false end
+        local expires = field('lease_expires_at')
+        return not expires or tonumber(expires) <= tonumber(now)
+      end
+      local function owns(principal, named)
+        local stored = field('principal')
+        if named == '1' then return stored == principal end
+        return not stored
+      end
+      local function lease(owner, expires)
+        redis.call('HSET', key, 'lease_owner', owner, 'lease_expires_at', expires)
+      end
+      local function release() redis.call('HDEL', key, 'lease_owner', 'lease_expires_at') end
+      local function forget()
+        redis.call('HDEL', key, 'pending_key', 'pending_request', 'input_responses')
+      end
+      local function phase(state, now) redis.call('HSET', key, 'state', state, 'last_updated_at', now) end
+      local function fields() return cjson.encode(redis.call('HGETALL', key)) end
+      """;
 
   /** Takes the expiry, then the fields and values; refuses if the key exists. */
   private static final DefaultRedisScript<Long> CREATE =
       new DefaultRedisScript<>(
           """
           if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
-          redis.call('HSET', KEYS[1], 'version', '1', unpack(ARGV, 2))
+          redis.call('HSET', KEYS[1], unpack(ARGV, 2))
           redis.call('PEXPIREAT', KEYS[1], ARGV[1])
           return 1
           """,
           Long.class);
 
-  /**
-   * Takes the version read, the new version, the number of field and value arguments, those, and
-   * then the fields to remove; refuses unless the version is still the one read.
-   */
-  private static final DefaultRedisScript<Long> CHANGE =
-      new DefaultRedisScript<>(
+  /** Takes now, the lease owner and its deadline; returns the task's fields, or none. */
+  private static final DefaultRedisScript<String> CLAIM =
+      fetching(
           """
-          if redis.call('HGET', KEYS[1], 'version') ~= ARGV[1] then return 0 end
-          local n = tonumber(ARGV[3])
-          local set = {'version', ARGV[2]}
-          for i = 4, 3 + n do set[#set + 1] = ARGV[i] end
-          redis.call('HSET', KEYS[1], unpack(set))
-          if #ARGV > 3 + n then redis.call('HDEL', KEYS[1], unpack(ARGV, 4 + n)) end
+          if not abandoned(ARGV[1]) then return false end
+          lease(ARGV[2], ARGV[3])
+          redis.call('HSET', key, 'last_updated_at', ARGV[1])
+          return fields()
+          """);
+
+  /** Takes now and the error text; returns the task's fields, or none. */
+  private static final DefaultRedisScript<String> FAIL_ABANDONED =
+      fetching(
+          """
+          if not abandoned(ARGV[1]) then return false end
+          phase('FAILED', ARGV[1])
+          redis.call('HSET', key, 'outcome', ARGV[2])
+          release()
+          forget()
+          return fields()
+          """);
+
+  /** Takes the held lease's owner and deadline, then the next lease's. */
+  private static final DefaultRedisScript<Long> RENEW_LEASE =
+      script(
+          """
+          if not held(ARGV[1], ARGV[2]) then return 0 end
+          lease(ARGV[3], ARGV[4])
           return 1
-          """,
-          Long.class);
+          """);
+
+  /** Takes the held lease's owner and deadline, then the journal text. */
+  private static final DefaultRedisScript<Long> RECORD_JOURNAL =
+      script(
+          """
+          if not held(ARGV[1], ARGV[2]) then return 0 end
+          redis.call('HSET', key, 'journal', ARGV[3])
+          return 1
+          """);
+
+  /** Takes the held lease's owner and deadline, now, the message, and 1 if there is a message. */
+  private static final DefaultRedisScript<Long> REPORT_STATUS =
+      script(
+          """
+          if not held(ARGV[1], ARGV[2]) then return 0 end
+          redis.call('HSET', key, 'last_updated_at', ARGV[3])
+          if ARGV[5] == '1' then
+            redis.call('HSET', key, 'status_message', ARGV[4])
+          else
+            redis.call('HDEL', key, 'status_message')
+          end
+          return 1
+          """);
+
+  /** Takes the held lease's owner and deadline, now, the state's name and the outcome text. */
+  private static final DefaultRedisScript<Long> SETTLE =
+      script(
+          """
+          if not held(ARGV[1], ARGV[2]) then return 0 end
+          phase(ARGV[4], ARGV[3])
+          redis.call('HSET', key, 'outcome', ARGV[5])
+          release()
+          forget()
+          return 1
+          """);
+
+  /**
+   * Takes the held lease's owner and deadline, now, the pending key, the pending request's text and
+   * the journal text.
+   */
+  private static final DefaultRedisScript<Long> AWAIT_INPUT =
+      script(
+          """
+          if not held(ARGV[1], ARGV[2]) then return 0 end
+          phase('INPUT_REQUIRED', ARGV[3])
+          redis.call('HSET', key, 'pending_key', ARGV[4], 'pending_request', ARGV[5],
+            'journal', ARGV[6])
+          redis.call('HDEL', key, 'input_responses')
+          release()
+          return 1
+          """);
+
+  /**
+   * Takes now, the principal, 1 if there is a principal, the lease owner and its deadline, and then
+   * pairs of a response key and the text of the responses that keep only that key. Returns the
+   * task's fields, or none.
+   */
+  private static final DefaultRedisScript<String> RESUME =
+      fetching(
+          """
+          if field('state') ~= 'INPUT_REQUIRED' or not owns(ARGV[2], ARGV[3])
+            or not live(ARGV[1]) then return false end
+          local pending = field('pending_key')
+          if not pending then return false end
+          local kept
+          for i = 6, #ARGV, 2 do
+            if ARGV[i] == pending then kept = ARGV[i + 1] break end
+          end
+          if not kept then return false end
+          phase('WORKING', ARGV[1])
+          redis.call('HSET', key, 'input_responses', kept)
+          lease(ARGV[4], ARGV[5])
+          return fields()
+          """);
+
+  /** Takes now, the principal, and 1 if there is a principal. */
+  private static final DefaultRedisScript<Long> CANCEL =
+      script(
+          """
+          local state = field('state')
+          if not state or state == 'COMPLETED' or state == 'FAILED' or state == 'CANCELLED'
+            or not owns(ARGV[2], ARGV[3]) or not live(ARGV[1]) then return 0 end
+          phase('CANCELLED', ARGV[1])
+          release()
+          forget()
+          return 1
+          """);
 
   private final StringRedisTemplate redis;
   private final String keyPrefix;
@@ -89,18 +228,30 @@ public final class RedisTaskStore implements TaskStore {
     this.keyPrefix = Objects.requireNonNull(keyPrefix, "keyPrefix");
   }
 
+  /** A script that answers 1 if it applied and 0 if not. */
+  private static DefaultRedisScript<Long> script(String body) {
+    return new DefaultRedisScript<>(PRELUDE + body, Long.class);
+  }
+
+  /**
+   * A script that answers the task's fields and values, as a JSON array of strings, if it applied,
+   * and nothing if not.
+   */
+  private static DefaultRedisScript<String> fetching(String body) {
+    return new DefaultRedisScript<>(PRELUDE + body, String.class);
+  }
+
   @Override
   public TaskRecord create(TaskRecord initial) {
     List<String> arguments = new ArrayList<>();
     arguments.add(
-        Long.toString(initial.request().createdAt().plus(initial.request().ttl()).toEpochMilli()));
+        RedisTaskFields.millis(initial.request().createdAt().plus(initial.request().ttl())));
     RedisTaskFields.toFields(initial)
         .forEach((field, value) -> {
           arguments.add(field);
           arguments.add(value);
         });
-    Long created = redis.execute(CREATE, List.of(key(initial.taskId())), arguments.toArray());
-    if (!Long.valueOf(1).equals(created)) {
+    if (!run(CREATE, initial.taskId(), arguments)) {
       throw new IllegalStateException("Task already exists: " + initial.taskId());
     }
     return initial;
@@ -108,81 +259,145 @@ public final class RedisTaskStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> get(String taskId) {
-    Objects.requireNonNull(taskId, "taskId");
-    return read(key(taskId)).map(Stored::task);
-  }
-
-  @Override
-  public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
-    Objects.requireNonNull(taskId, "taskId");
-    Objects.requireNonNull(mutation, "mutation");
-    String key = key(taskId);
-    for (int round = 0; round < MAX_ROUNDS; round++) {
-      Optional<Stored> current = read(key);
-      if (current.isEmpty()) {
-        return Optional.empty();
-      }
-      Stored stored = current.get();
-      TaskRecord mutated = Objects.requireNonNull(mutation.apply(stored.task()), "mutation result");
-      Long changed =
-          redis.execute(
-              CHANGE,
-              List.of(key),
-              changeArguments(stored.version(), RedisTaskFields.changes(stored.task(), mutated)));
-      if (Long.valueOf(1).equals(changed)) {
-        return Optional.of(mutated);
-      }
-      backOff(round);
-    }
-    throw new IllegalStateException("Task " + taskId + " is updated too often to apply a change");
-  }
-
-  /**
-   * Waits a random moment after a lost round, longer after each, so that writers racing for one
-   * task stop colliding in step and each gets a turn well within the round limit.
-   */
-  private static void backOff(int round) {
-    long ceiling = BACKOFF_STEP_NANOS * Math.min(round + 1, MAX_BACKOFF_STEPS);
-    LockSupport.parkNanos(ThreadLocalRandom.current().nextLong(ceiling));
-  }
-
-  private static Object[] changeArguments(long version, Map<String, String> changes) {
-    List<String> sets = new ArrayList<>();
-    List<String> removals = new ArrayList<>();
-    changes.forEach((field, value) -> {
-      if (value == null) {
-        removals.add(field);
-      } else {
-        sets.add(field);
-        sets.add(value);
-      }
-    });
-    List<String> arguments = new ArrayList<>();
-    arguments.add(Long.toString(version));
-    arguments.add(Long.toString(version + 1));
-    arguments.add(Integer.toString(sets.size()));
-    arguments.addAll(sets);
-    arguments.addAll(removals);
-    return arguments.toArray();
-  }
-
-  private Optional<Stored> read(String key) {
-    Map<Object, Object> hash = redis.opsForHash().entries(key);
+    Map<Object, Object> hash = redis.opsForHash().entries(key(taskId));
     if (hash.isEmpty()) {
       return Optional.empty();
     }
     Map<String, String> fields = new HashMap<>();
     hash.forEach((field, value) -> fields.put((String) field, (String) value));
-    String version = fields.remove(VERSION_FIELD);
-    if (version == null) {
-      throw new IllegalArgumentException("The task at '" + key + "' has no version");
+    return Optional.of(RedisTaskFields.fromFields(fields));
+  }
+
+  @Override
+  public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
+    return fetch(
+        CLAIM,
+        taskId,
+        List.of(
+            RedisTaskFields.millis(now), lease.owner(), RedisTaskFields.millis(lease.expiresAt())));
+  }
+
+  @Override
+  public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
+    return fetch(
+        FAIL_ABANDONED, taskId, List.of(RedisTaskFields.millis(now), RedisTaskFields.text(error)));
+  }
+
+  @Override
+  public boolean renewLease(String taskId, Lease held, Lease next) {
+    return run(
+        RENEW_LEASE, taskId, fenced(held, next.owner(), RedisTaskFields.millis(next.expiresAt())));
+  }
+
+  @Override
+  public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
+    return run(RECORD_JOURNAL, taskId, fenced(held, RedisTaskFields.text(journal)));
+  }
+
+  @Override
+  public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
+    return run(
+        REPORT_STATUS,
+        taskId,
+        fenced(
+            held,
+            RedisTaskFields.millis(now),
+            message == null ? "" : message,
+            message == null ? UNNAMED : NAMED));
+  }
+
+  @Override
+  public boolean settle(String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
+    Objects.requireNonNull(state, "state");
+    if (state != TaskState.COMPLETED && state != TaskState.FAILED) {
+      throw new IllegalArgumentException("Cannot settle as " + state.wireName());
     }
-    return Optional.of(new Stored(Long.parseLong(version), RedisTaskFields.fromFields(fields)));
+    return run(
+        SETTLE,
+        taskId,
+        fenced(held, RedisTaskFields.millis(now), state.name(), RedisTaskFields.text(outcome)));
+  }
+
+  @Override
+  public boolean awaitInput(
+      String taskId,
+      Lease held,
+      String key,
+      JsonNode pendingRequest,
+      ArrayNode journal,
+      Instant now) {
+    return run(
+        AWAIT_INPUT,
+        taskId,
+        fenced(
+            held,
+            RedisTaskFields.millis(now),
+            Objects.requireNonNull(key, "key"),
+            RedisTaskFields.text(pendingRequest),
+            RedisTaskFields.text(journal)));
+  }
+
+  @Override
+  public Optional<TaskRecord> resume(
+      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+    List<String> arguments = new ArrayList<>(principal(now, principal));
+    arguments.add(lease.owner());
+    arguments.add(RedisTaskFields.millis(lease.expiresAt()));
+    // Each response as the responses the task would keep if its key were the pending one, so the
+    // script needs no JSON of its own: it picks the pair whose key is pending.
+    for (Entry<String, JsonNode> response : inputResponses.properties()) {
+      ObjectNode kept = JsonNodeFactory.instance.objectNode();
+      kept.set(response.getKey(), response.getValue());
+      arguments.add(response.getKey());
+      arguments.add(RedisTaskFields.text(kept));
+    }
+    return fetch(RESUME, taskId, arguments);
+  }
+
+  @Override
+  public boolean cancel(String taskId, String principal, Instant now) {
+    return run(CANCEL, taskId, principal(now, principal));
+  }
+
+  /** The held lease's owner and deadline, followed by {@code rest}. */
+  private static List<String> fenced(Lease held, String... rest) {
+    List<String> arguments = new ArrayList<>();
+    arguments.add(held.owner());
+    arguments.add(RedisTaskFields.millis(held.expiresAt()));
+    arguments.addAll(List.of(rest));
+    return arguments;
+  }
+
+  /** Now, the principal (empty if none), and whether there is one. */
+  private static List<String> principal(Instant now, String principal) {
+    return List.of(
+        RedisTaskFields.millis(now),
+        principal == null ? "" : principal,
+        principal == null ? UNNAMED : NAMED);
+  }
+
+  /** Runs a script that answers 1 if it applied and 0 if not. */
+  private boolean run(DefaultRedisScript<Long> script, String taskId, List<String> arguments) {
+    Long applied = redis.execute(script, List.of(key(taskId)), arguments.toArray());
+    return APPLIED.equals(applied);
+  }
+
+  /** Runs a script that answers the task's fields if it applied, and nothing if not. */
+  private Optional<TaskRecord> fetch(
+      DefaultRedisScript<String> script, String taskId, List<String> arguments) {
+    String reply = redis.execute(script, List.of(key(taskId)), arguments.toArray());
+    if (reply == null) {
+      return Optional.empty();
+    }
+    JsonNode items = TaskJson.read(reply);
+    Map<String, String> fields = new HashMap<>();
+    for (int i = 0; i + 1 < items.size(); i += 2) {
+      fields.put(items.get(i).asString(), items.get(i + 1).asString());
+    }
+    return Optional.of(RedisTaskFields.fromFields(fields));
   }
 
   private String key(String taskId) {
-    return keyPrefix + taskId;
+    return keyPrefix + Objects.requireNonNull(taskId, "taskId");
   }
-
-  private record Stored(long version, TaskRecord task) {}
 }

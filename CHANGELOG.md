@@ -437,11 +437,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `extensions["io.modelcontextprotocol/tasks"]` when at least one task tool is registered, and
   the three task methods are registered only then. A task method's `Mcp-Name` header is the task
   ID (`clew-http`).
-- `TaskStore` (`org.jwcarman.clew.engine.task`, public SPI): `create`, `get` and an atomic
-  `update` that takes a pure mutation, which may run more than once and must not mutate the JSON
-  trees of the `TaskRecord` it receives (the journal, the outcome and the pending request are
-  shared), build new trees instead. `create` is visible to the next `get` before the client
-  receives its `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks
+- `TaskStore` (`org.jwcarman.clew.engine.task`, public SPI): `create`, `get` and one typed,
+  guarded operation per change (`claim`, `failAbandoned`, `renewLease`, `recordJournal`,
+  `reportStatus`, `settle`, `awaitInput`, `resume`, `cancel`). Each checks its guard and applies
+  its effect as one atomic step, or changes nothing, so a backend can implement it as a single
+  conditional write; the Javadoc states every guard and effect. A store never mutates the JSON
+  trees it is given. `create` is visible to the next `get` before the client receives its
+  `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks
   are lost on restart and not shared between nodes. Declare a `TaskStore` bean to replace it
   (`@ConditionalOnMissingBean`). Expiry is judged on every read against an absolute deadline.
   Task IDs are 128-bit random values.
@@ -473,8 +475,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reason), and `TasksIT` runs the task lifecycle over HTTP.
 - `clew-task-redis`: a Redis `TaskStore` (`org.jwcarman.clew.task.redis.RedisTaskStore`, public
   API) that shares tasks between nodes and keeps them across restarts. Each task is one hash at
-  `<prefix><taskId>` with a field for every part of the task and a `version`; create and update
-  are Lua scripts, and an update writes only the fields it changed, so a lease renewal does not
+  `<prefix><taskId>` with a field for every part of the task; every operation is one Lua script
+  that checks its guard and writes only the fields it changes, so a lease renewal does not
   rewrite the journal. Redis expires a task's key at its creation time plus its ttl, as garbage
   collection only: the engine still judges expiry on every read. With `clew-task-redis` on the
   classpath and a `RedisConnectionFactory` bean, it is the task store. `clew.tasks.redis.key-prefix`

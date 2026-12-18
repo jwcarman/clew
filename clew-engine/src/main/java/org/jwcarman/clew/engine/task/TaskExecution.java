@@ -15,6 +15,8 @@
  */
 package org.jwcarman.clew.engine.task;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,6 +34,7 @@ import java.util.function.Consumer;
 final class TaskExecution {
 
   private final String taskId;
+  private final Instant deadline;
   private final Thread thread;
   private final AtomicReference<Lease> lease;
   private final AtomicReference<Lease> renewing = new AtomicReference<>();
@@ -41,6 +44,7 @@ final class TaskExecution {
    * Makes the execution's thread, which runs {@code body} once started.
    *
    * @param taskId the task
+   * @param deadline when the task's ttl runs out
    * @param lease the lease the execution starts under
    * @param threads makes the thread
    * @param body what the thread runs
@@ -49,11 +53,13 @@ final class TaskExecution {
    */
   TaskExecution(
       String taskId,
+      Instant deadline,
       Lease lease,
       ThreadFactory threads,
       Consumer<TaskExecution> body,
       Thread.UncaughtExceptionHandler uncaught) {
     this.taskId = Objects.requireNonNull(taskId, "taskId");
+    this.deadline = Objects.requireNonNull(deadline, "deadline");
     this.lease = new AtomicReference<>(Objects.requireNonNull(lease, "lease"));
     Thread made = threads.newThread(() -> body.accept(this));
     if (made == null) {
@@ -71,14 +77,27 @@ final class TaskExecution {
     thread.start();
   }
 
-  /** Whether {@code stored}, the task's lease in the store, is this execution's. */
-  boolean holds(Lease stored) {
+  /** The lease the execution runs under, not counting one it is being renewed to. */
+  Lease lease() {
+    return lease.get();
+  }
+
+  /** Whether the task's ttl has run out at {@code now}. */
+  boolean expired(Instant now) {
+    return !now.isBefore(deadline);
+  }
+
+  /**
+   * The leases this execution's writes may be fenced by: its own, then the one it is being renewed
+   * to, if a renewal is under way. A write is tried under each in turn.
+   */
+  List<Lease> leases() {
     // The order is load-bearing: renewed() writes lease before it clears renewing, so reading
     // renewing first means a reader that finds it cleared reads the new lease after it. Reading
     // lease first could see the old lease, then a cleared renewing, and refuse a valid write.
     Lease next = renewing.get();
     Lease current = lease.get();
-    return stored != null && (stored.equals(next) || stored.equals(current));
+    return next == null || next.equals(current) ? List.of(current) : List.of(current, next);
   }
 
   /** Accepts {@code next} as well, from just before the store is asked to renew to it. */

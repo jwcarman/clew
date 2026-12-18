@@ -17,7 +17,6 @@ package org.jwcarman.clew.task.redis;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +34,8 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * How the Redis store lays a task out: a flat map of named text fields, one per part, so that an
- * update can write only the parts it changed.
+ * How the Redis store lays a task out: a flat map of named text fields, one per part, so that each
+ * operation can write only the parts it changes.
  *
  * <p>Instants are epoch milliseconds, which is lossless because the records hold milliseconds. The
  * ttl is milliseconds. Enums use their Java names. The JSON trees are {@link TaskJson} text. Parts
@@ -144,14 +143,14 @@ final class RedisTaskFields {
     fields.put(TOOL_NAME, request.toolName());
     putIfPresent(fields, PRINCIPAL, request.principal());
     fields.put(ON_TAKEOVER, request.onTakeover().name());
-    fields.put(CREATED_AT, Long.toString(request.createdAt().toEpochMilli()));
+    fields.put(CREATED_AT, millis(request.createdAt()));
     fields.put(TTL_MS, Long.toString(request.ttl().toMillis()));
     fields.put(STATE, phase.state().name());
     putIfPresent(fields, STATUS_MESSAGE, phase.statusMessage());
-    fields.put(LAST_UPDATED_AT, Long.toString(phase.lastUpdatedAt().toEpochMilli()));
+    fields.put(LAST_UPDATED_AT, millis(phase.lastUpdatedAt()));
     if (task.lease() != null) {
       fields.put(LEASE_OWNER, task.lease().owner());
-      fields.put(LEASE_EXPIRES_AT, Long.toString(task.lease().expiresAt().toEpochMilli()));
+      fields.put(LEASE_EXPIRES_AT, millis(task.lease().expiresAt()));
     }
     if (task.input() != null) {
       fields.put(PENDING_KEY, task.input().pendingKey());
@@ -208,30 +207,6 @@ final class RedisTaskFields {
     }
   }
 
-  /**
-   * Returns the fields that differ between two versions of a task: the new text of each field that
-   * changed or appeared, and {@code null} for each field that went away. A lease renewal therefore
-   * names the lease's deadline and nothing else.
-   *
-   * @param before the task as it was
-   * @param after the task as it is now
-   * @return the changes, by field name; empty if nothing changed
-   */
-  static Map<String, String> changes(TaskRecord before, TaskRecord after) {
-    Map<String, String> was = toFields(before);
-    Map<String, String> is = toFields(after);
-    Map<String, String> changes = new HashMap<>();
-    is.forEach((field, value) -> {
-      if (!value.equals(was.get(field))) {
-        changes.put(field, value);
-      }
-    });
-    was.keySet().stream()
-        .filter(field -> !is.containsKey(field))
-        .forEach(field -> changes.put(field, null));
-    return changes;
-  }
-
   private static TaskInput inputOf(Map<String, String> fields) {
     String key = fields.get(PENDING_KEY);
     if (key == null) {
@@ -261,8 +236,14 @@ final class RedisTaskFields {
     }
   }
 
-  private static String text(JsonNode tree) {
+  /** Returns a tree's field text. */
+  static String text(JsonNode tree) {
     return TaskJson.write(tree);
+  }
+
+  /** Returns an instant's field text: its epoch milliseconds. */
+  static String millis(Instant instant) {
+    return Long.toString(instant.toEpochMilli());
   }
 
   private static JsonNode tree(String text) {

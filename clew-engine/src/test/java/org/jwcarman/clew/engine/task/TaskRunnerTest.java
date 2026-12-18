@@ -652,7 +652,7 @@ class TaskRunnerTest {
       startTask(runner, work);
       work.started.await();
 
-      store.update(ID, task -> task.cancel(clock.instant()));
+      store.cancel(ID, "alice", clock.instant());
       assertThat(threads.threads()).allMatch(Thread::isAlive);
       assertThat(work.interrupted).isFalse();
       heartbeat.beat();
@@ -671,7 +671,7 @@ class TaskRunnerTest {
       startTask(runner, work);
       work.started.await();
 
-      store.update(ID, task -> task.cancel(clock.instant()));
+      store.cancel(ID, "alice", clock.instant());
       heartbeat.beat();
       threads.joinAll();
 
@@ -688,7 +688,7 @@ class TaskRunnerTest {
       work.started.await();
       Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
 
-      store.update(ID, task -> task.withLease(other));
+      store.moveLease(ID, other);
       heartbeat.beat();
       threads.joinAll();
 
@@ -726,7 +726,7 @@ class TaskRunnerTest {
                   "one",
                   String.class,
                   () -> {
-                    store.update(ID, current -> current.withLease(other));
+                    store.moveLease(ID, other);
                     return "a";
                   });
             } catch (IllegalStateException _) {
@@ -821,7 +821,7 @@ class TaskRunnerTest {
       startTask(runner, stale);
       stale.started.await();
       Lease newer = new Lease(NODE_A, T0.plus(Duration.ofMinutes(5)));
-      store.update(ID, task -> task.withLease(newer));
+      store.moveLease(ID, newer);
 
       stale.release.countDown();
       threads.joinAll();
@@ -993,7 +993,7 @@ class TaskRunnerTest {
       startTask(
           runner,
           (task, ctx) -> {
-            store.update(ID, current -> current.withLease(other));
+            store.moveLease(ID, other);
             throw new IllegalStateException("boom");
           });
       threads.joinAll();
@@ -1112,7 +1112,7 @@ class TaskRunnerTest {
       AtomicBoolean once = new AtomicBoolean();
       store.beforeUpdate(id -> {
         if (once.compareAndSet(false, true)) {
-          store.update(id, current -> current.withLease(renewed));
+          store.moveLease(id, renewed);
         }
       });
 
@@ -1129,7 +1129,7 @@ class TaskRunnerTest {
       AtomicBoolean once = new AtomicBoolean();
       store.beforeUpdate(id -> {
         if (once.compareAndSet(false, true)) {
-          store.update(id, current -> current.withLease(renewed));
+          store.moveLease(id, renewed);
         }
       });
 
@@ -1148,7 +1148,7 @@ class TaskRunnerTest {
           runner.takeOverIfAbandoned(
               abandoned,
               tool -> {
-                store.update(ID, current -> current.withLease(other));
+                store.moveLease(ID, other);
                 return null;
               });
 
@@ -1203,7 +1203,7 @@ class TaskRunnerTest {
       Stale stale = new Stale();
       startTask(runner, stale);
       stale.started.await();
-      store.update(ID, task -> task.cancel(clock.instant()));
+      store.cancel(ID, "alice", clock.instant());
       heartbeat.beat();
       AtomicInteger updates = new AtomicInteger();
       store.beforeUpdate(id -> updates.incrementAndGet());
@@ -1231,7 +1231,7 @@ class TaskRunnerTest {
       Stale stale = new Stale();
       startTask(runner, stale);
       stale.started.await();
-      store.update(ID, task -> task.cancel(clock.instant()));
+      store.cancel(ID, "alice", clock.instant());
       heartbeat.beat();
 
       stale.release.countDown();

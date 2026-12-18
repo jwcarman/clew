@@ -17,7 +17,6 @@
 package org.jwcarman.clew.engine.task.wire;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.Objects;
 import java.util.function.Function;
 import org.jwcarman.clew.engine.RequestContext;
@@ -109,15 +108,8 @@ public final class TaskHandlers {
 
   private JsonNode cancel(JsonNode params, RequestContext ctx) {
     TaskRecord read = owned(params, ctx);
-    Instant now = clock.instant();
-    String principal = ctx.principal();
-    // Guarded inside the atomic update, as resume is, so the owner check cannot be raced.
-    store.update(
-        read.taskId(),
-        r ->
-            !Objects.equals(r.request().principal(), principal) || r.expired(now)
-                ? r
-                : r.cancel(now));
+    // Guarded inside the store's atomic cancel, as resume is, so the owner check cannot be raced.
+    store.cancel(read.taskId(), ctx.principal(), clock.instant());
     return ack();
   }
 
