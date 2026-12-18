@@ -523,11 +523,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   because it does not pass `spring.liquibase.parameters`; for another name, set
   `migratory.enabled=false`, include the changelog from your own master changelog, and set
   `spring.liquibase.parameters.clew_task_table` (letters, digits and underscore only, default
-  `clew_task`) to the same value as `clew.tasks.jdbc.table-name`. The change sets keep their identity whether
-  migratory or an include runs them, so switching applies nothing twice; their checksums cover
-  the scripts and the table name. Teams that use no Liquibase apply the plain scripts themselves
-  and exclude `migratory-spring-boot-starter`, or set `migratory.enabled=false` and
-  `spring.liquibase.enabled=false`.
+  `clew_task`) to the same value as `clew.tasks.jdbc.table-name`. The change sets keep their
+  identity whether migratory or an include runs them, so switching applies nothing twice; their
+  checksums cover the scripts and the table name. Teams that use no Liquibase apply the plain
+  scripts themselves and exclude `migratory-spring-boot-starter`, or set
+  `migratory.enabled=false` and `spring.liquibase.enabled=false`.
 - Task store selection. `clew.tasks.store` picks the store. Unset, a store module that is the only
   durable one on the classpath is used, and otherwise the in-memory store. With both
   `clew-task-redis` and `clew-task-jdbc` present and the property unset, startup fails and says to
