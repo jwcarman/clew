@@ -37,6 +37,9 @@
         <maven.deploy.skip>true</maven.deploy.skip>
         <skipPublishing>true</skipPublishing>
         <cyclonedx.skip>true</cyclonedx.skip>
+        <!-- The fixture app the MCP conformance suite drives: nothing here is shipped, so it does not count
+             toward coverage. This leaves out coverage only; Sonar still analyzes its issues. -->
+        <sonar.coverage.exclusions>**/*</sonar.coverage.exclusions>
     </properties>
     <dependencies>
         <dependency>

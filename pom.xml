@@ -52,6 +52,7 @@
         <module>clew-spring-boot-autoconfigure</module>
         <module>clew-streamable-http-spring-boot-starter</module>
         <module>clew-conformance</module>
+        <module>clew-coverage</module>
     </modules>
 
     <properties>
@@ -67,6 +68,8 @@
         <sonar.organization>jwcarman</sonar.organization>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.projectKey>jwcarman_clew</sonar.projectKey>
+        <!-- Every module reads the one aggregate report: a class tested from another module counts. -->
+        <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/clew-coverage/target/site/jacoco-aggregate/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
     <dependencyManagement>
