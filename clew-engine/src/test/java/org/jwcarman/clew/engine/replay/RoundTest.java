@@ -109,6 +109,7 @@ class RoundTest {
   }
 
   private static final Round.Services SERVICES = services(65_536);
+  private static final JsonNode NO_ARGUMENTS = JSON.createObjectNode();
 
   private final Logger roundLogger = (Logger) LoggerFactory.getLogger(Round.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
@@ -155,11 +156,11 @@ class RoundTest {
   }
 
   private static Round round(Journal recorded) {
-    return new Round(SERVICES, EXEC, recorded, InputResponses.none(), object(FORM));
+    return new Round(SERVICES, EXEC, recorded, InputResponses.none(), object(FORM), NO_ARGUMENTS);
   }
 
   private static Round round(Journal recorded, String responses) {
-    return new Round(SERVICES, EXEC, recorded, responses(responses), object(FORM));
+    return new Round(SERVICES, EXEC, recorded, responses(responses), object(FORM), NO_ARGUMENTS);
   }
 
   private static Round fresh() {
@@ -190,6 +191,30 @@ class RoundTest {
     round.step("a", String.class, key -> "A");
     round.elicit(KEY, MESSAGE, Name.class);
     return round.journal();
+  }
+
+  @Nested
+  class Arguments {
+
+    @Test
+    void a_round_holds_its_arguments() {
+      JsonNode arguments = JSON.readTree("{\"a\":1}");
+
+      Round round =
+          new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), null, arguments);
+
+      assertThat(round.arguments()).isSameAs(arguments);
+    }
+
+    @Test
+    void arguments_are_required() {
+      Journal empty = Journal.empty();
+      InputResponses none = InputResponses.none();
+
+      assertThatThrownBy(() -> new Round(SERVICES, EXEC, empty, none, null, null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("arguments");
+    }
   }
 
   @Nested
@@ -775,7 +800,12 @@ class RoundTest {
 
     private Round withCapabilities(String capabilities) {
       return new Round(
-          SERVICES, EXEC, Journal.empty(), InputResponses.none(), object(capabilities));
+          SERVICES,
+          EXEC,
+          Journal.empty(),
+          InputResponses.none(),
+          object(capabilities),
+          NO_ARGUMENTS);
     }
 
     @Test
@@ -798,7 +828,8 @@ class RoundTest {
 
     @Test
     void null_capabilities_are_no_elicitation() {
-      Round round = new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), null);
+      Round round =
+          new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), null, NO_ARGUMENTS);
 
       Throwable thrown = askName(round);
 
@@ -847,7 +878,8 @@ class RoundTest {
     void recorded_answer_replays_without_capability() {
       Journal answered = answeredName();
 
-      Round round = new Round(SERVICES, EXEC, answered, InputResponses.none(), object("{}"));
+      Round round =
+          new Round(SERVICES, EXEC, answered, InputResponses.none(), object("{}"), NO_ARGUMENTS);
       round.step("a", String.class, never());
 
       assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
@@ -856,7 +888,8 @@ class RoundTest {
 
     @Test
     void answer_without_capability_is_accepted() {
-      Round round = new Round(SERVICES, EXEC, Journal.empty(), responses(ADA), object("{}"));
+      Round round =
+          new Round(SERVICES, EXEC, Journal.empty(), responses(ADA), object("{}"), NO_ARGUMENTS);
 
       assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
     }
@@ -1102,7 +1135,9 @@ class RoundTest {
 
     @Test
     void swallowed_capability_error_is_still_the_failure() {
-      Round round = new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), object("{}"));
+      Round round =
+          new Round(
+              SERVICES, EXEC, Journal.empty(), InputResponses.none(), object("{}"), NO_ARGUMENTS);
 
       assertSwallowedFailureSticks(round, () -> round.elicit(KEY, MESSAGE, Name.class));
     }
@@ -1124,7 +1159,8 @@ class RoundTest {
               Journal.empty(),
               responses(
                   "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"" + big + "\"}}}"),
-              object(FORM));
+              object(FORM),
+              NO_ARGUMENTS);
 
       assertSwallowedFailureSticks(round, () -> round.elicit(KEY, MESSAGE, Name.class));
     }
@@ -1136,7 +1172,13 @@ class RoundTest {
     @Test
     void step_over_cap_sets_over_cap() {
       Round round =
-          new Round(services(100), EXEC, Journal.empty(), InputResponses.none(), object(FORM));
+          new Round(
+              services(100),
+              EXEC,
+              Journal.empty(),
+              InputResponses.none(),
+              object(FORM),
+              NO_ARGUMENTS);
       round.step("small", String.class, key -> "x");
       assertThat(round.overCap()).isEmpty();
       String big = "y".repeat(100);
@@ -1165,7 +1207,13 @@ class RoundTest {
       int size = probe.journal().encodedSize(JSON);
 
       Round round =
-          new Round(services(size), EXEC, Journal.empty(), InputResponses.none(), object(FORM));
+          new Round(
+              services(size),
+              EXEC,
+              Journal.empty(),
+              InputResponses.none(),
+              object(FORM),
+              NO_ARGUMENTS);
       round.step("s", String.class, key -> "v");
 
       assertThat(round.overCap()).isEmpty();
@@ -1174,7 +1222,13 @@ class RoundTest {
     @Test
     void pending_elicit_over_cap_sets_over_cap() {
       Round round =
-          new Round(services(60), EXEC, Journal.empty(), InputResponses.none(), object(FORM));
+          new Round(
+              services(60),
+              EXEC,
+              Journal.empty(),
+              InputResponses.none(),
+              object(FORM),
+              NO_ARGUMENTS);
 
       Throwable thrown = askName(round);
 
@@ -1195,7 +1249,8 @@ class RoundTest {
               Journal.empty(),
               responses(
                   "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"" + big + "\"}}}"),
-              object(FORM));
+              object(FORM),
+              NO_ARGUMENTS);
 
       Throwable thrown = askName(round);
 
@@ -1212,7 +1267,9 @@ class RoundTest {
       probe.elicit(KEY, MESSAGE, Name.class);
       int size = probe.journal().encodedSize(JSON);
 
-      Round round = new Round(services(size), EXEC, Journal.empty(), responses(ADA), object(FORM));
+      Round round =
+          new Round(
+              services(size), EXEC, Journal.empty(), responses(ADA), object(FORM), NO_ARGUMENTS);
 
       assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
     }

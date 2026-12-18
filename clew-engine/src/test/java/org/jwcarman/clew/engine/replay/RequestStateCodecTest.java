@@ -457,7 +457,8 @@ class RequestStateCodecTest {
     void a_token_with_a_full_journal_is_exactly_the_limit(int journalBytes, String principal) {
       TokenPayload payload = fullest(principal, journalBytes);
       String token = codec.encode(payload);
-      int limit = codec.maxLength("tools/call", "greet", arguments, principal, journalBytes);
+      int argumentsBytes = wire.writeValueAsBytes(arguments).length;
+      int limit = codec.maxLength("tools/call", "greet", argumentsBytes, principal, journalBytes);
 
       assertThat(token).hasSize(limit);
       assertThat(codec.decode(token, limit)).isEqualTo(payload);

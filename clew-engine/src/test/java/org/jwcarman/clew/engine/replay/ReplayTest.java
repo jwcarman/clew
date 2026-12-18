@@ -88,10 +88,14 @@ class ReplayTest {
 
   record Confirm(boolean ok) {}
 
-  /** A clock the tests move by hand. */
+  /**
+   * A clock the tests move by hand. A hook set with {@link #onNextRead} runs once, inside the next
+   * read, after the value read is taken: as if the reader were preempted right after its read.
+   */
   static final class MutableClock extends Clock {
 
     private Instant now;
+    private Runnable onNextRead;
 
     MutableClock(Instant now) {
       this.now = now;
@@ -99,6 +103,10 @@ class ReplayTest {
 
     void advance(Duration duration) {
       now = now.plus(duration);
+    }
+
+    void onNextRead(Runnable hook) {
+      onNextRead = hook;
     }
 
     @Override
@@ -113,7 +121,13 @@ class ReplayTest {
 
     @Override
     public Instant instant() {
-      return now;
+      Instant value = now;
+      Runnable hook = onNextRead;
+      onNextRead = null;
+      if (hook != null) {
+        hook.run();
+      }
+      return value;
     }
   }
 
@@ -482,6 +496,48 @@ class ReplayTest {
     }
 
     @Test
+    void the_round_carries_the_canonical_arguments_for_the_handler() {
+      String overflow = "{\"a\":1e400}";
+      Outcome first = handle(call(GREET, overflow, params(null, null)), ANONYMOUS);
+
+      Round retry =
+          replay.begin(call(GREET, overflow, params(first.requestState(), ADA)), ANONYMOUS);
+
+      JsonNode canonical = JSON.readTree("{\"a\":\"Infinity\"}");
+      assertThat(first.round().arguments()).isEqualTo(canonical);
+      assertThat(retry.arguments()).isEqualTo(canonical);
+    }
+
+    // The limit counts the bytes the canonical tree was read from as the bytes the token writes.
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "1e400",
+          "-1e400",
+          "1e-400",
+          "-0.0",
+          "0.1",
+          "1.0",
+          "1",
+          "1E2",
+          "4.9e-325",
+          "123456789012345678901234567890",
+          "9223372036854775808",
+          "1.7976931348623157e308",
+          "0.30000000000000004",
+          "\"\\ud800\"",
+          "\"\\u0000\\u2028\"",
+          "\"caf\u00e9\"",
+          "[null,true,{}]"
+        })
+    void the_canonical_form_is_reached_in_one_trip(String value) {
+      byte[] once = JSON.writeValueAsBytes(JSON.readTree("{\"v\":" + value + "}"));
+      byte[] twice = JSON.writeValueAsBytes(JSON.readTree(once));
+
+      assertThat(twice).isEqualTo(once);
+    }
+
+    @Test
     void the_token_seals_the_canonical_arguments() {
       String state = stateFor("{\"a\":1e400}");
 
@@ -611,7 +667,7 @@ class ReplayTest {
       replay = replay(200);
       int limit =
           new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
-              .maxLength(TOOLS_CALL, GREET, JSON.readTree(ARGS), null, 200);
+              .maxLength(TOOLS_CALL, GREET, ARGS.length(), null, 200);
       String state = "!".repeat(limit + 1);
 
       assertRejected(request(state, ADA), ANONYMOUS, INVALID);
@@ -625,7 +681,7 @@ class ReplayTest {
       replay = replay(200);
       int limit =
           new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
-              .maxLength(TOOLS_CALL, GREET, JSON.readTree(ARGS), PRINCIPAL, 200);
+              .maxLength(TOOLS_CALL, GREET, ARGS.length(), PRINCIPAL, 200);
       String state = "!".repeat(limit);
 
       assertRejected(request(state, ADA), context(PRINCIPAL), INVALID);
@@ -726,6 +782,26 @@ class ReplayTest {
 
       assertThat(logged(Level.WARN))
           .containsExactly(warning("0000000000000001", 0), warning("0000000000000003", 1));
+    }
+
+    @Test
+    void a_stale_clock_read_is_not_a_backward_step() {
+      assertRejected(request(underKey(1), ADA), ANONYMOUS, INVALID);
+      clock.advance(Replay.UNKNOWN_KEY_WARNING_INTERVAL);
+      ReplayRequest a = request(underKey(2), ADA);
+      ReplayRequest b = request(underKey(3), ADA);
+      // A reads the clock and is preempted; B then reads a later time and warns.
+      clock.onNextRead(() -> {
+        clock.advance(Duration.ofSeconds(10));
+        assertRejected(b, ANONYMOUS, INVALID);
+      });
+
+      assertRejected(a, ANONYMOUS, INVALID);
+
+      assertThat(logged(Level.WARN))
+          .containsExactly(warning("0000000000000001", 0), warning("0000000000000003", 0));
+      assertThat(logged(Level.DEBUG))
+          .containsExactly("Rejected requestState: unknown key ID 0000000000000002");
     }
 
     @Test
@@ -1032,6 +1108,13 @@ class ReplayTest {
       assertThatThrownBy(() -> round.elicit(KEY, MESSAGE, Name.class))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("Elicitation is not available in completion/complete");
+    }
+
+    @Test
+    void an_ephemeral_round_has_no_arguments() {
+      Round round = replay.ephemeral("completion/complete");
+
+      assertThat(round.arguments()).isEqualTo(JSON.createObjectNode());
     }
 
     @Test

@@ -82,6 +82,7 @@ public final class Round {
 
   private final Services services;
   private final String executionId;
+  private final JsonNode arguments;
   private final InputResponses responses;
   private final ObjectNode clientCapabilities;
   private final String ephemeralMethod;
@@ -139,14 +140,16 @@ public final class Round {
    * @param recorded the journal of earlier rounds; empty for a fresh execution
    * @param responses the client's answers in this request
    * @param clientCapabilities this request's client capabilities; null counts as none
+   * @param arguments the request's arguments in canonical form, which the handler binds
    */
   Round(
       Services services,
       String executionId,
       Journal recorded,
       InputResponses responses,
-      ObjectNode clientCapabilities) {
-    this(services, executionId, recorded, responses, clientCapabilities, null);
+      ObjectNode clientCapabilities,
+      JsonNode arguments) {
+    this(services, executionId, recorded, responses, clientCapabilities, arguments, null);
   }
 
   private Round(
@@ -155,9 +158,11 @@ public final class Round {
       Journal recorded,
       InputResponses responses,
       ObjectNode clientCapabilities,
+      JsonNode arguments,
       String ephemeralMethod) {
     this.services = Objects.requireNonNull(services, "services");
     this.executionId = Objects.requireNonNull(executionId, "executionId");
+    this.arguments = Objects.requireNonNull(arguments, "arguments");
     this.journal = Objects.requireNonNull(recorded, "recorded");
     this.responses = Objects.requireNonNull(responses, "responses");
     this.clientCapabilities = clientCapabilities;
@@ -174,12 +179,29 @@ public final class Round {
   public static Round ephemeral(Services services, String method) {
     Objects.requireNonNull(method, "method");
     return new Round(
-        services, ExecutionIds.newId(), Journal.empty(), InputResponses.none(), null, method);
+        services,
+        ExecutionIds.newId(),
+        Journal.empty(),
+        InputResponses.none(),
+        null,
+        services.wire().createObjectNode(),
+        method);
   }
 
   /** The execution's ID. */
   public String executionId() {
     return executionId;
+  }
+
+  /**
+   * The arguments the handler binds: the request's arguments in the canonical form that its {@code
+   * requestState} token seals and is compared with, so every round of an execution binds the same
+   * tree. A number too large for a {@code double}, for one, is the string {@code "Infinity"} here
+   * in every round, the first included. An ephemeral round has an empty object. The tree is shared:
+   * read it, do not change it.
+   */
+  public JsonNode arguments() {
+    return arguments;
   }
 
   /**

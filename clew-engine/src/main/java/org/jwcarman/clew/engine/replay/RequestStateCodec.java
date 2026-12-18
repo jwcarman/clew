@@ -54,6 +54,7 @@ public final class RequestStateCodec {
   private static final int TAG_BITS = 128;
   private static final int MIN_TOKEN_BYTES = HEADER_BYTES + NONCE_BYTES + TAG_BITS / Byte.SIZE;
   private static final int EMPTY_JOURNAL_BYTES = "[]".length();
+  private static final int EMPTY_OBJECT_BYTES = "{}".length();
   private static final String LONGEST_EXECUTION_ID = "x".repeat(ExecutionIds.LENGTH);
   private static final String TRANSFORMATION = "AES/GCM/NoPadding";
   private static final SecureRandom RANDOM = new SecureRandom();
@@ -110,23 +111,29 @@ public final class RequestStateCodec {
    *
    * @param method the request's method
    * @param target the request's tool or prompt name, or resource URI
-   * @param arguments the request's arguments object
+   * @param argumentsBytes the length of the request's arguments object as clew's wire mapper writes
+   *     it
    * @param principal the caller's principal name, or {@code null} when anonymous
    * @param maxJournalBytes the largest journal a round may build
    */
   int maxLength(
-      String method, String target, JsonNode arguments, String principal, int maxJournalBytes) {
+      String method, String target, int argumentsBytes, String principal, int maxJournalBytes) {
     TokenPayload longest =
         new TokenPayload(
             method,
             target,
-            arguments,
+            wire.createObjectNode(),
             principal,
             Instant.ofEpochMilli(Long.MIN_VALUE),
             LONGEST_EXECUTION_ID,
             Journal.empty());
     long bytes =
-        (long) MIN_TOKEN_BYTES + plaintext(longest).length - EMPTY_JOURNAL_BYTES + maxJournalBytes;
+        (long) MIN_TOKEN_BYTES
+            + plaintext(longest).length
+            - EMPTY_OBJECT_BYTES
+            + argumentsBytes
+            - EMPTY_JOURNAL_BYTES
+            + maxJournalBytes;
     // Unpadded base64 spends 4 characters on every 3 bytes, and 2 or 3 on a final 1 or 2.
     return (int) Math.min(Integer.MAX_VALUE, (bytes * 4 + 2) / 3);
   }

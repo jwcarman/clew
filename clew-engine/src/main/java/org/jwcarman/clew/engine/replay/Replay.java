@@ -51,12 +51,14 @@ import tools.jackson.databind.ObjectMapper;
  *       token that opened, since it gives nothing away.
  * </ul>
  *
- * <p>The arguments are the client's values, carried and compared as JSON trees and never bound.
- * They are compared in their canonical form, as clew's wire mapper writes and reads them back,
- * which is also the form sealed in the token: a value that does not survive the trip unchanged,
- * such as a number too large for a {@code double} (which becomes the string {@code "Infinity"}),
- * still matches on retry. Otherwise the comparison is strict: {@code 1} and {@code 1.0} differ, and
- * so do a {@code null} and a missing property.
+ * <p>The arguments are the client's values: the carrier carries and compares them as JSON trees and
+ * never binds them. {@link #begin} puts them in one canonical form, as clew's wire mapper writes
+ * and reads them back, once per request. That form is compared with the token's, sealed in the next
+ * token, and given to the handler class as {@link Round#arguments()}, which is what it binds, so
+ * every round of an execution binds the same tree. A value that does not survive the trip
+ * unchanged, such as a number too large for a {@code double} (which becomes the string {@code
+ * "Infinity"}), therefore still matches on retry. Otherwise the comparison is strict: {@code 1} and
+ * {@code 1.0} differ, and so do a {@code null} and a missing property.
  *
  * <p>A token is not single-use: within its TTL a client can send it again, and the round replays
  * from the same journal. An anonymous token is a bearer capability, since any anonymous caller
@@ -111,13 +113,17 @@ public final class Replay {
    *
    * @param request the request, validated by its handler class
    * @param ctx the request's context, which gives the principal and the client's capabilities
-   * @return the round
+   * @return the round; the handler binds its {@link Round#arguments() arguments}, not the request's
    * @throws InvalidParams if the {@code requestState} is invalid, expired or bound to another
    *     request, or the {@code inputResponses} are not an object
    */
   public Round begin(ReplayRequest request, RequestContext ctx) {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(ctx, "ctx");
+    // The one canonical form of the arguments, written once: compared, sealed and bound.
+    ObjectMapper wire = services.wire();
+    byte[] written = wire.writeValueAsBytes(request.arguments());
+    JsonNode arguments = wire.readTree(written);
     JsonNode state = request.params().get(REQUEST_STATE);
     String executionId;
     Journal journal;
@@ -125,14 +131,19 @@ public final class Replay {
       executionId = ExecutionIds.newId();
       journal = Journal.empty();
     } else {
-      TokenPayload payload = open(state, request, ctx);
+      TokenPayload payload = open(state, request, arguments, written.length, ctx);
       executionId = payload.executionId();
       journal = payload.journal();
     }
     InputResponses responses = InputResponses.parse(request.params());
     RequestMeta meta = ctx.meta();
     return new Round(
-        services, executionId, journal, responses, meta == null ? null : meta.clientCapabilities());
+        services,
+        executionId,
+        journal,
+        responses,
+        meta == null ? null : meta.clientCapabilities(),
+        arguments);
   }
 
   /**
@@ -199,18 +210,28 @@ public final class Replay {
     return Optional.empty();
   }
 
-  private TokenPayload open(JsonNode state, ReplayRequest request, RequestContext ctx) {
+  /**
+   * Opens and checks the request's token.
+   *
+   * @param arguments the request's canonical arguments
+   * @param argumentsBytes their length as the wire mapper writes them
+   */
+  private TokenPayload open(
+      JsonNode state,
+      ReplayRequest request,
+      JsonNode arguments,
+      int argumentsBytes,
+      RequestContext ctx) {
     if (!state.isString()) {
       throw reject("it is not a string", INVALID);
     }
-    JsonNode arguments = canonicalArguments(request);
     TokenPayload payload;
     try {
       int maxLength =
           codec.maxLength(
               request.method(),
               request.target(),
-              arguments,
+              argumentsBytes,
               ctx.principal(),
               services.settings().maxJournalBytes());
       payload = codec.decode(state.stringValue(), maxLength);
@@ -236,7 +257,7 @@ public final class Replay {
   /**
    * What differs between the token and the retry, or null when they match.
    *
-   * @param arguments the retry's {@linkplain #canonicalArguments canonical} arguments
+   * @param arguments the retry's canonical arguments
    */
   private static String difference(
       TokenPayload payload, ReplayRequest request, JsonNode arguments, RequestContext ctx) {
@@ -267,10 +288,16 @@ public final class Replay {
    * moves the next-warning time on warns.
    */
   private void unknownKey(long keyId, String reason) {
-    long now = clock.millis();
     long interval = UNKNOWN_KEY_WARNING_INTERVAL.toMillis();
+    // The order is load-bearing: next is read before now. Whoever set next read the clock before
+    // setting it, so a now read afterwards is no earlier (unless the clock really stepped back),
+    // and a next-warning time more than an interval ahead means a backward step, not a stale now.
+    // Had now been read first, a caller preempted between the reads could see another caller's
+    // fresh next against its own old now, take it for a backward step and warn a second time. If
+    // another caller moves next after these reads, the compare-and-set fails and nothing is
+    // warned. The held-back count is only approximate: an increment can race the reset.
     long next = nextUnknownKeyWarning.get();
-    // A next-warning time more than an interval ahead means the clock stepped back.
+    long now = clock.millis();
     boolean due = now >= next || next - now > interval;
     if (due && nextUnknownKeyWarning.compareAndSet(next, now + interval)) {
       LOG.warn(
@@ -286,16 +313,6 @@ public final class Replay {
     }
   }
 
-  /**
-   * The request's arguments as clew's wire mapper writes and reads them back: the one form both
-   * sealed in a token and compared with a token's, so the two cannot drift. One trip reaches it; a
-   * second changes nothing.
-   */
-  private JsonNode canonicalArguments(ReplayRequest request) {
-    ObjectMapper wire = services.wire();
-    return wire.readTree(wire.writeValueAsBytes(request.arguments()));
-  }
-
   private JsonNode inputRequired(Round round, ReplayRequest request, RequestContext ctx) {
     PendingInput pending = round.pendingInput().orElseThrow();
     String token =
@@ -303,7 +320,7 @@ public final class Replay {
             new TokenPayload(
                 request.method(),
                 request.target(),
-                canonicalArguments(request),
+                round.arguments(),
                 ctx.principal(),
                 clock.instant(),
                 round.executionId(),
