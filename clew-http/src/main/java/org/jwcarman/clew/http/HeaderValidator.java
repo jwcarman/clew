@@ -39,7 +39,8 @@ import tools.jackson.databind.JsonNode;
  * <p>{@code MCP-Protocol-Version} must be present and, when the body's {@code _meta} names a
  * version, equal to it. {@code Mcp-Method} must equal the body's {@code method}. {@code Mcp-Name}
  * must equal {@code params.name} on {@code tools/call} and {@code prompts/get}, and {@code
- * params.uri} on {@code resources/read}, after decoding a {@code =?base64?...?=} value (SEP-2243);
+ * params.uri} on {@code resources/read}, and {@code params.taskId} on {@code tasks/get}, {@code
+ * tasks/update} and {@code tasks/cancel}, after decoding a {@code =?base64?...?=} value (SEP-2243);
  * it is ignored on every other method.
  *
  * <p>{@code Mcp-Param-*} headers are collected here and checked against the tool's arguments by the
@@ -52,9 +53,18 @@ final class HeaderValidator {
   static final String METHOD_HEADER = "Mcp-Method";
   static final String NAME_HEADER = "Mcp-Name";
 
-  /** The methods whose {@code Mcp-Name} header mirrors a body field, and that field. */
+  /**
+   * The methods whose {@code Mcp-Name} header mirrors a body field, and that field. The {@code
+   * tasks/*} entries carry the task id, as SEP-2663 requires.
+   */
   private static final Map<String, String> NAMED_METHODS =
-      Map.of("tools/call", "name", "prompts/get", "name", "resources/read", "uri");
+      Map.of(
+          "tools/call", "name",
+          "prompts/get", "name",
+          "resources/read", "uri",
+          "tasks/get", "taskId",
+          "tasks/update", "taskId",
+          "tasks/cancel", "taskId");
 
   /**
    * Validates the headers against the message.

@@ -279,6 +279,42 @@ class HeaderValidatorTest {
     }
   }
 
+  @Nested
+  class Task_methods {
+
+    private static final String[] METHODS = {"tasks/get", "tasks/update", "tasks/cancel"};
+
+    private JsonRpcRequest task(String method) {
+      return request(method, "{\"taskId\":\"task-1\"}");
+    }
+
+    @Test
+    void task_methods_need_mcp_name_matching_task_id() {
+      for (String method : METHODS) {
+        assertHeaderMismatch(headers(ProtocolVersion.CURRENT, method, null), task(method));
+        assertHeaderMismatch(headers(ProtocolVersion.CURRENT, method, "task-2"), task(method));
+        assertThatCode(() ->
+                validator.validate(
+                    headers(ProtocolVersion.CURRENT, method, "task-1"), task(method)))
+            .doesNotThrowAnyException();
+      }
+    }
+
+    @Test
+    void a_task_id_header_is_compared_after_the_same_decoding_as_other_names() {
+      for (String method : METHODS) {
+        JsonRpcRequest request = request(method, "{\"taskId\":\"task-caf\u00e9\"}");
+        assertThatCode(() ->
+                validator.validate(
+                    headers(ProtocolVersion.CURRENT, method, "=?base64?dGFzay1jYWbDqQ==?="),
+                    request))
+            .doesNotThrowAnyException();
+        assertHeaderMismatch(
+            headers(ProtocolVersion.CURRENT, method, "=?base64?b3RoZXI=?="), request);
+      }
+    }
+  }
+
   @Test
   void valid_headers_pass() {
     assertThatCode(() ->
