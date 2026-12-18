@@ -28,7 +28,15 @@ and port 8081 free. The script:
      --spec-version 2026-07-28 \
      --expected-failures clew-conformance/expected-failures.yaml
    ```
-4. stops the app, however the run ends, and exits with the suite's status.
+4. runs the draft suite against the same server (`--suite draft --expected-failures
+   clew-conformance/expected-failures-draft.yaml`);
+5. stops the app, however the run ends, and exits non-zero if either pass failed, reporting both
+   statuses.
+
+The app signs its replay tokens with `clew.replay.active-key`. The script generates a fresh key
+for each run (`openssl rand -base64 32`) and passes it as `CLEW_REPLAY_ACTIVE_KEY`, which Spring's
+relaxed binding maps to that property; set the variable first to use your own. No key is
+committed.
 
 The suite version is pinned to **0.2.0-alpha.10**. Changing it is a deliberate step: new suite
 versions add and change scenarios.
@@ -37,7 +45,8 @@ To run the app on its own, for example to point one scenario at it:
 
 ```bash
 ./mvnw -q -pl clew-conformance -am package -DskipTests
-java -jar clew-conformance/target/clew-conformance-0.1.0-SNAPSHOT.jar
+CLEW_REPLAY_ACTIVE_KEY=$(openssl rand -base64 32) \
+  java -jar clew-conformance/target/clew-conformance-0.1.0-SNAPSHOT.jar
 npx @modelcontextprotocol/conformance@0.2.0-alpha.10 server \
   --url http://localhost:8081/mcp --spec-version 2026-07-28 --scenario tools-list
 ```
@@ -76,6 +85,12 @@ JSON with the `id` substituted).
 asks for: argument `arg1` of `test_prompt_with_arguments`, answering with those of the scenario
 text's values (`paris`, `park`, `party`) that start with the partial value.
 
+`ConformanceElicitation` holds the tools and prompt of the `input-required-result-*` scenarios and
+`server-stateless`'s streaming check, which ask the user through `ClewContext.elicitOrThrow`:
+`test_input_required_result_elicitation`, `..._request_state`, `..._multi_round`,
+`..._tampered_state`, `test_streaming_elicitation` and the prompt `test_input_required_result_prompt`.
+Its answers are plain records, bound through the application's mapper.
+
 ## Expected failures
 
 `expected-failures.yaml` lists the scenarios of the active suite that fail because clew does not
@@ -90,25 +105,23 @@ error and transport scenarios belong to milestone 1 and are never listed.
 
 ## The other suites
 
-Without `--suite`, the suite runs its *active* scenarios, which is the gate above. The *pending*
-and *draft* suites (`--suite pending`, `--suite draft`) hold scenarios the suite itself does not
-yet treat as settled, and are not part of the gate.
+Without `--suite`, the suite runs its *active* scenarios, which is the gate above. The *pending* suite (`--suite pending`) holds scenarios the suite itself does not yet treat as
+settled, and is not part of the gate; all three of its scenarios pass (`json-schema-2020-12` 7/7,
+`http-header-validation` 13/13, `http-custom-header-server-validation` 9/9). The *draft* suite
+(`--suite draft`) is the second pass of the script, gated by `expected-failures-draft.yaml`.
 
 ### Known draft-suite gaps
 
-Found by running `--suite draft` and `--suite pending` against this app at the end of milestone 2
-(suite 0.2.0-alpha.10):
+Found by running `--suite draft` against this app (suite 0.2.0-alpha.10):
 
-- `--suite pending`: all three scenarios pass (`json-schema-2020-12` 7/7,
-  `http-header-validation` 13/13, `http-custom-header-server-validation` 9/9).
-- `--suite draft` (56 passed, 14 failed): `caching`, `http-header-validation`,
-  `http-custom-header-server-validation` and `sep-2164-resource-not-found` pass. What still fails:
-  - `server-stateless` (21 passed, 4 failed): the 4 checks are "not testable" because the app lists
-    none of the suite's diagnostic tools (`test_missing_capability`, `test_streaming_elicitation`,
-    `test_logging_tool`). The missing-capability and elicitation ones belong to milestone 3
-    (elicitation); no milestone owns logging yet.
-  - `input-required-result-*` (basic-elicitation, basic-sampling, basic-list-roots,
-    request-state, multiple-input-requests, multi-round, non-tool-request, result-type,
-    tampered-state, capability-check): elicitation through `input_required` results and
-    `requestState`, milestone 3. The scenarios `missing-input-response`, `ignore-extra-params`,
-    `validate-input` and `unsupported-methods` pass.
+- `caching`, `http-header-validation`, `http-custom-header-server-validation`,
+  `sep-2164-resource-not-found` and the `input-required-result-*` scenarios for elicitation
+  (basic-elicitation, request-state, multi-round, non-tool-request, result-type, tampered-state,
+  missing-input-response, ignore-extra-params, validate-input, unsupported-methods) pass.
+- The listed failures are:
+  - `input-required-result-basic-sampling`, `-basic-list-roots`, `-multiple-input-requests` and
+    `-capability-check`: they need Sampling or Roots, deprecated under SEP-2577 and not
+    implemented by owner decision.
+  - `server-stateless`: `test_missing_capability` needs sampling (deprecated, as above), and
+    `test_logging_tool` needs logging, which is deprecated; whether to implement it is the
+    owner's to decide.
