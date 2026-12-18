@@ -98,7 +98,8 @@ final class InputResponses {
     return new Answer(ACCEPT, content);
   }
 
-  private static InvalidParams invalid(String key) {
+  /** The -32602 {@code Invalid input response '<key>'}, the key made log-safe. */
+  static InvalidParams invalid(String key) {
     return new InvalidParams("Invalid input response '" + LogSafe.clientString(key) + "'");
   }
 
