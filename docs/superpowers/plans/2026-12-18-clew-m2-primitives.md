@@ -139,7 +139,7 @@ Carried from M1 (verbatim where possible):
   Commit only when the task says so; never push unless James asks.
 - **Public API (design §2):** `clew-api` and `clew-model` are the semver contract; every other
   package says "Internal" in its `package-info.java`. A new public factory is `of(required fields
-  only)` plus copy-returning `withX(...)` withers; message-first; no two adjacent parameters of the
+  only)` plus copy-returning `withX(...)` withers; message-first unless a required non-String code comes first (as in `ProtocolError.of(code, message)`); no two adjacent parameters of the
   same type where one is optional. New engine packages get a `package-info.java` with the M1
   internal wording; supported override points are named in their class Javadoc.
 - **Seams:** `@ConditionalOnMissingBean` only on the named seams (`ToolRegistry`,
