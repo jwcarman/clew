@@ -66,12 +66,42 @@ read the amended text.
    Redis sets `PEXPIREAT` to `createdAt + ttl`. JDBC deletes expired rows on a timer. Every read
    still goes through `TaskRecord.expired(now)` in the engine.
 
+## Revision: each store owns its representation (James, 2026-12-18; supersedes Decisions 2–5 and the bullets below where they differ)
+
+- The engine imposes no storage format.
+- `TaskJson` (public, `engine.task`) is only a helper for JSON trees: `write(JsonNode)` and `read(String)`, with exact reads, normalised floats and stable text.
+- Each store maps `TaskRecord` itself and writes only what changed. Redis uses one hash of fields plus `version`. JDBC uses one column per part, with times as epoch-millisecond `BIGINT`s.
+- The TCK compares records by content: scalars with `equals`, trees by their `TaskJson` text.
+- The task records hold millisecond instants.
+- The SPI became typed, guarded operations (`claim`, `renewLease`, `settle`, and so on) in place of `update(UnaryOperator)`.
+- The bullets that follow are the Redis and JDBC layouts, not a shared engine API.
+
+### Earlier per-field draft (layout guidance only)
+
+- **`TaskFields` replaces `TaskRecordCodec`** in `engine.task` (public). It maps a record to a flat map of named fields and back, and computes what changed.
+  - `toFields(TaskRecord)` returns a `Map<String,String>` with null parts omitted.
+  - `fromFields(Map<String,String>)` rebuilds the record.
+  - `changes(TaskRecord before, TaskRecord after)` returns the changed fields. A null value means remove.
+
+  The field names are snake_case constants:
+  - `task_id`, `execution_id`, `tool_name`, `principal`, `on_takeover`;
+  - `created_at`, `ttl_ms`, `state`, `status_message`, `last_updated_at`;
+  - `lease_owner`, `lease_expires_at`, `pending_key`;
+  - the trees: `arguments`, `client_capabilities`, `outcome`, `pending_request`, `input_responses`, `journal`.
+
+  Instants are epoch milliseconds; trees are exact JSON text, with floats normalised as the codec does today.
+- **Records hold millisecond instants.** `TaskRequest`, `TaskPhase` and `Lease` truncate instants and the ttl to milliseconds on construction, so millisecond storage is lossless.
+- **Redis:** one hash per task holding those fields plus `version`. Create is a Lua script that writes all fields only if the key is absent. Update is a Lua script that checks `version`, `HSET`s the changed fields, `HDEL`s the removed ones and bumps `version`. Reads use `HGETALL`.
+- **JDBC:** one column per field. Times are `BIGINT` epoch milliseconds, trees use the platform text type, and `version` and `expires_at` are added. An update is `UPDATE … SET <changed columns>, version = ? WHERE task_id = ? AND version = ?`. Column names come from the fixed field list, never from input.
+- **Only changed fields are written:** a lease renewal writes the two lease fields and `version`.
+- **The TCK compares records through `TaskFields.toFields`.**
+
 ## Decisions (controller, 2026-12-18; Decision 1 is James's)
 
 1. **Module names are `clew-task-redis` and `clew-task-jdbc`** (James). Each module holds its
-   store, its auto-configuration and its `clew.tasks.<store>.*` properties. Its main backend
-   dependency (`spring-boot-data-redis` or `spring-boot-jdbc`) is a compile dependency, because
-   it is the module's whole point.
+   store. The auto-configuration and the `clew.tasks.<store>.*` properties live in
+   `clew-spring-boot-autoconfigure`, which depends on both store modules as optional
+   dependencies; a user adds the store module and Boot's Redis or JDBC starter.
 2. **Codec format:** a JSON object with `"v": 1` and the record's fields by name. The nested
    records are objects; trees are embedded as-is; instants use `Instant.toString()`; the ttl uses
    `Duration.toString()`; enums use their Java names. Decoding rejects an unknown `v` with
@@ -242,11 +272,12 @@ clew-engine/src/main/java/org/jwcarman/clew/engine/task/
   TaskRecord.java                 MOD  settle(FAILED) sets statusMessage
   TaskSettings.java               MOD  maxRunning, statusInterval
 clew-task-tck/                    NEW  published; TaskStoreContract (JUnit 5 + AssertJ, compile)
-clew-task-redis/                  NEW  RedisTaskStore, RedisTaskStoreAutoConfiguration, properties
-clew-task-jdbc/                   NEW  JdbcTaskStore, JdbcTaskStoreAutoConfiguration, properties,
-                                       schema-*.sql, cleanup
+clew-task-redis/                  NEW  RedisTaskStore
+clew-task-jdbc/                   NEW  JdbcTaskStore, schema-*.sql, sweep of expired rows
 clew-task-multinode/              NEW  not published; two-node ITs over Redis and PostgreSQL
 clew-spring-boot-autoconfigure/   MOD  clew.tasks.store, max-running, status-interval;
+                                       store auto-configurations and clew.tasks.redis/jdbc
+                                       properties (store modules are optional deps);
                                        ConditionalOnClewTaskStore; memory guard; heartbeat
 clew-bom/pom.xml, pom.xml         MOD  new published modules
 ```

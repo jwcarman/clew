@@ -29,11 +29,11 @@ Clew is a from-scratch Spring Boot framework for building
 **Status:** nothing is released yet. Over Streamable HTTP, clew serves tools, prompts,
 resources, resource templates and completions, with progress notifications and cancellation. A
 handler can ask the user a question mid-call (elicitation) and run journaled steps that replay
-safely. Long-running tasks (the `io.modelcontextprotocol/tasks` extension) work on a single
-node, with an in-memory store that keeps every task until its ttl; nothing caps the number of
-tasks or the concurrent tasks per principal, so put task tools behind authentication or rate
-limiting. Redis-backed and multi-node tasks, and the other pieces of the
-roadmap, are still to come.
+safely. Long-running tasks (the `io.modelcontextprotocol/tasks` extension) run on one node with
+the default in-memory store, or on many nodes with a Redis or JDBC store (see
+[Durable tasks](#durable-tasks)). Nothing caps the number of tasks or the concurrent tasks per
+principal, so put task tools behind authentication or rate limiting. The other pieces of the
+roadmap are still to come.
 
 ## Modules
 
@@ -46,13 +46,93 @@ roadmap, are still to come.
 | `clew-http` | Streamable HTTP transport (internal) |
 | `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal) |
 | `clew-streamable-http-spring-boot-starter` | The one dependency to add |
+| `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |
+| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL and H2, with the schema scripts; public API: `JdbcTaskStore` |
+| `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
 | `clew-conformance` | Conformance suite (not published) |
+
+## Durable tasks
+
+A `@ClewTask` tool hands off to a background task at its first `ctx.step`. By default the task
+lives in memory on one node and is lost on restart. To share tasks between nodes and keep them
+across restarts, add a store module (they are optional dependencies of clew's auto-configuration)
+and the Spring Boot starter for its backend.
+
+Redis:
+
+```xml
+<dependency>
+  <groupId>org.jwcarman.clew</groupId>
+  <artifactId>clew-task-redis</artifactId>
+</dependency>
+<dependency>
+  <groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-starter-data-redis</artifactId>
+</dependency>
+```
+
+JDBC (PostgreSQL, MySQL 8.0 or later, or H2; MariaDB is not supported):
+
+```xml
+<dependency>
+  <groupId>org.jwcarman.clew</groupId>
+  <artifactId>clew-task-jdbc</artifactId>
+</dependency>
+<dependency>
+  <groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-starter-jdbc</artifactId>
+</dependency>
+```
+
+**Choosing the store.** `clew.tasks.store` takes `memory`, `redis` or `jdbc`. With it unset, a
+store module that is the only durable one on the classpath is used. If both modules are present,
+set the property. If a module is present but its `RedisConnectionFactory` or `DataSource` bean is
+missing, startup fails and names the cause, rather than quietly falling back to memory; set
+`clew.tasks.store=memory` to choose memory on purpose.
+
+**Redis.** Each task is one hash at `<prefix><taskId>`. `clew.tasks.redis.key-prefix` sets the
+prefix (default `clew:task:`).
+
+**JDBC.** You create the table: the store never runs DDL. Apply the script for your database
+from the `clew-task-jdbc` jar, `org/jwcarman/clew/task/jdbc/schema-postgresql.sql`,
+`schema-mysql.sql` or `schema-h2.sql`, before the application starts. To use another table name,
+change it in the script and set `clew.tasks.jdbc.table-name` (default `clew_task`; an identifier,
+optionally `schema.name`). Each store call runs in its own transaction, so the `DataSource` must
+be able to hand out a second connection to a thread that already holds one.
+
+**Limits.** `clew.tasks.max-running` (default `256`) is the most task executions one node runs at
+once. A task created or resumed on a full node is stored without a lease; the next `tasks/get` or
+`tasks/update` on a node with room claims and runs it. `clew.tasks.status-interval` (default `1s`)
+is the least time between an execution's progress status messages. A failed task's status message
+is its error's message.
+
+**Running several nodes.** All nodes share one store and the same `clew.replay` keys. Every node
+needs its own `clew.tasks.node-id`, unique across the cluster (a random one is generated when it
+is unset, so only a fixed ID needs care). If a node is lost, another resumes its tasks from the
+journal when a client next reads them.
+
+**Your own store.** `TaskStore` is a set of typed operations, each with a guard that the store
+checks and applies as one atomic step. Declare a `TaskStore` bean to use one, and run
+`TaskStoreContract` from `clew-task-tck` against it.
 
 ## Building
 
 ```bash
 ./mvnw -Pci verify
 ```
+
+## What's in a name?
+
+A *clew* is a ball of thread, and the word is the source of *clue*. In the Greek myth, Ariadne
+gave Theseus a ball of thread before he went into the Labyrinth to face the Minotaur. He unwound
+it as he went, and followed it back out. That is the library's design:
+
+| The myth | clew |
+|---|---|
+| The thread Theseus unwinds | The replay journal |
+| Each knot along it | A finished step, recorded as it completes |
+| Following the thread back | After a node is lost, another replays the journal and resumes the task at its first unfinished step |
+| Ariadne's ball, held outside the labyrinth | The shared task store (Redis or JDBC), which outlives any one node |
 
 ## License
 

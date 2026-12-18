@@ -174,10 +174,10 @@ every design decision.
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
 | `clew-oauth2` | Slim OAuth2 resource-server support |
-| `clew-task-redis` | Redis `TaskStore`, with its auto-configuration and `clew.tasks.redis.*` properties |
-| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL/MariaDB and H2, with its auto-configuration and `clew.tasks.jdbc.*` properties |
+| `clew-task-redis` | Redis `TaskStore` |
+| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL 8.0+ and H2, with the schema scripts |
 | `clew-task-tck` | Published contract tests that every `TaskStore` must pass |
-| `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors. `clew-http` and Spring MVC are optional dependencies: without them the engine still auto-configures and the HTTP transport backs off |
+| `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors, including the task store selection and the `clew.tasks.redis.*` and `clew.tasks.jdbc.*` properties. `clew-http`, Spring MVC, `clew-task-redis` and `clew-task-jdbc` are optional dependencies: without them the engine still auto-configures and the HTTP transport backs off |
 | `clew-streamable-http-spring-boot-starter` | Dependency bundle for an MCP server over Streamable HTTP: api + engine + http + autoconfigure. A later transport gets its own starter |
 | `clew-bom` | BOM |
 
@@ -414,13 +414,16 @@ The tool body never knows whether it is running as a task.
 interface TaskStore {
   TaskRecord create(TaskRecord initial);
   Optional<TaskRecord> get(String taskId);
-  Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation);
+  // plus one typed, guarded operation per change: claim, failAbandoned,
+  // renewLease, recordJournal, reportStatus, settle, awaitInput, resume, cancel
 }
 ```
 
-- `update` is an atomic read-modify-write. The mutation must be
-  deterministic and side-effect-free, because stores may retry it under
-  compare-and-set.
+- Every change is one typed operation with a guard. The store checks the
+  guard and applies the effect as one atomic step, or changes nothing, so
+  a backend implements each as a single conditional write with no
+  read-modify-write loop. Each names the parts of the record it changes
+  and leaves the rest as stored.
 - A `TaskRecord` holds:
   - the task ID and the execution ID;
   - the request: tool name, arguments, client capabilities, principal,
@@ -442,20 +445,24 @@ interface TaskStore {
   (SEP-2663's strong create).
 - Implementations:
   - in-memory (default, single node), in `clew-engine`;
-  - Redis, in `clew-task-redis`: one hash per task, holding a version
-    and the record text. Create and update are each one Lua script, an
-    atomic compare-and-set on the version. The key expires at the task's
-    deadline, as garbage collection only.
-  - JDBC, in `clew-task-jdbc`: one table, keyed by task ID, with a version
-    column. Update is a portable conditional `UPDATE ... WHERE version = ?`,
-    and a count of 0 means the record changed, so the caller re-reads and
-    retries. Every store call runs in its own `REQUIRES_NEW` transaction,
-    so a create is visible at once even when the tool method is
-    `@Transactional`. A timer deletes expired rows, and every node may run
-    it.
-  - All three store the same text, written by `TaskRecordCodec`: a JSON
-    object with a format version. Equal records may not be equal after a
-    round trip, but encoding a decoded text gives the same text.
+  - Redis, in `clew-task-redis`: one hash per task with a field for each
+    part of the record. Every operation is one Lua script that checks its
+    guard and writes only the fields it changes. The key expires at the
+    task's deadline, as garbage collection only.
+  - JDBC, in `clew-task-jdbc`: one table, keyed by task ID, with a column
+    for each part of the record. Every operation is one conditional
+    `UPDATE` whose `WHERE` clause holds the guard and which sets only the
+    columns it changes; the update count says whether the guard held.
+    Every store call runs in its own `REQUIRES_NEW` transaction, so a
+    create is visible at once even when the tool method is
+    `@Transactional`. The schema is applied by the user (PostgreSQL, MySQL
+    8.0 or later, H2; the store never runs DDL). Expired rows are deleted
+    after a create, at most once a minute.
+  - The engine imposes no storage format. `TaskJson` only writes and reads
+    the JSON trees, with exact numbers. A store may hand back decoded
+    trees, so compare records by content, never identity.
+  - `clew-task-tck` holds `TaskStoreContract`, which a custom store
+    extends to prove itself.
 - Store selection: `clew.tasks.store` takes `memory`, `redis` or `jdbc`.
   - Unset, a store module activates when it is the only durable store
     module on the classpath.
