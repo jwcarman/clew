@@ -16,8 +16,11 @@
 
 package org.jwcarman.clew.engine.tool;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.TextContent;
@@ -36,6 +39,9 @@ import tools.jackson.databind.ObjectMapper;
 public final class ToolResultMapper {
 
   private static final String COMPLETE = "complete";
+
+  /** The {@code _meta} key under which an error's code and details are sent. */
+  static final String ERROR_META_KEY = "org.jwcarman.clew/error";
 
   private final ObjectMapper json;
 
@@ -58,6 +64,27 @@ public final class ToolResultMapper {
   /** Builds an {@code isError} result with one text block. */
   public static CallToolResult error(String message) {
     return new CallToolResult(null, COMPLETE, List.of(text(message)), null, true);
+  }
+
+  /**
+   * Builds an {@code isError} result from a {@link ToolError}: one text block with the message and,
+   * when the error has a code or details, {@code {"code": ..., "details": ...}} (nulls omitted)
+   * under {@code _meta}. It never uses {@code structuredContent}, which must match the tool's
+   * output schema.
+   */
+  public static CallToolResult error(ToolError error) {
+    Map<String, Object> meta = null;
+    if (error.code() != null || error.details() != null) {
+      Map<String, Object> body = new LinkedHashMap<>();
+      if (error.code() != null) {
+        body.put("code", error.code());
+      }
+      if (error.details() != null) {
+        body.put("details", error.details());
+      }
+      meta = Map.of(ERROR_META_KEY, body);
+    }
+    return new CallToolResult(meta, COMPLETE, List.of(text(error.message())), null, true);
   }
 
   private CallToolResult structured(Object value) {

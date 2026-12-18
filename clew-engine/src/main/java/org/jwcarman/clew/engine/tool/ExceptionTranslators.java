@@ -1,0 +1,79 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.engine.tool;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.TranslatedError;
+
+/**
+ * The registered {@link ClewExceptionTranslator}s, resolved per exception class.
+ *
+ * <p>The translator for the nearest class in the thrown exception's superclass chain wins; among
+ * translators for the same class the earliest in the given list wins. Each class is resolved once
+ * and cached, so a request does no repeated searching.
+ */
+public final class ExceptionTranslators {
+
+  private final Map<Class<?>, ClewExceptionTranslator<?>> byType = new HashMap<>();
+  private final ClassValue<Optional<ClewExceptionTranslator<?>>> resolved =
+      new ClassValue<>() {
+        @Override
+        protected Optional<ClewExceptionTranslator<?>> computeValue(Class<?> type) {
+          for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            ClewExceptionTranslator<?> translator = byType.get(c);
+            if (translator != null) {
+              return Optional.of(translator);
+            }
+          }
+          return Optional.empty();
+        }
+      };
+
+  /** Creates the registry from translators in priority order; an empty list is valid. */
+  public ExceptionTranslators(List<ClewExceptionTranslator<?>> translators) {
+    for (ClewExceptionTranslator<?> translator : Objects.requireNonNull(translators)) {
+      byType.putIfAbsent(translator.exceptionType(), translator);
+    }
+  }
+
+  /** Returns the translator that handles {@code type}, if any. */
+  public Optional<ClewExceptionTranslator<?>> find(Class<? extends Throwable> type) {
+    return resolved.get(type);
+  }
+
+  /**
+   * Translates {@code exception} with the translator that handles its class, or returns empty if
+   * none does.
+   *
+   * @throws RuntimeException whatever the translator throws; a translator that returns null counts
+   *     as a failure and throws {@link NullPointerException}
+   */
+  public Optional<TranslatedError> translate(Throwable exception) {
+    return find(exception.getClass()).map(translator -> apply(translator, exception));
+  }
+
+  private static <E extends Throwable> TranslatedError apply(
+      ClewExceptionTranslator<E> translator, Throwable exception) {
+    TranslatedError translated = translator.translate(translator.exceptionType().cast(exception));
+    return Objects.requireNonNull(translated, "translator returned null");
+  }
+}

@@ -19,6 +19,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.function.Consumer;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
@@ -46,7 +47,7 @@ final class TestEngines {
 
     @ClewTool
     public String boom() {
-      throw new IllegalStateException("kaboom");
+      throw new ClewToolException("kaboom");
     }
   }
 

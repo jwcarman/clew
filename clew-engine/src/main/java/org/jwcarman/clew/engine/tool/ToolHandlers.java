@@ -19,6 +19,11 @@ package org.jwcarman.clew.engine.tool;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Supplier;
+import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.api.TranslatedError;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -28,6 +33,7 @@ import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ListToolsResult;
 import org.jwcarman.clew.model.Tool;
+import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.type.TypeReference;
@@ -43,12 +49,25 @@ public final class ToolHandlers {
 
   private final ToolRegistry tools;
   private final ToolResultMapper mapper;
+  private static final String GENERIC_FAILURE = "Tool execution failed";
+
+  private final ExceptionTranslators translators;
   private final ObjectMapper json;
 
-  /** Creates handlers over the registry. */
+  /** Creates handlers over the registry with no exception translators. */
   public ToolHandlers(ToolRegistry tools, ToolResultMapper mapper, ObjectMapper json) {
+    this(tools, mapper, new ExceptionTranslators(List.of()), json);
+  }
+
+  /** Creates handlers over the registry that translate tool exceptions with {@code translators}. */
+  public ToolHandlers(
+      ToolRegistry tools,
+      ToolResultMapper mapper,
+      ExceptionTranslators translators,
+      ObjectMapper json) {
     this.tools = Objects.requireNonNull(tools, "tools");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
+    this.translators = Objects.requireNonNull(translators, "translators");
     this.json = Objects.requireNonNull(json, "json");
   }
 
@@ -108,25 +127,90 @@ public final class ToolHandlers {
     } else if (!arguments.isObject()) {
       throw new ClewException.InvalidParams("tools/call arguments must be an object");
     }
-    return json.valueToTree(invoke(tool, arguments));
+    return execute(tool, arguments);
   }
 
-  private CallToolResult invoke(RegisteredTool tool, JsonNode arguments) {
+  private JsonNode execute(RegisteredTool tool, JsonNode arguments) {
+    Object value;
     try {
-      return mapper.map(tool.invoker().invoke(arguments));
+      value = tool.invoker().invoke(arguments);
     } catch (RuntimeException e) {
-      if (Cancellation.isCancellation(e) || e instanceof ClewException) {
-        throw e;
-      }
-      if (e instanceof ToolArgumentException) {
-        return ToolResultMapper.error(e.getMessage());
-      }
-      LOG.debug("Tool {} failed", tool.signature().name(), e);
-      return ToolResultMapper.error(e.getMessage() != null ? e.getMessage() : simpleName(e));
+      CallToolResult failed = failure(tool, e);
+      return render(tool, () -> failed);
+    }
+    return render(tool, () -> mapper.map(value));
+  }
+
+  /**
+   * Builds and serializes the result. A failure here is a clew bug, not a tool error, so it is an
+   * internal error and its text never reaches the client.
+   */
+  private JsonNode render(RegisteredTool tool, Supplier<CallToolResult> result) {
+    try {
+      return json.valueToTree(result.get());
+    } catch (RuntimeException e) {
+      LOG.warn("Mapping the result of tool '{}' failed", tool.signature().name(), e);
+      throw new ClewException.InternalError("Internal error");
     }
   }
 
-  private static String simpleName(Exception e) {
-    return e.getClass().getSimpleName();
+  private CallToolResult failure(RegisteredTool tool, RuntimeException e) {
+    if (Cancellation.isCancellation(e) || e instanceof ClewException) {
+      throw e;
+    }
+    if (e instanceof ToolArgumentException) {
+      return ToolResultMapper.error(e.getMessage());
+    }
+    // Only clew's own invoker wrapper is unwrapped: a checked exception from the tool body arrives
+    // as a MethodInvocationException whose cause is the original. No general cause-chain search.
+    Throwable thrown = e;
+    if (e instanceof MethodInvocationException && e.getCause() != null) {
+      thrown = e.getCause();
+    }
+    return ToolResultMapper.error(toolError(tool, thrown));
+  }
+
+  private ToolError toolError(RegisteredTool tool, Throwable thrown) {
+    String name = tool.signature().name();
+    Optional<ToolError> translated = translated(name, thrown);
+    if (translated.isPresent()) {
+      return translated.get();
+    }
+    if (thrown instanceof ClewToolException visible) {
+      LOG.debug("Tool '{}' failed with a message for the model", name, visible);
+      return visible.toolError();
+    }
+    LOG.warn(
+        "Tool '{}' failed; the client was told only \"{}\". Throw ClewToolException, or register a"
+            + " ClewExceptionTranslator, to send a message the model can see.",
+        name,
+        GENERIC_FAILURE,
+        thrown);
+    return ToolError.of(GENERIC_FAILURE);
+  }
+
+  /** Returns the translator's error, or empty if none matches or the translator itself fails. */
+  private Optional<ToolError> translated(String toolName, Throwable thrown) {
+    TranslatedError result;
+    try {
+      result = translators.translate(thrown).orElse(null);
+    } catch (RuntimeException translatorFailure) {
+      LOG.warn(
+          "Translator for {} threw {} while handling a failure of tool '{}'; the client was told"
+              + " only \"{}\"",
+          thrown.getClass().getName(),
+          translatorFailure.getClass().getName(),
+          toolName,
+          GENERIC_FAILURE,
+          translatorFailure);
+      return Optional.of(ToolError.of(GENERIC_FAILURE));
+    }
+    if (result == null) {
+      return Optional.empty();
+    }
+    if (result instanceof ToolError error) {
+      return Optional.of(error);
+    }
+    return Optional.empty();
   }
 }

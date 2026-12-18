@@ -28,6 +28,7 @@ import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaLocation;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
+import java.io.Serial;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -38,8 +39,11 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
@@ -58,6 +62,48 @@ import tools.jackson.databind.json.JsonMapper;
 class ToolHandlersTest {
 
   record Sum(int total) {}
+
+  static class OrderNotFound extends Exception {
+    @Serial private static final long serialVersionUID = 1L;
+
+    OrderNotFound(String message) {
+      super(message);
+    }
+  }
+
+  static class AccountLocked extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    AccountLocked(String message) {
+      super(message);
+    }
+  }
+
+  static class SpecialToolException extends ClewToolException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    SpecialToolException(String message) {
+      super(message);
+    }
+  }
+
+  static class Fragile extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    Fragile(String message) {
+      super(message);
+    }
+  }
+
+  static class ReturnsNothing extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+  }
+
+  public static class Unserializable {
+    public String getValue() {
+      throw new IllegalStateException("cannot serialize");
+    }
+  }
 
   public static class Tools {
     @ClewTool(name = "greet", title = "Greeter", description = "Says hello")
@@ -91,6 +137,61 @@ class ToolHandlersTest {
     }
 
     @ClewTool
+    public String npe() {
+      throw new NullPointerException("secret pointer");
+    }
+
+    @ClewTool
+    public String illegalArg() {
+      throw new IllegalArgumentException("secret argument");
+    }
+
+    @ClewTool
+    public String visible() {
+      throw new ClewToolException("shown to the model");
+    }
+
+    @ClewTool
+    public String coded() {
+      throw new ClewToolException("E42", "coded failure", Map.of("id", 7));
+    }
+
+    @ClewTool
+    public String codeOnly() {
+      throw new ClewToolException("E43", "code only");
+    }
+
+    @ClewTool
+    public String orderMissing() throws OrderNotFound {
+      throw new OrderNotFound("order 7 is secret");
+    }
+
+    @ClewTool
+    public String locked() {
+      throw new AccountLocked("account 9 is secret");
+    }
+
+    @ClewTool
+    public String special() {
+      throw new SpecialToolException("original message");
+    }
+
+    @ClewTool
+    public String fragile() {
+      throw new Fragile("fragile input");
+    }
+
+    @ClewTool
+    public String nullish() {
+      throw new ReturnsNothing();
+    }
+
+    @ClewTool
+    public Unserializable unserializable() {
+      return new Unserializable();
+    }
+
+    @ClewTool
     public String cancelled() {
       throw new RuntimeException("wrapped", new InterruptedException("cancelled"));
     }
@@ -119,7 +220,22 @@ class ToolHandlersTest {
         .sorted((x, y) -> x.getName().compareTo(y.getName()))
         .map(m -> registered(m, bean, schemas))
         .forEach(tools::register);
-    new ToolHandlers(tools, new ToolResultMapper(json), json).registerWith(methods);
+    List<ClewExceptionTranslator<?>> translators =
+        List.of(
+            ClewExceptionTranslator.of(
+                OrderNotFound.class,
+                e -> ToolError.of("ORDER_NOT_FOUND", "No such order", Map.of("order", 7))),
+            ClewExceptionTranslator.of(AccountLocked.class, e -> ToolError.of("Account is locked")),
+            ClewExceptionTranslator.of(
+                SpecialToolException.class, e -> ToolError.of("translated first")),
+            ClewExceptionTranslator.of(
+                Fragile.class,
+                e -> {
+                  throw new IllegalStateException("translator secret");
+                }),
+            ClewExceptionTranslator.of(ReturnsNothing.class, e -> null));
+    new ToolHandlers(tools, new ToolResultMapper(json), new ExceptionTranslators(translators), json)
+        .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
     handlerLogger.setLevel(Level.DEBUG);
@@ -186,7 +302,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(7);
+      assertThat(listed).hasSize(18);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -283,24 +399,6 @@ class ToolHandlersTest {
     }
 
     @Test
-    void tool_runtime_exception_is_error_result_not_json_rpc_error() {
-      call("{\"name\":\"boom\"}");
-
-      JsonNode result = onlyResult();
-      assertThat(result.get("isError").asBoolean()).isTrue();
-      assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("kaboom");
-      assertThat(logs.list).anyMatch(e -> e.getLevel() == Level.DEBUG);
-    }
-
-    @Test
-    void an_exception_without_a_message_reports_its_simple_class_name() {
-      call("{\"name\":\"silent\"}");
-
-      assertThat(onlyResult().get("content").get(0).get("text").asString())
-          .isEqualTo("IllegalStateException");
-    }
-
-    @Test
     void tool_missing_argument_is_an_error_result_naming_it() {
       call("{\"name\":\"greet\",\"arguments\":{}}");
 
@@ -332,6 +430,177 @@ class ToolHandlersTest {
       call("{\"name\":\"cancelled\"}");
 
       assertThat(sink.responses()).isEmpty();
+    }
+  }
+
+  private String errorText(JsonNode result) {
+    assertThat(result.get("isError").asBoolean()).isTrue();
+    assertThat(result.get("resultType").asString()).isEqualTo("complete");
+    assertThat(result.get("content")).hasSize(1);
+    assertThat(result.get("content").get(0).get("type").asString()).isEqualTo("text");
+    assertThat(result.has("structuredContent")).isFalse();
+    return result.get("content").get(0).get("text").asString();
+  }
+
+  private List<ILoggingEvent> warnings() {
+    return logs.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+  }
+
+  @Nested
+  class Failures_with_no_opt_in {
+
+    private void assertHiddenWithHint(String toolName) {
+      call("{\"name\":\"" + toolName + "\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.has("_meta")).isFalse();
+      assertThat(validate("CallToolResult", result)).isEmpty();
+      assertThat(warnings()).hasSize(1);
+      ILoggingEvent warning = warnings().get(0);
+      assertThat(warning.getFormattedMessage())
+          .isEqualTo(
+              "Tool '"
+                  + toolName
+                  + "' failed; the client was told only \"Tool execution failed\". Throw"
+                  + " ClewToolException, or register a ClewExceptionTranslator, to send a message"
+                  + " the model can see.");
+      assertThat(warning.getThrowableProxy()).isNotNull();
+    }
+
+    @Test
+    void an_illegal_state_exception_message_is_hidden() {
+      assertHiddenWithHint("boom");
+    }
+
+    @Test
+    void an_exception_without_a_message_is_hidden() {
+      assertHiddenWithHint("silent");
+    }
+
+    @Test
+    void a_null_pointer_exception_message_is_hidden() {
+      assertHiddenWithHint("npe");
+    }
+
+    @Test
+    void an_illegal_argument_exception_message_is_hidden() {
+      assertHiddenWithHint("illegal-arg");
+    }
+
+    @Test
+    void the_hidden_message_never_reaches_the_client() {
+      call("{\"name\":\"npe\"}");
+
+      assertThat(onlyResult().toString()).doesNotContain("secret");
+    }
+  }
+
+  @Nested
+  class Failures_with_a_clew_tool_exception {
+
+    @Test
+    void its_message_is_shown_and_logged_at_debug_only() {
+      call("{\"name\":\"visible\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("shown to the model");
+      assertThat(result.has("_meta")).isFalse();
+      assertThat(validate("CallToolResult", result)).isEmpty();
+      assertThat(warnings()).isEmpty();
+      assertThat(logs.list).anyMatch(e -> e.getLevel() == Level.DEBUG);
+    }
+
+    @Test
+    void its_code_and_details_go_in_meta() {
+      call("{\"name\":\"coded\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("coded failure");
+      JsonNode error = result.get("_meta").get("org.jwcarman.clew/error");
+      assertThat(error.get("code").asString()).isEqualTo("E42");
+      assertThat(error.get("details").get("id").asInt()).isEqualTo(7);
+      assertThat(validate("CallToolResult", result)).isEmpty();
+    }
+
+    @Test
+    void a_code_without_details_omits_the_details_key() {
+      call("{\"name\":\"code-only\"}");
+
+      JsonNode error = onlyResult().get("_meta").get("org.jwcarman.clew/error");
+      assertThat(error.get("code").asString()).isEqualTo("E43");
+      assertThat(error.has("details")).isFalse();
+    }
+
+    @Test
+    void a_subclass_with_a_translator_is_translated_first() {
+      call("{\"name\":\"special\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("translated first");
+    }
+  }
+
+  @Nested
+  class Failures_with_a_translator {
+
+    @Test
+    void a_checked_domain_exception_is_translated_with_code_and_details() {
+      call("{\"name\":\"order-missing\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("No such order");
+      JsonNode error = result.get("_meta").get("org.jwcarman.clew/error");
+      assertThat(error.get("code").asString()).isEqualTo("ORDER_NOT_FOUND");
+      assertThat(error.get("details").get("order").asInt()).isEqualTo(7);
+      assertThat(result.toString()).doesNotContain("secret");
+      assertThat(validate("CallToolResult", result)).isEmpty();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_unchecked_domain_exception_is_translated() {
+      call("{\"name\":\"locked\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Account is locked");
+      assertThat(result.has("_meta")).isFalse();
+      assertThat(validate("CallToolResult", result)).isEmpty();
+    }
+
+    @Test
+    void a_translator_that_throws_gives_the_generic_result_and_a_warning() {
+      call("{\"name\":\"fragile\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.toString()).doesNotContain("translator secret");
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().get(0).getFormattedMessage())
+          .contains("IllegalStateException")
+          .contains("Fragile");
+    }
+
+    @Test
+    void a_translator_that_returns_null_gives_the_generic_result_and_a_warning() {
+      call("{\"name\":\"nullish\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().get(0).getFormattedMessage()).contains("ReturnsNothing");
+    }
+  }
+
+  @Nested
+  class Failures_that_are_not_tool_errors {
+
+    @Test
+    void a_result_mapping_failure_is_an_internal_error() {
+      call("{\"name\":\"unserializable\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.message()).doesNotContain("cannot serialize");
+      assertThat(warnings()).hasSize(1);
     }
   }
 

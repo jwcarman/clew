@@ -21,7 +21,14 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Marks a bean method as an MCP tool. */
+/**
+ * Marks a bean method as an MCP tool.
+ *
+ * <p>Failures are safe by default. A {@link ClewToolException} shows its message to the model, as
+ * does an exception a registered {@link ClewExceptionTranslator} maps to a {@link ToolError}; both
+ * reach the client as an error result. Any other exception is logged and the model sees only "Tool
+ * execution failed". A bad or missing argument is an error result naming the argument.
+ */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
