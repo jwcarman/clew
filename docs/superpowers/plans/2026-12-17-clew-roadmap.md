@@ -23,3 +23,17 @@ is built as a sequence of milestone plans.
 
 **Parallel track:** the brand kit (`oss-brand-kit` skill, design §18) can
 be made at any time before milestone 9. It shares no files with the code.
+
+## After 1.0
+
+Candidates, each added only when users ask for it:
+
+- **More prompt template engines.** Mustache first, as another `ClewPromptTemplates` bean (design §20).
+- **More databases for `clew-task-jdbc`.** Each needs a schema file, a new changeset and a
+  Testcontainers contract test. `JdbcTaskStore` itself needs no change.
+  - **SQL Server:** a case-sensitive binary collation (its defaults ignore case) and `NVARCHAR(MAX)`.
+  - **Oracle:** `VARCHAR2`/`CLOB`/`NUMBER(19)`. Oracle stores `''` as NULL, so check that no field
+    ever stores an empty string.
+  - **CockroachDB and YugabyteDB:** both speak PostgreSQL, so the PostgreSQL schema likely works.
+    CockroachDB still needs adding to the changelog's supported-database check, and both need
+    testing.
