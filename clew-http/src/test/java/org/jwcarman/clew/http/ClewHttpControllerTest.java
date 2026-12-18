@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
 import com.networknt.schema.Schema;
@@ -34,6 +35,7 @@ import io.micrometer.context.ContextRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -418,6 +420,51 @@ class ClewHttpControllerTest {
 
       String text = body(response).path("result").path("content").path(0).path("text").asString();
       assertThat(text).startsWith("ada on clew-request-");
+    }
+
+    @Test
+    void a_registered_thread_local_reaches_the_engine_for_a_notification() throws Exception {
+      Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
+      CallerRecorder recorder = new CallerRecorder();
+      Level level = engineLogger.getLevel();
+      boolean additive = engineLogger.isAdditive();
+      engineLogger.setLevel(Level.DEBUG);
+      engineLogger.setAdditive(false);
+      recorder.start();
+      engineLogger.addAppender(recorder);
+      try {
+        TestEngines.CALLER.set("ada");
+        String notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
+
+        MockHttpServletResponse response = exchange(mcp("notifications/initialized", notification));
+
+        assertThat(response.getStatus()).isEqualTo(202);
+        assertThat(recorder.handled.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(recorder.seen).startsWith("ada on clew-request-");
+      } finally {
+        engineLogger.detachAppender(recorder);
+        engineLogger.setLevel(level);
+        engineLogger.setAdditive(additive);
+        recorder.stop();
+      }
+    }
+  }
+
+  /**
+   * Records the propagated caller and the thread the engine logs from while it handles a
+   * notification: the engine ignores notifications, so its DEBUG line is the only observable step.
+   */
+  private static final class CallerRecorder extends AppenderBase<ILoggingEvent> {
+
+    private final CountDownLatch handled = new CountDownLatch(1);
+    private volatile String seen;
+
+    @Override
+    protected void append(ILoggingEvent event) {
+      if (event.getFormattedMessage().startsWith("Ignoring notification")) {
+        seen = TestEngines.CALLER.get() + " on " + Thread.currentThread().getName();
+        handled.countDown();
+      }
     }
   }
 
