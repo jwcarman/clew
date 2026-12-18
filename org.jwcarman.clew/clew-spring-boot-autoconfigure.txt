@@ -619,7 +619,7 @@ classPath:
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
 - {name: org.jwcarman.clew.task.jdbc.JdbcTaskColumns, hash: 1542599058, hierarchicalHash: 5bf23192}
 - {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 2288665315, hierarchicalHash: 886a42e3}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 669473342, hierarchicalHash: 27e75a3e}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 1657231814, hierarchicalHash: 62c759c6}
 - {name: org.jwcarman.clew.task.jdbc.package-info, hash: 4253295515, hierarchicalHash: fd84239b}
 - {name: org.jwcarman.clew.task.redis.RedisTaskFields, hash: 3636809613, hierarchicalHash: d8c54f8d}
 - {name: org.jwcarman.clew.task.redis.RedisTaskStore, hash: 452179585, hierarchicalHash: 1af3b681}
