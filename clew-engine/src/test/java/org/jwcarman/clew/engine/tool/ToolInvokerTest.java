@@ -18,6 +18,8 @@ package org.jwcarman.clew.engine.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -43,6 +45,8 @@ class ToolInvokerTest {
 
   record Person(String name, int age) {}
 
+  record Weather(@JsonProperty("temp_c") double tempC, @JsonIgnore String secret) {}
+
   static class Tools {
     @ClewTool
     public List<Item> order(List<Item> items) {
@@ -63,6 +67,16 @@ class ToolInvokerTest {
     @ClewTool
     public String greet(Optional<String> name, @ClewParam(required = false) String suffix) {
       return name.orElse("nobody") + (suffix == null ? "" : suffix);
+    }
+
+    @ClewTool
+    public double temperature(Weather weather) {
+      return weather.tempC();
+    }
+
+    @ClewTool
+    public int count(List<? extends Item> items) {
+      return items.stream().mapToInt(Item::qty).sum();
     }
 
     @ClewTool
@@ -140,6 +154,20 @@ class ToolInvokerTest {
     @Test
     void binds_by_clew_param_name() {
       assertThat(invoker("stock").invoke(json("{\"qty\":3}"))).isEqualTo(3);
+    }
+
+    @Test
+    void advertised_json_property_name_binds_the_value() {
+      var result = invoker("temperature").invoke(json("{\"weather\":{\"temp_c\":21.5}}"));
+
+      assertThat(result).isEqualTo(21.5);
+    }
+
+    @Test
+    void bounded_wildcard_list_binds_its_bound() {
+      var result = invoker("count").invoke(json("{\"items\":[{\"sku\":\"a\",\"qty\":2}]}"));
+
+      assertThat(result).isEqualTo(2);
     }
 
     @Test

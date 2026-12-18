@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.methodical.Named;
+import org.jwcarman.specular.TypeRef;
 import org.reactivestreams.Publisher;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -129,6 +131,26 @@ class ToolSignatureTest {
     @ClewTool
     public List<?> wildcard() {
       return List.of();
+    }
+
+    @ClewTool
+    public Map<String, ?> wildcardMap() {
+      return Map.of();
+    }
+
+    @ClewTool
+    public List<? extends Item> boundedWildcard() {
+      return List.of();
+    }
+
+    @ClewTool
+    public <T> List<T> nestedUnresolved() {
+      return List.of();
+    }
+
+    @ClewTool
+    public String duplicateNames(@ClewParam(name = "x") String a, String b, @Named("x") String c) {
+      return a + b + c;
     }
 
     @ClewTool
@@ -359,8 +381,39 @@ class ToolSignatureTest {
     }
 
     @Test
-    void wildcard_is_rejected() {
-      assertRejected("wildcard", "java.util.List<?>");
+    void nested_unresolved_type_variable_is_rejected() {
+      assertRejected("nestedUnresolved", "java.util.List<T>");
+    }
+
+    @Test
+    void bare_top_level_wildcard_is_rejected() throws NoSuchMethodException {
+      var listOfAnything = TypeRef.returnType(Tools.class.getMethod("wildcard"), Tools.class);
+      var wildcard = listOfAnything.typeArguments().getFirst();
+
+      assertThat(ToolSignature.resultTypeProblem(wildcard))
+          .hasValueSatisfying(problem -> assertThat(problem).contains("wildcard"));
+    }
+  }
+
+  @Nested
+  class Accepted_result_types {
+
+    @Test
+    void wildcard_inside_a_list_is_accepted() {
+      assertThat(signature("wildcard").resultType().type().getTypeName())
+          .isEqualTo("java.util.List<?>");
+    }
+
+    @Test
+    void wildcard_inside_a_map_is_accepted() {
+      assertThat(signature("wildcardMap").resultType().type().getTypeName())
+          .isEqualTo("java.util.Map<java.lang.String, ?>");
+    }
+
+    @Test
+    void bounded_wildcard_inside_a_list_is_accepted() {
+      assertThat(signature("boundedWildcard").resultType().type().getTypeName())
+          .isEqualTo("java.util.List<? extends " + Item.class.getName() + ">");
     }
   }
 
@@ -374,6 +427,45 @@ class ToolSignatureTest {
       assertThatThrownBy(() -> ToolSignature.of(m, PersonTool.class))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("getWeather");
+    }
+
+    @Test
+    void duplicate_parameter_names_are_rejected_naming_the_name_and_positions() {
+      var m = method(Tools.class, "duplicateNames");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName())
+          .hasMessageContaining("duplicateNames")
+          .hasMessageContaining("'x'")
+          .hasMessageContaining("0")
+          .hasMessageContaining("2");
+    }
+
+    @Test
+    void parameter_without_a_name_is_rejected_when_compiled_without_parameters_flag()
+        throws Exception {
+      var compiled = WithoutParametersFlag.compile();
+      var m = compiled.getMethod("lookup", String.class, int.class);
+
+      assertThat(m.getParameters()[0].isNamePresent()).isFalse();
+      assertThatThrownBy(() -> ToolSignature.of(m, compiled))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("NoParameterNames")
+          .hasMessageContaining("lookup")
+          .hasMessageContaining("parameter 0")
+          .hasMessageContaining("-parameters")
+          .hasMessageContaining("@ClewParam(name = ...)");
+    }
+
+    @Test
+    void parameter_names_are_not_needed_when_every_parameter_is_named() throws Exception {
+      var compiled = WithoutParametersFlag.compile();
+      var m = compiled.getMethod("named", String.class);
+
+      assertThat(ToolSignature.of(m, compiled).parameters())
+          .extracting(ToolParameter::name)
+          .containsExactly("city");
     }
   }
 }

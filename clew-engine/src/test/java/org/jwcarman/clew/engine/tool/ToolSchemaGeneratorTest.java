@@ -17,6 +17,8 @@ package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,6 +36,8 @@ import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.TextContent;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -47,6 +51,18 @@ class ToolSchemaGeneratorTest {
   record Item(String sku, int qty) {}
 
   record Page<T>(List<T> items, int total) {}
+
+  record Weather(@JsonProperty("temp_c") double tempC, @JsonIgnore String secret, Sky sky) {}
+
+  @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+  record Forecast(int daysAhead, String summaryText) {}
+
+  enum Sky {
+    @JsonProperty("clear-sky")
+    CLEAR,
+    @JsonProperty("cloudy")
+    CLOUDS
+  }
 
   static class Tools {
     @ClewTool
@@ -85,6 +101,31 @@ class ToolSchemaGeneratorTest {
     @ClewTool
     public List<Item> itemList() {
       return List.of();
+    }
+
+    @ClewTool
+    public String report(Weather weather, Forecast forecast) {
+      return "";
+    }
+
+    @ClewTool
+    public Weather weather() {
+      return null;
+    }
+
+    @ClewTool
+    public Forecast forecast() {
+      return null;
+    }
+
+    @ClewTool
+    public List<? extends Item> boundedItems() {
+      return List.of();
+    }
+
+    @ClewTool
+    public Map<String, ?> anything() {
+      return Map.of();
     }
 
     @ClewTool
@@ -277,7 +318,76 @@ class ToolSchemaGeneratorTest {
   }
 
   @Nested
+  class Jackson_annotations {
+
+    @Test
+    void input_schema_advertises_json_property_names_and_omits_ignored_members() {
+      var schema = input("report");
+
+      var weather = deref(schema, schema.at("/properties/weather"));
+      assertThat(weather.get("properties").propertyNames())
+          .containsExactlyInAnyOrder("temp_c", "sky");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void input_schema_honours_json_naming() {
+      var schema = input("report");
+
+      var forecast = deref(schema, schema.at("/properties/forecast"));
+      assertThat(forecast.get("properties").propertyNames())
+          .containsExactlyInAnyOrder("days_ahead", "summary_text");
+    }
+
+    @Test
+    void enum_values_use_json_property_names() {
+      var schema = input("report");
+
+      var sky =
+          deref(schema, deref(schema, schema.at("/properties/weather")).at("/properties/sky"));
+      assertThat(sky.get("enum").valueStream().map(JsonNode::asString))
+          .containsExactlyInAnyOrder("clear-sky", "cloudy");
+    }
+
+    @Test
+    void output_schema_advertises_json_property_names_and_omits_ignored_members() {
+      var schema = output("weather");
+
+      var weather = deref(schema, schema);
+      assertThat(weather.get("properties").propertyNames())
+          .containsExactlyInAnyOrder("temp_c", "sky");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void output_schema_honours_json_naming() {
+      var schema = output("forecast");
+
+      assertThat(deref(schema, schema).get("properties").propertyNames())
+          .containsExactlyInAnyOrder("days_ahead", "summary_text");
+    }
+  }
+
+  @Nested
   class Output_schema {
+
+    @Test
+    void output_schema_for_bounded_wildcard_list_describes_the_bound() {
+      var schema = output("boundedItems");
+
+      assertThat(schema.get("type").asString()).isEqualTo("array");
+      var element = deref(schema, schema.get("items"));
+      assertThat(element.get("properties").propertyNames()).contains("sku", "qty");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void output_schema_for_unbounded_wildcard_map_is_an_object() {
+      var schema = output("anything");
+
+      assertThat(schema.get("type").asString()).isEqualTo("object");
+      assertAllRefsResolve(schema);
+    }
 
     @Test
     void output_schema_for_record_result() {

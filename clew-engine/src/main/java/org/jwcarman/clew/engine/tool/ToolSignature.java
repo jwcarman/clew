@@ -17,9 +17,12 @@ package org.jwcarman.clew.engine.tool;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Flow;
@@ -78,8 +81,19 @@ public record ToolSignature(
     }
     ClewTool tool = method.getAnnotation(ClewTool.class);
     String name = tool == null ? "" : tool.name();
-    List<ToolParameter> parameters =
-        Arrays.stream(method.getParameters()).map(p -> parameter(p, method, beanClass)).toList();
+    Parameter[] declared = method.getParameters();
+    List<ToolParameter> parameters = new ArrayList<>(declared.length);
+    Map<String, Integer> positions = new HashMap<>();
+    for (int i = 0; i < declared.length; i++) {
+      ToolParameter parameter = parameter(declared[i], i, method, beanClass);
+      Integer previous = positions.putIfAbsent(parameter.name(), i);
+      if (previous != null) {
+        throw new IllegalStateException(
+            "Tool method %s.%s has two parameters named '%s', at positions %d and %d"
+                .formatted(beanClass.getName(), method.getName(), parameter.name(), previous, i));
+      }
+      parameters.add(parameter);
+    }
     return new ToolSignature(
         name.isEmpty() ? kebabCase(method.getName()) : name,
         tool == null ? null : emptyToNull(tool.title()),
@@ -90,7 +104,8 @@ public record ToolSignature(
         resultType(method, beanClass));
   }
 
-  private static ToolParameter parameter(Parameter parameter, Method method, Class<?> beanClass) {
+  private static ToolParameter parameter(
+      Parameter parameter, int position, Method method, Class<?> beanClass) {
     TypeRef<?> type = TypeRef.parameterType(parameter, beanClass);
     if (!type.unresolvedVariables().isEmpty()) {
       throw new IllegalStateException(
@@ -106,18 +121,28 @@ public record ToolSignature(
     ClewParam clewParam = parameter.getAnnotation(ClewParam.class);
     boolean optional = type.erasure() == Optional.class;
     return new ToolParameter(
-        parameterName(parameter, clewParam),
+        parameterName(parameter, position, clewParam, method, beanClass),
         type,
         !optional && (clewParam == null || clewParam.required()),
         clewParam == null ? null : emptyToNull(clewParam.description()));
   }
 
-  private static String parameterName(Parameter parameter, ClewParam clewParam) {
+  private static String parameterName(
+      Parameter parameter, int position, ClewParam clewParam, Method method, Class<?> beanClass) {
     if (clewParam != null && !clewParam.name().isEmpty()) {
       return clewParam.name();
     }
     Named named = parameter.getAnnotation(Named.class);
-    return named == null ? parameter.getName() : named.value();
+    if (named != null) {
+      return named.value();
+    }
+    if (!parameter.isNamePresent()) {
+      throw new IllegalStateException(
+          ("Tool method %s.%s: parameter %d has no name; compile with -parameters or set"
+                  + " @ClewParam(name = ...)")
+              .formatted(beanClass.getName(), method.getName(), position));
+    }
+    return parameter.getName();
   }
 
   private static TypeRef<?> resultType(Method method, Class<?> beanClass) {
@@ -126,40 +151,38 @@ public record ToolSignature(
     if (erasure == void.class || erasure == Void.class) {
       return VOID;
     }
-    String problem = resultTypeProblem(type, erasure);
-    if (problem != null) {
-      throw new IllegalStateException(
-          "Tool method %s.%s returns %s, which is not supported: %s"
-              .formatted(
-                  beanClass.getName(), method.getName(), type.type().getTypeName(), problem));
-    }
+    resultTypeProblem(type)
+        .ifPresent(problem -> {
+          throw new IllegalStateException(
+              "Tool method %s.%s returns %s, which is not supported: %s"
+                  .formatted(
+                      beanClass.getName(), method.getName(), type.type().getTypeName(), problem));
+        });
     return type;
   }
 
-  private static String resultTypeProblem(TypeRef<?> type, Class<?> erasure) {
+  /** Why {@code type} cannot be a tool's result type, or empty if it can. */
+  static Optional<String> resultTypeProblem(TypeRef<?> type) {
     if (!type.unresolvedVariables().isEmpty()) {
-      return "its type variables " + type.unresolvedVariables() + " cannot be resolved";
+      return Optional.of(
+          "its type variables " + type.unresolvedVariables() + " cannot be resolved");
     }
-    if (containsWildcard(type)) {
-      return "a wildcard type cannot be described by an output schema";
+    if (type.isWildcard()) {
+      return Optional.of("a bare wildcard type cannot be described by an output schema");
     }
+    Class<?> erasure = type.erasure();
     if (erasure == Optional.class) {
-      return "return the value, or null for no value, instead of an Optional";
+      return Optional.of("return the value, or null for no value, instead of an Optional");
     }
     if (Future.class.isAssignableFrom(erasure) || CompletionStage.class.isAssignableFrom(erasure)) {
-      return "return the value directly instead of a future; tools run on their own virtual thread"
-          + " and may block";
+      return Optional.of(
+          "return the value directly instead of a future; tools run on their own virtual thread"
+              + " and may block");
     }
     if (Flow.Publisher.class.isAssignableFrom(erasure) || isReactiveStreamsPublisher(erasure)) {
-      return "reactive publishers are not supported; return the value directly";
+      return Optional.of("reactive publishers are not supported; return the value directly");
     }
-    return null;
-  }
-
-  private static boolean containsWildcard(TypeRef<?> type) {
-    return type.isWildcard()
-        || type.componentType().map(ToolSignature::containsWildcard).orElse(false)
-        || type.typeArguments().stream().anyMatch(ToolSignature::containsWildcard);
+    return Optional.empty();
   }
 
   /** Matches by name so clew needs no Reactive Streams dependency. */

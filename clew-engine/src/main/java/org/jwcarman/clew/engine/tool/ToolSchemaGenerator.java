@@ -20,6 +20,8 @@ import com.github.victools.jsonschema.generator.SchemaBuilder;
 import com.github.victools.jsonschema.generator.SchemaGenerator;
 import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.generator.SchemaVersion;
+import com.github.victools.jsonschema.module.jackson.JacksonOption;
+import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
 import java.lang.reflect.Type;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -35,6 +37,12 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Generates a tool's input and output JSON Schemas (draft 2020-12) from its {@link ToolSignature},
  * with shared and generic types described once under {@code $defs}.
+ *
+ * <p>Member names follow Jackson's annotations, as binding does: {@code @JsonProperty} names,
+ * {@code @JsonIgnore}, {@code @JsonNaming} and enum constants' {@code @JsonProperty} or
+ * {@code @JsonValue}. A {@code PropertyNamingStrategy} configured globally on the {@code
+ * ObjectMapper}, rather than by {@code @JsonNaming}, is <em>not</em> reflected in the schema, so
+ * the schema and binding would disagree; set naming by annotation instead.
  */
 public final class ToolSchemaGenerator {
 
@@ -50,6 +58,10 @@ public final class ToolSchemaGenerator {
         new SchemaGenerator(
             new SchemaGeneratorConfigBuilder(
                     mapper, SchemaVersion.DRAFT_2020_12, OptionPreset.PLAIN_JSON)
+                .with(
+                    new JacksonSchemaModule(
+                        JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
+                        JacksonOption.FLATTENED_ENUMS_FROM_JSONPROPERTY))
                 .build());
   }
 
