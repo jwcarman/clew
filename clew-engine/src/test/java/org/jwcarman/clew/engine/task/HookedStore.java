@@ -17,8 +17,10 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -52,6 +54,7 @@ final class HookedStore implements TaskStore {
       new AtomicReference<>(taskId -> {});
   private final AtomicReference<Runnable> afterRenewal = new AtomicReference<>(() -> {});
   private final AtomicInteger statusWrites = new AtomicInteger();
+  private final List<Lease> claimLeases = new CopyOnWriteArrayList<>();
   private volatile boolean ignoreMutations;
 
   HookedStore(InMemoryTaskStore delegate) {
@@ -79,6 +82,11 @@ final class HookedStore implements TaskStore {
   /** How many status reports reached the store. */
   int statusWrites() {
     return statusWrites.get();
+  }
+
+  /** The lease of every claim made so far, in order, whether or not it applied. */
+  List<Lease> claimLeases() {
+    return List.copyOf(claimLeases);
   }
 
   /**
@@ -136,6 +144,7 @@ final class HookedStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
+    claimLeases.add(lease);
     return attempt(
         Write.CLAIM, () -> writes(taskId) ? delegate.claim(taskId, lease, now) : Optional.empty());
   }

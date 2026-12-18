@@ -161,7 +161,9 @@ is its error's message.
 needs its own `clew.tasks.node-id`, unique across the cluster and at most 255 characters (a random
 one is generated when it is unset, so only a fixed ID needs care). If a node is lost, another
 resumes its tasks from the journal when a client next reads them; a task whose tool sets
-`@ClewTask(onTakeover = FAIL)` is failed instead of resumed. Keep the store client's command
+`@ClewTask(onTakeover = FAIL)` is failed instead of resumed. A takeover is logged at INFO and a
+failure by `FAIL` at WARN. A node that does not have a task's tool, as during a rolling deploy that
+adds one, leaves the task to a node that does. Keep the store client's command
 timeout shorter than `clew.tasks.lease-duration`, so that a hung store call ends before the lease
 it renews runs out.
 

@@ -35,7 +35,8 @@ class TaskSinkTest {
   private final JsonMapper json = JsonMapper.builder().build();
   private final List<String> statuses = new ArrayList<>();
   private final AtomicBoolean stopped = new AtomicBoolean();
-  private final TaskSink sink = new TaskSink(statuses::add, stopped::get);
+  private final AtomicBoolean replaying = new AtomicBoolean();
+  private final TaskSink sink = new TaskSink(statuses::add, stopped::get, replaying::get);
 
   private void progress(String params) {
     sink.notify(new JsonRpcNotification(PROGRESS, json.readTree(params)));
@@ -70,6 +71,16 @@ class TaskSinkTest {
       progress("{\"progress\":4,\"total\":\"many\",\"message\":7}");
 
       assertThat(statuses).containsExactly("4");
+    }
+
+    @Test
+    void a_report_made_while_replaying_sets_no_status() {
+      replaying.set(true);
+      progress("{\"progress\":1,\"message\":\"replayed\"}");
+      replaying.set(false);
+      progress("{\"progress\":2,\"message\":\"fresh\"}");
+
+      assertThat(statuses).containsExactly("fresh");
     }
   }
 

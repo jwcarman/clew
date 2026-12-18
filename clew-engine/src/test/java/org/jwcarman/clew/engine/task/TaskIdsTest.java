@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -32,5 +33,44 @@ class TaskIdsTest {
     assertThat(first).hasSize(22).matches("[A-Za-z0-9_-]{22}");
     assertThat(second).hasSize(22).matches("[A-Za-z0-9_-]{22}");
     assertThat(first).isNotEqualTo(second);
+  }
+
+  @Nested
+  class Well_formed {
+
+    @Test
+    void a_new_id_is_well_formed() {
+      for (int i = 0; i < 1_000; i++) {
+        assertThat(TaskIds.wellFormed(TaskIds.newId())).isTrue();
+      }
+    }
+
+    @Test
+    void anything_but_22_base64url_characters_is_not() {
+      String prefix = "abcdefghij_KLMNOP-0123";
+
+      assertThat(TaskIds.wellFormed(prefix)).isTrue();
+      assertThat(TaskIds.wellFormed(prefix.substring(1))).isFalse();
+      assertThat(TaskIds.wellFormed(prefix + "4")).isFalse();
+      assertThat(TaskIds.wellFormed(prefix.substring(1) + "+")).isFalse();
+      assertThat(TaskIds.wellFormed(prefix.substring(1) + "=")).isFalse();
+      assertThat(TaskIds.wellFormed(prefix.substring(1) + "\n")).isFalse();
+      assertThat(TaskIds.wellFormed("")).isFalse();
+    }
+  }
+
+  @Nested
+  class Short_id {
+
+    @Test
+    void is_the_first_8_characters() {
+      assertThat(TaskIds.shortId("abcdefghij_KLMNOP-0123")).isEqualTo("abcdefgh");
+    }
+
+    @Test
+    void is_the_whole_of_a_shorter_id() {
+      assertThat(TaskIds.shortId("abcdefgh")).isEqualTo("abcdefgh");
+      assertThat(TaskIds.shortId("task-1")).isEqualTo("task-1");
+    }
   }
 }

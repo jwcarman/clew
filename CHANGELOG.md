@@ -408,22 +408,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the pending prompt resumes the task exactly once however many updates race, an answer to any
   other key is ignored, and the update is acknowledged either way. A task asks for one input at a
   time and keeps only the answer to the pending prompt. `tasks/cancel` sets a `cancelled` status
-  and acknowledges; a final task is acknowledged unchanged. The node running a task sees the
-  cancellation within one heartbeat and interrupts its execution, and `ctx.isCancelled()` turns
-  true; anything the execution produces afterwards is discarded. `tasks/cancel` is the only way
+  and acknowledges; a final task is acknowledged unchanged. When the cancel reaches the node
+  running the task, that node interrupts the execution at once; any other node running it sees
+  the cancellation within one heartbeat. Either way `ctx.isCancelled()` turns true and anything
+  the execution produces afterwards is discarded. `tasks/cancel` is the only way
   to cancel: `notifications/cancelled` is ignored. All three methods require the extension on the
-  request (else -32021), and a task ID that is unknown, expired or owned by another principal
-  gets the same -32602 "Task not found". `tasks/result` and `tasks/list` are not methods (-32601).
+  request (else -32021), and a task ID that is malformed (not the 22 base64url characters clew
+  makes; refused before the store is asked), unknown, expired or owned by another principal gets
+  the same -32602 "Task not found". `tasks/result` and `tasks/list` are not methods (-32601).
   Progress reported inside a task becomes its status message, not a notification, written at
-  most once per `clew.tasks.status-interval`; a report within the interval is dropped. A failed
-  task's status message is its error's message.
+  most once per `clew.tasks.status-interval`; a report within the interval is dropped, and so is
+  one made while a resumed or taken-over handler replays its journal, so the status never goes
+  back. A failed task's status message is its error's message.
 - Takeover. The node running a task holds a lease that a heartbeat renews. A `tasks/get` or
   `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there
   is no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so
   recorded steps and answers return at once and work continues at the first unfinished step;
   `onTakeover = FAIL` fails the task with "Task execution was lost", for tools whose work must
   not be replayed after the node running it is lost; it applies only to a task whose lease
-  expired. Steps are what a takeover skips, so put side effects in
+  expired. A takeover is logged at INFO and a failure by `FAIL` at WARN, naming the task's short
+  ID, its tool, the previous lease's owner and how long ago that lease expired. A node that does
+  not have the task's tool (a rolling deploy that adds a tool) neither claims, resumes nor fails
+  the task: `tasks/get` answers with the task as stored and `tasks/update` acknowledges without
+  storing the answer, and a node that has the tool runs it. A `tasks/update` reaching a node
+  whose earlier execution of the task lost its lease, but has not yet ended, still resumes the
+  task. Steps are what a takeover skips, so put side effects in
   steps and pass `StepKey.value()` downstream as an idempotency key; a step can still run twice if
   the node is lost before its result is recorded.
 - Task request context. After the handoff a task runs on a background virtual thread with no
@@ -453,7 +462,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks
   are lost on restart and not shared between nodes. Declare a `TaskStore` bean to replace it
   (`@ConditionalOnMissingBean`). Expiry is judged on every read against an absolute deadline.
-  Task IDs are 128-bit random values.
+  Task IDs are 128-bit random values. A task ID is the task's bearer capability, so logs name a
+  task by its first 8 characters only.
 - Task configuration, nine properties:
   - `clew.tasks.ttl`: how long a task lives, from creation (default `1h`, positive, at most 365
     days);
