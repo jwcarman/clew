@@ -63,6 +63,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -73,11 +74,20 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
     classes = ReplayIT.App.class,
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.main.banner-mode=off", "spring.main.log-startup-info=false"})
+    properties = {
+      "spring.main.banner-mode=off",
+      "spring.main.log-startup-info=false",
+      "server.address=127.0.0.1"
+    })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ReplayIT {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
+
+  /** One client for every request, closed after the last test. */
+  private static final HttpClient HTTP =
+      HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+
   private static final String KEY_A = newKey();
   private static final String KEY_B = newKey();
   private static final String KEY_C = newKey();
@@ -97,6 +107,7 @@ class ReplayIT {
 
   @AfterAll
   static void restoreJul() {
+    HTTP.close();
     SLF4JBridgeHandler.uninstall();
   }
 
@@ -234,7 +245,7 @@ class ReplayIT {
   /** A client of one running server. */
   private static final class Client {
 
-    private final HttpClient http = HttpClient.newHttpClient();
+    private final HttpClient http = HTTP;
     private final int port;
 
     Client(int port) {
@@ -268,7 +279,7 @@ class ReplayIT {
           "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{%s}}"
               .formatted(params);
       HttpRequest.Builder request =
-          HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
+          HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/mcp"))
               .header("Content-Type", "application/json")
               .header("Accept", "application/json, text/event-stream")
               .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
@@ -304,6 +315,7 @@ class ReplayIT {
   private Client start(String... properties) {
     List<String> all = new ArrayList<>(List.of(properties));
     all.add("server.port=0");
+    all.add("server.address=127.0.0.1");
     all.add("spring.main.banner-mode=off");
     all.add("spring.main.log-startup-info=false");
     ConfigurableApplicationContext context =
@@ -315,8 +327,16 @@ class ReplayIT {
     return new Client(((WebServerApplicationContext) context).getWebServer().getPort());
   }
 
+  /** The JSON-RPC message in the body; a body that is not JSON fails with its status and text. */
   private static JsonNode message(HttpResponse<String> response) {
-    return JSON.readTree(response.body());
+    try {
+      return JSON.readTree(response.body());
+    } catch (JacksonException e) {
+      throw new AssertionError(
+          "Not JSON (status %d from %s): %s"
+              .formatted(response.statusCode(), response.uri(), response.body()),
+          e);
+    }
   }
 
   private static JsonNode result(HttpResponse<String> response) {

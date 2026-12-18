@@ -38,6 +38,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
     properties = {
       "spring.main.banner-mode=off",
       "spring.main.log-startup-info=false",
+      "server.address=127.0.0.1",
       "clew.http.path=/custom"
     })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -58,7 +59,7 @@ class StarterCustomPathIT {
             + ProtocolVersion.CURRENT
             + "\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}";
     HttpRequest request =
-        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
             .header("Content-Type", "application/json")
             .header("Accept", "application/json, text/event-stream")
             .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)

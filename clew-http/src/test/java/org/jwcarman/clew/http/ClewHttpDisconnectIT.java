@@ -55,7 +55,11 @@ import tools.jackson.databind.JsonNode;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.main.banner-mode=off", "spring.main.log-startup-info=false"})
+    properties = {
+      "spring.main.banner-mode=off",
+      "spring.main.log-startup-info=false",
+      "server.address=127.0.0.1"
+    })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHttpDisconnectIT {
 
@@ -159,7 +163,7 @@ class ClewHttpDisconnectIT {
     byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
     String head =
         "POST /mcp HTTP/1.1\r\n"
-            + "Host: localhost:"
+            + "Host: 127.0.0.1:"
             + port
             + "\r\nContent-Type: application/json\r\n"
             + "Accept: application/json, text/event-stream\r\n"
@@ -180,7 +184,7 @@ class ClewHttpDisconnectIT {
 
     @Test
     void client_disconnect_interrupts_a_handler_that_writes() throws Exception {
-      try (Socket socket = new Socket("localhost", port)) {
+      try (Socket socket = new Socket("127.0.0.1", port)) {
         // Reset on close, so the server's next write fails at once.
         socket.setSoLinger(true, 0);
         send(socket);

@@ -67,7 +67,11 @@ import tools.jackson.databind.JsonNode;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.main.banner-mode=off", "spring.main.log-startup-info=false"})
+    properties = {
+      "spring.main.banner-mode=off",
+      "spring.main.log-startup-info=false",
+      "server.address=127.0.0.1"
+    })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ResponseThreadingIT {
 
@@ -365,7 +369,7 @@ class ResponseThreadingIT {
   }
 
   private HttpRequest.Builder request(String method) {
-    return HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
+    return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/mcp"))
         .timeout(Duration.ofSeconds(5))
         .header("Content-Type", "application/json")
         .header("Accept", "application/json, text/event-stream")

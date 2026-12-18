@@ -16,8 +16,11 @@
 package org.jwcarman.clew.engine.handler.internal;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.lang.reflect.RecordComponent;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -60,6 +63,43 @@ public final class BindingIntrospection {
     JavaType javaType = binding.getTypeFactory().constructType(type);
     return introspector.introspectForDeserialization(
         javaType, introspector.introspectClassAnnotations(javaType));
+  }
+
+  /**
+   * The record components of {@code type} that {@code binding} reads but does not build the record
+   * from through its canonical constructor, in component order: those with no creator parameter of
+   * the component's type, as when a {@code @JsonCreator} factory takes fewer or other parameters. A
+   * component the mapper ignores when reading is not one.
+   */
+  public static List<String> outsideCanonicalConstructor(ObjectMapper binding, Class<?> type) {
+    Map<String, BeanPropertyDefinition> creator = creatorProperties(binding, type);
+    Set<String> dropped = droppedOnRead(binding, type);
+    List<String> outside = new ArrayList<>();
+    for (RecordComponent component : type.getRecordComponents()) {
+      if (!dropped.contains(component.getName()) && !builtFrom(creator, component)) {
+        outside.add(component.getName());
+      }
+    }
+    return List.copyOf(outside);
+  }
+
+  /** The creator properties of {@code type} as {@code binding} reads it, by internal name. */
+  public static Map<String, BeanPropertyDefinition> creatorProperties(
+      ObjectMapper binding, Class<?> type) {
+    Map<String, BeanPropertyDefinition> creator = new HashMap<>();
+    for (BeanPropertyDefinition definition : forDeserialization(binding, type).findProperties()) {
+      if (definition.hasConstructorParameter()) {
+        creator.put(definition.getInternalName(), definition);
+      }
+    }
+    return creator;
+  }
+
+  /** Whether {@code creator} has a parameter for {@code component}, of the component's type. */
+  public static boolean builtFrom(
+      Map<String, BeanPropertyDefinition> creator, RecordComponent component) {
+    BeanPropertyDefinition definition = creator.get(component.getName());
+    return definition != null && definition.getRawPrimaryType() == component.getType();
   }
 
   /**

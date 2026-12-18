@@ -21,7 +21,6 @@ import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,7 +29,6 @@ import java.util.Set;
 import java.util.function.Predicate;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
@@ -157,13 +155,8 @@ final class ElicitationShape {
       throw new IllegalArgumentException(
           type.getName() + " cannot be elicited: it is not a record" + RULE);
     }
-    BeanDescription description = BindingIntrospection.forDeserialization(binding, type);
-    Map<String, BeanPropertyDefinition> creator = new HashMap<>();
-    for (BeanPropertyDefinition definition : description.findProperties()) {
-      if (definition.hasConstructorParameter()) {
-        creator.put(definition.getInternalName(), definition);
-      }
-    }
+    Map<String, BeanPropertyDefinition> creator =
+        BindingIntrospection.creatorProperties(binding, type);
     Set<String> dropped = BindingIntrospection.droppedOnRead(binding, type);
     List<Property> properties = new ArrayList<>();
     for (RecordComponent component : type.getRecordComponents()) {
@@ -177,8 +170,7 @@ final class ElicitationShape {
         }
         continue;
       }
-      BeanPropertyDefinition definition = creator.get(component.getName());
-      if (definition == null || definition.getRawPrimaryType() != component.getType()) {
+      if (!BindingIntrospection.builtFrom(creator, component)) {
         throw new IllegalArgumentException(
             type.getName()
                 + " cannot be elicited: the binding mapper does not build it from "
@@ -186,7 +178,7 @@ final class ElicitationShape {
                 + " through its canonical constructor; elicit a record the binding mapper builds"
                 + " through its canonical constructor");
       }
-      properties.add(resolved.property(definition.getName()));
+      properties.add(resolved.property(creator.get(component.getName()).getName()));
     }
     return new ElicitationShape(type, binding, List.copyOf(properties));
   }

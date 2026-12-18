@@ -43,7 +43,11 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
     classes = SmokeApp.class,
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.main.banner-mode=off", "spring.main.log-startup-info=false"})
+    properties = {
+      "spring.main.banner-mode=off",
+      "spring.main.log-startup-info=false",
+      "server.address=127.0.0.1"
+    })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StarterSmokeIT {
 
@@ -73,7 +77,7 @@ class StarterSmokeIT {
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"%s\",\"params\":{%s%s}}"
             .formatted(method, params.isEmpty() ? "" : params + ",", META);
     HttpRequest.Builder request =
-        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
             .header("Content-Type", "application/json")
             .header("Accept", "application/json, text/event-stream")
             .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)

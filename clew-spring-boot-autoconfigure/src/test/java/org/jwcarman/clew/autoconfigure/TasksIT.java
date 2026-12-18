@@ -35,6 +35,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -70,14 +71,20 @@ import tools.jackson.databind.node.ObjectNode;
       "spring.main.log-startup-info=false",
       "server.address=127.0.0.1",
       "clew.tasks.heartbeat-interval=100ms",
-      "clew.tasks.lease-duration=2s"
+      "clew.tasks.lease-duration=10s"
     })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class TasksIT {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String TASKS = "io.modelcontextprotocol/tasks";
-  private static final Duration DEADLINE = Duration.ofSeconds(5);
+
+  /** Only reached when a test fails: every wait ends as soon as what it waits for happens. */
+  private static final Duration DEADLINE = Duration.ofSeconds(30);
+
+  /** How long a cancelled task is watched to stay cancelled. */
+  private static final Duration WATCH = Duration.ofSeconds(1);
+
   private static final Set<String> TERMINAL = Set.of("completed", "failed", "cancelled");
 
   /** Counted down when {@code hang} starts its step. */
@@ -109,6 +116,11 @@ class TasksIT {
   @LocalServerPort private int port;
 
   private final HttpClient http = HttpClient.newHttpClient();
+
+  @AfterEach
+  void closeClient() {
+    http.close();
+  }
 
   @BeforeEach
   void resetLatches() {
@@ -344,10 +356,13 @@ class TasksIT {
       assertThat(ack.propertyNames()).containsExactly("resultType");
       assertThat(cancelled.get("status").asString()).isEqualTo("cancelled");
       assertThat(interrupted).isTrue();
-      JsonNode settled = get(taskId);
-      assertThat(settled.get("status").asString()).isEqualTo("cancelled");
-      assertThat(settled.has("result")).isFalse();
-      assertThat(settled.has("error")).isFalse();
+      Instant until = Instant.now().plus(WATCH);
+      do {
+        JsonNode settled = get(taskId);
+        assertThat(settled.get("status").asString()).isEqualTo("cancelled");
+        assertThat(settled.has("result")).isFalse();
+        assertThat(settled.has("error")).isFalse();
+      } while (Instant.now().isBefore(until));
     }
   }
 

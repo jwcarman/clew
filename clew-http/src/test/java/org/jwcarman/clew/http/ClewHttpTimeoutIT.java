@@ -56,7 +56,11 @@ import tools.jackson.databind.JsonNode;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.main.banner-mode=off", "spring.main.log-startup-info=false"})
+    properties = {
+      "spring.main.banner-mode=off",
+      "spring.main.log-startup-info=false",
+      "server.address=127.0.0.1"
+    })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHttpTimeoutIT {
 
@@ -158,7 +162,7 @@ class ClewHttpTimeoutIT {
     byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
     String head =
         "POST /mcp HTTP/1.1\r\n"
-            + "Host: localhost:"
+            + "Host: 127.0.0.1:"
             + port
             + "\r\nContent-Type: application/json\r\n"
             + "Accept: application/json, text/event-stream\r\n"
@@ -187,7 +191,7 @@ class ClewHttpTimeoutIT {
     @Test
     void request_timeout_interrupts_an_idle_handler_and_the_client_gets_503() throws Exception {
       String response;
-      try (Socket socket = new Socket("localhost", port)) {
+      try (Socket socket = new Socket("127.0.0.1", port)) {
         send(socket);
         assertThat(PROBE.started.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
         response = receive(socket);

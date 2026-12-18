@@ -19,6 +19,7 @@ package org.jwcarman.clew.engine.tool;
 import java.lang.reflect.Type;
 import java.math.BigInteger;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -26,6 +27,7 @@ import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
+import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.specular.TypeRef;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -93,15 +95,54 @@ public record RegisteredTool(
    *
    * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
    *     class
+   * @throws IllegalStateException if a record argument is not built by {@code binding} through its
+   *     canonical constructor
    */
   public static RegisteredTool of(
       ToolSignature signature, ToolSchemaGenerator schemas, Object bean, ObjectMapper binding) {
+    requireCanonicalRecords(signature, binding);
     return new RegisteredTool(
         signature,
         schemas.inputSchema(signature),
         schemas.outputSchema(signature).orElse(null),
         new HandlerInvoker(signature.handler(), bean, binding),
         null);
+  }
+
+  /**
+   * A record argument is bound by the mapper from its components; one the mapper builds through
+   * another creator would be handed components the client never sent, so it is refused here.
+   */
+  private static void requireCanonicalRecords(ToolSignature signature, ObjectMapper binding) {
+    for (HandlerParameter parameter : signature.parameters()) {
+      if (parameter.isContext()) {
+        continue;
+      }
+      Class<?> type = argumentType(parameter.type());
+      if (!type.isRecord()) {
+        continue;
+      }
+      List<String> outside = BindingIntrospection.outsideCanonicalConstructor(binding, type);
+      if (!outside.isEmpty()) {
+        throw new IllegalStateException(
+            ("%s: parameter '%s' is the record %s, which the binding mapper does not build from"
+                    + " %s through its canonical constructor; use a record the binding mapper"
+                    + " builds through its canonical constructor")
+                .formatted(
+                    signature.subject(),
+                    parameter.name(),
+                    type.getName(),
+                    String.join(", ", outside)));
+      }
+    }
+  }
+
+  /** The type an argument is bound as: an {@code Optional}'s element, otherwise the type. */
+  private static Class<?> argumentType(TypeRef<?> type) {
+    if (type.erasure() == Optional.class) {
+      return type.typeArgument(Optional.class, 0).map(TypeRef::erasure).orElse(Object.class);
+    }
+    return type.erasure();
   }
 
   /** A tool that never becomes a task: every component except the output schema is required. */

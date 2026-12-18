@@ -19,6 +19,8 @@ package org.jwcarman.clew.engine.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.lang.reflect.Method;
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -98,6 +100,31 @@ class RegisteredToolTest {
 
   record Item(String sku) {}
 
+  /** A record the mapper builds through a factory that leaves a component out. */
+  record Partial(String name, int age) {
+    @JsonCreator
+    static Partial of(@JsonProperty("name") String name) {
+      return new Partial(name, 0);
+    }
+  }
+
+  public static class RecordTools {
+    @ClewTool
+    public String plain(Item item) {
+      return String.valueOf(item);
+    }
+
+    @ClewTool
+    public String partial(String label, Partial who) {
+      return label + who;
+    }
+
+    @ClewTool
+    public String maybePartial(Optional<Partial> who) {
+      return String.valueOf(who);
+    }
+  }
+
   enum Sky {
     CLEAR,
     CLOUDY
@@ -150,6 +177,38 @@ class RegisteredToolTest {
       assertThat(tool.outputSchema()).isEqualTo(schemas.outputSchema(sig).orElse(null));
       assertThat(tool.invoker().invoke(json.readTree("{\"name\":\"Ada\"}"), null))
           .isEqualTo("Hello, Ada");
+    }
+  }
+
+  @Nested
+  class Record_arguments {
+
+    private RegisteredTool build(String method, Class<?>... types) throws Exception {
+      Method m = RecordTools.class.getMethod(method, types);
+      ToolSignature sig = ToolSignature.of(m, RecordTools.class);
+      return RegisteredTool.of(sig, new ToolSchemaGenerator(json), new RecordTools(), json);
+    }
+
+    @Test
+    void a_record_built_through_its_canonical_constructor_is_accepted() throws Exception {
+      assertThat(build("plain", Item.class).signature().name()).isEqualTo("plain");
+    }
+
+    @Test
+    void a_record_argument_built_through_a_non_canonical_creator_is_rejected_at_startup() {
+      assertThatThrownBy(() -> build("partial", String.class, Partial.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(RecordTools.class.getName() + ".partial")
+          .hasMessageContaining("'who'")
+          .hasMessageContaining("age")
+          .hasMessageContaining("canonical constructor");
+    }
+
+    @Test
+    void an_optional_record_argument_is_held_to_the_same_rule() {
+      assertThatThrownBy(() -> build("maybePartial", Optional.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'who'");
     }
   }
 
