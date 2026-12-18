@@ -62,7 +62,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `clew.server.name`, `clew.server.version`, `clew.server.title`: the server identity;
   - `clew.http.path`: the endpoint path (default `/mcp`);
   - `clew.http.allowed-origins`: the exact `Origin` values to accept, each `scheme://host` with
-    an optional `:port` and nothing else; any other entry fails startup (default: loopback only);
+    an optional `:port` and nothing else, in lower case and without the scheme's default port, as
+    a browser sends it; any other entry fails startup, and `ClewHttpSettings` applies the same
+    check to a user bean (default: loopback only);
   - `clew.http.max-request-bytes`: the request body limit (default 4 MiB, at most
     2147483646 bytes);
   - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none).

@@ -131,6 +131,42 @@ class ClewPropertiesTest {
         });
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"HTTPS://app.example", "https://App.Example", "http://[::A]:3000"})
+  void an_allowed_origin_that_is_not_lower_case_fails_startup(String origin) {
+    runner
+        .withPropertyValues("clew.http.allowed-origins=" + origin)
+        .run(context -> {
+          assertThat(context).hasFailed();
+          assertThat(rootCause(context.getStartupFailure()).getMessage())
+              .contains("clew.http.allowed-origins")
+              .contains("lower case")
+              .contains(origin);
+        });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"http://app.example:80", "https://app.example:443"})
+  void an_allowed_origin_with_its_default_port_fails_startup(String origin) {
+    runner
+        .withPropertyValues("clew.http.allowed-origins=" + origin)
+        .run(context -> {
+          assertThat(context).hasFailed();
+          assertThat(rootCause(context.getStartupFailure()).getMessage())
+              .contains("clew.http.allowed-origins")
+              .contains("default port")
+              .contains(origin);
+        });
+  }
+
+  @Test
+  void a_port_that_is_only_another_schemes_default_binds() {
+    runner
+        .withPropertyValues(
+            "clew.http.allowed-origins=http://app.example:443,https://app.example:80")
+        .run(context -> assertThat(context).hasNotFailed());
+  }
+
   @Test
   void origins_of_scheme_host_and_optional_port_bind() {
     runner

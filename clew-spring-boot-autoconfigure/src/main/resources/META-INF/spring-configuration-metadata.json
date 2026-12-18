@@ -41,7 +41,7 @@
     {
       "name": "clew.http.allowed-origins",
       "type": "java.util.List<java.lang.String>",
-      "description": "The exact Origin values to accept, each scheme://host with an optional :port and nothing else; empty means loopback only.",
+      "description": "The exact Origin values to accept, each scheme://host with an optional :port and nothing else, in lower case and without the scheme's default port, as a browser sends it; empty means loopback only.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Http"
     },
     {

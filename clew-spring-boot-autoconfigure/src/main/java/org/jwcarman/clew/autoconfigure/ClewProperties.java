@@ -20,6 +20,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
@@ -49,7 +50,8 @@ public record ClewProperties(@DefaultValue Server server, @DefaultValue Http htt
    * @param path the endpoint path, {@code /mcp} by default. The controller maps {@code
    *     clew.http.path} itself, so this value only mirrors what is served
    * @param allowedOrigins the exact {@code Origin} values to accept, each {@code scheme://host}
-   *     with an optional {@code :port}; empty means loopback only
+   *     with an optional {@code :port}, in lower case and without the scheme's default port, as a
+   *     browser sends it; empty means loopback only
    * @param maxRequestBytes the largest request body accepted, 4 MiB by default; at most {@code
    *     Integer.MAX_VALUE - 1} bytes
    * @param requestTimeout how long a request may run, five minutes by default; zero means no
@@ -63,7 +65,8 @@ public record ClewProperties(@DefaultValue Server server, @DefaultValue Http htt
 
     /**
      * Rejects a path that is blank or does not start with a slash, and an allowed origin that is
-     * not exactly {@code scheme://host} with an optional {@code :port}.
+     * not exactly {@code scheme://host} with an optional {@code :port}, in lower case and without
+     * the scheme's default port.
      *
      * @throws IllegalArgumentException if the path is not usable as a request mapping, or an origin
      *     could never equal a browser's {@code Origin} header
@@ -79,36 +82,51 @@ public record ClewProperties(@DefaultValue Server server, @DefaultValue Http htt
     }
 
     /**
-     * An {@code Origin} header is {@code scheme://host[:port]} and nothing else, and the transport
-     * compares it exactly, so an entry with a path, a trailing slash, user info, a query, a
-     * fragment or a wildcard would silently never match.
+     * An {@code Origin} header is {@code scheme://host[:port]} and nothing else, in lower case and
+     * without the scheme's default port, and the transport compares it exactly, so any other entry
+     * would silently never match.
      */
     private static void requireOrigin(String origin) {
-      if (!isOrigin(origin)) {
+      String problem = originProblem(origin);
+      if (problem != null) {
         throw new IllegalArgumentException(
-            ("clew.http.allowed-origins entries must be scheme://host with an optional :port and"
-                    + " nothing else (no path, trailing slash or wildcard), but one is '%s'")
-                .formatted(origin));
+            "clew.http.allowed-origins entries must %s, but one is '%s'"
+                .formatted(problem, origin));
       }
     }
 
-    private static boolean isOrigin(String origin) {
+    /** Returns what keeps {@code origin} from equalling a browser's {@code Origin}, or null. */
+    private static String originProblem(String origin) {
+      URI uri = parse(origin);
+      if (uri == null
+          || uri.getScheme() == null
+          || uri.getHost() == null
+          || !origin.equals(
+              uri.getScheme()
+                  + "://"
+                  + uri.getHost()
+                  + (uri.getPort() == -1 ? "" : ":" + uri.getPort()))) {
+        return "be scheme://host with an optional :port and nothing else (no path, trailing slash"
+            + " or wildcard)";
+      }
+      if (!origin.equals(origin.toLowerCase(Locale.ROOT))) {
+        return "be lower case, as browsers send them";
+      }
+      if (("http".equals(uri.getScheme()) && uri.getPort() == 80)
+          || ("https".equals(uri.getScheme()) && uri.getPort() == 443)) {
+        return "omit the scheme's default port, as browsers do";
+      }
+      return null;
+    }
+
+    private static URI parse(String origin) {
       if (origin == null) {
-        return false;
+        return null;
       }
       try {
-        URI uri = new URI(origin);
-        if (uri.getScheme() == null || uri.getHost() == null) {
-          return false;
-        }
-        String expected =
-            uri.getScheme()
-                + "://"
-                + uri.getHost()
-                + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
-        return expected.equals(origin);
+        return new URI(origin);
       } catch (URISyntaxException _) {
-        return false;
+        return null;
       }
     }
   }

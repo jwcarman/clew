@@ -24,6 +24,8 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHttpSettingsTest {
@@ -55,6 +57,47 @@ class ClewHttpSettingsTest {
     origins.add("https://b.example");
 
     assertThat(settings.allowedOrigins()).containsExactly("https://a.example");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "*",
+        "https://app.example/",
+        "https://app.example/path",
+        "app.example",
+        "https://user@app.example",
+        "HTTPS://app.example",
+        "https://App.Example",
+        "http://app.example:80",
+        "https://app.example:443"
+      })
+  void an_origin_a_browser_would_never_send_is_rejected(String origin) {
+    List<String> origins = List.of(origin);
+
+    assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("allowedOrigins")
+        .hasMessageContaining(origin);
+  }
+
+  @Test
+  void a_null_origin_is_rejected() {
+    List<String> origins = new ArrayList<>();
+    origins.add(null);
+
+    assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("allowedOrigins");
+  }
+
+  @Test
+  void origins_as_a_browser_sends_them_are_accepted() {
+    List<String> origins =
+        List.of("https://app.example", "http://localhost:8080", "http://[::1]:3000");
+
+    assertThat(new ClewHttpSettings(origins, 10, null).allowedOrigins())
+        .containsExactlyElementsOf(origins);
   }
 
   @Test
