@@ -7,7 +7,7 @@ is built as a sequence of milestone plans.
 - Each milestone ends with working, tested software.
 - Each gets its own detailed plan, written when the previous milestone
   lands, so it can build on what actually exists.
-- Milestones 1, 2 and 3 have detailed plans so far.
+- Milestones 1 to 4 have detailed plans so far.
 
 | # | Milestone | Ends with | Design § |
 |---|---|---|---|
