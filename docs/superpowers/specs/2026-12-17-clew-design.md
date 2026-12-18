@@ -479,18 +479,17 @@ spec says closing the response stream MUST be treated as cancelling the
 in-flight request. `clew-http` detects the client disconnecting on the
 POST or SSE connection and interrupts that request's thread. Because the
 connection is always on the node doing the work, this needs no shared
-state. A separate `notifications/cancelled` POST is honoured only when it
-lands on the node running the request, and is ignored otherwise.
-Cross-node delivery is deliberately not offered, which keeps the "no
-shared state except tasks" rule. The engine/transport contract therefore
-includes a cancel callback from transport to engine.
+state. A `notifications/cancelled` POST is accepted and ignored (James,
+2026-12-18: the base protocol lets a receiver ignore it, and clew keeps no
+registry of in-flight requests). Cross-node delivery is not offered, which
+keeps the "no shared state except tasks" rule. The engine/transport
+contract therefore includes a cancel callback from transport to engine.
 
 Tomcat, like other servlet containers, detects a disconnect only when the
 next write fails. A handler that writes (progress notifications, SSE) is
 interrupted promptly; an idle JSON call is bounded instead by
 `clew.http.request-timeout` (default 5 minutes), which interrupts the
-handler, or ended earlier by a `notifications/cancelled` that reaches the
-same node.
+handler, with no other way to end it early.
 
 ### 9.5 Progress and status
 

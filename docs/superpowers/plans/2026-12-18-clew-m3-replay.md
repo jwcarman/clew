@@ -244,15 +244,30 @@ ruled provisionally (sampling and roots stay out of M3) and is flagged to James,
     - The docs say: generate a key with `openssl rand -base64 32`.
     - *Reason:* design §8.6 (one active key plus previous keys, from configuration). Fail fast at
       startup.
-17. **No key configured:** not a startup failure, because it cannot be detected: a `ClewContext`
-    parameter also serves progress, and clew does not read method bodies.
-    - Steps never need a key.
-    - When a round must issue a token and there is no key, the client gets -32603, and the
-      server logs a WARN each time: `No replay key is configured, so <label> cannot ask for
-      input; set clew.replay.active-key (generate one with openssl rand -base64 32)`.
-    - A request carrying `requestState` with no key configured gets -32602 `Invalid
-      requestState`.
-    - *Reason:* an explicit error at the first use that needs a key, and no silent ephemeral key.
+17. **No key configured: an ephemeral key made at startup** (James, 2026-12-18, replacing the
+    original recommendation, -32603 at first use; startup is friendlier and gets the most
+    attention).
+    - If `clew.replay.active-key` is unset, the engine auto-configuration generates a random
+      32-byte key when the context starts. `ReplayKeys` always has an active key at runtime.
+    - It logs ONE WARN at startup, only when some registered handler takes a `ClewContext` (only
+      those can elicit; a pure tools/prompts/resources app boots quietly): `No
+      clew.replay.active-key is configured; using an ephemeral key. Requests waiting for input
+      will not survive a restart or work across nodes. Set clew.replay.active-key (generate one
+      with openssl rand -base64 32).`
+    - The key ID is in the token's cleartext header, so a token whose key ID this node does not
+      hold (another node's key, or an ephemeral key lost to a restart) is told apart from garbage
+      without decrypting. The client still gets the same opaque -32602 `Invalid requestState` (no
+      oracle). The server logs a WARN once per unknown key ID per node: `requestState was issued
+      under a key this node does not have; nodes may hold different keys, or this node restarted
+      with an ephemeral key; configure clew.replay.active-key.`
+    - Tests and the conformance app configure a real key, so the build stays free of WARN lines.
+      One autoconfigure test (WARN captured) proves the ephemeral key and its single WARN; one
+      proves no WARN when no handler takes a `ClewContext`.
+    - Where it lands: Task 11 (startup generation and the startup WARN; `clew.replay.active-key`
+      Javadoc names the fallback), Task 7 (the unknown-key WARN), Task 13 (the conformance app
+      sets a key), Task 14 (README/llms.txt: configure a key for more than one node or for
+      restarts). `RequestStateCodec` (Task 4) reports "unknown key ID" as a distinct internal
+      reason; its public failure stays opaque.
 18. **Token errors** (all -32602):
     - **Before authentication succeeds:** any failure gets `Invalid requestState`. That covers a
       value that is not a string, is not base64url, is too short, has an unknown version or key
@@ -1028,6 +1043,38 @@ The core of design §8.2. It needs no token, transport or Spring.
 - [ ] **Step 4:** Run the gate in a detached worktree (both surefire executions, the
   `without-http` one included). Expected: BUILD SUCCESS.
 - [ ] **Step 5:** Commit `feat(autoconfigure): replay keys, token TTL and journal cap`.
+
+### Task 11a: Startup banner (James, 2026-12-18)
+
+A clew server boots silently today (no INFO line in main code). Like mocapi's startup banner, log
+a one-shot summary when the application is ready.
+
+**Files:**
+- Create: `clew-spring-boot-autoconfigure/src/main/java/org/jwcarman/clew/autoconfigure/ClewStartupBanner.java`
+  (an `ApplicationListener<ApplicationReadyEvent>` bean, or `SmartInitializingSingleton` if the
+  ready event is unavailable without HTTP), its test, `ClewProperties` (`clew.banner.enabled`,
+  default true), `CHANGELOG.md`, `llms.txt`.
+
+- [ ] **Step 1 (tests first):** with a context that registers two tools, a prompt, a resource, a
+  template and a completion, the banner is one INFO log event containing: a small ASCII `clew`
+  block; the clew version (from the jar manifest, "dev" when absent) and `MCP 2026-07-28`; the
+  transport and endpoint path when clew-http is present, and "engine only" without it (the
+  `without-http` surefire run covers this); the count of each primitive (zero counts shown as
+  0); the replay key status: "N keys configured" (count only, never a value or key ID) or
+  "ephemeral key". `clew.banner.enabled=false` logs nothing. The banner is a single log call, so
+  lines from other threads cannot interleave.
+- [ ] **Step 2:** the ephemeral-key WARN of Decision 17 stays its own WARN event (logged by the
+  replay configuration, Task 11), not part of the INFO banner, so WARN filters still see it.
+- [ ] **Step 3:** each handler registration logs one DEBUG line in the scanner:
+  `Registered <kind> '<name>' → <Bean>.<method>` (the M2 `HandlerMethod.describe` subject).
+  DEBUG, so large servers stay quiet by default; INFO would flood the log.
+- [ ] **Step 4:** later milestones add their lines (task store M4, Redis M5, OAuth2 M6,
+  observability M7); give the banner a small internal list of lines so they add one each,
+  with no optional-starter class lookups now.
+- [ ] **Step 5:** CHANGELOG (current behaviour only), llms.txt; gate in a detached worktree;
+  commit `feat(autoconfigure): startup banner`.
+
+---
 
 ### Task 12: End-to-end replay over HTTP
 
