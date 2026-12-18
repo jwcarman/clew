@@ -47,6 +47,9 @@ import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayRequest;
+import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ListToolsResult;
@@ -85,24 +88,28 @@ public final class ToolHandlers {
   private final ExceptionTranslators translators;
   private final HandlerFailures failures;
   private final ObjectMapper wire;
+  private final Replay replay;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
 
   /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
    * send a protocol error through {@code failures}. {@code mapper} writes the user's values with
-   * the binding mapper; {@code wire}, clew's own mapper, writes the results around them.
+   * the binding mapper; {@code wire}, clew's own mapper, writes the results around them. {@code
+   * replay} gives each request the round its steps and elicits run in.
    */
   public ToolHandlers(
       ToolRegistry tools,
       ToolResultMapper mapper,
       ExceptionTranslators translators,
       HandlerFailures failures,
-      ObjectMapper wire) {
+      ObjectMapper wire,
+      Replay replay) {
     this.tools = Objects.requireNonNull(tools, "tools");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.translators = Objects.requireNonNull(translators, "translators");
     this.failures = Objects.requireNonNull(failures, "failures");
     this.wire = Objects.requireNonNull(wire, "wire");
+    this.replay = Objects.requireNonNull(replay, "replay");
   }
 
   /**
@@ -203,13 +210,17 @@ public final class ToolHandlers {
         headerArguments.getOrDefault(tool.signature().name(), List.of()),
         arguments,
         ctx.paramHeaders());
+    ReplayRequest request =
+        ReplayRequest.of("tools/call", tool.signature().name(), arguments, params);
+    Round round = replay.begin(request, ctx);
     HandlerContext context =
         new HandlerContext(
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             "Tool '" + tool.signature().name() + "'",
-            wire);
-    return execute(tool, arguments, context);
+            wire,
+            round);
+    return execute(tool, round, request, ctx, context);
   }
 
   /**
@@ -283,16 +294,35 @@ public final class ToolHandlers {
     return new JsonRpcException.ProtocolError(ErrorCodes.HEADER_MISMATCH, message);
   }
 
-  private JsonNode execute(RegisteredTool tool, JsonNode arguments, ClewContext context) {
+  /**
+   * Runs the tool and settles its round before it maps the value or the exception, so a tool that
+   * caught and swallowed the round's signal or failure still gets the right outcome. The tool binds
+   * the round's canonical arguments.
+   */
+  private JsonNode execute(
+      RegisteredTool tool,
+      Round round,
+      ReplayRequest request,
+      RequestContext ctx,
+      ClewContext context) {
+    String settleLabel = "tool '" + LogSafe.clientString(tool.signature().name()) + "'";
     Object value;
     String problem;
     try {
-      value = tool.invoker().invoke(arguments, context);
+      value = tool.invoker().invoke(round.arguments(), context);
       // Reading the returned content is still the tool's code: a list that throws is its failure.
       problem = contentProblem(value);
     } catch (RuntimeException e) {
+      Optional<JsonNode> settled = replay.settle(round, request, ctx, settleLabel, false);
+      if (settled.isPresent()) {
+        return settled.get();
+      }
       ToolError failed = failure(tool, e);
       return render(tool, () -> mapper.error(failed));
+    }
+    Optional<JsonNode> settled = replay.settle(round, request, ctx, settleLabel, true);
+    if (settled.isPresent()) {
+      return settled.get();
     }
     if (problem != null) {
       // The content is required (spec CallToolResult), so a client would reject the result. This

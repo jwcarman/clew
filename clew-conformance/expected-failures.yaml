@@ -15,7 +15,6 @@
 #
 
 # Scenarios of the active suite that fail because clew does not implement them yet, each with
-# the roadmap milestone that will (docs/superpowers/plans/2026-12-17-clew-roadmap.md). Every
-# other scenario must pass. When a milestone lands, delete its entries: the suite fails on a
-# listed scenario that passes.
+# the release that will. Every other scenario must pass. When one is implemented, delete its
+# entry: the suite fails on a listed scenario that passes.
 server: []

@@ -13,7 +13,7 @@ libraries?
 All three work in native with **no hints for library internals**, and with **no upstream
 gaps found**. Every hint the spike needed was for the spike's own types: the reflectively
 invoked method, and the parameter types bound by Jackson and read by victools. That is
-exactly the set design §13 already assigns to clew's AOT processor.
+exactly the set the design already assigns to clew's AOT processor.
 
 | Library | Version | Native result | Library-internal hints needed |
 |---|---|---|---|
@@ -133,7 +133,7 @@ warning ("Versions of logback-classic and ? are different or unknown").
 
 ## What clew must register (its own and user types)
 
-These match design §13; the spike confirms them and adds the reasons:
+These match the design; the spike confirms them and adds the reasons:
 
 1. **`INVOKE` on every discovered handler method.** Without it methodical's reflective call
    throws `MissingReflectionRegistrationError`. For a method inherited from a generic base

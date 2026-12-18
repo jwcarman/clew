@@ -19,11 +19,17 @@ package org.jwcarman.clew.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
@@ -67,5 +73,26 @@ class ClewWithoutHttpTest {
           assertThat(context).hasNotFailed();
           assertThat(context).hasSingleBean(ClewEngine.class);
         });
+  }
+
+  @Test
+  void the_banner_reports_the_engine_only() {
+    List<ILoggingEvent> logs =
+        LogCapture.capture(
+            ClewStartupBanner.class,
+            Level.INFO,
+            () ->
+                new ApplicationContextRunner()
+                    .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
+                    .run(context ->
+                        context.publishEvent(
+                            new ApplicationReadyEvent(
+                                new SpringApplication(),
+                                new String[0],
+                                context.getSourceApplicationContext(),
+                                Duration.ZERO))));
+
+    assertThat(logs).hasSize(1);
+    assertThat(logs.getFirst().getFormattedMessage()).contains("· engine only");
   }
 }

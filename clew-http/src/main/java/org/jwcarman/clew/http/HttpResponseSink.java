@@ -27,7 +27,6 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.context.request.async.DeferredResult;
@@ -40,15 +39,16 @@ import tools.jackson.databind.JsonNode;
  * <p>If {@link #respond} comes first the body is a single {@code application/json} message whose
  * HTTP status follows {@link ErrorStatus}. If {@link #notify} comes first the response commits as
  * {@code text/event-stream}: each notification is an SSE {@code message} event, then the response
- * is the last event and the status stays 200. If the client cancelled the request ({@link
- * #cancelled}) there is no response: an empty 204 before any output, or the end of the stream.
+ * is the last event and the status stays 200. Once the request is closed (the client went away, the
+ * exchange failed or the request timed out) {@link #cancelRequested()} is true.
  *
- * <p>Only the handler's thread calls this class (the engine enforces it), and it never touches the
- * servlet response. The first call hands a {@link ResponseEntity} carrying the status, the headers
- * and a new {@link ResponseBodyEmitter} to the {@link DeferredResult}; Spring applies the status
- * and headers on a container thread, and the handler's thread only sends body text through the
- * emitter, which is Spring's supported cross-thread path. The emitter's completion, timeout and
- * error callbacks close the request. Once the request is closed every write is dropped.
+ * <p>Apart from {@link #cancelRequested()}, only the handler's thread calls this class (the engine
+ * enforces it), and it never touches the servlet response. The first call hands a {@link
+ * ResponseEntity} carrying the status, the headers and a new {@link ResponseBodyEmitter} to the
+ * {@link DeferredResult}; Spring applies the status and headers on a container thread, and the
+ * handler's thread only sends body text through the emitter, which is Spring's supported
+ * cross-thread path. The emitter's completion, timeout and error callbacks close the request. Once
+ * the request is closed every write is dropped.
  */
 final class HttpResponseSink implements ResponseSink {
 
@@ -70,7 +70,6 @@ final class HttpResponseSink implements ResponseSink {
   private ResponseBodyEmitter emitter;
   private Mode mode = Mode.UNDECIDED;
   private boolean responded;
-  private boolean cancelled;
 
   /**
    * Creates a sink that hands its response to {@code result}. The request may run for {@code
@@ -115,27 +114,10 @@ final class HttpResponseSink implements ResponseSink {
     }
   }
 
-  /**
-   * Ends a request the client cancelled, with no JSON-RPC response: before any output it hands over
-   * an empty 204; once streaming, the stream simply ends. Either way {@link #complete()} finishes
-   * the exchange on the container's side; this writes no body.
-   */
+  /** Returns whether the request has been closed; callable from any thread. */
   @Override
-  public void cancelled() {
-    cancelled = true;
-    if (dropped("cancellation")) {
-      return;
-    }
-    if (mode == Mode.UNDECIDED) {
-      mode = Mode.JSON;
-      // noContent() builds no body, so the status is set directly to carry the emitter.
-      handOver(ResponseEntity.status(HttpStatus.NO_CONTENT).body(open()));
-    }
-  }
-
-  /** Returns whether the client cancelled the request. */
-  boolean wasCancelled() {
-    return cancelled;
+  public boolean cancelRequested() {
+    return lifecycle.isClosed();
   }
 
   /** Returns whether a response was written to the client. */

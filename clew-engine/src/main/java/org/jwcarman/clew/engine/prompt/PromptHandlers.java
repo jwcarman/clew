@@ -18,6 +18,8 @@ package org.jwcarman.clew.engine.prompt;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -27,6 +29,9 @@ import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayRequest;
+import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.GetPromptResult;
 import org.jwcarman.clew.model.ListPromptsResult;
@@ -47,20 +52,24 @@ public final class PromptHandlers {
   private final PromptResultMapper mapper;
   private final HandlerFailures failures;
   private final ObjectMapper wire;
+  private final Replay replay;
 
   /**
    * Creates handlers over the registry that send a prompt's failure through {@code failures};
-   * {@code wire} writes the results.
+   * {@code wire} writes the results. {@code replay} gives each request the round its steps and
+   * elicits run in.
    */
   public PromptHandlers(
       PromptRegistry prompts,
       PromptResultMapper mapper,
       HandlerFailures failures,
-      ObjectMapper wire) {
+      ObjectMapper wire,
+      Replay replay) {
     this.prompts = Objects.requireNonNull(prompts, "prompts");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.failures = Objects.requireNonNull(failures, "failures");
     this.wire = Objects.requireNonNull(wire, "wire");
+    this.replay = Objects.requireNonNull(replay, "replay");
   }
 
   /**
@@ -129,21 +138,46 @@ public final class PromptHandlers {
     }
     requireStringValues(arguments);
     String promptName = prompt.signature().name();
+    ReplayRequest request = ReplayRequest.of("prompts/get", promptName, arguments, params);
+    Round round = replay.begin(request, ctx);
     HandlerContext context =
         new HandlerContext(
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             "Prompt '" + promptName + "'",
-            wire);
-    String label = "prompt '" + promptName + "'";
+            wire,
+            round);
+    return execute(prompt, round, request, ctx, context);
+  }
+
+  /**
+   * Runs the prompt and settles its round before it maps the value or the exception, so a prompt
+   * that caught and swallowed the round's signal or failure still gets the right outcome. The
+   * prompt binds the round's canonical arguments.
+   */
+  private JsonNode execute(
+      RegisteredPrompt prompt,
+      Round round,
+      ReplayRequest request,
+      RequestContext ctx,
+      ClewContext context) {
+    String label = "prompt '" + LogSafe.clientString(prompt.signature().name()) + "'";
     Object value;
     String problem;
     try {
-      value = prompt.invoker().invoke(arguments, context);
+      value = prompt.invoker().invoke(round.arguments(), context);
       // Reading the returned list is still the prompt's code: a list that throws is its failure.
       problem = messagesProblem(value);
     } catch (RuntimeException e) {
+      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false);
+      if (settled.isPresent()) {
+        return settled.get();
+      }
       throw failures.toProtocolFailure(label, e);
+    }
+    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true);
+    if (settled.isPresent()) {
+      return settled.get();
     }
     if (value == null) {
       throw failures.nullResult(label);

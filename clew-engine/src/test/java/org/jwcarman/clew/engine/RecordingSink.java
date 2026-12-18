@@ -20,15 +20,15 @@ import java.util.List;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 
-/** Test fake that records every notification, response and cancellation in arrival order. */
+/**
+ * Test fake that records every notification and response in arrival order, and reports a transport
+ * cancel once {@link #cancelByTransport()} is called.
+ */
 public final class RecordingSink implements ResponseSink {
-
-  /** The event recorded for a call to {@link #cancelled()}. */
-  public static final String CANCELLED = "cancelled";
 
   private final List<Object> events = new ArrayList<>();
   private final List<JsonRpcResponse> responses = new ArrayList<>();
-  private int cancellations;
+  private volatile boolean cancelRequested;
 
   @Override
   public void notify(JsonRpcNotification n) {
@@ -42,9 +42,13 @@ public final class RecordingSink implements ResponseSink {
   }
 
   @Override
-  public void cancelled() {
-    events.add(CANCELLED);
-    cancellations++;
+  public boolean cancelRequested() {
+    return cancelRequested;
+  }
+
+  /** Reports, from now on, that the transport cancelled the request. */
+  public void cancelByTransport() {
+    cancelRequested = true;
   }
 
   public List<Object> events() {
@@ -53,9 +57,5 @@ public final class RecordingSink implements ResponseSink {
 
   public List<JsonRpcResponse> responses() {
     return responses;
-  }
-
-  public int cancellations() {
-    return cancellations;
   }
 }

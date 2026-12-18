@@ -29,6 +29,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
@@ -73,6 +75,7 @@ class ClewHttpTimeoutIT {
     final CountDownLatch release = new CountDownLatch(1);
     final CountDownLatch interrupted = new CountDownLatch(1);
     final CountDownLatch done = new CountDownLatch(1);
+    final AtomicBoolean cancelledSeen = new AtomicBoolean();
   }
 
   /**
@@ -93,6 +96,13 @@ class ClewHttpTimeoutIT {
     }
 
     private static JsonNode block(JsonNode params, RequestContext ctx, ResponseSink sink) {
+      HandlerContext context =
+          new HandlerContext(
+              null,
+              sink,
+              "test/block",
+              TestEngines.JSON,
+              TestEngines.REPLAY.ephemeral("test/block"));
       PROBE.started.countDown();
       try {
         if (PROBE.release.await(30, TimeUnit.SECONDS)) {
@@ -100,6 +110,8 @@ class ClewHttpTimeoutIT {
         }
         throw new IllegalStateException("never interrupted");
       } catch (InterruptedException e) {
+        // Catching the interrupt cleared the flag; the context still reports the cancel.
+        PROBE.cancelledSeen.set(context.isCancelled());
         PROBE.interrupted.countDown();
         Thread.currentThread().interrupt();
         throw new IllegalStateException("cancelled", e);
@@ -186,6 +198,7 @@ class ClewHttpTimeoutIT {
 
       assertThat(PROBE.interrupted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
       assertThat(PROBE.done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+      assertThat(PROBE.cancelledSeen).isTrue();
       assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN));
     }
   }

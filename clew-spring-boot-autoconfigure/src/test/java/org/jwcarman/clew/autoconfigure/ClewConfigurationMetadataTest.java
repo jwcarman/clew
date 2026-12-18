@@ -89,10 +89,22 @@ class ClewConfigurationMetadataTest {
               "clew.http.path",
               "clew.http.allowed-origins",
               "clew.http.max-request-bytes",
-              "clew.http.request-timeout");
+              "clew.http.request-timeout",
+              "clew.replay.active-key",
+              "clew.replay.previous-keys",
+              "clew.replay.token-ttl",
+              "clew.replay.max-journal-size",
+              "clew.banner.enabled");
+      assertThat(properties.get("clew.replay.token-ttl").get("defaultValue").asString())
+          .isEqualTo("10m");
+      assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())
+          .isEqualTo("64KB");
+      assertThat(properties.get("clew.replay.active-key").get("description").asString())
+          .contains("ephemeral");
       assertThat(properties.get("clew.server.version").get("defaultValue").asString())
           .isEqualTo("0.0.0");
       assertThat(properties.get("clew.http.path").get("defaultValue").asString()).isEqualTo("/mcp");
+      assertThat(properties.get("clew.banner.enabled").get("defaultValue").asBoolean()).isTrue();
       assertThat(properties.get("clew.http.max-request-bytes").get("defaultValue").asString())
           .isEqualTo("4MB");
       assertThat(properties.get("clew.http.request-timeout").get("defaultValue").asString())
@@ -104,6 +116,8 @@ class ClewConfigurationMetadataTest {
       Set<String> expected = new TreeSet<>();
       addComponents(expected, "clew.server.", ClewProperties.Server.class);
       addComponents(expected, "clew.http.", ClewProperties.Http.class);
+      addComponents(expected, "clew.replay.", ClewProperties.Replay.class);
+      addComponents(expected, "clew.banner.", ClewProperties.Banner.class);
 
       assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
     }
@@ -134,6 +148,17 @@ class ClewConfigurationMetadataTest {
                     DurationStyle.detectAndParse(
                         properties.get("clew.http.request-timeout").get("defaultValue").asString()))
                 .isEqualTo(bound.http().requestTimeout());
+            assertThat(
+                    DurationStyle.detectAndParse(
+                        properties.get("clew.replay.token-ttl").get("defaultValue").asString()))
+                .isEqualTo(bound.replay().tokenTtl());
+            assertThat(
+                    DataSize.parse(
+                        properties
+                            .get("clew.replay.max-journal-size")
+                            .get("defaultValue")
+                            .asString()))
+                .isEqualTo(bound.replay().maxJournalSize());
           });
     }
 
@@ -142,6 +167,8 @@ class ClewConfigurationMetadataTest {
       Map<String, String> expected = new HashMap<>();
       addTypes(expected, "clew.server.", ClewProperties.Server.class);
       addTypes(expected, "clew.http.", ClewProperties.Http.class);
+      addTypes(expected, "clew.replay.", ClewProperties.Replay.class);
+      addTypes(expected, "clew.banner.", ClewProperties.Banner.class);
 
       Map<String, String> listed = new HashMap<>();
       properties().forEach((name, property) -> listed.put(name, property.get("type").asString()));

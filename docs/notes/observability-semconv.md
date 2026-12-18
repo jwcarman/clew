@@ -1,12 +1,12 @@
 # Observability: OpenTelemetry MCP semantic conventions
 
-Input for milestone 7 (design §12). These notes record how clew should align
+Input for the observability work. These notes record how clew should align
 with the OpenTelemetry semantic conventions for MCP. They were gathered on
 2026-12-17 from two sources:
 - the conventions themselves;
 - the ideas in mocapi's ADRs and design docs, mainly ADR-0030 "OTel MCP
   semconv alignment" and `design/observability-stack.md`. Only docs were
-  read, never source, per design §15.
+  read, never source.
 
 Re-check every name below against the live registry when you implement it.
 All MCP attributes are at "development" stability.
@@ -75,9 +75,9 @@ The registry's method-name list predates 2026-07-28. New methods such as
 
 **Instead of a session id:** per-request correlation using the JSON-RPC
 request id, the protocol version, and the client info in the request `_meta`.
-Long-running work is correlated by the task ID or execution ID (design §8.4).
+Long-running work is correlated by the task ID or execution ID.
 That one is clew's own decision: whether to emit it, and under which
-attribute name, is decided in milestone 7.
+attribute name, is still to be decided.
 
 ## Errors
 
@@ -107,7 +107,7 @@ attribute name, is decided in milestone 7.
 - **Virtual-thread context.** A new virtual thread inherits no thread-local
   state: not the security context, the observation scope or the MDC. Capture
   a context snapshot on the request thread and restore it on the handler
-  thread (design §10 names Spring's `ContextSnapshot`). Under native, prefer an
+  thread (Spring's `ContextSnapshot`). Under native, prefer an
   explicit context object over reflective accessor discovery.
 - **Lean.** The engine uses the Micrometer Observation API directly, with no
   clew-owned abstraction over it.
@@ -119,7 +119,7 @@ attribute name, is decided in milestone 7.
   - With no registry configured, the engine uses `ObservationRegistry.NOOP`,
     which costs next to nothing.
   - Customisation goes through Micrometer's own `ObservationConvention`, not a
-    new clew SPI. Design §2 forbids new seams.
+    new clew SPI. The design forbids new seams.
   - Precompute attribute keys at startup.
 - **Telemetry names are part of the contract.** Renaming spans or metrics
   breaks users' dashboards, so settle the names before 1.0.

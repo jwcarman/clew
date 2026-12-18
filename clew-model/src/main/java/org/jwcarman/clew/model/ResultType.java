@@ -21,5 +21,8 @@ public final class ResultType {
   /** The request completed and the result holds the final content. */
   public static final String COMPLETE = "complete";
 
+  /** The request needs more input from the client before it can complete. */
+  public static final String INPUT_REQUIRED = "input_required";
+
   private ResultType() {}
 }

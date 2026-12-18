@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,11 +50,14 @@ import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ElicitResult;
+import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -76,6 +80,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class PromptHandlersTest {
@@ -244,7 +249,11 @@ class PromptHandlersTest {
   private PromptHandlers handlers(PromptRegistry registry) {
     ExceptionTranslators translators = new ExceptionTranslators(List.of());
     return new PromptHandlers(
-        registry, new PromptResultMapper(json), new HandlerFailures(translators, json, json), json);
+        registry,
+        new PromptResultMapper(json),
+        new HandlerFailures(translators, json, json),
+        json,
+        TestReplays.replay(json));
   }
 
   private void send(String method, String params) {
@@ -648,6 +657,230 @@ class PromptHandlersTest {
 
       assertThat(((JsonRpcError) recorded.responses().get(0)).code())
           .isEqualTo(ErrorCodes.METHOD_NOT_FOUND);
+    }
+  }
+
+  record Context(String context) {}
+
+  /** Counts the runs of {@code swallowing}, which names its step after the run. */
+  private static final AtomicInteger RUNS = new AtomicInteger();
+
+  /** Prompts that ask the user a question. */
+  public static class AskingPrompts {
+
+    /**
+     * Records a step named after its run, so every retry diverges, then asks. It catches whatever
+     * the round throws, and then returns or, with {@code outcome} "throw", throws its own failure.
+     */
+    @ClewPrompt
+    public String swallowing(ClewContext ctx, String outcome) {
+      try {
+        ctx.step("step-" + RUNS.getAndIncrement(), String.class, () -> "v");
+        ctx.elicit("user_context", "More?", Context.class);
+      } catch (RuntimeException e) {
+        if ("throw".equals(outcome)) {
+          throw new IllegalStateException("the prompt's own failure", e);
+        }
+        return "swallowed";
+      }
+      return "done";
+    }
+
+    @ClewPrompt(description = "Asks for context")
+    public String ask(ClewContext ctx) {
+      return answer(
+          ctx.elicit("user_context", "What context should the prompt use?", Context.class));
+    }
+
+    @ClewPrompt
+    public String askAbout(ClewContext ctx, String topic) {
+      return topic + ": " + answer(ctx.elicit("user_context", "More?", Context.class));
+    }
+
+    private static String answer(ElicitResult<Context> result) {
+      return result instanceof Accepted<Context> accepted
+          ? "Context " + accepted.value().context()
+          : "No context";
+    }
+  }
+
+  @Nested
+  class Replay_of_prompts_get {
+
+    private static final String ADA =
+        "{\"user_context\":{\"action\":\"accept\",\"content\":{\"context\":\"billing\"}}}";
+
+    private final MethodRegistry own = new MethodRegistry();
+    private final ClewEngine ownEngine = new ClewEngine(own);
+
+    @BeforeEach
+    void register_asking_prompts() {
+      RUNS.set(0);
+      PromptRegistry registry = new PromptRegistry();
+      AskingPrompts bean = new AskingPrompts();
+      Arrays.stream(AskingPrompts.class.getDeclaredMethods())
+          .filter(m -> m.isAnnotationPresent(ClewPrompt.class))
+          .forEach(m ->
+              registry.register(
+                  RegisteredPrompt.of(
+                      PromptSignature.of(m, AskingPrompts.class, STRINGS), bean, STRINGS)));
+      handlers(registry).registerWith(own);
+    }
+
+    private RequestContext elicitingClient() {
+      return RequestContext.of(
+          new RequestMeta(
+              ProtocolVersion.CURRENT, (ObjectNode) json.readTree("{\"elicitation\":{}}"), null));
+    }
+
+    private void getAs(String params) {
+      ownEngine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7), "prompts/get", json.readTree(params)),
+          elicitingClient(),
+          sink);
+    }
+
+    private String firstState(String params) {
+      getAs(params);
+      String state = onlyResult().get("requestState").stringValue();
+      sink.responses().clear();
+      return state;
+    }
+
+    @Test
+    void prompt_elicit_returns_input_required() {
+      getAs("{\"name\":\"ask\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("resultType").stringValue()).isEqualTo("input_required");
+      JsonNode request = result.get("inputRequests").get("user_context");
+      assertThat(request.get("method").stringValue()).isEqualTo("elicitation/create");
+      assertThat(request.at("/params/message").stringValue())
+          .isEqualTo("What context should the prompt use?");
+      assertThat(request.at("/params/requestedSchema/properties/context/type").stringValue())
+          .isEqualTo("string");
+      assertThat(request.at("/params/requestedSchema/required").get(0).stringValue())
+          .isEqualTo("context");
+      assertThat(result.get("requestState").isString()).isTrue();
+    }
+
+    @Test
+    void prompt_retry_without_arguments_matches_original_without_arguments() {
+      String state = firstState("{\"name\":\"ask\"}");
+
+      getAs(
+          "{\"name\":\"ask\",\"requestState\":\"%s\",\"inputResponses\":%s}".formatted(state, ADA));
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("complete");
+    }
+
+    @Test
+    void prompt_retry_with_empty_arguments_matches_original_without_arguments() {
+      String state = firstState("{\"name\":\"ask\"}");
+
+      getAs(
+          "{\"name\":\"ask\",\"arguments\":{},\"requestState\":\"%s\",\"inputResponses\":%s}"
+              .formatted(state, ADA));
+
+      assertThat(text(onlyResult(), 0)).isEqualTo("Context billing");
+    }
+
+    @Test
+    void prompt_retry_without_arguments_matches_original_with_empty_arguments() {
+      String state = firstState("{\"name\":\"ask\",\"arguments\":{}}");
+
+      getAs(
+          "{\"name\":\"ask\",\"requestState\":\"%s\",\"inputResponses\":%s}".formatted(state, ADA));
+
+      assertThat(text(onlyResult(), 0)).isEqualTo("Context billing");
+    }
+
+    private String swallowing(String outcome, String state) {
+      return "{\"name\":\"swallowing\",\"arguments\":{\"outcome\":\"%s\"}%s}"
+          .formatted(
+              outcome,
+              state == null
+                  ? ""
+                  : ",\"requestState\":\"%s\",\"inputResponses\":%s".formatted(state, ADA));
+    }
+
+    @Test
+    void a_swallowed_suspension_still_returns_input_required() {
+      getAs(swallowing("return", null));
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
+    }
+
+    @Test
+    void a_swallowed_suspension_then_the_prompts_own_failure_still_returns_input_required() {
+      getAs(swallowing("throw", null));
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_swallowed_divergence_is_still_invalid_params() {
+      String state = firstState(swallowing("return", null));
+
+      getAs(swallowing("return", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message())
+          .isEqualTo(
+              "Replay diverged at journal entry 0: expected step 'step-0', reached step 'step-1'");
+    }
+
+    @Test
+    void the_rounds_recorded_divergence_wins_over_the_prompts_own_failure() {
+      String state = firstState(swallowing("throw", null));
+
+      getAs(swallowing("throw", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).startsWith("Replay diverged at journal entry 0");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void prompt_retry_returns_get_prompt_result_with_messages() {
+      String state = firstState("{\"name\":\"ask-about\",\"arguments\":{\"topic\":\"tax\"}}");
+
+      getAs(
+          "{\"name\":\"ask-about\",\"arguments\":{\"topic\":\"tax\"},\"requestState\":\"%s\",\"inputResponses\":%s}"
+              .formatted(state, ADA));
+
+      JsonNode result = onlyResult();
+      assertThat(validate("GetPromptResult", result)).isEmpty();
+      assertThat(text(result, 0)).isEqualTo("tax: Context billing");
+    }
+
+    @Test
+    void prompts_list_never_returns_input_required() {
+      ownEngine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7), "prompts/list", json.readTree("{}")),
+          elicitingClient(),
+          sink);
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("resultType").stringValue()).isEqualTo("complete");
+      assertThat(result.has("requestState")).isFalse();
+      assertThat(result.has("inputRequests")).isFalse();
+    }
+
+    @Test
+    void prompt_retry_with_other_arguments_is_rejected() {
+      String state = firstState("{\"name\":\"ask-about\",\"arguments\":{\"topic\":\"tax\"}}");
+
+      getAs(
+          "{\"name\":\"ask-about\",\"arguments\":{\"topic\":\"fees\"},\"requestState\":\"%s\",\"inputResponses\":%s}"
+              .formatted(state, ADA));
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
     }
   }
 }

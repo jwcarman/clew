@@ -16,7 +16,8 @@
 #
 
 # Builds the conformance app, starts it on port 8081, runs the official MCP conformance suite
-# against it, stops it, and exits with the suite's status. Run it from anywhere.
+# against it (the active pass, then the draft pass), stops it, and exits non-zero if either pass
+# fails. Run it from anywhere.
 #
 # To list the scenarios:
 #   npx @modelcontextprotocol/conformance@0.2.0-alpha.10 list --server --spec-version 2026-07-28
@@ -66,6 +67,17 @@ if curl -s --max-time 2 -o /dev/null "http://localhost:${PORT}/"; then
   exit 1
 fi
 
+# The key that signs replay tokens: generated per run unless the caller supplies one. Spring's
+# relaxed binding maps it to clew.replay.active-key.
+if [[ -z "${CLEW_REPLAY_ACTIVE_KEY:-}" ]]; then
+  if ! command -v openssl >/dev/null 2>&1; then
+    echo "openssl is required to generate a replay key; install it or set CLEW_REPLAY_ACTIVE_KEY." >&2
+    exit 1
+  fi
+  CLEW_REPLAY_ACTIVE_KEY="$(openssl rand -base64 32)"
+fi
+export CLEW_REPLAY_ACTIVE_KEY
+
 echo "Starting the conformance app on port ${PORT} (log: ${LOG})..."
 java -jar "${JAR}" >"${LOG}" 2>&1 &
 APP_PID=$!
@@ -88,9 +100,20 @@ if [[ "${ready}" != true ]]; then
   exit 1
 fi
 
-status=0
+active_status=0
 npx --yes "@modelcontextprotocol/conformance@${SUITE_VERSION}" server \
   --url "${URL}" \
   --spec-version "${SPEC_VERSION}" \
-  --expected-failures clew-conformance/expected-failures.yaml || status=$?
-exit "${status}"
+  --expected-failures clew-conformance/expected-failures.yaml || active_status=$?
+
+draft_status=0
+npx --yes "@modelcontextprotocol/conformance@${SUITE_VERSION}" server \
+  --url "${URL}" \
+  --spec-version "${SPEC_VERSION}" \
+  --suite draft \
+  --expected-failures clew-conformance/expected-failures-draft.yaml || draft_status=$?
+
+echo "Active suite exit status: ${active_status}; draft suite exit status: ${draft_status}"
+if [[ "${active_status}" -ne 0 || "${draft_status}" -ne 0 ]]; then
+  exit 1
+fi

@@ -24,6 +24,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -64,7 +65,8 @@ class PromptRegistryTest {
             registry,
             new PromptResultMapper(json),
             new HandlerFailures(translators, json, json),
-            json)
+            json,
+            TestReplays.replay(json))
         .registerWith(new MethodRegistry());
   }
 

@@ -17,7 +17,7 @@
 
 -->
 <!--
-    Throwaway native-image spike (clew M1, Task 2). Outside the reactor on purpose:
+    Throwaway native-image spike (an early clew spike). Outside the reactor on purpose:
     it answers whether methodical, Specular and victools work in a GraalVM native
     image. Findings: docs/notes/native-spike.md.
 -->

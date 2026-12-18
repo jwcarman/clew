@@ -30,16 +30,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
+import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.specular.TypeRef;
 import tools.jackson.databind.BeanDescription;
-import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
-import tools.jackson.databind.introspect.ClassIntrospector;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -76,10 +77,24 @@ public final class ToolSchemaGenerator {
   static final Set<String> HEADER_TYPES = Set.of("string", "integer", "boolean");
 
   private final ObjectMapper mapper;
-  private final SchemaGenerator generator;
 
-  /** Each class's Jackson property names by field name, as the binding mapper introspects them. */
-  private final Map<Class<?>, Map<String, String>> propertyNames = new ConcurrentHashMap<>();
+  /** Describes what the binding mapper reads: tool arguments. */
+  private final SchemaGenerator inputGenerator;
+
+  /** Describes what the binding mapper writes: structured results. */
+  private final SchemaGenerator outputGenerator;
+
+  /** Each class's property names when read, by field name, as the binding mapper sees them. */
+  private final Map<Class<?>, Map<String, String>> readNames = new ConcurrentHashMap<>();
+
+  /** Each class's property names when written, by field name, as the binding mapper sees them. */
+  private final Map<Class<?>, Map<String, String>> writtenNames = new ConcurrentHashMap<>();
+
+  /** Each class's fields whose properties the binding mapper drops when reading. */
+  private final Map<Class<?>, Set<String>> droppedOnRead = new ConcurrentHashMap<>();
+
+  /** Each class's fields whose properties the binding mapper drops when writing. */
+  private final Map<Class<?>, Set<String>> droppedOnWrite = new ConcurrentHashMap<>();
 
   /**
    * Creates a generator driven by {@code binding}, the mapper that binds arguments and writes
@@ -88,19 +103,93 @@ public final class ToolSchemaGenerator {
    */
   public ToolSchemaGenerator(ObjectMapper binding) {
     this.mapper = binding;
+    this.inputGenerator =
+        generator(
+            binding,
+            field ->
+                readNames
+                    .computeIfAbsent(
+                        describedType(field),
+                        t ->
+                            names(
+                                BindingIntrospection.forDeserialization(binding, t),
+                                BeanPropertyDefinition::couldDeserialize))
+                    .get(field.getDeclaredName()),
+            field ->
+                droppedOnRead
+                    .computeIfAbsent(
+                        describedType(field), t -> BindingIntrospection.droppedOnRead(binding, t))
+                    .contains(field.getDeclaredName()));
+    this.outputGenerator =
+        generator(
+            binding,
+            field ->
+                writtenNames
+                    .computeIfAbsent(
+                        describedType(field),
+                        t ->
+                            names(
+                                BindingIntrospection.forSerialization(binding, t),
+                                BeanPropertyDefinition::couldSerialize))
+                    .get(field.getDeclaredName()),
+            field ->
+                droppedOnWrite
+                    .computeIfAbsent(
+                        describedType(field), t -> BindingIntrospection.droppedOnWrite(binding, t))
+                    .contains(field.getDeclaredName()));
+  }
+
+  /**
+   * A generator that leaves out the fields {@code dropped} names. The Jackson module's own checks
+   * miss the ignorals and inclusions Jackson applies only when it builds a (de)serializer
+   * (class-level {@code @JsonIgnoreProperties} under a naming strategy,
+   * {@code @JsonIncludeProperties}, config overrides), so the binding mapper's own view is added.
+   */
+  private static SchemaGenerator generator(
+      ObjectMapper binding, Function<FieldScope, String> name, Predicate<FieldScope> dropped) {
     SchemaGeneratorConfigBuilder config =
         new SchemaGeneratorConfigBuilder(
             binding, SchemaVersion.DRAFT_2020_12, OptionPreset.PLAIN_JSON);
     // Registered before the Jackson module so it wins: victools takes the first name it is given.
-    config.forFields().withPropertyNameOverrideResolver(this::bindingName);
-    this.generator =
-        new SchemaGenerator(
-            config
-                .with(
-                    new JacksonSchemaModule(
-                        JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
-                        JacksonOption.FLATTENED_ENUMS_FROM_JSONPROPERTY))
-                .build());
+    // A known name is returned even when it equals the declared one, so a mixin that undoes a
+    // @JsonProperty rename wins over the Jackson module's direct reading of the annotation, as it
+    // does in binding; null leaves an unknown field to the module.
+    config.forFields().withPropertyNameOverrideResolver(name::apply);
+    config.forFields().withIgnoreCheck(dropped);
+    return new SchemaGenerator(
+        config
+            .with(
+                new JacksonSchemaModule(
+                    JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
+                    JacksonOption.FLATTENED_ENUMS_FROM_JSONPROPERTY))
+            .build());
+  }
+
+  /**
+   * The type whose schema the field is part of. For an inherited field that is the subclass, not
+   * the class that declares the field, so the subclass's own naming, ignorals and inclusions apply.
+   */
+  private static Class<?> describedType(FieldScope field) {
+    return field.getDeclaringTypeMembers().mainTypeAndOverrides().get(0).getErasedType();
+  }
+
+  /**
+   * Property names by internal (field) name, as {@code description} introspects them. A property
+   * whose getter and setter carry different names is two properties with one internal name; only
+   * the one this side can use ({@code usable}) names the field. A field carrying a third name of
+   * its own (a {@code @JsonProperty} on the field besides differently named getter and setter) is
+   * named after only one of the properties this side can use, whichever introspection lists last;
+   * the other name is left out of the schema, so the schema promises less than binding accepts.
+   */
+  private static Map<String, String> names(
+      BeanDescription description, Predicate<BeanPropertyDefinition> usable) {
+    Map<String, String> names = new HashMap<>();
+    for (BeanPropertyDefinition property : description.findProperties()) {
+      if (usable.test(property)) {
+        names.put(property.getInternalName(), property.getName());
+      }
+    }
+    return names;
   }
 
   /**
@@ -113,7 +202,7 @@ public final class ToolSchemaGenerator {
    *     string}, {@code integer} or {@code boolean}, the only types SEP-2243 allows
    */
   public ObjectNode inputSchema(ToolSignature sig) {
-    SchemaBuilder builder = generator.buildMultipleSchemaDefinitions();
+    SchemaBuilder builder = inputGenerator.buildMultipleSchemaDefinitions();
     Map<HandlerParameter, ObjectNode> references = new LinkedHashMap<>();
     for (HandlerParameter parameter : sig.parameters()) {
       if (parameter.isContext()) {
@@ -156,7 +245,7 @@ public final class ToolSchemaGenerator {
     if (!isStructured(sig.handler().resultType())) {
       return Optional.empty();
     }
-    SchemaBuilder builder = generator.buildMultipleSchemaDefinitions();
+    SchemaBuilder builder = outputGenerator.buildMultipleSchemaDefinitions();
     ObjectNode schema = builder.createSchemaReference(sig.handler().resultType().type());
     ObjectNode defs = builder.collectDefinitions(DEFS);
     if (!defs.isEmpty()) {
@@ -195,32 +284,6 @@ public final class ToolSchemaGenerator {
     }
     property.put(X_MCP_HEADER, parameter.header());
     return property;
-  }
-
-  /**
-   * The name the binding mapper gives {@code field}'s property, or null when its introspection does
-   * not know the field. A known name is returned even when it equals the declared one, so a mixin
-   * that undoes a {@code @JsonProperty} rename wins over the Jackson module's direct reading of the
-   * annotation, as it does in binding.
-   */
-  private String bindingName(FieldScope field) {
-    return propertyNames
-        .computeIfAbsent(field.getRawMember().getDeclaringClass(), this::introspect)
-        .get(field.getDeclaredName());
-  }
-
-  /** Asks the binding mapper's bean introspection for {@code type}'s property names. */
-  private Map<String, String> introspect(Class<?> type) {
-    ClassIntrospector introspector = mapper.serializationConfig().classIntrospectorInstance();
-    JavaType javaType = mapper.getTypeFactory().constructType(type);
-    BeanDescription description =
-        introspector.introspectForSerialization(
-            javaType, introspector.introspectClassAnnotations(javaType));
-    Map<String, String> names = new HashMap<>();
-    for (BeanPropertyDefinition property : description.findProperties()) {
-      names.put(property.getInternalName(), property.getName());
-    }
-    return names;
   }
 
   private static boolean isStructured(TypeRef<?> type) {

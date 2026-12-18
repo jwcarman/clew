@@ -31,11 +31,16 @@ import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
 import java.io.Serial;
 import java.lang.reflect.Method;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +58,8 @@ import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ElicitResult;
+import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
@@ -60,6 +67,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -72,6 +80,12 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.replay.ElicitationShapes;
+import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayKeys;
+import org.jwcarman.clew.engine.replay.ReplaySettings;
+import org.jwcarman.clew.engine.replay.RequestStateCodec;
+import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.model.ResultType;
@@ -144,6 +158,79 @@ class ToolHandlersTest {
   public static class Unserializable {
     public String getValue() {
       throw new IllegalStateException("cannot serialize");
+    }
+  }
+
+  record Name(String name) {}
+
+  /** Tools that look something up and ask the user a question. */
+  public static class AskingTools {
+    final AtomicInteger lookups = new AtomicInteger();
+    volatile boolean diverge;
+
+    @ClewTool
+    public String ask(ClewContext ctx) {
+      return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
+    }
+
+    @ClewTool
+    public String lookupThenAsk(ClewContext ctx) {
+      String id = ctx.step("lookup", String.class, () -> "id-" + lookups.incrementAndGet());
+      return greeting(ctx.elicit("user_name", "What is your name?", Name.class)) + " " + id;
+    }
+
+    @ClewTool
+    public String swallowing(ClewContext ctx) {
+      try {
+        return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
+      } catch (RuntimeException e) {
+        throw new ClewToolException("The question failed");
+      }
+    }
+
+    @ClewTool
+    public String tolerant(ClewContext ctx) {
+      try {
+        return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
+      } catch (RuntimeException e) {
+        return "carried on";
+      }
+    }
+
+    @ClewTool
+    public String divergent(ClewContext ctx) {
+      try {
+        ctx.step(diverge ? "other" : "lookup", String.class, () -> "x");
+        return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
+      } catch (RuntimeException e) {
+        return "swallowed";
+      }
+    }
+
+    /** Each round's untyped values, as the application's mapper bound them. */
+    final List<Map<String, Object>> untypedValues = new CopyOnWriteArrayList<>();
+
+    @ClewTool
+    public String untyped(Map<String, Object> values, ClewContext ctx) {
+      untypedValues.add(values);
+      return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
+    }
+
+    @ClewTool
+    public String insisting(ClewContext ctx) {
+      return "Hello " + ctx.elicitOrThrow("user_name", "What is your name?", Name.class).name();
+    }
+
+    @ClewTool
+    public String progressThenAsk(ClewContext ctx) {
+      ctx.progress(Progress.of(1).withTotal(2));
+      return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
+    }
+
+    private static String greeting(ElicitResult<Name> answer) {
+      return answer instanceof Accepted<Name> accepted
+          ? "Hello " + accepted.value().name()
+          : "No name";
     }
   }
 
@@ -381,7 +468,8 @@ class ToolHandlersTest {
             new ToolResultMapper(json),
             registered,
             new HandlerFailures(registered, json, json),
-            json)
+            json,
+            TestReplays.replay(json))
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
@@ -481,7 +569,8 @@ class ToolHandlersTest {
               new ToolResultMapper(json),
               none,
               new HandlerFailures(none, json, json),
-              json)
+              json,
+              TestReplays.replay(json))
           .registerWith(empty);
 
       assertThat(empty.find("tools/list")).isEmpty();
@@ -1251,7 +1340,8 @@ class ToolHandlersTest {
               new ToolResultMapper(json),
               none,
               new HandlerFailures(none, json, json),
-              json)
+              json,
+              TestReplays.replay(json))
           .registerWith(own);
       MethodHandler call = own.find("tools/call").orElseThrow();
       JsonNode params =
@@ -1304,7 +1394,8 @@ class ToolHandlersTest {
               new ToolResultMapper(hostile),
               none,
               new HandlerFailures(none, json, hostile),
-              json)
+              json,
+              TestReplays.replay(json))
           .registerWith(own);
       return own;
     }
@@ -1332,6 +1423,200 @@ class ToolHandlersTest {
           .doesNotContain("result_type", "structured_content");
       assertThat(nothing.at("/result/content").isArray()).isTrue();
       assertThat(nothing.at("/result/content")).isEmpty();
+    }
+  }
+
+  @Nested
+  class Replay_of_tools_call {
+
+    private static final String ADA =
+        "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}";
+    private static final String DECLINED = "{\"user_name\":{\"action\":\"decline\"}}";
+
+    private final AskingTools asking = new AskingTools();
+    private final MethodRegistry own = new MethodRegistry();
+    private final ClewEngine ownEngine = new ClewEngine(own);
+
+    @BeforeEach
+    void register_asking_tools() {
+      ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
+      ToolRegistry registry = new ToolRegistry();
+      Arrays.stream(AskingTools.class.getDeclaredMethods())
+          .filter(m -> m.isAnnotationPresent(ClewTool.class))
+          .forEach(m ->
+              registry.register(
+                  RegisteredTool.of(
+                      ToolSignature.of(m, AskingTools.class), schemas, asking, json)));
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+      Replay replay =
+          new Replay(
+              new RequestStateCodec(ReplayKeys.ephemeral(), json),
+              new Round.Services(new ElicitationShapes(json), json, json, ReplaySettings.DEFAULTS),
+              Clock.fixed(Instant.parse("2026-12-18T00:00:00Z"), ZoneOffset.UTC));
+      new ToolHandlers(
+              registry,
+              new ToolResultMapper(json),
+              none,
+              new HandlerFailures(none, json, json),
+              json,
+              replay)
+          .registerWith(own);
+    }
+
+    private RequestContext context(String capabilities, JsonNode token) {
+      return RequestContext.of(
+          new RequestMeta(
+              ProtocolVersion.CURRENT, (ObjectNode) json.readTree(capabilities), token));
+    }
+
+    private RequestContext elicitingClient() {
+      return context("{\"elicitation\":{}}", null);
+    }
+
+    private void callAs(RequestContext ctx, String params) {
+      ownEngine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7), "tools/call", json.readTree(params)),
+          ctx,
+          sink);
+    }
+
+    private String retryParams(String tool, String state, String responses) {
+      return "{\"name\":\""
+          + tool
+          + "\",\"requestState\":\""
+          + state
+          + "\",\"inputResponses\":"
+          + responses
+          + "}";
+    }
+
+    private String firstState(String tool) {
+      callAs(elicitingClient(), "{\"name\":\"" + tool + "\"}");
+      String state = onlyResult().get("requestState").stringValue();
+      sink.events().clear();
+      sink.responses().clear();
+      return state;
+    }
+
+    @Test
+    void untyped_numbers_bind_as_the_application_mapper_reads_them_in_every_round() {
+      String call = "{\"name\":\"untyped\",\"arguments\":{\"values\":{\"x\":1.5,\"z\":-0.0}}";
+      callAs(elicitingClient(), call + "}");
+      String state = onlyResult().get("requestState").stringValue();
+      sink.responses().clear();
+
+      callAs(
+          elicitingClient(),
+          call + ",\"requestState\":\"" + state + "\",\"inputResponses\":" + ADA + "}");
+
+      assertThat(onlyResult().at("/content/0/text").stringValue()).isEqualTo("Hello Ada");
+      assertThat(asking.untypedValues)
+          .hasSize(2)
+          .allSatisfy(values -> {
+            assertThat(values.get("x")).isEqualTo(1.5);
+            assertThat(values.get("z")).isEqualTo(-0.0);
+          });
+    }
+
+    @Test
+    void elicit_without_answer_returns_input_required() {
+      callAs(elicitingClient(), "{\"name\":\"ask\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("resultType").stringValue()).isEqualTo("input_required");
+      assertThat(result.get("inputRequests").get("user_name").get("method").stringValue())
+          .isEqualTo("elicitation/create");
+      assertThat(result.get("requestState").isString()).isTrue();
+    }
+
+    @Test
+    void retry_with_state_and_answer_returns_call_tool_result() {
+      String state = firstState("lookup-then-ask");
+
+      callAs(elicitingClient(), retryParams("lookup-then-ask", state, ADA));
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("resultType").stringValue()).isEqualTo("complete");
+      assertThat(result.at("/content/0/text").stringValue()).isEqualTo("Hello Ada id-1");
+      assertThat(asking.lookups).hasValue(1);
+    }
+
+    @Test
+    void a_recorded_answer_replays_for_a_client_without_the_elicitation_capability() {
+      String state = firstState("ask");
+
+      callAs(context("{}", null), retryParams("ask", state, ADA));
+
+      assertThat(onlyResult().at("/content/0/text").stringValue()).isEqualTo("Hello Ada");
+    }
+
+    @Test
+    void tools_list_never_returns_input_required() {
+      ownEngine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7), "tools/list", json.readTree("{}")),
+          elicitingClient(),
+          sink);
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("resultType").stringValue()).isEqualTo("complete");
+      assertThat(result.has("requestState")).isFalse();
+      assertThat(result.has("inputRequests")).isFalse();
+    }
+
+    @Test
+    void swallowed_signal_still_returns_input_required() {
+      callAs(elicitingClient(), "{\"name\":\"swallowing\"}");
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
+    }
+
+    @Test
+    void swallowed_capability_error_is_still_32021() {
+      callAs(context("{}", null), "{\"name\":\"tolerant\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY);
+      assertThat(error.data().toString())
+          .isEqualTo("{\"requiredCapabilities\":{\"elicitation\":{}}}");
+    }
+
+    @Test
+    void diverged_replay_is_32602_even_if_the_tool_catches_it() {
+      String state = firstState("divergent");
+      asking.diverge = true;
+
+      callAs(elicitingClient(), retryParams("divergent", state, ADA));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message())
+          .isEqualTo(
+              "Replay diverged at journal entry 0: expected step 'lookup', reached step 'other'");
+    }
+
+    @Test
+    void declined_elicit_or_throw_is_a_tool_error_with_is_error_true() {
+      String state = firstState("insisting");
+
+      callAs(elicitingClient(), retryParams("insisting", state, DECLINED));
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("isError").asBoolean()).isTrue();
+      assertThat(result.at("/content/0/text").stringValue()).contains("declined");
+    }
+
+    @Test
+    void progress_then_elicit_ends_with_input_required_as_the_last_event() {
+      callAs(
+          context("{\"elicitation\":{}}", json.getNodeFactory().stringNode("abc")),
+          "{\"name\":\"progress-then-ask\"}");
+
+      assertThat(sink.events()).hasSize(2);
+      assertThat(sink.events().get(0)).isInstanceOf(JsonRpcNotification.class);
+      assertThat(sink.events().get(1)).isInstanceOf(JsonRpcResult.class);
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
     }
   }
 

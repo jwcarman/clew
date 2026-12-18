@@ -169,7 +169,7 @@ every design decision.
 
 | Module | Contents |
 |---|---|
-| `clew-api` | **Everything a user compiles against, and nothing else.** That's the annotations (`@ClewTool`, `@ClewParam`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`, `@ClewTask`), the handler context (`ClewContext` with `step`, `elicit`, progress and `isCancelled`), `ElicitResult`, `StepKey`, `ClewIdentity` and the exceptions handlers may throw. It depends only on `clew-model`. This is the semver contract (§2) |
+| `clew-api` | **Everything a user compiles against, and nothing else.** That's the annotations (`@ClewTool`, `@ClewParam`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`, `@ClewTask`), the handler context (`ClewContext` with `step`, `elicit`, progress and `isCancelled`), `ElicitResult`, `StepKey`, `ClewIdentity` and the exceptions handlers may throw. It depends on `clew-model` and on Specular, whose `TypeRef` it exposes (James, 2026-12-18). This is the semver contract (§2) |
 | `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types. Public API under semver (§2): tools return its content types, built with its static factories |
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
@@ -479,18 +479,17 @@ spec says closing the response stream MUST be treated as cancelling the
 in-flight request. `clew-http` detects the client disconnecting on the
 POST or SSE connection and interrupts that request's thread. Because the
 connection is always on the node doing the work, this needs no shared
-state. A separate `notifications/cancelled` POST is honoured only when it
-lands on the node running the request, and is ignored otherwise.
-Cross-node delivery is deliberately not offered, which keeps the "no
-shared state except tasks" rule. The engine/transport contract therefore
-includes a cancel callback from transport to engine.
+state. A `notifications/cancelled` POST is accepted and ignored (James,
+2026-12-18: the base protocol lets a receiver ignore it, and clew keeps no
+registry of in-flight requests). Cross-node delivery is not offered, which
+keeps the "no shared state except tasks" rule. The engine/transport
+contract therefore includes a cancel callback from transport to engine.
 
 Tomcat, like other servlet containers, detects a disconnect only when the
 next write fails. A handler that writes (progress notifications, SSE) is
 interrupted promptly; an idle JSON call is bounded instead by
 `clew.http.request-timeout` (default 5 minutes), which interrupts the
-handler, or ended earlier by a `notifications/cancelled` that reaches the
-same node.
+handler, with no other way to end it early.
 
 ### 9.5 Progress and status
 

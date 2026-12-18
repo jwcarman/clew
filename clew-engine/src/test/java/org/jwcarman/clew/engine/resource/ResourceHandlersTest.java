@@ -34,6 +34,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,11 +51,14 @@ import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ElicitResult;
+import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
@@ -83,6 +87,7 @@ import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import tools.jackson.databind.jsontype.TypeSerializer;
 import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.ser.std.StdSerializer;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -298,7 +303,8 @@ class ResourceHandlersTest {
         registry,
         new ResourceResultMapper(json),
         new HandlerFailures(translators, json, json),
-        json);
+        json,
+        TestReplays.replay(json));
   }
 
   private void send(String method, String params) {
@@ -446,7 +452,8 @@ class ResourceHandlersTest {
               resources,
               new ResourceResultMapper(hostile),
               new HandlerFailures(none, json, hostile),
-              json)
+              json,
+              TestReplays.replay(json))
           .registerWith(own);
       MethodHandler read = own.find("resources/read").orElseThrow();
       JsonNode params = json.readTree("{\"uri\":\"test://missing\"}");
@@ -844,6 +851,184 @@ class ResourceHandlersTest {
         SerializationContext context,
         TypeSerializer typeSerializer) {
       serialize(value, generator, context);
+    }
+  }
+
+  record Context(String context) {}
+
+  /** Counts the reads of {@code swallow://}, which names its step after the read. */
+  private static final AtomicInteger READS = new AtomicInteger();
+
+  /** Resources that ask the user a question. */
+  public static class AskingResources {
+
+    /**
+     * Records a step named after its read, so every retry diverges, then asks. It catches whatever
+     * the round throws, and then returns or, with {@code outcome} "throw", throws its own failure.
+     */
+    @ClewResourceTemplate(uriTemplate = "swallow://{outcome}")
+    public String swallowing(String outcome, ClewContext ctx) {
+      try {
+        ctx.step("step-" + READS.getAndIncrement(), String.class, () -> "v");
+        ctx.elicit("user_context", "What context?", Context.class);
+      } catch (RuntimeException e) {
+        if ("throw".equals(outcome)) {
+          throw new IllegalStateException("the resource's own failure", e);
+        }
+        return "swallowed";
+      }
+      return "done";
+    }
+
+    @ClewResource(uri = "ask://doc")
+    public String doc(ClewContext ctx) {
+      return answer(ctx.elicit("user_context", "What context?", Context.class));
+    }
+
+    @ClewResource(uri = "ask://other")
+    public String other(ClewContext ctx) {
+      return answer(ctx.elicit("user_context", "What context?", Context.class));
+    }
+
+    @ClewResourceTemplate(uriTemplate = "ask://item/{id}")
+    public String item(String id, ClewContext ctx) {
+      return id + ": " + answer(ctx.elicit("user_context", "What context?", Context.class));
+    }
+
+    private static String answer(ElicitResult<Context> result) {
+      return result instanceof Accepted<Context> accepted
+          ? "Context " + accepted.value().context()
+          : "No context";
+    }
+  }
+
+  @Nested
+  class Replay_of_resources_read {
+
+    private static final String ANSWER =
+        "{\"user_context\":{\"action\":\"accept\",\"content\":{\"context\":\"billing\"}}}";
+
+    private final MethodRegistry own = new MethodRegistry();
+    private final ClewEngine ownEngine = new ClewEngine(own);
+
+    @BeforeEach
+    void register_asking_resources() {
+      READS.set(0);
+      ResourceRegistry registry = new ResourceRegistry();
+      AskingResources bean = new AskingResources();
+      for (Method m : sorted(AskingResources.class)) {
+        if (m.isAnnotationPresent(ClewResource.class)) {
+          registry.register(
+              RegisteredResource.of(ResourceSignature.of(m, AskingResources.class), bean));
+        } else if (m.isAnnotationPresent(ClewResourceTemplate.class)) {
+          registry.register(
+              RegisteredResourceTemplate.of(
+                  ResourceTemplateSignature.of(m, AskingResources.class, STRINGS), bean, STRINGS));
+        }
+      }
+      handlers(registry).registerWith(own);
+    }
+
+    private void readAs(String params) {
+      ownEngine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7), "resources/read", json.readTree(params)),
+          RequestContext.of(
+              new RequestMeta(
+                  ProtocolVersion.CURRENT,
+                  (ObjectNode) json.readTree("{\"elicitation\":{}}"),
+                  null)),
+          sink);
+    }
+
+    private String retry(String uri, String state) {
+      return "{\"uri\":\"%s\",\"requestState\":\"%s\",\"inputResponses\":%s}"
+          .formatted(uri, state, ANSWER);
+    }
+
+    private String firstState(String uri) {
+      readAs("{\"uri\":\"" + uri + "\"}");
+      String state = onlyResult().get("requestState").stringValue();
+      sink.responses().clear();
+      return state;
+    }
+
+    @Test
+    void resource_elicit_returns_input_required_and_retry_reads() {
+      readAs("{\"uri\":\"ask://doc\"}");
+      JsonNode first = onlyResult();
+      assertThat(first.get("resultType").stringValue()).isEqualTo("input_required");
+      assertThat(first.get("inputRequests").get("user_context").get("method").stringValue())
+          .isEqualTo("elicitation/create");
+      String state = first.get("requestState").stringValue();
+      sink.responses().clear();
+
+      readAs(retry("ask://doc", state));
+
+      JsonNode result = onlyResult();
+      assertThat(validate("ReadResourceResult", result)).isEmpty();
+      assertThat(result.at("/contents/0/text").stringValue()).isEqualTo("Context billing");
+    }
+
+    @Test
+    void a_template_resource_keeps_its_variables_across_the_retry() {
+      String state = firstState("ask://item/42");
+
+      readAs(retry("ask://item/42", state));
+
+      assertThat(onlyResult().at("/contents/0/text").stringValue())
+          .isEqualTo("42: Context billing");
+    }
+
+    @Test
+    void a_swallowed_suspension_still_returns_input_required() {
+      readAs("{\"uri\":\"swallow://return\"}");
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
+    }
+
+    @Test
+    void a_swallowed_suspension_then_the_resources_own_failure_still_returns_input_required() {
+      readAs("{\"uri\":\"swallow://throw\"}");
+
+      assertThat(onlyResult().get("resultType").stringValue()).isEqualTo("input_required");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_swallowed_divergence_is_still_invalid_params() {
+      String state = firstState("swallow://return");
+
+      readAs(retry("swallow://return", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message())
+          .isEqualTo(
+              "Replay diverged at journal entry 0: expected step 'step-0', reached step 'step-1'");
+    }
+
+    @Test
+    void the_rounds_recorded_divergence_wins_over_the_resources_own_failure() {
+      String state = firstState("swallow://throw");
+
+      readAs(retry("swallow://throw", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).startsWith("Replay diverged at journal entry 0");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void resource_state_for_other_uri_is_rejected() {
+      String state = firstState("ask://doc");
+
+      readAs(retry("ask://other", state));
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("requestState does not match this request");
     }
   }
 }

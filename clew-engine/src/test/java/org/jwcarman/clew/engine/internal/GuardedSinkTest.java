@@ -39,74 +39,7 @@ class GuardedSinkTest {
       new JsonRpcNotification("notifications/progress", null);
 
   @Nested
-  class Reserved_for_the_engine {
-
-    @Test
-    void a_handler_cannot_report_a_cancellation() {
-      assertThatThrownBy(sink::cancelled)
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessage("only the engine reports a cancellation");
-      assertThat(delegate.cancellations()).isZero();
-    }
-
-    @Test
-    void a_rejected_cancelled_leaves_the_request_open() {
-      assertThatThrownBy(sink::cancelled).isInstanceOf(IllegalStateException.class);
-
-      sink.respond(result);
-
-      assertThat(delegate.events()).containsExactly(result);
-    }
-  }
-
-  @Nested
-  class After_try_cancelled {
-
-    @Test
-    void try_cancelled_reports_the_cancellation_once() {
-      assertThat(sink.tryCancelled()).isTrue();
-      assertThat(sink.tryCancelled()).isFalse();
-
-      assertThat(delegate.events()).containsExactly(RecordingSink.CANCELLED);
-    }
-
-    @Test
-    void respond_after_a_cancellation_says_the_request_was_cancelled() {
-      sink.tryCancelled();
-
-      assertThatThrownBy(() -> sink.respond(result))
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessage("Request already cancelled");
-    }
-
-    @Test
-    void notify_after_a_cancellation_says_the_request_was_cancelled() {
-      sink.tryCancelled();
-
-      assertThatThrownBy(() -> sink.notify(progress))
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessage("Request already cancelled");
-    }
-
-    @Test
-    void try_respond_after_a_cancellation_sends_nothing() {
-      sink.tryCancelled();
-
-      assertThat(sink.tryRespond(result)).isFalse();
-      assertThat(delegate.responses()).isEmpty();
-    }
-  }
-
-  @Nested
   class After_respond {
-
-    @Test
-    void try_cancelled_after_respond_sends_nothing() {
-      sink.respond(result);
-
-      assertThat(sink.tryCancelled()).isFalse();
-      assertThat(delegate.events()).containsExactly(result);
-    }
 
     @Test
     void a_second_response_says_the_response_was_sent() {
@@ -116,19 +49,49 @@ class GuardedSinkTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("Response already sent");
     }
+
+    @Test
+    void a_notification_after_the_response_says_the_response_was_sent() {
+      sink.respond(result);
+
+      assertThatThrownBy(() -> sink.notify(progress))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("Response already sent");
+    }
+
+    @Test
+    void try_respond_after_respond_sends_nothing() {
+      sink.respond(result);
+
+      assertThat(sink.tryRespond(result)).isFalse();
+      assertThat(delegate.events()).containsExactly(result);
+    }
+  }
+
+  @Nested
+  class Cancel_requested {
+
+    @Test
+    void forwards_the_transports_cancel() {
+      assertThat(sink.cancelRequested()).isFalse();
+
+      delegate.cancelByTransport();
+
+      assertThat(sink.cancelRequested()).isTrue();
+    }
   }
 
   @Nested
   class Thread_binding {
 
     @Test
-    void try_cancelled_from_another_thread_is_rejected() throws Exception {
+    void try_respond_from_another_thread_is_rejected() throws Exception {
       var seen = new IllegalStateException[1];
       Thread other =
           Thread.ofVirtual()
               .start(() -> {
                 try {
-                  sink.tryCancelled();
+                  sink.tryRespond(result);
                 } catch (IllegalStateException e) {
                   seen[0] = e;
                 }
@@ -136,7 +99,17 @@ class GuardedSinkTest {
       other.join();
 
       assertThat(seen[0]).hasMessageContaining("request thread");
-      assertThat(delegate.cancellations()).isZero();
+      assertThat(delegate.events()).isEmpty();
+    }
+
+    @Test
+    void cancel_requested_may_be_asked_from_another_thread() throws Exception {
+      delegate.cancelByTransport();
+      var seen = new boolean[1];
+      Thread other = Thread.ofVirtual().start(() -> seen[0] = sink.cancelRequested());
+      other.join();
+
+      assertThat(seen[0]).isTrue();
     }
   }
 }

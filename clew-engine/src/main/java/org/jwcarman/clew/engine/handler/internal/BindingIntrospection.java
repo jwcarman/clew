@@ -1,0 +1,152 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.handler.internal;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.MapperConfig;
+import tools.jackson.databind.introspect.BeanPropertyDefinition;
+import tools.jackson.databind.introspect.ClassIntrospector;
+
+/**
+ * The binding mapper's own bean introspection of a user type: the properties it names and which
+ * exist, after its naming strategy, {@code @JsonProperty}, {@code @JsonIgnore}, mixins and modules.
+ * Tool schemas and elicitation schemas both read names from here, so a schema names what binding
+ * accepts.
+ *
+ * <p>Some ways of dropping a property leave it among the introspected properties and are applied
+ * later, when the mapper builds its (de)serializer: class-level {@code @JsonIgnoreProperties},
+ * {@code @JsonIncludeProperties} and config-override ignorals, from the class or a mixin. {@link
+ * #droppedOnRead} and {@link #droppedOnWrite} apply them as the mapper does.
+ */
+public final class BindingIntrospection {
+
+  private BindingIntrospection() {}
+
+  /** {@code type} as {@code binding} introspects it for writing. */
+  public static BeanDescription forSerialization(ObjectMapper binding, Class<?> type) {
+    ClassIntrospector introspector = binding.serializationConfig().classIntrospectorInstance();
+    JavaType javaType = binding.getTypeFactory().constructType(type);
+    return introspector.introspectForSerialization(
+        javaType, introspector.introspectClassAnnotations(javaType));
+  }
+
+  /**
+   * {@code type} as {@code binding} introspects it for reading; a record's creator properties are
+   * the parameters of the constructor the mapper builds it through.
+   */
+  public static BeanDescription forDeserialization(ObjectMapper binding, Class<?> type) {
+    ClassIntrospector introspector = binding.deserializationConfig().classIntrospectorInstance();
+    JavaType javaType = binding.getTypeFactory().constructType(type);
+    return introspector.introspectForDeserialization(
+        javaType, introspector.introspectClassAnnotations(javaType));
+  }
+
+  /**
+   * The internal names (field and record component names) of {@code type}'s properties that {@code
+   * binding} drops when it reads JSON: ignored ({@code @JsonIgnore}, read-only access), named by a
+   * class-level or config-override ignoral that applies to reading, or left out by an inclusion
+   * list. A field whose getter and setter carry different names is dropped when its read name is:
+   * the getter's name alone cannot bind it.
+   */
+  public static Set<String> droppedOnRead(ObjectMapper binding, Class<?> type) {
+    BeanDescription description = forDeserialization(binding, type);
+    JsonIgnoreProperties.Value ignorals =
+        binding
+            .deserializationConfig()
+            .getDefaultPropertyIgnorals(type, description.getClassInfo());
+    return dropped(
+        binding.deserializationConfig(),
+        type,
+        description,
+        ignorals.findIgnoredForDeserialization(),
+        BeanPropertyDefinition::couldDeserialize,
+        Unusable.ABSTAINS);
+  }
+
+  /**
+   * The internal names of {@code type}'s properties that {@code binding} drops when it writes JSON,
+   * by the same rules as {@link #droppedOnRead} applied to writing, write-only access included.
+   */
+  public static Set<String> droppedOnWrite(ObjectMapper binding, Class<?> type) {
+    BeanDescription description = forSerialization(binding, type);
+    JsonIgnoreProperties.Value ignorals =
+        binding.serializationConfig().getDefaultPropertyIgnorals(type, description.getClassInfo());
+    return dropped(
+        binding.serializationConfig(),
+        type,
+        description,
+        ignorals.findIgnoredForSerialization(),
+        BeanPropertyDefinition::couldSerialize,
+        Unusable.DROPS);
+  }
+
+  /** What a property this side cannot use says about its field. */
+  private enum Unusable {
+    /**
+     * Nothing: the field is decided by its usable properties alone and kept when it has none. A
+     * record component with no creator parameter is left for {@code ElicitationShape} to report as
+     * a record not built through its canonical constructor, rather than passing as ignored.
+     */
+    ABSTAINS,
+    /** The field is dropped unless a usable property keeps it: write-only access, for one. */
+    DROPS
+  }
+
+  /**
+   * The properties dropped by {@code ignored} (external names, as Jackson matches them), by the
+   * inclusion list, or by the introspection itself.
+   */
+  private static Set<String> dropped(
+      MapperConfig<?> config,
+      Class<?> type,
+      BeanDescription description,
+      Set<String> ignored,
+      Predicate<BeanPropertyDefinition> usable,
+      Unusable unusable) {
+    // Null when there is no inclusion list: every property is included.
+    Set<String> included =
+        config.getDefaultPropertyInclusions(type, description.getClassInfo()).getIncluded();
+    // A getter and a setter with different names are two properties with one internal name: the
+    // field is kept while one of them this side can use survives.
+    Map<String, Boolean> kept = new HashMap<>();
+    for (BeanPropertyDefinition property : description.findProperties()) {
+      String name = property.getName();
+      if (usable.test(property)) {
+        boolean keep = !ignored.contains(name) && (included == null || included.contains(name));
+        kept.merge(property.getInternalName(), keep, Boolean::logicalOr);
+      } else if (unusable == Unusable.DROPS) {
+        kept.merge(property.getInternalName(), false, Boolean::logicalOr);
+      }
+    }
+    Set<String> dropped = new HashSet<>();
+    kept.forEach((internalName, keep) -> {
+      if (!keep) {
+        dropped.add(internalName);
+      }
+    });
+    // Only known once findProperties() has collected the properties.
+    dropped.addAll(description.getIgnoredPropertyNames());
+    return Set.copyOf(dropped);
+  }
+}

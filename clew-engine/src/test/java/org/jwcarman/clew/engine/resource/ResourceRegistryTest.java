@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -122,7 +123,8 @@ class ResourceRegistryTest {
             registry,
             new ResourceResultMapper(json),
             new HandlerFailures(translators, json, json),
-            json)
+            json,
+            TestReplays.replay(json))
         .registerWith(new MethodRegistry());
   }
 

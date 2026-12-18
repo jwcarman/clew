@@ -26,6 +26,7 @@ import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.model.CompleteResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,20 +45,24 @@ public final class CompletionHandlers {
   private final CompletionResultMapper mapper;
   private final HandlerFailures failures;
   private final ObjectMapper wire;
+  private final Replay replay;
 
   /**
    * Creates handlers over the registry that send a completer's failure through {@code failures};
-   * {@code wire} writes the results.
+   * {@code wire} writes the results. {@code replay} gives each request the round its steps and
+   * elicits run in.
    */
   public CompletionHandlers(
       CompletionRegistry completions,
       CompletionResultMapper mapper,
       HandlerFailures failures,
-      ObjectMapper wire) {
+      ObjectMapper wire,
+      Replay replay) {
     this.completions = Objects.requireNonNull(completions, "completions");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.failures = Objects.requireNonNull(failures, "failures");
     this.wire = Objects.requireNonNull(wire, "wire");
+    this.replay = Objects.requireNonNull(replay, "replay");
   }
 
   /**
@@ -135,7 +140,8 @@ public final class CompletionHandlers {
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             Character.toUpperCase(label.charAt(0)) + label.substring(1),
-            wire);
+            wire,
+            replay.ephemeral("completion/complete"));
     Object value;
     String problem;
     try {

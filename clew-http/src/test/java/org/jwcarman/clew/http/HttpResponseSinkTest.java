@@ -301,65 +301,6 @@ class HttpResponseSinkTest {
   }
 
   @Nested
-  class Cancelled {
-
-    @Test
-    void cancelled_before_any_output_hands_over_204_with_no_body() throws Exception {
-      HttpResponseSink sink = sink();
-
-      sink.cancelled();
-      sink.complete();
-      Exchange exchange = new Exchange(result.last);
-
-      assertThat(result.handOvers).isEqualTo(1);
-      assertThat(entity().getStatusCode().value()).isEqualTo(204);
-      assertThat(exchange.body()).isEmpty();
-      assertThat(exchange.completed()).isTrue();
-      assertThat(sink.wasCancelled()).isTrue();
-      assertThat(sink.responded()).isFalse();
-    }
-
-    @Test
-    void cancelled_after_a_notification_ends_the_stream_without_a_response() throws Exception {
-      HttpResponseSink sink = sink();
-      sink.notify(progress());
-
-      sink.cancelled();
-      sink.complete();
-      Exchange exchange = new Exchange(result.last);
-
-      assertThat(result.handOvers).isEqualTo(1);
-      assertThat(entity().getStatusCode().value()).isEqualTo(200);
-      List<String> events = List.of(exchange.body().split("\n\n"));
-      assertThat(events).singleElement().asString().contains("notifications/progress");
-      assertThat(exchange.completed()).isTrue();
-    }
-
-    @Test
-    void cancelled_logs_nothing_above_debug() {
-      HttpResponseSink sink = sink();
-
-      sink.cancelled();
-
-      assertThat(logs.list).allMatch(event -> event.getLevel() == Level.DEBUG);
-    }
-
-    @Test
-    void cancelled_after_the_request_closed_hands_over_nothing() {
-      HttpResponseSink sink = sink();
-      lifecycle.close();
-
-      sink.cancelled();
-
-      assertThat(result.hasResult()).isFalse();
-      assertThat(sink.wasCancelled()).isTrue();
-      assertThat(logs.list)
-          .singleElement()
-          .satisfies(event -> assertThat(event.getFormattedMessage()).contains("dropped"));
-    }
-  }
-
-  @Nested
   class Emitter_timeout {
 
     @Test
@@ -455,6 +396,20 @@ class HttpResponseSinkTest {
       exchange.containerFails();
 
       assertThat(lifecycle.isClosed()).isTrue();
+    }
+
+    @Test
+    void an_open_request_is_not_cancelled() {
+      assertThat(sink().cancelRequested()).isFalse();
+    }
+
+    @Test
+    void a_closed_request_is_cancelled() {
+      HttpResponseSink sink = sink();
+
+      lifecycle.close();
+
+      assertThat(sink.cancelRequested()).isTrue();
     }
 
     @Test

@@ -57,6 +57,11 @@
             <groupId>com.github.victools</groupId>
             <artifactId>jsonschema-module-jackson</artifactId>
         </dependency>
+        <!-- victools' resolved types: the tool schema generator names the type a field belongs to. -->
+        <dependency>
+            <groupId>com.fasterxml</groupId>
+            <artifactId>classmate</artifactId>
+        </dependency>
         <!--
             Only tests name these annotations, but main compilation needs them on the classpath:
             javac reads the annotations on clew-model's records. Test scope would remove them.

@@ -23,9 +23,13 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
+import java.io.FilterWriter;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -90,8 +94,98 @@ class ResponseThreadingIT {
   /** Records the calling thread of every status and header method. */
   static final class RecordingResponse extends HttpServletResponseWrapper {
 
+    private ServletOutputStream stream;
+    private PrintWriter writer;
+
     RecordingResponse(HttpServletResponse response) {
       super(response);
+    }
+
+    /** Releases the handler on the first body byte, whichever of it and the header comes first. */
+    @Override
+    public ServletOutputStream getOutputStream() throws IOException {
+      if (stream == null) {
+        stream = new ReleasingStream(super.getOutputStream());
+      }
+      return stream;
+    }
+
+    @Override
+    public PrintWriter getWriter() throws IOException {
+      if (writer == null) {
+        writer = new PrintWriter(new ReleasingWriter(super.getWriter()));
+      }
+      return writer;
+    }
+
+    private static void firstBodyWrite() {
+      TestEngines.SWITCHED_TO_SSE.get().countDown();
+    }
+
+    /** A stream that releases the latch on its first write. */
+    private static final class ReleasingStream extends ServletOutputStream {
+      private final ServletOutputStream delegate;
+
+      ReleasingStream(ServletOutputStream delegate) {
+        this.delegate = delegate;
+      }
+
+      @Override
+      public void write(int b) throws IOException {
+        firstBodyWrite();
+        delegate.write(b);
+      }
+
+      @Override
+      public void write(byte[] b, int off, int len) throws IOException {
+        firstBodyWrite();
+        delegate.write(b, off, len);
+      }
+
+      @Override
+      public void flush() throws IOException {
+        delegate.flush();
+      }
+
+      @Override
+      public void close() throws IOException {
+        delegate.close();
+      }
+
+      @Override
+      public boolean isReady() {
+        return delegate.isReady();
+      }
+
+      @Override
+      public void setWriteListener(WriteListener listener) {
+        delegate.setWriteListener(listener);
+      }
+    }
+
+    /** A writer that releases the latch on its first write. */
+    private static final class ReleasingWriter extends FilterWriter {
+      ReleasingWriter(PrintWriter delegate) {
+        super(delegate);
+      }
+
+      @Override
+      public void write(int c) throws IOException {
+        firstBodyWrite();
+        super.write(c);
+      }
+
+      @Override
+      public void write(char[] buffer, int off, int len) throws IOException {
+        firstBodyWrite();
+        super.write(buffer, off, len);
+      }
+
+      @Override
+      public void write(String text, int off, int len) throws IOException {
+        firstBodyWrite();
+        super.write(text, off, len);
+      }
     }
 
     @Override

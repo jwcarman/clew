@@ -32,7 +32,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.security.Principal;
 import java.time.Duration;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -44,10 +43,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
-import org.jwcarman.clew.engine.RequestContext;
-import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
@@ -62,6 +58,11 @@ import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * A {@code notifications/cancelled} over real HTTP: clew accepts it like any other notification and
+ * the call it names runs on. A plain call is cancelled only by its own stream closing ({@link
+ * ClewHttpDisconnectIT}) or by the request timeout ({@link ClewHttpTimeoutIT}).
+ */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {"spring.main.banner-mode=off", "spring.main.log-startup-info=false"})
@@ -81,7 +82,7 @@ class ClewHttpCancelIT {
     SLF4JBridgeHandler.install();
   }
 
-  /** What the waiting methods report back to the test. */
+  /** What the waiting method reports back to the test. */
   static final class Probe {
     final CountDownLatch started = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
@@ -97,22 +98,10 @@ class ClewHttpCancelIT {
   })
   static class App {
 
-    /** The engine, kept here so the tests can read its in-flight count. */
-    static final ClewEngine ENGINE =
-        TestEngines.create(methods -> {
-          methods.register("test/wait", (params, ctx, sink) -> await());
-          methods.register("test/stream-wait", App::streamThenWait);
-        });
-
     @Bean
     ClewEngine engine() {
-      return ENGINE;
-    }
-
-    private static JsonNode streamThenWait(JsonNode params, RequestContext ctx, ResponseSink sink) {
-      sink.notify(
-          new JsonRpcNotification("notifications/progress", TestEngines.JSON.readTree("{}")));
-      return await();
+      return TestEngines.create(
+          methods -> methods.register("test/wait", (params, ctx, sink) -> await()));
     }
 
     /** Waits for the test to release it, or for an interrupt. */
@@ -167,8 +156,6 @@ class ClewHttpCancelIT {
   }
 
   @LocalServerPort private int port;
-
-  private final ClewEngine engine = App.ENGINE;
 
   private final HttpClient client =
       HttpClient.newBuilder()
@@ -225,31 +212,25 @@ class ClewHttpCancelIT {
     client.close();
   }
 
-  /** Waits until the engine has evaluated and ignored the cancel. */
-  private void awaitIgnoredCancel() throws InterruptedException {
-    assertThat(ignoredCancels.logged.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-  }
-
   private HttpRequest.Builder mcp(String method, String body, String user) {
-    HttpRequest.Builder builder =
-        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
-            .timeout(Duration.ofSeconds(TIMEOUT_SECONDS))
-            .header("Content-Type", "application/json")
-            .header("Accept", "application/json, text/event-stream")
-            .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
-            .header("Mcp-Method", method)
-            .POST(HttpRequest.BodyPublishers.ofString(body));
-    return user == null ? builder : builder.header(USER_HEADER, user);
+    return HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
+        .timeout(Duration.ofSeconds(TIMEOUT_SECONDS))
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
+        .header("Mcp-Method", method)
+        .header(USER_HEADER, user)
+        .POST(HttpRequest.BodyPublishers.ofString(body));
   }
 
-  /** Starts request 1 of {@code method} as {@code user} and waits until its handler runs. */
-  private CompletableFuture<HttpResponse<String>> start(String method, String user)
-      throws InterruptedException {
+  /** Starts request 1 of {@code test/wait} as {@code user} and waits until its handler runs. */
+  private CompletableFuture<HttpResponse<String>> start(String user) throws InterruptedException {
     String body =
-        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"%s\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
-            .formatted(method, ProtocolVersion.CURRENT);
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"test/wait\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+            .formatted(ProtocolVersion.CURRENT);
     CompletableFuture<HttpResponse<String>> response =
-        client.sendAsync(mcp(method, body, user).build(), HttpResponse.BodyHandlers.ofString());
+        client.sendAsync(
+            mcp("test/wait", body, user).build(), HttpResponse.BodyHandlers.ofString());
     assertThat(PROBE.get().started.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
     return response;
   }
@@ -265,82 +246,23 @@ class ClewHttpCancelIT {
         .statusCode();
   }
 
-  private static HttpResponse<String> await(CompletableFuture<HttpResponse<String>> response)
-      throws Exception {
-    return response.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-  }
-
-  private void assertNothingLoggedAboveInfo() {
-    assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN));
-  }
-
   @Nested
-  class Same_principal {
+  class Cancel_notification {
 
     @Test
-    void cancelled_json_request_ends_with_204() throws Exception {
-      CompletableFuture<HttpResponse<String>> pending = start("test/wait", "alice");
+    void a_cancel_gets_202_and_the_running_call_completes_normally_with_its_result()
+        throws Exception {
+      CompletableFuture<HttpResponse<String>> pending = start("alice");
 
       assertThat(cancel("alice")).isEqualTo(202);
-
-      HttpResponse<String> response = await(pending);
-      assertThat(response.statusCode()).isEqualTo(204);
-      assertThat(response.body()).isEmpty();
-      assertThat(PROBE.get().interrupted.getCount()).isZero();
-      assertThat(engine.inFlightCount()).isZero();
-      assertNothingLoggedAboveInfo();
-    }
-
-    @Test
-    void cancelled_streaming_request_ends_the_stream() throws Exception {
-      CompletableFuture<HttpResponse<String>> pending = start("test/stream-wait", "alice");
-
-      assertThat(cancel("alice")).isEqualTo(202);
-
-      HttpResponse<String> response = await(pending);
-      assertThat(response.statusCode()).isEqualTo(200);
-      assertThat(response.headers().firstValue("Content-Type"))
-          .hasValueSatisfying(type -> assertThat(type).startsWith("text/event-stream"));
-      List<String> events = List.of(response.body().split("\n\n"));
-      assertThat(events).singleElement().asString().contains("notifications/progress");
-      assertThat(engine.inFlightCount()).isZero();
-      assertNothingLoggedAboveInfo();
-    }
-  }
-
-  @Nested
-  class Other_callers {
-
-    @Test
-    void cancel_from_another_principal_leaves_the_request_running() throws Exception {
-      CompletableFuture<HttpResponse<String>> pending = start("test/wait", "alice");
-
-      assertThat(cancel("mallory")).isEqualTo(202);
-      awaitIgnoredCancel();
-      assertThat(engine.inFlightCount()).isOne();
+      assertThat(ignoredCancels.logged.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
       PROBE.get().release.countDown();
 
-      HttpResponse<String> response = await(pending);
+      HttpResponse<String> response = pending.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
       assertThat(response.statusCode()).isEqualTo(200);
       assertThat(response.body()).contains("\"done\":true");
       assertThat(PROBE.get().interrupted.getCount()).isOne();
-      assertThat(engine.inFlightCount()).isZero();
-      assertNothingLoggedAboveInfo();
-    }
-
-    @Test
-    void anonymous_cancel_leaves_the_request_running() throws Exception {
-      CompletableFuture<HttpResponse<String>> pending = start("test/wait", "alice");
-
-      assertThat(cancel(null)).isEqualTo(202);
-      awaitIgnoredCancel();
-      PROBE.get().release.countDown();
-
-      HttpResponse<String> response = await(pending);
-      assertThat(response.statusCode()).isEqualTo(200);
-      assertThat(response.body()).contains("\"done\":true");
-      assertThat(PROBE.get().interrupted.getCount()).isOne();
-      assertNothingLoggedAboveInfo();
+      assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN));
     }
   }
 }

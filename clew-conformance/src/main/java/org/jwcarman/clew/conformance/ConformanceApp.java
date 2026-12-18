@@ -54,6 +54,11 @@ public class ConformanceApp {
   }
 
   @Bean
+  ConformanceElicitation conformanceElicitation() {
+    return new ConformanceElicitation();
+  }
+
+  @Bean
   JsonSchemaTool jsonSchemaTool() {
     return new JsonSchemaTool();
   }

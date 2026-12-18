@@ -32,17 +32,19 @@ final class ErrorStatus {
   /**
    * Returns the HTTP status for a response whose JSON-RPC error has this code.
    *
-   * <p>The transport rejects malformed input (-32700, -32600), header mismatches (-32020) and
-   * unsupported protocol versions (-32022) with 400, and unknown methods (-32601) with 404. Every
-   * other error is a well-formed exchange, so it is 200 with the error in the body. A successful
-   * result is always 200 and never reaches this method. Once a response is streaming as SSE the
-   * status is already sent, so this applies to the plain JSON path only.
+   * <p>The transport rejects malformed input (-32700, -32600), header mismatches (-32020), a
+   * missing required client capability (-32021) and unsupported protocol versions (-32022) with
+   * 400, and unknown methods (-32601) with 404. Every other error is a well-formed exchange, so it
+   * is 200 with the error in the body. A successful result is always 200 and never reaches this
+   * method. Once a response is streaming as SSE the status is already sent, so this applies to the
+   * plain JSON path only.
    */
   static int httpStatus(int code) {
     return switch (code) {
       case ErrorCodes.PARSE_ERROR,
           ErrorCodes.INVALID_REQUEST,
           ErrorCodes.HEADER_MISMATCH,
+          ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY,
           ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION ->
           BAD_REQUEST;
       case ErrorCodes.METHOD_NOT_FOUND -> NOT_FOUND;

@@ -31,4 +31,16 @@
 
     <name>Clew API</name>
     <description>Clew's user-facing contract: the annotations and types an MCP server author writes against</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.jwcarman</groupId>
+            <artifactId>specular</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>

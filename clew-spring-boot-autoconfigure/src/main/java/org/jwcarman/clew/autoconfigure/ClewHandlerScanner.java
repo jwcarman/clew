@@ -22,12 +22,14 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -47,6 +49,8 @@ import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.prompt.PromptResultMapper;
 import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
+import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.resource.RegisteredResource;
 import org.jwcarman.clew.engine.resource.RegisteredResourceTemplate;
 import org.jwcarman.clew.engine.resource.ResourceHandlers;
@@ -136,8 +140,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
 
   /**
    * Everything the scanner registers handlers with: the tool collaborators, the prompt, resource
-   * and completion registries, the failure policy of prompts, resources and completions, and {@code
-   * strings}, which converts the arguments of prompts, resource templates and completers.
+   * and completion registries, the failure policy of prompts, resources and completions, {@code
+   * strings}, which converts the arguments of prompts, resource templates and completers, and the
+   * replay that begins each round of a request that may ask for input.
    */
   record HandlerServices(
       ToolServices tools,
@@ -145,7 +150,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ResourceRegistry resources,
       CompletionRegistry completions,
       HandlerFailures failures,
-      StringConverter strings) {}
+      StringConverter strings,
+      Replay replay) {}
 
   private final ConfigurableListableBeanFactory beanFactory;
   private final ToolRegistry tools;
@@ -157,7 +163,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final CompletionRegistry completions;
   private final HandlerFailures failures;
   private final StringConverter strings;
+  private final Replay replay;
   private final MethodRegistry methods;
+  private final ReplayKeys replayKeys;
   private final Implementation serverInfo;
   private final ObjectMapper wire;
   private final ObjectMapper binding;
@@ -170,6 +178,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ConfigurableListableBeanFactory beanFactory,
       HandlerServices services,
       MethodRegistry methods,
+      ReplayKeys replayKeys,
       Implementation serverInfo,
       ObjectMapper wire,
       ObjectMapper binding) {
@@ -183,7 +192,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.completions = services.completions();
     this.failures = services.failures();
     this.strings = services.strings();
+    this.replay = services.replay();
     this.methods = methods;
+    this.replayKeys = replayKeys;
     this.serverInfo = serverInfo;
     this.wire = wire;
     this.binding = binding;
@@ -200,12 +211,14 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     registerResources(found);
     registerResourceTemplates(found);
     registerCompletions(found);
-    new ToolHandlers(tools, resultMapper, translators, failures, wire).registerWith(methods);
-    new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire)
+    warnIfEphemeralKey(found);
+    new ToolHandlers(tools, resultMapper, translators, failures, wire, replay)
         .registerWith(methods);
-    new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire)
+    new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
-    new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire)
+    new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire, replay)
+        .registerWith(methods);
+    new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
     // Capabilities are computed after registration: they depend on which primitives have entries.
     new DiscoverHandler(
@@ -223,6 +236,27 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         completions.size());
   }
 
+  /**
+   * Warns once when the replay key is ephemeral and some handler takes a {@link ClewContext}, the
+   * only way a request can wait for input. It is logged here, once every handler is known and
+   * registered, because only the scanner can tell which signatures take a context.
+   */
+  private void warnIfEphemeralKey(List<Found> found) {
+    if (replayKeys.isEphemeral() && anyTakesContext(found)) {
+      LOG.warn(
+          "No clew.replay.active-key is configured; using an ephemeral key. Requests waiting for"
+              + " input will not survive a restart or work across nodes. Set"
+              + " clew.replay.active-key (generate one with openssl rand -base64 32).");
+    }
+  }
+
+  private static boolean anyTakesContext(List<Found> found) {
+    return found.stream()
+        .anyMatch(handler ->
+            Arrays.stream(handler.method().getParameterTypes())
+                .anyMatch(ClewContext.class::isAssignableFrom));
+  }
+
   private void registerTools(List<Found> found) {
     Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewTool.class)) {
@@ -231,6 +265,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       RegisteredTool tool = RegisteredTool.of(signature, schemas, handler.bean(), binding);
       String inputSchema = handler.method().getAnnotation(ClewTool.class).inputSchema();
       tools.register(inputSchema.isEmpty() ? tool : withInputSchema(tool, handler, inputSchema));
+      logRegistered("tool", signature.name(), handler);
     }
   }
 
@@ -276,6 +311,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
           PromptSignature.of(handler.method(), handler.userClass(), strings);
       requireUnique("prompt name", signature.name(), handler, seen);
       prompts.register(RegisteredPrompt.of(signature, handler.bean(), strings));
+      logRegistered("prompt", signature.name(), handler);
     }
   }
 
@@ -285,6 +321,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ResourceSignature signature = ResourceSignature.of(handler.method(), handler.userClass());
       requireUnique("resource URI", signature.uri(), handler, seen);
       resources.register(RegisteredResource.of(signature, handler.bean()));
+      logRegistered("resource", signature.name(), handler);
     }
   }
 
@@ -311,6 +348,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
                     current.origin()));
       }
       resources.register(RegisteredResourceTemplate.of(signature, handler.bean(), strings));
+      logRegistered("resource template", signature.name(), handler);
     }
   }
 
@@ -332,7 +370,21 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
                 .formatted(target, earlier, handler.origin()));
       }
       completions.register(RegisteredCompletion.of(signature, handler.bean(), strings));
+      logRegistered("completion", ClewStartupBanner.completionName(signature), handler);
     }
+  }
+
+  /**
+   * Logs one handler at DEBUG, so a large server stays quiet by default, naming the handler method
+   * as {@code HandlerMethod.describe} does: its class and its method.
+   */
+  private static void logRegistered(String kind, String name, Found handler) {
+    LOG.debug(
+        "Registered {} '{}' → {}.{}",
+        kind,
+        name,
+        handler.userClass().getName(),
+        handler.method().getName());
   }
 
   /** A template as written and where it was declared, for the duplicate message. */

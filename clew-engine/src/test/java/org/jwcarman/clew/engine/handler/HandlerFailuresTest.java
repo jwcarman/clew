@@ -31,6 +31,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewElicitationDeclinedException;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
@@ -403,6 +404,90 @@ class HandlerFailuresTest {
       failures.toProtocolFailure("resource 'a\nforged'", new RuntimeException("x"));
 
       assertThat(warnings().get(0).getFormattedMessage()).contains("resource 'aforged'");
+    }
+  }
+
+  @Nested
+  class A_declined_elicitation {
+
+    @Test
+    void declined_in_a_prompt_is_internal_error_logged_at_debug_not_warn() {
+      JsonRpcException error = failure(ClewElicitationDeclinedException.declined());
+
+      assertInternalError(error, "declined");
+      assertThat(warnings()).isEmpty();
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo(
+                    "prompt 'greeting' stopped because the user declined the elicitation; the"
+                        + " client was told only \"Internal error\"");
+            assertThat(event.getThrowableProxy()).isNull();
+          });
+    }
+
+    @Test
+    void cancelled_is_internal_error_logged_at_debug_naming_the_cancel() {
+      JsonRpcException error = failure(ClewElicitationDeclinedException.cancelled());
+
+      assertInternalError(error, "cancelled");
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo(
+                    "prompt 'greeting' stopped because the user cancelled the elicitation; the"
+                        + " client was told only \"Internal error\"");
+          });
+    }
+
+    @Test
+    void the_handler_label_is_made_log_safe() {
+      failures.toProtocolFailure(
+          "resource 'a\nforged'", ClewElicitationDeclinedException.declined());
+
+      assertThat(logs.list.getFirst().getFormattedMessage()).startsWith("resource 'aforged'");
+    }
+
+    @Test
+    void a_translators_protocol_error_wins() {
+      HandlerFailures translated =
+          new HandlerFailures(
+              new ExceptionTranslators(
+                  List.of(
+                      ClewExceptionTranslator.of(
+                          ClewElicitationDeclinedException.class,
+                          e -> ProtocolError.of(-32001, "declined")))),
+              json,
+              json);
+
+      JsonRpcException error =
+          translated.toProtocolFailure(LABEL, ClewElicitationDeclinedException.declined());
+
+      assertThat(error.code()).isEqualTo(-32001);
+      assertThat(error).hasMessage("declined");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_translators_tool_error_is_still_logged_at_debug() {
+      HandlerFailures translated =
+          new HandlerFailures(
+              new ExceptionTranslators(
+                  List.of(
+                      ClewExceptionTranslator.of(
+                          ClewElicitationDeclinedException.class, e -> ToolError.of("no")))),
+              json,
+              json);
+
+      JsonRpcException error =
+          translated.toProtocolFailure(LABEL, ClewElicitationDeclinedException.declined());
+
+      assertInternalError(error, "no");
+      assertThat(warnings()).isEmpty();
     }
   }
 

@@ -88,6 +88,20 @@ class ClewPropertiesTest {
     }
 
     @Test
+    void the_banner_is_enabled_by_default() {
+      runner.run(
+          context -> assertThat(context.getBean(ClewProperties.class).banner().enabled()).isTrue());
+    }
+
+    @Test
+    void the_banner_can_be_disabled() {
+      runner
+          .withPropertyValues("clew.banner.enabled=false")
+          .run(context ->
+              assertThat(context.getBean(ClewProperties.class).banner().enabled()).isFalse());
+    }
+
+    @Test
     void a_port_that_is_only_another_schemes_default_binds() {
       runner
           .withPropertyValues(
@@ -128,6 +142,37 @@ class ClewPropertiesTest {
                 .contains("clew.http.path")
                 .contains("/");
           });
+    }
+  }
+
+  @Nested
+  class Replay_text {
+
+    @Test
+    void the_text_of_a_replay_shows_no_key() {
+      String active = "ACTIVE-KEY-TEXT-0123456789abcdefghijklmnopq=";
+      String previous = "PREVIOUS-KEY-TEXT-0123456789abcdefghijklm=";
+      ClewProperties.Replay replay =
+          new ClewProperties.Replay(
+              active, List.of(previous), Duration.ofMinutes(10), DataSize.ofKilobytes(64));
+
+      assertThat(replay.toString())
+          .contains("activeKey=set")
+          .contains("previousKeys=1")
+          .contains("tokenTtl=PT10M")
+          .doesNotContain(active)
+          .doesNotContain(previous);
+      assertThat(new ClewProperties(null, null, replay, null).toString())
+          .doesNotContain(active)
+          .doesNotContain(previous);
+    }
+
+    @Test
+    void an_unset_key_reads_unset() {
+      runner.run(context ->
+          assertThat(context.getBean(ClewProperties.class).replay().toString())
+              .contains("activeKey=unset")
+              .contains("previousKeys=0"));
     }
   }
 }

@@ -16,8 +16,10 @@
 package org.jwcarman.clew.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.networknt.schema.InputFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -473,6 +475,75 @@ class FactoriesTest {
 
       assertThat(MAPPER.writeValueAsString(capabilities)).isEqualTo("{\"completions\":{}}");
       assertValid(capabilities);
+    }
+  }
+
+  @Nested
+  class Input_required {
+
+    private final ElicitRequest request =
+        ElicitRequest.of(
+            ElicitRequestFormParams.of("Name?", Map.of("type", "object", "properties", Map.of())));
+
+    @Test
+    void input_required_result_rejects_neither_requests_nor_state() {
+      assertThatThrownBy(() -> new InputRequiredResult(null, ResultType.INPUT_REQUIRED, null, null))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("inputRequests");
+    }
+
+    @Test
+    void input_required_result_keeps_request_order() {
+      Map<String, ElicitRequest> requests = new LinkedHashMap<>();
+      requests.put("z", request);
+      requests.put("a", request);
+      requests.put("m", request);
+
+      InputRequiredResult result = InputRequiredResult.of(requests, "state");
+
+      assertThat(result.inputRequests().keySet()).containsExactly("z", "a", "m");
+      assertThat(result.resultType()).isEqualTo(ResultType.INPUT_REQUIRED);
+      assertValid(result);
+    }
+
+    @Test
+    void input_required_result_of_requires_the_requests() {
+      assertThatThrownBy(() -> InputRequiredResult.of(null, "state"))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("inputRequests");
+    }
+
+    @Test
+    void input_required_result_of_requires_the_state() {
+      Map<String, ElicitRequest> requests = Map.of("k", request);
+
+      assertThatThrownBy(() -> InputRequiredResult.of(requests, null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("requestState");
+    }
+
+    @Test
+    void input_required_result_with_meta_keeps_the_rest() {
+      InputRequiredResult result = InputRequiredResult.of(Map.of("k", request), "s").withMeta(META);
+
+      assertThat(result.meta()).isEqualTo(META);
+      assertThat(result.requestState()).isEqualTo("s");
+      assertValid(result);
+    }
+
+    @Test
+    void elicit_request_of_sets_the_method() {
+      assertThat(request.method()).isEqualTo("elicitation/create");
+      assertValid(request);
+    }
+
+    @Test
+    void elicit_request_form_params_with_meta_sets_only_the_meta() {
+      ElicitRequestFormParams params =
+          ElicitRequestFormParams.of("Name?", Map.of("type", "object")).withMeta(META);
+
+      assertThat(params.meta()).isEqualTo(META);
+      assertThat(params.message()).isEqualTo("Name?");
     }
   }
 }

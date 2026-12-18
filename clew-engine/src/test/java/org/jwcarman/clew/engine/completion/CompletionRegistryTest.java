@@ -30,6 +30,7 @@ import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -173,6 +174,16 @@ class CompletionRegistryTest {
     }
 
     @Test
+    void all_lists_the_completers_in_registration_order() {
+      RegisteredCompletion paths = completer("paths");
+      RegisteredCompletion names = completer("names");
+      registry.register(paths);
+      registry.register(names);
+
+      assertThat(registry.all()).containsExactly(paths, names);
+    }
+
+    @Test
     void size_counts_the_completers() {
       assertThat(registry.size()).isZero();
       registry.register(completer("names"));
@@ -207,7 +218,8 @@ class CompletionRegistryTest {
               registry,
               new CompletionResultMapper(json),
               new HandlerFailures(new ExceptionTranslators(List.of()), json, json),
-              json);
+              json,
+              TestReplays.replay(json));
       handlers.registerWith(new MethodRegistry());
       RegisteredCompletion names = completer("names");
 
