@@ -39,10 +39,14 @@ import tools.jackson.databind.node.ObjectNode;
  * Transport-agnostic core: dispatches one parsed JSON-RPC message to its handler.
  *
  * <p>Handling is synchronous on the caller's thread. The transport cancels a request by
- * interrupting that thread. A cancelled request gets <strong>no response at all</strong>: the
- * client that cancelled (or disconnected) is no longer listening, and output produced after
- * cancellation is discarded by construction. Cancellation is logged at DEBUG, never WARN or ERROR,
- * and the thread's interrupt flag is preserved.
+ * interrupting that thread. When a request fails while its thread is interrupted, or with an {@link
+ * InterruptedException} in the failure's cause chain, the engine treats it as cancelled and sends
+ * <strong>no response</strong>; this is logged at DEBUG and the thread's interrupt flag is set. The
+ * engine cannot tell a real cancellation from a stray interrupt (a tool that rethrows a wrapped
+ * {@code InterruptedException} of its own), so the transport must check, when {@code handle}
+ * returns without a response, whether its client is still connected, and answer with an internal
+ * error if it is. Likewise an {@link Error} escapes {@code handle} unanswered, and the transport
+ * must answer for it.
  *
  * <p>The engine is stateless: its only fields are immutable collaborators, so one instance serves
  * all requests concurrently. It calls {@code sink.respond} at most once per request and never calls

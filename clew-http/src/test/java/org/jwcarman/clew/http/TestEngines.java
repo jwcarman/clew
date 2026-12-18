@@ -51,6 +51,12 @@ final class TestEngines {
     public String boom() {
       throw new ClewToolException("kaboom");
     }
+
+    /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */
+    @ClewTool
+    public String strayInterrupt() {
+      throw new IllegalStateException(new InterruptedException("not a cancellation"));
+    }
   }
 
   private TestEngines() {}

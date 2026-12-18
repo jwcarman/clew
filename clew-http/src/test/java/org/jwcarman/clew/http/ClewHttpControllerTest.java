@@ -122,6 +122,11 @@ class ClewHttpControllerTest {
         .header("Mcp-Name", "greet");
   }
 
+  private static MockHttpServletRequestBuilder tool(String name) {
+    return mcp("tools/call", requestBody("tools/call", "\"name\":\"%s\",%s".formatted(name, META)))
+        .header("Mcp-Name", name);
+  }
+
   private static MockHttpServletRequestBuilder call(String method) {
     return mcp(method, requestBody(method, META));
   }
@@ -375,6 +380,24 @@ class ClewHttpControllerTest {
           .isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(logs.list)
           .anySatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
+    }
+
+    @Test
+    void an_engine_that_returns_without_responding_to_a_connected_client_gets_an_internal_error()
+        throws Exception {
+      MockHttpServletResponse response = exchange(tool("stray-interrupt"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getContentType()).startsWith("application/json");
+      assertThat(body(response).path("id").asInt()).isEqualTo(1);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage()).contains("tools/call");
+          });
     }
   }
 

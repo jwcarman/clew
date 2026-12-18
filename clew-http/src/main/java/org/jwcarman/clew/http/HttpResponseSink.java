@@ -99,6 +99,11 @@ final class HttpResponseSink implements ResponseSink {
     }
   }
 
+  /** Returns whether a response was written to the client. */
+  boolean responded() {
+    return responded;
+  }
+
   /** Completes the response unless the client has already gone. */
   void complete() {
     if (!lifecycle.isClosed()) {

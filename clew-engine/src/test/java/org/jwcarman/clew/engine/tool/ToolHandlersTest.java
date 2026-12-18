@@ -211,9 +211,17 @@ class ToolHandlersTest {
       return new Unserializable();
     }
 
+    /** Blocks until its thread is interrupted, as a transport does to cancel a request. */
     @ClewTool
-    public String cancelled() {
-      throw new RuntimeException("wrapped", new InterruptedException("cancelled"));
+    public String cancelled() throws InterruptedException {
+      Thread.sleep(60_000);
+      return "never";
+    }
+
+    /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */
+    @ClewTool
+    public String strayInterrupt() {
+      throw new IllegalStateException(new InterruptedException("not a cancellation"));
     }
   }
 
@@ -322,7 +330,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(22);
+      assertThat(listed).hasSize(23);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -446,8 +454,23 @@ class ToolHandlersTest {
     }
 
     @Test
-    void cancellation_in_the_tool_sends_no_response_and_is_not_an_error_result() {
+    void a_tool_interrupted_by_its_transport_gets_no_response_and_keeps_the_interrupt() {
+      Thread.currentThread().interrupt();
+
       call("{\"name\":\"cancelled\"}");
+
+      assertThat(sink.responses()).isEmpty();
+      assertThat(Thread.currentThread().isInterrupted()).isTrue();
+    }
+
+    /**
+     * The engine cannot tell a stray interrupt from a cancellation, so it sends nothing and leaves
+     * the answer to the transport, which knows whether its client is still there (clew-http then
+     * sends an internal error).
+     */
+    @Test
+    void an_interrupt_in_the_cause_chain_leaves_the_answer_to_the_transport() {
+      call("{\"name\":\"stray-interrupt\"}");
 
       assertThat(sink.responses()).isEmpty();
     }

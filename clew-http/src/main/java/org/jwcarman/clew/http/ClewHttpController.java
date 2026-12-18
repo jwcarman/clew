@@ -144,10 +144,20 @@ public class ClewHttpController {
     } finally {
       lifecycle.finish();
     }
-    if (failure == null) {
-      sink.complete();
-    } else {
+    if (failure != null) {
       sink.abort(request.id());
+    } else if (!sink.responded() && !lifecycle.isClosed()) {
+      // The engine sends nothing for a request it judges cancelled, but only the transport knows
+      // whether the client really went away. It is still here, so answer it rather than end the
+      // exchange with an empty body. The interrupt that misled the engine no longer matters.
+      Thread.interrupted();
+      LOG.warn(
+          "Request {} ended without a response while its client was still connected; sent an"
+              + " internal error",
+          request.method());
+      sink.abort(request.id());
+    } else {
+      sink.complete();
     }
     if (failure instanceof VirtualMachineError fatal) {
       throw fatal;
