@@ -86,11 +86,15 @@ written to them. Decision 7 still depends on the spec-text check at the start of
     `CompleteResult`. Anything else fails startup. A resource or template returning `null` means
     "not found" (-32602, `data.uri`, per SEP-2164); a prompt or completion returning `null` is a
     handler failure.
-11. **URI templates:** RFC 6570 level 1 only (`{name}`); any operator, modifier or list fails
-    startup. A variable matches one or more characters other than `/`, `?` and `#`, and its value is
-    percent-decoded. A read tries the static resources first, then templates by most literal
-    characters, then registration order. Two templates that differ only in variable names fail
-    startup.
+11. **URI templates** (amended by James, 2026-12-18): RFC 6570 simple variables (`{name}`) plus
+    reserved expansion (`{+name}`); any other operator, modifier or list fails startup. `{name}`
+    matches one or more characters other than `/`, `?` and `#`; `{+name}` also matches `/` (so it
+    can capture a multi-segment path) but never `?` or `#`. Every value is percent-decoded. A read
+    tries the static resources first, then templates by most literal characters, then fewer
+    `{+name}` variables, then registration order. Two templates that differ only in variable names
+    fail startup. Spring's `UriTemplate` (7.1.1) was checked first: it treats `{+path}` as a
+    variable named `+path` that stops at `/` and does not decode, and `PathPattern` covers HTTP
+    paths only, so clew keeps its own matcher.
 12. **Capability means handlers:** a primitive's JSON-RPC methods are registered only when it has
     an entry, and the discover capability is advertised exactly then. This now applies to tools too:
     `tools/list` on a server with no tools becomes -32601 (it is 200 with an empty list in M1).
@@ -819,9 +823,10 @@ same model as tools (design §7, "one parameter model").
 - Produces:
   - `@ClewResourceTemplate(String uriTemplate(), String name() default "", String title() default "", String description() default "", String mimeType() default "")`.
   - `final class UriTemplate` (internal): `static UriTemplate parse(String template)` throws
-    `IllegalArgumentException` for an operator (`+ # . / ; ? &`), a modifier (`*`, `:n`), a list
+    `IllegalArgumentException` for an operator other than `+` (`# . / ; ? &`), a modifier (`*`, `:n`), a list
     (`{a,b}`), an empty or unbalanced expression, or a repeated variable; `List<String> variables()`;
-    `int literalLength()`; `String skeleton()` (variables replaced by `{}`);
+    `int literalLength()`; `int reservedCount()` (number of `{+name}` variables); `String skeleton()`
+    (`{name}` replaced by `{}`, `{+name}` by `{+}`);
     `Optional<Map<String, String>> match(String uri)` per Decision 11. The matcher is a regex
     compiled at parse time; decoding handles `%XX` only (no `+` → space) and a malformed escape or
     invalid UTF-8 means no match.
@@ -841,13 +846,17 @@ same model as tools (design §7, "one parameter model").
     the scenario's JSON text with the `id` substituted.
 
 - [ ] **Step 1:** Write `UriTemplateTest`: `matches_and_extracts_one_variable`,
+  `reserved_variable_spans_segments` (`files://{bucket}/{+path}` on
+  `files://docs/guides/setup/install.md` → bucket `docs`, path `guides/setup/install.md`),
+  `reserved_variable_stops_at_query_and_fragment`, `simple_variable_stops_at_slash`,
   `decodes_percent_escapes` (`a%2Fb` → `a/b`), `plus_is_literal`, `empty_segment_does_not_match`,
   `malformed_escape_does_not_match`, `rejects_each_operator` (parameterized), `rejects_modifiers`,
   `rejects_lists`, `rejects_repeated_variable`, `literal_length_counts_literals_only`.
 - [ ] **Step 2:** Write `ResourceTemplateSignatureTest` (`parameters_must_equal_variables`,
   `missing_variable_parameter_fails`, `extra_parameter_fails`, `long_variable_parameter_is_allowed`).
 - [ ] **Step 3:** Write `ResourceRegistryTest`: `static_resource_wins_over_template`,
-  `more_literal_template_wins`, `same_skeleton_fails_naming_both`.
+  `more_literal_template_wins`, `same_skeleton_fails_naming_both`,
+  `simple_variable_template_wins_over_reserved_at_equal_literals`.
 - [ ] **Step 4:** Add to `ResourceHandlersTest`: `templates_list_validates_against_ListResourceTemplatesResult`,
   `read_through_template_binds_variables_and_uses_the_requested_uri`, and the Review Focus 3 cases
   (`a%2Fb`, empty segment, malformed escape → not found, never -32603).
