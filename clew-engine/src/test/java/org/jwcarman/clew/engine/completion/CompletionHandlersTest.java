@@ -47,6 +47,7 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
+import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
@@ -66,8 +67,10 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
+import org.jwcarman.clew.engine.resource.RegisteredResource;
 import org.jwcarman.clew.engine.resource.RegisteredResourceTemplate;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.resource.ResourceSignature;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
 import org.jwcarman.clew.model.CompleteResult;
 import org.jwcarman.clew.model.ProtocolVersion;
@@ -108,6 +111,11 @@ class CompletionHandlersTest {
     @ClewResourceTemplate(uriTemplate = TEMPLATE)
     public String file(String bucket, String path) {
       return bucket + path;
+    }
+
+    @ClewResource(uri = "files://readme")
+    public String readme() {
+      return "Read me";
     }
   }
 
@@ -221,6 +229,11 @@ class CompletionHandlersTest {
                 method(Primitives.class, "file"), Primitives.class, STRINGS),
             primitives,
             STRINGS));
+    resources.register(
+        RegisteredResource.of(
+            ResourceSignature.of(method(Primitives.class, "readme"), Primitives.class),
+            primitives,
+            json));
     Completers completers = new Completers();
     Arrays.stream(Completers.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewCompletion.class))
@@ -445,6 +458,39 @@ class CompletionHandlersTest {
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error.message()).isEqualTo("Unknown resource template: files://{id}");
+    }
+
+    @Test
+    void a_static_resource_has_no_arguments_to_complete() {
+      complete(
+          "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"files://readme\"},"
+              + "\"argument\":{\"name\":\"id\",\"value\":\"x\"}}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message())
+          .isEqualTo("Resource 'files://readme' has no arguments to complete");
+    }
+
+    @Test
+    void an_unknown_prompt_name_is_echoed_log_safe() {
+      String name = "a\nb" + "x".repeat(150);
+      complete(
+          "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"%s\"},\"argument\":{\"name\":\"n\",\"value\":\"x\"}}"
+              .formatted(name.replace("\n", "\\n")));
+
+      assertThat(onlyError().message()).isEqualTo("Unknown prompt: ab" + "x".repeat(98) + "...");
+    }
+
+    @Test
+    void an_unknown_argument_name_is_echoed_log_safe() {
+      String argument = "n\u2028\tame" + "y".repeat(150);
+      complete(
+          "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"greeting\"},\"argument\":{\"name\":\"%s\",\"value\":\"x\"}}"
+              .formatted(argument.replace("\u2028", "\\u2028").replace("\t", "\\t")));
+
+      assertThat(onlyError().message())
+          .isEqualTo("Unknown argument 'name" + "y".repeat(96) + "...' of prompt 'greeting'");
     }
 
     @Test

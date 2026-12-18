@@ -87,7 +87,7 @@ class CompletionRegistryTest {
     }
 
     @ClewCompletion(prompt = "greeting", argument = "name")
-    public List<String> strayParameter(String name, String mood) {
+    public List<String> strayParameter(String name, Optional<String> mood) {
       return List.of(name + mood);
     }
 
@@ -170,6 +170,24 @@ class CompletionRegistryTest {
     @Test
     void an_empty_registry_is_empty() {
       assertThat(registry.isEmpty()).isTrue();
+    }
+
+    @Test
+    void size_counts_the_completers() {
+      assertThat(registry.size()).isZero();
+      registry.register(completer("names"));
+      registry.register(completer("paths"));
+
+      assertThat(registry.size()).isEqualTo(2);
+    }
+
+    @Test
+    void a_static_resource_uri_is_recognised_but_not_known() {
+      assertThat(
+              registry.namesStaticResource(
+                  CompletionRef.resourceTemplate("files://{bucket}/{+path}")))
+          .isFalse();
+      assertThat(registry.namesStaticResource(CompletionRef.prompt("greeting"))).isFalse();
     }
 
     @Test

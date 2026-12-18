@@ -95,6 +95,10 @@ public final class CompletionHandlers {
     }
     JsonNode contextArguments = contextArguments(params.get("context"));
     String name = argument.get("name").asString();
+    if (completions.namesStaticResource(ref)) {
+      throw new JsonRpcException.InvalidParams(
+          "Resource '%s' has no arguments to complete".formatted(LogSafe.clientString(ref.name())));
+    }
     if (!completions.knows(ref)) {
       throw new JsonRpcException.InvalidParams(
           "Unknown %s: %s"

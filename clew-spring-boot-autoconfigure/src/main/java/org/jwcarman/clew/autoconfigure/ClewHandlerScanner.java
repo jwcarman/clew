@@ -196,11 +196,13 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
             json)
         .registerWith(methods);
     LOG.debug(
-        "Registered {} Clew tool(s), {} prompt(s), {} resource(s) and {} resource template(s)",
+        "Registered {} Clew tool(s), {} prompt(s), {} resource(s), {} resource template(s) and {}"
+            + " completer(s)",
         tools.all().size(),
         prompts.all().size(),
         resources.resources().size(),
-        resources.templates().size());
+        resources.templates().size(),
+        completions.size());
   }
 
   private void registerTools(List<Found> found) {

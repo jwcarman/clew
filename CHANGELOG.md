@@ -136,11 +136,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument it does not have, with a parameter (other than a `ClewContext`) that is not one of its
   arguments, or of an argument another completer already completes (naming both beans) fails
   startup. The parameter named `argument` receives the partial value; the others receive
-  `context.arguments`; all are converted by the `StringConverter`. A completer returns a
+  `context.arguments`, which clients need not send, so each must be `Optional` or
+  `@ClewParam(required = false)` on a reference type (a required or primitive one fails startup
+  naming it); all are converted by the `StringConverter`. A completer returns a
   `List<String>` or a `CompleteResult` (sent as it is, a null `resultType` becoming `complete`);
   more than 100 values are cut to the first 100 with `hasMore: true` and `total` the number there
   were (or the result's own larger `total`). A known argument without a completer gets an empty
-  list; an unknown reference type, prompt, template or argument gets -32602, as do malformed
+  list; an unknown reference type, prompt, template or argument gets -32602 (a `ref/resource`
+  naming a static resource: "Resource '<uri>' has no arguments to complete"), as do malformed
   `ref`, `argument` or `context` params and a non-string context argument. Failures follow the
   prompt rules: -32603 and a WARN unless the completer throws `ClewProtocolException`; returning
   `null`, or a list holding `null`, gets -32603 and a WARN. `completion/complete` carries no

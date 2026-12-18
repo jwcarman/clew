@@ -112,6 +112,19 @@ public final class CompletionRegistry {
     return byKey.isEmpty();
   }
 
+  /** Returns how many completers are registered. */
+  public int size() {
+    return byKey.size();
+  }
+
+  /**
+   * Returns whether {@code ref} is a resource reference naming a registered static resource, which
+   * has no arguments to complete.
+   */
+  public boolean namesStaticResource(CompletionRef ref) {
+    return !ref.isPrompt() && resources.find(ref.name()).isPresent();
+  }
+
   /** Rejects every later registration; called once the completion handlers are registered. */
   void freeze() {
     frozen = true;

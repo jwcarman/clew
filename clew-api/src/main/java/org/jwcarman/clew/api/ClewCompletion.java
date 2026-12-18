@@ -40,7 +40,8 @@ import java.lang.annotation.Target;
  * (naming both beans). The {@code completions} capability and {@code completion/complete} exist
  * only when at least one completer does. A request for an argument the prompt or template has but
  * no completer completes gets an empty list; an unknown prompt, template or argument gets invalid
- * params.
+ * params, as does a {@code ref/resource} naming a static {@link ClewResource}, which has no
+ * arguments to complete.
  *
  * <p><strong>Parameters.</strong> Each parameter, other than a {@link ClewContext}, names one of
  * the prompt's arguments or the template's variables ({@link ClewParam#name()} renames one), or
@@ -50,9 +51,11 @@ import java.lang.annotation.Target;
  * String}, a primitive or its wrapper, an enum, {@code UUID}, {@code URI}, {@code BigInteger},
  * {@code BigDecimal}, a {@code java.time} value type or an {@code Optional} of one, and under
  * Spring Boot any type with a {@code Converter} or {@code Formatter} bean. A parameter type that
- * cannot be converted fails startup. A client need not send context arguments, so declare those
- * parameters {@code Optional} or {@code @ClewParam(required = false)}: a missing required one, or a
- * value that fails to convert, gets invalid params naming it.
+ * cannot be converted fails startup. A client need not send context arguments, so every parameter
+ * other than the completed argument (and a {@code ClewContext}) must be an {@code Optional} or
+ * carry {@code @ClewParam(required = false)} on a reference type, or startup fails naming it; a
+ * primitive fails too, since its absent value could not be told from a sent one. A value that fails
+ * to convert gets invalid params naming it.
  *
  * <p><strong>Results.</strong> The method returns a {@code List<String>} or a whole {@code
  * CompleteResult} (its {@code total}, {@code hasMore} and {@code _meta} are kept; a null {@code

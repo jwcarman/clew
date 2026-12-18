@@ -98,6 +98,27 @@ class CompletionSignatureTest {
       return List.of(name + other);
     }
 
+    @ClewCompletion(prompt = "greeting", argument = "name")
+    public List<String> requiredContext(String name, String tone) {
+      return List.of(name + tone);
+    }
+
+    @ClewCompletion(prompt = "greeting", argument = "name")
+    public List<String> primitiveContext(String name, @ClewParam(required = false) int count) {
+      return List.of(name + count);
+    }
+
+    @ClewCompletion(prompt = "greeting", argument = "name")
+    public List<String> optionalContext(
+        String name, Optional<String> tone, @ClewParam(required = false) Integer count) {
+      return List.of(name + tone + count);
+    }
+
+    @ClewCompletion(prompt = "greeting", argument = "count")
+    public List<String> requiredPrimitiveArgument(int count) {
+      return List.of(String.valueOf(count));
+    }
+
     public List<String> notAnnotated(String name) {
       return List.of(name);
     }
@@ -142,6 +163,20 @@ class CompletionSignatureTest {
     @Test
     void a_list_of_a_wildcard_bounded_by_string_is_accepted() {
       assertThat(of("wildcard").argument()).isEqualTo("name");
+    }
+
+    @Test
+    void optional_and_not_required_context_parameters_are_accepted() {
+      CompletionSignature signature = of("optionalContext");
+
+      assertThat(signature.handler().parameters())
+          .extracting(HandlerParameter::name)
+          .containsExactly("name", "tone", "count");
+    }
+
+    @Test
+    void a_required_completed_argument_is_accepted_even_when_primitive() {
+      assertThat(of("requiredPrimitiveArgument").argument()).isEqualTo("count");
     }
 
     @Test
@@ -196,6 +231,30 @@ class CompletionSignatureTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("Completers." + name)
           .hasMessageContaining("List<String> or CompleteResult");
+    }
+
+    @Test
+    void a_required_context_parameter_fails() {
+      Method m = method("requiredContext");
+
+      assertThatThrownBy(() -> CompletionSignature.of(m, Completers.class, STRINGS))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Completers.requiredContext")
+          .hasMessageContaining("parameter 'tone'")
+          .hasMessageContaining(
+              "declare it Optional or @ClewParam(required = false); clients need not send"
+                  + " context.arguments");
+    }
+
+    @Test
+    void a_primitive_context_parameter_fails() {
+      Method m = method("primitiveContext");
+
+      assertThatThrownBy(() -> CompletionSignature.of(m, Completers.class, STRINGS))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Completers.primitiveContext")
+          .hasMessageContaining("parameter 'count'")
+          .hasMessageContaining("primitive");
     }
 
     @ParameterizedTest
