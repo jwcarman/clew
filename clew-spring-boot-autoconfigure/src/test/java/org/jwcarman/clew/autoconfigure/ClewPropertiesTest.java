@@ -17,6 +17,7 @@
 package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.util.List;
@@ -173,6 +174,50 @@ class ClewPropertiesTest {
           assertThat(context.getBean(ClewProperties.class).replay().toString())
               .contains("activeKey=unset")
               .contains("previousKeys=0"));
+    }
+  }
+
+  @Nested
+  class Records_built_directly {
+
+    private static final DataSize TOO_BIG = DataSize.ofBytes(Integer.MAX_VALUE + 1L);
+
+    @Test
+    void an_http_path_that_is_absent_is_refused() {
+      List<String> origins = List.of();
+      DataSize limit = DataSize.ofMegabytes(4);
+      Duration timeout = Duration.ofMinutes(5);
+
+      assertThatThrownBy(() -> new ClewProperties.Http(null, origins, limit, timeout))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("clew.http.path");
+    }
+
+    @Test
+    void a_replay_journal_size_over_an_int_is_refused() {
+      Duration ttl = Duration.ofMinutes(10);
+
+      assertThatThrownBy(() -> new ClewProperties.Replay(null, List.of(), ttl, TOO_BIG))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("clew.replay.max-journal-size");
+    }
+
+    @Test
+    void a_tasks_journal_size_over_an_int_is_refused() {
+      Duration second = Duration.ofSeconds(1);
+
+      assertThatThrownBy(
+              () -> new ClewProperties.Tasks(second, second, second, second, TOO_BIG, null))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("clew.tasks.max-journal-size");
+    }
+
+    @Test
+    void a_blank_key_and_no_previous_keys_read_as_unset_and_none() {
+      ClewProperties.Replay replay =
+          new ClewProperties.Replay(" ", null, Duration.ofMinutes(10), DataSize.ofKilobytes(64));
+
+      assertThat(replay.toString()).contains("activeKey=unset").contains("previousKeys=0");
     }
   }
 }

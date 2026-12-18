@@ -173,6 +173,15 @@ class JsonRpcCodecTest {
     }
 
     @Test
+    void writes_an_absent_result_as_json_null() {
+      var response = new JsonRpcResult(json("5"), null);
+
+      var out = codec.write(response);
+
+      assertThat(out).isEqualTo(json("{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":null}"));
+    }
+
+    @Test
     void echoes_string_id_unchanged() {
       var response = new JsonRpcResult(json("\"abc\""), json("{}"));
 
