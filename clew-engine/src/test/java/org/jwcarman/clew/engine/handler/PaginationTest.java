@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,7 +35,7 @@ class PaginationTest {
     JsonNode params = json.readTree("{\"cursor\":\"next\"}");
 
     assertThatThrownBy(() -> Pagination.requireNoCursor(params))
-        .isInstanceOf(ClewException.InvalidParams.class)
+        .isInstanceOf(JsonRpcException.InvalidParams.class)
         .hasMessage("Invalid cursor");
   }
 

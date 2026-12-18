@@ -36,9 +36,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
@@ -177,7 +177,7 @@ class ClewEngineTest {
       registry.register(
           "bad",
           (p, ctx, s) -> {
-            throw new ClewException.ProtocolError(-32020, "mismatch", data);
+            throw new JsonRpcException.ProtocolError(-32020, "mismatch", data);
           });
 
       engine.handle(request("bad"), CTX, sink);
@@ -513,7 +513,7 @@ class ClewEngineTest {
           "cancelled",
           (p, ctx, s) -> {
             Thread.currentThread().interrupt();
-            throw new ClewException.InvalidParams("late");
+            throw new JsonRpcException.InvalidParams("late");
           });
 
       engine.handle(request("cancelled"), CTX, sink);
@@ -884,7 +884,7 @@ class ClewEngineTest {
       registry.register(
           "bad",
           (p, ctx, s) -> {
-            throw new ClewException.InvalidParams("bad");
+            throw new JsonRpcException.InvalidParams("bad");
           });
 
       engine.handle(request("bad"), alice(), sink);

@@ -23,8 +23,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -59,10 +59,10 @@ class ProtocolVersionsTest {
       expected.set("supported", NODES.arrayNode().add("2026-07-28"));
 
       assertThatThrownBy(() -> ProtocolVersions.requireSupported("2025-11-25"))
-          .isInstanceOf(ClewException.ProtocolError.class)
+          .isInstanceOf(JsonRpcException.ProtocolError.class)
           .hasMessage("Unsupported protocol version: 2025-11-25")
           .satisfies(e -> {
-            ClewException clew = (ClewException) e;
+            JsonRpcException clew = (JsonRpcException) e;
             assertThat(clew.code()).isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
             assertThat(clew.data()).isEqualTo(expected);
           });

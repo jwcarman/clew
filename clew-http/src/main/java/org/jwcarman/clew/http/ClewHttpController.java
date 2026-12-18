@@ -34,9 +34,9 @@ import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ProtocolVersions;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -121,7 +121,7 @@ public class ClewHttpController {
     JsonRpcMessage message;
     try {
       message = codec.parse(codec.readTree(body.get()));
-    } catch (ClewException e) {
+    } catch (JsonRpcException e) {
       return writeError(response, HttpServletResponse.SC_BAD_REQUEST, null, e);
     }
     // Every rejection before dispatch is 400, whatever its JSON-RPC code.
@@ -129,7 +129,7 @@ public class ClewHttpController {
     try {
       headerValidator.validate(headers, message);
       context = contextOf(message, headers).withPrincipal(principalOf(request));
-    } catch (ClewException e) {
+    } catch (JsonRpcException e) {
       return writeError(response, HttpServletResponse.SC_BAD_REQUEST, idOf(message), e);
     }
     return switch (message) {
@@ -146,8 +146,8 @@ public class ClewHttpController {
    * negotiate with; then a request's {@code _meta} is validated, while a notification, which
    * carries no {@code _meta} version, takes the header's.
    *
-   * @throws ClewException.ProtocolError if the header's version is unsupported
-   * @throws ClewException.InvalidParams if a request's {@code _meta} is missing or invalid
+   * @throws JsonRpcException.ProtocolError if the header's version is unsupported
+   * @throws JsonRpcException.InvalidParams if a request's {@code _meta} is missing or invalid
    */
   private static RequestContext contextOf(JsonRpcMessage message, HttpHeaders headers) {
     String version = headers.getFirst(HeaderValidator.PROTOCOL_VERSION_HEADER);
@@ -284,7 +284,8 @@ public class ClewHttpController {
 
   /** Writes an error for a message that never reached the engine; a null id is omitted. */
   private DeferredResult<ResponseEntity<ResponseBodyEmitter>> writeError(
-      HttpServletResponse response, int status, JsonNode id, ClewException e) throws IOException {
+      HttpServletResponse response, int status, JsonNode id, JsonRpcException e)
+      throws IOException {
     JsonRpcError error = new JsonRpcError(id, e.code(), e.getMessage(), e.data());
     response.setStatus(status);
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);

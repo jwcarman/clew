@@ -15,7 +15,7 @@
  */
 package org.jwcarman.clew.engine.handler;
 
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -31,12 +31,12 @@ public final class Pagination {
   /**
    * Rejects a list request that carries a cursor.
    *
-   * @throws ClewException.InvalidParams "Invalid cursor" if {@code params} has a {@code cursor}
+   * @throws JsonRpcException.InvalidParams "Invalid cursor" if {@code params} has a {@code cursor}
    *     member
    */
   public static void requireNoCursor(JsonNode params) {
     if (params != null && params.has(CURSOR)) {
-      throw new ClewException.InvalidParams("Invalid cursor");
+      throw new JsonRpcException.InvalidParams("Invalid cursor");
     }
   }
 }

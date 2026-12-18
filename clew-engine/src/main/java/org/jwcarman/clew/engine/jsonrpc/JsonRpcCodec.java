@@ -44,32 +44,33 @@ public final class JsonRpcCodec {
   /**
    * Reads raw bytes into a tree, for transports that receive unparsed bodies.
    *
-   * @throws ClewException.ParseError if the bytes are not JSON
+   * @throws JsonRpcException.ParseError if the bytes are not JSON
    */
   public JsonNode readTree(byte[] bytes) {
     try {
       var node = strictReader.readTree(bytes);
       if (node == null || node.isMissingNode()) {
-        throw new ClewException.ParseError("Parse error");
+        throw new JsonRpcException.ParseError("Parse error");
       }
       return node;
     } catch (JacksonException _) {
-      throw new ClewException.ParseError("Parse error");
+      throw new JsonRpcException.ParseError("Parse error");
     }
   }
 
   /**
    * Parses a request or notification from an already-parsed body.
    *
-   * @throws ClewException.InvalidRequest if the body is not a single valid request or notification
+   * @throws JsonRpcException.InvalidRequest if the body is not a single valid request or
+   *     notification
    */
   public JsonRpcMessage parse(JsonNode body) {
     if (!body.isObject()) {
-      throw new ClewException.InvalidRequest("Request body must be a JSON object");
+      throw new JsonRpcException.InvalidRequest("Request body must be a JSON object");
     }
     var version = body.get("jsonrpc");
     if (version == null || !version.isString() || !VERSION.equals(version.asString())) {
-      throw new ClewException.InvalidRequest("jsonrpc must be \"2.0\"");
+      throw new JsonRpcException.InvalidRequest("jsonrpc must be \"2.0\"");
     }
     var method = body.get("method");
     if (method == null) {
@@ -77,21 +78,21 @@ public final class JsonRpcCodec {
           body.has("result") || body.has("error")
               ? "Responses are not accepted by this server"
               : "method is required";
-      throw new ClewException.InvalidRequest(message);
+      throw new JsonRpcException.InvalidRequest(message);
     }
     if (!method.isString()) {
-      throw new ClewException.InvalidRequest("method must be a string");
+      throw new JsonRpcException.InvalidRequest("method must be a string");
     }
     var params = body.get("params");
     if (params != null && !params.isObject()) {
-      throw new ClewException.InvalidRequest("params must be an object");
+      throw new JsonRpcException.InvalidRequest("params must be an object");
     }
     if (!body.has("id")) {
       return new JsonRpcNotification(method.asString(), params);
     }
     var id = body.get("id");
     if (!id.isString() && !id.isNumber()) {
-      throw new ClewException.InvalidRequest("id must be a string or a number");
+      throw new JsonRpcException.InvalidRequest("id must be a string or a number");
     }
     return new JsonRpcRequest(id, method.asString(), params);
   }

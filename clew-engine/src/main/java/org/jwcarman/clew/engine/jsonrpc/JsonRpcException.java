@@ -18,15 +18,19 @@ package org.jwcarman.clew.engine.jsonrpc;
 import java.io.Serial;
 import tools.jackson.databind.JsonNode;
 
-/** A failure that maps to a JSON-RPC error code; messages are safe to send to clients. */
-public abstract sealed class ClewException extends RuntimeException {
+/**
+ * The engine's internal JSON-RPC error type: a failure that maps to a JSON-RPC error code, with a
+ * message that is safe to send to clients. It is not something user code throws; user code throws
+ * {@code ClewToolException} or {@code ClewProtocolException}.
+ */
+public abstract sealed class JsonRpcException extends RuntimeException {
 
   @Serial private static final long serialVersionUID = 1L;
 
   private final int code;
   private final transient JsonNode data;
 
-  private ClewException(int code, String message, JsonNode data) {
+  private JsonRpcException(int code, String message, JsonNode data) {
     super(message, null, false, false);
     this.code = code;
     this.data = data;
@@ -43,7 +47,7 @@ public abstract sealed class ClewException extends RuntimeException {
   }
 
   /** The body was not valid JSON (-32700). */
-  public static final class ParseError extends ClewException {
+  public static final class ParseError extends JsonRpcException {
     @Serial private static final long serialVersionUID = 1L;
 
     /** Creates a parse error. */
@@ -53,7 +57,7 @@ public abstract sealed class ClewException extends RuntimeException {
   }
 
   /** The message was not a valid JSON-RPC request (-32600). */
-  public static final class InvalidRequest extends ClewException {
+  public static final class InvalidRequest extends JsonRpcException {
     @Serial private static final long serialVersionUID = 1L;
 
     /** Creates an invalid-request error. */
@@ -63,7 +67,7 @@ public abstract sealed class ClewException extends RuntimeException {
   }
 
   /** The requested method does not exist (-32601). */
-  public static final class MethodNotFound extends ClewException {
+  public static final class MethodNotFound extends JsonRpcException {
     @Serial private static final long serialVersionUID = 1L;
 
     /** Creates a method-not-found error. */
@@ -73,7 +77,7 @@ public abstract sealed class ClewException extends RuntimeException {
   }
 
   /** The method parameters were invalid (-32602). */
-  public static final class InvalidParams extends ClewException {
+  public static final class InvalidParams extends JsonRpcException {
     @Serial private static final long serialVersionUID = 1L;
 
     /** Creates an invalid-params error. */
@@ -88,7 +92,7 @@ public abstract sealed class ClewException extends RuntimeException {
   }
 
   /** An internal server error (-32603). */
-  public static final class InternalError extends ClewException {
+  public static final class InternalError extends JsonRpcException {
     @Serial private static final long serialVersionUID = 1L;
 
     /** Creates an internal error. */
@@ -98,7 +102,7 @@ public abstract sealed class ClewException extends RuntimeException {
   }
 
   /** A spec-defined MCP error with an explicit code, such as -32020. */
-  public static final class ProtocolError extends ClewException {
+  public static final class ProtocolError extends JsonRpcException {
     @Serial private static final long serialVersionUID = 1L;
 
     /** Creates a protocol error with the given code. */

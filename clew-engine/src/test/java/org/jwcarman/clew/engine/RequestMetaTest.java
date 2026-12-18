@@ -22,8 +22,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -85,9 +85,9 @@ class RequestMetaTest {
 
     private void assertInvalid(JsonNode params, String message) {
       assertThatThrownBy(() -> RequestMeta.parse(params))
-          .isInstanceOf(ClewException.InvalidParams.class)
+          .isInstanceOf(JsonRpcException.InvalidParams.class)
           .hasMessage(message)
-          .extracting(e -> ((ClewException) e).code())
+          .extracting(e -> ((JsonRpcException) e).code())
           .isEqualTo(ErrorCodes.INVALID_PARAMS);
     }
 

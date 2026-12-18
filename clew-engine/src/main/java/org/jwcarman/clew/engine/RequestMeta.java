@@ -16,7 +16,7 @@
 package org.jwcarman.clew.engine;
 
 import java.util.Objects;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -55,24 +55,24 @@ public record RequestMeta(
    * request with a protocol version and client capabilities.
    *
    * @param params the request's {@code params}, or null
-   * @throws ClewException.InvalidParams if {@code _meta} or a required field is missing, or the
+   * @throws JsonRpcException.InvalidParams if {@code _meta} or a required field is missing, or the
    *     progress token is neither a string nor an integer
    */
   public static RequestMeta parse(JsonNode params) {
     JsonNode meta = params == null ? null : params.get(META);
     if (meta == null || !meta.isObject()) {
-      throw new ClewException.InvalidParams("Missing _meta");
+      throw new JsonRpcException.InvalidParams("Missing _meta");
     }
     String version = versionIn(meta);
     if (version == null || version.isBlank()) {
-      throw new ClewException.InvalidParams("Missing protocol version");
+      throw new JsonRpcException.InvalidParams("Missing protocol version");
     }
     if (!(meta.get(CLIENT_CAPABILITIES_KEY) instanceof ObjectNode capabilities)) {
-      throw new ClewException.InvalidParams(MISSING_CLIENT_CAPABILITIES);
+      throw new JsonRpcException.InvalidParams(MISSING_CLIENT_CAPABILITIES);
     }
     JsonNode token = meta.get(PROGRESS_TOKEN);
     if (token != null && !token.isString() && !token.isIntegralNumber()) {
-      throw new ClewException.InvalidParams("progressToken must be a string or an integer");
+      throw new JsonRpcException.InvalidParams("progressToken must be a string or an integer");
     }
     return new RequestMeta(version, capabilities, token);
   }

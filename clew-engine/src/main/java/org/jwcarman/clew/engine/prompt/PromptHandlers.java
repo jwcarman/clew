@@ -25,8 +25,8 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.GetPromptResult;
 import org.jwcarman.clew.model.ListPromptsResult;
@@ -109,22 +109,22 @@ public final class PromptHandlers {
 
   private JsonNode get(JsonNode params, RequestContext ctx, ResponseSink sink) {
     if (params == null || !params.isObject()) {
-      throw new ClewException.InvalidParams("prompts/get params must be an object");
+      throw new JsonRpcException.InvalidParams("prompts/get params must be an object");
     }
     JsonNode name = params.get("name");
     if (name == null || !name.isString() || name.asString().isEmpty()) {
-      throw new ClewException.InvalidParams("prompts/get requires a prompt name");
+      throw new JsonRpcException.InvalidParams("prompts/get requires a prompt name");
     }
     RegisteredPrompt prompt =
         prompts
             .find(name.asString())
             .orElseThrow(
-                () -> new ClewException.InvalidParams("Unknown prompt: " + name.asString()));
+                () -> new JsonRpcException.InvalidParams("Unknown prompt: " + name.asString()));
     JsonNode arguments = params.get("arguments");
     if (arguments == null) {
       arguments = wire.createObjectNode();
     } else if (!arguments.isObject()) {
-      throw new ClewException.InvalidParams("prompts/get arguments must be an object");
+      throw new JsonRpcException.InvalidParams("prompts/get arguments must be an object");
     }
     requireStringValues(arguments);
     String promptName = prompt.signature().name();
@@ -157,7 +157,7 @@ public final class PromptHandlers {
   private static void requireStringValues(JsonNode arguments) {
     for (Map.Entry<String, JsonNode> argument : arguments.properties()) {
       if (!argument.getValue().isString()) {
-        throw new ClewException.InvalidParams(
+        throw new JsonRpcException.InvalidParams(
             "Argument '%s' must be a string".formatted(LogSafe.clientString(argument.getKey())));
       }
     }
@@ -173,7 +173,7 @@ public final class PromptHandlers {
       return wire.valueToTree(result);
     } catch (RuntimeException e) {
       LOG.warn("Mapping the result of prompt '{}' failed", promptName, e);
-      throw new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+      throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
   }
 }

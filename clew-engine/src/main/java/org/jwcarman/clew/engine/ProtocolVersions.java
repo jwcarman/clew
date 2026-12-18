@@ -15,8 +15,8 @@
  */
 package org.jwcarman.clew.engine;
 
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.model.ProtocolVersion;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -29,7 +29,7 @@ public final class ProtocolVersions {
   /**
    * Requires {@code version} to be one clew supports.
    *
-   * @throws ClewException.ProtocolError the {@code UnsupportedProtocolVersionError} {@code
+   * @throws JsonRpcException.ProtocolError the {@code UnsupportedProtocolVersionError} {@code
    *     schema.ts} defines: code -32022 with {@code data} of {@code requested} and {@code
    *     supported}
    */
@@ -41,7 +41,7 @@ public final class ProtocolVersions {
     ObjectNode data = nodes.objectNode();
     data.put("requested", version);
     data.set("supported", nodes.arrayNode().add(ProtocolVersion.CURRENT));
-    throw new ClewException.ProtocolError(
+    throw new JsonRpcException.ProtocolError(
         ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION, "Unsupported protocol version: " + version, data);
   }
 

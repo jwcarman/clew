@@ -21,9 +21,9 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.internal.GuardedSink;
 import org.jwcarman.clew.engine.internal.InFlightRequests;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -193,17 +193,17 @@ public final class ClewEngine {
   private JsonRpcResponse dispatch(JsonRpcRequest request, RequestContext ctx, GuardedSink sink) {
     if (ctx.meta() == null) {
       // The spec requires _meta on every request; a transport that did not parse one gets -32602.
-      throw new ClewException.InvalidParams("Missing _meta");
+      throw new JsonRpcException.InvalidParams("Missing _meta");
     }
     // The version comes first, so a client on another version always learns the supported ones.
     ProtocolVersions.requireSupported(ctx.protocolVersion());
     if (ctx.meta().clientCapabilities() == null) {
       // RequestMeta.parse enforces this on HTTP; other transports get the same rule here.
-      throw new ClewException.InvalidParams(RequestMeta.MISSING_CLIENT_CAPABILITIES);
+      throw new JsonRpcException.InvalidParams(RequestMeta.MISSING_CLIENT_CAPABILITIES);
     }
     MethodHandler handler = registry.find(request.method()).orElse(null);
     if (handler == null) {
-      throw new ClewException.MethodNotFound("Method not found: " + request.method());
+      throw new JsonRpcException.MethodNotFound("Method not found: " + request.method());
     }
     JsonNode result = handler.handle(request.params(), ctx, sink);
     if (result == null) {
@@ -221,7 +221,7 @@ public final class ClewEngine {
       Thread.currentThread().interrupt();
       return null;
     }
-    if (e instanceof ClewException clew) {
+    if (e instanceof JsonRpcException clew) {
       return new JsonRpcError(request.id(), clew.code(), clew.getMessage(), clew.data());
     }
     if (LOG.isWarnEnabled()) {

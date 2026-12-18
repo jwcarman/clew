@@ -21,12 +21,12 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.engine.jsonrpc.ClewException.InternalError;
-import org.jwcarman.clew.engine.jsonrpc.ClewException.InvalidParams;
-import org.jwcarman.clew.engine.jsonrpc.ClewException.InvalidRequest;
-import org.jwcarman.clew.engine.jsonrpc.ClewException.MethodNotFound;
-import org.jwcarman.clew.engine.jsonrpc.ClewException.ParseError;
-import org.jwcarman.clew.engine.jsonrpc.ClewException.ProtocolError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InternalError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.MethodNotFound;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ParseError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)

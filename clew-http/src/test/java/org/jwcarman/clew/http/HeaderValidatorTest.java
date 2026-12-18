@@ -23,8 +23,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -68,7 +68,7 @@ class HeaderValidatorTest {
   private void assertHeaderMismatch(HttpHeaders headers, JsonRpcMessage message) {
     assertThatThrownBy(() -> validator.validate(headers, message))
         .isInstanceOfSatisfying(
-            ClewException.ProtocolError.class,
+            JsonRpcException.ProtocolError.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH));
   }
 

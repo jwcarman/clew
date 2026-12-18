@@ -46,7 +46,7 @@ import java.lang.annotation.Target;
  *
  * <p>To fail the request itself with a JSON-RPC error instead of an error result, throw {@link
  * ClewProtocolException}, or have a translator return a {@link ProtocolError}. Throwing
- * clew-engine's internal {@code ClewException} (or any of its subclasses) from a tool is not
+ * clew-engine's internal {@code JsonRpcException} (or any of its subclasses) from a tool is not
  * supported: it is not part of the API and its handling may change in any version.
  */
 @Documented

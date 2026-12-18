@@ -36,8 +36,8 @@ import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
@@ -146,12 +146,12 @@ class HandlerFailuresTest {
     return logs.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
   }
 
-  private ClewException failure(RuntimeException thrown) {
+  private JsonRpcException failure(RuntimeException thrown) {
     return failures.toProtocolFailure(LABEL, thrown);
   }
 
-  private void assertInternalError(ClewException error, String secret) {
-    assertThat(error).isInstanceOf(ClewException.InternalError.class);
+  private void assertInternalError(JsonRpcException error, String secret) {
+    assertThat(error).isInstanceOf(JsonRpcException.InternalError.class);
     assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
     assertThat(error).hasMessage("Internal error");
     assertThat(error.data()).isNull();
@@ -163,10 +163,10 @@ class HandlerFailuresTest {
 
     @Test
     void code_message_and_data_are_kept() {
-      ClewException error =
+      JsonRpcException error =
           failures.fromProtocolError(ProtocolError.of(-32000, "bad").withData(Map.of("id", 7)));
 
-      assertThat(error).isInstanceOf(ClewException.ProtocolError.class);
+      assertThat(error).isInstanceOf(JsonRpcException.ProtocolError.class);
       assertThat(error.code()).isEqualTo(-32000);
       assertThat(error).hasMessage("bad");
       assertThat(error.data().get("id").asInt()).isEqualTo(7);
@@ -174,7 +174,7 @@ class HandlerFailuresTest {
 
     @Test
     void no_data_means_no_data_node() {
-      ClewException error = failures.fromProtocolError(ProtocolError.invalidParams("bad"));
+      JsonRpcException error = failures.fromProtocolError(ProtocolError.invalidParams("bad"));
 
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error.data()).isNull();
@@ -182,7 +182,7 @@ class HandlerFailuresTest {
 
     @Test
     void resource_not_found_carries_the_uri() {
-      ClewException error =
+      JsonRpcException error =
           failures.fromProtocolError(ProtocolError.resourceNotFound("test://missing"));
 
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
@@ -192,7 +192,7 @@ class HandlerFailuresTest {
 
     @Test
     void data_that_will_not_serialize_is_an_internal_error_and_a_warning() {
-      ClewException error =
+      JsonRpcException error =
           failures.fromProtocolError(
               ProtocolError.of(-32000, "bad").withData(new Unserializable()));
 
@@ -211,10 +211,10 @@ class HandlerFailuresTest {
 
     @Test
     void is_invalid_params_naming_the_argument() {
-      ClewException error =
+      JsonRpcException error =
           failure(new ArgumentException("city", "Missing required argument: city"));
 
-      assertThat(error).isInstanceOf(ClewException.InvalidParams.class);
+      assertThat(error).isInstanceOf(JsonRpcException.InvalidParams.class);
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error).hasMessage("Missing required argument: city");
       assertThat(warnings()).isEmpty();
@@ -256,7 +256,7 @@ class HandlerFailuresTest {
 
     @Test
     void sends_its_code_message_and_data() {
-      ClewException error =
+      JsonRpcException error =
           failure(
               new ClewProtocolException(
                   ProtocolError.of(-32000, "Unknown city").withData(Map.of("city", "Atlantis")),
@@ -271,7 +271,7 @@ class HandlerFailuresTest {
 
     @Test
     void with_a_tool_error_translator_is_an_internal_error_with_the_hint() {
-      ClewException error = failure(new ToolTranslatedProtocol());
+      JsonRpcException error = failure(new ToolTranslatedProtocol());
 
       assertInternalError(error, "own error");
       assertThat(warnings())
@@ -281,7 +281,7 @@ class HandlerFailuresTest {
 
     @Test
     void with_a_translator_is_translated_first() {
-      ClewException error = failure(new Translated());
+      JsonRpcException error = failure(new Translated());
 
       assertThat(error.code()).isEqualTo(-32001);
       assertThat(error).hasMessage("translated");
@@ -293,7 +293,7 @@ class HandlerFailuresTest {
 
     @Test
     void protocol_error_is_sent() {
-      ClewException error =
+      JsonRpcException error =
           failure(new MethodInvocationException("wrapped", new CityMissing("city secret")));
 
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
@@ -304,7 +304,7 @@ class HandlerFailuresTest {
 
     @Test
     void tool_error_is_an_internal_error_with_the_hint() {
-      ClewException error = failure(new ToolTranslated());
+      JsonRpcException error = failure(new ToolTranslated());
 
       assertInternalError(error, "for tools");
       assertThat(warnings())
@@ -320,7 +320,7 @@ class HandlerFailuresTest {
 
     @Test
     void that_throws_is_an_internal_error_logging_both_failures() {
-      ClewException error = failure(new Fragile());
+      JsonRpcException error = failure(new Fragile());
 
       assertInternalError(error, "secret");
       assertThat(warnings()).hasSize(2);
@@ -335,7 +335,7 @@ class HandlerFailuresTest {
 
     @Test
     void that_returns_null_is_an_internal_error_and_one_warning() {
-      ClewException error = failure(new ReturnsNothing());
+      JsonRpcException error = failure(new ReturnsNothing());
 
       assertInternalError(error, "null");
       assertThat(warnings())
@@ -355,7 +355,7 @@ class HandlerFailuresTest {
 
     @Test
     void is_an_internal_error_hiding_its_message_with_one_warning() {
-      ClewException error = failure(new RuntimeException("secret"));
+      JsonRpcException error = failure(new RuntimeException("secret"));
 
       assertInternalError(error, "secret");
       assertThat(warnings())
@@ -371,7 +371,7 @@ class HandlerFailuresTest {
 
     @Test
     void a_clew_tool_exception_is_an_internal_error_with_the_hint() {
-      ClewException error = failure(new ClewToolException("tool secret"));
+      JsonRpcException error = failure(new ClewToolException("tool secret"));
 
       assertInternalError(error, "tool secret");
       assertThat(warnings())
@@ -387,7 +387,7 @@ class HandlerFailuresTest {
 
     @Test
     void a_wrapped_checked_exception_without_a_translator_is_logged_unwrapped() {
-      ClewException error =
+      JsonRpcException error =
           failure(new MethodInvocationException("wrapped", new Exception("checked secret")));
 
       assertInternalError(error, "checked secret");
@@ -408,7 +408,7 @@ class HandlerFailuresTest {
 
     @Test
     void is_an_internal_error_with_one_warning_naming_the_handler() {
-      ClewException error = failures.nullResult(LABEL);
+      JsonRpcException error = failures.nullResult(LABEL);
 
       assertInternalError(error, "null");
       assertThat(warnings())
@@ -424,7 +424,7 @@ class HandlerFailuresTest {
 
     @Test
     void a_bad_result_is_an_internal_error_with_one_warning_naming_the_problem() {
-      ClewException error = failures.badResult(LABEL, "returned a null message");
+      JsonRpcException error = failures.badResult(LABEL, "returned a null message");
 
       assertInternalError(error, "message");
       assertThat(warnings())
@@ -474,7 +474,7 @@ class HandlerFailuresTest {
 
     @Test
     void a_clew_exception_is_rethrown() {
-      var thrown = new ClewException.InvalidParams("nope");
+      var thrown = new JsonRpcException.InvalidParams("nope");
 
       assertThatThrownBy(() -> failure(thrown)).isSameAs(thrown);
     }

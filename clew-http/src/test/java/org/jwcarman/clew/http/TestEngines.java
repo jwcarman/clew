@@ -28,7 +28,7 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolHandlers;
@@ -141,7 +141,7 @@ final class TestEngines {
     methods.register(
         "test/fail",
         (params, ctx, sink) -> {
-          throw new ClewException.InvalidParams("nope");
+          throw new JsonRpcException.InvalidParams("nope");
         });
     methods.register(
         "test/error",

@@ -23,8 +23,8 @@ import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.api.TranslatedError;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.internal.Cancellation;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,7 +58,7 @@ public final class HandlerFailures {
    * Returns the JSON-RPC error for {@code error}. Data that will not serialize is a clew-side
    * failure: it is logged and the client gets only an internal error.
    */
-  public ClewException fromProtocolError(ProtocolError error) {
+  public JsonRpcException fromProtocolError(ProtocolError error) {
     JsonNode data;
     try {
       data = error.data() == null ? null : binding.valueToTree(error.data());
@@ -68,15 +68,15 @@ public final class HandlerFailures {
           error.code(),
           ErrorCodes.INTERNAL_ERROR_MESSAGE,
           e);
-      return new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+      return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
-    return new ClewException.ProtocolError(error.code(), error.message(), data);
+    return new JsonRpcException.ProtocolError(error.code(), error.message(), data);
   }
 
   /**
    * Returns the JSON-RPC error for an exception a prompt, resource or completion handler threw.
    *
-   * <p>A cancellation or a {@link ClewException} is rethrown as it is; a bad argument is invalid
+   * <p>A cancellation or a {@link JsonRpcException} is rethrown as it is; a bad argument is invalid
    * params naming it; an {@link Error} cause of clew's invoker wrapper is rethrown; a translator's
    * {@link ProtocolError} or a {@link ClewProtocolException} is sent; anything else, a tool's
    * {@link ToolError} or {@link ClewToolException} included, is logged at WARN and the client gets
@@ -84,8 +84,8 @@ public final class HandlerFailures {
    *
    * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
    */
-  public ClewException toProtocolFailure(String handlerLabel, RuntimeException thrown) {
-    if (Cancellation.isCancellation(thrown) || thrown instanceof ClewException) {
+  public JsonRpcException toProtocolFailure(String handlerLabel, RuntimeException thrown) {
+    if (Cancellation.isCancellation(thrown) || thrown instanceof JsonRpcException) {
       throw thrown;
     }
     if (thrown instanceof ArgumentException argument) {
@@ -96,7 +96,7 @@ public final class HandlerFailures {
           argument.parameterName(),
           argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
           argument.getMessage());
-      return new ClewException.InvalidParams(argument.getMessage());
+      return new JsonRpcException.InvalidParams(argument.getMessage());
     }
     // Only clew's own invoker wrapper is unwrapped: a checked exception from the handler body
     // arrives as a MethodInvocationException whose cause is the original.
@@ -131,7 +131,7 @@ public final class HandlerFailures {
         ErrorCodes.INTERNAL_ERROR_MESSAGE,
         toolType ? TOOL_TYPE_HINT : "",
         cause);
-    return new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
   }
 
   /**
@@ -140,7 +140,7 @@ public final class HandlerFailures {
    *
    * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
    */
-  public ClewException nullResult(String handlerLabel) {
+  public JsonRpcException nullResult(String handlerLabel) {
     return badResult(handlerLabel, "returned null");
   }
 
@@ -151,17 +151,17 @@ public final class HandlerFailures {
    * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
    * @param problem what the handler did, such as {@code "returned null"}
    */
-  public ClewException badResult(String handlerLabel, String problem) {
+  public JsonRpcException badResult(String handlerLabel, String problem) {
     LOG.warn(
         "{} {}; the client was told only \"{}\". Return a value, or throw"
             + " ClewProtocolException to send a protocol error.",
         LogSafe.clientString(handlerLabel),
         problem,
         ErrorCodes.INTERNAL_ERROR_MESSAGE);
-    return new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
   }
 
-  private static ClewException translatorFailed(
+  private static JsonRpcException translatorFailed(
       String label, Throwable cause, RuntimeException translatorFailure) {
     boolean returnedNull = ExceptionTranslators.returnedNull(translatorFailure);
     LOG.warn(
@@ -178,6 +178,6 @@ public final class HandlerFailures {
           label,
           translatorFailure);
     }
-    return new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
   }
 }

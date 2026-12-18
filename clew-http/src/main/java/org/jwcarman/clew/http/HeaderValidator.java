@@ -18,8 +18,8 @@ package org.jwcarman.clew.http;
 import java.util.Objects;
 import java.util.Set;
 import org.jwcarman.clew.engine.RequestMeta;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -45,7 +45,7 @@ final class HeaderValidator {
   /**
    * Validates the headers against the message.
    *
-   * @throws ClewException.ProtocolError with code -32020 if a header is missing or disagrees
+   * @throws JsonRpcException.ProtocolError with code -32020 if a header is missing or disagrees
    */
   void validate(HttpHeaders headers, JsonRpcMessage message) {
     String method;
@@ -82,7 +82,7 @@ final class HeaderValidator {
     }
   }
 
-  private static ClewException.ProtocolError mismatch(String message) {
-    return new ClewException.ProtocolError(ErrorCodes.HEADER_MISMATCH, message);
+  private static JsonRpcException.ProtocolError mismatch(String message) {
+    return new JsonRpcException.ProtocolError(ErrorCodes.HEADER_MISMATCH, message);
   }
 }

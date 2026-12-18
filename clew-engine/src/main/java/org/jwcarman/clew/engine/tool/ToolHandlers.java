@@ -36,8 +36,8 @@ import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.internal.Cancellation;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ListToolsResult;
@@ -134,21 +134,22 @@ public final class ToolHandlers {
 
   private JsonNode call(JsonNode params, RequestContext ctx, ResponseSink sink) {
     if (params == null || !params.isObject()) {
-      throw new ClewException.InvalidParams("tools/call params must be an object");
+      throw new JsonRpcException.InvalidParams("tools/call params must be an object");
     }
     JsonNode name = params.get("name");
     if (name == null || !name.isString() || name.asString().isEmpty()) {
-      throw new ClewException.InvalidParams("tools/call requires a tool name");
+      throw new JsonRpcException.InvalidParams("tools/call requires a tool name");
     }
     RegisteredTool tool =
         tools
             .find(name.asString())
-            .orElseThrow(() -> new ClewException.InvalidParams("Unknown tool: " + name.asString()));
+            .orElseThrow(
+                () -> new JsonRpcException.InvalidParams("Unknown tool: " + name.asString()));
     JsonNode arguments = params.get("arguments");
     if (arguments == null) {
       arguments = json.createObjectNode();
     } else if (!arguments.isObject()) {
-      throw new ClewException.InvalidParams("tools/call arguments must be an object");
+      throw new JsonRpcException.InvalidParams("tools/call arguments must be an object");
     }
     HandlerContext context =
         new HandlerContext(
@@ -190,12 +191,12 @@ public final class ToolHandlers {
       return json.valueToTree(result.get());
     } catch (RuntimeException e) {
       LOG.warn("Mapping the result of tool '{}' failed", tool.signature().name(), e);
-      throw new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+      throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
   }
 
   private CallToolResult failure(RegisteredTool tool, RuntimeException e) {
-    if (Cancellation.isCancellation(e) || e instanceof ClewException) {
+    if (Cancellation.isCancellation(e) || e instanceof JsonRpcException) {
       throw e;
     }
     if (e instanceof ArgumentException argument) {

@@ -58,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `(message)`, `(message, cause)`, `(toolError)` and `(toolError, cause)`, so a code and details
   travel only inside a `ToolError`:
   `throw new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND"))`. Throwing
-  clew-engine's internal `ClewException` from a tool is not supported.
+  clew-engine's internal `JsonRpcException` from a tool is not supported.
 - User-throwable protocol errors (`clew-api`): `ProtocolError`, a new `TranslatedError` permit,
   is a JSON-RPC error with a code, a message and optional data. Create one with
   `ProtocolError.of(code, message)`, `ProtocolError.invalidParams(message)` (-32602) or
