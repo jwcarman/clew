@@ -33,6 +33,7 @@ class TaskExecutionTest {
   private static final Instant DEADLINE = T0.plus(Duration.ofHours(1));
   private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)));
   private static final Lease RENEWED = new Lease("node-a", T0.plus(Duration.ofSeconds(40)));
+  private static final Lease LAST = new Lease("node-a", T0.plus(Duration.ofSeconds(60)));
   private static final Lease LATER = new Lease("node-a", T0.plus(Duration.ofSeconds(50)));
   private static final Lease OTHER = new Lease("node-b", T0.plus(Duration.ofSeconds(30)));
 
@@ -73,7 +74,7 @@ class TaskExecutionTest {
     void accepts_the_lease_being_renewed_after_its_own() {
       TaskExecution execution = execution();
 
-      execution.renewing(RENEWED);
+      execution.renewing(RENEWED, T0);
 
       assertThat(execution.leases()).containsExactly(OWN, RENEWED);
       assertThat(execution.leases()).doesNotContain(OTHER);
@@ -82,7 +83,7 @@ class TaskExecutionTest {
     @Test
     void holds_only_the_renewed_lease_once_the_renewal_is_done() {
       TaskExecution execution = execution();
-      execution.renewing(RENEWED);
+      execution.renewing(RENEWED, T0);
 
       execution.renewed(RENEWED);
 
@@ -93,18 +94,49 @@ class TaskExecutionTest {
     @Test
     void keeps_accepting_an_unconfirmed_renewal_alongside_a_later_one() {
       TaskExecution execution = execution();
-      execution.renewing(RENEWED);
+      execution.renewing(RENEWED, T0);
 
-      execution.renewing(LATER);
+      execution.renewing(LATER, T0);
 
-      assertThat(execution.leases()).containsExactly(OWN, RENEWED, LATER);
+      assertThat(execution.leases()).containsExactly(OWN, LATER, RENEWED);
+    }
+
+    @Test
+    void drops_an_unconfirmed_renewal_that_has_expired_when_a_later_one_is_added() {
+      TaskExecution execution = execution();
+      execution.renewing(RENEWED, T0);
+      execution.renewing(LATER, T0);
+
+      execution.renewing(LAST, RENEWED.expiresAt());
+
+      assertThat(execution.leases()).containsExactly(OWN, LAST, LATER);
+      assertThat(execution.pendingLeases()).isEqualTo(2);
+    }
+
+    @Test
+    void keeps_the_newest_unconfirmed_renewal_even_once_it_has_expired() {
+      TaskExecution execution = execution();
+      execution.renewing(RENEWED, T0);
+
+      execution.renewing(LAST, LAST.expiresAt());
+
+      assertThat(execution.leases()).containsExactly(OWN, LAST, RENEWED);
+    }
+
+    @Test
+    void never_drops_its_own_lease_however_late() {
+      TaskExecution execution = execution();
+
+      execution.renewing(LAST, LAST.expiresAt());
+
+      assertThat(execution.leases()).containsExactly(OWN, LAST);
     }
 
     @Test
     void drops_every_unconfirmed_renewal_once_a_later_one_is_confirmed() {
       TaskExecution execution = execution();
-      execution.renewing(RENEWED);
-      execution.renewing(LATER);
+      execution.renewing(RENEWED, T0);
+      execution.renewing(LATER, T0);
 
       execution.renewed(LATER);
 

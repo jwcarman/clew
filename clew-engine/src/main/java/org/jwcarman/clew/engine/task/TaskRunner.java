@@ -299,6 +299,12 @@ public final class TaskRunner implements AutoCloseable {
     return executions.containsKey(taskId);
   }
 
+  /** How many unconfirmed renewals the task's execution here keeps; 0 if it does not run here. */
+  int pendingLeases(String taskId) {
+    TaskExecution execution = executions.get(taskId);
+    return execution == null ? 0 : execution.pendingLeases();
+  }
+
   private void requireOpen() {
     if (closed) {
       throw new IllegalStateException("The task runner is closed");
@@ -550,12 +556,12 @@ public final class TaskRunner implements AutoCloseable {
   /**
    * Renews the execution's lease to a new one, from whichever lease it may hold: its own, or one a
    * renewal that threw may have stored. Fails nothing if the store throws; the new lease then stays
-   * accepted until a later renewal is confirmed.
+   * accepted until a later renewal is confirmed, or it has expired and a newer one was minted.
    */
   private void renew(TaskExecution execution) {
     Instant now = clock.instant();
     Lease renewed = newLease(now);
-    execution.renewing(renewed);
+    execution.renewing(renewed, now);
     if (renewFromAny(execution, renewed) && !execution.expired(now)) {
       execution.renewed(renewed);
       return;
@@ -566,10 +572,16 @@ public final class TaskRunner implements AutoCloseable {
     execution.stop();
   }
 
-  /** Whether the store renewed the lease to {@code renewed} from one the execution may hold. */
+  /**
+   * Whether the store renewed the lease to {@code renewed} from one the execution may hold: its
+   * own, then each unconfirmed one, newest first. The lease just minted is never tried as the one
+   * held, unless it is also the execution's own.
+   */
   private boolean renewFromAny(TaskExecution execution, Lease renewed) {
+    Lease own = execution.lease();
     for (Lease held : execution.leases()) {
-      if (store.renewLease(execution.taskId(), held, renewed)) {
+      boolean minted = held.equals(renewed) && !held.equals(own);
+      if (!minted && store.renewLease(execution.taskId(), held, renewed)) {
         return true;
       }
     }

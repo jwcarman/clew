@@ -33,8 +33,8 @@ import java.util.function.Consumer;
  * execution's own. While the heartbeat renews it, the renewed lease is accepted as well, and a
  * write refused under the leases it read reads them again, so a write racing the renewal is not
  * refused. A renewal whose outcome is unknown, because the store threw, may have applied: its lease
- * stays accepted, alongside any later one, until a renewal is confirmed. Every lease accepted is
- * one this execution made.
+ * stays accepted, alongside any later one, until a renewal is confirmed or it has expired and a
+ * newer one has been minted. Every lease accepted is one this execution made.
  */
 final class TaskExecution {
 
@@ -95,7 +95,7 @@ final class TaskExecution {
 
   /**
    * The leases this execution's writes may be fenced by: its own, then each one a renewal not yet
-   * confirmed may have stored, oldest first. A write is tried under each in turn.
+   * confirmed may have stored, newest first. A write is tried under each in turn.
    */
   List<Lease> leases() {
     // The order is load-bearing: renewed() writes lease before it clears pending, so reading
@@ -105,7 +105,7 @@ final class TaskExecution {
     Lease current = lease.get();
     List<Lease> all = new ArrayList<>(unconfirmed.size() + 1);
     all.add(current);
-    for (Lease next : unconfirmed) {
+    for (Lease next : unconfirmed.reversed()) {
       if (!all.contains(next)) {
         all.add(next);
       }
@@ -116,14 +116,32 @@ final class TaskExecution {
   /**
    * Accepts {@code next} as well, from just before the store is asked to renew to it until a
    * renewal is confirmed.
+   *
+   * <p>Unconfirmed leases that have expired at {@code now} are dropped, except the newest: a lease
+   * that has expired may be taken over by any node, so writing under it again could only fail or be
+   * lost, and the worst a dropped one causes is a conservative stop. So while renewals keep
+   * failing, at most one lease per heartbeat within a lease duration is kept, plus the newest.
    */
-  void renewing(Lease next) {
+  void renewing(Lease next, Instant now) {
     Objects.requireNonNull(next, "next");
+    Objects.requireNonNull(now, "now");
     pending.updateAndGet(leases -> {
-      List<Lease> more = new ArrayList<>(leases);
-      more.add(next);
-      return List.copyOf(more);
+      List<Lease> kept = new ArrayList<>(leases.size() + 1);
+      int newest = leases.size() - 1;
+      for (int i = 0; i < leases.size(); i++) {
+        Lease unconfirmed = leases.get(i);
+        if (i == newest || unconfirmed.expiresAt().isAfter(now)) {
+          kept.add(unconfirmed);
+        }
+      }
+      kept.add(next);
+      return List.copyOf(kept);
     });
+  }
+
+  /** How many renewals are unconfirmed. */
+  int pendingLeases() {
+    return pending.get().size();
   }
 
   /** The store renewed the lease to {@code next}: no earlier renewal can be stored any more. */

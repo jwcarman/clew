@@ -1696,6 +1696,73 @@ class TaskRunnerTest {
     }
 
     @Test
+    void a_long_outage_keeps_only_the_leases_that_could_still_be_stored()
+        throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      AtomicBoolean down = new AtomicBoolean(true);
+      AtomicInteger calls = new AtomicInteger();
+      store.beforeUpdate(id -> {
+        calls.incrementAndGet();
+        if (down.get()) {
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+      long bound = LEASE.dividedBy(HEARTBEAT) + 1;
+
+      for (int beat = 0; beat < 50; beat++) {
+        clock.advance(HEARTBEAT);
+        heartbeat.beat();
+        assertThat(runner.pendingLeases(ID)).isLessThanOrEqualTo((int) bound);
+      }
+      down.set(false);
+      calls.set(0);
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+
+      assertThat(calls).hasValueLessThanOrEqualTo(2);
+      assertThat(runner.pendingLeases(ID)).isZero();
+      assertThat(stored().lease().expiresAt()).isEqualTo(clock.instant().plus(LEASE));
+      assertThat(work.interrupted).isFalse();
+      work.release.countDown();
+    }
+
+    @Test
+    void a_renewal_that_applied_then_threw_survives_a_later_one_that_threw_before_applying()
+        throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      AtomicInteger beat = new AtomicInteger();
+      // Beat 1 applies R1, then throws; beat 2 throws before it applies R2.
+      store.afterRenewal(() -> {
+        if (beat.get() == 1) {
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+      store.beforeUpdate(id -> {
+        if (beat.get() == 2) {
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+
+      for (int i = 1; i <= 3; i++) {
+        beat.set(i);
+        clock.advance(HEARTBEAT);
+        heartbeat.beat();
+      }
+
+      assertThat(stored().lease().expiresAt())
+          .isEqualTo(T0.plus(HEARTBEAT.multipliedBy(3)).plus(LEASE));
+      assertThat(runner.pendingLeases(ID)).isZero();
+      assertThat(work.interrupted).isFalse();
+      work.release.countDown();
+      threads.joinAll();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+    }
+
+    @Test
     void writes_pass_under_a_renewal_the_store_applied_before_throwing()
         throws InterruptedException {
       AtomicBoolean thrown = new AtomicBoolean();
