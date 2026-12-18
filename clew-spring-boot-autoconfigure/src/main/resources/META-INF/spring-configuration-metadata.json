@@ -21,6 +21,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
     },
     {
+      "name": "clew.tasks.redis",
+      "type": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties"
+    },
+    {
       "name": "clew.banner",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
@@ -159,6 +164,13 @@
       "description": "The least time between an execution's progress status messages; must be positive.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
       "defaultValue": "1s"
+    },
+    {
+      "name": "clew.tasks.redis.key-prefix",
+      "type": "java.lang.String",
+      "description": "What every task's Redis key starts with, when clew-task-redis keeps the tasks; the task ID follows it.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
+      "defaultValue": "clew:task:"
     },
     {
       "name": "clew.banner.enabled",

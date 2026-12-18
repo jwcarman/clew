@@ -471,3 +471,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The conformance run has a third pass, the ten scenarios of the tasks extension, with
   `expected-failures-tasks.yaml` (43 checks pass; the one failing check is listed with its
   reason), and `TasksIT` runs the task lifecycle over HTTP.
+- `clew-task-redis`: a Redis `TaskStore` (`org.jwcarman.clew.task.redis.RedisTaskStore`, public
+  API) that shares tasks between nodes and keeps them across restarts. Each task is one hash at
+  `<prefix><taskId>` with a field for every part of the task and a `version`; create and update
+  are Lua scripts, and an update writes only the fields it changed, so a lease renewal does not
+  rewrite the journal. Redis expires a task's key at its creation time plus its ttl, as garbage
+  collection only: the engine still judges expiry on every read. With `clew-task-redis` on the
+  classpath and a `RedisConnectionFactory` bean, it is the task store. `clew.tasks.redis.key-prefix`
+  sets the key prefix (default `clew:task:`). Without a connection factory, startup fails naming
+  the cause unless `clew.tasks.store=memory`.
+- `TaskJson` (`org.jwcarman.clew.engine.task`, public) writes the JSON trees of a task as text and
+  reads them back with their exact numbers, for store implementations. `TaskRequest`,
+  `TaskPhase` and `Lease` keep instants and the ttl to the millisecond.
