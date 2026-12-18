@@ -630,7 +630,9 @@ The `Mcp-Name: <taskId>` routing header for task methods sits in
   with Micrometer's `ContextSnapshot` (context-propagation, the library
   Spring uses) propagating every registered thread-local context, such as
   the security and observation context.
-- **Status mapping.** Unknown method gets `404`. Once a response has
+- **Status mapping.** Unknown method gets `404`. Client errors (-32700,
+  -32600, -32602, -32020, -32021, -32022) get `400`; the server's own
+  errors get `200`, the error in the body. Once a response has
   committed as SSE, errors are delivered in the stream.
 - **`notifications/cancelled`.** Honoured only from an authenticated
   caller (the servlet `Principal`'s name) for a request the same principal

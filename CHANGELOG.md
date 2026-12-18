@@ -238,6 +238,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Streamable HTTP transport (`clew-http`): one `POST` endpoint answering with JSON, or with
   SSE once a handler sends a notification; MCP routing headers validated against the body.
   Error responses omit an unknown `id` and echo the request's `id` once the message has parsed.
+  A plain JSON error is HTTP 400 for client errors (-32700, -32600, -32602, -32020, -32021,
+  -32022), 404 for an unknown method (-32601) and 200 for the server's own errors.
 - Request envelope checks on the Streamable HTTP transport, all before dispatch: every request
   must carry `_meta` with `io.modelcontextprotocol/protocolVersion` and
   `io.modelcontextprotocol/clientCapabilities` (an object; `clientInfo` stays optional), and a
