@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -46,6 +47,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -118,6 +120,53 @@ class ClewEngineAutoConfigurationTest {
     @ClewPrompt
     public String both() {
       return "both";
+    }
+  }
+
+  /** A resource bean. */
+  public static class Readme {
+    @ClewResource(uri = "docs://readme", description = "The read-me", mimeType = "text/markdown")
+    public String readme() {
+      return "# Read me";
+    }
+  }
+
+  /** Another bean that declares a resource at the same URI as {@link Readme}. */
+  public static class OtherReadme {
+    @ClewResource(uri = "docs://readme", name = "other")
+    public String other() {
+      return "# Other";
+    }
+  }
+
+  /** A method that is both a tool and a resource, which fails startup. */
+  public static class ToolAndResource {
+    @ClewTool
+    @ClewResource(uri = "docs://both")
+    public String both() {
+      return "both";
+    }
+  }
+
+  /** A resource bean whose URI is relative, which fails startup. */
+  public static class RelativeResource {
+    @ClewResource(uri = "readme")
+    public String readme() {
+      return "relative";
+    }
+  }
+
+  /** An interface that carries the resource annotation on its method only. */
+  public interface AnnotatedResource {
+    @ClewResource(uri = "docs://notes")
+    String notes();
+  }
+
+  /** Implements {@link AnnotatedResource} without repeating the annotation. */
+  public static class UnannotatedResourceImpl implements AnnotatedResource {
+    @Override
+    public String notes() {
+      return "notes";
     }
   }
 
@@ -394,6 +443,7 @@ class ClewEngineAutoConfigurationTest {
         assertThat(context).hasSingleBean(ExceptionTranslators.class);
         assertThat(context).hasSingleBean(HandlerFailures.class);
         assertThat(context).hasSingleBean(PromptRegistry.class);
+        assertThat(context).hasSingleBean(ResourceRegistry.class);
         assertThat(context).hasSingleBean(ClewEngine.class);
         MethodRegistry methods = context.getBean(MethodRegistry.class);
         assertThat(methods.find("server/discover")).isPresent();
@@ -402,6 +452,8 @@ class ClewEngineAutoConfigurationTest {
         assertThat(methods.find("tools/call")).isEmpty();
         assertThat(methods.find("prompts/list")).isEmpty();
         assertThat(methods.find("prompts/get")).isEmpty();
+        assertThat(methods.find("resources/list")).isEmpty();
+        assertThat(methods.find("resources/read")).isEmpty();
       });
     }
 
@@ -539,6 +591,75 @@ class ClewEngineAutoConfigurationTest {
                 .contains("twoFaced")
                 .contains(ToolAndPrompt.class.getName() + ".both")
                 .contains("@ClewTool, @ClewPrompt");
+          });
+    }
+
+    @Test
+    void discovers_clew_resource_beans() {
+      runner
+          .withBean(Readme.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ResourceRegistry.class).find("docs://readme")).isPresent();
+
+            JsonNode listed = call(context, "resources/list", "{}").get("resources");
+            assertThat(listed).hasSize(1);
+            assertThat(listed.get(0).get("uri").asString()).isEqualTo("docs://readme");
+            assertThat(listed.get(0).get("name").asString()).isEqualTo("readme");
+            assertThat(listed.get(0).get("description").asString()).isEqualTo("The read-me");
+
+            JsonNode contents =
+                call(context, "resources/read", "{\"uri\":\"docs://readme\"}")
+                    .get("contents")
+                    .get(0);
+            assertThat(contents.get("text").asString()).isEqualTo("# Read me");
+            assertThat(contents.get("mimeType").asString()).isEqualTo("text/markdown");
+            JsonNode capabilities = call(context, "server/discover", "{}").get("capabilities");
+            assertThat(capabilities.get("resources").toString())
+                .isEqualTo("{\"listChanged\":false}");
+            assertThat(capabilities.has("tools")).isFalse();
+            assertThat(capabilities.has("prompts")).isFalse();
+          });
+    }
+
+    @Test
+    void duplicate_resource_uri_fails_naming_both_beans() {
+      runner
+          .withBean("first", Readme.class)
+          .withBean("second", OtherReadme.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("Duplicate resource URI 'docs://readme'")
+                .contains("first")
+                .contains("second")
+                .contains("Readme.readme")
+                .contains("OtherReadme.other");
+          });
+    }
+
+    @Test
+    void a_method_that_is_a_tool_and_a_resource_fails_startup_naming_them() {
+      runner
+          .withBean("twoFaced", ToolAndResource.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("twoFaced")
+                .contains(ToolAndResource.class.getName() + ".both")
+                .contains("@ClewTool, @ClewResource");
+          });
+    }
+
+    @Test
+    void a_relative_resource_uri_fails_startup() {
+      runner
+          .withBean(RelativeResource.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains(RelativeResource.class.getName() + ".readme")
+                .contains("absolute URI");
           });
     }
 
@@ -709,6 +830,23 @@ class ClewEngineAutoConfigurationTest {
                   .contains("promptImpl")
                   .contains("@ClewPrompt")
                   .contains("draft")
+                  .contains("concrete"));
+    }
+
+    @Test
+    void a_resource_annotation_on_an_interface_method_only_is_warned_about() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean("resourceImpl", UnannotatedResourceImpl.class),
+              context -> assertThat(context.getBean(ResourceRegistry.class).isEmpty()).isTrue());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("resourceImpl")
+                  .contains("@ClewResource")
+                  .contains("notes")
                   .contains("concrete"));
     }
 

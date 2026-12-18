@@ -61,6 +61,10 @@ which replaces clew's (that bean is `@ConditionalOnMissingBean`).
 `test_prompt_with_embedded_resource`, `test_prompt_with_image`), returning the messages the
 scenario texts give.
 
+`ConformanceResources` holds the resources the suite's resources scenarios read, as ordinary
+`@ClewResource` methods: `test://static-text` (`text/plain`, the scenario's text) and
+`test://static-binary` (`image/png`, the 1x1 PNG of `ConformanceTools`, returned as bytes).
+
 ## Expected failures
 
 `expected-failures.yaml` lists the scenarios that fail today because clew does not implement

@@ -86,4 +86,24 @@ class HeaderSafeTest {
           .hasMessageContaining("control");
     }
   }
+
+  @Nested
+  class Require_uri {
+
+    @Test
+    void a_safe_uri_passes() {
+      assertThatCode(() -> HeaderSafe.requireUri("Resource method a.B.c", "test://doc"))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
+    void an_unsafe_uri_fails_naming_the_subject() {
+      assertThatThrownBy(() -> HeaderSafe.requireUri("Resource method a.B.c", "test://caf\u00e9"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Resource method a.B.c has the URI 'test://caf\u00e9'")
+          .hasMessageContaining("Mcp-Name")
+          .hasMessageContaining("so clients could never read it")
+          .hasMessageContaining("ASCII");
+    }
+  }
 }

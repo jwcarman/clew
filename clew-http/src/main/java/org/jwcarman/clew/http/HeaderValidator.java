@@ -15,8 +15,8 @@
  */
 package org.jwcarman.clew.http;
 
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -32,15 +32,18 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>{@code MCP-Protocol-Version} must be present and, when the body's {@code _meta} names a
  * version, equal to it. {@code Mcp-Method} must equal the body's {@code method}. {@code Mcp-Name}
- * must equal {@code params.name} on {@code tools/call} and {@code prompts/get}; it is ignored on
- * every other method.
+ * must equal {@code params.name} on {@code tools/call} and {@code prompts/get}, and {@code
+ * params.uri} on {@code resources/read}; it is ignored on every other method.
  */
 final class HeaderValidator {
 
   static final String PROTOCOL_VERSION_HEADER = "MCP-Protocol-Version";
   static final String METHOD_HEADER = "Mcp-Method";
   static final String NAME_HEADER = "Mcp-Name";
-  private static final Set<String> NAMED_METHODS = Set.of("tools/call", "prompts/get");
+
+  /** The methods whose {@code Mcp-Name} header mirrors a body field, and that field. */
+  private static final Map<String, String> NAMED_METHODS =
+      Map.of("tools/call", "name", "prompts/get", "name", "resources/read", "uri");
 
   /**
    * Validates the headers against the message.
@@ -73,11 +76,12 @@ final class HeaderValidator {
     if (!Objects.equals(headers.getFirst(METHOD_HEADER), method)) {
       throw mismatch(METHOD_HEADER + " header is missing or does not match the body's method");
     }
-    if (NAMED_METHODS.contains(method)) {
-      JsonNode name = params == null ? null : params.get("name");
+    String field = NAMED_METHODS.get(method);
+    if (field != null) {
+      JsonNode name = params == null ? null : params.get(field);
       String expected = name != null && name.isString() ? name.asString() : null;
       if (expected == null || !expected.equals(headers.getFirst(NAME_HEADER))) {
-        throw mismatch(NAME_HEADER + " header is missing or does not match params.name");
+        throw mismatch(NAME_HEADER + " header is missing or does not match params." + field);
       }
     }
   }

@@ -1,0 +1,141 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.resource;
+
+import java.lang.reflect.Method;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.List;
+import java.util.Objects;
+import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.engine.handler.HandlerMethod;
+import org.jwcarman.clew.engine.handler.HandlerNames;
+import org.jwcarman.clew.engine.handler.HandlerParameter;
+import org.jwcarman.clew.engine.handler.HeaderSafe;
+import org.jwcarman.clew.model.ReadResourceResult;
+import org.jwcarman.clew.model.ResourceContents;
+import org.jwcarman.specular.TypeRef;
+
+/**
+ * Everything clew knows about one resource method, derived once at startup: its URI, name, title,
+ * description and MIME type, and the {@link HandlerMethod} that invokes it.
+ *
+ * <p>{@code title}, {@code description} and {@code mimeType} are null when the annotation leaves
+ * them empty.
+ */
+public record ResourceSignature(
+    String uri,
+    String name,
+    String title,
+    String description,
+    String mimeType,
+    HandlerMethod handler) {
+
+  private static final String LABEL = "Resource method";
+
+  /** Requires the URI, the name and the handler method. */
+  public ResourceSignature {
+    Objects.requireNonNull(uri, "uri");
+    Objects.requireNonNull(name, "name");
+    Objects.requireNonNull(handler, "handler");
+  }
+
+  /**
+   * Derives the signature of {@code method}, annotated with {@link ClewResource}, as a resource of
+   * {@code beanClass}.
+   *
+   * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}, or is
+   *     not annotated with {@link ClewResource}
+   * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method, if it has a
+   *     parameter other than a {@code ClewContext}, if the return type is not one a resource may
+   *     return, or if the URI is not absolute or cannot travel in the {@code Mcp-Name} header
+   */
+  public static ResourceSignature of(Method method, Class<?> beanClass) {
+    ClewResource resource = method.getAnnotation(ClewResource.class);
+    if (resource == null) {
+      throw new IllegalArgumentException(
+          "Method %s is not annotated with @ClewResource".formatted(method));
+    }
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
+    String subject = HandlerMethod.describe(LABEL, method, beanClass);
+    requireNoArguments(handler, subject);
+    if (!isResourceResult(handler.resultType())) {
+      throw new IllegalStateException(
+          ("%s returns %s, which a resource cannot return; return String, byte[], a"
+                  + " ResourceContents, a List of ResourceContents or ReadResourceResult")
+              .formatted(subject, handler.resultType().type().getTypeName()));
+    }
+    String uri = resource.uri();
+    HeaderSafe.requireUri(subject, uri);
+    requireAbsolute(subject, uri);
+    return new ResourceSignature(
+        uri,
+        HandlerNames.nameOrDefault(resource.name(), method),
+        emptyToNull(resource.title()),
+        emptyToNull(resource.description()),
+        emptyToNull(resource.mimeType()),
+        handler);
+  }
+
+  /** A resource is read by its URI alone, so a {@code ClewContext} is its only parameter. */
+  private static void requireNoArguments(HandlerMethod handler, String subject) {
+    for (HandlerParameter parameter : handler.parameters()) {
+      if (!parameter.isContext()) {
+        throw new IllegalStateException(
+            ("%s has parameter '%s', but a resource takes no arguments; declare no parameter or"
+                    + " only a ClewContext")
+                .formatted(subject, parameter.name()));
+      }
+    }
+  }
+
+  private static void requireAbsolute(String subject, String uri) {
+    String problem;
+    try {
+      problem = new URI(uri).isAbsolute() ? null : "it has no scheme";
+    } catch (URISyntaxException e) {
+      problem = e.getMessage();
+    }
+    if (problem != null) {
+      throw new IllegalStateException(
+          "%s has the URI '%s', which is not an absolute URI: %s".formatted(subject, uri, problem));
+    }
+  }
+
+  private static boolean isResourceResult(TypeRef<?> type) {
+    Class<?> erasure = type.erasure();
+    if (List.class.isAssignableFrom(erasure)) {
+      return type.typeArgument(List.class, 0).filter(ResourceSignature::isContentsType).isPresent();
+    }
+    return erasure == String.class
+        || erasure == byte[].class
+        || ResourceContents.class.isAssignableFrom(erasure)
+        || erasure == ReadResourceResult.class;
+  }
+
+  /** A {@code ResourceContents} type, or a wildcard bounded above by one. */
+  private static boolean isContentsType(TypeRef<?> element) {
+    if (element.isWildcard()) {
+      return element.upperBounds().stream()
+          .anyMatch(bound -> ResourceContents.class.isAssignableFrom(bound.erasure()));
+    }
+    return ResourceContents.class.isAssignableFrom(element.erasure());
+  }
+
+  private static String emptyToNull(String value) {
+    return value.isEmpty() ? null : value;
+  }
+}

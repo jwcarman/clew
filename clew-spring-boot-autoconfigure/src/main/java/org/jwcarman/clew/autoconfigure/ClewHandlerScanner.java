@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.discover.DiscoverHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -36,6 +37,11 @@ import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.prompt.PromptResultMapper;
 import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
+import org.jwcarman.clew.engine.resource.RegisteredResource;
+import org.jwcarman.clew.engine.resource.ResourceHandlers;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.resource.ResourceResultMapper;
+import org.jwcarman.clew.engine.resource.ResourceSignature;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolHandlers;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
@@ -56,10 +62,10 @@ import org.springframework.util.ClassUtils;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Finds the clew handler methods ({@code @ClewTool} and {@code @ClewPrompt}) of every singleton
- * bean in one pass once all singletons exist, then registers, in order: the tools, the prompts,
- * their JSON-RPC handlers, and {@code server/discover}. A primitive with no entry registers no
- * method and is not advertised.
+ * Finds the clew handler methods ({@code @ClewTool}, {@code @ClewPrompt} and {@code @ClewResource})
+ * of every singleton bean in one pass once all singletons exist, then registers, in order: the
+ * tools, the prompts, the resources, their JSON-RPC handlers, and {@code server/discover}. A
+ * primitive with no entry registers no method and is not advertised.
  *
  * <p>This runs in {@link SmartInitializingSingleton#afterSingletonsInstantiated()}, which is the
  * end of context refresh's singleton phase, so it completes before the embedded web server starts
@@ -77,9 +83,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
 
   /** Every clew handler annotation the scanner looks for. */
   private static final List<Class<? extends Annotation>> HANDLER_ANNOTATIONS =
-      List.of(ClewTool.class, ClewPrompt.class);
+      List.of(ClewTool.class, ClewPrompt.class, ClewResource.class);
 
-  /** Where a handler name was first declared, for the duplicate message. */
+  /** Where a handler name or URI was first declared, for the duplicate message. */
   private record Origin(String beanName, Method method) {
     @Override
     public String toString() {
@@ -105,6 +111,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ToolResultMapper resultMapper,
       ExceptionTranslators translators,
       PromptRegistry prompts,
+      ResourceRegistry resources,
       HandlerFailures failures) {}
 
   private final ConfigurableListableBeanFactory beanFactory;
@@ -113,6 +120,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final ToolResultMapper resultMapper;
   private final ExceptionTranslators translators;
   private final PromptRegistry prompts;
+  private final ResourceRegistry resources;
   private final HandlerFailures failures;
   private final MethodRegistry methods;
   private final Implementation serverInfo;
@@ -130,6 +138,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.resultMapper = services.resultMapper();
     this.translators = services.translators();
     this.prompts = services.prompts();
+    this.resources = services.resources();
     this.failures = services.failures();
     this.methods = methods;
     this.serverInfo = serverInfo;
@@ -144,20 +153,27 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     registerTools(found);
     registerPrompts(found);
+    registerResources(found);
     new ToolHandlers(tools, resultMapper, translators, failures, json).registerWith(methods);
     new PromptHandlers(prompts, new PromptResultMapper(), failures, json).registerWith(methods);
+    new ResourceHandlers(resources, new ResourceResultMapper(), failures, json)
+        .registerWith(methods);
     // Capabilities are computed after registration: they depend on which primitives have entries.
-    new DiscoverHandler(serverInfo, DiscoverHandler.capabilitiesFor(tools, prompts), json)
+    new DiscoverHandler(
+            serverInfo, DiscoverHandler.capabilitiesFor(tools, prompts, resources), json)
         .registerWith(methods);
     LOG.debug(
-        "Registered {} Clew tool(s) and {} prompt(s)", tools.all().size(), prompts.all().size());
+        "Registered {} Clew tool(s), {} prompt(s) and {} resource(s)",
+        tools.all().size(),
+        prompts.all().size(),
+        resources.resources().size());
   }
 
   private void registerTools(List<Found> found) {
     Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewTool.class)) {
       ToolSignature signature = ToolSignature.of(handler.method(), handler.userClass());
-      requireUnique("tool", signature.name(), handler, seen);
+      requireUnique("tool name", signature.name(), handler, seen);
       tools.register(RegisteredTool.of(signature, schemas, handler.bean(), json));
     }
   }
@@ -166,8 +182,17 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewPrompt.class)) {
       PromptSignature signature = PromptSignature.of(handler.method(), handler.userClass());
-      requireUnique("prompt", signature.name(), handler, seen);
+      requireUnique("prompt name", signature.name(), handler, seen);
       prompts.register(RegisteredPrompt.of(signature, handler.bean(), json));
+    }
+  }
+
+  private void registerResources(List<Found> found) {
+    Map<String, Origin> seen = new HashMap<>();
+    for (Found handler : annotated(found, ClewResource.class)) {
+      ResourceSignature signature = ResourceSignature.of(handler.method(), handler.userClass());
+      requireUnique("resource URI", signature.uri(), handler, seen);
+      resources.register(RegisteredResource.of(signature, handler.bean(), json));
     }
   }
 
@@ -176,13 +201,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   private static void requireUnique(
-      String primitive, String name, Found handler, Map<String, Origin> seen) {
+      String key, String value, Found handler, Map<String, Origin> seen) {
     Origin origin = handler.origin();
-    Origin earlier = seen.putIfAbsent(name, origin);
+    Origin earlier = seen.putIfAbsent(value, origin);
     if (earlier != null) {
       throw new IllegalStateException(
-          "Duplicate %s name '%s': declared by %s and by %s"
-              .formatted(primitive, name, earlier, origin));
+          "Duplicate %s '%s': declared by %s and by %s".formatted(key, value, earlier, origin));
     }
   }
 

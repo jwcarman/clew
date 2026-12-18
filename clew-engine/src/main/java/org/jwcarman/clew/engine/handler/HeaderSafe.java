@@ -30,12 +30,27 @@ public final class HeaderSafe {
    * @throws IllegalStateException if it cannot, naming the subject and the problem
    */
   public static void requireName(String subject, String name) {
-    problem(name)
+    require(subject, "name", name, "call");
+  }
+
+  /**
+   * Requires that the resource {@code uri} can travel in the {@code Mcp-Name} header of {@code
+   * resources/read}, since a client could never read it otherwise.
+   *
+   * @param subject names the handler method, as {@link HandlerMethod#describe} does
+   * @throws IllegalStateException if it cannot, naming the subject and the problem
+   */
+  public static void requireUri(String subject, String uri) {
+    require(subject, "URI", uri, "read");
+  }
+
+  private static void require(String subject, String what, String value, String verb) {
+    problem(value)
         .ifPresent(problem -> {
           throw new IllegalStateException(
-              ("%s has the name '%s', which cannot travel in the Mcp-Name header, so clients could"
-                      + " never call it: %s")
-                  .formatted(subject, name.replaceAll("\\p{Cntrl}", "?"), problem));
+              ("%s has the %s '%s', which cannot travel in the Mcp-Name header, so clients could"
+                      + " never %s it: %s")
+                  .formatted(subject, what, value.replaceAll("\\p{Cntrl}", "?"), verb, problem));
         });
   }
 

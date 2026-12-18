@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.DiscoverResult;
@@ -53,14 +54,19 @@ public final class DiscoverHandler {
    * exactly when at least one of its handlers is registered (its methods are registered then too),
    * and every other capability is absent.
    *
-   * <p>No list changes after startup, so {@code listChanged} is false.
+   * <p>No list changes after startup, so {@code listChanged} is false. Resource subscriptions are
+   * not implemented, so {@code resources.subscribe} is absent.
    */
-  public static ServerCapabilities capabilitiesFor(ToolRegistry tools, PromptRegistry prompts) {
+  public static ServerCapabilities capabilitiesFor(
+      ToolRegistry tools, PromptRegistry prompts, ResourceRegistry resources) {
     ServerCapabilities.Tools toolsCapability =
         tools.all().isEmpty() ? null : new ServerCapabilities.Tools(false);
     ServerCapabilities.Prompts promptsCapability =
         prompts.all().isEmpty() ? null : new ServerCapabilities.Prompts(false);
-    return new ServerCapabilities(null, null, promptsCapability, null, toolsCapability, null);
+    ServerCapabilities.Resources resourcesCapability =
+        resources.isEmpty() ? null : new ServerCapabilities.Resources(null, false);
+    return new ServerCapabilities(
+        null, null, promptsCapability, resourcesCapability, toolsCapability, null);
   }
 
   /**

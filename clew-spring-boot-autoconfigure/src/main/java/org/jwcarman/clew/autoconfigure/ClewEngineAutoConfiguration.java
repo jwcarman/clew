@@ -24,6 +24,7 @@ import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -40,9 +41,10 @@ import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Auto-configures Clew's engine: the registries, the handler scanner (for {@code @ClewTool} and
- * {@code @ClewPrompt} methods) and the handlers for {@code server/discover}, {@code tools/list},
- * {@code tools/call}, {@code prompts/list} and {@code prompts/get}. A primitive's methods are
+ * Auto-configures Clew's engine: the registries, the handler scanner (for {@code @ClewTool},
+ * {@code @ClewPrompt} and {@code @ClewResource} methods) and the handlers for {@code
+ * server/discover}, {@code tools/list}, {@code tools/call}, {@code prompts/list}, {@code
+ * prompts/get}, {@code resources/list} and {@code resources/read}. A primitive's methods are
  * registered only when it has at least one entry. It needs no web server.
  *
  * <p>Clew uses its own {@link JsonMapper}, never the application's, for both the JSON-RPC wire and
@@ -87,6 +89,11 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
+  ResourceRegistry clewResourceRegistry() {
+    return new ResourceRegistry();
+  }
+
+  @Bean
   ToolSchemaGenerator clewToolSchemaGenerator() {
     return new ToolSchemaGenerator(JSON);
   }
@@ -123,9 +130,10 @@ public class ClewEngineAutoConfiguration {
       ToolResultMapper resultMapper,
       ExceptionTranslators translators,
       PromptRegistry prompts,
+      ResourceRegistry resources,
       HandlerFailures failures) {
     return new ClewHandlerScanner.HandlerServices(
-        tools, schemas, resultMapper, translators, prompts, failures);
+        tools, schemas, resultMapper, translators, prompts, resources, failures);
   }
 
   // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,

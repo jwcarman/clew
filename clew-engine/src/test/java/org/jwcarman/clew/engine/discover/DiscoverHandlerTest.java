@@ -27,6 +27,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -39,6 +40,9 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
+import org.jwcarman.clew.engine.resource.RegisteredResource;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.resource.ResourceSignature;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -71,6 +75,13 @@ class DiscoverHandlerTest {
     @ClewPrompt
     public String hello() {
       return "Hello";
+    }
+  }
+
+  public static class Resources {
+    @ClewResource(uri = "test://readme")
+    public String readme() {
+      return "Read me";
     }
   }
 
@@ -117,6 +128,14 @@ class DiscoverHandlerTest {
     return prompts;
   }
 
+  private ResourceRegistry registryWithOneResource() throws NoSuchMethodException {
+    Method m = Resources.class.getDeclaredMethod("readme");
+    ResourceRegistry resources = new ResourceRegistry();
+    resources.register(
+        RegisteredResource.of(ResourceSignature.of(m, Resources.class), new Resources(), json));
+    return resources;
+  }
+
   @Nested
   class Result {
 
@@ -161,7 +180,9 @@ class DiscoverHandlerTest {
     @Test
     void result_validates_against_schema_json() throws NoSuchMethodException {
       JsonNode result =
-          discover(DiscoverHandler.capabilitiesFor(registryWithOneTool(), registryWithOnePrompt()));
+          discover(
+              DiscoverHandler.capabilitiesFor(
+                  registryWithOneTool(), registryWithOnePrompt(), registryWithOneResource()));
 
       assertThat(validate(result)).isEmpty();
     }
@@ -183,7 +204,8 @@ class DiscoverHandlerTest {
     @Test
     void advertises_tools_capability_when_tools_registered() throws NoSuchMethodException {
       ServerCapabilities capabilities =
-          DiscoverHandler.capabilitiesFor(registryWithOneTool(), new PromptRegistry());
+          DiscoverHandler.capabilitiesFor(
+              registryWithOneTool(), new PromptRegistry(), new ResourceRegistry());
 
       assertThat(capabilities.tools()).isNotNull();
       assertThat(capabilities.tools().listChanged()).isFalse();
@@ -195,7 +217,8 @@ class DiscoverHandlerTest {
     @Test
     void omits_tools_capability_when_no_tools() {
       ServerCapabilities capabilities =
-          DiscoverHandler.capabilitiesFor(new ToolRegistry(), new PromptRegistry());
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), new PromptRegistry(), new ResourceRegistry());
 
       assertThat(capabilities.tools()).isNull();
     }
@@ -203,13 +226,42 @@ class DiscoverHandlerTest {
     @Test
     void prompts_capability_only_with_prompts() throws NoSuchMethodException {
       ServerCapabilities with =
-          DiscoverHandler.capabilitiesFor(new ToolRegistry(), registryWithOnePrompt());
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), registryWithOnePrompt(), new ResourceRegistry());
       ServerCapabilities without =
-          DiscoverHandler.capabilitiesFor(new ToolRegistry(), new PromptRegistry());
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), new PromptRegistry(), new ResourceRegistry());
 
       assertThat(with.prompts()).isEqualTo(new ServerCapabilities.Prompts(false));
       assertThat(with.tools()).isNull();
       assertThat(without.prompts()).isNull();
+    }
+
+    @Test
+    void resources_capability_only_with_resources() throws NoSuchMethodException {
+      ServerCapabilities with =
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), new PromptRegistry(), registryWithOneResource());
+      ServerCapabilities without =
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), new PromptRegistry(), new ResourceRegistry());
+
+      assertThat(with.resources()).isEqualTo(new ServerCapabilities.Resources(null, false));
+      assertThat(with.tools()).isNull();
+      assertThat(with.prompts()).isNull();
+      assertThat(without.resources()).isNull();
+    }
+
+    @Test
+    void the_resources_capability_validates_without_subscribe() throws NoSuchMethodException {
+      JsonNode result =
+          discover(
+              DiscoverHandler.capabilitiesFor(
+                  new ToolRegistry(), new PromptRegistry(), registryWithOneResource()));
+
+      assertThat(validate(result)).isEmpty();
+      assertThat(result.get("capabilities").get("resources").toString())
+          .isEqualTo("{\"listChanged\":false}");
     }
   }
 }

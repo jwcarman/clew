@@ -161,6 +161,36 @@ class HeaderValidatorTest {
     }
 
     @Test
+    void name_header_required_on_resources_read() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "resources/read", null),
+          request("resources/read", "{\"uri\":\"test://doc\"}"));
+    }
+
+    @Test
+    void must_match_the_resource_uri() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "resources/read", "test://other"),
+          request("resources/read", "{\"uri\":\"test://doc\"}"));
+    }
+
+    @Test
+    void a_resource_name_instead_of_its_uri_is_header_mismatch() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "resources/read", "doc"),
+          request("resources/read", "{\"uri\":\"test://doc\",\"name\":\"doc\"}"));
+    }
+
+    @Test
+    void a_matching_resource_uri_passes() {
+      assertThatCode(() ->
+              validator.validate(
+                  headers(ProtocolVersion.CURRENT, "resources/read", "test://doc"),
+                  request("resources/read", "{\"uri\":\"test://doc\"}")))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
     void is_ignored_on_other_methods() {
       assertThatCode(() ->
               validator.validate(

@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A primitive's JSON-RPC methods are registered, and its capability advertised in
   `server/discover`, only when it has at least one entry: `tools/list` and `tools/call` on a
   server with no tools now get -32601 (method not found) instead of an empty list.
-- A `cursor` on `tools/list` or `prompts/list` gets -32602 "Invalid cursor": clew never issues
-  one.
+- A `cursor` on `tools/list`, `prompts/list` or `resources/list` gets -32602 "Invalid cursor":
+  clew never issues one.
 
 ### Added
 
@@ -91,6 +91,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   methods follow the startup rules of tool methods, and a duplicate prompt name fails startup
   naming both beans. A method carrying two clew handler annotations (say `@ClewTool` and
   `@ClewPrompt`) fails startup naming the bean, the method and the annotations.
+- Resources (`clew-api`): `@ClewResource(uri, name, title, description, mimeType)` on a Spring
+  bean method, with `resources/list` and `resources/read`, and the `resources` capability
+  (`listChanged` false, no `subscribe`) in `server/discover`. `uri` must be an absolute URI of
+  printable ASCII (it travels in the `Mcp-Name` header); an empty `name` means the method name
+  in kebab-case. A resource method declares no parameter or only a `ClewContext`. It returns a
+  `String` (text contents) or `byte[]` (base64 blob contents), both carrying the resource's URI
+  and `mimeType`, any `ResourceContents`, a `List` of them, or a whole `ReadResourceResult` (sent
+  as it is, a null `resultType` becoming `complete`); any other return type fails startup.
+  `resources/read` answers -32602 for a missing or non-string `uri`, and -32602 "Resource not
+  found" with `data.uri` (SEP-2164) for an unknown URI or a resource that returns `null`.
+  Failures follow the prompt rules: -32603 and a WARN unless the resource throws
+  `ClewProtocolException`; a list holding `null` gets -32603 and a WARN. The `Mcp-Name` header
+  must equal `params.uri` on `resources/read`. Resource methods follow the startup rules of tool
+  methods, and two resources at one URI fail startup naming both beans.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema.

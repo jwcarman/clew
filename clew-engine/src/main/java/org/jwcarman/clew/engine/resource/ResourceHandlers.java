@@ -1,0 +1,164 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.resource;
+
+import java.util.List;
+import java.util.Objects;
+import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.Pagination;
+import org.jwcarman.clew.engine.handler.internal.HandlerContext;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.model.CacheScope;
+import org.jwcarman.clew.model.ListResourcesResult;
+import org.jwcarman.clew.model.ReadResourceResult;
+import org.jwcarman.clew.model.Resource;
+import org.jwcarman.clew.model.ResultType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/** The {@code resources/list} and {@code resources/read} method handlers. */
+public final class ResourceHandlers {
+
+  private static final Logger LOG = LoggerFactory.getLogger(ResourceHandlers.class);
+
+  private final ResourceRegistry resources;
+  private final ResourceResultMapper mapper;
+  private final HandlerFailures failures;
+  private final ObjectMapper wire;
+
+  /**
+   * Creates handlers over the registry that send a resource's failure through {@code failures};
+   * {@code wire} writes the results.
+   */
+  public ResourceHandlers(
+      ResourceRegistry resources,
+      ResourceResultMapper mapper,
+      HandlerFailures failures,
+      ObjectMapper wire) {
+    this.resources = Objects.requireNonNull(resources, "resources");
+    this.mapper = Objects.requireNonNull(mapper, "mapper");
+    this.failures = Objects.requireNonNull(failures, "failures");
+    this.wire = Objects.requireNonNull(wire, "wire");
+  }
+
+  /**
+   * Registers {@code resources/list} and {@code resources/read}, or nothing when the registry is
+   * {@linkplain ResourceRegistry#isEmpty() empty}, so a server without resources answers them with
+   * method not found.
+   *
+   * <p>The {@code resources/list} result is built here, once: resources do not change after
+   * startup. Register every resource before calling this: it freezes the registry, so a later
+   * registration throws.
+   */
+  public void registerWith(MethodRegistry registry) {
+    resources.freeze();
+    if (resources.isEmpty()) {
+      return;
+    }
+    // One node is handed to every resources/list request. Nothing downstream mutates a result
+    // node (the codec only wraps it), so sharing is safe; keep it that way or deep-copy per
+    // request.
+    JsonNode listResult = wire.valueToTree(listResourcesResult());
+    registry.register(
+        "resources/list",
+        (params, ctx, sink) -> {
+          Pagination.requireNoCursor(params);
+          return listResult;
+        });
+    registry.register("resources/read", this::read);
+  }
+
+  private ListResourcesResult listResourcesResult() {
+    List<Resource> descriptors =
+        resources.resources().stream().map(ResourceHandlers::descriptor).toList();
+    // "private" is the least sharing CacheScope, as for tools/list.
+    return new ListResourcesResult(
+        null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, descriptors, null);
+  }
+
+  private static Resource descriptor(RegisteredResource resource) {
+    ResourceSignature sig = resource.signature();
+    return new Resource(
+        sig.uri(),
+        sig.name(),
+        sig.title(),
+        sig.description(),
+        sig.mimeType(),
+        null,
+        null,
+        null,
+        null);
+  }
+
+  private JsonNode read(JsonNode params, RequestContext ctx, ResponseSink sink) {
+    if (params == null || !params.isObject()) {
+      throw new JsonRpcException.InvalidParams("resources/read params must be an object");
+    }
+    JsonNode requested = params.get("uri");
+    if (requested == null || !requested.isString()) {
+      throw new JsonRpcException.InvalidParams("resources/read requires a resource uri");
+    }
+    String uri = requested.asString();
+    RegisteredResource resource = resources.find(uri).orElseThrow(() -> notFound(uri));
+    HandlerContext context =
+        new HandlerContext(
+            ctx.meta() == null ? null : ctx.meta().progressToken(),
+            sink,
+            "Resource '" + uri + "'",
+            wire);
+    String label = "resource '" + uri + "'";
+    Object value;
+    try {
+      value = resource.invoker().invoke(null, context);
+    } catch (RuntimeException e) {
+      throw failures.toProtocolFailure(label, e);
+    }
+    if (value == null) {
+      // A resource that returns null does not exist right now (SEP-2164).
+      throw notFound(uri);
+    }
+    if (value instanceof List<?> contents && contents.stream().anyMatch(Objects::isNull)) {
+      throw failures.badResult(label, "returned a null contents in its list");
+    }
+    return render(uri, value, resource.signature().mimeType());
+  }
+
+  /** The one "Resource not found" of {@code resources/read}: -32602 with the URI as data. */
+  private JsonRpcException notFound(String uri) {
+    return failures.fromProtocolError(ProtocolError.resourceNotFound(uri));
+  }
+
+  /**
+   * Maps and serializes the result. A failure here is a clew bug, not the resource's, so it is an
+   * internal error and its text never reaches the client.
+   */
+  private JsonNode render(String uri, Object value, String mimeType) {
+    try {
+      ReadResourceResult result = mapper.map(value, uri, mimeType);
+      return wire.valueToTree(result);
+    } catch (RuntimeException e) {
+      LOG.warn("Mapping the result of resource '{}' failed", uri, e);
+      throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    }
+  }
+}
