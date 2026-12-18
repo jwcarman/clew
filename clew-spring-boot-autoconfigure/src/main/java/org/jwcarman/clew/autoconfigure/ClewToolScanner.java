@@ -73,6 +73,13 @@ final class ClewToolScanner implements SmartInitializingSingleton {
     }
   }
 
+  /** The collaborators that describe tools, run them and map their outcomes. */
+  record ToolServices(
+      ToolRegistry tools,
+      ToolSchemaGenerator schemas,
+      ToolResultMapper resultMapper,
+      ExceptionTranslators translators) {}
+
   private final ConfigurableListableBeanFactory beanFactory;
   private final ToolRegistry tools;
   private final ToolSchemaGenerator schemas;
@@ -84,18 +91,15 @@ final class ClewToolScanner implements SmartInitializingSingleton {
 
   ClewToolScanner(
       ConfigurableListableBeanFactory beanFactory,
-      ToolRegistry tools,
-      ToolSchemaGenerator schemas,
-      ToolResultMapper resultMapper,
-      ExceptionTranslators translators,
+      ToolServices services,
       MethodRegistry methods,
       Implementation serverInfo,
       ObjectMapper json) {
     this.beanFactory = beanFactory;
-    this.tools = tools;
-    this.schemas = schemas;
-    this.resultMapper = resultMapper;
-    this.translators = translators;
+    this.tools = services.tools();
+    this.schemas = services.schemas();
+    this.resultMapper = services.resultMapper();
+    this.translators = services.translators();
     this.methods = methods;
     this.serverInfo = serverInfo;
     this.json = json;
@@ -175,7 +179,7 @@ final class ClewToolScanner implements SmartInitializingSingleton {
    */
   private void warnIfTools(String beanName, String reason) {
     Class<?> type = userClass(beanFactory.getType(beanName, false));
-    if (!toolMethods(type).isEmpty()) {
+    if (type != null && !toolMethods(type).isEmpty()) {
       LOG.warn(
           "Bean '{}' ({}) has @ClewTool methods but {}, so they are not registered as tools.",
           beanName,

@@ -17,12 +17,18 @@ package org.jwcarman.clew.engine.jsonrpc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Named.named;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import java.nio.charset.StandardCharsets;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.engine.jsonrpc.ClewException.InvalidRequest;
 import org.jwcarman.clew.engine.jsonrpc.ClewException.ParseError;
 import tools.jackson.databind.JsonNode;
@@ -79,69 +85,6 @@ class JsonRpcCodecTest {
     }
 
     @Test
-    void rejects_array_body_as_invalid_request() {
-      var body = json("[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
-    void rejects_scalar_body_as_invalid_request() {
-      var body = json("42");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
-    void rejects_missing_jsonrpc_version() {
-      var body = json("{\"id\":1,\"method\":\"ping\"}");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
-    void rejects_wrong_jsonrpc_version() {
-      var body = json("{\"jsonrpc\":\"1.0\",\"id\":1,\"method\":\"ping\"}");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
-    void rejects_non_string_method() {
-      var body = json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":5}");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
-    void rejects_missing_method() {
-      var body = json("{\"jsonrpc\":\"2.0\",\"id\":1}");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
-    void rejects_null_id() {
-      var body = json("{\"jsonrpc\":\"2.0\",\"id\":null,\"method\":\"ping\"}");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
-    void rejects_object_id() {
-      var body = json("{\"jsonrpc\":\"2.0\",\"id\":{},\"method\":\"ping\"}");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
-    void rejects_response_shaped_message() {
-      var body = json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
     void parses_body_with_method_and_result_as_request() {
       var message =
           codec.parse(json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"result\":{}}"));
@@ -167,23 +110,40 @@ class JsonRpcCodecTest {
       assertThat(((JsonRpcRequest) message).params()).isNull();
     }
 
-    @Test
-    void rejects_null_params() {
-      var body = json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\",\"params\":null}");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
+    static Stream<Arguments> invalid_messages() {
+      return Stream.of(
+          arguments(
+              named(
+                  "array_body_as_invalid_request",
+                  "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]")),
+          arguments(named("scalar_body_as_invalid_request", "42")),
+          arguments(named("missing_jsonrpc_version", "{\"id\":1,\"method\":\"ping\"}")),
+          arguments(
+              named("wrong_jsonrpc_version", "{\"jsonrpc\":\"1.0\",\"id\":1,\"method\":\"ping\"}")),
+          arguments(named("non_string_method", "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":5}")),
+          arguments(named("missing_method", "{\"jsonrpc\":\"2.0\",\"id\":1}")),
+          arguments(named("null_id", "{\"jsonrpc\":\"2.0\",\"id\":null,\"method\":\"ping\"}")),
+          arguments(named("object_id", "{\"jsonrpc\":\"2.0\",\"id\":{},\"method\":\"ping\"}")),
+          arguments(
+              named("response_shaped_message", "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}")),
+          arguments(
+              named(
+                  "null_params",
+                  "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\",\"params\":null}")),
+          arguments(
+              named(
+                  "array_params",
+                  "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\",\"params\":[1]}")),
+          arguments(
+              named(
+                  "scalar_params",
+                  "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\",\"params\":5}")));
     }
 
-    @Test
-    void rejects_array_params() {
-      var body = json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\",\"params\":[1]}");
-
-      assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
-    }
-
-    @Test
-    void rejects_scalar_params() {
-      var body = json("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"p\",\"params\":5}");
+    @ParameterizedTest
+    @MethodSource("invalid_messages")
+    void rejects_an_invalid_message(String text) {
+      var body = json(text);
 
       assertThatThrownBy(() -> codec.parse(body)).isExactlyInstanceOf(InvalidRequest.class);
     }
@@ -319,30 +279,18 @@ class JsonRpcCodecTest {
           .hasNoCause();
     }
 
-    @Test
-    void throws_parse_error_for_trailing_garbage() {
-      var bytes = "{} garbage".getBytes(StandardCharsets.UTF_8);
-
-      assertThatThrownBy(() -> codec.readTree(bytes)).isExactlyInstanceOf(ParseError.class);
+    static Stream<Arguments> unparseable_bodies() {
+      return Stream.of(
+          arguments(named("trailing_garbage", "{} garbage")),
+          arguments(named("two_root_values", "{}{}")),
+          arguments(named("duplicate_top_level_keys", "{\"a\":1,\"a\":2}")),
+          arguments(named("duplicate_nested_keys", "{\"o\":{\"b\":1,\"b\":2}}")));
     }
 
-    @Test
-    void throws_parse_error_for_two_root_values() {
-      var bytes = "{}{}".getBytes(StandardCharsets.UTF_8);
-
-      assertThatThrownBy(() -> codec.readTree(bytes)).isExactlyInstanceOf(ParseError.class);
-    }
-
-    @Test
-    void throws_parse_error_for_duplicate_top_level_keys() {
-      var bytes = "{\"a\":1,\"a\":2}".getBytes(StandardCharsets.UTF_8);
-
-      assertThatThrownBy(() -> codec.readTree(bytes)).isExactlyInstanceOf(ParseError.class);
-    }
-
-    @Test
-    void throws_parse_error_for_duplicate_nested_keys() {
-      var bytes = "{\"o\":{\"b\":1,\"b\":2}}".getBytes(StandardCharsets.UTF_8);
+    @ParameterizedTest
+    @MethodSource("unparseable_bodies")
+    void throws_parse_error_for_an_unparseable_body(String text) {
+      var bytes = text.getBytes(StandardCharsets.UTF_8);
 
       assertThatThrownBy(() -> codec.readTree(bytes)).isExactlyInstanceOf(ParseError.class);
     }

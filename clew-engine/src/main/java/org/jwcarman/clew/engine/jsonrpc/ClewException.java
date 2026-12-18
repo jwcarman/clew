@@ -19,13 +19,7 @@ import java.io.Serial;
 import tools.jackson.databind.JsonNode;
 
 /** A failure that maps to a JSON-RPC error code; messages are safe to send to clients. */
-public abstract sealed class ClewException extends RuntimeException
-    permits ClewException.ParseError,
-        ClewException.InvalidRequest,
-        ClewException.MethodNotFound,
-        ClewException.InvalidParams,
-        ClewException.InternalError,
-        ClewException.ProtocolError {
+public abstract sealed class ClewException extends RuntimeException {
 
   @Serial private static final long serialVersionUID = 1L;
 

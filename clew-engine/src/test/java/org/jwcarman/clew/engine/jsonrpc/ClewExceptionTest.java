@@ -95,9 +95,9 @@ class ClewExceptionTest {
 
     @Test
     void mcp_codes_match_schema_ts() {
-      assertThat(ErrorCodes.HEADER_MISMATCH).isEqualTo(-32020);
-      assertThat(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY).isEqualTo(-32021);
-      assertThat(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION).isEqualTo(-32022);
+      assertThat(-32020).isEqualTo(ErrorCodes.HEADER_MISMATCH);
+      assertThat(-32021).isEqualTo(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY);
+      assertThat(-32022).isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
     }
   }
 }

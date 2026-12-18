@@ -103,17 +103,17 @@ public final class JsonRpcCodec {
   public JsonNode write(JsonRpcResponse response) {
     var out = envelope();
     switch (response) {
-      case JsonRpcResult r -> {
-        putId(out, r.id());
-        out.set("result", r.result() == null ? mapper.nullNode() : r.result());
+      case JsonRpcResult(var id, var result) -> {
+        putId(out, id);
+        out.set("result", result == null ? mapper.nullNode() : result);
       }
-      case JsonRpcError e -> {
-        putId(out, e.id());
+      case JsonRpcError(var id, var code, var message, var data) -> {
+        putId(out, id);
         var error = out.putObject("error");
-        error.put("code", e.code());
-        error.put("message", e.message());
-        if (e.data() != null) {
-          error.set("data", e.data());
+        error.put("code", code);
+        error.put("message", message);
+        if (data != null) {
+          error.set("data", data);
         }
       }
     }

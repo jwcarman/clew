@@ -18,6 +18,8 @@ package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Named.named;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -34,12 +36,17 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
@@ -232,7 +239,7 @@ class ToolHandlersTest {
     /** Blocks until its thread is interrupted, as a transport does to cancel a request. */
     @ClewTool
     public String cancelled() throws InterruptedException {
-      Thread.sleep(60_000);
+      new CountDownLatch(1).await();
       return "never";
     }
 
@@ -434,9 +441,20 @@ class ToolHandlersTest {
       assertThat(onlyResult().has("isError")).isFalse();
     }
 
-    @Test
-    void null_arguments_are_invalid_params() {
-      call("{\"name\":\"nothing\",\"arguments\":null}");
+    static Stream<Arguments> malformed_params() {
+      return Stream.of(
+          arguments(named("null_arguments", "{\"name\":\"nothing\",\"arguments\":null}")),
+          arguments(named("a_missing_name", "{\"arguments\":{}}")),
+          arguments(
+              named(
+                  "arguments_that_are_not_an_object",
+                  "{\"name\":\"greet\",\"arguments\":[\"Ada\"]}")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("malformed_params")
+    void malformed_params_are_invalid_params(String params) {
+      call(params);
 
       assertThat(onlyError().code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
     }
@@ -455,20 +473,6 @@ class ToolHandlersTest {
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error.message()).contains("nope");
-    }
-
-    @Test
-    void a_missing_name_is_invalid_params() {
-      call("{\"arguments\":{}}");
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-    }
-
-    @Test
-    void arguments_that_are_not_an_object_are_invalid_params() {
-      call("{\"name\":\"greet\",\"arguments\":[\"Ada\"]}");
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
     }
 
     @Test

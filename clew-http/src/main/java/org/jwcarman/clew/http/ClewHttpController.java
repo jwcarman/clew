@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -93,10 +94,11 @@ public class ClewHttpController {
     if (!originAllowed(headers.getOrigin())) {
       return reject(response, HttpServletResponse.SC_FORBIDDEN);
     }
-    byte[] bytes = readBody(request);
-    if (bytes == null) {
+    Optional<byte[]> body = readBody(request);
+    if (body.isEmpty()) {
       return reject(response, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
     }
+    byte[] bytes = body.get();
     JsonRpcMessage message;
     try {
       message = codec.parse(codec.readTree(bytes));
@@ -112,7 +114,7 @@ public class ClewHttpController {
         new RequestContext(HeaderValidator.bodyProtocolVersion(message), Map.of());
     return switch (message) {
       case JsonRpcRequest r -> startRequest(r, context, response);
-      case JsonRpcNotification n -> acceptNotification(n, context, response);
+      case JsonRpcNotification n -> acceptNotification(n, response);
       case JsonRpcResponse _ ->
           writeError(
               response, null, new ClewException.InvalidRequest("Responses are not accepted"));
@@ -124,14 +126,14 @@ public class ClewHttpController {
     return message instanceof JsonRpcRequest request ? request.id() : null;
   }
 
-  /** Reads the body, or returns null if it exceeds the limit (declared or not). */
-  private byte[] readBody(HttpServletRequest request) throws IOException {
+  /** Reads the body, or returns empty if it exceeds the limit (declared or not). */
+  private Optional<byte[]> readBody(HttpServletRequest request) throws IOException {
     int limit = settings.maxRequestBytes();
     if (request.getContentLengthLong() > limit) {
-      return null;
+      return Optional.empty();
     }
     byte[] bytes = request.getInputStream().readNBytes(limit + 1);
-    return bytes.length > limit ? null : bytes;
+    return bytes.length > limit ? Optional.empty() : Optional.of(bytes);
   }
 
   private ResponseBodyEmitter startRequest(
@@ -199,15 +201,15 @@ public class ClewHttpController {
   }
 
   private ResponseBodyEmitter acceptNotification(
-      JsonRpcNotification notification, RequestContext context, HttpServletResponse response) {
-    start(() -> runNotification(notification, context));
+      JsonRpcNotification notification, HttpServletResponse response) {
+    start(() -> runNotification(notification));
     response.setStatus(HttpServletResponse.SC_ACCEPTED);
     return null;
   }
 
-  private void runNotification(JsonRpcNotification notification, RequestContext context) {
+  private void runNotification(JsonRpcNotification notification) {
     try {
-      engine.handleNotification(notification, context);
+      engine.handleNotification(notification);
     } catch (VirtualMachineError fatal) {
       throw fatal;
     } catch (RuntimeException | Error e) {

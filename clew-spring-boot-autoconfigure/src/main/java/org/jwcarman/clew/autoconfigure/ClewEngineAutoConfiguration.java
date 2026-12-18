@@ -116,10 +116,7 @@ public class ClewEngineAutoConfiguration {
       Environment environment) {
     return new ClewToolScanner(
         beanFactory,
-        tools,
-        schemas,
-        resultMapper,
-        translators,
+        new ClewToolScanner.ToolServices(tools, schemas, resultMapper, translators),
         methods,
         serverInfo(properties.server(), environment),
         JSON);

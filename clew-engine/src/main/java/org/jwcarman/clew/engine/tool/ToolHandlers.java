@@ -139,8 +139,8 @@ public final class ToolHandlers {
       return render(tool, () -> failed);
     }
     if (value == null && tool.outputSchema() != null) {
-      // The tool advertises an output schema, so a client expects structuredContent matching it;
-      // an empty result would be rejected. Treat it as the tool's own failure.
+      // The tool advertises an output schema, so a client expects structuredContent matching it,
+      // and an empty result would be rejected. This counts as the tool's own failure.
       LOG.warn(
           "Tool '{}' returned null despite declaring a structured result (it has an output"
               + " schema); the client was told only \"{}\". Return a value, or throw"

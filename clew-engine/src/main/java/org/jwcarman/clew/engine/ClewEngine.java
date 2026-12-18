@@ -75,7 +75,7 @@ public final class ClewEngine {
   public void handle(JsonRpcMessage message, RequestContext ctx, ResponseSink sink) {
     switch (message) {
       case JsonRpcRequest request -> handleRequest(request, ctx, new GuardedSink(sink));
-      case JsonRpcNotification notification -> handleNotification(notification, ctx);
+      case JsonRpcNotification notification -> handleNotification(notification);
       case JsonRpcResponse response ->
           throw new IllegalArgumentException(
               "A server does not accept JSON-RPC responses: "
@@ -84,8 +84,10 @@ public final class ClewEngine {
   }
 
   /** Handles a notification. M1 has no notification handlers, so unknown ones are ignored. */
-  public void handleNotification(JsonRpcNotification n, RequestContext ctx) {
-    LOG.debug("Ignoring notification {}", LogSafe.clientString(n.method()));
+  public void handleNotification(JsonRpcNotification n) {
+    if (LOG.isDebugEnabled()) {
+      LOG.debug("Ignoring notification {}", LogSafe.clientString(n.method()));
+    }
   }
 
   private void handleRequest(JsonRpcRequest request, RequestContext ctx, GuardedSink sink) {
@@ -95,7 +97,7 @@ public final class ClewEngine {
     } catch (RuntimeException e) {
       response = failureResponse(request, e);
     }
-    if (response != null && !sink.tryRespond(response)) {
+    if (response != null && !sink.tryRespond(response) && LOG.isWarnEnabled()) {
       LOG.warn(
           "Handler for {} already responded; engine response dropped",
           LogSafe.clientString(request.method()));
@@ -125,14 +127,18 @@ public final class ClewEngine {
   /** Returns the response for a failed request, or null if the request was cancelled. */
   private JsonRpcResponse failureResponse(JsonRpcRequest request, RuntimeException e) {
     if (Cancellation.isCancellation(e)) {
-      LOG.debug("Request {} cancelled; no response sent", LogSafe.clientString(request.method()));
+      if (LOG.isDebugEnabled()) {
+        LOG.debug("Request {} cancelled; no response sent", LogSafe.clientString(request.method()));
+      }
       Thread.currentThread().interrupt();
       return null;
     }
     if (e instanceof ClewException clew) {
       return new JsonRpcError(request.id(), clew.code(), clew.getMessage(), clew.data());
     }
-    LOG.warn("Unhandled exception in handler for {}", LogSafe.clientString(request.method()), e);
+    if (LOG.isWarnEnabled()) {
+      LOG.warn("Unhandled exception in handler for {}", LogSafe.clientString(request.method()), e);
+    }
     return new JsonRpcError(
         request.id(), ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
   }

@@ -60,6 +60,6 @@ class ErrorStatusTest {
             ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY,
             -32000);
 
-    assertThat(codes).allMatch(code -> ErrorStatus.httpStatus(code) == 200);
+    assertThat(codes).isNotEmpty().allMatch(code -> ErrorStatus.httpStatus(code) == 200);
   }
 }

@@ -143,7 +143,7 @@ class ClewEngineTest {
 
     @Test
     void unknown_notifications_are_ignored_and_logged_at_debug() {
-      engine.handleNotification(new JsonRpcNotification("notifications/unknown", null), CTX);
+      engine.handleNotification(new JsonRpcNotification("notifications/unknown", null));
 
       assertThat(logs.list).extracting(ILoggingEvent::getLevel).containsExactly(Level.DEBUG);
     }

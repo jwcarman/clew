@@ -122,7 +122,9 @@ class ClewHttpSettingsTest {
 
   @Test
   void a_negative_timeout_is_rejected() {
-    assertThatThrownBy(() -> new ClewHttpSettings(null, 10, Duration.ofSeconds(-1)))
+    Duration negative = Duration.ofSeconds(-1);
+
+    assertThatThrownBy(() -> new ClewHttpSettings(null, 10, negative))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }
