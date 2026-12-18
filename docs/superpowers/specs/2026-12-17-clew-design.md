@@ -1,0 +1,611 @@
+# clew design
+
+*clew: durable MCP servers for Spring Boot*
+
+Status: draft for approval · Date: 2026-12-17 · Author: James Carman
+
+A *clew* is the ball of thread Ariadne gave Theseus so he could find his
+way back out of the labyrinth. clew's central idea is the same: a journal
+you replay to find your way back to where you were.
+
+## 1. Intent and why
+
+clew is a from-scratch Spring Boot framework for building Model Context
+Protocol (MCP) servers. It succeeds mocapi.
+
+- **Ownership.** Callibrity no longer exists; CGI acquired it, and a
+  copyright assignment isn't realistic. mocapi's code remains Callibrity's
+  copyright under Apache 2.0. clew is written new so that all of it belongs
+  to James, published under `org.jwcarman`.
+- **A fresh start.** mocapi grew over many spec revisions: 24 modules, 40
+  ADRs, layered extension seams. clew keeps mocapi's good ideas and drops
+  the accumulated weight.
+- **The hard part, done properly.** Most MCP SDKs support tasks only on a
+  single node, or not at all. Durable, multi-node task execution is clew's
+  reason to exist.
+- **Fun.** James chose Spring Boot over a Go library or gateway because he
+  wants to build it.
+
+**Success:** a developer adds the starter, annotates a method, and gets:
+- a spec-compliant, stateless MCP server that runs behind any load
+  balancer;
+- long-running tools that survive node death and real cancellation;
+- tools that can elicit input and perform side effects without
+  double-charging anyone;
+- all of it in a GraalVM native binary.
+
+## 2. Goals, non-goals, anti-goals
+
+**Goals (1.0)**
+- MCP **2026-07-28 only**: tools, prompts, resources, completions,
+  `server/discover`, elicitation via `input_required`, and the
+  `io.modelcontextprotocol/tasks` extension.
+- Every request is stateless except tasks. Any node can serve any request;
+  only tasks share state, through a single task store.
+- Durable execution through journaled replay, covering both plain calls
+  and tasks. This includes `ctx.step(...)`.
+- Multi-node tasks: leases, heartbeats, takeover after node death, and
+  cancellation that stops the running work.
+- The streamable HTTP transport.
+- Slim OAuth2 resource-server support.
+- Micrometer observability.
+- GraalVM native image as a first-class, CI-verified target.
+
+**Non-goals (1.0)** These are deferred, and the design leaves room for
+each:
+- authorization guards;
+- the stdio transport;
+- MCP Apps;
+- prompt template engines;
+- an actuator endpoint;
+- push notifications for tasks;
+- more than one pending input per task round.
+
+**Anti-goals** clew is a failure if it does any of these, even if it
+works:
+- carries code copied from mocapi or ripcurl (see §15);
+- supports anything older than 2026-07-28, or implements the deprecated
+  Roots, Sampling, Logging or Dynamic Client Registration;
+- needs shared state for anything other than tasks;
+- grows extension seams before a real feature needs them;
+- works on the JVM but not in a native image.
+
+## 3. Constraints
+
+- **JDK 25+** (`java.release` 25), **Spring Boot 4.2.x**, Jackson 3,
+  Apache 2.0.
+- **Build:** parent pom `org.jwcarman:oss-parent` (1.2.0 or later). It
+  provides:
+  - pinned plugins and `-Xlint:all -Werror`;
+  - Spotless with google-java-format;
+  - failsafe for `*IT` tests;
+  - `-Pci`: JaCoCo, `dependency:analyze` failing on warnings, enforcer,
+    and license headers;
+  - `-Prelease`: sources, javadoc, SBOM, GPG and Central publishing;
+  - PIT with Arcmutate.
+
+  oss-parent is not a Spring Boot parent, so clew imports
+  `spring-boot-dependencies` 4.2.x as a BOM in `dependencyManagement`. CI,
+  publishing and docs use the shared jwcarman workflows, and the repo
+  follows the jwcarman repo standard (the `oss-repo-standard` skill).
+- groupId `org.jwcarman.clew`, packages `org.jwcarman.clew.*`. Published to
+  Maven Central via a GitHub Release, using the `cutting-oss-release`
+  skill.
+- Built on James's libraries:
+  - **methodical** (0.14.x) for method invocation and parameter
+    resolution;
+  - **Specular** (0.6.x) for generic type handling.
+- **No ripcurl.** JSON-RPC lives in clew's engine.
+- The JSON Schema for tool inputs is generated with victools
+  jsonschema-generator (5.x).
+- GraalVM native must work for everything in 1.0, the Redis store
+  included.
+- **Spec sources (pinned):**
+  - the final MCP 2026-07-28 `schema.ts` and `schema.json` from the spec
+    repo's release tag;
+  - the published `io.modelcontextprotocol/tasks` extension for that
+    release;
+  - `@modelcontextprotocol/conformance`, starting at 0.2.0-alpha.10 (the
+    version mocapi verified against 2026-07-28 and tasks), upgraded as
+    newer releases appear.
+- **Model types** are hand-written Java records, 1:1 with `schema.ts`. A
+  test checks them against `schema.json`. There is no code generator in
+  1.0 (*my call*).
+- House rules: never suppress warnings, no star imports, zero SonarCloud
+  issues.
+
+## 4. Approaches considered
+
+| Approach | Trade-off | Outcome |
+|---|---|---|
+| Transfer the Callibrity repos | Keeps history and stars, but needs CGI's cooperation, which won't come quickly or at all | Rejected |
+| Fork under Apache 2.0, rename | Cheapest, but Callibrity notices and lineage stay forever | Rejected |
+| New repo, port module by module | Keeps tests, but still carries Callibrity code | Rejected |
+| Go library on the official go-sdk / Go task gateway | Real gaps exist, but it's a different toolchain and audience, and less fun for James | Rejected |
+| **From-scratch Spring Boot rewrite** | Costs the most to build; gives full ownership and a clean design | **Chosen** |
+
+## 5. Architecture
+
+### Modules (1.0)
+
+| Module | Contents |
+|---|---|
+| `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types |
+| `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
+| `clew-http` | Streamable HTTP transport |
+| `clew-oauth2` | Slim OAuth2 resource-server support |
+| `clew-redis` | Redis `TaskStore` and cancel-signal channel |
+| `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors |
+| `clew-spring-boot-starter` | Dependency bundle: engine + http + autoconfigure |
+| `clew-bom` | BOM |
+
+Plus `clew-conformance`, a runnable app driven by the official MCP
+conformance suite, and `clew-examples`. Neither is published.
+
+*My call:* OAuth2 is a separate module so the starter doesn't drag in
+Spring Security. The starter plus `clew-oauth2` gives the secured setup.
+
+### The statelessness rule
+
+Nothing outside the task store holds state between requests:
+- no sessions;
+- no sticky routing;
+- no in-memory caches that affect correctness.
+
+The `requestState` token is self-contained. The only configuration nodes
+must share is the token encryption key (§8.6) and, for multi-node tasks,
+the Redis store.
+
+### Engine ↔ transport contract
+
+The engine knows nothing about HTTP. The contract is re-derived from what
+the stateless spec needs, and is intentionally minimal:
+
+- A transport hands the engine one parsed JSON-RPC message plus a
+  `RequestContext`: the protocol version, the authenticated principal, and
+  transport attributes.
+- For a request, the engine gives the transport a **`ResponseSink`**. The
+  sink accepts zero or more request-scoped notifications (for example
+  `notifications/progress`), then exactly one final response. Nothing is
+  accepted after the response.
+- For a notification (for example `notifications/cancelled`), there is no
+  sink and no response.
+- Each request runs on its own virtual thread. Cancelling that request
+  interrupts the thread.
+
+The exact Java signatures are the builder's call, within this shape.
+
+## 6. JSON-RPC core
+
+This replaces ripcurl, and lives in `clew-engine`, a few hundred lines in
+all:
+- message records: request, notification, result, error;
+- a dispatcher keyed by method name. The method set is fixed by the spec
+  plus registered extensions such as the tasks extension, so this is a
+  plain registry, not annotation scanning of arbitrary beans;
+- an exception-to-error mapping, done with a sealed `ClewException`
+  hierarchy carrying JSON-RPC codes, plus a fallback.
+
+There is no translator registry and no Specular type-argument
+reflection.
+
+methodical invokes user handler methods (tools, prompts, resources,
+completions). The engine's own protocol methods are plain Java.
+
+## 7. Handlers and the tool parameter model
+
+**Annotations** (names are *my call*; the builder may refine them):
+- `@ClewTool`
+- `@ClewPrompt`
+- `@ClewResource`
+- `@ClewResourceTemplate`
+- `@ClewCompletion`
+- `@ClewTask`, which marks a tool as task-capable, using mocapi's decision
+  rule (§9.1).
+
+Handlers are discovered as Spring beans at startup, with AOT
+pre-computation for native.
+
+**One parameter model.** For each tool, a single `ToolSignature` is
+derived once from the method and its full generic types, resolved against
+the bean class with Specular. That one model drives both:
+- the input JSON Schema, with victools, including correct `$defs` and
+  element types for generic collections;
+- argument binding, with methodical resolvers reading into the full
+  generic type.
+
+They must never derive types independently; that drift was the root cause
+of mocapi's two 1.3.0 bugs.
+
+**Build-time schemas.** Under Spring AOT, each tool's `ToolSignature` and
+JSON Schema are computed at build time and stored as generated code or
+resources, so the native binary never reflects for schemas. On the JVM,
+they are computed at startup.
+
+**Result mapping.** The mapping from a handler's return value to the
+`CallToolResult` (`content` and `structuredContent`) lives in one place,
+because the roadmap plans a redesign of exactly this.
+
+## 8. Journaled replay engine
+
+This is clew's core idea, shared by plain calls and tasks.
+
+### 8.1 Model
+
+A handler runs from the top on every round. Each `ctx.elicit(...)` and
+`ctx.step(...)` it reaches, in order, is a **journal entry**. An entry
+holds:
+- its position, the Nth entry reached;
+- its kind: elicit or step;
+- its name: the step's name, or a generated key for an elicit;
+- a SHA-256 fingerprint of what was asked. For an elicit, that's the
+  request and its schema. For a step, it's the name and result type;
+- the recorded value, once there is one: the client's answer, or the
+  step's result as JSON.
+
+### 8.2 Replay semantics
+
+When the handler reaches an elicit or step call:
+- **There's an entry at this position and the fingerprint matches.**
+  Return the recorded value. Nothing runs.
+- **There's no entry yet.**
+  - A **step** runs its code, appends its result, and continues.
+  - An **elicit** stops the round. The engine returns an
+    `InputRequiredResult` for a plain call, or flips the task to
+    `input_required`.
+- **There's an entry but its fingerprint doesn't match.** The handler took
+  a different path, so the round fails with `-32602` and a clear message.
+
+### 8.3 API
+
+```java
+<T> T step(String name, Class<T> type, Supplier<T> work);
+<T> T step(String name, Class<T> type, Function<StepKey, T> work);   // receives the idempotency key
+<T> T step(String name, TypeRef<T> type, Supplier<T> work);          // generic results
+<T> ElicitResult<T> elicit(String message, Class<T> type);           // flat-schema elicitation
+```
+
+`ElicitResult<T>` is sealed: `Accepted(T value)`, `Declined` or
+`Cancelled`. The client's action is recorded in the journal like any
+answer, so replay reproduces it exactly. Convenience
+`elicitOrThrow(...)` throws a `ClewElicitationDeclinedException`, which
+maps to a tool error (*my call*).
+
+The result type is mandatory. It's needed to deserialize on replay and to
+register native-image hints (§13).
+
+### 8.4 Execution ID and idempotency keys
+
+- Every execution gets an **execution ID** on its first round. For a task,
+  that's the task ID.
+- The execution ID is carried in every later `requestState` token, or in
+  the task record.
+- `StepKey` = execution ID + step name + position. It's stable across
+  rounds, crashes and replayed tokens.
+- Handlers pass it to downstream systems as an idempotency key.
+
+### 8.5 Rules documented for users
+
+1. Code must be deterministic **between** journaled points. Wrap anything
+   nondeterministic (clock reads, random IDs, external lookups) in a
+   `step`.
+2. A step can run more than once if a crash lands mid-step, before its
+   result is recorded. Use the `StepKey` for side effects.
+3. Step results must be JSON-serializable values.
+4. If a step throws, nothing is recorded and the exception propagates.
+   The next replay runs that step again.
+
+### 8.6 Carriers
+
+**Plain calls: the `requestState` token.**
+- The token is an AES-256-GCM-encrypted payload containing:
+  - the method and its original params;
+  - the principal;
+  - the issued-at time;
+  - the execution ID;
+  - the journal.
+- Tampering fails authentication. Expiry is configurable, default
+  10 minutes (*my call*).
+- The token must match the retried request's method, target and
+  principal.
+- The engine caps the journal's encoded size, default 64 KiB (*my call*).
+  Past the cap, the round fails with a message saying to make the tool a
+  task.
+- **Keys:** one active key plus optional previous keys for rotation, all
+  from configuration. All nodes must share them.
+
+**Tasks: the task store.** The journal lives in the task record (§9). The
+client only ever sees the task ID.
+
+Tokens aren't single-use, so a client can resend an old one. The stable
+`StepKey` is the protection; the docs say this plainly. Exactly-once side
+effects without downstream keys need a task.
+
+## 9. Tasks
+
+### 9.1 Decision rule (kept from mocapi)
+
+| Tool | Client declares tasks | Result |
+|---|---|---|
+| No `@ClewTask` | any | Always synchronous |
+| `@ClewTask` | yes | `CreateTaskResult`; the body runs as a task |
+| `@ClewTask` | no | Synchronous |
+| `@ClewTask(required = true)` | no | Rejected |
+
+The tool body never knows whether it is running as a task.
+
+### 9.2 TaskStore SPI
+
+```java
+interface TaskStore {
+  TaskRecord create(TaskRecord initial);
+  Optional<TaskRecord> get(String taskId);
+  Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation);
+}
+```
+
+- `update` is an atomic read-modify-write. The mutation must be
+  deterministic and side-effect-free, because stores may retry it under
+  compare-and-set.
+- A `TaskRecord` holds:
+  - the task ID;
+  - its status: `working`, `input_required`, `completed`, `failed` or
+    `cancelled`;
+  - the status message;
+  - the original request;
+  - the principal;
+  - the journal;
+  - the result or error;
+  - created-at and TTL;
+  - the lease (owner node ID and expiry).
+- Terminal states are final: transitions out of them do nothing.
+- Expiry is checked on every read with an absolute deadline
+  (created-at + TTL). The backend's own TTL is garbage collection only.
+- Implementations:
+  - in-memory (default, single node), in `clew-engine`;
+  - Redis, in `clew-redis`: one key per task, with optimistic
+    compare-and-set via `WATCH`/`MULTI` or a Lua script. That choice is
+    the builder's.
+
+### 9.3 Execution, leases and takeover
+
+**Starting.** An execution runs on the node that received the triggering
+request: `tools/call` for the first round, `tasks/update` for later
+rounds. That node atomically claims a **lease**, and while executing
+renews it with a heartbeat. Defaults: a 30 s lease, renewed every 10 s
+(*my call*).
+
+**Recording.** After each step or elicit, the journal is persisted to the
+store before execution continues.
+
+**Takeover.**
+- A node that reads a `working` task with an expired lease may claim it,
+  atomically.
+- Claiming means replaying the handler from the journal under the
+  persisted principal.
+- Recorded steps and answers return instantly. Real work resumes at the
+  first unfinished step.
+- Takeover is triggered lazily, by `tasks/get` or `tasks/update` landing
+  on any node. 1.0 has no background sweeper (*my call*).
+
+**Takeover policy per tool**, set by `@ClewTask(onTakeover = ...)`:
+- **`RESUME`** (default): replay from the journal.
+- **`FAIL`**: mark the task `failed` with a "node lost" error. For tools
+  whose authors don't trust replay.
+
+**Identity and ownership** (decided by James):
+- **Stored identity.** It is the authenticated token's **issuer plus
+  subject**, and it's stored in the `requestState` token and the task
+  record. On an unauthenticated server, it's an explicit anonymous
+  identity. Access tokens are never stored, and the OAuth2 module never
+  persists bearer tokens.
+- **Ownership check.** `tasks/get`, `tasks/update` and `tasks/cancel`
+  require the caller's issuer and subject to equal the stored ones. A
+  mismatch returns exactly the same error as an unknown task, so a task's
+  existence never leaks. On a server without authentication, the task ID
+  is the capability, so task IDs are 128-bit random values from a secure
+  random source.
+- **Plain-call retries.** A retry carrying a `requestState` token must
+  come from the same issuer and subject, or it's rejected.
+- **Takeover runs with identity only.** A replay on another node has no
+  live request and no access token. The handler sees a `ClewIdentity`
+  (issuer, subject, and a snapshot of non-sensitive claims chosen by
+  configuration), not a rebuilt Spring `Authentication`. A tool that needs
+  a fresh downstream token can't get one after takeover, so it declares
+  `onTakeover = FAIL`.
+
+### 9.4 Cancellation
+
+`tasks/cancel` atomically sets the status to `cancelled`, and publishes a
+cancel signal for that task ID:
+- **in-memory:** a local listener;
+- **Redis:** pub/sub.
+
+The node holding the lease interrupts the execution's virtual thread. As
+a backstop, the heartbeat also checks the status and interrupts when it
+sees `cancelled`.
+
+Handlers observe the interrupt the normal Java way. A blocked call throws,
+and `ctx.isCancelled()` is available for long loops. Output produced
+after cancellation is discarded by construction.
+
+**Plain calls are cancelled by disconnect.** The 2026-07-28 transport
+spec says closing the response stream MUST be treated as cancelling the
+in-flight request. `clew-http` detects the client disconnecting on the
+POST or SSE connection and interrupts that request's thread. Because the
+connection is always on the node doing the work, this needs no shared
+state. A separate `notifications/cancelled` POST is honoured only when it
+lands on the node running the request, and is ignored otherwise.
+Cross-node delivery is deliberately not offered, which keeps the "no
+shared state except tasks" rule. The engine/transport contract therefore
+includes a cancel callback from transport to engine.
+
+### 9.5 Progress and status
+
+Inside a task, progress updates the record's `statusMessage` through a
+store update, with the same monotonicity rules as plain-call progress
+notifications.
+
+### 9.6 Wire mapping layer
+
+Everything specific to the tasks extension's wire format sits in one
+package, so the move from extension to core the roadmap anticipates
+touches only that package. That includes:
+- method names (`tasks/get`, `tasks/update`, `tasks/cancel`);
+- the capability declaration;
+- the `CreateTaskResult` shape;
+- `inputRequests` and `inputResponses` on `tasks/update`;
+- the error codes.
+
+## 10. Streamable HTTP transport (`clew-http`)
+
+- **One endpoint, POST only.** `GET` and `DELETE` get `405` with
+  `Allow: POST`. `Mcp-Session-Id` and `Last-Event-ID` are ignored.
+- **Routing headers** are validated against the body before dispatch.
+  Missing or mismatched values get HTTP `400` with JSON-RPC `-32020`:
+  - `MCP-Protocol-Version` must be `2026-07-28` and match the body's
+    `_meta`;
+  - `Mcp-Method`;
+  - `Mcp-Name` on `tools/call`, `prompts/get` and `resources/read`.
+- **Accept and Origin** are checked: a missing JSON or event-stream accept
+  gets `406`; Origin is validated per the spec.
+- **Lazy response shape.** The response is plain JSON unless the handler
+  emits a notification before its result. Then it commits to
+  `text/event-stream` for that one POST, with `X-Accel-Buffering: no`, and
+  ends the stream after the final response.
+- **Threading.** One virtual thread per request, with Spring's
+  `ContextSnapshot` propagating the security and observation context.
+- **Status mapping.** Unknown method gets `404`. Once a response has
+  committed as SSE, errors are delivered in the stream.
+
+## 11. Slim OAuth2 (`clew-oauth2`)
+
+- Spring Security validates bearer tokens as a resource server.
+- clew adds two pieces:
+  - the RFC 9728 protected-resource metadata endpoint, configured through
+    properties;
+  - the `WWW-Authenticate` challenge with `resource_metadata` that MCP
+    requires on `401` and `403`.
+- No Dynamic Client Registration, and no guards in 1.0.
+- The authenticated principal flows into `RequestContext`.
+
+## 12. Observability
+
+Micrometer observations live in the engine, and no separate module is
+needed. They cover:
+- one observation per request, following the OpenTelemetry MCP semantic
+  conventions;
+- one per task execution round;
+- one per step.
+
+They run with no tracing backend present. Users add one.
+
+MDC logging keys (request ID, method, task ID) are set by the engine.
+
+## 13. GraalVM native
+
+Native is a first-class target, not a follow-up.
+
+- **An AOT processor** in autoconfigure registers, for each discovered
+  handler:
+  - an `INVOKE` hint on the method, since methodical calls it
+    reflectively;
+  - binding hints for parameter and return types;
+  - binding hints for every step result type it can see. Steps whose type
+    the AOT processor can't see are covered by a documented
+    `@RegisterReflectionForBinding` route.
+- Generated tool schemas (§7) mean no runtime reflection for schemas.
+- **Upstream readiness is the first spike.** Early in the plan, build a
+  minimal native image using methodical 0.14.x and Specular 0.6.x.
+  Methodical's own native-hints notes date from 0.3–0.5, when it shipped no
+  metadata. Any gaps become upstream fixes for those libraries, handed to
+  their stewardship sessions. clew must not paper over them with its own
+  hints for library internals.
+- Model types and token and journal payloads get explicit runtime hints.
+- Each module owns its hints. A hint test asserts registration for every
+  model type and payload.
+- **CI** builds a native image on every push to main, then runs the MCP
+  conformance suite and a smoke test of tasks against the native binary.
+  Pull requests run the JVM build.
+
+## 14. Testing
+
+- **Unit tests:** behaviour first, with TDD for every feature. The
+  standard is set by the team's quality bar: zero SonarCloud issues and
+  mutation testing where the project's tooling supports it.
+- **Conformance:** `clew-conformance` is driven by
+  `@modelcontextprotocol/conformance` in CI, on both JVM and native.
+- **Multi-node:** a Testcontainers integration test with two engines
+  sharing one Redis store. It proves:
+  - takeover after a simulated node death resumes at the first unfinished
+    step;
+  - cancel on node A interrupts the execution on node B;
+  - concurrent `tasks/update` calls resume exactly once.
+- **Replay:** tests for fingerprint drift, a replayed old token reusing
+  the same `StepKey`, the journal size cap, key rotation, and token
+  tampering.
+
+## 15. Clean authorship rule
+
+clew must not contain code copied from mocapi or ripcurl.
+- The inputs are the MCP spec, the conformance suite, and this design
+  document.
+- mocapi's ADRs and design docs may be read for ideas. mocapi's source
+  code and tests are not used as input while writing clew.
+- Builders, human or agent, must not open mocapi or ripcurl source files
+  while implementing clew.
+- Model types are written from `schema.ts` and `schema.json` (§3), not
+  copied from mocapi.
+
+## 16. Open items
+
+None. The builder check's questions were answered in §3, §8.3, §9.3,
+§9.4 and §13.
+
+## 17. Left to the builder
+
+- Exact Java signatures of the engine/transport contract and context
+  APIs, within the shapes above.
+- Annotation attribute names beyond those named here.
+- Redis atomicity mechanism: `WATCH`/`MULTI` or Lua.
+- Internal package layout.
+- Plan ordering. Suggested: model → JSON-RPC core and dispatch → tools
+  with the parameter model → HTTP transport → conformance green on JVM →
+  journal and elicitation → tasks in memory → Redis and multi-node →
+  OAuth2 → native CI → remaining primitives.
+
+## 18. Brand
+
+clew gets its own brand kit, made with the `oss-brand-kit` skill in the
+style of James's other libraries:
+- logo;
+- wordmark;
+- favicon;
+- docs-site colours, on the shared jwcarman MkDocs theme.
+
+The thread/labyrinth story is the obvious motif. The kit must exist
+before the repo goes public and the docs site is published. It's a
+separate deliverable from the code.
+
+## 19. mocapi transition
+
+- mocapi enters maintenance: security and dependency fixes only, as 1.4.x
+  under `com.callibrity`, until clew 1.0 ships.
+- At clew 1.0, mocapi's README gets one line pointing to clew. No other
+  changes are made in the Callibrity repos.
+- Ledgerless, James's own project and mocapi's known user, migrates to
+  clew after 1.0 and serves as its first real-world user.
+- clew's docs include a "coming from mocapi" page mapping old concepts and
+  annotations to new ones.
+
+## 20. After 1.0
+
+These are candidates for 1.x, roughly in order:
+- guards (per-tool authorization);
+- the stdio transport (expected to become HTTP over stdio in the spec);
+- push notifications for tasks;
+- MCP Apps;
+- prompt templates;
+- an actuator endpoint;
+- the March 2027 spec, if adopted, which is additive under the 12-month
+  deprecation policy.
