@@ -508,8 +508,10 @@ touches only that package. That includes:
   emits a notification before its result. Then it commits to
   `text/event-stream` for that one POST, with `X-Accel-Buffering: no`, and
   ends the stream after the final response.
-- **Threading.** One virtual thread per request, with Spring's
-  `ContextSnapshot` propagating the security and observation context.
+- **Threading.** One virtual thread per request, named `clew-request-N`,
+  with Micrometer's `ContextSnapshot` (context-propagation, the library
+  Spring uses) propagating every registered thread-local context, such as
+  the security and observation context.
 - **Status mapping.** Unknown method gets `404`. Once a response has
   committed as SSE, errors are delivered in the stream.
 

@@ -30,6 +30,7 @@ import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaLocation;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
+import io.micrometer.context.ContextRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -390,6 +391,33 @@ class ClewHttpControllerTest {
       assertThat(body.path("id").asInt()).isEqualTo(1);
       assertValid("JSONRPCErrorResponse", body);
       assertValid("MethodNotFoundError", body.path("error"));
+    }
+  }
+
+  @Nested
+  class Context_propagation {
+
+    private static final String KEY = "clew.test.caller";
+
+    @BeforeEach
+    void register_the_caller_accessor() {
+      ContextRegistry.getInstance().registerThreadLocalAccessor(KEY, TestEngines.CALLER);
+    }
+
+    @AfterEach
+    void remove_the_caller_accessor() {
+      ContextRegistry.getInstance().removeThreadLocalAccessor(KEY);
+      TestEngines.CALLER.remove();
+    }
+
+    @Test
+    void a_registered_thread_local_reaches_the_tool_on_a_named_request_thread() throws Exception {
+      TestEngines.CALLER.set("ada");
+
+      MockHttpServletResponse response = exchange(tool("who-am-i"));
+
+      String text = body(response).path("result").path("content").path(0).path("text").asString();
+      assertThat(text).startsWith("ada on clew-request-");
     }
   }
 

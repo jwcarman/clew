@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.http;
 
+import io.micrometer.context.ContextSnapshotFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -25,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
@@ -48,13 +50,14 @@ import tools.jackson.databind.JsonNode;
 /**
  * Serves MCP's Streamable HTTP transport: {@code POST} of one JSON-RPC message to the endpoint.
  *
- * <p>Each request runs on its own virtual thread while the servlet thread returns at once, using
- * Spring MVC async with a {@link ResponseBodyEmitter}. A bare emitter, unlike {@code SseEmitter},
- * does not fix the content type or status when the method returns, so the response can still turn
- * out to be plain JSON or an event stream. The emitter's completion, timeout and error callbacks
- * mean the client has gone; they interrupt the handler thread and never write. {@code GET} and
- * {@code DELETE} get Spring's 405 with {@code Allow: POST}; session and resumption headers are
- * ignored.
+ * <p>Each request runs on its own virtual thread, named {@code clew-request-N} and carrying a
+ * context-propagation snapshot of the servlet thread, while the servlet thread returns at once,
+ * using Spring MVC async with a {@link ResponseBodyEmitter}. A bare emitter, unlike {@code
+ * SseEmitter}, does not fix the content type or status when the method returns, so the response can
+ * still turn out to be plain JSON or an event stream. The emitter's completion, timeout and error
+ * callbacks mean the client has gone; they interrupt the handler thread and never write. {@code
+ * GET} and {@code DELETE} get Spring's 405 with {@code Allow: POST}; session and resumption headers
+ * are ignored.
  */
 @Controller
 @RequestMapping("${clew.http.path:/mcp}")
@@ -68,6 +71,8 @@ public class ClewHttpController {
   private final JsonRpcCodec codec;
   private final ClewHttpSettings settings;
   private final HeaderValidator headerValidator = new HeaderValidator();
+  private final ContextSnapshotFactory snapshots = ContextSnapshotFactory.builder().build();
+  private final ThreadFactory threads = Thread.ofVirtual().name("clew-request-", 0).factory();
 
   /** Creates a controller that serves the engine. */
   public ClewHttpController(ClewEngine engine, JsonRpcCodec codec, ClewHttpSettings settings) {
@@ -136,8 +141,18 @@ public class ClewHttpController {
     emitter.onTimeout(lifecycle::close);
     emitter.onError(_ -> lifecycle.close());
     HttpResponseSink sink = new HttpResponseSink(emitter, response, codec, lifecycle);
-    Thread.ofVirtual().start(() -> run(request, context, sink, lifecycle));
+    start(() -> run(request, context, sink, lifecycle));
     return emitter;
+  }
+
+  /**
+   * Runs {@code task} on a new virtual thread named {@code clew-request-N}, inside a snapshot of
+   * the calling (servlet) thread's context: every {@code ThreadLocal} registered with Micrometer's
+   * context-propagation, such as the security context, the current observation and the MDC when
+   * their libraries register them.
+   */
+  private void start(Runnable task) {
+    threads.newThread(snapshots.captureAll().wrap(task)).start();
   }
 
   private void run(
@@ -177,7 +192,7 @@ public class ClewHttpController {
 
   private ResponseBodyEmitter acceptNotification(
       JsonRpcNotification notification, RequestContext context, HttpServletResponse response) {
-    Thread.ofVirtual().start(() -> runNotification(notification, context));
+    start(() -> runNotification(notification, context));
     response.setStatus(HttpServletResponse.SC_ACCEPTED);
     return null;
   }

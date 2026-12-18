@@ -40,6 +40,9 @@ final class TestEngines {
 
   static final JsonMapper JSON = JsonMapper.builder().build();
 
+  /** A value the tests set on the servlet thread, to check it reaches the tool's thread. */
+  static final ThreadLocal<String> CALLER = new ThreadLocal<>();
+
   /** Tools the transport tests call. */
   public static class Tools {
     @ClewTool
@@ -50,6 +53,12 @@ final class TestEngines {
     @ClewTool
     public String boom() {
       throw new ClewToolException("kaboom");
+    }
+
+    /** Reports the propagated caller and the name of the thread the tool runs on. */
+    @ClewTool
+    public String whoAmI() {
+      return CALLER.get() + " on " + Thread.currentThread().getName();
     }
 
     /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */
