@@ -519,3 +519,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TaskJson` (`org.jwcarman.clew.engine.task`, public) writes the JSON trees of a task as text and
   reads them back with their exact numbers, for store implementations. `TaskRequest`,
   `TaskPhase` and `Lease` keep instants and the ttl to the millisecond.
+- Prompt templates (`clew-api`): `ClewPromptTemplates` (`compile(text)`, `load(path)`) and the
+  immutable, thread-safe `ClewPromptTemplate` (`render(values)`). Clew's auto-configuration
+  supplies the default engine as a bean; declare your own `ClewPromptTemplates` bean to replace
+  it. The syntax is Spring's: `${name}`, `${name:default}` (the default may be a placeholder),
+  `\${name}` for a literal `${name}`, and `${${key}}` to look a value up by another value's text
+  within the values passed to `render`. A value without a default that is absent or `null`
+  throws `IllegalArgumentException` with the message `Prompt template value 'name' is missing`;
+  text that is not a well-formed placeholder is literal. A template sees only the values passed
+  to `render`, never the `Environment` or system properties, and inserts each value literally:
+  one containing `${...}` is not expanded. `load` reads a UTF-8 resource from the root of the
+  application's class loader and throws `IllegalArgumentException` naming the path when it is
+  missing or not valid UTF-8.
+- Configuration placeholders in handler metadata: `${...}` in the `title` and `description` of
+  `@ClewTool`, `@ClewPrompt`, `@ClewResource` and `@ClewResourceTemplate`, and in the
+  `description` of `@ClewParam`, resolves against the Spring `Environment` at startup, with
+  `\${` for a literal. A placeholder that cannot be resolved fails startup, naming the handler
+  and the attribute. Names, URIs, URI templates, `inputSchema` and headers are not resolved: a
+  name containing `${x}` is advertised literally and a URI containing `${x}` is rejected as not
+  absolute.

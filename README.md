@@ -118,6 +118,82 @@ it renews runs out.
 checks and applies as one atomic step. Declare a `TaskStore` bean to use one, and run
 `TaskStoreContract` from `clew-task-tck` against it.
 
+## Prompt templates
+
+A prompt that builds a long message is easier to read as a template file. Inject
+`ClewPromptTemplates` into the bean that holds the prompt, load the template once in the
+constructor, and render it with the prompt's arguments:
+
+```java
+@Component
+class GreetingPrompts {
+
+  private final ClewPromptTemplate greeting;
+
+  GreetingPrompts(ClewPromptTemplates templates) {
+    this.greeting = templates.load("prompts/greeting.txt");
+  }
+
+  @ClewPrompt(name = "greeting", description = "Greets someone")
+  public String greet(@ClewParam(description = "Who to greet") String name,
+      @ClewParam(description = "Their language", required = false) Optional<String> language) {
+    return greeting.render(Map.of("name", name, "language", language.orElse("English")));
+  }
+}
+```
+
+With `prompts/greeting.txt` on the classpath (read as UTF-8 from the root of the application's
+class loader; a missing or malformed file fails with an `IllegalArgumentException` naming the
+path):
+
+```text
+Greet ${name} warmly, in ${language:English}.
+```
+
+`templates.compile(text)` does the same for text you already hold. A compiled template is
+immutable, so keep it and render it from any thread.
+
+The syntax is Spring's:
+
+| Write | You get |
+|---|---|
+| `${name}` | the value of `name` |
+| `${name:default}` | the value of `name`, or `default` when it is missing; the default may be a placeholder |
+| `\${name}` | the literal text `${name}` |
+| `${${key}}` | the value whose name is the value of `key`, looked up in the same map |
+
+A placeholder whose value is missing (absent or `null`) and that has no default makes `render`
+throw `IllegalArgumentException("Prompt template value 'name' is missing")`. Text that is not a
+well-formed placeholder, such as an unclosed `${`, is literal. A value renders with
+`String.valueOf`, with no formatting and no escaping.
+
+A template sees only the values you pass to `render`: never the Spring `Environment`, system
+properties or environment variables. Each value is inserted literally, so a value containing
+`${...}` is never expanded. Prompt arguments come from the client, and expanding them would let a
+client read your configuration. The same goes for the nested form: `${${key}}` can reach only the
+keys of the map you pass, so pass a map that holds nothing you would not show the client.
+
+To use another template engine, declare your own `ClewPromptTemplates` bean; clew's default backs
+off.
+
+### Placeholders in annotations
+
+The `title` and `description` of `@ClewTool`, `@ClewPrompt`, `@ClewResource` and
+`@ClewResourceTemplate`, and the `description` of `@ClewParam`, can hold `${...}` placeholders.
+They resolve once at startup against the Spring `Environment`, so a description can follow
+configuration:
+
+```java
+@ClewTool(name = "search", description = "Searches ${app.catalog.name:the catalog}")
+```
+
+A placeholder with no value and no default fails startup, naming the handler and the attribute.
+Write `\${` for a literal `${`.
+
+Nothing else resolves. A name, URI, URI template, `inputSchema` or header is a handler's identity
+and routing, and must not change with configuration: a name containing `${x}` is advertised
+literally, and a URI containing `${x}` is rejected as not absolute.
+
 ## Building
 
 ```bash

@@ -272,6 +272,15 @@ JSON Schema are computed at build time and stored as generated code or
 resources, so the native binary never reflects for schemas. On the JVM,
 they are computed at startup.
 
+**Prompt templates and annotation placeholders.** `clew-api` has `ClewPromptTemplates` and
+`ClewPromptTemplate`, and auto-configuration supplies a default engine on Spring's
+`PropertyPlaceholderHelper` (`${name}`, `${name:default}`, `\${name}`); an application's own bean
+replaces it, which is how another engine, such as Mustache after 1.0, plugs in. A template sees
+only the values passed to `render` and inserts each literally, because prompt arguments come from
+the client. Separately, the scanner resolves `${...}` in the `title` and `description` of the
+handler annotations and in `@ClewParam`'s `description` against the `Environment` at startup, and
+never in names, URIs, URI templates, schemas or headers, which are a handler's identity.
+
 **Result mapping.** The mapping from a handler's return value to the
 `CallToolResult` (`content` and `structuredContent`) lives in one place,
 because the roadmap plans a redesign of exactly this.
