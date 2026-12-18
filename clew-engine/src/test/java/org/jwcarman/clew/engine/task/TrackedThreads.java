@@ -40,9 +40,15 @@ final class TrackedThreads implements ThreadFactory {
     return List.copyOf(threads);
   }
 
-  /** Waits for every thread made so far to end; fails if one is still running after the limit. */
+  /**
+   * Waits for every thread made so far to end; fails if one is still running after the limit. A
+   * thread that was made but never started (a refused start) has nothing to wait for.
+   */
   void joinAll() throws InterruptedException {
     for (Thread thread : threads) {
+      if (thread.getState() == Thread.State.NEW) {
+        continue;
+      }
       if (!thread.join(JOIN_LIMIT)) {
         throw new AssertionError(thread.getName() + " is still running");
       }

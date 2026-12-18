@@ -90,6 +90,11 @@ class RegisteredToolTest {
     }
 
     @ClewTool
+    public String tagged(@ClewParam(header = "Tags") List<String> tags) {
+      return String.valueOf(tags);
+    }
+
+    @ClewTool
     public String ratio(@ClewParam(header = "Ratio") double ratio) {
       return String.valueOf(ratio);
     }
@@ -407,6 +412,133 @@ class RegisteredToolTest {
           schema(AGREEING.formatted("").replace("[\"name\", ", "[\"email\", \"name\", "));
 
       assertThat(tool.withInputSchema(supplied).inputSchema()).isEqualTo(supplied);
+    }
+
+    @Test
+    void a_root_without_a_type_fails_naming_the_tool() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.remove("type");
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'register'")
+          .hasMessageContaining("\"type\": \"object\"");
+    }
+
+    @Test
+    void a_root_type_that_is_not_text_fails_naming_the_tool() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.put("type", 7);
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'register'")
+          .hasMessageContaining("\"type\": \"object\"");
+    }
+
+    @Test
+    void a_required_that_is_not_a_list_lists_nothing() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.put("required", "name");
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'name'")
+          .hasMessageContaining("\"required\" does not list it");
+    }
+
+    @Test
+    void an_x_mcp_header_naming_another_header_fails() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.withObject("/properties/region").put("x-mcp-header", "Zone");
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'region'")
+          .hasMessageContaining("\"x-mcp-header\": \"Region\"");
+    }
+
+    @Test
+    void an_x_mcp_header_that_is_not_text_fails() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.withObject("/properties/region").put("x-mcp-header", 5);
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'region'")
+          .hasMessageContaining("\"x-mcp-header\": \"Region\"");
+    }
+
+    @Test
+    void a_header_property_whose_type_is_not_text_fails() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.withObject("/properties/region").put("type", 3);
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'region'")
+          .hasMessageContaining("string, integer or boolean");
+    }
+
+    @Test
+    void a_property_that_is_a_boolean_schema_is_accepted() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.withObject("/properties").put("email", true);
+
+      assertThat(tool.withInputSchema(supplied).inputSchema()).isEqualTo(supplied);
+    }
+
+    @Test
+    void an_empty_property_schema_is_accepted() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(""));
+      supplied.withObject("/properties").putObject("email");
+
+      assertThat(tool.withInputSchema(supplied).inputSchema()).isEqualTo(supplied);
+    }
+
+    @Test
+    void definitions_without_an_x_mcp_header_are_accepted() throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied =
+          schema(AGREEING.formatted(", \"$defs\": {\"d\": {\"type\": \"string\"}}"));
+      supplied
+          .withObject("/properties/email")
+          .putObject("properties")
+          .putObject("domain")
+          .put("type", "string");
+
+      assertThat(tool.withInputSchema(supplied).inputSchema()).isEqualTo(supplied);
+    }
+
+    @Test
+    void a_header_on_a_parameter_whose_type_is_generic_does_not_suit_any_property_type()
+        throws Exception {
+      Method method = Tools.class.getMethod("tagged", List.class);
+      ToolSignature sig = ToolSignature.of(method, Tools.class);
+      RegisteredTool tool =
+          new RegisteredTool(
+              sig,
+              json.createObjectNode().put("type", "object"),
+              null,
+              new HandlerInvoker(sig.handler(), new Tools(), json));
+      ObjectNode supplied =
+          schema(
+              "{\"type\": \"object\", \"required\": [\"tags\"],"
+                  + " \"properties\": {\"tags\": {\"type\": \"string\", \"x-mcp-header\": \"Tags\"}}}");
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'tagged'")
+          .hasMessageContaining("'tags'")
+          .hasMessageContaining("does not suit its Java type");
     }
 
     @Test

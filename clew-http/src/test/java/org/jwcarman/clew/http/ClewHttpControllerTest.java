@@ -563,6 +563,14 @@ class ClewHttpControllerTest {
     }
 
     @Test
+    void an_unparseable_accept_is_406() throws Exception {
+      MockHttpServletResponse response =
+          exchange(greet().header(HttpHeaders.ACCEPT, "not a media type"));
+
+      assertThat(response.getStatus()).isEqualTo(406);
+    }
+
+    @Test
     void accept_without_event_stream_is_406() throws Exception {
       MockHttpServletResponse response = exchange(greet().accept(MediaType.APPLICATION_JSON));
 
@@ -922,6 +930,22 @@ class ClewHttpControllerTest {
   }
 
   @Nested
+  class Request_timeout {
+
+    @Test
+    void a_zero_timeout_means_no_timeout_and_the_call_completes() throws Exception {
+      ClewHttpSettings noTimeout =
+          new ClewHttpSettings(
+              List.of(), ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES, Duration.ZERO);
+
+      MockHttpServletResponse response = exchange(mvc(noTimeout), greet());
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(body(response).path("result").toString()).contains("Hello, Ada");
+    }
+  }
+
+  @Nested
   class Origin_policy {
 
     @Test
@@ -962,6 +986,13 @@ class ClewHttpControllerTest {
     @Test
     void an_unparseable_origin_is_rejected() throws Exception {
       MockHttpServletResponse response = exchange(greet().header("Origin", "null"));
+
+      assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void an_origin_that_is_not_a_uri_is_rejected() throws Exception {
+      MockHttpServletResponse response = exchange(greet().header("Origin", "http://bad host"));
 
       assertThat(response.getStatus()).isEqualTo(403);
     }

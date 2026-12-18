@@ -871,4 +871,227 @@ class TaskRunnerTest {
       assertThat(warnings()).isEmpty();
     }
   }
+
+  @Nested
+  class Guards_and_races {
+
+    private TaskRecord abandonedBy(String owner, TakeoverPolicy policy) {
+      TaskRecord task = claimed(ID, owner, policy);
+      store.create(task);
+      clock.advance(LEASE);
+      return task;
+    }
+
+    @Test
+    void a_task_that_is_not_working_is_not_started() {
+      TaskRecord done =
+          claimed(ID, NODE_A, TakeoverPolicy.RESUME).settle(TaskState.COMPLETED, RESULT, T0);
+      TaskWork work = (r, ctx) -> RESULT;
+
+      assertThatThrownBy(() -> runner.start(done, work))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(ID);
+    }
+
+    @Test
+    void a_task_without_a_lease_is_not_started() {
+      TaskRecord unleased = claimed(ID, NODE_A, TakeoverPolicy.RESUME).withLease(null);
+      TaskWork work = (r, ctx) -> RESULT;
+
+      assertThatThrownBy(() -> runner.start(unleased, work))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(ID);
+    }
+
+    @Test
+    void a_task_already_running_here_is_not_started_again() throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      TaskRecord again = stored();
+
+      assertThatThrownBy(() -> runner.start(again, work))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("already running");
+      work.release.countDown();
+    }
+
+    @Test
+    void responses_that_are_not_an_object_are_refused() {
+      JsonNode notAnObject = JSON.createArrayNode();
+
+      assertThatThrownBy(() -> runner.resume(ID, "alice", notAnObject, tool -> null))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("inputResponses");
+    }
+
+    @Test
+    void a_closed_runner_resumes_nothing() {
+      runner.close();
+
+      assertThatThrownBy(() -> runner.resume(ID, "alice", ANSWER, tool -> null))
+          .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void a_task_past_its_ttl_is_not_resumed() throws InterruptedException {
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+      clock.advance(Duration.ofHours(2));
+
+      Optional<TaskRecord> resumed = runner.resume(ID, "alice", ANSWER, tool -> (t, ctx) -> RESULT);
+
+      assertThat(resumed).isEmpty();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+    }
+
+    @Test
+    void a_closed_runner_takes_nothing_over() {
+      TaskRecord abandoned = abandonedBy(NODE_B, TakeoverPolicy.RESUME);
+      runner.close();
+
+      assertThat(runner.takeOverIfAbandoned(abandoned, tool -> (t, ctx) -> RESULT)).isEmpty();
+      assertThat(stored().lease().owner()).isEqualTo(NODE_B);
+    }
+
+    @Test
+    void a_task_running_here_is_not_taken_over() throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      clock.advance(LEASE);
+
+      assertThat(runner.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT)).isEmpty();
+      work.release.countDown();
+    }
+
+    @Test
+    void a_task_missing_from_the_store_is_not_taken_over() {
+      TaskRecord unsaved = claimed(ID, NODE_B, TakeoverPolicy.RESUME);
+      clock.advance(LEASE);
+
+      assertThat(runner.takeOverIfAbandoned(unsaved, tool -> (t, ctx) -> RESULT)).isEmpty();
+    }
+
+    @Test
+    void a_task_renewed_before_a_fail_takeover_lands_is_left_working() {
+      TaskRecord abandoned = abandonedBy(NODE_B, TakeoverPolicy.FAIL);
+      Lease renewed = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+      AtomicBoolean once = new AtomicBoolean();
+      store.beforeUpdate(id -> {
+        if (once.compareAndSet(false, true)) {
+          store.update(id, current -> current.withLease(renewed));
+        }
+      });
+
+      assertThat(runner.takeOverIfAbandoned(abandoned, tool -> (t, ctx) -> RESULT)).isEmpty();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(renewed);
+    }
+
+    @Test
+    void a_task_renewed_before_a_resume_takeover_lands_is_left_to_its_owner() {
+      TaskRecord abandoned = abandonedBy(NODE_B, TakeoverPolicy.RESUME);
+      Lease renewed = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+      AtomicBoolean once = new AtomicBoolean();
+      store.beforeUpdate(id -> {
+        if (once.compareAndSet(false, true)) {
+          store.update(id, current -> current.withLease(renewed));
+        }
+      });
+
+      assertThat(runner.takeOverIfAbandoned(abandoned, tool -> (t, ctx) -> RESULT)).isEmpty();
+
+      assertThat(runner.isRunning(ID)).isFalse();
+      assertThat(stored().lease()).isEqualTo(renewed);
+    }
+
+    @Test
+    void a_gone_tool_whose_task_moved_on_is_not_failed_or_warned_about() {
+      TaskRecord abandoned = abandonedBy(NODE_B, TakeoverPolicy.RESUME);
+      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+
+      Optional<TaskRecord> result =
+          runner.takeOverIfAbandoned(
+              abandoned,
+              tool -> {
+                store.update(ID, current -> current.withLease(other));
+                return null;
+              });
+
+      assertThat(result).isEmpty();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(other);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant()
+        throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+
+      heartbeat.beat();
+      Lease first = stored().lease();
+      heartbeat.beat();
+      Lease second = stored().lease();
+
+      assertThat(first.expiresAt()).isEqualTo(T0.plus(LEASE));
+      assertThat(second.expiresAt()).isEqualTo(first.expiresAt().plusNanos(1));
+      work.release.countDown();
+    }
+
+    @Test
+    void a_heartbeat_that_fails_to_renew_warns_and_leaves_the_execution_running()
+        throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      AtomicBoolean failing = new AtomicBoolean(true);
+      store.beforeUpdate(id -> {
+        if (failing.get()) {
+          throw new IllegalStateException("store down");
+        }
+      });
+
+      heartbeat.beat();
+      failing.set(false);
+
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo("store down");
+      assertThat(work.interrupted).isFalse();
+      work.release.countDown();
+    }
+
+    @Test
+    void a_stopped_execution_is_not_renewed_again() throws InterruptedException {
+      Stale stale = new Stale();
+      startTask(runner, stale);
+      stale.started.await();
+      store.update(ID, task -> task.cancel(clock.instant()));
+      heartbeat.beat();
+      AtomicInteger updates = new AtomicInteger();
+      store.beforeUpdate(id -> updates.incrementAndGet());
+
+      heartbeat.beat();
+
+      assertThat(updates).hasValue(0);
+      stale.release.countDown();
+    }
+
+    @Test
+    void a_work_that_returns_null_fails_with_internal_error_and_a_warn()
+        throws InterruptedException {
+      startTask(runner, (task, ctx) -> null);
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, "Internal error"));
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).contains("null");
+    }
+  }
 }
