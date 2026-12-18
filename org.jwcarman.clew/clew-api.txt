@@ -32,10 +32,10 @@ classPath:
   hierarchicalHash: 185d91143}
 - {name: org.jwcarman.clew.api.ClewToolExceptionTest$MessageConstructors, hash: 2504222555,
   hierarchicalHash: 12098818f}
-- {name: org.jwcarman.clew.api.ElicitResult, hash: 4071499517, hierarchicalHash: f2ae26fd}
-- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 1545852212, hierarchicalHash: 14ed1fc31}
-- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 594121887, hierarchicalHash: 11617bb9c}
-- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 2469630407, hierarchicalHash: 185e1b8c4}
+- {name: org.jwcarman.clew.api.ElicitResult, hash: 1121467872, hierarchicalHash: 42d83de0}
+- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 1545852212, hierarchicalHash: 9efc1314}
+- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 594121887, hierarchicalHash: 6641d27f}
+- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 2469630407, hierarchicalHash: d60bcfa7}
 - {name: org.jwcarman.clew.api.ElicitResultTest, hash: 3417065060, hierarchicalHash: cbac4664}
 - {name: org.jwcarman.clew.api.ElicitResultTest$Accepted, hash: 4174964094, hierarchicalHash: 1c4852be2}
 - {name: org.jwcarman.clew.api.ElicitResultTest$Switching, hash: 10336592, hierarchicalHash: cc49ffb4}

@@ -12,10 +12,10 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
 - {name: org.jwcarman.clew.api.ClewTool, hash: 19045184, hierarchicalHash: 1229b40}
 - {name: org.jwcarman.clew.api.ClewToolException, hash: 2719183662, hierarchicalHash: a213732e}
-- {name: org.jwcarman.clew.api.ElicitResult, hash: 4071499517, hierarchicalHash: f2ae26fd}
-- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 1545852212, hierarchicalHash: 14ed1fc31}
-- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 594121887, hierarchicalHash: 11617bb9c}
-- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 2469630407, hierarchicalHash: 185e1b8c4}
+- {name: org.jwcarman.clew.api.ElicitResult, hash: 1121467872, hierarchicalHash: 42d83de0}
+- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 1545852212, hierarchicalHash: 9efc1314}
+- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 594121887, hierarchicalHash: 6641d27f}
+- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 2469630407, hierarchicalHash: d60bcfa7}
 - {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
 - {name: org.jwcarman.clew.api.ProtocolError, hash: 1248172118, hierarchicalHash: 4a659856}
 - {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
@@ -749,14 +749,14 @@ classPath:
   hierarchicalHash: fcde727d}
 - {name: org.jwcarman.clew.engine.replay.RequestStateCodecTest$Rejection, hash: 119371812,
   hierarchicalHash: 26f53942}
-- {name: org.jwcarman.clew.engine.replay.Round, hash: 2281048467, hierarchicalHash: 87f60993}
-- {name: org.jwcarman.clew.engine.replay.Round$Execution, hash: 2341723001, hierarchicalHash: 11389e50c}
-- {name: org.jwcarman.clew.engine.replay.Round$FailedStep, hash: 2924452569, hierarchicalHash: 13645a46c}
-- {name: org.jwcarman.clew.engine.replay.Round$Mode, hash: 4211477253, hierarchicalHash: 182fc1498}
-- {name: org.jwcarman.clew.engine.replay.Round$PendingInput, hash: 1185407027, hierarchicalHash: ce9de9c6}
-- {name: org.jwcarman.clew.engine.replay.Round$Recorder, hash: 898986690, hierarchicalHash: bd8b7c55}
-- {name: org.jwcarman.clew.engine.replay.Round$Services, hash: 1534618889, hierarchicalHash: e36e769c}
-- {name: org.jwcarman.clew.engine.replay.Round$TaskInputs, hash: 2128279370, hierarchicalHash: 106d100dd}
+- {name: org.jwcarman.clew.engine.replay.Round, hash: 981732048, hierarchicalHash: 3a840ad0}
+- {name: org.jwcarman.clew.engine.replay.Round$Execution, hash: 2341723001, hierarchicalHash: c617e649}
+- {name: org.jwcarman.clew.engine.replay.Round$FailedStep, hash: 2924452569, hierarchicalHash: e8d3a5a9}
+- {name: org.jwcarman.clew.engine.replay.Round$Mode, hash: 4211477253, hierarchicalHash: 1358a15d5}
+- {name: org.jwcarman.clew.engine.replay.Round$PendingInput, hash: 1185407027, hierarchicalHash: 812beb03}
+- {name: org.jwcarman.clew.engine.replay.Round$Recorder, hash: 898986690, hierarchicalHash: 70197d92}
+- {name: org.jwcarman.clew.engine.replay.Round$Services, hash: 1534618889, hierarchicalHash: 95fc77d9}
+- {name: org.jwcarman.clew.engine.replay.Round$TaskInputs, hash: 2128279370, hierarchicalHash: b95f021a}
 - {name: org.jwcarman.clew.engine.replay.RoundTest, hash: 346426852, hierarchicalHash: 14a60de4}
 - {name: org.jwcarman.clew.engine.replay.RoundTest$Arguments, hash: 1648623385, hierarchicalHash: 76ea0cfd}
 - {name: org.jwcarman.clew.engine.replay.RoundTest$Broken, hash: 829524245, hierarchicalHash: 461796f9}
