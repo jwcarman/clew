@@ -89,7 +89,7 @@ class ClewTaskChangelogTest {
       Map<String, String> renamed = checksums(parameters);
 
       assertThat(renamed).containsOnlyKeys(CHECKSUMS.keySet());
-      CHECKSUMS.forEach((id, checksum) -> assertThat(renamed.get(id)).isNotEqualTo(checksum));
+      CHECKSUMS.forEach((id, checksum) -> assertThat(renamed).doesNotContainEntry(id, checksum));
     }
   }
 }
