@@ -500,6 +500,8 @@ class ClewHttpControllerTest {
           .singleElement()
           .satisfies(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo("Request tools/call failed with an Error");
             assertThat(event.getThrowableProxy().getClassName())
                 .isEqualTo(AssertionError.class.getName());
           });

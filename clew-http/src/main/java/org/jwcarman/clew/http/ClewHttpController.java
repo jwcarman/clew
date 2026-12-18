@@ -165,9 +165,16 @@ public class ClewHttpController {
     Throwable failure = null;
     try {
       engine.handle(request, context, sink);
-    } catch (RuntimeException | Error e) {
+    } catch (Error e) {
+      // A tool's Error (an assertion, OutOfMemoryError, a linkage failure) arrives here by design.
       failure = e;
-      LOG.error("Request {} failed outside the engine", LogSafe.clientString(request.method()), e);
+      LOG.error("Request {} failed with an Error", LogSafe.clientString(request.method()), e);
+    } catch (RuntimeException e) {
+      failure = e;
+      LOG.error(
+          "Request {} failed with an exception the engine did not handle",
+          LogSafe.clientString(request.method()),
+          e);
     } finally {
       lifecycle.finish();
     }
