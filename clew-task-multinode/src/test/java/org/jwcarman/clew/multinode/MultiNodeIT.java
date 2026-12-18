@@ -200,6 +200,8 @@ class MultiNodeIT {
         "spring.datasource.url=" + jdbcUrl(),
         "spring.datasource.username=" + POSTGRES.getUsername(),
         "spring.datasource.password=" + POSTGRES.getPassword(),
+        // Migratory creates the task table at startup; the app has no changelog of its own.
+        "spring.liquibase.enabled=false",
         "clew.replay.active-key=" + KEY);
   }
 
@@ -212,8 +214,6 @@ class MultiNodeIT {
                 "spring.main.log-startup-info=false",
                 "server.address=" + HOST,
                 "server.port=0",
-                // Migratory creates the task table at startup; the app has no changelog of its own.
-                "spring.liquibase.enabled=false",
                 "clew.tasks.store=" + store,
                 MultiNodeApp.NODE_ID + "=" + id,
                 "clew.tasks.lease-duration=" + LEASE.toMillis() + "ms",
