@@ -6,6 +6,8 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
 - {name: org.jwcarman.clew.api.ClewParam, hash: 2483723439, hierarchicalHash: 940a9caf}
 - {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
+- {name: org.jwcarman.clew.api.ClewPromptTemplate, hash: 797791895, hierarchicalHash: 2f8d5697}
+- {name: org.jwcarman.clew.api.ClewPromptTemplates, hash: 1464946113, hierarchicalHash: 57514dc1}
 - {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
 - {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
 - {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
@@ -24,21 +26,22 @@ classPath:
 - {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
 - {name: org.jwcarman.clew.autoconfigure.BannerTransport, hash: 2992333642, hierarchicalHash: b25b634a}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration, hash: 2435185502,
-  hierarchicalHash: 9125fb5e}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration, hash: 4043022222,
+  hierarchicalHash: f0fb9f8e}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration$TaskHeartbeat,
-  hash: 2595886185, hierarchicalHash: 12be00fc7}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner, hash: 1263780805, hierarchicalHash: 4b53c3c5}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Found, hash: 3499458790,
-  hierarchicalHash: 11be944ab}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$HandlerServices, hash: 2649638205,
-  hierarchicalHash: e9420902}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Origin, hash: 1004598079,
-  hierarchicalHash: 8734b704}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Seen, hash: 3264675361,
-  hierarchicalHash: 10deac1e6}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$ToolServices, hash: 3972443603,
-  hierarchicalHash: 1381a7198}
+  hash: 4249752801, hierarchicalHash: 1ee49b46f}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner, hash: 716780669, hierarchicalHash: 2ab9347d}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Found, hash: 3981279480,
+  hierarchicalHash: 11806b575}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$HandlerServices, hash: 3494004053,
+  hierarchicalHash: fafb79d2}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Mappers, hash: 436129255,
+  hierarchicalHash: 44b80264}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Origin, hash: 1325724495,
+  hierarchicalHash: 79be27cc}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Seen, hash: 533200501, hierarchicalHash: 4a8132f2}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$ToolServices, hash: 46247395,
+  hierarchicalHash: 2d7ae260}
 - {name: org.jwcarman.clew.autoconfigure.ClewHttpAutoConfiguration, hash: 2329678989,
   hierarchicalHash: 8adc148d}
 - {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration, hash: 3931250000,
@@ -68,6 +71,10 @@ classPath:
   hierarchicalHash: '62846721'}
 - {name: org.jwcarman.clew.autoconfigure.OnClewTaskStoreCondition, hash: 4178488323,
   hierarchicalHash: 13a4389d7}
+- {name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplates, hash: 946300187,
+  hierarchicalHash: 3867651b}
+- {name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplates$PlaceholderTemplate,
+  hash: 1427977691, hierarchicalHash: 8d849af6}
 - {name: org.jwcarman.clew.autoconfigure.package-info, hash: 4204078501, hierarchicalHash: fa9525a5}
 - {name: org.jwcarman.clew.engine.ClewEngine, hash: 416095275, hierarchicalHash: 18cd1c2b}
 - {name: org.jwcarman.clew.engine.LogSafe, hash: 1820591966, hierarchicalHash: 6c84075e}
@@ -83,8 +90,8 @@ classPath:
   hierarchicalHash: 117af2825}
 - {name: org.jwcarman.clew.engine.completion.CompletionResultMapper, hash: 2152735946,
   hierarchicalHash: 805024ca}
-- {name: org.jwcarman.clew.engine.completion.CompletionSignature, hash: 2715230197,
-  hierarchicalHash: a1d71ff5}
+- {name: org.jwcarman.clew.engine.completion.CompletionSignature, hash: 3247705322,
+  hierarchicalHash: c1940cea}
 - {name: org.jwcarman.clew.engine.completion.RegisteredCompletion, hash: 10222678, hierarchicalHash: 9bfc56}
 - {name: org.jwcarman.clew.engine.completion.package-info, hash: 3197314829, hierarchicalHash: be93270d}
 - {name: org.jwcarman.clew.engine.discover.DiscoverHandler, hash: 3810824176, hierarchicalHash: e3248ff0}
@@ -92,6 +99,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.dispatch.MethodHandler, hash: 145130747, hierarchicalHash: 8a684fb}
 - {name: org.jwcarman.clew.engine.dispatch.MethodRegistry, hash: 1584346843, hierarchicalHash: 5e6f36db}
 - {name: org.jwcarman.clew.engine.dispatch.package-info, hash: 1174480417, hierarchicalHash: '46012621'}
+- {name: org.jwcarman.clew.engine.handler.AnnotationText, hash: 1306327467, hierarchicalHash: 4ddcf9ab}
 - {name: org.jwcarman.clew.engine.handler.ArgumentException, hash: 1162269132, hierarchicalHash: 4546d1cc}
 - {name: org.jwcarman.clew.engine.handler.DefaultStringConverter, hash: 2689012929,
   hierarchicalHash: a04714c1}
@@ -102,8 +110,8 @@ classPath:
   hash: 1797764361, hierarchicalHash: 13360f42e}
 - {name: org.jwcarman.clew.engine.handler.HandlerFailures, hash: 2218011727, hierarchicalHash: 84342c4f}
 - {name: org.jwcarman.clew.engine.handler.HandlerInvoker, hash: 1264855069, hierarchicalHash: 4b64281d}
-- {name: org.jwcarman.clew.engine.handler.HandlerMethod, hash: 2366557352, hierarchicalHash: 8d0ecca8}
-- {name: org.jwcarman.clew.engine.handler.HandlerMethod$Subject, hash: 2955285227, hierarchicalHash: 13d34df93}
+- {name: org.jwcarman.clew.engine.handler.HandlerMethod, hash: 1780942629, hierarchicalHash: 6a270725}
+- {name: org.jwcarman.clew.engine.handler.HandlerMethod$Subject, hash: 1438059653, hierarchicalHash: bfde13aa}
 - {name: org.jwcarman.clew.engine.handler.HandlerNames, hash: 109147467, hierarchicalHash: 681754b}
 - {name: org.jwcarman.clew.engine.handler.HandlerParameter, hash: 1211190398, hierarchicalHash: 48314c7e}
 - {name: org.jwcarman.clew.engine.handler.HeaderSafe, hash: 662835388, hierarchicalHash: 278210bc}
@@ -153,7 +161,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.prompt.PromptHandlers, hash: 558109448, hierarchicalHash: '21441308'}
 - {name: org.jwcarman.clew.engine.prompt.PromptRegistry, hash: 11938311, hierarchicalHash: b62a07}
 - {name: org.jwcarman.clew.engine.prompt.PromptResultMapper, hash: 1711948044, hierarchicalHash: 660a410c}
-- {name: org.jwcarman.clew.engine.prompt.PromptSignature, hash: 2133830411, hierarchicalHash: 7f2fab0b}
+- {name: org.jwcarman.clew.engine.prompt.PromptSignature, hash: 2557138724, hierarchicalHash: 986ad724}
 - {name: org.jwcarman.clew.engine.prompt.RegisteredPrompt, hash: 4055488338, hierarchicalHash: f1b9d752}
 - {name: org.jwcarman.clew.engine.prompt.package-info, hash: 3852215665, hierarchicalHash: e59c2571}
 - {name: org.jwcarman.clew.engine.replay.ElicitationShape, hash: 1668008650, hierarchicalHash: 636bcaca}
@@ -198,9 +206,9 @@ classPath:
 - {name: org.jwcarman.clew.engine.resource.ResourceMatch, hash: 1866631504, hierarchicalHash: 6f428950}
 - {name: org.jwcarman.clew.engine.resource.ResourceRegistry, hash: 367024315, hierarchicalHash: 15e058bb}
 - {name: org.jwcarman.clew.engine.resource.ResourceResultMapper, hash: 3362186164, hierarchicalHash: c866e3b4}
-- {name: org.jwcarman.clew.engine.resource.ResourceSignature, hash: 4111940812, hierarchicalHash: f5173ccc}
-- {name: org.jwcarman.clew.engine.resource.ResourceTemplateSignature, hash: 1482870018,
-  hierarchicalHash: 5862cd02}
+- {name: org.jwcarman.clew.engine.resource.ResourceSignature, hash: 4280614472, hierarchicalHash: ff24fe48}
+- {name: org.jwcarman.clew.engine.resource.ResourceTemplateSignature, hash: 4033545228,
+  hierarchicalHash: f06b040c}
 - {name: org.jwcarman.clew.engine.resource.internal.UriTemplate, hash: 3004800727, hierarchicalHash: b3199ed7}
 - {name: org.jwcarman.clew.engine.resource.internal.UriTemplate$Parser, hash: 1783674346,
   hierarchicalHash: 11d6a54c1}
@@ -241,7 +249,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.tool.ToolRegistry, hash: 4057666094, hierarchicalHash: f1db122e}
 - {name: org.jwcarman.clew.engine.tool.ToolResultMapper, hash: 1696242299, hierarchicalHash: 651a9a7b}
 - {name: org.jwcarman.clew.engine.tool.ToolSchemaGenerator, hash: 2709450327, hierarchicalHash: a17eee57}
-- {name: org.jwcarman.clew.engine.tool.ToolSignature, hash: 3438291451, hierarchicalHash: ccf029fb}
+- {name: org.jwcarman.clew.engine.tool.ToolSignature, hash: 2840016054, hierarchicalHash: a94734b6}
 - {name: org.jwcarman.clew.engine.tool.package-info, hash: 1923359883, hierarchicalHash: 72a4248b}
 - {name: org.jwcarman.clew.http.ClewHttpController, hash: 252026115, hierarchicalHash: f059d03}
 - {name: org.jwcarman.clew.http.ClewHttpSettings, hash: 2569738743, hierarchicalHash: 992b19f7}

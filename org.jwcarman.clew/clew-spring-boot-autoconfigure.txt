@@ -6,6 +6,8 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
 - {name: org.jwcarman.clew.api.ClewParam, hash: 2483723439, hierarchicalHash: 940a9caf}
 - {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
+- {name: org.jwcarman.clew.api.ClewPromptTemplate, hash: 797791895, hierarchicalHash: 2f8d5697}
+- {name: org.jwcarman.clew.api.ClewPromptTemplates, hash: 1464946113, hierarchicalHash: 57514dc1}
 - {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
 - {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
 - {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
@@ -30,148 +32,166 @@ classPath:
   hash: 2912149924, hierarchicalHash: 18c5503a4}
 - {name: org.jwcarman.clew.autoconfigure.ClewConfigurationMetadataTest$Listing, hash: 1082437511,
   hierarchicalHash: 11f45d187}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration, hash: 2435185502,
-  hierarchicalHash: 9125fb5e}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration, hash: 4043022222,
+  hierarchicalHash: f0fb9f8e}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration$TaskHeartbeat,
-  hash: 2595886185, hierarchicalHash: 12be00fc7}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest, hash: 4290811604,
-  hierarchicalHash: ffc096d4}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Address, hash: 4008168805,
-  hierarchicalHash: 1eea86439}
+  hash: 4249752801, hierarchicalHash: 1ee49b46f}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest, hash: 3668512879,
+  hierarchicalHash: daa9106f}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Address, hash: 39570807,
+  hierarchicalHash: dd04dde6}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Annotated,
-  hash: 2121235933, hierarchicalHash: 17e3014b1}
+  hash: 2121235933, hierarchicalHash: 159188e4c}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$AnnotatedPrompt,
-  hash: 1641710647, hierarchicalHash: 1619b1b0b}
+  hash: 1641710647, hierarchicalHash: 13c8394a6}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$AnnotatedResource,
-  hash: 3766717712, hierarchicalHash: 1e04423e4}
+  hash: 3766717712, hierarchicalHash: 1bb2c9d7f}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$AnnotatedTemplate,
-  hash: 3561791840, hierarchicalHash: 1d40d3834}
+  hash: 3561791840, hierarchicalHash: 1aef5b1cf}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Annotation_lookup,
-  hash: 2198672949, hierarchicalHash: 182cdad09}
+  hash: 1285363724, hierarchicalHash: 12746287b}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Annotation_placeholders,
+  hash: 4210283896, hierarchicalHash: 1d59ce5e7}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Application_mapper,
-  hash: 297496795, hierarchicalHash: 1117c07af}
+  hash: 184977051, hierarchicalHash: e5af970a}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$ArraySchema,
-  hash: 1913969002, hierarchicalHash: 171d5703e}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Base, hash: 3441209997,
-  hierarchicalHash: 1ccdd4961}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Brewer, hash: 640930041,
-  hierarchicalHash: 125f467cd}
+  hash: 1961154928, hierarchicalHash: 14f8de9df}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Base, hash: 3651777199,
+  hierarchicalHash: 1b452c31e}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Brewer, hash: 874893595,
+  hierarchicalHash: 10ecee18a}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$BrokenSchema,
-  hash: 362863330, hierarchicalHash: 1156171b6}
+  hash: 410049256, hierarchicalHash: f319eb57}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$CglibProxiedFinalGreeter,
-  hash: 2020954211, hierarchicalHash: '17835e737'}
+  hash: 2866565304, hierarchicalHash: '185856127'}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$CglibProxiedGreeter,
-  hash: 2493168917, hierarchicalHash: 1945b53e9}
+  hash: 96517533, hierarchicalHash: e069ce0c}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$CustomMapper,
-  hash: 3846099872, hierarchicalHash: 1e4ff6a74}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Defaults, hash: 373680513,
-  hierarchicalHash: '116068055'}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Derived, hash: 3470435848,
-  hierarchicalHash: 29bb7ef69}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Docs, hash: 1228362426,
-  hierarchicalHash: 148f7e98e}
+  hash: 376558615, hierarchicalHash: f11ae486}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Defaults, hash: 2522142244,
+  hierarchicalHash: 170fde693}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Derived, hash: 3538396697,
+  hierarchicalHash: 2873a6937}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Docs, hash: 1287148224,
+  hierarchicalHash: 12761632f}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Escaped, hash: 3233662219,
+  hierarchicalHash: 19b66d57a}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$FinalGreeter,
-  hash: 3001042625, hierarchicalHash: 1b2a0dd95}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Greeter, hash: 3195554420,
-  hierarchicalHash: 1be38e148}
+  hash: 3311879907, hierarchicalHash: 1a0105752}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Greeter, hash: 3252374138,
+  hierarchicalHash: 19c845ae9}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$GreeterFactory,
-  hash: 3581171458, hierarchicalHash: 1d534edd6}
+  hash: 72636230, hierarchicalHash: defd67b5}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$JdkProxiedPlain,
-  hash: 2138070894, hierarchicalHash: 17f30f642}
+  hash: 3450493657, hierarchicalHash: 1a8536b48}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$JdkProxiedService,
-  hash: 4104099419, hierarchicalHash: 1f4602d2f}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Laziness, hash: 3477156773,
-  hierarchicalHash: 1cf01ca79}
+  hash: 4207252131, hierarchicalHash: 1d56ea312}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Laziness, hash: 1504194017,
+  hierarchicalHash: '134513e50'}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$LostSchema,
-  hash: 3038304186, hierarchicalHash: 1b4d96e8e}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$NoSink, hash: 108724494,
-  hierarchicalHash: 1063b97e2}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Numbers, hash: 3628941618,
-  hierarchicalHash: 1d80dd806}
+  hash: 3085490112, hierarchicalHash: 19291e82f}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$NoSink, hash: 2816999979,
+  hierarchicalHash: 18291129a}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Numbers, hash: 3685761336,
+  hierarchicalHash: 1b65951a7}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$OrphanCompleter,
-  hash: 3615951835, hierarchicalHash: 1d747a2af}
+  hash: 3668839393, hierarchicalHash: 1b5571c50}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$OtherDocs,
-  hash: 435803722, hierarchicalHash: 119ba6d1e}
+  hash: 482989648, hierarchicalHash: f772e6bf}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$OtherGreeter,
-  hash: 4073998529, hierarchicalHash: 1f294df95}
+  hash: 4130818247, hierarchicalHash: 1d0e05936}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$OtherReadme,
-  hash: 826590089, hierarchicalHash: 131055a5d}
+  hash: 2922365584, hierarchicalHash: 188d8d2ff}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$OtherReviewCompleter,
-  hash: 1112019756, hierarchicalHash: 14208aa00}
+  hash: 1164907314, hierarchicalHash: 1201823a1}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$OtherReviewer,
-  hash: 2760987112, hierarchicalHash: 1a451e8bc}
+  hash: 2817806830, hierarchicalHash: 1829d625d}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Overriding,
-  hash: 499833341, hierarchicalHash: 11d8b70d1}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Parcel, hash: 548714338,
-  hierarchicalHash: '120754e36'}
+  hash: 1929844190, hierarchicalHash: 14db0264d}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Parcel, hash: 1880078263,
+  hierarchicalHash: 14ab8c826}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$PartialSchema,
-  hash: 736452020, hierarchicalHash: 12ba5f488}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$People, hash: 1327861416,
-  hierarchicalHash: 14ee6257c}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Person, hash: 2920985949,
-  hierarchicalHash: 1addb4c31}
+  hash: 798973370, hierarchicalHash: 10a486e29}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$People, hash: 1664323274,
+  hierarchicalHash: 13ddc9f39}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Person, hash: 4252349874,
+  hierarchicalHash: 1d81ec621}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$PlaceholderHeader,
+  hash: 2110649450, hierarchicalHash: 1587704d9}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$PlaceholderName,
+  hash: 1280229149, hierarchicalHash: 126f7cf8c}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$PlaceholderUri,
+  hash: 3080897456, hierarchicalHash: 1924bd41f}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$PlaceholderUriTemplate,
+  hash: 3430738692, hierarchicalHash: 1a725fb73}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Placeholders,
+  hash: 3553012982, hierarchicalHash: 1ae6fbd65}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Plain, hash: 1395942372,
-  hierarchicalHash: 152f4fab8}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Plotter, hash: 2560758299,
-  hierarchicalHash: 19862a8ef}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Point, hash: 1289334025,
-  hierarchicalHash: 14c9a43dd}
+  hierarchicalHash: 12ddd7453}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Plotter, hash: 2698777124,
+  hierarchicalHash: 17b852293}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Point, hash: 1614720283,
+  hierarchicalHash: 13ae7bd8a}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$PointConverter,
-  hash: 473087965, hierarchicalHash: 11bf356b1}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Problem, hash: 3725768759,
-  hierarchicalHash: 1ddd34f0b}
+  hash: 702332911, hierarchicalHash: 10485d05e}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Problem, hash: 763148428,
+  hierarchicalHash: 10825c8fb}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$PromptAndCompleter,
-  hash: 3048611151, hierarchicalHash: 1b576b423}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Proxies, hash: 4024715765,
-  hierarchicalHash: 1efa4e0c9}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Readme, hash: 833015700,
-  hierarchicalHash: '131676668'}
+  hash: 3105037653, hierarchicalHash: 193bc2dc4}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Proxies, hash: 1037322675,
+  hierarchicalHash: 1187d5a22}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Readme, hash: 876072858,
+  hierarchicalHash: 10ee0e009}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$RecordHeader,
-  hash: 2812691044, hierarchicalHash: 1a766d938}
+  hash: 2868724330, hierarchicalHash: 185a652d9}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Registrar,
-  hash: 2047769546, hierarchicalHash: 179cf129e}
+  hash: 2172615635, hierarchicalHash: 15c288c42}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$RelativeResource,
-  hash: 3332818003, hierarchicalHash: 1c6675b27}
+  hash: 3554526325, hierarchicalHash: 1ae86d4e4}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$ResourceAndTemplate,
-  hash: 1288566396, hierarchicalHash: 14c8e8d50}
+  hash: 1339291266, hierarchicalHash: 12a7d06f1}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$ReviewCompleter,
-  hash: 1512281744, hierarchicalHash: 159e42d64}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Reviewer, hash: 1661620021,
-  hierarchicalHash: 162cae609}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Router, hash: 916022180,
-  hierarchicalHash: 13659fa78}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Scanning, hash: 1225278108,
-  hierarchicalHash: 148c8d970}
+  hash: 1711249052, hierarchicalHash: 140a8a70b}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Reviewer, hash: 1718439739,
+  hierarchicalHash: 141165faa}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Router, hash: 977953706,
+  hierarchicalHash: 114f37419}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Scanning, hash: 2592559972,
+  hierarchicalHash: 1753063d3}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Service, hash: 35022165,
-  hierarchicalHash: 101d6fc29}
+  hierarchicalHash: dcbf75c4}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$ServiceImpl,
-  hash: 3872904982, hierarchicalHash: 1e6986dea}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Shipper, hash: 4011080490,
-  hierarchicalHash: 1eed4d1fe}
+  hash: 4101297976, hierarchicalHash: 1cf1de7a7}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Shipper, hash: 815610751,
+  hierarchicalHash: 10b464bee}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$ShoutingConverter,
-  hash: 694167913, hierarchicalHash: 12920c03d}
+  hash: 1277962652, hierarchicalHash: 126d53a0b}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$String_conversion,
-  hash: 1827496712, hierarchicalHash: 16cadf9dc}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Teapot, hash: 2068750222,
-  hierarchicalHash: 17b0f3662}
+  hash: 2795653203, hierarchicalHash: 1814b58c2}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Teapot, hash: 2127798175,
+  hierarchicalHash: 1597cb00e}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$ToolAndPrompt,
-  hash: 3551381062, hierarchicalHash: 1d36e5d1a}
+  hash: 3590112844, hierarchicalHash: 1b0a5d6bb}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$ToolAndResource,
-  hash: 118083048, hierarchicalHash: 106ca64bc}
+  hash: 158780910, hierarchicalHash: e41fde5d}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Tool_schemas,
-  hash: 2798517575, hierarchicalHash: 1a68e941b}
+  hash: 2342720926, hierarchicalHash: 1664c260d}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Translators,
-  hash: 2285854715, hierarchicalHash: 187fff6cf}
+  hash: 1589601439, hierarchicalHash: 13968750e}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$TranslatorsInDeclarationOrder,
-  hash: 1310726759, hierarchicalHash: 14de0b13b}
+  hash: 3445365453, hierarchicalHash: 1a8052b3c}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$UnannotatedImpl,
-  hash: 3922577199, hierarchicalHash: 1e98e5e03}
+  hash: 4124231505, hierarchicalHash: 1d07bd7c0}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$UnannotatedPromptImpl,
-  hash: 4050440952, hierarchicalHash: 1f12d69cc}
+  hash: 4252095258, hierarchicalHash: 1d81ae389}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$UnannotatedResourceImpl,
-  hash: 1145886428, hierarchicalHash: 1440d6db0}
+  hash: 1347540734, hierarchicalHash: 12afae76d}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$UnannotatedTemplateImpl,
-  hash: 1375267520, hierarchicalHash: 151b98194}
+  hash: 1418914502, hierarchicalHash: 12f3bfb35}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$Unresolvable,
+  hash: 4288137645, hierarchicalHash: 1da40da1c}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest$UpperCaseTemplates,
+  hash: 1053150018, hierarchicalHash: 1196edbb1}
 - {name: org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest, hash: 3516437293,
   hierarchicalHash: d198932d}
 - {name: org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest$Engine_side_classes,
@@ -184,17 +204,18 @@ classPath:
   hash: 3745478733, hierarchicalHash: 1b0d80b7a}
 - {name: org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest$Without_clew_http_or_spring_mvc,
   hash: 177239284, hierarchicalHash: dc290821}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner, hash: 1263780805, hierarchicalHash: 4b53c3c5}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Found, hash: 3499458790,
-  hierarchicalHash: 11be944ab}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$HandlerServices, hash: 2649638205,
-  hierarchicalHash: e9420902}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Origin, hash: 1004598079,
-  hierarchicalHash: 8734b704}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Seen, hash: 3264675361,
-  hierarchicalHash: 10deac1e6}
-- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$ToolServices, hash: 3972443603,
-  hierarchicalHash: 1381a7198}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner, hash: 716780669, hierarchicalHash: 2ab9347d}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Found, hash: 3981279480,
+  hierarchicalHash: 11806b575}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$HandlerServices, hash: 3494004053,
+  hierarchicalHash: fafb79d2}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Mappers, hash: 436129255,
+  hierarchicalHash: 44b80264}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Origin, hash: 1325724495,
+  hierarchicalHash: 79be27cc}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Seen, hash: 533200501, hierarchicalHash: 4a8132f2}
+- {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$ToolServices, hash: 46247395,
+  hierarchicalHash: 2d7ae260}
 - {name: org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest, hash: 41269926,
   hierarchicalHash: 275baa6}
 - {name: org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest$Beans_the_scanner_leaves_alone,
@@ -315,6 +336,18 @@ classPath:
 - {name: org.jwcarman.clew.autoconfigure.LogCapture, hash: 1101666659, hierarchicalHash: 41aa1963}
 - {name: org.jwcarman.clew.autoconfigure.OnClewTaskStoreCondition, hash: 4178488323,
   hierarchicalHash: 13a4389d7}
+- {name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplates, hash: 946300187,
+  hierarchicalHash: 3867651b}
+- {name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplates$PlaceholderTemplate,
+  hash: 1427977691, hierarchicalHash: 8d849af6}
+- {name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest, hash: 414210443,
+  hierarchicalHash: 18b0598b}
+- {name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest$Loading, hash: 1813291193,
+  hierarchicalHash: 84c4fa44}
+- {name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest$Rendering, hash: 843610118,
+  hierarchicalHash: 4af8d191}
+- {name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest$Safety, hash: 584832371,
+  hierarchicalHash: 3b8c2efe}
 - {name: org.jwcarman.clew.autoconfigure.ReplayConfigurationTest, hash: 567347757, hierarchicalHash: 21d10a2d}
 - {name: org.jwcarman.clew.autoconfigure.ReplayConfigurationTest$Limits, hash: 1770344439,
   hierarchicalHash: 8b565a24}
@@ -402,8 +435,8 @@ classPath:
   hierarchicalHash: 117af2825}
 - {name: org.jwcarman.clew.engine.completion.CompletionResultMapper, hash: 2152735946,
   hierarchicalHash: 805024ca}
-- {name: org.jwcarman.clew.engine.completion.CompletionSignature, hash: 2715230197,
-  hierarchicalHash: a1d71ff5}
+- {name: org.jwcarman.clew.engine.completion.CompletionSignature, hash: 3247705322,
+  hierarchicalHash: c1940cea}
 - {name: org.jwcarman.clew.engine.completion.RegisteredCompletion, hash: 10222678, hierarchicalHash: 9bfc56}
 - {name: org.jwcarman.clew.engine.completion.package-info, hash: 3197314829, hierarchicalHash: be93270d}
 - {name: org.jwcarman.clew.engine.discover.DiscoverHandler, hash: 3810824176, hierarchicalHash: e3248ff0}
@@ -411,6 +444,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.dispatch.MethodHandler, hash: 145130747, hierarchicalHash: 8a684fb}
 - {name: org.jwcarman.clew.engine.dispatch.MethodRegistry, hash: 1584346843, hierarchicalHash: 5e6f36db}
 - {name: org.jwcarman.clew.engine.dispatch.package-info, hash: 1174480417, hierarchicalHash: '46012621'}
+- {name: org.jwcarman.clew.engine.handler.AnnotationText, hash: 1306327467, hierarchicalHash: 4ddcf9ab}
 - {name: org.jwcarman.clew.engine.handler.ArgumentException, hash: 1162269132, hierarchicalHash: 4546d1cc}
 - {name: org.jwcarman.clew.engine.handler.DefaultStringConverter, hash: 2689012929,
   hierarchicalHash: a04714c1}
@@ -421,8 +455,8 @@ classPath:
   hash: 1797764361, hierarchicalHash: 13360f42e}
 - {name: org.jwcarman.clew.engine.handler.HandlerFailures, hash: 2218011727, hierarchicalHash: 84342c4f}
 - {name: org.jwcarman.clew.engine.handler.HandlerInvoker, hash: 1264855069, hierarchicalHash: 4b64281d}
-- {name: org.jwcarman.clew.engine.handler.HandlerMethod, hash: 2366557352, hierarchicalHash: 8d0ecca8}
-- {name: org.jwcarman.clew.engine.handler.HandlerMethod$Subject, hash: 2955285227, hierarchicalHash: 13d34df93}
+- {name: org.jwcarman.clew.engine.handler.HandlerMethod, hash: 1780942629, hierarchicalHash: 6a270725}
+- {name: org.jwcarman.clew.engine.handler.HandlerMethod$Subject, hash: 1438059653, hierarchicalHash: bfde13aa}
 - {name: org.jwcarman.clew.engine.handler.HandlerNames, hash: 109147467, hierarchicalHash: 681754b}
 - {name: org.jwcarman.clew.engine.handler.HandlerParameter, hash: 1211190398, hierarchicalHash: 48314c7e}
 - {name: org.jwcarman.clew.engine.handler.HeaderSafe, hash: 662835388, hierarchicalHash: 278210bc}
@@ -472,7 +506,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.prompt.PromptHandlers, hash: 558109448, hierarchicalHash: '21441308'}
 - {name: org.jwcarman.clew.engine.prompt.PromptRegistry, hash: 11938311, hierarchicalHash: b62a07}
 - {name: org.jwcarman.clew.engine.prompt.PromptResultMapper, hash: 1711948044, hierarchicalHash: 660a410c}
-- {name: org.jwcarman.clew.engine.prompt.PromptSignature, hash: 2133830411, hierarchicalHash: 7f2fab0b}
+- {name: org.jwcarman.clew.engine.prompt.PromptSignature, hash: 2557138724, hierarchicalHash: 986ad724}
 - {name: org.jwcarman.clew.engine.prompt.RegisteredPrompt, hash: 4055488338, hierarchicalHash: f1b9d752}
 - {name: org.jwcarman.clew.engine.prompt.package-info, hash: 3852215665, hierarchicalHash: e59c2571}
 - {name: org.jwcarman.clew.engine.replay.ElicitationShape, hash: 1668008650, hierarchicalHash: 636bcaca}
@@ -517,9 +551,9 @@ classPath:
 - {name: org.jwcarman.clew.engine.resource.ResourceMatch, hash: 1866631504, hierarchicalHash: 6f428950}
 - {name: org.jwcarman.clew.engine.resource.ResourceRegistry, hash: 367024315, hierarchicalHash: 15e058bb}
 - {name: org.jwcarman.clew.engine.resource.ResourceResultMapper, hash: 3362186164, hierarchicalHash: c866e3b4}
-- {name: org.jwcarman.clew.engine.resource.ResourceSignature, hash: 4111940812, hierarchicalHash: f5173ccc}
-- {name: org.jwcarman.clew.engine.resource.ResourceTemplateSignature, hash: 1482870018,
-  hierarchicalHash: 5862cd02}
+- {name: org.jwcarman.clew.engine.resource.ResourceSignature, hash: 4280614472, hierarchicalHash: ff24fe48}
+- {name: org.jwcarman.clew.engine.resource.ResourceTemplateSignature, hash: 4033545228,
+  hierarchicalHash: f06b040c}
 - {name: org.jwcarman.clew.engine.resource.internal.UriTemplate, hash: 3004800727, hierarchicalHash: b3199ed7}
 - {name: org.jwcarman.clew.engine.resource.internal.UriTemplate$Parser, hash: 1783674346,
   hierarchicalHash: 11d6a54c1}
@@ -560,7 +594,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.tool.ToolRegistry, hash: 4057666094, hierarchicalHash: f1db122e}
 - {name: org.jwcarman.clew.engine.tool.ToolResultMapper, hash: 1696242299, hierarchicalHash: 651a9a7b}
 - {name: org.jwcarman.clew.engine.tool.ToolSchemaGenerator, hash: 2709450327, hierarchicalHash: a17eee57}
-- {name: org.jwcarman.clew.engine.tool.ToolSignature, hash: 3438291451, hierarchicalHash: ccf029fb}
+- {name: org.jwcarman.clew.engine.tool.ToolSignature, hash: 2840016054, hierarchicalHash: a94734b6}
 - {name: org.jwcarman.clew.engine.tool.package-info, hash: 1923359883, hierarchicalHash: 72a4248b}
 - {name: org.jwcarman.clew.http.ClewHttpController, hash: 252026115, hierarchicalHash: f059d03}
 - {name: org.jwcarman.clew.http.ClewHttpSettings, hash: 2569738743, hierarchicalHash: 992b19f7}
@@ -629,7 +663,7 @@ files:
   classes:
   - name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration
     mutants:
-    - line: 129
+    - line: 130
       method: clewJsonRpcCodec
       methodDesc: ()Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcCodec;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -647,7 +681,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 134
+    - line: 135
       method: clewMethodRegistry
       methodDesc: ()Lorg/jwcarman/clew/engine/dispatch/MethodRegistry;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -665,7 +699,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 140
+    - line: 141
       method: clewToolRegistry
       methodDesc: ()Lorg/jwcarman/clew/engine/tool/ToolRegistry;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -683,7 +717,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 145
+    - line: 146
       method: clewPromptRegistry
       methodDesc: ()Lorg/jwcarman/clew/engine/prompt/PromptRegistry;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -701,7 +735,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 150
+    - line: 151
       method: clewResourceRegistry
       methodDesc: ()Lorg/jwcarman/clew/engine/resource/ResourceRegistry;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -719,7 +753,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 155
+    - line: 156
       method: clewCompletionRegistry
       methodDesc: (Lorg/jwcarman/clew/engine/prompt/PromptRegistry;Lorg/jwcarman/clew/engine/resource/ResourceRegistry;)Lorg/jwcarman/clew/engine/completion/CompletionRegistry;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -737,7 +771,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 160
+    - line: 161
       method: clewToolSchemaGenerator
       methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -755,7 +789,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 165
+    - line: 166
       method: clewToolResultMapper
       methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/engine/tool/ToolResultMapper;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -773,7 +807,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 174
+    - line: 175
       method: clewExceptionTranslators
       methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/engine/handler/ExceptionTranslators;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -791,7 +825,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 186
+    - line: 187
       method: clewStringConverter
       methodDesc: (Lorg/springframework/beans/factory/ListableBeanFactory;)Lorg/jwcarman/clew/engine/handler/StringConverter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -809,7 +843,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 187
+    - line: 188
       method: clewStringConverter
       methodDesc: (Lorg/springframework/beans/factory/ListableBeanFactory;)Lorg/jwcarman/clew/engine/handler/StringConverter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -827,7 +861,25 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 194
+    - line: 199
+      method: clewPromptTemplates
+      methodDesc: (Lorg/springframework/core/io/ResourceLoader;)Lorg/jwcarman/clew/api/ClewPromptTemplates;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Overriding]/[method:the_default_prompt_templates_render_spring_placeholders()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewConfigurationMetadataTest,
+        org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest, org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest,
+        org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest,
+        org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
+        org.jwcarman.clew.autoconfigure.ClewHttpAutoConfigurationTest, org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.ClewPropertiesTest, org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
+        org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
+        org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
+    - line: 206
       method: clewHandlerFailures
       methodDesc: (Lorg/jwcarman/clew/engine/handler/ExceptionTranslators;Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/engine/handler/HandlerFailures;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -845,7 +897,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 205
+    - line: 217
       method: clewReplayKeys
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;)Lorg/jwcarman/clew/engine/replay/ReplayKeys;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -863,7 +915,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 205
+    - line: 217
       method: clewReplayKeys
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;)Lorg/jwcarman/clew/engine/replay/ReplayKeys;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -880,7 +932,7 @@ files:
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
         org.jwcarman.clew.autoconfigure.StarterCustomPathIT, org.jwcarman.clew.autoconfigure.StarterSmokeIT,
         org.jwcarman.clew.autoconfigure.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest]
-    - line: 206
+    - line: 218
       method: clewReplayKeys
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;)Lorg/jwcarman/clew/engine/replay/ReplayKeys;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -897,7 +949,7 @@ files:
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
         org.jwcarman.clew.autoconfigure.StarterCustomPathIT, org.jwcarman.clew.autoconfigure.StarterSmokeIT,
         org.jwcarman.clew.autoconfigure.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest]
-    - line: 208
+    - line: 220
       method: clewReplayKeys
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;)Lorg/jwcarman/clew/engine/replay/ReplayKeys;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -908,7 +960,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewStartupBannerTest,
         org.jwcarman.clew.autoconfigure.ReplayConfigurationTest, org.jwcarman.clew.autoconfigure.ReplayIT,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 218
+    - line: 230
       method: clewRoundServices
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/engine/replay/Round$Services;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -926,7 +978,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 224
+    - line: 236
       method: clewReplay
       methodDesc: (Lorg/jwcarman/clew/engine/replay/ReplayKeys;Lorg/jwcarman/clew/engine/replay/Round$Services;)Lorg/jwcarman/clew/engine/replay/Replay;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -944,7 +996,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 237
+    - line: 249
       method: clewTaskStore
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;Lorg/springframework/core/io/ResourceLoader;)Lorg/jwcarman/clew/engine/task/TaskStore;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -962,7 +1014,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 239
+    - line: 251
       method: clewTaskStore
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;Lorg/springframework/core/io/ResourceLoader;)Lorg/jwcarman/clew/engine/task/TaskStore;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -980,7 +1032,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 250
+    - line: 262
       method: clewTaskSettings
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;)Lorg/jwcarman/clew/engine/task/TaskSettings;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -998,7 +1050,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 256
+    - line: 268
       method: clewTaskSettings
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;)Lorg/jwcarman/clew/engine/task/TaskSettings;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1016,7 +1068,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 256
+    - line: 268
       method: clewTaskSettings
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties;)Lorg/jwcarman/clew/engine/task/TaskSettings;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1034,7 +1086,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 267
+    - line: 279
       method: clewTaskHeartbeat
       methodDesc: ()Lorg/jwcarman/clew/autoconfigure/ClewEngineAutoConfiguration$TaskHeartbeat;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1045,7 +1097,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 279
+    - line: 291
       method: clewTaskRunner
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskStore;Lorg/jwcarman/clew/engine/task/TaskSettings;Lorg/jwcarman/clew/engine/replay/Round$Services;Lorg/jwcarman/clew/autoconfigure/ClewEngineAutoConfiguration$TaskHeartbeat;)Lorg/jwcarman/clew/engine/task/TaskRunner;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1056,7 +1108,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 288
+    - line: 300
       method: clewToolTasks
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskStore;Lorg/jwcarman/clew/engine/task/TaskRunner;Lorg/jwcarman/clew/engine/task/TaskSettings;)Lorg/jwcarman/clew/engine/tool/ToolHandlers$Tasks;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1067,7 +1119,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 293
+    - line: 305
       method: clewEngine
       methodDesc: (Lorg/jwcarman/clew/engine/dispatch/MethodRegistry;)Lorg/jwcarman/clew/engine/ClewEngine;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1085,7 +1137,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 302
+    - line: 314
       method: clewToolServices
       methodDesc: (Lorg/jwcarman/clew/engine/tool/ToolRegistry;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/tool/ToolResultMapper;Lorg/jwcarman/clew/engine/handler/ExceptionTranslators;)Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$ToolServices;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1103,7 +1155,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 315
+    - line: 327
       method: clewHandlerServices
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$ToolServices;Lorg/jwcarman/clew/engine/prompt/PromptRegistry;Lorg/jwcarman/clew/engine/resource/ResourceRegistry;Lorg/jwcarman/clew/engine/completion/CompletionRegistry;Lorg/jwcarman/clew/engine/handler/HandlerFailures;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/replay/Replay;Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$HandlerServices;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1121,13 +1173,13 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 350
+    - line: 362
       method: clewHandlerScanner
       methodDesc: (Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$HandlerServices;Lorg/jwcarman/clew/engine/dispatch/MethodRegistry;Lorg/jwcarman/clew/autoconfigure/ClewProperties;Lorg/springframework/core/env/Environment;Lorg/jwcarman/clew/engine/replay/ReplayKeys;Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [23]
+      indexes: [27]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Proxies]/[method:a_jdk_proxy_hiding_tool_methods_fails_startup_asking_for_class_based_proxies()]
+      killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:a_method_with_two_handler_annotations_fails_startup_naming_them()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewConfigurationMetadataTest,
         org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest, org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest,
@@ -1139,7 +1191,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 375
+    - line: 387
       method: lambda$clewStartupBanner$0
       methodDesc: ()Lorg/jwcarman/clew/autoconfigure/BannerTransport;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1155,7 +1207,7 @@ files:
         org.jwcarman.clew.autoconfigure.ClewPropertiesTest, org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest]
-    - line: 376
+    - line: 388
       method: clewStartupBanner
       methodDesc: (Lorg/jwcarman/clew/engine/tool/ToolRegistry;Lorg/jwcarman/clew/engine/prompt/PromptRegistry;Lorg/jwcarman/clew/engine/resource/ResourceRegistry;Lorg/jwcarman/clew/engine/completion/CompletionRegistry;Lorg/jwcarman/clew/engine/replay/ReplayKeys;Lorg/springframework/beans/factory/ObjectProvider;Lorg/springframework/context/ApplicationContext;)Lorg/jwcarman/clew/autoconfigure/ClewStartupBanner;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1173,7 +1225,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 385
+    - line: 397
       method: binding
       methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;)Ltools/jackson/databind/json/JsonMapper;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1191,7 +1243,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 385
+    - line: 397
       method: lambda$binding$0
       methodDesc: ()Ltools/jackson/databind/json/JsonMapper;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1209,7 +1261,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 390
+    - line: 402
       method: serverInfo
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties$Server;Lorg/springframework/core/env/Environment;)Lorg/jwcarman/clew/model/Implementation;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1227,7 +1279,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 390
+    - line: 402
       method: serverInfo
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties$Server;Lorg/springframework/core/env/Environment;)Lorg/jwcarman/clew/model/Implementation;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1245,7 +1297,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 393
+    - line: 405
       method: serverInfo
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewProperties$Server;Lorg/springframework/core/env/Environment;)Lorg/jwcarman/clew/model/Implementation;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1265,7 +1317,7 @@ files:
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
   - name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration$TaskHeartbeat
     mutants:
-    - line: 324
+    - line: 336
       method: lambda$new$0
       methodDesc: (Ljava/lang/Runnable;)Ljava/lang/Thread;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1274,7 +1326,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 325
+    - line: 337
       method: lambda$new$0
       methodDesc: (Ljava/lang/Runnable;)Ljava/lang/Thread;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1283,7 +1335,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 329
+    - line: 341
       method: executor
       methodDesc: ()Ljava/util/concurrent/ScheduledExecutorService;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1298,7 +1350,7 @@ files:
   classes:
   - name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner
     mutants:
-    - line: 214
+    - line: 225
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1316,7 +1368,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 216
+    - line: 227
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1334,7 +1386,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 217
+    - line: 228
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1352,7 +1404,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 218
+    - line: 229
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1370,7 +1422,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 219
+    - line: 230
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1388,7 +1440,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 220
+    - line: 231
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1406,7 +1458,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 221
+    - line: 232
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1424,7 +1476,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 222
+    - line: 233
       method: lambda$afterSingletonsInstantiated$0
       methodDesc: (Lorg/jwcarman/clew/engine/tool/RegisteredTool;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1439,7 +1491,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 222
+    - line: 233
       method: lambda$afterSingletonsInstantiated$0
       methodDesc: (Lorg/jwcarman/clew/engine/tool/RegisteredTool;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1454,7 +1506,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 223
+    - line: 234
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1472,7 +1524,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 223
+    - line: 234
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1490,7 +1542,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 226
+    - line: 237
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1508,7 +1560,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 227
+    - line: 238
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1526,7 +1578,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 227
+    - line: 238
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1544,7 +1596,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 235
+    - line: 246
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1555,7 +1607,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 238
+    - line: 249
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1573,7 +1625,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 240
+    - line: 251
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1591,7 +1643,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 242
+    - line: 253
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1609,7 +1661,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 248
+    - line: 259
       method: afterSingletonsInstantiated
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1627,7 +1679,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 265
+    - line: 276
       method: warnIfEphemeralKey
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1645,7 +1697,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 265
+    - line: 276
       method: warnIfEphemeralKey
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1662,7 +1714,7 @@ files:
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
         org.jwcarman.clew.autoconfigure.StarterCustomPathIT, org.jwcarman.clew.autoconfigure.StarterSmokeIT,
         org.jwcarman.clew.autoconfigure.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest]
-    - line: 274
+    - line: 285
       method: anyTakesContext
       methodDesc: (Ljava/util/List;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1679,7 +1731,7 @@ files:
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
         org.jwcarman.clew.autoconfigure.StarterCustomPathIT, org.jwcarman.clew.autoconfigure.StarterSmokeIT,
         org.jwcarman.clew.autoconfigure.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest]
-    - line: 274
+    - line: 285
       method: anyTakesContext
       methodDesc: (Ljava/util/List;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1696,7 +1748,7 @@ files:
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
         org.jwcarman.clew.autoconfigure.StarterCustomPathIT, org.jwcarman.clew.autoconfigure.StarterSmokeIT,
         org.jwcarman.clew.autoconfigure.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest]
-    - line: 276
+    - line: 287
       method: lambda$anyTakesContext$0
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1710,7 +1762,7 @@ files:
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
         org.jwcarman.clew.autoconfigure.StarterCustomPathIT, org.jwcarman.clew.autoconfigure.StarterSmokeIT,
         org.jwcarman.clew.autoconfigure.TaskConfigurationTest]
-    - line: 276
+    - line: 287
       method: lambda$anyTakesContext$0
       methodDesc: (Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1724,11 +1776,11 @@ files:
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
         org.jwcarman.clew.autoconfigure.StarterCustomPathIT, org.jwcarman.clew.autoconfigure.StarterSmokeIT,
         org.jwcarman.clew.autoconfigure.TaskConfigurationTest]
-    - line: 284
+    - line: 296
       method: registerTools
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [38]
+      indexes: [42]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:duplicate_tool_name_fails_startup_naming_both_beans()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
@@ -1739,11 +1791,11 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 287
+    - line: 299
       method: registerTools
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [61]
+      indexes: [65]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ReplayIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ReplayIT]/[nested-class:Failures]/[method:journal_over_cap_is_32603()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ReplayIT
@@ -1754,11 +1806,11 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 287
+    - line: 299
       method: registerTools
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [61]
+      indexes: [65]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ReplayIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ReplayIT]/[nested-class:Failures]/[method:journal_over_cap_is_32603()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ReplayIT
@@ -1769,14 +1821,14 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 289
+    - line: 301
       method: registerTools
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [75]
+      indexes: [79]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.TaskConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.TaskConfigurationTest]/[nested-class:Wiring]/[method:no_task_tools_means_no_task_methods_and_no_extension()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.TaskConfigurationTest
+      killingTest: org.jwcarman.clew.autoconfigure.ReplayConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ReplayConfigurationTest]/[nested-class:Without_a_key]/[method:no_key_and_no_context_handler_logs_no_warn()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.ReplayConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
@@ -1784,11 +1836,11 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 289
+    - line: 301
       method: registerTools
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [75]
+      indexes: [79]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Tool_schemas]/[method:a_schema_that_is_not_json_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
@@ -1799,13 +1851,28 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 291
+    - line: 303
       method: registerTools
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [101]
+      indexes: [105]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.TaskConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.TaskConfigurationTest]/[nested-class:Wiring]/[method:no_task_tools_means_no_task_methods_and_no_extension()]
+      killingTest: org.jwcarman.clew.autoconfigure.ReplayConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ReplayConfigurationTest]/[nested-class:Without_a_key]/[method:no_key_and_no_context_handler_logs_no_warn()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.ReplayConfigurationTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest,
+        org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
+        org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
+        org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
+        org.jwcarman.clew.autoconfigure.TasksIT]
+    - line: 303
+      method: registerTools
+      methodDesc: (Ljava/util/List;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [105]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.TaskConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.TaskConfigurationTest]/[nested-class:Wiring]/[method:a_task_tool_registers_the_task_methods_and_the_extension()]
       killingTestClass: org.jwcarman.clew.autoconfigure.TaskConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest,
@@ -1814,14 +1881,14 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 291
+    - line: 303
       method: registerTools
       methodDesc: (Ljava/util/List;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [101]
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [115]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest]/[method:clew_task_reaches_the_registered_tool_and_only_that_tool()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest
+      killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Annotation_placeholders]/[method:an_escaped_placeholder_is_advertised_literally()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
@@ -1829,26 +1896,11 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 291
+    - line: 304
       method: registerTools
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [111]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.ClewStartupBannerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]/[nested-class:Content]/[method:lists_ten_names_but_only_the_count_above_ten()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.ClewStartupBannerTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.ClewFilteredHttpClassesTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest,
-        org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
-        org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.ReplayConfigurationTest,
-        org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
-        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
-        org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 292
-      method: registerTools
-      methodDesc: (Ljava/util/List;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [118]
+      indexes: [122]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest]/[method:each_handler_logs_one_debug_line_naming_its_kind_name_and_method()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest
@@ -1859,7 +1911,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 306
+    - line: 318
       method: withInputSchema
       methodDesc: (Lorg/jwcarman/clew/engine/tool/RegisteredTool;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;Ljava/lang/String;)Lorg/jwcarman/clew/engine/tool/RegisteredTool;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1869,7 +1921,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 306
+    - line: 318
       method: withInputSchema
       methodDesc: (Lorg/jwcarman/clew/engine/tool/RegisteredTool;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;Ljava/lang/String;)Lorg/jwcarman/clew/engine/tool/RegisteredTool;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1879,7 +1931,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 320
+    - line: 332
       method: withInputSchema
       methodDesc: (Lorg/jwcarman/clew/engine/tool/RegisteredTool;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;Ljava/lang/String;)Lorg/jwcarman/clew/engine/tool/RegisteredTool;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1889,7 +1941,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 320
+    - line: 332
       method: withInputSchema
       methodDesc: (Lorg/jwcarman/clew/engine/tool/RegisteredTool;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;Ljava/lang/String;)Lorg/jwcarman/clew/engine/tool/RegisteredTool;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1899,7 +1951,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 325
+    - line: 337
       method: withInputSchema
       methodDesc: (Lorg/jwcarman/clew/engine/tool/RegisteredTool;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;Ljava/lang/String;)Lorg/jwcarman/clew/engine/tool/RegisteredTool;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1908,147 +1960,147 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Tool_schemas]/[method:input_schema_resource_replaces_the_generated_schema()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]
-    - line: 336
+    - line: 348
       method: registerPrompts
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [42]
+      indexes: [44]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:duplicate_prompt_name_fails_naming_both_beans()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 337
+    - line: 349
       method: registerPrompts
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [53]
+      indexes: [55]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:duplicate_completers_fail_startup_naming_both_beans()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 338
+    - line: 350
       method: registerPrompts
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [60]
+      indexes: [62]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest]/[method:each_handler_logs_one_debug_line_naming_its_kind_name_and_method()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 346
+    - line: 359
       method: registerResources
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [38]
+      indexes: [42]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:duplicate_resource_uri_fails_naming_both_beans()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 347
+    - line: 360
       method: registerResources
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [47]
+      indexes: [51]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:discovers_clew_resource_beans()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 348
+    - line: 361
       method: registerResources
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [54]
+      indexes: [58]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest]/[method:each_handler_logs_one_debug_line_naming_its_kind_name_and_method()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 363
+    - line: 377
       method: registerResourceTemplates
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [58]
+      indexes: [62]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:templates_that_differ_only_in_variable_names_fail_startup_naming_both()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 363
+    - line: 377
       method: registerResourceTemplates
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [58]
+      indexes: [62]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:templates_that_differ_only_in_variable_names_fail_startup_naming_both()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 374
+    - line: 388
       method: registerResourceTemplates
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [110]
+      indexes: [114]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Overriding]/[method:a_user_string_converter_replaces_the_default()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 375
+    - line: 389
       method: registerResourceTemplates
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [117]
+      indexes: [121]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest]/[method:each_handler_logs_one_debug_line_naming_its_kind_name_and_method()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 391
+    - line: 405
       method: registerCompletions
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [67]
+      indexes: [69]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:duplicate_completers_fail_startup_naming_both_beans()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 391
+    - line: 405
       method: registerCompletions
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [67]
+      indexes: [69]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:a_completer_of_an_unknown_prompt_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 396
+    - line: 410
       method: registerCompletions
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [104]
+      indexes: [106]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Scanning]/[method:a_completer_of_an_unknown_prompt_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 397
+    - line: 411
       method: registerCompletions
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [111]
+      indexes: [113]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest]/[method:each_handler_logs_one_debug_line_naming_its_kind_name_and_method()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerRegistrationLogTest, org.jwcarman.clew.autoconfigure.ClewStartupBannerTest]
-    - line: 418
+    - line: 432
       method: annotated
       methodDesc: (Ljava/util/List;Ljava/lang/Class;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -2066,7 +2118,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 418
+    - line: 432
       method: lambda$annotated$0
       methodDesc: (Ljava/lang/Class;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -2081,7 +2133,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 418
+    - line: 432
       method: lambda$annotated$0
       methodDesc: (Ljava/lang/Class;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2096,7 +2148,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 425
+    - line: 439
       method: requireUnique
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;Ljava/util/Map;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2111,7 +2163,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 425
+    - line: 439
       method: requireUnique
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Found;Ljava/util/Map;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2126,7 +2178,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 433
+    - line: 447
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2144,7 +2196,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 433
+    - line: 447
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2162,7 +2214,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 436
+    - line: 450
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2180,7 +2232,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 436
+    - line: 450
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2198,7 +2250,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 437
+    - line: 451
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2208,7 +2260,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 443
+    - line: 457
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2226,7 +2278,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 443
+    - line: 457
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2244,7 +2296,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 445
+    - line: 459
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2262,7 +2314,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 445
+    - line: 459
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2280,7 +2332,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 446
+    - line: 460
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2298,7 +2350,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 455
+    - line: 469
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2316,7 +2368,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 455
+    - line: 469
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2334,7 +2386,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 458
+    - line: 472
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2352,7 +2404,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 458
+    - line: 472
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2370,7 +2422,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 462
+    - line: 476
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2388,7 +2440,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 464
+    - line: 478
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2406,7 +2458,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 464
+    - line: 478
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2424,7 +2476,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 467
+    - line: 481
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2439,7 +2491,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 467
+    - line: 481
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2454,7 +2506,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 468
+    - line: 482
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2469,7 +2521,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 468
+    - line: 482
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2484,7 +2536,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 477
+    - line: 491
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2499,7 +2551,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 478
+    - line: 492
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2514,7 +2566,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 479
+    - line: 493
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2529,7 +2581,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 479
+    - line: 493
       method: scan
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2538,7 +2590,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]/[nested-class:Proxies]/[method:a_final_tool_method_on_a_proxied_bean_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest]
-    - line: 496
+    - line: 510
       method: requireToolForTask
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2553,7 +2605,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 496
+    - line: 510
       method: requireToolForTask
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2564,7 +2616,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerTaskTest,
         org.jwcarman.clew.autoconfigure.ClewStartupBannerTest, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 507
+    - line: 521
       method: requireOnePrimitive
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
@@ -2579,7 +2631,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 507
+    - line: 521
       method: requireOnePrimitive
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -2594,7 +2646,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 525
+    - line: 539
       method: warnIfHandlers
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2612,7 +2664,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 525
+    - line: 539
       method: warnIfHandlers
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2630,7 +2682,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 542
+    - line: 556
       method: scope
       methodDesc: (Lorg/springframework/beans/factory/config/BeanDefinition;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2638,7 +2690,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 542
+    - line: 556
       method: scope
       methodDesc: (Lorg/springframework/beans/factory/config/BeanDefinition;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2646,7 +2698,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 542
+    - line: 556
       method: scope
       methodDesc: (Lorg/springframework/beans/factory/config/BeanDefinition;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -2656,7 +2708,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 550
+    - line: 564
       method: warnAboutInterfaceOnlyHandlers
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2674,14 +2726,14 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 556
+    - line: 570
       method: warnAboutInterfaceOnlyHandlers
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [62]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]
-    - line: 556
+    - line: 570
       method: warnAboutInterfaceOnlyHandlers
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2690,7 +2742,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]/[nested-class:Introspection]/[method:a_bean_whose_interface_cannot_be_introspected_never_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]
-    - line: 567
+    - line: 581
       method: warnIfInterfaceOnly
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2708,7 +2760,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 567
+    - line: 581
       method: warnIfInterfaceOnly
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2726,7 +2778,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 568
+    - line: 582
       method: warnIfInterfaceOnly
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2736,7 +2788,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 568
+    - line: 582
       method: warnIfInterfaceOnly
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2746,7 +2798,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 583
+    - line: 597
       method: userClass
       methodDesc: (Ljava/lang/Class;)Ljava/lang/Class;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2764,7 +2816,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 583
+    - line: 597
       method: userClass
       methodDesc: (Ljava/lang/Class;)Ljava/lang/Class;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2782,7 +2834,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 583
+    - line: 597
       method: userClass
       methodDesc: (Ljava/lang/Class;)Ljava/lang/Class;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -2800,7 +2852,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 590
+    - line: 604
       method: isHandler
       methodDesc: (Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2818,7 +2870,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 590
+    - line: 604
       method: isHandler
       methodDesc: (Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2836,7 +2888,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 591
+    - line: 605
       method: isHandler
       methodDesc: (Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2854,7 +2906,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 591
+    - line: 605
       method: isHandler
       methodDesc: (Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2872,7 +2924,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 596
+    - line: 610
       method: annotationNames
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -2882,7 +2934,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 597
+    - line: 611
       method: lambda$annotationNames$0
       methodDesc: (Ljava/util/List;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -2892,7 +2944,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 597
+    - line: 611
       method: lambda$annotationNames$0
       methodDesc: (Ljava/util/List;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2902,7 +2954,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 597
+    - line: 611
       method: lambda$annotationNames$1
       methodDesc: (Ljava/lang/Class;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -2912,7 +2964,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 597
+    - line: 611
       method: lambda$annotationNames$1
       methodDesc: (Ljava/lang/Class;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2922,7 +2974,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 598
+    - line: 612
       method: lambda$annotationNames$2
       methodDesc: (Ljava/lang/Class;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -2932,7 +2984,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewHandlerScannerEdgeTest]
-    - line: 604
+    - line: 618
       method: handlerMethods
       methodDesc: (Ljava/lang/Class;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -2950,7 +3002,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 605
+    - line: 619
       method: lambda$handlerMethods$0
       methodDesc: (Ljava/lang/reflect/Method;)Ljava/lang/reflect/Method;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2968,7 +3020,7 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 605
+    - line: 619
       method: lambda$handlerMethods$0
       methodDesc: (Ljava/lang/reflect/Method;)Ljava/lang/reflect/Method;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2986,14 +3038,14 @@ files:
         org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TaskConfigurationTest,
         org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest, org.jwcarman.clew.autoconfigure.TasksIT]
-    - line: 613
+    - line: 627
       method: handlerMethods
       methodDesc: (Ljava/lang/Class;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [31]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]
-    - line: 613
+    - line: 627
       method: handlerMethods
       methodDesc: (Ljava/lang/Class;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -3002,14 +3054,14 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]/[nested-class:Introspection]/[method:a_bean_whose_interface_cannot_be_introspected_never_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]
-    - line: 626
+    - line: 640
       method: isUnresolvableClass
       methodDesc: (Ljava/lang/Throwable;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [5]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]
-    - line: 626
+    - line: 640
       method: isUnresolvableClass
       methodDesc: (Ljava/lang/Throwable;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -3018,7 +3070,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]/[nested-class:Introspection]/[method:a_bean_whose_interface_cannot_be_introspected_never_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]
-    - line: 626
+    - line: 640
       method: isUnresolvableClass
       methodDesc: (Ljava/lang/Throwable;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -3027,14 +3079,14 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]/[nested-class:Introspection]/[method:a_bean_whose_interface_cannot_be_introspected_never_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]
-    - line: 626
+    - line: 640
       method: isUnresolvableClass
       methodDesc: (Ljava/lang/Throwable;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [9]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]
-    - line: 626
+    - line: 640
       method: isUnresolvableClass
       methodDesc: (Ljava/lang/Throwable;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -3043,7 +3095,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerScannerLinkageTest]
   - name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Found
     mutants:
-    - line: 130
+    - line: 132
       method: origin
       methodDesc: ()Lorg/jwcarman/clew/autoconfigure/ClewHandlerScanner$Origin;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -3060,7 +3112,7 @@ files:
         org.jwcarman.clew.autoconfigure.TasksIT]
   - name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Origin
     mutants:
-    - line: 122
+    - line: 124
       method: toString
       methodDesc: ()Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -4437,3 +4489,303 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfigurationTest, org.jwcarman.clew.autoconfigure.TaskStoreSelectionTest]
+- name: PlaceholderPromptTemplates.java
+  classes:
+  - name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplates
+    mutants:
+    - line: 91
+      method: compile
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/api/ClewPromptTemplate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [17]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:an_escaped_placeholder_is_literal()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 113
+      method: load
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/api/ClewPromptTemplate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [75]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Loading]/[method:a_resource_template_is_read_as_utf8()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 118
+      method: markerFor
+      methodDesc: (Ljava/lang/String;)C
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [9]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 118
+      method: markerFor
+      methodDesc: (Ljava/lang/String;)C
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [9]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Safety]/[method:a_template_holding_every_private_use_character_is_refused()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 118
+      method: markerFor
+      methodDesc: (Ljava/lang/String;)C
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [25]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Safety]/[method:a_template_holding_every_private_use_character_is_refused()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 119
+      method: markerFor
+      methodDesc: (Ljava/lang/String;)C
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [15]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Safety]/[method:a_template_may_hold_private_use_characters()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 119
+      method: markerFor
+      methodDesc: (Ljava/lang/String;)C
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [15]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:rendering_null_values_fails()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 120
+      method: markerFor
+      methodDesc: (Ljava/lang/String;)C
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [19]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+  - name: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplates$PlaceholderTemplate
+    mutants:
+    - line: 138
+      method: render
+      methodDesc: (Ljava/util/Map;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [32]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:an_escaped_placeholder_is_literal()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 150
+      method: lookup
+      methodDesc: (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [7]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 150
+      method: lookup
+      methodDesc: (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_key_built_from_a_value_takes_its_default()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 151
+      method: lookup
+      methodDesc: (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_key_built_from_a_value_is_never_echoed()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 153
+      method: lookup
+      methodDesc: (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_missing_default_placeholder_names_its_own_key()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 158
+      method: missing
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_key_built_from_a_value_is_never_echoed()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 158
+      method: missing
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_missing_value_without_default_fails()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 159
+      method: missing
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_key_built_from_a_value_is_never_echoed()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 161
+      method: missing
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [17]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_missing_value_without_default_fails()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 166
+      method: mark
+      methodDesc: (Ljava/lang/Object;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_missing_default_placeholder_names_its_own_key()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 166
+      method: mark
+      methodDesc: (Ljava/lang/Object;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_key_built_from_a_value_takes_its_default()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 167
+      method: mark
+      methodDesc: (Ljava/lang/Object;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_default_applies_when_the_value_is_absent_or_null()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 170
+      method: mark
+      methodDesc: (Ljava/lang/Object;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [24]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Safety]/[method:argument_values_are_never_expanded()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 170
+      method: mark
+      methodDesc: (Ljava/lang/Object;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [29]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_key_built_from_a_value_is_never_echoed()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 176
+      method: unmark
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_present_value_wins_over_its_default()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 176
+      method: unmark
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [11]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 177
+      method: unmark
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [15]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:an_escaped_placeholder_is_literal()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 181
+      method: unmark
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [33]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Rendering]/[method:a_present_value_wins_over_its_default()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 181
+      method: unmark
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [33]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Safety]/[method:argument_values_are_never_expanded()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 182
+      method: unmark
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [41]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Safety]/[method:argument_values_are_never_expanded()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 184
+      method: unmark
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [59]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Safety]/[method:argument_values_are_never_expanded()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 185
+      method: unmark
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [71]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Safety]/[method:argument_values_are_never_expanded()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]
+    - line: 188
+      method: unmark
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [94]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]/[nested-class:Safety]/[method:argument_values_are_never_expanded()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewEngineAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.PlaceholderPromptTemplatesTest]

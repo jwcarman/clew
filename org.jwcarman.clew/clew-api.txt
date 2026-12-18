@@ -10,6 +10,8 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewExceptionTranslatorTest$Of, hash: 3927464502, hierarchicalHash: 108de3910}
 - {name: org.jwcarman.clew.api.ClewParam, hash: 2483723439, hierarchicalHash: 940a9caf}
 - {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
+- {name: org.jwcarman.clew.api.ClewPromptTemplate, hash: 797791895, hierarchicalHash: 2f8d5697}
+- {name: org.jwcarman.clew.api.ClewPromptTemplates, hash: 1464946113, hierarchicalHash: 57514dc1}
 - {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
 - {name: org.jwcarman.clew.api.ClewProtocolExceptionTest, hash: 2935119802, hierarchicalHash: aef25fba}
 - {name: org.jwcarman.clew.api.ClewProtocolExceptionTest$Validation, hash: 3483673405,
