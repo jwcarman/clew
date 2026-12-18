@@ -66,6 +66,11 @@ import tools.jackson.databind.node.ObjectNode;
  * that execution and interrupts its thread. A stopped execution settles nothing and discards
  * whatever its work returns.
  *
+ * <p>A fenced write the store throws on has an unknown outcome, so it is retried while the lease
+ * lasts. A journal write that keeps failing stops the execution without settling, and a settle that
+ * keeps failing is logged; either way the lease lapses into a takeover. A status write that fails
+ * is logged at WARN and dropped, and the task goes on.
+ *
  * <p>A task whose lease expired is taken over lazily, when a read finds it ({@link
  * #takeOverIfAbandoned}). Closing the runner stops every local execution without settling it; its
  * lease expires, and the next read on any node takes it over.
@@ -95,6 +100,7 @@ public final class TaskRunner implements AutoCloseable {
   private final Clock clock;
   private final ThreadFactory threads;
   private final ScheduledExecutorService scheduler;
+  private final StoreRetry retry;
   private final AtomicReference<ScheduledFuture<?>> heartbeat = new AtomicReference<>();
   private final ConcurrentHashMap<String, TaskExecution> executions = new ConcurrentHashMap<>();
   private final AtomicInteger running = new AtomicInteger();
@@ -119,12 +125,25 @@ public final class TaskRunner implements AutoCloseable {
       Clock clock,
       ThreadFactory threads,
       ScheduledExecutorService heartbeat) {
+    this(store, settings, services, clock, threads, heartbeat, StoreRetry.REAL);
+  }
+
+  /** As the public constructor, pausing between store retries with {@code sleeper}. */
+  TaskRunner(
+      TaskStore store,
+      TaskSettings settings,
+      Round.Services services,
+      Clock clock,
+      ThreadFactory threads,
+      ScheduledExecutorService heartbeat,
+      StoreRetry.Sleeper sleeper) {
     this.store = Objects.requireNonNull(store, "store");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.services = Objects.requireNonNull(services, "services");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.threads = Objects.requireNonNull(threads, "threads");
     this.scheduler = Objects.requireNonNull(heartbeat, "heartbeat");
+    this.retry = new StoreRetry(this.clock, sleeper);
     armHeartbeat();
   }
 
@@ -671,12 +690,16 @@ public final class TaskRunner implements AutoCloseable {
     }
   }
 
-  /** Settles the task; a store failure is logged, and the lease lapses into a takeover. */
+  /**
+   * Settles the task, retrying a settle the store threw on while the lease lasts; a failure that
+   * outlasts the retries is logged, and the lease lapses into a takeover.
+   */
   private void settle(TaskExecution execution, Supplier<Settlement> outcome) {
     try {
       // Building the outcome writes trees (the pending request, the journal), so it fails here too.
       Settlement settlement = outcome.get();
-      if (fenced(execution, settlement.write()) && settlement.warning() != null) {
+      if (retry.write(execution, () -> fenced(execution, settlement.write()))
+          && settlement.warning() != null) {
         settlement.warning().run();
       }
     } catch (RuntimeException e) {
@@ -697,26 +720,55 @@ public final class TaskRunner implements AutoCloseable {
         claimed.request().arguments());
   }
 
-  /** Writes the round's journal; if the execution no longer holds the task, stops it. */
+  /**
+   * Writes the round's journal; if the execution no longer holds the task, stops it. A write the
+   * store keeps throwing on has an unknown outcome: the execution stops without settling, logged
+   * once at WARN, and its lease lapses into a takeover that replays the journal the store holds.
+   */
   private void recordJournal(TaskExecution execution, ArrayNode journal) {
+    String taskId = execution.taskId();
     if (!execution.stopped()) {
-      if (fenced(execution, held -> store.recordJournal(execution.taskId(), held, journal))) {
+      boolean recorded;
+      try {
+        recorded =
+            retry.write(
+                execution,
+                () -> fenced(execution, held -> store.recordJournal(taskId, held, journal)));
+      } catch (RuntimeException e) {
+        execution.abandon();
+        LOG.warn(
+            "Recording the journal of task {} failed; it stops on node {}, and once its lease lapses"
+                + " the next read takes it over",
+            taskId,
+            settings.nodeId(),
+            e);
+        throw new IllegalStateException("Task " + taskId + " could not record its journal", e);
+      }
+      if (recorded) {
         return;
       }
       execution.abandon();
     }
-    throw new IllegalStateException(
-        "Task " + execution.taskId() + " is no longer held by this execution");
+    throw new IllegalStateException("Task " + taskId + " is no longer held by this execution");
   }
 
+  /** Writes a progress status; a store failure is logged at WARN and the task goes on. */
   private void statusMessage(TaskExecution execution, String message) {
     if (execution.stopped()) {
       return;
     }
     Instant now = clock.instant();
-    if (execution.statusDue(now, settings.statusInterval())
-        && fenced(execution, held -> store.reportStatus(execution.taskId(), held, message, now))) {
-      execution.statusWritten(now);
+    try {
+      if (execution.statusDue(now, settings.statusInterval())
+          && fenced(
+              execution, held -> store.reportStatus(execution.taskId(), held, message, now))) {
+        execution.statusWritten(now);
+      }
+    } catch (RuntimeException e) {
+      LOG.warn(
+          "Writing the status of task {} failed; the report was dropped and the task goes on",
+          execution.taskId(),
+          e);
     }
   }
 

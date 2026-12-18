@@ -33,6 +33,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -46,6 +47,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.Round;
+import org.jwcarman.clew.engine.task.HookedStore.Write;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -76,6 +78,13 @@ class TaskRunnerTest {
   private final HookedStore store = new HookedStore(new InMemoryTaskStore(clock));
   private final ManualHeartbeat heartbeat = new ManualHeartbeat();
   private final TrackedThreads threads = new TrackedThreads();
+  private final List<Duration> sleeps = new CopyOnWriteArrayList<>();
+  private final AtomicReference<Runnable> onSleep = new AtomicReference<>(() -> {});
+  private final StoreRetry.Sleeper sleeper =
+      pause -> {
+        sleeps.add(pause);
+        onSleep.get().run();
+      };
   private final TaskRunner runner = runner(NODE_A, 1_048_576);
 
   private final Logger runnerLogger = (Logger) LoggerFactory.getLogger(TaskRunner.class);
@@ -128,7 +137,7 @@ class TaskRunnerTest {
 
   private TaskRunner runner(String nodeId, int maxJournalBytes) {
     return new TaskRunner(
-        store, settings(nodeId, maxJournalBytes), SERVICES, clock, threads, heartbeat);
+        store, settings(nodeId, maxJournalBytes), SERVICES, clock, threads, heartbeat, sleeper);
   }
 
   /** A runner on node A that runs at most {@code maxRunning} executions at once. */
@@ -142,7 +151,7 @@ class TaskRunnerTest {
             1_048_576,
             NODE_A,
             new TaskSettings.Limits(maxRunning, STATUS_INTERVAL));
-    return new TaskRunner(store, capped, SERVICES, clock, threads, heartbeat);
+    return new TaskRunner(store, capped, SERVICES, clock, threads, heartbeat, sleeper);
   }
 
   /** A new working task with no lease, as a handoff gives it to the runner. */
@@ -1880,6 +1889,197 @@ class TaskRunnerTest {
       assertThat(stored().phase().outcome())
           .isEqualTo(error(-32602, "Invalid input response 'name'"));
       assertThat(stored().phase().statusMessage()).isEqualTo("Invalid input response 'name'");
+    }
+  }
+
+  @Nested
+  class Store_errors {
+
+    private final Duration first = Duration.ofMillis(50);
+    private final Duration second = Duration.ofMillis(200);
+
+    @Test
+    void a_journal_write_that_throws_once_is_retried() throws InterruptedException {
+      store.failNext(Write.RECORD_JOURNAL, 1);
+      AtomicInteger stepRuns = new AtomicInteger();
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.step("one", Integer.class, stepRuns::incrementAndGet);
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(stepRuns).hasValue(1);
+      assertThat(store.attempts(Write.RECORD_JOURNAL)).isEqualTo(2);
+      assertThat(sleeps).containsExactly(first);
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(task.phase().outcome()).isEqualTo(RESULT);
+      assertThat(task.journal()).hasSize(1);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_journal_write_that_keeps_failing_abandons_to_takeover() throws InterruptedException {
+      store.failAlways(Write.RECORD_JOURNAL);
+      AtomicInteger stepTwoRuns = new AtomicInteger();
+      AtomicBoolean cancelSeen = new AtomicBoolean();
+      startTask(
+          runner,
+          (task, ctx) -> {
+            try {
+              ctx.step("one", String.class, () -> "a");
+            } catch (IllegalStateException _) {
+              // The round latches the abandoned write.
+            }
+            cancelSeen.set(ctx.isCancelled());
+            try {
+              ctx.step("two", Integer.class, stepTwoRuns::incrementAndGet);
+            } catch (IllegalStateException _) {
+              // Still latched.
+            }
+            return RESULT;
+          });
+      threads.joinAll();
+      store.failNext(Write.RECORD_JOURNAL, 0);
+
+      assertThat(store.attempts(Write.RECORD_JOURNAL)).isEqualTo(3);
+      assertThat(sleeps).containsExactly(first, second);
+      assertThat(stepTwoRuns).hasValue(0);
+      assertThat(cancelSeen).isTrue();
+      assertThat(store.attempts(Write.SETTLE)).isZero();
+      assertThat(runner.isRunning(ID)).isFalse();
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(task.journal()).isEmpty();
+      assertThat(task.lease()).isEqualTo(new Lease(NODE_A, T0.plus(LEASE)));
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage())
+          .isEqualTo(HookedStore.STORE_DOWN);
+
+      // Once the lease lapses, a read takes the task over and replays it.
+      clock.advance(LEASE);
+      Optional<TaskRecord> taken = runner.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(taken).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().phase().outcome()).isEqualTo(RESULT);
+    }
+
+    @Test
+    void a_status_write_that_throws_is_logged_and_ignored() throws InterruptedException {
+      store.failNext(Write.REPORT_STATUS, 1);
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("lost"));
+            ctx.progress(Progress.of(2).withMessage("written"));
+            return RESULT;
+          });
+      threads.joinAll();
+
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(task.phase().outcome()).isEqualTo(RESULT);
+      assertThat(task.phase().statusMessage()).isEqualTo("written");
+      assertThat(store.attempts(Write.REPORT_STATUS)).isEqualTo(2);
+      assertThat(sleeps).isEmpty();
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage())
+          .isEqualTo(HookedStore.STORE_DOWN);
+    }
+
+    @Test
+    void a_settle_that_throws_once_is_retried() throws InterruptedException {
+      store.failNext(Write.SETTLE, 1);
+      startTask(runner, (task, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.SETTLE)).isEqualTo(2);
+      assertThat(sleeps).containsExactly(first);
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(task.phase().outcome()).isEqualTo(RESULT);
+      assertThat(task.lease()).isNull();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_settle_that_keeps_failing_leaves_the_task_for_takeover() throws InterruptedException {
+      store.failAlways(Write.SETTLE);
+      List<Optional<TaskRecord>> takeoversDuringRetry = new CopyOnWriteArrayList<>();
+      TaskWork work = (task, ctx) -> RESULT;
+      // A read while the settle is retried finds the lease live, so it fails nothing.
+      onSleep.set(
+          () -> takeoversDuringRetry.add(runner.takeOverIfAbandoned(stored(), tool -> work)));
+      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.FAIL);
+      store.create(task);
+      runner.start(task, work);
+      threads.joinAll();
+      onSleep.set(() -> {});
+
+      assertThat(store.attempts(Write.SETTLE)).isEqualTo(3);
+      assertThat(sleeps).containsExactly(first, second);
+      assertThat(takeoversDuringRetry).hasSize(2).allMatch(Optional::isEmpty);
+      assertThat(runner.isRunning(ID)).isFalse();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(new Lease(NODE_A, T0.plus(LEASE)));
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
+
+      // Only once the lease lapses does a read take the task over, under its FAIL policy.
+      store.failNext(Write.SETTLE, 0);
+      clock.advance(LEASE);
+      Optional<TaskRecord> taken = runner.takeOverIfAbandoned(stored(), tool -> work);
+
+      assertThat(taken).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, "Task execution was lost"));
+    }
+
+    @Test
+    void a_retry_that_would_outlive_the_lease_gives_up_early() throws InterruptedException {
+      store.failAlways(Write.SETTLE);
+      // The first pause leaves the lease less than the second pause.
+      onSleep.set(() -> clock.advance(LEASE.minus(Duration.ofMillis(100))));
+      startTask(runner, (task, ctx) -> RESULT);
+      threads.joinAll();
+      onSleep.set(() -> {});
+      store.failNext(Write.SETTLE, 0);
+
+      assertThat(store.attempts(Write.SETTLE)).isEqualTo(2);
+      assertThat(sleeps).containsExactly(first);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void a_retry_stops_once_the_execution_is_stopped() throws InterruptedException {
+      store.failAlways(Write.RECORD_JOURNAL);
+      // The heartbeat finds the task cancelled during the first pause.
+      onSleep.set(() -> {
+        store.cancel(ID, "alice", clock.instant());
+        clock.advance(HEARTBEAT);
+        heartbeat.beat();
+      });
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.step("one", String.class, () -> "a");
+            return RESULT;
+          });
+      threads.joinAll();
+      onSleep.set(() -> {});
+      store.failNext(Write.RECORD_JOURNAL, 0);
+
+      assertThat(store.attempts(Write.RECORD_JOURNAL)).isEqualTo(1);
+      assertThat(sleeps).containsExactly(first);
+      assertThat(store.attempts(Write.SETTLE)).isZero();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.CANCELLED);
     }
   }
 }

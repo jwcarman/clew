@@ -16,6 +16,8 @@
 package org.jwcarman.clew.engine.task;
 
 import java.time.Instant;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -26,7 +28,19 @@ import tools.jackson.databind.node.ArrayNode;
 /** An in-memory store that runs a test's hook on each write's thread before the write. */
 final class HookedStore implements TaskStore {
 
+  /** The message of what a failing write throws. */
+  static final String STORE_DOWN = "store down";
+
+  /** A write a test can make throw. */
+  enum Write {
+    RECORD_JOURNAL,
+    REPORT_STATUS,
+    SETTLE
+  }
+
   private final InMemoryTaskStore delegate;
+  private final Map<Write, AtomicInteger> failures = counters();
+  private final Map<Write, AtomicInteger> attempts = counters();
   private final AtomicReference<Consumer<String>> beforeUpdate =
       new AtomicReference<>(taskId -> {});
   private final AtomicReference<Consumer<String>> beforeCreate =
@@ -60,6 +74,24 @@ final class HookedStore implements TaskStore {
   /** How many status reports reached the store. */
   int statusWrites() {
     return statusWrites.get();
+  }
+
+  /**
+   * Makes the next {@code times} calls of {@code write} throw before they reach the store, as a
+   * store whose connection dropped would; the calls after them go through. Zero stops the failures.
+   */
+  void failNext(Write write, int times) {
+    failures.get(write).set(times);
+  }
+
+  /** Makes every later call of {@code write} throw before it reaches the store. */
+  void failAlways(Write write) {
+    failNext(write, Integer.MAX_VALUE);
+  }
+
+  /** How many calls of {@code write} were made, the failed ones included. */
+  int attempts(Write write) {
+    return attempts.get(write).get();
   }
 
   /** From now on, writes change nothing and report so, as a store that lost the write would. */
@@ -110,17 +142,20 @@ final class HookedStore implements TaskStore {
 
   @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
+    attempt(Write.RECORD_JOURNAL);
     return writes(taskId) && delegate.recordJournal(taskId, held, journal);
   }
 
   @Override
   public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
     statusWrites.incrementAndGet();
+    attempt(Write.REPORT_STATUS);
     return writes(taskId) && delegate.reportStatus(taskId, held, message, now);
   }
 
   @Override
   public boolean settle(String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
+    attempt(Write.SETTLE);
     return writes(taskId) && delegate.settle(taskId, held, state, outcome, now);
   }
 
@@ -146,6 +181,22 @@ final class HookedStore implements TaskStore {
   @Override
   public boolean cancel(String taskId, String principal, Instant now) {
     return writes(taskId) && delegate.cancel(taskId, principal, now);
+  }
+
+  /** Counts a call of {@code write}, and throws if it is to fail. */
+  private void attempt(Write write) {
+    attempts.get(write).incrementAndGet();
+    if (failures.get(write).getAndUpdate(left -> left > 0 ? left - 1 : 0) > 0) {
+      throw new IllegalStateException(STORE_DOWN);
+    }
+  }
+
+  private static Map<Write, AtomicInteger> counters() {
+    Map<Write, AtomicInteger> counters = new EnumMap<>(Write.class);
+    for (Write write : Write.values()) {
+      counters.put(write, new AtomicInteger());
+    }
+    return counters;
   }
 
   /** Runs the hook; whether the write should go on to the store. */
