@@ -109,7 +109,17 @@ attribute name, is decided in milestone 7.
   a context snapshot on the request thread and restore it on the handler
   thread (design §10 names Spring's `ContextSnapshot`). Under native, prefer an
   explicit context object over reflective accessor discovery.
-- **Lean.** Use the Micrometer Observation API behind an engine-level seam, so
-  the core carries no OTel SDK. Precompute attribute keys at startup.
+- **Lean.** The engine uses the Micrometer Observation API directly, with no
+  clew-owned abstraction over it.
+  - It costs no extra dependency: `spring-context` 7.1 already depends on
+    `micrometer-observation` at compile scope.
+  - Only the API is used: no meter registry, tracing bridge or OTel SDK.
+    Users add those, for example `micrometer-tracing-bridge-otel` or
+    actuator.
+  - With no registry configured, the engine uses `ObservationRegistry.NOOP`,
+    which costs next to nothing.
+  - Customisation goes through Micrometer's own `ObservationConvention`, not a
+    new clew SPI. Design §2 forbids new seams.
+  - Precompute attribute keys at startup.
 - **Telemetry names are part of the contract.** Renaming spans or metrics
   breaks users' dashboards, so settle the names before 1.0.
