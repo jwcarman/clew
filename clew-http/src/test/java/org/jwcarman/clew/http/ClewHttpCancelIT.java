@@ -208,12 +208,15 @@ class ClewHttpCancelIT {
     engineLogger.setAdditive(false);
     ignoredCancels.start();
     engineLogger.addAppender(ignoredCancels);
+    // With additivity off the root appender no longer sees the engine, so watch it directly.
+    engineLogger.addAppender(logs);
   }
 
   @AfterEach
   void release_and_restore() {
     PROBE.get().release.countDown();
     engineLogger.detachAppender(ignoredCancels);
+    engineLogger.detachAppender(logs);
     engineLogger.setLevel(engineLevel);
     engineLogger.setAdditive(engineAdditive);
     ignoredCancels.stop();

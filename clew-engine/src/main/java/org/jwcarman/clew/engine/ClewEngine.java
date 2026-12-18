@@ -169,6 +169,13 @@ public final class ClewEngine {
       // The client cancelled: whatever the handler produced, result or failure, is discarded
       // unexamined, so a handler that swallowed the interrupt and threw logs no WARN.
       Thread.currentThread().interrupt();
+      if (failure != null && LOG.isDebugEnabled()) {
+        // The class only: the message may carry details never meant for logs at this level.
+        LOG.debug(
+            "Cancelled request {} ended with {}",
+            LogSafe.clientString(request.method()),
+            failure.getClass().getName());
+      }
       sink.tryCancelled();
       return;
     }

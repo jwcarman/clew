@@ -756,6 +756,29 @@ class ClewEngineTest {
     }
 
     @Test
+    void a_cancelled_handlers_failure_is_logged_at_debug_by_class_only() throws Exception {
+      registry.register(
+          "swallow",
+          (p, ctx, s) -> {
+            started.countDown();
+            try {
+              release.await(WAIT_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException _) {
+              throw new IllegalStateException("secret detail");
+            }
+            throw new IllegalStateException("never cancelled");
+          });
+      Thread thread = start("swallow", as(ALICE));
+
+      engine.handleNotification(cancel(7), notificationAs(ALICE));
+
+      finish(thread);
+      assertThat(debugMessages())
+          .anyMatch(m -> m.contains("swallow") && m.contains("IllegalStateException"))
+          .noneMatch(m -> m.contains("secret detail"));
+    }
+
+    @Test
     void stray_interrupt_still_sends_no_response_and_no_cancelled() {
       registry.register(
           "stray",
