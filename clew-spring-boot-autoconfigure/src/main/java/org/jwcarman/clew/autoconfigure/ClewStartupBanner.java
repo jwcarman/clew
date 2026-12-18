@@ -29,15 +29,18 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationListener;
 
 /**
  * Logs a one-shot summary of the server at INFO once the application is ready: the clew version,
- * the MCP version, the transport, the primitives that were registered and how the replay key is
- * set. It is one log call, so lines from other threads cannot interleave with it.
+ * the MCP version and the transport on a header line, then the primitives that were registered,
+ * with their names when there are few, and how the replay key is set. It is one log call, so lines
+ * from other threads cannot interleave with it.
  *
  * <p>It listens for {@link ApplicationReadyEvent}, which every {@code SpringApplication} publishes,
- * with or without a web server. It never prints a key, a key ID or any other secret.
+ * with or without a web server, and ignores the event of another context, such as a child's. It
+ * never prints a key, a key ID or any other secret.
  */
 final class ClewStartupBanner implements ApplicationListener<ApplicationReadyEvent> {
 
@@ -48,21 +51,13 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationReadyEve
 
   private static final String DEV_VERSION = "dev";
 
-  private static final List<String> ART =
-      List.of(
-          "      _",
-          "  ___| | _____      __",
-          " / __| |/ _ \\ \\ /\\ / /",
-          "| (__| |  __/\\ V  V /",
-          " \\___|_|\\___| \\_/\\_/");
-
   private final ToolRegistry tools;
   private final PromptRegistry prompts;
   private final ResourceRegistry resources;
   private final CompletionRegistry completions;
   private final ReplayKeys replayKeys;
   private final String transport;
-  private final boolean enabled;
+  private final ApplicationContext context;
 
   ClewStartupBanner(
       ToolRegistry tools,
@@ -71,58 +66,59 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationReadyEve
       CompletionRegistry completions,
       ReplayKeys replayKeys,
       String transport,
-      boolean enabled) {
+      ApplicationContext context) {
     this.tools = tools;
     this.prompts = prompts;
     this.resources = resources;
     this.completions = completions;
     this.replayKeys = replayKeys;
     this.transport = transport;
-    this.enabled = enabled;
+    this.context = context;
   }
 
   @Override
   public void onApplicationEvent(ApplicationReadyEvent event) {
-    if (enabled) {
+    if (event.getApplicationContext() == context) {
       LOG.info("{}", banner());
     }
   }
 
+  /** One row of the table under the header: a label, a count and the names, if any. */
+  private record Row(String label, int count, List<String> names) {}
+
   private String banner() {
-    StringBuilder text = new StringBuilder("\n");
-    ART.forEach(line -> text.append(line).append('\n'));
-    text.append('\n');
-    lines().forEach(line -> text.append("  ").append(line).append('\n'));
-    return text.toString();
-  }
+    List<Row> rows = new ArrayList<>();
+    rows.add(row("tools", tools.all(), tool -> tool.signature().name()));
+    rows.add(row("prompts", prompts.all(), prompt -> prompt.signature().name()));
+    rows.add(row("resources", resources.resources(), r -> r.signature().name()));
+    rows.add(row("templates", resources.templates(), t -> t.signature().name()));
+    rows.add(row("completions", completions.all(), c -> completionName(c.signature())));
+    String replay = "replay";
+    int labelWidth =
+        Math.max(replay.length(), rows.stream().mapToInt(r -> r.label().length()).max().orElse(0));
+    int countWidth =
+        rows.stream().mapToInt(r -> Integer.toString(r.count()).length()).max().orElse(1);
 
-  /**
-   * The banner's lines under the art, in order. A feature that belongs in the banner adds its own
-   * line here.
-   */
-  private List<String> lines() {
     List<String> lines = new ArrayList<>();
-    lines.add("clew " + version(clewVersion()) + " (MCP " + ProtocolVersion.CURRENT + ")");
-    lines.add("transport " + transport);
-    lines.add(primitive("tools", tools.all(), tool -> tool.signature().name()));
-    lines.add(primitive("prompts", prompts.all(), prompt -> prompt.signature().name()));
-    lines.add(primitive("resources", resources.resources(), r -> r.signature().name()));
-    lines.add(primitive("resource templates", resources.templates(), t -> t.signature().name()));
-    lines.add(primitive("completions", completions.all(), c -> completionName(c.signature())));
-    lines.add("replay " + replay());
-    return lines;
+    lines.add(
+        "clew %s · MCP %s · %s"
+            .formatted(version(clewVersion()), ProtocolVersion.CURRENT, transport));
+    for (Row row : rows) {
+      String line = "  %-" + labelWidth + "s %" + countWidth + "d";
+      String text = line.formatted(row.label(), row.count());
+      lines.add(row.names().isEmpty() ? text : text + "  " + String.join(", ", row.names()));
+    }
+    lines.add(("  %-" + labelWidth + "s %s").formatted(replay, replay()));
+    return "\n" + String.join("\n", lines);
   }
 
   /**
-   * {@code "<label> <count>"}, followed by the names in registration order in parentheses when
-   * there are at most {@value #MAX_NAMES}.
+   * A row with the names in registration order when there are at most {@value #MAX_NAMES}, and the
+   * count alone otherwise.
    */
-  private static <T> String primitive(String label, List<T> entries, Function<T, String> name) {
-    String line = label + " " + entries.size();
-    if (entries.isEmpty() || entries.size() > MAX_NAMES) {
-      return line;
-    }
-    return line + " (" + String.join(", ", entries.stream().map(name).toList()) + ")";
+  private static <T> Row row(String label, List<T> entries, Function<T, String> name) {
+    boolean listed = !entries.isEmpty() && entries.size() <= MAX_NAMES;
+    return new Row(label, entries.size(), listed ? entries.stream().map(name).toList() : List.of());
   }
 
   private String replay() {
@@ -133,9 +129,9 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationReadyEve
     return count + (count == 1 ? " key" : " keys") + " configured";
   }
 
-  /** What a completer completes, as {@code <prompt or template>.<argument>}. */
+  /** What a completer completes, as {@code <prompt name or URI template>:<argument>}. */
   static String completionName(CompletionSignature signature) {
-    return signature.ref().name() + "." + signature.argument();
+    return signature.ref().name() + ":" + signature.argument();
   }
 
   /** The version of this jar from its manifest, or {@code null} when it is not run from a jar. */

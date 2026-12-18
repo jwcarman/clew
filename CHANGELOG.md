@@ -328,13 +328,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'
   remaining gaps, each with its owning milestone, are in the module's README.
 - A startup banner, logged once at INFO when the application is ready (so with or without a web
-  server): a small `clew` ASCII block, the clew version (the jar's `Implementation-Version`, or
-  `dev` when the classes are not run from a jar) with the MCP version, the transport (`Streamable
-  HTTP at /mcp`, or `engine only` without `clew-http`), the count of tools, prompts, resources,
-  resource templates and completions (zero shown as 0) with their names in registration order
-  when there are ten or fewer, and the replay key status (`ephemeral key`, or `N keys
-  configured`; a key and its ID are never printed). It is a single log event. Set
-  `clew.banner.enabled=false` to silence it. The ephemeral-key warning stays a separate WARN.
+  server), as a single log event: a header line with the clew version, the MCP version and the
+  transport (`Streamable HTTP at /mcp`, or `engine only` without `clew-http`), then one row each
+  for tools, prompts, resources, templates and completions with the count and, when there are
+  ten or fewer, their names in registration order, and a replay row (`ephemeral key`, or `N keys
+  configured`; a key and its ID are never printed). The clew version is the jar's
+  `Implementation-Version`, or `dev` when the jar carries none. A completion is named
+  `<prompt name or URI template>:<argument>`. A child context's ready event does not log it
+  again. Set `clew.banner.enabled=false` to silence it. The ephemeral-key warning stays a
+  separate WARN.
 - Each handler registration logs one DEBUG line from the handler scanner, `Registered tool
   'get-weather' → com.example.Weather.weather` (likewise for a prompt, resource, resource template
   and completion), so a large server stays quiet by default.

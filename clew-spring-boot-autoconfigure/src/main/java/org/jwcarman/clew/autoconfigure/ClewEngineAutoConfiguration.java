@@ -43,8 +43,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.convert.ApplicationConversionService;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
@@ -247,28 +249,23 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
-   * The startup banner. It is created even when disabled, so that the check is made when the
-   * application is ready.
+   * The startup banner, logged when the application is ready unless {@code clew.banner.enabled} is
+   * {@code false}.
    */
   @Bean
   @Lazy(false)
+  @ConditionalOnProperty(name = "clew.banner.enabled", matchIfMissing = true)
   ClewStartupBanner clewStartupBanner(
       ToolRegistry tools,
       PromptRegistry prompts,
       ResourceRegistry resources,
       CompletionRegistry completions,
       ReplayKeys replayKeys,
-      ClewProperties properties,
-      ObjectProvider<BannerTransport> transport) {
+      ObjectProvider<BannerTransport> transport,
+      ApplicationContext context) {
     BannerTransport described = transport.getIfAvailable(() -> new BannerTransport("engine only"));
     return new ClewStartupBanner(
-        tools,
-        prompts,
-        resources,
-        completions,
-        replayKeys,
-        described.description(),
-        properties.banner().enabled());
+        tools, prompts, resources, completions, replayKeys, described.description(), context);
   }
 
   /**

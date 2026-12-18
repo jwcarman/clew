@@ -19,9 +19,7 @@ package org.jwcarman.clew.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -31,7 +29,6 @@ import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -66,26 +63,15 @@ class ClewHandlerScannerRegistrationLogTest {
     }
   }
 
-  private static List<ILoggingEvent> debugLogs(boolean debug) {
-    Logger scanner = (Logger) LoggerFactory.getLogger(ClewHandlerScanner.class);
-    ListAppender<ILoggingEvent> logs = new ListAppender<>();
-    Level level = scanner.getLevel();
-    boolean additive = scanner.isAdditive();
-    scanner.setLevel(debug ? Level.DEBUG : Level.INFO);
-    scanner.setAdditive(false);
-    logs.start();
-    scanner.addAppender(logs);
-    try {
-      new ApplicationContextRunner()
-          .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
-          .withBean(Handlers.class)
-          .run(context -> assertThat(context).hasNotFailed());
-    } finally {
-      scanner.detachAppender(logs);
-      scanner.setAdditive(additive);
-      scanner.setLevel(level);
-    }
-    return logs.list;
+  private static List<ILoggingEvent> debugLogs(Level level) {
+    return LogCapture.capture(
+        ClewHandlerScanner.class,
+        level,
+        () ->
+            new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
+                .withBean(Handlers.class)
+                .run(context -> assertThat(context).hasNotFailed()));
   }
 
   private static List<String> registrations(List<ILoggingEvent> events) {
@@ -100,18 +86,18 @@ class ClewHandlerScannerRegistrationLogTest {
   void each_handler_logs_one_debug_line_naming_its_kind_name_and_method() {
     String bean = Handlers.class.getName();
 
-    assertThat(registrations(debugLogs(true)))
+    assertThat(registrations(debugLogs(Level.DEBUG)))
         .containsExactly(
             "Registered tool 'get-weather' → " + bean + ".weather",
             "Registered prompt 'greeting' → " + bean + ".greeting",
             "Registered resource 'app-config' → " + bean + ".config",
             "Registered resource template 'file' → " + bean + ".file",
-            "Registered completion 'greeting.name' → " + bean + ".names");
+            "Registered completion 'greeting:name' → " + bean + ".names");
   }
 
   @Test
   void nothing_is_logged_per_handler_above_debug() {
-    assertThat(registrations(debugLogs(false))).isEmpty();
-    assertThat(debugLogs(false)).isEmpty();
+    assertThat(registrations(debugLogs(Level.INFO))).isEmpty();
+    assertThat(debugLogs(Level.INFO)).isEmpty();
   }
 }
