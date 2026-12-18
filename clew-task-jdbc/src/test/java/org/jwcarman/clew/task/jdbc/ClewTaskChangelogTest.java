@@ -48,7 +48,8 @@ class ClewTaskChangelogTest {
       Map.of(
           "clew-task-1-postgresql", "9:557de87b41e8e49d2fea7218f04d10fa",
           "clew-task-1-mysql", "9:de11e9f7c927e65dac0d963df3631099",
-          "clew-task-1-h2", "9:b21066ae95ad14307f738968f1740489");
+          "clew-task-1-h2", "9:b21066ae95ad14307f738968f1740489",
+          "clew-task-1-mariadb", "9:ff290f556ffc1ce24a30d5c9e4ffa5a7");
 
   private static final String TABLE_PARAMETER = "clew_task_table";
 

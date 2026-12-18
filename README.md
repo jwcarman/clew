@@ -47,7 +47,7 @@ roadmap are still to come.
 | `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal) |
 | `clew-streamable-http-spring-boot-starter` | The one dependency to add |
 | `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |
-| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL and H2, with a Liquibase changelog that migratory applies at startup and the plain schema scripts; public API: `JdbcTaskStore` |
+| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL, MariaDB and H2, with a Liquibase changelog that migratory applies at startup and the plain schema scripts; public API: `JdbcTaskStore` |
 | `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
 | `clew-conformance` | Conformance suite (not published) |
 
@@ -71,7 +71,7 @@ Redis:
 </dependency>
 ```
 
-JDBC (PostgreSQL, MySQL 8.0 or later, or H2; MariaDB is not supported):
+JDBC (PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later, or H2):
 
 ```xml
 <dependency>
@@ -117,9 +117,9 @@ The parameter must equal `clew.tasks.jdbc.table-name`, and it must be letters, d
 underscore only: the index is named after it, and the table goes into Liquibase's default schema.
 
 **The changelog.** `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml` has one change set
-each for PostgreSQL, MySQL and H2 (ids `clew-task-1-<dbms>`, author `clew`). Each applies the
-plain script beside it, so the two cannot drift. On any other database (MariaDB included) the
-update halts with a message saying so. A table of the same name that already exists, created by
+each for PostgreSQL, MySQL, MariaDB and H2 (ids `clew-task-1-<dbms>`, author `clew`). Each
+applies the plain script beside it, so the two cannot drift. On any other database the update halts with a
+message saying so. A table of the same name that already exists, created by
 hand, is adopted: its change set is marked as ran. Only the name is checked: the table's shape is
 not, and a missing index is not created. With `migratory.enabled=false`, include the changelog
 from your own:
@@ -136,10 +136,12 @@ it.
 
 **The schema.** Times are epoch milliseconds, and `expires_at` is `created_at + ttl_ms`; the JSON
 columns hold `TaskJson` text. On MySQL the table uses `utf8mb4_0900_bin`, so that IDs, principals
-and keys compare exactly, as on the other databases, rather than ignoring case and accents.
+and keys compare exactly, as on the other databases, rather than ignoring case and accents. One
+MariaDB schema serves every version from 10.6: it uses `utf8mb4_bin`, which exists on all of them
+and compares byte for byte, but ignores trailing spaces, so `'bob'` equals `'bob '`.
 
 **Without Liquibase.** Apply the plain script for your database from the `clew-task-jdbc` jar,
-`org/jwcarman/clew/task/jdbc/schema-postgresql.sql`, `schema-mysql.sql` or `schema-h2.sql`,
+`org/jwcarman/clew/task/jdbc/schema-postgresql.sql`, `schema-mysql.sql`, `schema-mariadb.sql` or `schema-h2.sql`,
 before the application starts. Then either exclude `migratory-spring-boot-starter` from
 `clew-task-jdbc`, which takes Liquibase off the classpath, or set `migratory.enabled=false` and
 `spring.liquibase.enabled=false`. To use another table name, replace `clew_task` in the script
