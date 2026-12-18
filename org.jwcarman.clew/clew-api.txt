@@ -6,9 +6,18 @@ classPath:
   hierarchicalHash: 3e03aded}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator, hash: 631609460, hierarchicalHash: 25a59874}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
+- {name: org.jwcarman.clew.api.ClewExceptionTranslatorTest, hash: 516284122, hierarchicalHash: 1ec5deda}
+- {name: org.jwcarman.clew.api.ClewExceptionTranslatorTest$Of, hash: 3927464502, hierarchicalHash: 108de3910}
 - {name: org.jwcarman.clew.api.ClewParam, hash: 2483723439, hierarchicalHash: 940a9caf}
 - {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
 - {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
+- {name: org.jwcarman.clew.api.ClewProtocolExceptionTest, hash: 2935119802, hierarchicalHash: aef25fba}
+- {name: org.jwcarman.clew.api.ClewProtocolExceptionTest$Validation, hash: 3483673405,
+  hierarchicalHash: 17e9702f7}
+- {name: org.jwcarman.clew.api.ClewProtocolExceptionTest$WithCause, hash: 3844486948,
+  hierarchicalHash: 1941896de}
+- {name: org.jwcarman.clew.api.ClewProtocolExceptionTest$WithoutCause, hash: 253631655,
+  hierarchicalHash: be107c61}
 - {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
 - {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
 - {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
@@ -18,6 +27,11 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewTaskTest$Fixture, hash: 4026181993, hierarchicalHash: 153289c2b}
 - {name: org.jwcarman.clew.api.ClewTool, hash: 19045184, hierarchicalHash: 1229b40}
 - {name: org.jwcarman.clew.api.ClewToolException, hash: 2719183662, hierarchicalHash: a213732e}
+- {name: org.jwcarman.clew.api.ClewToolExceptionTest, hash: 2337610292, hierarchicalHash: 8b551a34}
+- {name: org.jwcarman.clew.api.ClewToolExceptionTest$ErrorConstructors, hash: 4202952463,
+  hierarchicalHash: 185d91143}
+- {name: org.jwcarman.clew.api.ClewToolExceptionTest$MessageConstructors, hash: 2504222555,
+  hierarchicalHash: 12098818f}
 - {name: org.jwcarman.clew.api.ElicitResult, hash: 4071499517, hierarchicalHash: f2ae26fd}
 - {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 1545852212, hierarchicalHash: 14ed1fc31}
 - {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 594121887, hierarchicalHash: 11617bb9c}
@@ -28,13 +42,24 @@ classPath:
 - {name: org.jwcarman.clew.api.ElicitResultTest$The_accepted_value, hash: 2678268307,
   hierarchicalHash: 16b4f67f7}
 - {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
+- {name: org.jwcarman.clew.api.ProgressTest, hash: 2614365633, hierarchicalHash: 9bd40dc1}
+- {name: org.jwcarman.clew.api.ProgressTest$Creation, hash: 2634530507, hierarchicalHash: 138dbcc8c}
+- {name: org.jwcarman.clew.api.ProgressTest$ProgressValidation, hash: 3738819420, hierarchicalHash: 17aade91d}
+- {name: org.jwcarman.clew.api.ProgressTest$TotalValidation, hash: 806914664, hierarchicalHash: cbec9829}
 - {name: org.jwcarman.clew.api.ProtocolError, hash: 1248172118, hierarchicalHash: 4a659856}
+- {name: org.jwcarman.clew.api.ProtocolErrorTest, hash: 4146800475, hierarchicalHash: f72b275b}
+- {name: org.jwcarman.clew.api.ProtocolErrorTest$Creation, hash: 1335501662, hierarchicalHash: 146c54ab9}
+- {name: org.jwcarman.clew.api.ProtocolErrorTest$Validation, hash: 3861569122, hierarchicalHash: 1dd5605bd}
+- {name: org.jwcarman.clew.api.ProtocolErrorTest$WithData, hash: 3189927008, hierarchicalHash: 1b54d93bb}
 - {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
 - {name: org.jwcarman.clew.api.StepKeyTest, hash: 1654381656, hierarchicalHash: 629bdc58}
 - {name: org.jwcarman.clew.api.StepKeyTest$Validation, hash: 3330213123, hierarchicalHash: 1291ae15b}
 - {name: org.jwcarman.clew.api.StepKeyTest$Value, hash: 3251215081, hierarchicalHash: '124657741'}
 - {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3105357096, hierarchicalHash: b917fd28}
 - {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
+- {name: org.jwcarman.clew.api.ToolErrorTest, hash: 1097072044, hierarchicalHash: 4163fdac}
+- {name: org.jwcarman.clew.api.ToolErrorTest$Creation, hash: 2075948985, hierarchicalHash: bd207565}
+- {name: org.jwcarman.clew.api.ToolErrorTest$Validation, hash: 2203633876, hierarchicalHash: c4bcc680}
 - {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
 files:
@@ -87,8 +112,10 @@ files:
       methodDesc: (Ljava/lang/Class;Ljava/util/function/Function;)Lorg/jwcarman/clew/api/ClewExceptionTranslator;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [20]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewExceptionTranslatorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewExceptionTranslatorTest]/[nested-class:Of]/[method:reports_the_declared_exception_type()]
+      killingTestClass: org.jwcarman.clew.api.ClewExceptionTranslatorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewExceptionTranslatorTest]
   - name: org.jwcarman.clew.api.ClewExceptionTranslator$1
     mutants:
     - line: 52
@@ -96,15 +123,19 @@ files:
       methodDesc: ()Ljava/lang/Class;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [5]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewExceptionTranslatorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewExceptionTranslatorTest]/[nested-class:Of]/[method:reports_the_declared_exception_type()]
+      killingTestClass: org.jwcarman.clew.api.ClewExceptionTranslatorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewExceptionTranslatorTest]
     - line: 57
       method: translate
       methodDesc: (Ljava/lang/Throwable;)Lorg/jwcarman/clew/api/TranslatedError;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [8]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewExceptionTranslatorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewExceptionTranslatorTest]/[nested-class:Of]/[method:translate_applies_the_function()]
+      killingTestClass: org.jwcarman.clew.api.ClewExceptionTranslatorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewExceptionTranslatorTest]
 - name: ClewProtocolException.java
   classes:
   - name: org.jwcarman.clew.api.ClewProtocolException
@@ -114,8 +145,10 @@ files:
       methodDesc: ()Lorg/jwcarman/clew/api/ProtocolError;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [5]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewProtocolExceptionTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewProtocolExceptionTest]/[nested-class:WithoutCause]/[method:exposes_the_error_and_uses_its_message()]
+      killingTestClass: org.jwcarman.clew.api.ClewProtocolExceptionTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewProtocolExceptionTest]
 - name: ClewToolException.java
   classes:
   - name: org.jwcarman.clew.api.ClewToolException
@@ -125,15 +158,19 @@ files:
       methodDesc: ()Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [5]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewToolExceptionTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewToolExceptionTest]/[nested-class:MessageConstructors]/[method:message_only_has_no_code_details_or_cause()]
+      killingTestClass: org.jwcarman.clew.api.ClewToolExceptionTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewToolExceptionTest]
     - line: 72
       method: details
       methodDesc: ()Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [5]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewToolExceptionTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewToolExceptionTest]/[nested-class:ErrorConstructors]/[method:error_supplies_message_code_and_details()]
+      killingTestClass: org.jwcarman.clew.api.ClewToolExceptionTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewToolExceptionTest]
     - line: 77
       method: toolError
       methodDesc: ()Lorg/jwcarman/clew/api/ToolError;
@@ -142,7 +179,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]/[method:cancelled_has_code_ELICITATION_CANCELLED()]
       killingTestClass: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest
-      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]
+      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest,
+        org.jwcarman.clew.api.ClewToolExceptionTest]
 - name: ElicitResult.java
   classes:
   - name: org.jwcarman.clew.api.ElicitResult
@@ -174,78 +212,100 @@ files:
       methodDesc: (DLjava/lang/Double;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [9]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:ProgressValidation]/[method:infinite_progress_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 39
       method: <init>
       methodDesc: (DLjava/lang/Double;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [9]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:Creation]/[method:of_has_only_a_progress_value()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 42
       method: <init>
       methodDesc: (DLjava/lang/Double;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [22]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:TotalValidation]/[method:nan_total_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 42
       method: <init>
       methodDesc: (DLjava/lang/Double;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [22]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:Creation]/[method:of_has_only_a_progress_value()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 43
       method: <init>
       methodDesc: (DLjava/lang/Double;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [28]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:TotalValidation]/[method:nan_total_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 43
       method: <init>
       methodDesc: (DLjava/lang/Double;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [28]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:TotalValidation]/[method:negative_total_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 46
       method: <init>
       methodDesc: (DLjava/lang/Double;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
       indexes: [44]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:TotalValidation]/[method:zero_total_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 46
       method: <init>
       methodDesc: (DLjava/lang/Double;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
       indexes: [44]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:Creation]/[method:equal_components_make_equal_reports()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 54
       method: of
       methodDesc: (D)Lorg/jwcarman/clew/api/Progress;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [9]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:Creation]/[method:of_has_only_a_progress_value()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 59
       method: withTotal
       methodDesc: (D)Lorg/jwcarman/clew/api/Progress;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [12]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:Creation]/[method:equal_components_make_equal_reports()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
     - line: 64
       method: withMessage
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/api/Progress;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProgressTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProgressTest]/[nested-class:Creation]/[method:with_total_and_with_message_return_copies_keeping_other_fields()]
+      killingTestClass: org.jwcarman.clew.api.ProgressTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProgressTest]
 - name: ProtocolError.java
   classes:
   - name: org.jwcarman.clew.api.ProtocolError
@@ -255,57 +315,73 @@ files:
       methodDesc: (ILjava/lang/String;Ljava/lang/Object;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [11]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProtocolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProtocolErrorTest]/[nested-class:Validation]/[test-template:reserved_codes_are_rejected(int)]/[test-template-invocation:#6]
+      killingTestClass: org.jwcarman.clew.api.ProtocolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewProtocolExceptionTest, org.jwcarman.clew.api.ProtocolErrorTest]
     - line: 51
       method: <init>
       methodDesc: (ILjava/lang/String;Ljava/lang/Object;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [11]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProtocolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProtocolErrorTest]/[nested-class:Validation]/[method:null_message_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ProtocolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewProtocolExceptionTest, org.jwcarman.clew.api.ProtocolErrorTest]
     - line: 56
       method: <init>
       methodDesc: (ILjava/lang/String;Ljava/lang/Object;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [31]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProtocolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProtocolErrorTest]/[nested-class:Validation]/[method:blank_message_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ProtocolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewProtocolExceptionTest, org.jwcarman.clew.api.ProtocolErrorTest]
     - line: 56
       method: <init>
       methodDesc: (ILjava/lang/String;Ljava/lang/Object;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [31]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProtocolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProtocolErrorTest]/[nested-class:Creation]/[method:of_keeps_code_and_message_with_no_data()]
+      killingTestClass: org.jwcarman.clew.api.ProtocolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewProtocolExceptionTest, org.jwcarman.clew.api.ProtocolErrorTest]
     - line: 63
       method: of
       methodDesc: (ILjava/lang/String;)Lorg/jwcarman/clew/api/ProtocolError;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [9]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProtocolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProtocolErrorTest]/[nested-class:Creation]/[method:of_keeps_code_and_message_with_no_data()]
+      killingTestClass: org.jwcarman.clew.api.ProtocolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewProtocolExceptionTest, org.jwcarman.clew.api.ProtocolErrorTest]
     - line: 68
       method: invalidParams
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/api/ProtocolError;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [6]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProtocolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProtocolErrorTest]/[nested-class:Creation]/[method:invalid_params_uses_code_minus_32602()]
+      killingTestClass: org.jwcarman.clew.api.ProtocolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewProtocolExceptionTest, org.jwcarman.clew.api.ProtocolErrorTest]
     - line: 74
       method: resourceNotFound
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/api/ProtocolError;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [17]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProtocolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProtocolErrorTest]/[nested-class:Creation]/[method:resource_not_found_carries_the_uri_as_data()]
+      killingTestClass: org.jwcarman.clew.api.ProtocolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProtocolErrorTest]
     - line: 79
       method: withData
       methodDesc: (Ljava/lang/Object;)Lorg/jwcarman/clew/api/ProtocolError;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ProtocolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ProtocolErrorTest]/[nested-class:WithData]/[method:with_data_returns_a_copy_carrying_the_data()]
+      killingTestClass: org.jwcarman.clew.api.ProtocolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ProtocolErrorTest]
 - name: StepKey.java
   classes:
   - name: org.jwcarman.clew.api.StepKey
@@ -355,8 +431,12 @@ files:
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [15]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolErrorTest]/[nested-class:Validation]/[method:blank_message_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ToolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest,
+        org.jwcarman.clew.api.ClewExceptionTranslatorTest, org.jwcarman.clew.api.ClewToolExceptionTest,
+        org.jwcarman.clew.api.ToolErrorTest]
     - line: 47
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
@@ -365,7 +445,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]/[method:cancelled_has_code_ELICITATION_CANCELLED()]
       killingTestClass: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest
-      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]
+      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest,
+        org.jwcarman.clew.api.ClewExceptionTranslatorTest, org.jwcarman.clew.api.ClewToolExceptionTest,
+        org.jwcarman.clew.api.ToolErrorTest]
     - line: 54
       method: of
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/api/ToolError;
@@ -374,7 +456,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]/[method:cancelled_has_code_ELICITATION_CANCELLED()]
       killingTestClass: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest
-      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]
+      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest,
+        org.jwcarman.clew.api.ClewExceptionTranslatorTest, org.jwcarman.clew.api.ClewToolExceptionTest,
+        org.jwcarman.clew.api.ToolErrorTest]
     - line: 59
       method: withCode
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/api/ToolError;
@@ -383,11 +467,14 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]/[method:cancelled_has_code_ELICITATION_CANCELLED()]
       killingTestClass: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest
-      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest]
+      coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest,
+        org.jwcarman.clew.api.ClewToolExceptionTest, org.jwcarman.clew.api.ToolErrorTest]
     - line: 64
       method: withDetails
       methodDesc: (Ljava/lang/Object;)Lorg/jwcarman/clew/api/ToolError;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
-      status: NO_COVERAGE
-      coveringTestClasses: []
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolErrorTest]/[nested-class:Creation]/[method:with_methods_return_copies_keeping_other_fields()]
+      killingTestClass: org.jwcarman.clew.api.ToolErrorTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewToolExceptionTest, org.jwcarman.clew.api.ToolErrorTest]

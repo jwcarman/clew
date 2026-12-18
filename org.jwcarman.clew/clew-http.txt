@@ -2552,35 +2552,38 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.http.RequestLifecycleTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.RequestLifecycleTest]/[nested-class:Closing]/[method:a_second_close_does_not_interrupt_again()]
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpSettingsTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
+        org.jwcarman.clew.http.ClewHttpSettingsTest, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 51
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [7]
       status: TIMED_OUT
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpSettingsTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 55
-      method: close
-      methodDesc: ()V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [22]
-      status: TIMED_OUT
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
+        org.jwcarman.clew.http.ClewHttpSettingsTest, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 55
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [22]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
+        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 55
+      method: close
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [26]
       status: TIMED_OUT
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
-        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
+        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.RequestLifecycleTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 56
       method: close
       methodDesc: ()V
