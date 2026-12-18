@@ -38,7 +38,9 @@ import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -85,10 +87,16 @@ class ReplayIT {
   private static final List<String> STEP_KEYS = new CopyOnWriteArrayList<>();
   private static final AtomicInteger DRIFT = new AtomicInteger();
 
-  static {
+  @BeforeAll
+  static void routeJulToLogback() {
     // Tomcat logs through java.util.logging; route it to logback, where the test config mutes it.
     SLF4JBridgeHandler.removeHandlersForRootLogger();
     SLF4JBridgeHandler.install();
+  }
+
+  @AfterAll
+  static void restoreJul() {
+    SLF4JBridgeHandler.uninstall();
   }
 
   @DynamicPropertySource
@@ -304,6 +312,12 @@ class ReplayIT {
     assertThat(error.get("message").asString()).isEqualTo(errorMessage);
   }
 
+  private static String tamper(String state) {
+    int at = state.length() - 5;
+    char flipped = state.charAt(at) == 'A' ? 'B' : 'A';
+    return state.substring(0, at) + flipped + state.substring(at + 1);
+  }
+
   private static List<ILoggingEvent> warnings(Runnable task) {
     return LogCapture.capture(Replay.class, Level.WARN, task);
   }
@@ -346,8 +360,10 @@ class ReplayIT {
     void no_capability_is_400_32021() {
       HttpResponse<String> response = main().call("ask", "{}", null, null, null);
 
-      assertThat(response.statusCode()).isEqualTo(400);
-      assertThat(message(response).get("error").get("code").asInt()).isEqualTo(-32021);
+      assertThat(response.statusCode()).as(response.body()).isEqualTo(400);
+      JsonNode error = message(response).get("error");
+      assertThat(error.get("code").asInt()).isEqualTo(-32021);
+      assertThat(error.get("message").asString()).isEqualTo("Missing required client capability");
     }
   }
 
@@ -370,13 +386,31 @@ class ReplayIT {
     @Test
     void tampered_token_is_32602_http_200() {
       String state = state(main().first("ask"));
-      int at = state.length() - 5;
-      char flipped = state.charAt(at) == 'A' ? 'B' : 'A';
-      String tampered = state.substring(0, at) + flipped + state.substring(at + 1);
+      String tampered = tamper(state);
+      List<HttpResponse<String>> responses = new ArrayList<>();
 
-      HttpResponse<String> response = main().retry("ask", tampered, WHO_ADA);
+      List<ILoggingEvent> warnings =
+          warnings(() -> responses.add(main().retry("ask", tampered, WHO_ADA)));
 
-      assertRpcError(response, 200, -32602, "Invalid requestState");
+      assertRpcError(responses.get(0), 200, -32602, "Invalid requestState");
+      assertThat(warnings).isEmpty();
+    }
+
+    @Test
+    void tampered_and_other_key_errors_are_identical() {
+      String state = state(main().first("ask"));
+      HttpResponse<String> tampered = main().retry("ask", tamper(state), WHO_ADA);
+      Client other = start("clew.replay.active-key=" + KEY_B);
+      List<HttpResponse<String>> responses = new ArrayList<>();
+
+      List<ILoggingEvent> warnings =
+          warnings(() -> responses.add(other.retry("ask", state, WHO_ADA)));
+
+      JsonNode tamperedError = message(tampered).get("error");
+      JsonNode otherKeyError = message(responses.get(0)).get("error");
+      assertThat(otherKeyError).isEqualTo(tamperedError);
+      assertThat(tamperedError.propertyNames()).containsExactly("code", "message");
+      assertThat(warnings).hasSize(1);
     }
 
     @Test
@@ -427,7 +461,7 @@ class ReplayIT {
       List<ILoggingEvent> warnings = warnings(() -> responses.add(small.first("big")));
 
       assertThat(responses.get(0).statusCode()).isEqualTo(200);
-      assertThat(message(responses.get(0)).get("error").get("code").asInt()).isEqualTo(-32603);
+      assertRpcError(responses.get(0), 200, -32603, "Internal error");
       assertThat(warnings).hasSize(1);
       assertThat(warnings.get(0).getFormattedMessage()).contains("max-journal-size");
     }
@@ -439,7 +473,10 @@ class ReplayIT {
       HttpResponse<String> response = main().retry("drifty", state, WHO_ADA);
 
       assertThat(response.statusCode()).isEqualTo(200);
-      assertThat(message(response).get("error").get("code").asInt()).isEqualTo(-32602);
+      JsonNode error = message(response).get("error");
+      assertThat(error.get("code").asInt()).isEqualTo(-32602);
+      assertThat(error.get("message").asString())
+          .startsWith("Replay diverged at journal entry 0: expected step 'step-0', reached ");
     }
   }
 }
