@@ -28,7 +28,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.util.StringUtils;
 
 /** The condition behind {@link ConditionalOnClewTaskStore}. */
-public class OnClewTaskStoreCondition extends SpringBootCondition {
+class OnClewTaskStoreCondition extends SpringBootCondition {
 
   @Override
   public ConditionOutcome getMatchOutcome(

@@ -25,13 +25,13 @@ import org.springframework.context.annotation.Conditional;
 /**
  * Matches when the named durable task store is the one to use: {@code clew.tasks.store} equals the
  * value, or the property is unset and the other durable store's module is not on the classpath. The
- * store modules put it on their store bean.
+ * durable store auto-configurations in this module use it; the store modules do not.
  */
 @Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Conditional(OnClewTaskStoreCondition.class)
-public @interface ConditionalOnClewTaskStore {
+@interface ConditionalOnClewTaskStore {
 
   /**
    * The store this condition is for: {@code redis} or {@code jdbc}.
