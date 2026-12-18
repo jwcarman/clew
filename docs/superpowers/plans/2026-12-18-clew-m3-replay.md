@@ -1060,7 +1060,8 @@ a one-shot summary when the application is ready.
   block; the clew version (from the jar manifest, "dev" when absent) and `MCP 2026-07-28`; the
   transport and endpoint path when clew-http is present, and "engine only" without it (the
   `without-http` surefire run covers this); the count of each primitive (zero counts shown as
-  0); the replay key status: "N keys configured" (count only, never a value or key ID) or
+  0), and for each primitive with 10 or fewer entries its names in registration order, e.g.
+  `tools 3 (get-weather, search, convert)`; above 10, the count only; the replay key status: "N keys configured" (count only, never a value or key ID) or
   "ephemeral key". `clew.banner.enabled=false` logs nothing. The banner is a single log call, so
   lines from other threads cannot interleave.
 - [ ] **Step 2:** the ephemeral-key WARN of Decision 17 stays its own WARN event (logged by the
