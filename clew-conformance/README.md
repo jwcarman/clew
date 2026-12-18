@@ -21,10 +21,10 @@ and port 8081 free. The script:
 1. builds the app (`./mvnw -q -pl clew-conformance -am package -DskipTests`);
 2. starts it with `java -jar` on port 8081, logging to
    `clew-conformance/target/conformance-app.log`, and waits up to 60 seconds for it to answer;
-3. runs the suite against `http://localhost:8081/mcp`:
+3. runs the suite against `http://127.0.0.1:8081/mcp`:
    ```bash
    npx @modelcontextprotocol/conformance@0.2.0 server \
-     --url http://localhost:8081/mcp \
+     --url http://127.0.0.1:8081/mcp \
      --spec-version 2026-07-28 \
      --expected-failures clew-conformance/expected-failures.yaml
    ```
@@ -51,7 +51,7 @@ To run the app on its own, for example to point one scenario at it:
 CLEW_REPLAY_ACTIVE_KEY=$(openssl rand -base64 32) \
   java -jar clew-conformance/target/clew-conformance-0.1.0-SNAPSHOT.jar
 npx @modelcontextprotocol/conformance@0.2.0 server \
-  --url http://localhost:8081/mcp --spec-version 2026-07-28 --scenario tools-list
+  --url http://127.0.0.1:8081/mcp --spec-version 2026-07-28 --scenario tools-list
 ```
 
 `npx @modelcontextprotocol/conformance@0.2.0 list --server --spec-version 2026-07-28`

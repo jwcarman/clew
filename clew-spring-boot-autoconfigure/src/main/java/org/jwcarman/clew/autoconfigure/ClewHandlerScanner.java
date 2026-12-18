@@ -282,8 +282,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     for (Found handler : annotated(found, ClewTool.class)) {
       ToolSignature signature = ToolSignature.of(handler.method(), handler.userClass());
       requireUnique("tool name", signature.name(), handler, seen);
-      RegisteredTool tool = RegisteredTool.of(signature, schemas, handler.bean(), binding);
       String inputSchema = handler.method().getAnnotation(ClewTool.class).inputSchema();
+      RegisteredTool tool =
+          RegisteredTool.of(signature, schemas, handler.bean(), binding, !inputSchema.isEmpty());
       RegisteredTool registered =
           inputSchema.isEmpty() ? tool : withInputSchema(tool, handler, inputSchema);
       ClewTask task = handler.method().getAnnotation(ClewTask.class);

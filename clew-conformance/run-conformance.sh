@@ -42,7 +42,7 @@ TASKS_SCENARIOS=(
   tasks-mrtr-composition
 )
 PORT="${CLEW_CONFORMANCE_PORT:-8081}"
-URL="http://localhost:${PORT}/mcp"
+URL="http://127.0.0.1:${PORT}/mcp"
 READY_TIMEOUT_SECONDS=60
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -77,7 +77,7 @@ if [[ "${#JARS[@]}" -ne 1 ]]; then
 fi
 JAR="${JARS[0]}"
 
-if curl -s --max-time 2 -o /dev/null "http://localhost:${PORT}/"; then
+if curl -s --max-time 2 -o /dev/null "http://127.0.0.1:${PORT}/"; then
   echo "Port ${PORT} is already in use; stop whatever is listening there first." >&2
   exit 1
 fi
@@ -94,7 +94,7 @@ fi
 export CLEW_REPLAY_ACTIVE_KEY
 
 echo "Starting the conformance app on port ${PORT} (log: ${LOG})..."
-java -jar "${JAR}" --server.port="${PORT}" >"${LOG}" 2>&1 &
+java -jar "${JAR}" --server.port="${PORT}" --server.address=127.0.0.1 >"${LOG}" 2>&1 &
 APP_PID=$!
 
 # Any HTTP answer means the server is up: a bare GET on the endpoint gets 405.

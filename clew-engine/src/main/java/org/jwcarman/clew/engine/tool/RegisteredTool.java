@@ -95,12 +95,29 @@ public record RegisteredTool(
    *
    * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
    *     class
-   * @throws IllegalStateException if a record argument is not built by {@code binding} through its
-   *     canonical constructor
+   * @throws IllegalStateException if a record argument has a component that {@code binding} does
+   *     not supply from the arguments (see {@link #of(ToolSignature, ToolSchemaGenerator, Object,
+   *     ObjectMapper, boolean)})
    */
   public static RegisteredTool of(
       ToolSignature signature, ToolSchemaGenerator schemas, Object bean, ObjectMapper binding) {
-    requireCanonicalRecords(signature, binding);
+    return of(signature, schemas, bean, binding, false);
+  }
+
+  /**
+   * As {@link #of(ToolSignature, ToolSchemaGenerator, Object, ObjectMapper)}; when {@code
+   * customInputSchema} is true the author owns the input schema, so record arguments are not
+   * checked.
+   */
+  public static RegisteredTool of(
+      ToolSignature signature,
+      ToolSchemaGenerator schemas,
+      Object bean,
+      ObjectMapper binding,
+      boolean customInputSchema) {
+    if (!customInputSchema) {
+      requireCanonicalRecords(signature, binding);
+    }
     return new RegisteredTool(
         signature,
         schemas.inputSchema(signature),
@@ -110,8 +127,10 @@ public record RegisteredTool(
   }
 
   /**
-   * A record argument is bound by the mapper from its components; one the mapper builds through
-   * another creator would be handed components the client never sent, so it is refused here.
+   * Checks each argument that is itself a record, or an {@code Optional} of one (not records nested
+   * inside other types): the binding mapper must supply every component by name from a creator
+   * parameter, as it does through the canonical constructor. A creator that leaves a component out
+   * would build the record with a value the client never sent.
    */
   private static void requireCanonicalRecords(ToolSignature signature, ObjectMapper binding) {
     for (HandlerParameter parameter : signature.parameters()) {
@@ -125,9 +144,8 @@ public record RegisteredTool(
       List<String> outside = BindingIntrospection.outsideCanonicalConstructor(binding, type);
       if (!outside.isEmpty()) {
         throw new IllegalStateException(
-            ("%s: parameter '%s' is the record %s, which the binding mapper does not build from"
-                    + " %s through its canonical constructor; use a record the binding mapper"
-                    + " builds through its canonical constructor")
+            ("%s: parameter '%s' is the record %s, but its creator does not take %s; remove the"
+                    + " extra creator, or make it take every component")
                 .formatted(
                     signature.subject(),
                     parameter.name(),

@@ -66,18 +66,19 @@ public final class BindingIntrospection {
   }
 
   /**
-   * The record components of {@code type} that {@code binding} reads but does not build the record
-   * from through its canonical constructor, in component order: those with no creator parameter of
-   * the component's type, as when a {@code @JsonCreator} factory takes fewer or other parameters. A
-   * component the mapper ignores when reading is not one.
+   * The record components of {@code type} that no creator parameter of {@code binding} supplies, by
+   * name, in component order: as when a {@code @JsonCreator} factory takes fewer parameters than
+   * the record has components. The parameter's type is not compared. A component the mapper ignores
+   * when reading is not one: it is never supplied, and binding leaves it empty.
    */
   public static List<String> outsideCanonicalConstructor(ObjectMapper binding, Class<?> type) {
     Map<String, BeanPropertyDefinition> creator = creatorProperties(binding, type);
     Set<String> dropped = droppedOnRead(binding, type);
     List<String> outside = new ArrayList<>();
     for (RecordComponent component : type.getRecordComponents()) {
-      if (!dropped.contains(component.getName()) && !builtFrom(creator, component)) {
-        outside.add(component.getName());
+      String name = component.getName();
+      if (!dropped.contains(name) && !creator.containsKey(name)) {
+        outside.add(name);
       }
     }
     return List.copyOf(outside);

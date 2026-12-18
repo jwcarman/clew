@@ -448,10 +448,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   A value that fails these rules fails startup with a message naming the property. An app with no
   task tool starts no heartbeat thread and no runner.
-- Record tool arguments bind through their canonical constructor. A tool parameter that is a
-  record, or an `Optional` of one, must be built by the application's `JsonMapper` through its
-  canonical constructor, which is checked at startup; startup fails naming the tool, the
-  parameter, the record and the offending components.
+- A tool parameter that is a record, or an `Optional` of one, is checked at startup: the
+  application's `JsonMapper` must supply every component, by name, from a creator parameter, as it
+  does through the canonical constructor. Only the argument itself is checked, not records nested
+  in other types, and a tool with a custom `@ClewTool(inputSchema)` is not checked. Startup fails
+  naming the tool, the parameter, the record and the missing components.
 - The startup banner has a `tasks` row, after `completions`, with the count and, when there are
   ten or fewer, the names of the task tools; it is absent when there are none.
 - The conformance run has a third pass, the ten scenarios of the tasks extension, with

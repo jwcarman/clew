@@ -20,12 +20,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.lang.reflect.Method;
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -108,7 +111,53 @@ class RegisteredToolTest {
     }
   }
 
+  /** A full factory with boxed types instead of the components' own. */
+  record Boxed(String name, int age) {
+    @JsonCreator
+    static Boxed of(@JsonProperty("name") String name, @JsonProperty("age") Integer age) {
+      return new Boxed(name, age);
+    }
+  }
+
+  /** A compact canonical constructor. */
+  record Checked(String name) {
+    Checked {
+      Objects.requireNonNull(name);
+    }
+  }
+
+  /** A generic record. */
+  record Box<T>(T value) {}
+
+  /** A record that ignores a component. */
+  record Ignoring(String name, @JsonIgnore Optional<String> note) {}
+
   public static class RecordTools {
+    @ClewTool
+    public String boxed(Boxed who) {
+      return String.valueOf(who);
+    }
+
+    @ClewTool
+    public String checked(Checked who) {
+      return String.valueOf(who);
+    }
+
+    @ClewTool
+    public String generic(Box<String> box) {
+      return String.valueOf(box);
+    }
+
+    @ClewTool
+    public String ignoring(Ignoring who) {
+      return String.valueOf(who);
+    }
+
+    @ClewTool
+    public String notARecord(String label, List<Partial> many) {
+      return label + many;
+    }
+
     @ClewTool
     public String plain(Item item) {
       return String.valueOf(item);
@@ -201,7 +250,44 @@ class RegisteredToolTest {
           .hasMessageContaining(RecordTools.class.getName() + ".partial")
           .hasMessageContaining("'who'")
           .hasMessageContaining("age")
-          .hasMessageContaining("canonical constructor");
+          .hasMessageContaining("make it take every component");
+    }
+
+    @Test
+    void a_tool_with_a_custom_input_schema_is_not_checked() throws Exception {
+      Method m = RecordTools.class.getMethod("partial", String.class, Partial.class);
+      ToolSignature sig = ToolSignature.of(m, RecordTools.class);
+
+      RegisteredTool tool =
+          RegisteredTool.of(sig, new ToolSchemaGenerator(json), new RecordTools(), json, true);
+
+      assertThat(tool.signature().name()).isEqualTo("partial");
+    }
+
+    @Test
+    void a_full_creator_with_boxed_types_is_accepted() throws Exception {
+      assertThat(build("boxed", Boxed.class).signature().name()).isEqualTo("boxed");
+    }
+
+    @Test
+    void a_compact_canonical_constructor_is_accepted() throws Exception {
+      assertThat(build("checked", Checked.class).signature().name()).isEqualTo("checked");
+    }
+
+    @Test
+    void a_generic_record_is_accepted() throws Exception {
+      assertThat(build("generic", Box.class).signature().name()).isEqualTo("generic");
+    }
+
+    @Test
+    void an_ignored_component_need_not_be_supplied() throws Exception {
+      assertThat(build("ignoring", Ignoring.class).signature().name()).isEqualTo("ignoring");
+    }
+
+    @Test
+    void arguments_that_are_not_records_are_ignored() throws Exception {
+      assertThat(build("notARecord", String.class, List.class).signature().name())
+          .isEqualTo("not-a-record");
     }
 
     @Test
