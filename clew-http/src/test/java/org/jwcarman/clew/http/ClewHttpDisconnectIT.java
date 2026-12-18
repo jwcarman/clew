@@ -96,7 +96,13 @@ class ClewHttpDisconnectIT {
     }
 
     private static JsonNode block(JsonNode params, RequestContext ctx, ResponseSink sink) {
-      HandlerContext context = new HandlerContext(null, sink, "test/block", TestEngines.JSON);
+      HandlerContext context =
+          new HandlerContext(
+              null,
+              sink,
+              "test/block",
+              TestEngines.JSON,
+              TestEngines.REPLAY.ephemeral("test/block"));
       try {
         while (true) {
           sink.notify(new JsonRpcNotification("notifications/progress", params));

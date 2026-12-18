@@ -262,6 +262,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   call was cancelled (even if the handler swallowed the interrupt) or the handler's thread is
   interrupted. Clew implements
   `ClewContext`; users must not, since later milestones add methods to it.
+- Steps and elicitation (`clew-api`): `ctx.step(name, type, work)` runs or replays a journaled
+  step, with `work` a `Supplier` or a `Function<StepKey, T>` that receives the step's stable key
+  (`StepKey.value()` is `executionId/position/name`, for downstream idempotency keys); a generic
+  result type is given as Specular's `org.jwcarman.specular.TypeRef` (`new TypeRef<List<Order>>()
+  {}` or `TypeRef.listOf(TypeRef.of(Order.class))`). `ctx.elicit(message, type)` and
+  `ctx.elicit(name, message, type)` return an `ElicitResult` (`Accepted`, `Declined` or
+  `Cancelled`); `elicitOrThrow` returns the accepted value or throws
+  `ClewElicitationDeclinedException` (tool error code `ELICITATION_DECLINED` or
+  `ELICITATION_CANCELLED`). A prompt, resource or completer that throws it gets -32603, logged at
+  DEBUG rather than WARN. A name must match `[A-Za-z0-9_.-]{1,64}`, else
+  `IllegalArgumentException`; an unnamed elicit is keyed `elicit-<position>`. Every argument is
+  required, and the calls work only on the handler's own thread (`IllegalStateException`
+  otherwise). The `ClewContext` Javadoc states the replay rules.
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
   context (the security context, the current observation, MDC) reaches tool methods.

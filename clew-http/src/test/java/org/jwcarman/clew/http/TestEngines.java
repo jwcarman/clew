@@ -16,6 +16,7 @@
 package org.jwcarman.clew.http;
 
 import java.lang.reflect.Method;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -34,6 +35,12 @@ import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.replay.ElicitationShapes;
+import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayKeys;
+import org.jwcarman.clew.engine.replay.ReplaySettings;
+import org.jwcarman.clew.engine.replay.RequestStateCodec;
+import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolHandlers;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
@@ -46,6 +53,13 @@ import tools.jackson.databind.json.JsonMapper;
 final class TestEngines {
 
   static final JsonMapper JSON = JsonMapper.builder().build();
+
+  /** The replay the tools, and the hand-registered methods that build a context, run in. */
+  static final Replay REPLAY =
+      new Replay(
+          new RequestStateCodec(ReplayKeys.ephemeral(), JSON),
+          new Round.Services(new ElicitationShapes(JSON), JSON, JSON, ReplaySettings.DEFAULTS),
+          Clock.systemUTC());
 
   /** A value the tests set on the servlet thread, to check it reaches the tool's thread. */
   static final ThreadLocal<String> CALLER = new ThreadLocal<>();
@@ -154,7 +168,8 @@ final class TestEngines {
             new ToolResultMapper(JSON),
             translators,
             new HandlerFailures(translators, JSON, JSON),
-            JSON)
+            JSON,
+            REPLAY)
         .registerWith(methods);
     methods.register(
         "test/notify",

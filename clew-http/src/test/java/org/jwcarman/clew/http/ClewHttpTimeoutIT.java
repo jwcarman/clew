@@ -96,7 +96,13 @@ class ClewHttpTimeoutIT {
     }
 
     private static JsonNode block(JsonNode params, RequestContext ctx, ResponseSink sink) {
-      HandlerContext context = new HandlerContext(null, sink, "test/block", TestEngines.JSON);
+      HandlerContext context =
+          new HandlerContext(
+              null,
+              sink,
+              "test/block",
+              TestEngines.JSON,
+              TestEngines.REPLAY.ephemeral("test/block"));
       PROBE.started.countDown();
       try {
         if (PROBE.release.await(30, TimeUnit.SECONDS)) {

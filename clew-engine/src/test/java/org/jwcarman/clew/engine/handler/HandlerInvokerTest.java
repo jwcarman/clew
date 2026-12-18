@@ -34,7 +34,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.engine.RecordingSink;
+import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -150,20 +152,17 @@ class HandlerInvokerTest {
   /** A context the tests that do not declare one pass. */
   private static final ClewContext NONE = null;
 
-  /** A context a handler can receive: it does nothing. */
-  record StubContext() implements ClewContext {
-    @Override
-    public void progress(Progress progress) {
-      // not reported anywhere
-    }
-
-    @Override
-    public boolean isCancelled() {
-      return false;
-    }
-  }
-
   private final ObjectMapper mapper = JsonMapper.builder().build();
+
+  /** A context a handler can receive: clew's own, over a sink nothing reads. */
+  private ClewContext stubContext() {
+    return new HandlerContext(
+        null,
+        new RecordingSink(),
+        "Handler 'stub'",
+        mapper,
+        TestReplays.replay(mapper).ephemeral("tools/call"));
+  }
 
   private static Method method(Class<?> type, String name) {
     return Arrays.stream(type.getMethods())
@@ -251,7 +250,7 @@ class HandlerInvokerTest {
 
     @Test
     void context_parameter_is_injected_and_not_bound_from_arguments() {
-      ClewContext context = new StubContext();
+      ClewContext context = stubContext();
 
       var result =
           invoker("context").invoke(json("{\"name\":\"Ada\",\"ctx\":\"not a context\"}"), context);
@@ -357,7 +356,7 @@ class HandlerInvokerTest {
 
     @Test
     void converts_each_string_with_the_converter_and_injects_the_context() {
-      var ctx = new StubContext();
+      var ctx = stubContext();
 
       Object result =
           invoker("order", converter)
@@ -446,7 +445,7 @@ class HandlerInvokerTest {
     void a_context_parameter_is_injected() {
       var invoker =
           new HandlerInvoker(handler(ContextHandlers.class, "only"), new ContextHandlers());
-      ClewContext context = new StubContext();
+      ClewContext context = stubContext();
 
       assertThat(invoker.invoke(null, context)).isSameAs(context);
     }

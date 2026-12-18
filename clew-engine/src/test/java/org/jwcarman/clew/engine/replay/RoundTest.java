@@ -39,13 +39,13 @@ import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ElicitResult.Cancelled;
 import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.StepKey;
-import org.jwcarman.clew.api.TypeRef;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
 import org.jwcarman.clew.model.ElicitRequest;
+import org.jwcarman.specular.TypeRef;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -387,8 +387,10 @@ class RoundTest {
       first.step("text", String.class, key -> "t");
 
       Round second = round(first.journal());
-      List<String> replayed = second.step("list", new TypeRef<List<String>>() {}.type(), never());
-      String text = second.step("text", new TypeRef<String>() {}.type(), never());
+      // Captured by an anonymous subclass, then built with a factory: the same canonical type.
+      List<String> replayed =
+          second.step("list", TypeRef.listOf(TypeRef.of(String.class)).type(), never());
+      String text = second.step("text", TypeRef.of(String.class).type(), never());
 
       assertThat(listed).containsExactly("x", "y");
       assertThat(replayed).containsExactly("x", "y");

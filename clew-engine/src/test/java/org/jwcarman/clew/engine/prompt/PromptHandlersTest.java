@@ -54,6 +54,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -244,7 +245,11 @@ class PromptHandlersTest {
   private PromptHandlers handlers(PromptRegistry registry) {
     ExceptionTranslators translators = new ExceptionTranslators(List.of());
     return new PromptHandlers(
-        registry, new PromptResultMapper(json), new HandlerFailures(translators, json, json), json);
+        registry,
+        new PromptResultMapper(json),
+        new HandlerFailures(translators, json, json),
+        json,
+        TestReplays.replay(json));
   }
 
   private void send(String method, String params) {

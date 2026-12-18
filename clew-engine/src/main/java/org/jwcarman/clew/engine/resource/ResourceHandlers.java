@@ -26,6 +26,7 @@ import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.ListResourceTemplatesResult;
 import org.jwcarman.clew.model.ListResourcesResult;
@@ -52,20 +53,24 @@ public final class ResourceHandlers {
   private final ResourceResultMapper mapper;
   private final HandlerFailures failures;
   private final ObjectMapper wire;
+  private final Replay replay;
 
   /**
    * Creates handlers over the registry that send a resource's failure through {@code failures};
-   * {@code wire} writes the results.
+   * {@code wire} writes the results. {@code replay} gives each request the round its steps and
+   * elicits run in.
    */
   public ResourceHandlers(
       ResourceRegistry resources,
       ResourceResultMapper mapper,
       HandlerFailures failures,
-      ObjectMapper wire) {
+      ObjectMapper wire,
+      Replay replay) {
     this.resources = Objects.requireNonNull(resources, "resources");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.failures = Objects.requireNonNull(failures, "failures");
     this.wire = Objects.requireNonNull(wire, "wire");
+    this.replay = Objects.requireNonNull(replay, "replay");
   }
 
   /**
@@ -161,7 +166,8 @@ public final class ResourceHandlers {
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             Character.toUpperCase(label.charAt(0)) + label.substring(1),
-            wire);
+            wire,
+            replay.ephemeral("resources/read"));
     Object value;
     String problem;
     try {

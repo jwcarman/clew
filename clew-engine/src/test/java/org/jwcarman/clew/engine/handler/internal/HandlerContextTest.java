@@ -23,21 +23,34 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewElicitationDeclinedException;
+import org.jwcarman.clew.api.ElicitResult;
+import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.RecordingSink;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.internal.GuardedSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayRequest;
+import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.SpecSchema;
+import org.jwcarman.specular.TypeRef;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -48,8 +61,15 @@ class HandlerContextTest {
 
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
   private static final String LABEL = "Tool 'import'";
+  private static final String KEY = "user_name";
+  private static final String MESSAGE = "What is your name?";
+
+  record Name(String name) {}
+
+  record Order(String id, int quantity) {}
 
   private final JsonMapper wire = JsonMapper.builder().build();
+  private final Replay replay = TestReplays.replay(wire);
   private final RecordingSink sink = new RecordingSink();
   private final Logger contextLogger = (Logger) LoggerFactory.getLogger(HandlerContext.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
@@ -71,7 +91,32 @@ class HandlerContextTest {
   }
 
   private HandlerContext context(JsonNode token) {
-    return new HandlerContext(token, sink, LABEL, wire);
+    return new HandlerContext(token, sink, LABEL, wire, replay.ephemeral("tools/call"));
+  }
+
+  /** A journaled round of a fresh execution, answering with {@code inputResponses}. */
+  private Round round(String inputResponses) {
+    JsonNode params =
+        inputResponses == null
+            ? wire.createObjectNode()
+            : wire.createObjectNode().set("inputResponses", wire.readTree(inputResponses));
+    return replay.begin(
+        ReplayRequest.of("tools/call", "import", wire.createObjectNode(), params),
+        new RequestContext(null, null, Map.of(), Map.of()));
+  }
+
+  private HandlerContext journaled(Round round) {
+    return new HandlerContext(null, sink, LABEL, wire, round);
+  }
+
+  private static String answer(String key, String action, String content) {
+    return "{\""
+        + key
+        + "\":{\"action\":\""
+        + action
+        + "\""
+        + (content == null ? "" : ",\"content\":" + content)
+        + "}}";
   }
 
   private List<JsonNode> sentParams() {
@@ -218,7 +263,9 @@ class HandlerContextTest {
     void a_cancel_the_sink_reports_is_seen_although_the_interrupt_was_swallowed() {
       sink.cancelByTransport();
       GuardedSink cancelled = new GuardedSink(sink);
-      HandlerContext context = new HandlerContext(NODES.stringNode("t1"), cancelled, LABEL, wire);
+      HandlerContext context =
+          new HandlerContext(
+              NODES.stringNode("t1"), cancelled, LABEL, wire, replay.ephemeral("tools/call"));
 
       context.progress(Progress.of(1));
 
@@ -230,12 +277,206 @@ class HandlerContextTest {
     @Test
     void a_sink_that_reports_no_cancel_leaves_the_context_running() {
       GuardedSink running = new GuardedSink(sink);
-      HandlerContext context = new HandlerContext(NODES.stringNode("t1"), running, LABEL, wire);
+      HandlerContext context =
+          new HandlerContext(
+              NODES.stringNode("t1"), running, LABEL, wire, replay.ephemeral("tools/call"));
 
       context.progress(Progress.of(1));
 
       assertThat(context.isCancelled()).isFalse();
       assertThat(sink.events()).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Steps {
+
+    @Test
+    void a_supplier_step_returns_a_copy_read_back_from_the_journal() {
+      List<String> live = new ArrayList<>(List.of("a", "b"));
+      TypeRef<List<String>> names = new TypeRef<>() {};
+
+      List<String> result = journaled(round(null)).step("names", names, () -> live);
+
+      assertThat(result).isEqualTo(live).isNotSameAs(live);
+    }
+
+    @Test
+    void a_class_step_returns_its_result() {
+      Order result = journaled(round(null)).step("order", Order.class, () -> new Order("a", 2));
+
+      assertThat(result).isEqualTo(new Order("a", 2));
+    }
+
+    @Test
+    void type_ref_step_round_trips_a_list_of_records() {
+      List<Order> orders = List.of(new Order("a", 1), new Order("b", 2));
+      TypeRef<List<Order>> type = new TypeRef<>() {};
+
+      List<Order> result = journaled(round(null)).step("orders", type, () -> orders);
+
+      assertThat(result).isEqualTo(orders).isNotSameAs(orders);
+      assertThat(result).hasOnlyElementsOfType(Order.class);
+    }
+
+    @Test
+    void a_factory_built_type_ref_works_as_a_captured_one() {
+      List<Order> orders = List.of(new Order("a", 1));
+
+      List<Order> result =
+          journaled(round(null))
+              .step("orders", TypeRef.listOf(TypeRef.of(Order.class)), () -> orders);
+
+      assertThat(result).isEqualTo(orders).hasOnlyElementsOfType(Order.class);
+    }
+
+    @Test
+    void function_step_receives_the_step_key() {
+      Round round = round(null);
+      HandlerContext context = journaled(round);
+      List<StepKey> keys = new ArrayList<>();
+
+      String lookup =
+          context.step(
+              "lookup",
+              String.class,
+              key -> {
+                keys.add(key);
+                return "x";
+              });
+      String charge = context.step("charge", String.class, key -> key.value());
+
+      assertThat(lookup).isEqualTo("x");
+      assertThat(charge).isEqualTo(round.executionId() + "/1/charge");
+      assertThat(keys).containsExactly(new StepKey(round.executionId(), "lookup", 0));
+    }
+
+    @Test
+    void a_step_works_in_a_round_without_a_carrier() {
+      HandlerContext context =
+          new HandlerContext(null, sink, LABEL, wire, replay.ephemeral("completion/complete"));
+
+      assertThat(context.step("lookup", String.class, () -> "x")).isEqualTo("x");
+    }
+
+    @Test
+    void bad_name_is_illegal_argument() {
+      HandlerContext context = journaled(round(null));
+      String tooLong = "a".repeat(65);
+
+      assertThatThrownBy(() -> context.step("has space", String.class, () -> "x"))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("A name must match [A-Za-z0-9_.-]{1,64}, but was 'has space'");
+      assertThatThrownBy(() -> context.step(tooLong, String.class, () -> "x"))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageStartingWith("A name must match");
+      assertThatThrownBy(() -> context.elicit("has space", MESSAGE, Name.class))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageStartingWith("A name must match");
+      assertThatThrownBy(() -> context.elicitOrThrow(tooLong, MESSAGE, Name.class))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageStartingWith("A name must match");
+    }
+
+    @Test
+    void a_sixty_four_character_name_is_allowed() {
+      String name = "a".repeat(64);
+
+      assertThat(journaled(round(null)).step(name, String.class, () -> "x")).isEqualTo("x");
+    }
+
+    @Test
+    void null_work_is_rejected() {
+      HandlerContext context = journaled(round(null));
+      TypeRef<List<String>> names = new TypeRef<>() {};
+
+      assertThatThrownBy(() -> context.step("a", String.class, (Supplier<String>) null))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> context.step("a", names, null))
+          .isInstanceOf(NullPointerException.class);
+    }
+  }
+
+  @Nested
+  class Elicitation {
+
+    @Test
+    void an_unnamed_elicit_returns_the_users_answer() {
+      ElicitResult<Name> result =
+          journaled(round(answer("elicit-0", "decline", null))).elicit(MESSAGE, Name.class);
+
+      assertThat(result).isInstanceOf(Declined.class);
+    }
+
+    @Test
+    void elicit_returns_the_users_answer() {
+      ElicitResult<Name> result =
+          journaled(round(answer(KEY, "decline", null))).elicit(KEY, MESSAGE, Name.class);
+
+      assertThat(result).isInstanceOf(Declined.class);
+    }
+
+    @Test
+    void an_unnamed_elicit_is_keyed_by_its_position() {
+      HandlerContext context = journaled(round(answer("elicit-1", "accept", "{\"name\":\"Ada\"}")));
+      context.step("lookup", String.class, () -> "x");
+
+      assertThat(context.elicitOrThrow(MESSAGE, Name.class)).isEqualTo(new Name("Ada"));
+    }
+
+    @Test
+    void elicit_or_throw_returns_accepted_value() {
+      Name name =
+          journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")))
+              .elicitOrThrow(KEY, MESSAGE, Name.class);
+
+      assertThat(name).isEqualTo(new Name("Ada"));
+    }
+
+    @Test
+    void elicit_or_throw_declined_throws_declined() {
+      HandlerContext context = journaled(round(answer(KEY, "decline", null)));
+
+      assertThatThrownBy(() -> context.elicitOrThrow(KEY, MESSAGE, Name.class))
+          .isInstanceOfSatisfying(
+              ClewElicitationDeclinedException.class,
+              e -> {
+                assertThat(e.isCancelled()).isFalse();
+                assertThat(e.code()).isEqualTo("ELICITATION_DECLINED");
+              });
+    }
+
+    @Test
+    void elicit_or_throw_cancelled_throws_cancelled() {
+      HandlerContext context = journaled(round(answer("elicit-0", "cancel", null)));
+
+      assertThatThrownBy(() -> context.elicitOrThrow(MESSAGE, Name.class))
+          .isInstanceOfSatisfying(
+              ClewElicitationDeclinedException.class,
+              e -> {
+                assertThat(e.isCancelled()).isTrue();
+                assertThat(e.code()).isEqualTo("ELICITATION_CANCELLED");
+              });
+    }
+
+    @Test
+    void a_null_name_is_rejected_rather_than_taken_as_unnamed() {
+      HandlerContext context = journaled(round(answer("elicit-0", "decline", null)));
+
+      assertThatThrownBy(() -> context.elicit(null, MESSAGE, Name.class))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> context.elicitOrThrow(null, MESSAGE, Name.class))
+          .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void elicit_in_a_round_without_a_carrier_is_illegal_state() {
+      HandlerContext context =
+          new HandlerContext(null, sink, LABEL, wire, replay.ephemeral("completion/complete"));
+
+      assertThatThrownBy(() -> context.elicit(MESSAGE, Name.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("Elicitation is not available in completion/complete");
     }
   }
 
@@ -264,6 +505,96 @@ class HandlerContextTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("ClewContext.progress must be called on the handler's own thread");
       assertThat(sink.events()).isEmpty();
+    }
+
+    private RuntimeException onAnotherThread(Runnable call) throws Exception {
+      AtomicReference<RuntimeException> failure = new AtomicReference<>();
+      Thread.ofVirtual()
+          .start(() -> {
+            try {
+              call.run();
+            } catch (RuntimeException e) {
+              failure.set(e);
+            }
+          })
+          .join();
+      return failure.get();
+    }
+
+    @Test
+    void step_from_another_thread_throws() throws Exception {
+      HandlerContext context = journaled(round(null));
+      AtomicBoolean ran = new AtomicBoolean();
+
+      RuntimeException failure =
+          onAnotherThread(() ->
+              context.step(
+                  "lookup",
+                  String.class,
+                  () -> {
+                    ran.set(true);
+                    return "x";
+                  }));
+
+      assertThat(failure)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("ClewContext.step must be called on the handler's own thread");
+      assertThat(ran).isFalse();
+    }
+
+    @Test
+    void every_step_overload_checks_the_thread() throws Exception {
+      HandlerContext context = journaled(round(null));
+      TypeRef<List<String>> names = new TypeRef<>() {};
+
+      RuntimeException function =
+          onAnotherThread(() -> context.step("lookup", String.class, key -> "x"));
+      RuntimeException typeRef = onAnotherThread(() -> context.step("lookup", names, List::of));
+
+      assertThat(List.of(function, typeRef))
+          .allSatisfy(failure ->
+              assertThat(failure)
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessage("ClewContext.step must be called on the handler's own thread"));
+    }
+
+    @Test
+    void elicit_from_another_thread_throws() throws Exception {
+      HandlerContext context = journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")));
+
+      RuntimeException named = onAnotherThread(() -> context.elicit(KEY, MESSAGE, Name.class));
+      RuntimeException unnamed = onAnotherThread(() -> context.elicit(MESSAGE, Name.class));
+
+      assertThat(List.of(named, unnamed))
+          .allSatisfy(failure ->
+              assertThat(failure)
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessage("ClewContext.elicit must be called on the handler's own thread"));
+    }
+
+    @Test
+    void elicit_or_throw_from_another_thread_throws() throws Exception {
+      HandlerContext context = journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")));
+
+      RuntimeException named =
+          onAnotherThread(() -> context.elicitOrThrow(KEY, MESSAGE, Name.class));
+      RuntimeException unnamed = onAnotherThread(() -> context.elicitOrThrow(MESSAGE, Name.class));
+
+      assertThat(List.of(named, unnamed))
+          .allSatisfy(failure ->
+              assertThat(failure)
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessage(
+                      "ClewContext.elicitOrThrow must be called on the handler's own thread"));
+    }
+
+    @Test
+    void the_thread_is_checked_before_the_arguments() throws Exception {
+      HandlerContext context = journaled(round(null));
+
+      RuntimeException failure = onAnotherThread(() -> context.step(null, String.class, () -> "x"));
+
+      assertThat(failure).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

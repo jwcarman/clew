@@ -616,7 +616,12 @@ class ClewEngineTest {
           "check",
           (p, ctx, s) -> {
             HandlerContext context =
-                new HandlerContext(null, s, "Handler 'check'", JsonMapper.builder().build());
+                new HandlerContext(
+                    null,
+                    s,
+                    "Handler 'check'",
+                    JsonMapper.builder().build(),
+                    TestReplays.replay(JsonMapper.builder().build()).ephemeral("check"));
             cancelledSeen.set(context.isCancelled());
             return NODES.objectNode();
           });

@@ -47,6 +47,7 @@ import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ListToolsResult;
@@ -85,24 +86,28 @@ public final class ToolHandlers {
   private final ExceptionTranslators translators;
   private final HandlerFailures failures;
   private final ObjectMapper wire;
+  private final Replay replay;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
 
   /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
    * send a protocol error through {@code failures}. {@code mapper} writes the user's values with
-   * the binding mapper; {@code wire}, clew's own mapper, writes the results around them.
+   * the binding mapper; {@code wire}, clew's own mapper, writes the results around them. {@code
+   * replay} gives each request the round its steps and elicits run in.
    */
   public ToolHandlers(
       ToolRegistry tools,
       ToolResultMapper mapper,
       ExceptionTranslators translators,
       HandlerFailures failures,
-      ObjectMapper wire) {
+      ObjectMapper wire,
+      Replay replay) {
     this.tools = Objects.requireNonNull(tools, "tools");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.translators = Objects.requireNonNull(translators, "translators");
     this.failures = Objects.requireNonNull(failures, "failures");
     this.wire = Objects.requireNonNull(wire, "wire");
+    this.replay = Objects.requireNonNull(replay, "replay");
   }
 
   /**
@@ -208,7 +213,8 @@ public final class ToolHandlers {
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             "Tool '" + tool.signature().name() + "'",
-            wire);
+            wire,
+            replay.ephemeral("tools/call"));
     return execute(tool, arguments, context);
   }
 

@@ -21,6 +21,7 @@ import java.io.UncheckedIOException;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -47,6 +48,12 @@ import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.prompt.PromptResultMapper;
 import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
+import org.jwcarman.clew.engine.replay.ElicitationShapes;
+import org.jwcarman.clew.engine.replay.Replay;
+import org.jwcarman.clew.engine.replay.ReplayKeys;
+import org.jwcarman.clew.engine.replay.ReplaySettings;
+import org.jwcarman.clew.engine.replay.RequestStateCodec;
+import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.resource.RegisteredResource;
 import org.jwcarman.clew.engine.resource.RegisteredResourceTemplate;
 import org.jwcarman.clew.engine.resource.ResourceHandlers;
@@ -200,12 +207,20 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     registerResources(found);
     registerResourceTemplates(found);
     registerCompletions(found);
-    new ToolHandlers(tools, resultMapper, translators, failures, wire).registerWith(methods);
-    new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire)
+    // Temporary: Task 11 makes the replay a bean, with configured keys and settings.
+    Replay replay =
+        new Replay(
+            new RequestStateCodec(ReplayKeys.ephemeral(), wire),
+            new Round.Services(
+                new ElicitationShapes(binding), binding, wire, ReplaySettings.DEFAULTS),
+            Clock.systemUTC());
+    new ToolHandlers(tools, resultMapper, translators, failures, wire, replay)
         .registerWith(methods);
-    new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire)
+    new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
-    new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire)
+    new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire, replay)
+        .registerWith(methods);
+    new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
     // Capabilities are computed after registration: they depend on which primitives have entries.
     new DiscoverHandler(

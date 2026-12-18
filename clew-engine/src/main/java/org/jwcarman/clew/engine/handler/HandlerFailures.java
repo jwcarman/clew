@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.handler;
 
 import java.util.Objects;
+import org.jwcarman.clew.api.ClewElicitationDeclinedException;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
@@ -103,9 +104,10 @@ public final class HandlerFailures {
    *
    * <p>A cancellation or a {@link JsonRpcException} is rethrown as it is; a bad argument is invalid
    * params naming it; an {@link Error} cause of clew's invoker wrapper is rethrown; a translator's
-   * {@link ProtocolError} or a {@link ClewProtocolException} is sent; anything else, a tool's
-   * {@link ToolError} or {@link ClewToolException} included, is logged at WARN and the client gets
-   * only an internal error.
+   * {@link ProtocolError} or a {@link ClewProtocolException} is sent; a {@link
+   * ClewElicitationDeclinedException} (the user declined or cancelled, not a server fault) is an
+   * internal error logged at DEBUG; anything else, a tool's {@link ToolError} or {@link
+   * ClewToolException} included, is logged at WARN and the client gets only an internal error.
    *
    * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
    */
@@ -134,6 +136,17 @@ public final class HandlerFailures {
     }
     if (translated instanceof ProtocolError error) {
       return fromProtocolError(label, error);
+    }
+    // Outside a tool a decline has no spec error, so it is an internal error; it is the user's
+    // choice, not a server fault, so it is not warned about. A translator's ToolError changes
+    // neither.
+    if (cause instanceof ClewElicitationDeclinedException declined) {
+      LOG.debug(
+          "{} stopped because the user {} the elicitation; the client was told only \"{}\"",
+          label,
+          declined.isCancelled() ? "cancelled" : "declined",
+          ErrorCodes.INTERNAL_ERROR_MESSAGE);
+      return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
     // A matching translator wins over the exception's own error, as in the tool path: one that
     // returns a ToolError for a ClewProtocolException subclass leads to the internal error below.

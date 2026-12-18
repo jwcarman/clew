@@ -60,6 +60,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -381,7 +382,8 @@ class ToolHandlersTest {
             new ToolResultMapper(json),
             registered,
             new HandlerFailures(registered, json, json),
-            json)
+            json,
+            TestReplays.replay(json))
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
@@ -481,7 +483,8 @@ class ToolHandlersTest {
               new ToolResultMapper(json),
               none,
               new HandlerFailures(none, json, json),
-              json)
+              json,
+              TestReplays.replay(json))
           .registerWith(empty);
 
       assertThat(empty.find("tools/list")).isEmpty();
@@ -1251,7 +1254,8 @@ class ToolHandlersTest {
               new ToolResultMapper(json),
               none,
               new HandlerFailures(none, json, json),
-              json)
+              json,
+              TestReplays.replay(json))
           .registerWith(own);
       MethodHandler call = own.find("tools/call").orElseThrow();
       JsonNode params =
@@ -1304,7 +1308,8 @@ class ToolHandlersTest {
               new ToolResultMapper(hostile),
               none,
               new HandlerFailures(none, json, hostile),
-              json)
+              json,
+              TestReplays.replay(json))
           .registerWith(own);
       return own;
     }
