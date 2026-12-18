@@ -20,7 +20,6 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.List;
-import org.jwcarman.clew.http.ClewHttpSettings;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
@@ -111,22 +110,6 @@ public record ClewProperties(@DefaultValue Server server, @DefaultValue Http htt
       } catch (URISyntaxException _) {
         return false;
       }
-    }
-
-    /**
-     * Maps these properties onto the transport's settings.
-     *
-     * @throws IllegalArgumentException if the body limit exceeds {@link
-     *     ClewHttpSettings#MAX_REQUEST_BYTES_LIMIT}
-     */
-    ClewHttpSettings toSettings() {
-      long bytes = maxRequestBytes.toBytes();
-      if (bytes > ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT) {
-        throw new IllegalArgumentException(
-            "clew.http.max-request-bytes must not exceed %d bytes, but is %d"
-                .formatted(ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT, bytes));
-      }
-      return new ClewHttpSettings(allowedOrigins, (int) bytes, requestTimeout);
     }
   }
 }

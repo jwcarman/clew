@@ -33,21 +33,41 @@ import org.springframework.web.servlet.DispatcherServlet;
  * controller maps itself at {@code clew.http.path} (default {@code /mcp}), so Spring MVC picks it
  * up like any other controller bean. A user {@link ClewHttpSettings} bean replaces the settings
  * bound from {@code clew.http.*}; the controller itself is not an extension point.
+ *
+ * <p>{@code clew-http} and Spring MVC are optional dependencies of the auto-configuration: without
+ * either one this class backs off and the engine still starts. Only this class refers to {@code
+ * clew-http} types.
  */
 @AutoConfiguration(after = ClewEngineAutoConfiguration.class)
 @ConditionalOnWebApplication(type = Type.SERVLET)
-@ConditionalOnClass(DispatcherServlet.class)
+@ConditionalOnClass({DispatcherServlet.class, ClewHttpController.class})
 public class ClewHttpAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
   ClewHttpSettings clewHttpSettings(ClewProperties properties) {
-    return properties.http().toSettings();
+    return toSettings(properties.http());
   }
 
   @Bean
   ClewHttpController clewHttpController(
       ClewEngine engine, JsonRpcCodec codec, ClewHttpSettings settings) {
     return new ClewHttpController(engine, codec, settings);
+  }
+
+  /**
+   * Maps the {@code clew.http.*} properties onto the transport's settings.
+   *
+   * @throws IllegalArgumentException if the body limit exceeds {@link
+   *     ClewHttpSettings#MAX_REQUEST_BYTES_LIMIT}
+   */
+  static ClewHttpSettings toSettings(ClewProperties.Http http) {
+    long bytes = http.maxRequestBytes().toBytes();
+    if (bytes > ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT) {
+      throw new IllegalArgumentException(
+          "clew.http.max-request-bytes must not exceed %d bytes, but is %d"
+              .formatted(ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT, bytes));
+    }
+    return new ClewHttpSettings(http.allowedOrigins(), (int) bytes, http.requestTimeout());
   }
 }

@@ -48,6 +48,7 @@
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-http</artifactId>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -84,6 +85,7 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-webmvc</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <dependency>

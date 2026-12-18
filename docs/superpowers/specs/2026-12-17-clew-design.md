@@ -169,8 +169,8 @@ every design decision.
 | `clew-http` | Streamable HTTP transport |
 | `clew-oauth2` | Slim OAuth2 resource-server support |
 | `clew-redis` | Redis `TaskStore` and cancel-signal channel |
-| `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors |
-| `clew-streamable-http-spring-boot-starter` | Dependency bundle: api + engine + http + autoconfigure |
+| `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors. `clew-http` and Spring MVC are optional dependencies: without them the engine still auto-configures and the HTTP transport backs off |
+| `clew-streamable-http-spring-boot-starter` | Dependency bundle for an MCP server over Streamable HTTP: api + engine + http + autoconfigure. A later transport gets its own starter |
 | `clew-bom` | BOM |
 
 Plus `clew-conformance`, a runnable app driven by the official MCP
