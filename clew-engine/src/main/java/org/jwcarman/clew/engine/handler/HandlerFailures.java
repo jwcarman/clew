@@ -114,16 +114,7 @@ public final class HandlerFailures {
       throw thrown;
     }
     if (thrown instanceof ArgumentException argument) {
-      // The cause's message would quote the client's value, so only its class is logged.
-      if (LOG.isDebugEnabled()) {
-        LOG.debug(
-            "{}: argument '{}' could not be bound ({}); the client was told \"{}\"",
-            LogSafe.clientString(handlerLabel),
-            argument.parameterName(),
-            argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
-            argument.getMessage());
-      }
-      return new JsonRpcException.InvalidParams(argument.getMessage());
+      return invalidParams(handlerLabel, argument);
     }
     // Only clew's own invoker wrapper is unwrapped: a checked exception from the handler body
     // arrives as a MethodInvocationException whose cause is the original.
@@ -159,6 +150,19 @@ public final class HandlerFailures {
         toolType ? TOOL_TYPE_HINT : "",
         cause);
     return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+  }
+
+  private static JsonRpcException invalidParams(String handlerLabel, ArgumentException argument) {
+    // The cause's message would quote the client's value, so only its class is logged.
+    if (LOG.isDebugEnabled()) {
+      LOG.debug(
+          "{}: argument '{}' could not be bound ({}); the client was told \"{}\"",
+          LogSafe.clientString(handlerLabel),
+          argument.parameterName(),
+          argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
+          argument.getMessage());
+    }
+    return new JsonRpcException.InvalidParams(argument.getMessage());
   }
 
   /**
