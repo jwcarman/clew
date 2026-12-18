@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import tools.jackson.databind.JsonNode;
@@ -44,6 +45,8 @@ public record TaskRequest(
     Objects.requireNonNull(onTakeover, "onTakeover");
     Objects.requireNonNull(createdAt, "createdAt");
     Objects.requireNonNull(ttl, "ttl");
+    createdAt = createdAt.truncatedTo(ChronoUnit.MILLIS);
+    ttl = Duration.ofMillis(ttl.toMillis());
     if (ttl.isZero() || ttl.isNegative() || ttl.compareTo(MAX_TTL) > 0) {
       throw new IllegalArgumentException("ttl must be positive and at most 365 days: " + ttl);
     }

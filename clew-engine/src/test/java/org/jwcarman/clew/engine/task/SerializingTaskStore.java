@@ -18,10 +18,13 @@ package org.jwcarman.clew.engine.task;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A store that behaves like a durable one: every record goes in and comes out through {@link
- * TaskRecordCodec}, so no caller sees the tree it wrote.
+ * TaskFields}, so no caller sees the tree it wrote.
  */
 final class SerializingTaskStore implements TaskStore {
 
@@ -49,6 +52,39 @@ final class SerializingTaskStore implements TaskStore {
   }
 
   private static TaskRecord roundTrip(TaskRecord task) {
-    return TaskRecordCodec.decode(TaskRecordCodec.encode(task));
+    TaskRequest request = task.request();
+    TaskRequest sentRequest =
+        new TaskRequest(
+            request.toolName(),
+            through(request.arguments()),
+            (ObjectNode) through(request.clientCapabilities()),
+            request.principal(),
+            request.onTakeover(),
+            request.createdAt(),
+            request.ttl());
+    TaskPhase phase = task.phase();
+    TaskPhase sentPhase =
+        new TaskPhase(
+            phase.state(), phase.statusMessage(), phase.lastUpdatedAt(), through(phase.outcome()));
+    TaskInput input = task.input();
+    TaskInput sentInput =
+        input == null
+            ? null
+            : new TaskInput(
+                input.pendingKey(),
+                through(input.pendingRequest()),
+                through(input.inputResponses()));
+    return new TaskRecord(
+        task.taskId(),
+        task.executionId(),
+        sentRequest,
+        sentPhase,
+        (ArrayNode) through(task.journal()),
+        sentInput,
+        task.lease());
+  }
+
+  private static JsonNode through(JsonNode tree) {
+    return tree == null ? null : TaskJson.read(TaskJson.write(tree));
   }
 }

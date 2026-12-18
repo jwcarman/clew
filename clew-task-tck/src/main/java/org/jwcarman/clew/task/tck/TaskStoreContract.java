@@ -41,9 +41,10 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.task.TaskInput;
+import org.jwcarman.clew.engine.task.TaskJson;
 import org.jwcarman.clew.engine.task.TaskPhase;
 import org.jwcarman.clew.engine.task.TaskRecord;
-import org.jwcarman.clew.engine.task.TaskRecordCodec;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
@@ -56,8 +57,8 @@ import tools.jackson.databind.node.ObjectNode;
  * The contract every {@link TaskStore} must pass. A test class extends it and supplies a fresh,
  * empty store; JUnit runs the nested groups below against that store.
  *
- * <p>Records are compared through {@link TaskRecordCodec#encode}, because a durable store hands
- * back decoded trees whose node kinds may differ from the ones that went in.
+ * <p>Records are compared through {@link TaskJson#write}, because a durable store hands back
+ * decoded trees whose node kinds may differ from the ones that went in.
  */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 public abstract class TaskStoreContract {
@@ -98,8 +99,38 @@ public abstract class TaskStoreContract {
     return TaskRecord.of(taskId, "exec-" + taskId, request, journal);
   }
 
-  private static String text(TaskRecord task) {
-    return TaskRecordCodec.encode(task);
+  /**
+   * The content of a record: its scalar parts as they are, which compare with {@code equals}, and
+   * its trees as {@link TaskJson} text, which does not depend on the node kinds.
+   */
+  private static List<Object> content(TaskRecord task) {
+    TaskRequest request = task.request();
+    TaskPhase phase = task.phase();
+    TaskInput input = task.input();
+    List<Object> content = new ArrayList<>();
+    content.add(task.taskId());
+    content.add(task.executionId());
+    content.add(request.toolName());
+    content.add(tree(request.arguments()));
+    content.add(tree(request.clientCapabilities()));
+    content.add(request.principal());
+    content.add(request.onTakeover());
+    content.add(request.createdAt());
+    content.add(request.ttl());
+    content.add(phase.state());
+    content.add(phase.statusMessage());
+    content.add(phase.lastUpdatedAt());
+    content.add(tree(phase.outcome()));
+    content.add(tree(task.journal()));
+    content.add(input == null ? null : input.pendingKey());
+    content.add(input == null ? null : tree(input.pendingRequest()));
+    content.add(input == null ? null : tree(input.inputResponses()));
+    content.add(task.lease());
+    return content;
+  }
+
+  private static String tree(JsonNode tree) {
+    return tree == null ? null : TaskJson.write(tree);
   }
 
   private static TaskRecord withMessage(TaskRecord task, String message) {
@@ -152,7 +183,7 @@ public abstract class TaskStoreContract {
 
       store().create(task);
 
-      assertThat(store().get(TASK_ID)).map(TaskStoreContract::text).contains(text(task));
+      assertThat(store().get(TASK_ID)).map(TaskStoreContract::content).contains(content(task));
     }
 
     /** Creating an ID that exists fails and names the ID. */
@@ -176,7 +207,7 @@ public abstract class TaskStoreContract {
 
       assertThatThrownBy(() -> store.create(again)).isInstanceOf(IllegalStateException.class);
 
-      assertThat(store.get(TASK_ID)).map(TaskStoreContract::text).contains(text(first));
+      assertThat(store.get(TASK_ID)).map(TaskStoreContract::content).contains(content(first));
     }
 
     /** Create returns the record it was given. */
@@ -186,7 +217,7 @@ public abstract class TaskStoreContract {
 
       TaskRecord created = store().create(task);
 
-      assertThat(text(created)).isEqualTo(text(task));
+      assertThat(content(created)).isEqualTo(content(task));
     }
   }
 
@@ -207,7 +238,7 @@ public abstract class TaskStoreContract {
 
       Optional<TaskRecord> read = store().get(TASK_ID);
 
-      assertThat(read).map(TaskStoreContract::text).contains(text(task));
+      assertThat(read).map(TaskStoreContract::content).contains(content(task));
     }
   }
 
@@ -262,8 +293,8 @@ public abstract class TaskStoreContract {
       assertThat(updated).isPresent();
       assertThat(updated.orElseThrow().phase().statusMessage()).isEqualTo("changed");
       assertThat(store.get(TASK_ID))
-          .map(TaskStoreContract::text)
-          .contains(text(updated.orElseThrow()));
+          .map(TaskStoreContract::content)
+          .contains(content(updated.orElseThrow()));
     }
 
     /** A mutation that returns its input still succeeds, and changes nothing. */
@@ -274,8 +305,8 @@ public abstract class TaskStoreContract {
 
       Optional<TaskRecord> result = store.update(TASK_ID, UnaryOperator.identity());
 
-      assertThat(result).map(TaskStoreContract::text).contains(text(task));
-      assertThat(store.get(TASK_ID)).map(TaskStoreContract::text).contains(text(task));
+      assertThat(result).map(TaskStoreContract::content).contains(content(task));
+      assertThat(store.get(TASK_ID)).map(TaskStoreContract::content).contains(content(task));
     }
 
     /** A mutation that returns null fails, and the stored record is untouched. */
@@ -288,7 +319,7 @@ public abstract class TaskStoreContract {
       assertThatThrownBy(() -> store.update(TASK_ID, returningNull))
           .isInstanceOf(NullPointerException.class);
 
-      assertThat(store.get(TASK_ID)).map(TaskStoreContract::text).contains(text(task));
+      assertThat(store.get(TASK_ID)).map(TaskStoreContract::content).contains(content(task));
     }
 
     /** Settling a record that already completed changes nothing. */

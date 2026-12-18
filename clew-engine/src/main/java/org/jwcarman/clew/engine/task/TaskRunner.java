@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -305,8 +306,8 @@ public final class TaskRunner implements AutoCloseable {
   private Lease newLease(Instant now) {
     Instant end =
         lastLeaseEnd.accumulateAndGet(
-            now.plus(settings.leaseDuration()),
-            (last, next) -> next.isAfter(last) ? next : last.plusNanos(1));
+            now.plus(settings.leaseDuration()).truncatedTo(ChronoUnit.MILLIS),
+            (last, next) -> next.isAfter(last) ? next : last.plusMillis(1));
     return new Lease(settings.nodeId(), end);
   }
 

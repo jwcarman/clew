@@ -1171,7 +1171,7 @@ class TaskRunnerTest {
       Lease second = stored().lease();
 
       assertThat(first.expiresAt()).isEqualTo(T0.plus(LEASE));
-      assertThat(second.expiresAt()).isEqualTo(first.expiresAt().plusNanos(1));
+      assertThat(second.expiresAt()).isEqualTo(first.expiresAt().plusMillis(1));
       work.release.countDown();
     }
 
