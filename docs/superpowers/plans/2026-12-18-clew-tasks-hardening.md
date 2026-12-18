@@ -11,8 +11,9 @@ shape while it can still change cheaply.
 - **SPI** (`TaskStore`, `TaskRecord`, `TaskRequest`): rename `principal` to an opaque owner, add
   an extensible `attributes` part and an attempt counter, add evolution rules and a lease-release
   operation.
-- **Stores** (in-memory, Redis Lua, JDBC): implement the SPI changes. JDBC gets a new
-  `clew-task-2-<dbms>` changeset; the released `clew-task-1-*` changesets never change.
+- **Stores** (in-memory, Redis Lua, JDBC): implement the SPI changes. Nothing is released yet,
+  so JDBC changes the existing `clew-task-1-<dbms>` changesets and `schema-*.sql` in place; no
+  upgrade changeset.
 - **TCK:** the missing guards and races.
 
 **Tech Stack:** Java 25, Spring Boot 4.2.1, Redis Lua, JDBC (PostgreSQL, MySQL, MariaDB, H2),
@@ -76,10 +77,9 @@ change. M7's Tasks 1 and 3–6 are independent of this plan.
 
 - Every build passes `./mvnw -Pci clean verify` with 0 noise lines.
 - Lean, fast, stable (design §2).
-- Released changesets `clew-task-1-*` and their pinned checksums never change. New schema is a
-  `clew-task-2-<dbms>` changeset for postgresql, mysql, mariadb and h2, with its checksum pinned.
-- The `schema-*.sql` scripts are updated to the full current schema; they hold DDL only, with no
-  comments.
+- Nothing is released, so schema changes edit `schema-*.sql` and the `clew-task-1-<dbms>`
+  changesets in place (no upgrade changesets) and re-pin their checksums in
+  `ClewTaskChangelogTest`. The scripts hold DDL only, with no comments.
 - No warning suppression, no star imports, no FQNs. Tests use snake_case names with `@Nested`,
   no mocks and no `Thread.sleep`; time is driven by the existing manual clock and heartbeat.
 - Sonar: S6213, S7467, S5778, S1192, S1181, S3077, at most 7 parameters; zero issues at the gate.
@@ -186,10 +186,9 @@ sleeper the heartbeat tests already use, and gives up early if the lease would l
 - `TaskJson`.
 - The in-memory store; the Redis fields and Lua scripts (`attributes` and `attempts` fields;
   `claim` increments `attempts`; a new `release-lease.lua`).
-- JDBC: the columns, the statements, the changesets `clew-task-2-{postgresql,mysql,mariadb,h2}`
-  (ADD `attributes` as the same large-text type as `journal`, and ADD `attempts INT NOT NULL
-  DEFAULT 0`), the `alter-2-<dbms>.sql` files, and `ClewTaskChangelogTest` pinning the 4 new
-  checksums.
+- JDBC: the columns and statements; the four `schema-*.sql` files gain `attributes` (the same
+  large-text type as `journal`) and `attempts INT NOT NULL`, edited in place; and
+  `ClewTaskChangelogTest` re-pins the 4 `clew-task-1-*` checksums.
 - `TaskRunner`: max-attempts, and `releaseLease` on `close()`.
 - `ClewProperties.Tasks`: `maxAttempts`, with a default of 5 and a minimum of 1.
 - The TCK.
@@ -209,9 +208,8 @@ fewer, but `TaskRequest` has 8: check the S107 constructor limit, and add a buil
   - `close_releases_held_leases`;
   - `persisted_enum_names_are_pinned`.
 
-  Migration: on H2, a database that has only `clew-task-1` gains both columns, and existing rows
-  get `attempts=0` and empty attributes. The PostgreSQL, MySQL and MariaDB migratory ITs pass the
-  extended contract.
+  Migration: the PostgreSQL, MySQL, MariaDB and H2 migratory tests pass the extended contract on
+  a fresh schema.
 - [ ] **Step 2: Run them and quote the failing output.**
 - [ ] **Step 3: Implement across all three stores.** The engine sets `attributes` to `{}` for now;
   M7 fills it with the identity.
