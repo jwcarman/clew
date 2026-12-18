@@ -61,6 +61,14 @@ final class InputResponses {
     return new InputResponses(node);
   }
 
+  /**
+   * The responses in an {@code inputResponses} object the caller has checked; {@link #none()} when
+   * null.
+   */
+  static InputResponses of(JsonNode responses) {
+    return responses == null ? NONE : new InputResponses(responses);
+  }
+
   /** No responses. */
   static InputResponses none() {
     return NONE;

@@ -33,6 +33,10 @@ import tools.jackson.databind.node.ObjectNode;
  * JSON array of {@code {"k":"step"|"elicit","n":name,"f":fingerprint,"v":value}} objects, with
  * {@code "v"} omitted while pending. The array structure is clew's wire format, written by clew's
  * wire mapper; the values inside it are trees written by the application's binding mapper.
+ *
+ * <p>The encoded size is kept as the journal grows: each entry is written once, the first time a
+ * size is asked for after it was added, so sizing a journal after every append costs as much in all
+ * as writing it once. Every size must be asked for with the same wire mapper.
  */
 final class Journal {
 
@@ -40,12 +44,29 @@ final class Journal {
   private static final String NAME = "n";
   private static final String FINGERPRINT = "f";
   private static final String VALUE = "v";
-  private static final Journal EMPTY = new Journal(List.of());
+  private static final Journal EMPTY = new Journal(List.of(), Sizes.NONE);
 
   private final List<JournalEntry> entries;
 
-  private Journal(List<JournalEntry> entries) {
+  /** The encoded sizes of the entries known so far; replaced, never changed, as more are known. */
+  private Sizes sizes;
+
+  private Journal(List<JournalEntry> entries, Sizes sizes) {
     this.entries = entries;
+    this.sizes = sizes;
+  }
+
+  /**
+   * The encoded sizes of the first {@code count} entries.
+   *
+   * @param count how many entries, from the first, are sized
+   * @param bytes the sum of their sizes, each entry written on its own
+   * @param lastBytes the size of the last of them; unknown (-1) only when an answer replaced the
+   *     entry after them, which is never answered again, so it is never needed
+   */
+  private record Sizes(int count, int bytes, int lastBytes) {
+    static final Sizes NONE = new Sizes(0, 0, 0);
+    static final int UNKNOWN = -1;
   }
 
   /** The journal with no entries. */
@@ -73,7 +94,8 @@ final class Journal {
     }
     List<JournalEntry> copy = new ArrayList<>(entries);
     copy.add(entry);
-    return new Journal(List.copyOf(copy));
+    // Every entry sized here is still in the copy, unchanged.
+    return new Journal(List.copyOf(copy), sizes);
   }
 
   /**
@@ -87,7 +109,12 @@ final class Journal {
         pending().orElseThrow(() -> new IllegalStateException("The journal has no pending entry"));
     List<JournalEntry> copy = new ArrayList<>(entries);
     copy.set(last.position(), last.withValue(value));
-    return new Journal(List.copyOf(copy));
+    Sizes known = sizes;
+    if (known.count() == entries.size()) {
+      // The answered entry was sized while pending: drop it, keep the rest.
+      known = new Sizes(known.count() - 1, known.bytes() - known.lastBytes(), Sizes.UNKNOWN);
+    }
+    return new Journal(List.copyOf(copy), known);
   }
 
   /** The entry at {@code position}, if there is one. */
@@ -115,20 +142,42 @@ final class Journal {
   ArrayNode toJson(ObjectMapper wire) {
     ArrayNode array = wire.createArrayNode();
     for (JournalEntry entry : entries) {
-      ObjectNode node = array.addObject();
-      node.put(KIND, entry.kind().wireName());
-      node.put(NAME, entry.name());
-      node.put(FINGERPRINT, entry.fingerprint());
-      if (!entry.pending()) {
-        node.set(VALUE, entry.value());
-      }
+      array.add(toJson(wire, entry));
     }
     return array;
   }
 
-  /** The size in UTF-8 bytes of the journal written by clew's wire mapper. */
+  private static ObjectNode toJson(ObjectMapper wire, JournalEntry entry) {
+    ObjectNode node = wire.createObjectNode();
+    node.put(KIND, entry.kind().wireName());
+    node.put(NAME, entry.name());
+    node.put(FINGERPRINT, entry.fingerprint());
+    if (!entry.pending()) {
+      node.set(VALUE, entry.value());
+    }
+    return node;
+  }
+
+  /**
+   * The size in UTF-8 bytes of the journal written by clew's wire mapper. Only the entries not
+   * sized before are written.
+   */
   int encodedSize(ObjectMapper wire) {
-    return wire.writeValueAsBytes(toJson(wire)).length;
+    Sizes known = sizes;
+    int count = known.count();
+    if (count < entries.size()) {
+      int bytes = known.bytes();
+      int last = known.lastBytes();
+      for (int i = count; i < entries.size(); i++) {
+        last = wire.writeValueAsBytes(toJson(wire, entries.get(i))).length;
+        bytes += last;
+      }
+      // Sizes is immutable, so a racing reader sees either the old or the new one, both correct.
+      known = new Sizes(entries.size(), bytes, last);
+      sizes = known;
+    }
+    // The brackets, the entries, and a comma between each two.
+    return 2 + known.bytes() + Math.max(0, entries.size() - 1);
   }
 
   /**
@@ -146,7 +195,7 @@ final class Journal {
     for (int position = 0; position <= last; position++) {
       entries.add(entry(node.get(position), position, position == last));
     }
-    return new Journal(List.copyOf(entries));
+    return new Journal(List.copyOf(entries), Sizes.NONE);
   }
 
   private static JournalEntry entry(JsonNode node, int position, boolean isLast) {

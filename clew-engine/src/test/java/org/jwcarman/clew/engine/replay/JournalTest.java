@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -344,6 +345,88 @@ class JournalTest {
       assertThatThrownBy(() -> Journal.fromJson(node))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("entry 1");
+    }
+  }
+
+  @Nested
+  class Encoded_size {
+
+    /** A value that counts how often it is written. */
+    static final class Counted {
+      private final AtomicInteger writes;
+
+      Counted(AtomicInteger writes) {
+        this.writes = writes;
+      }
+
+      public int getValue() {
+        return writes.incrementAndGet();
+      }
+    }
+
+    private int written(Journal journal) {
+      return wire.writeValueAsBytes(journal.toJson(wire)).length;
+    }
+
+    @Test
+    void encoded_size_is_tracked_incrementally() {
+      Journal journal = Journal.empty();
+      assertThat(journal.encodedSize(wire)).isEqualTo(written(journal)).isEqualTo(2);
+
+      journal = journal.append(step(0, "lookup", tree("{\"id\":7,\"name\":\"é\"}")));
+      assertThat(journal.encodedSize(wire)).isEqualTo(written(journal));
+      journal = journal.append(elicit(1, "confirm", null));
+      assertThat(journal.encodedSize(wire)).isEqualTo(written(journal));
+      journal = journal.answer(tree("{\"action\":\"accept\",\"content\":{\"ok\":true}}"));
+      assertThat(journal.encodedSize(wire))
+          .isEqualTo(written(journal))
+          .isEqualTo(journal.toJson(wire).toString().getBytes(StandardCharsets.UTF_8).length);
+      journal = journal.append(step(2, "nothing", JsonNodeFactory.instance.nullNode()));
+      assertThat(journal.encodedSize(wire)).isEqualTo(written(journal));
+    }
+
+    @Test
+    void appends_and_answers_before_a_size_is_asked_for_are_counted() {
+      Journal journal =
+          Journal.empty()
+              .append(step(0, "a", tree("1")))
+              .append(elicit(1, "b", null))
+              .answer(tree("{\"action\":\"decline\"}"))
+              .append(elicit(2, "c", null));
+
+      assertThat(journal.encodedSize(wire)).isEqualTo(written(journal));
+    }
+
+    @Test
+    void a_journal_read_from_json_is_sized_like_one_built_by_appending() {
+      Journal journal = sample();
+      Journal read = Journal.fromJson(journal.toJson(wire));
+
+      assertThat(read.encodedSize(wire)).isEqualTo(written(journal));
+      assertThat(read.answer(tree("{\"action\":\"cancel\"}")).encodedSize(wire))
+          .isEqualTo(written(journal.answer(tree("{\"action\":\"cancel\"}"))));
+    }
+
+    @Test
+    void earlier_entries_are_not_written_again() {
+      AtomicInteger writes = new AtomicInteger();
+      Journal journal =
+          Journal.empty()
+              .append(step(0, "counted", JsonNodeFactory.instance.pojoNode(new Counted(writes))));
+      journal.encodedSize(wire);
+      int afterFirst = writes.get();
+
+      for (int position = 1; position <= 10; position++) {
+        journal = journal.append(step(position, "s" + position, tree("1")));
+        journal.encodedSize(wire);
+      }
+      journal = journal.append(elicit(11, "e", null));
+      journal.encodedSize(wire);
+      journal = journal.answer(tree("{\"action\":\"decline\"}"));
+      journal.encodedSize(wire);
+
+      assertThat(afterFirst).isOne();
+      assertThat(writes).hasValue(1);
     }
   }
 }

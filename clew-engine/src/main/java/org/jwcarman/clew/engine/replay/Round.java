@@ -41,6 +41,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -52,10 +53,15 @@ import tools.jackson.databind.node.ObjectNode;
  * recorded, and an elicit takes the client's answer from {@code inputResponses} or suspends the
  * round. An entry that does not match makes the round diverge with -32602.
  *
- * <p>A round that suspends, fails or goes over the journal size cap remembers it: every later call
- * throws the same exception again, so a handler that catches and swallows one still gets the right
- * outcome when the round is settled. Every {@link JsonRpcException} the round throws is its {@link
- * #failure()}.
+ * <p>A round that suspends, hands off, fails or goes over the journal size cap remembers it: every
+ * later call throws the same exception again, so a handler that catches and swallows one still gets
+ * the right outcome when the round is settled. Every {@link JsonRpcException} the round throws is
+ * its {@link #failure()}.
+ *
+ * <p>A round that hands off to a task stops at the first step that is not already journaled, before
+ * its work runs ({@link #handedOff()}); elicits before it are answered or suspend as usual. A
+ * task's own round ({@link #forTask}) never hands off: it runs over the task's journal, has the
+ * task's cap, and gives the journal to its {@link Recorder} each time it grows.
  *
  * <p>The size cap is checked whenever the journal grows. A step or a suspending elicit that takes
  * it over the cap stops the round ({@link #overCap()}). An answer that does, even a decline on a
@@ -79,6 +85,8 @@ public final class Round {
   private static final String ELICITATION = "elicitation";
   private static final String FORM = "form";
   private static final String URL = "url";
+  private static final String REPLAY_CAP = "clew.replay.max-journal-size";
+  private static final String TASK_CAP = "clew.tasks.max-journal-size";
 
   private final Services services;
   private final ExactJson exact;
@@ -87,13 +95,14 @@ public final class Round {
   private final JsonNode sealedArguments;
   private final InputResponses responses;
   private final ObjectNode clientCapabilities;
-  private final String ephemeralMethod;
+  private final Mode mode;
   private Journal journal;
   private int position;
   private boolean inStep;
   private FailedStep failedStep;
   private boolean warnedCaughtFailure;
   private boolean suspended;
+  private boolean handedOff;
   private RuntimeException stop;
   private JsonRpcException failure;
   private PendingInput pendingInput;
@@ -135,6 +144,103 @@ public final class Round {
   }
 
   /**
+   * Receives a task round's journal each time it grows.
+   *
+   * <p>It is called before the handler continues: after a fresh step is recorded and after an
+   * answer is recorded, once the size cap has been checked. A journal over the cap and the pending
+   * elicit of a suspension are not given to it; the round's owner reads those from the round.
+   */
+  @FunctionalInterface
+  public interface Recorder {
+
+    /**
+     * Records the journal.
+     *
+     * @param journal the whole journal, a new tree that the recorder may keep but must not change
+     */
+    void record(ArrayNode journal);
+  }
+
+  /**
+   * What a task's round begins from.
+   *
+   * @param executionId the task's execution ID, carried in every {@link StepKey}
+   * @param journal the task's journal, as {@link #journalJson()} gave it; it is read, never changed
+   * @param inputResponses the task's {@code inputResponses} object; null for none
+   * @param clientCapabilities the client capabilities of the request that created the task; null
+   *     counts as none
+   * @param arguments the arguments the handler binds, as the handing-off round's {@link
+   *     #arguments()} gave them
+   */
+  public record TaskInputs(
+      String executionId,
+      ArrayNode journal,
+      JsonNode inputResponses,
+      ObjectNode clientCapabilities,
+      JsonNode arguments) {
+
+    /**
+     * Checks that the execution ID, journal and arguments are present.
+     *
+     * @throws IllegalArgumentException if the input responses are present but not an object
+     */
+    public TaskInputs {
+      Objects.requireNonNull(executionId, "executionId");
+      Objects.requireNonNull(journal, "journal");
+      Objects.requireNonNull(arguments, "arguments");
+      if (inputResponses != null && !inputResponses.isObject()) {
+        throw new IllegalArgumentException("inputResponses must be an object");
+      }
+    }
+  }
+
+  /**
+   * What a round runs over.
+   *
+   * @param executionId the execution's ID, carried in every {@link StepKey}
+   * @param journal the journal of earlier rounds; empty for a fresh execution
+   * @param responses the client's answers in this request
+   * @param clientCapabilities this request's client capabilities; null counts as none
+   * @param arguments the request's arguments as the wire mapper parsed them, which the handler
+   *     binds
+   * @param sealedArguments the request's arguments in exact canonical form, which the next token
+   *     seals
+   */
+  record Execution(
+      String executionId,
+      Journal journal,
+      InputResponses responses,
+      ObjectNode clientCapabilities,
+      JsonNode arguments,
+      JsonNode sealedArguments) {
+
+    /** Checks that every value but the capabilities is present. */
+    Execution {
+      Objects.requireNonNull(executionId, "executionId");
+      Objects.requireNonNull(arguments, "arguments");
+      Objects.requireNonNull(sealedArguments, "sealedArguments");
+      Objects.requireNonNull(journal, "recorded");
+      Objects.requireNonNull(responses, "responses");
+    }
+  }
+
+  /**
+   * How a round treats its calls.
+   *
+   * @param ephemeralMethod the method of a round with no carrier; null for a journaled round
+   * @param handOff whether the first step that is not journaled hands off to a task
+   * @param maxJournalBytes the journal size cap
+   * @param capProperty the property that sets the cap, named when the journal goes over it
+   * @param recorder receives the journal as it grows; null for none
+   */
+  private record Mode(
+      String ephemeralMethod,
+      boolean handOff,
+      int maxJournalBytes,
+      String capProperty,
+      Recorder recorder) {}
+
+  /**
    * A round over {@code recorded}.
    *
    * @param services the round's services
@@ -151,8 +257,7 @@ public final class Round {
       InputResponses responses,
       ObjectNode clientCapabilities,
       JsonNode arguments) {
-    this(
-        services, executionId, recorded, responses, clientCapabilities, arguments, arguments, null);
+    this(services, executionId, recorded, responses, clientCapabilities, arguments, arguments);
   }
 
   /**
@@ -178,33 +283,40 @@ public final class Round {
       JsonNode sealedArguments) {
     this(
         services,
-        executionId,
-        recorded,
-        responses,
-        clientCapabilities,
-        arguments,
-        sealedArguments,
-        null);
+        new Execution(
+            executionId, recorded, responses, clientCapabilities, arguments, sealedArguments),
+        false);
   }
 
-  private Round(
-      Services services,
-      String executionId,
-      Journal recorded,
-      InputResponses responses,
-      ObjectNode clientCapabilities,
-      JsonNode arguments,
-      JsonNode sealedArguments,
-      String ephemeralMethod) {
+  /**
+   * A round of a request, which may hand off to a task.
+   *
+   * @param services the round's services
+   * @param execution what the round runs over
+   * @param handOff whether the first step that is not journaled hands off to a task
+   */
+  Round(Services services, Execution execution, boolean handOff) {
+    this(
+        services,
+        execution,
+        new Mode(
+            null,
+            handOff,
+            Objects.requireNonNull(services, "services").settings().maxJournalBytes(),
+            REPLAY_CAP,
+            null));
+  }
+
+  private Round(Services services, Execution execution, Mode mode) {
     this.services = Objects.requireNonNull(services, "services");
     this.exact = new ExactJson(services.wire());
-    this.executionId = Objects.requireNonNull(executionId, "executionId");
-    this.arguments = Objects.requireNonNull(arguments, "arguments");
-    this.sealedArguments = Objects.requireNonNull(sealedArguments, "sealedArguments");
-    this.journal = Objects.requireNonNull(recorded, "recorded");
-    this.responses = Objects.requireNonNull(responses, "responses");
-    this.clientCapabilities = clientCapabilities;
-    this.ephemeralMethod = ephemeralMethod;
+    this.executionId = execution.executionId();
+    this.arguments = execution.arguments();
+    this.sealedArguments = execution.sealedArguments();
+    this.journal = execution.journal();
+    this.responses = execution.responses();
+    this.clientCapabilities = execution.clientCapabilities();
+    this.mode = mode;
   }
 
   /**
@@ -219,13 +331,40 @@ public final class Round {
     ObjectNode none = services.wire().createObjectNode();
     return new Round(
         services,
-        ExecutionIds.newId(),
-        Journal.empty(),
-        InputResponses.none(),
-        null,
-        none,
-        none,
-        method);
+        new Execution(
+            ExecutionIds.newId(), Journal.empty(), InputResponses.none(), null, none, none),
+        new Mode(method, false, services.settings().maxJournalBytes(), REPLAY_CAP, null));
+  }
+
+  /**
+   * A round of a task: over the task's journal, with the task's answers, capped at {@code
+   * maxJournalBytes}, giving the journal to {@code recorder} each time it grows. It never hands
+   * off.
+   *
+   * @param services the round's services; their journal cap is not used
+   * @param inputs the task's execution ID, journal, answers, client capabilities and arguments
+   * @param maxJournalBytes the task journal's size cap
+   * @param recorder receives the journal as it grows
+   * @throws IllegalArgumentException if the cap is not positive or the journal is malformed
+   */
+  public static Round forTask(
+      Services services, TaskInputs inputs, int maxJournalBytes, Recorder recorder) {
+    Objects.requireNonNull(services, "services");
+    Objects.requireNonNull(inputs, "inputs");
+    Objects.requireNonNull(recorder, "recorder");
+    if (maxJournalBytes <= 0) {
+      throw new IllegalArgumentException(TASK_CAP + ": must be positive");
+    }
+    return new Round(
+        services,
+        new Execution(
+            inputs.executionId(),
+            Journal.fromJson(inputs.journal()),
+            InputResponses.of(inputs.inputResponses()),
+            inputs.clientCapabilities(),
+            inputs.arguments(),
+            inputs.arguments()),
+        new Mode(null, false, maxJournalBytes, TASK_CAP, recorder));
   }
 
   /** The execution's ID. */
@@ -264,7 +403,8 @@ public final class Round {
    * in each. If {@code work} throws, nothing is recorded. Catching a step's failure and then making
    * another journaled call (step or elicit) always diverges on the next round (retrying the same
    * step is fine). To fall back, do it inside the step's work, or let the failure propagate; a
-   * round that catches and continues logs one WARN.
+   * round that catches and continues logs one WARN. In a round that hands off to a task, a step
+   * with no recorded entry runs nothing: it stops the round with the handoff.
    *
    * @param name the step's name, matching {@code [A-Za-z0-9_.-]{1,64}}
    * @param type the result type
@@ -284,7 +424,7 @@ public final class Round {
     requireOutsideStep();
     JavaType javaType = services.binding().getTypeFactory().constructType(type);
     int at = position;
-    if (ephemeralMethod == null) {
+    if (mode.ephemeralMethod() == null) {
       String fingerprint = Fingerprint.step(name, javaType.toCanonical());
       Optional<JournalEntry> recorded = journal.at(at);
       if (recorded.isPresent()) {
@@ -292,6 +432,11 @@ public final class Round {
         expect(entry, Kind.STEP, name, fingerprint);
         position++;
         return read(name, entry.value(), javaType);
+      }
+      if (mode.handOff()) {
+        handedOff = true;
+        stop = new TaskHandoffSignal();
+        throw stop;
       }
       JsonNode tree;
       T copy;
@@ -309,6 +454,7 @@ public final class Round {
       append(new JournalEntry(at, Kind.STEP, name, fingerprint, tree));
       position++;
       checkCap();
+      record();
       return copy;
     }
     T result = run(new StepKey(executionId, name, at), work);
@@ -336,8 +482,8 @@ public final class Round {
     rethrowIfStopped();
     Objects.requireNonNull(message, "message");
     Objects.requireNonNull(type, "type");
-    if (ephemeralMethod != null) {
-      throw new IllegalStateException("Elicitation is not available in " + ephemeralMethod);
+    if (mode.ephemeralMethod() != null) {
+      throw new IllegalStateException("Elicitation is not available in " + mode.ephemeralMethod());
     }
     int at = position;
     String key = name == null ? "elicit-" + at : validate(name);
@@ -366,10 +512,11 @@ public final class Round {
       append(new JournalEntry(at, Kind.ELICIT, key, fingerprint, tree));
     }
     position++;
-    if (journal.encodedSize(services.wire()) > services.settings().maxJournalBytes()) {
+    if (journal.encodedSize(services.wire()) > mode.maxJournalBytes()) {
       throw fail(
           new InvalidParams("Input response '" + LogSafe.clientString(key) + "' is too large"));
     }
+    record();
     return result(key, tree, type);
   }
 
@@ -381,6 +528,14 @@ public final class Round {
   /** The JSON-RPC error this round failed with, if it did. */
   public Optional<JsonRpcException> failure() {
     return Optional.ofNullable(failure);
+  }
+
+  /**
+   * Whether the round reached a step that is not journaled and handed off to a task. The step's
+   * work did not run.
+   */
+  public boolean handedOff() {
+    return handedOff;
   }
 
   /** The input the round asks for, if it suspended. */
@@ -396,6 +551,14 @@ public final class Round {
   /** The journal as this round has left it. */
   Journal journal() {
     return journal;
+  }
+
+  /**
+   * The journal as this round has left it, as clew's wire JSON: a new tree on each call. The values
+   * in it are shared with the round: keep it, but do not change it.
+   */
+  public ArrayNode journalJson() {
+    return journal.toJson(services.wire());
   }
 
   /**
@@ -642,10 +805,17 @@ public final class Round {
 
   private void checkCap() {
     int size = journal.encodedSize(services.wire());
-    if (size > services.settings().maxJournalBytes()) {
+    if (size > mode.maxJournalBytes()) {
       overCap = OptionalInt.of(size);
-      stop = new IllegalStateException("The journal is over clew.replay.max-journal-size");
+      stop = new IllegalStateException("The journal is over " + mode.capProperty());
       throw stop;
+    }
+  }
+
+  /** Gives the journal to the recorder, if the round has one. */
+  private void record() {
+    if (mode.recorder() != null) {
+      mode.recorder().record(journalJson());
     }
   }
 

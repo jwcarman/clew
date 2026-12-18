@@ -1353,4 +1353,147 @@ class ReplayTest {
           .hasMessage("params must be a JSON object");
     }
   }
+
+  @Nested
+  class Handoff {
+
+    private static final JsonNode CREATED = JSON.readTree("{\"resultType\":\"task\"}");
+
+    private final AtomicInteger work = new AtomicInteger();
+    private final List<Round> started = new ArrayList<>();
+    private final TaskHandoff handoff =
+        (round, request, ctx) -> {
+          started.add(round);
+          return CREATED;
+        };
+
+    /** Asks for the user's name, then does the work. */
+    private String worker(Round round) {
+      round.elicit(KEY, MESSAGE, Name.class);
+      return "worked " + round.step("work", Integer.class, key -> work.incrementAndGet());
+    }
+
+    /** Runs a handler in a round that hands off, as a task-capable handler class does. */
+    private Optional<JsonNode> handOff(ReplayRequest request, Function<Round, String> handler) {
+      Round round = replay.begin(request, ANONYMOUS, true);
+      boolean returned = true;
+      try {
+        handler.apply(round);
+      } catch (RuntimeException e) {
+        returned = false;
+      }
+      return replay.settle(round, request, ANONYMOUS, LABEL, returned, handoff);
+    }
+
+    @Test
+    void the_first_step_hands_off_to_the_task() {
+      ReplayRequest request = request(null, ADA);
+
+      Optional<JsonNode> settled = handOff(request, this::worker);
+
+      assertThat(settled).contains(CREATED);
+      assertThat(work).hasValue(0);
+      assertThat(started).hasSize(1);
+      Round round = started.getFirst();
+      assertThat(round.handedOff()).isTrue();
+      assertThat(round.journal().size()).isOne();
+      assertThat(round.journal().at(0).orElseThrow().value())
+          .isEqualTo(JSON.readTree("{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}"));
+    }
+
+    @Test
+    void elicits_before_the_first_step_suspend_for_input() {
+      Optional<JsonNode> first = handOff(request(null, null), this::worker);
+      String state = first.orElseThrow().get("requestState").stringValue();
+
+      Optional<JsonNode> second = handOff(request(state, ADA), this::worker);
+
+      assertThat(first.orElseThrow().get("resultType").stringValue()).isEqualTo("input_required");
+      assertThat(second).contains(CREATED);
+      assertThat(started).hasSize(1);
+      assertThat(started.getFirst().journal().pending()).isEmpty();
+      assertThat(work).hasValue(0);
+    }
+
+    @Test
+    void the_task_keeps_the_execution_id_of_the_input_rounds() {
+      Optional<JsonNode> first = handOff(request(null, null), this::worker);
+      String state = first.orElseThrow().get("requestState").stringValue();
+      String executionId =
+          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+              .decode(state, Integer.MAX_VALUE)
+              .executionId();
+
+      handOff(request(state, ADA), this::worker);
+
+      assertThat(started.getFirst().executionId()).isEqualTo(executionId);
+    }
+
+    @Test
+    void a_swallowed_handoff_still_creates_the_task() {
+      Function<Round, String> swallower =
+          round -> {
+            try {
+              return worker(round);
+            } catch (Exception e) {
+              return "swallowed";
+            }
+          };
+
+      Optional<JsonNode> settled = handOff(request(null, ADA), swallower);
+
+      assertThat(settled).contains(CREATED);
+      assertThat(started).hasSize(1);
+      assertThat(work).hasValue(0);
+    }
+
+    @Test
+    void a_handler_that_returns_before_any_step_is_not_handed_off() {
+      Optional<JsonNode> settled = handOff(request(null, null), round -> "immediate");
+
+      assertThat(settled).isEmpty();
+      assertThat(started).isEmpty();
+    }
+
+    @Test
+    void the_two_argument_begin_does_not_hand_off() {
+      Outcome outcome = run(request(null, ADA), ANONYMOUS, this::worker);
+
+      assertThat(outcome.value()).isEqualTo("worked 1");
+      assertThat(outcome.round().handedOff()).isFalse();
+    }
+
+    @Test
+    void the_plain_settle_cannot_hand_off() {
+      ReplayRequest request = request(null, ADA);
+      Round round = replay.begin(request, ANONYMOUS, true);
+      catchThrowable(() -> worker(round));
+
+      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, LABEL, false))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage("tool 'greet' cannot hand off to a task");
+    }
+
+    @Test
+    void a_failure_wins_over_a_handoff() {
+      ReplayRequest request = request(null, "{\"user_name\":{\"action\":\"bogus\"}}");
+
+      Throwable thrown = catchThrowable(() -> handOff(request, this::worker));
+
+      assertThat(thrown)
+          .isExactlyInstanceOf(InvalidParams.class)
+          .hasMessage("Invalid input response 'user_name'");
+      assertThat(started).isEmpty();
+    }
+
+    @Test
+    void settle_requires_a_handoff() {
+      ReplayRequest request = request(null, ADA);
+      Round round = replay.begin(request, ANONYMOUS, true);
+
+      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, LABEL, true, null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("handoff");
+    }
+  }
 }

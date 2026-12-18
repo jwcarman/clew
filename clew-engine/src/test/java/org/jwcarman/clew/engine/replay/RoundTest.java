@@ -50,6 +50,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -1414,6 +1415,360 @@ class RoundTest {
               "Step 'a' failed and was caught, then 'elicit-0' was journaled at the same position;"
                   + " the next round will diverge. Fall back inside the step's work or let the"
                   + " failure propagate.");
+    }
+  }
+
+  @Nested
+  class Handoff {
+
+    private final AtomicInteger work = new AtomicInteger();
+
+    private Round handingOff(Journal recorded, String responses) {
+      return new Round(
+          SERVICES,
+          new Round.Execution(
+              EXEC, recorded, responses(responses), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+          true);
+    }
+
+    private Throwable doWork(Round round) {
+      return catchThrowable(() -> round.step("work", Integer.class, key -> work.incrementAndGet()));
+    }
+
+    @Test
+    void the_first_fresh_step_hands_off_and_runs_nothing() {
+      Round round = handingOff(Journal.empty(), ADA);
+      round.elicit(KEY, MESSAGE, Name.class);
+
+      Throwable thrown = doWork(round);
+      Throwable later = doWork(round);
+
+      assertThat(thrown).isExactlyInstanceOf(TaskHandoffSignal.class);
+      assertThat(thrown.getStackTrace()).isEmpty();
+      assertThat(later).isSameAs(thrown);
+      assertThat(work).hasValue(0);
+      assertThat(round.handedOff()).isTrue();
+      assertThat(round.suspended()).isFalse();
+      assertThat(round.failure()).isEmpty();
+      assertThat(round.journal().size()).isOne();
+      assertThat(round.journal().at(0).orElseThrow().kind()).isEqualTo(Kind.ELICIT);
+      assertThat(round.journalJson())
+          .isEqualTo(
+              JSON.readTree(
+                  "[{\"k\":\"elicit\",\"n\":\"user_name\",\"f\":\""
+                      + round.journal().at(0).orElseThrow().fingerprint()
+                      + "\",\"v\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}]"));
+    }
+
+    @Test
+    void a_handler_with_no_elicits_hands_off_with_an_empty_journal() {
+      Round round = handingOff(Journal.empty(), "{}");
+
+      assertThat(doWork(round)).isExactlyInstanceOf(TaskHandoffSignal.class);
+      assertThat(round.journalJson()).isEmpty();
+    }
+
+    @Test
+    void elicits_before_the_first_step_suspend_for_input() {
+      Round round = handingOff(Journal.empty(), "{}");
+
+      Throwable thrown = askName(round);
+
+      assertThat(thrown).isExactlyInstanceOf(InputRequiredSignal.class);
+      assertThat(round.suspended()).isTrue();
+      assertThat(round.handedOff()).isFalse();
+      assertThat(round.pendingInput()).isPresent();
+      assertThat(work).hasValue(0);
+    }
+
+    @Test
+    void a_recorded_step_replays_and_the_next_fresh_step_hands_off() {
+      Round round = handingOff(answeredName(), "{}");
+
+      String replayed = round.step("a", String.class, never());
+      assertThat(replayed).isEqualTo("A");
+      assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
+      assertThat(doWork(round)).isExactlyInstanceOf(TaskHandoffSignal.class);
+      assertThat(round.journal()).isEqualTo(answeredName());
+    }
+
+    @Test
+    void a_handoff_is_not_a_divergence() {
+      Round round = handingOff(Journal.empty(), "{}");
+      doWork(round);
+
+      assertThat(catchThrowable(round::requireFullyReplayed))
+          .isExactlyInstanceOf(TaskHandoffSignal.class);
+      assertThat(round.failure()).isEmpty();
+    }
+
+    @Test
+    void a_round_that_does_not_hand_off_runs_its_first_step() {
+      Round round = fresh();
+
+      round.step("work", Integer.class, key -> work.incrementAndGet());
+
+      assertThat(work).hasValue(1);
+      assertThat(round.handedOff()).isFalse();
+    }
+
+    @Test
+    void the_journal_json_is_a_new_tree_each_time() {
+      Round round = round(answeredName());
+
+      assertThat(round.journalJson())
+          .isEqualTo(answeredName().toJson(JSON))
+          .isNotSameAs(round.journalJson());
+    }
+  }
+
+  @Nested
+  class Task_rounds {
+
+    private final List<ArrayNode> recorded = new ArrayList<>();
+
+    private static Round.TaskInputs inputs(Journal journal, String responses) {
+      return new Round.TaskInputs(
+          EXEC,
+          journal.toJson(JSON),
+          responses == null ? null : JSON.readTree(responses),
+          object(FORM),
+          NO_ARGUMENTS);
+    }
+
+    private Round task(Journal journal, String responses) {
+      return Round.forTask(SERVICES, inputs(journal, responses), 65_536, recorded::add);
+    }
+
+    @Test
+    void a_journaled_step_replays_without_handing_off() {
+      AtomicInteger runs = new AtomicInteger();
+      Round round = task(answeredName(), null);
+
+      String replayed = round.step("a", String.class, never());
+      assertThat(replayed).isEqualTo("A");
+      assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
+      int next = round.step("next", Integer.class, key -> runs.incrementAndGet());
+
+      assertThat(next).isOne();
+      assertThat(runs).hasValue(1);
+      assertThat(round.handedOff()).isFalse();
+      assertThat(round.executionId()).isEqualTo(EXEC);
+      assertThat(round.journal().size()).isEqualTo(3);
+    }
+
+    @Test
+    void the_recorder_sees_every_append_before_the_handler_continues() {
+      Round round = task(Journal.empty(), ADA);
+
+      round.step(
+          "a",
+          String.class,
+          key -> {
+            assertThat(recorded).isEmpty();
+            return "A";
+          });
+      assertThat(recorded).hasSize(1);
+      assertThat(recorded.getLast()).isEqualTo(round.journalJson()).hasSize(1);
+
+      round.elicit(KEY, MESSAGE, Name.class);
+      assertThat(recorded).hasSize(2);
+      assertThat(recorded.getLast()).isEqualTo(round.journalJson()).hasSize(2);
+
+      round.step(
+          "b",
+          String.class,
+          key -> {
+            assertThat(recorded).hasSize(2);
+            return "B";
+          });
+      assertThat(recorded).hasSize(3);
+      assertThat(recorded.getLast()).isEqualTo(round.journalJson()).hasSize(3);
+    }
+
+    @Test
+    void replayed_entries_are_not_recorded_again() {
+      Round round = task(answeredName(), null);
+
+      round.step("a", String.class, never());
+      round.elicit(KEY, MESSAGE, Name.class);
+
+      assertThat(recorded).isEmpty();
+    }
+
+    @Test
+    void an_answer_to_the_pending_elicit_is_recorded() {
+      Round round = task(pendingName(), ADA);
+
+      round.step("a", String.class, never());
+      ElicitResult<Name> result = round.elicit(KEY, MESSAGE, Name.class);
+
+      assertThat(result).isEqualTo(new Accepted<>(new Name("Ada")));
+      assertThat(recorded).hasSize(1);
+      assertThat(recorded.getLast()).isEqualTo(answeredName().toJson(JSON));
+    }
+
+    @Test
+    void an_unanswered_elicit_suspends_without_recording() {
+      Round round = task(Journal.empty(), null);
+      round.step("a", String.class, key -> "A");
+
+      Throwable thrown = askName(round);
+
+      assertThat(thrown).isExactlyInstanceOf(InputRequiredSignal.class);
+      assertThat(round.pendingInput().orElseThrow().key()).isEqualTo(KEY);
+      assertThat(recorded).hasSize(1);
+      assertThat(round.journalJson()).isEqualTo(pendingName().toJson(JSON));
+    }
+
+    @Test
+    void a_task_round_caps_at_its_own_limit() {
+      String big = "y".repeat(200);
+      Round roomy =
+          Round.forTask(services(100), inputs(Journal.empty(), null), 65_536, recorded::add);
+      Round tight = Round.forTask(SERVICES, inputs(Journal.empty(), null), 100, recorded::add);
+
+      roomy.step("big", String.class, key -> big);
+      recorded.clear();
+      Throwable thrown = catchThrowable(() -> tight.step("big", String.class, key -> big));
+
+      assertThat(roomy.overCap()).isEmpty();
+      assertThat(thrown)
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage("The journal is over clew.tasks.max-journal-size");
+      assertThat(tight.overCap()).hasValue(tight.journal().encodedSize(JSON));
+      assertThat(recorded).isEmpty();
+    }
+
+    @Test
+    void an_answer_over_the_task_cap_is_too_large_and_not_recorded() {
+      String big = "x".repeat(200);
+      Round round =
+          Round.forTask(
+              SERVICES,
+              inputs(
+                  Journal.empty(),
+                  "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"" + big + "\"}}}"),
+              150,
+              recorded::add);
+
+      Throwable thrown = askName(round);
+
+      assertThat(thrown)
+          .isExactlyInstanceOf(InvalidParams.class)
+          .hasMessage("Input response 'user_name' is too large");
+      assertThat(recorded).isEmpty();
+    }
+
+    @Test
+    void a_task_round_never_hands_off() {
+      Round round = task(Journal.empty(), null);
+
+      String ran = round.step("a", String.class, key -> "A");
+
+      assertThat(ran).isEqualTo("A");
+      assertThat(round.handedOff()).isFalse();
+    }
+
+    @Test
+    void a_task_round_binds_its_arguments() {
+      JsonNode arguments = JSON.readTree("{\"greeting\":\"Hi\"}");
+      Round round =
+          Round.forTask(
+              SERVICES,
+              new Round.TaskInputs(EXEC, JSON.createArrayNode(), null, null, arguments),
+              65_536,
+              recorded::add);
+
+      assertThat(round.arguments()).isEqualTo(arguments);
+      assertThat(round.sealedArguments()).isEqualTo(arguments);
+    }
+
+    @Test
+    void a_task_round_without_capabilities_cannot_elicit() {
+      Round round =
+          Round.forTask(
+              SERVICES,
+              new Round.TaskInputs(EXEC, JSON.createArrayNode(), null, null, NO_ARGUMENTS),
+              65_536,
+              recorded::add);
+
+      assertThat(askName(round))
+          .isExactlyInstanceOf(ProtocolError.class)
+          .extracting(e -> ((ProtocolError) e).code())
+          .isEqualTo(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY);
+    }
+
+    @Test
+    void the_task_journal_is_not_changed() {
+      ArrayNode journal = pendingName().toJson(JSON);
+      ArrayNode copy = journal.deepCopy();
+      Round round =
+          Round.forTask(
+              SERVICES,
+              new Round.TaskInputs(EXEC, journal, JSON.readTree(ADA), object(FORM), NO_ARGUMENTS),
+              65_536,
+              recorded::add);
+
+      round.step("a", String.class, never());
+      round.elicit(KEY, MESSAGE, Name.class);
+      round.step("b", String.class, key -> "B");
+
+      assertThat(journal).isEqualTo(copy);
+    }
+
+    @Test
+    void task_inputs_require_an_execution_id_a_journal_and_arguments() {
+      ArrayNode journal = JSON.createArrayNode();
+
+      assertThatThrownBy(() -> new Round.TaskInputs(null, journal, null, null, NO_ARGUMENTS))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("executionId");
+      assertThatThrownBy(() -> new Round.TaskInputs(EXEC, null, null, null, NO_ARGUMENTS))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("journal");
+      assertThatThrownBy(() -> new Round.TaskInputs(EXEC, journal, null, null, null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("arguments");
+    }
+
+    @Test
+    void input_responses_must_be_an_object() {
+      JsonNode notAnObject = JSON.readTree("[1]");
+
+      assertThatThrownBy(() ->
+              new Round.TaskInputs(EXEC, JSON.createArrayNode(), notAnObject, null, NO_ARGUMENTS))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("inputResponses must be an object");
+    }
+
+    @Test
+    void a_malformed_journal_is_rejected() {
+      Round.TaskInputs malformed =
+          new Round.TaskInputs(
+              EXEC, (ArrayNode) JSON.readTree("[\"step\"]"), null, null, NO_ARGUMENTS);
+
+      assertThatThrownBy(() -> Round.forTask(SERVICES, malformed, 65_536, recorded::add))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("Journal entry 0 is not an object");
+    }
+
+    @Test
+    void the_cap_must_be_positive_and_the_services_and_recorder_present() {
+      Round.TaskInputs none = inputs(Journal.empty(), null);
+
+      assertThatThrownBy(() -> Round.forTask(SERVICES, none, 0, recorded::add))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.max-journal-size: must be positive");
+      assertThatThrownBy(() -> Round.forTask(SERVICES, none, 100, null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("recorder");
+      assertThatThrownBy(() -> Round.forTask(null, none, 100, recorded::add))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("services");
+      assertThatThrownBy(() -> Round.forTask(SERVICES, null, 100, recorded::add))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("inputs");
     }
   }
 }
