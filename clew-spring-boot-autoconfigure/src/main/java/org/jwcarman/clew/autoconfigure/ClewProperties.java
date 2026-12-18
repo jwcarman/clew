@@ -164,7 +164,16 @@ public record ClewProperties(
    * @param maxJournalSize the largest journal a task may build, 1MB by default; must be positive
    *     and at most {@code Integer.MAX_VALUE} bytes
    * @param nodeId this node's name in the leases it holds, which must be unique across the cluster;
-   *     when unset, a random one is generated at startup. It must not be blank
+   *     when unset, a random one is generated at startup. It must not be blank, and must be at most
+   *     255 characters
+   * @param store which store keeps the tasks: {@code memory}, {@code redis} or {@code jdbc}. When
+   *     unset, a durable store module that is the only one on the classpath is used, and otherwise
+   *     memory
+   * @param maxRunning the most task executions this node runs at once, 256 by default; at least 1.
+   *     A task created or resumed beyond it is stored with no lease and does not run here; the next
+   *     read on a node with room claims it, whatever its takeover policy
+   * @param statusInterval the least time between an execution's progress status messages, one
+   *     second by default; must be positive
    */
   public record Tasks(
       @DefaultValue("1h") Duration ttl,
@@ -172,15 +181,24 @@ public record ClewProperties(
       @DefaultValue("30s") Duration leaseDuration,
       @DefaultValue("10s") Duration heartbeatInterval,
       @DefaultValue("1MB") DataSize maxJournalSize,
-      String nodeId) {
+      String nodeId,
+      String store,
+      @DefaultValue("256") int maxRunning,
+      @DefaultValue("1s") Duration statusInterval) {
 
     /**
-     * Rejects a size that does not fit in an {@code int}. The other checks are made once, by {@code
-     * TaskSettings}, when the settings bean is built.
+     * Rejects a size that does not fit in an {@code int}, and a store that is not one of the three.
+     * The other checks are made once, by {@code TaskSettings}, when the settings bean is built.
      *
-     * @throws IllegalArgumentException if the size is over {@code Integer.MAX_VALUE} bytes
+     * @throws IllegalArgumentException if the size is over {@code Integer.MAX_VALUE} bytes, or the
+     *     store is not {@code memory}, {@code redis} or {@code jdbc}
      */
     public Tasks {
+      if (store != null && !ClewTaskStores.VALID.contains(store)) {
+        throw new IllegalArgumentException(
+            "clew.tasks.store must be one of %s, but is '%s'"
+                .formatted(String.join(", ", ClewTaskStores.VALID), store));
+      }
       if (maxJournalSize != null && maxJournalSize.toBytes() > Integer.MAX_VALUE) {
         throw new IllegalArgumentException(
             "clew.tasks.max-journal-size: must be at most %d bytes, but is %d"

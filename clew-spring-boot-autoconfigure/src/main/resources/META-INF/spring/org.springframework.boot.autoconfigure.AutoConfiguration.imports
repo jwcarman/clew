@@ -1,2 +1,4 @@
 org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration
 org.jwcarman.clew.autoconfigure.ClewHttpAutoConfiguration
+org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration
+org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration

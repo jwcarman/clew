@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.task;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import tools.jackson.databind.JsonNode;
 
@@ -30,6 +31,7 @@ public record TaskPhase(
   public TaskPhase {
     Objects.requireNonNull(state, "state");
     Objects.requireNonNull(lastUpdatedAt, "lastUpdatedAt");
+    lastUpdatedAt = lastUpdatedAt.truncatedTo(ChronoUnit.MILLIS);
     boolean carriesOutcome = state == TaskState.COMPLETED || state == TaskState.FAILED;
     if (carriesOutcome && outcome == null) {
       throw new IllegalArgumentException("A " + state.wireName() + " task needs an outcome");

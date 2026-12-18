@@ -17,17 +17,24 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -47,8 +54,8 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>An execution runs its {@link TaskWork} in a task {@link Round}, which records the journal into
  * the store each time it grows. When the work ends, the execution settles the task with one store
- * update that also releases the lease: {@code completed} with the tool result, {@code failed} with
- * a protocol error (or {@code -32603} for anything unexpected, logged at WARN), or {@code
+ * write that also releases the lease: {@code completed} with the tool result, {@code failed} with a
+ * protocol error (or {@code -32603} for anything unexpected, logged at WARN), or {@code
  * input_required} for an unanswered elicit. An {@link Error} also fails the task, and is then
  * rethrown; what escapes an execution's thread is logged at ERROR.
  *
@@ -62,6 +69,17 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>A task whose lease expired is taken over lazily, when a read finds it ({@link
  * #takeOverIfAbandoned}). Closing the runner stops every local execution without settling it; its
  * lease expires, and the next read on any node takes it over.
+ *
+ * <p>A node runs at most {@link TaskSettings#maxRunning()} executions at once. Its back-pressure is
+ * the lease: a handoff or resume on a full node stores the task working with no lease and runs
+ * nothing, so the next read on any node with room claims it, whatever its takeover policy, since
+ * nothing ran that could have been lost; a full node claims nothing. An execution writes a progress
+ * status at most once per {@link TaskSettings#statusInterval()}; a report within the interval is
+ * dropped, as a later one replaces it.
+ *
+ * <p>The heartbeat is a one-shot job that schedules the next one when it ends, however it ends, so
+ * nothing thrown in one tick stops the ticks after it; what ends a tick abruptly, an {@link Error}
+ * included, is logged once at WARN.
  */
 public final class TaskRunner implements AutoCloseable {
 
@@ -69,14 +87,17 @@ public final class TaskRunner implements AutoCloseable {
   private static final String LOST = "Task execution was lost";
   private static final String CAP = "clew.tasks.max-journal-size";
   private static final String OVER_CAP = "The journal is over " + CAP;
+  private static final String MAX_RUNNING = "clew.tasks.max-running";
 
   private final TaskStore store;
   private final TaskSettings settings;
   private final Round.Services services;
   private final Clock clock;
   private final ThreadFactory threads;
-  private final ScheduledFuture<?> heartbeat;
+  private final ScheduledExecutorService scheduler;
+  private final AtomicReference<ScheduledFuture<?>> heartbeat = new AtomicReference<>();
   private final ConcurrentHashMap<String, TaskExecution> executions = new ConcurrentHashMap<>();
+  private final AtomicInteger running = new AtomicInteger();
   private final AtomicReference<Instant> lastLeaseEnd = new AtomicReference<>(Instant.MIN);
   private volatile boolean closed;
 
@@ -84,12 +105,12 @@ public final class TaskRunner implements AutoCloseable {
    * Creates the runner and schedules its heartbeat every {@link TaskSettings#heartbeatInterval()}.
    *
    * @param store where tasks live
-   * @param settings this node's ID, the lease timings and the journal cap
+   * @param settings this node's ID, the lease timings, the journal cap and the limits
    * @param services what each task's round needs
    * @param clock the time leases and states are stamped with
    * @param threads makes each execution's thread; virtual threads are expected
-   * @param heartbeat runs the heartbeat; the runner cancels its job on close, but never shuts it
-   *     down
+   * @param heartbeat runs the heartbeat, one tick at a time; the runner cancels its job on close,
+   *     but never shuts it down
    */
   public TaskRunner(
       TaskStore store,
@@ -103,10 +124,8 @@ public final class TaskRunner implements AutoCloseable {
     this.services = Objects.requireNonNull(services, "services");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.threads = Objects.requireNonNull(threads, "threads");
-    long period = settings.heartbeatInterval().toNanos();
-    this.heartbeat =
-        Objects.requireNonNull(heartbeat, "heartbeat")
-            .scheduleWithFixedDelay(this::beat, period, period, TimeUnit.NANOSECONDS);
+    this.scheduler = Objects.requireNonNull(heartbeat, "heartbeat");
+    armHeartbeat();
   }
 
   /**
@@ -115,45 +134,88 @@ public final class TaskRunner implements AutoCloseable {
    * @param claimed the task, working and already holding this node's lease
    * @param work what the task runs
    * @throws IllegalArgumentException if the task is not working under this node's lease
-   * @throws IllegalStateException if the runner is closed or the task is already running here
+   * @throws IllegalStateException if the runner is closed, the task is already running here, or
+   *     this node already runs as many executions as it may
    */
   public void start(TaskRecord claimed, TaskWork work) {
     Objects.requireNonNull(claimed, "claimed");
     Objects.requireNonNull(work, "work");
     requireOpen();
-    String taskId = claimed.taskId();
     Lease lease = claimed.lease();
     if (claimed.phase().state() != TaskState.WORKING
         || lease == null
         || !settings.nodeId().equals(lease.owner())) {
       throw new IllegalArgumentException(
-          "Task " + taskId + " is not held by node " + settings.nodeId());
+          "Task " + claimed.taskId() + " is not held by node " + settings.nodeId());
     }
-    TaskExecution execution =
-        new TaskExecution(
-            taskId, lease, threads, running -> run(running, claimed, work), this::uncaught);
-    if (executions.putIfAbsent(taskId, execution) != null) {
-      throw new IllegalStateException("Task " + taskId + " is already running on this node");
+    if (!reserve()) {
+      throw new IllegalStateException(
+          "Node "
+              + settings.nodeId()
+              + " already runs as many tasks as "
+              + MAX_RUNNING
+              + " allows");
     }
-    if (closed) {
-      executions.remove(taskId, execution);
-      requireOpen();
+    begin(claimed, work);
+  }
+
+  /**
+   * Stores a new task and runs it on this node. With room for another execution, the task is stored
+   * under a new lease of this node and started. On a node at its cap it is stored with no lease,
+   * and nothing runs here: the next read on any node with room claims it.
+   *
+   * <p>If the task is stored but cannot start (the runner closed in between), it fails with {@code
+   * -32603}, logged at WARN, rather than wait for a takeover.
+   *
+   * @param initial the new task, working, with no lease
+   * @param work what the task runs
+   * @return the task as this call left it
+   * @throws IllegalStateException if the runner is closed, or the store refuses the task
+   */
+  public TaskRecord handOff(TaskRecord initial, TaskWork work) {
+    Objects.requireNonNull(initial, "initial");
+    Objects.requireNonNull(work, "work");
+    requireOpen();
+    Instant now = clock.instant();
+    if (!reserve()) {
+      LOG.debug(
+          "Node {} is at {}; task {} waits for a takeover",
+          settings.nodeId(),
+          MAX_RUNNING,
+          initial.taskId());
+      return store.create(initial.withLease(null));
     }
-    execution.start();
+    TaskRecord created;
+    boolean stored = false;
+    try {
+      created = store.create(initial.withLease(newLease(now)));
+      stored = true;
+    } finally {
+      if (!stored) {
+        release();
+      }
+    }
+    try {
+      begin(created, work);
+      return created;
+    } catch (RuntimeException e) {
+      return orphaned(created, e);
+    }
   }
 
   /**
    * Resumes a task waiting for input, when the caller owns it and the responses answer its pending
    * key: atomically moves it to working under a new lease of this node and starts it. Of concurrent
    * resumes, on any nodes, one wins. While an earlier execution of the task still runs on this
-   * node, nothing is resumed.
+   * node, nothing is resumed. On a node at its cap the task resumes with the answer and no lease,
+   * and nothing runs here: the next read on any node with room claims it.
    *
    * @param taskId the task
-   * @param principal the caller's principal, compared with the task's own inside the atomic update;
+   * @param principal the caller's principal, compared with the task's own inside the atomic resume;
    *     null for anonymous
    * @param inputResponses the client's {@code inputResponses} object
    * @param workFor the work of a tool, by name; null if the tool is gone, which fails the task
-   * @return the resumed task, if this call resumed it
+   * @return the resumed task, if this call resumed it, running here or waiting for a takeover
    * @throws IllegalArgumentException if the responses are not an object
    * @throws IllegalStateException if the runner is closed
    */
@@ -173,23 +235,23 @@ public final class TaskRunner implements AutoCloseable {
       return Optional.empty();
     }
     Instant now = clock.instant();
+    if (!reserve()) {
+      LOG.debug(
+          "Node {} is at {}; task {} waits for a takeover", settings.nodeId(), MAX_RUNNING, taskId);
+      return store.resume(taskId, principal, inputResponses, null, now);
+    }
     Lease lease = newLease(now);
-    Optional<TaskRecord> updated =
-        store.update(
-            taskId,
-            current ->
-                !Objects.equals(current.request().principal(), principal) || current.expired(now)
-                    ? current
-                    : current.resume(inputResponses, lease, now));
-    return launch(updated.orElse(null), lease, workFor);
+    return launch(
+        () -> store.resume(taskId, principal, inputResponses, lease, now), lease, workFor);
   }
 
   /**
    * Takes over a working task whose lease has expired. With {@link TakeoverPolicy#RESUME} this node
    * claims the lease atomically and runs the task again, replaying its journal; with {@link
-   * TakeoverPolicy#FAIL} the task fails with {@code -32603 "Task execution was lost"}. A task with
-   * a live lease, one not working, one already running here, or one claimed first by another node
-   * is left alone.
+   * TakeoverPolicy#FAIL} the task fails with {@code -32603 "Task execution was lost"}. A working
+   * task with no lease was never started, so nothing was lost: it is claimed and run whatever its
+   * policy. A task with a live lease, one not working, one already running here, or one claimed
+   * first by another node is left alone, and so is a task to claim while this node is at its cap.
    *
    * @param read the task as the caller read it
    * @param workFor the work of a tool, by name; null if the tool is gone, which fails the task
@@ -204,20 +266,21 @@ public final class TaskRunner implements AutoCloseable {
     if (closed || !abandoned(read, now) || executions.containsKey(taskId)) {
       return Optional.empty();
     }
-    if (read.request().onTakeover() == TakeoverPolicy.FAIL) {
-      JsonNode lost = lost();
-      Optional<TaskRecord> failed =
-          store.update(
-              taskId,
-              current ->
-                  abandoned(current, now) ? current.settle(TaskState.FAILED, lost, now) : current);
-      return failed.filter(task -> settled(task, TaskState.FAILED, lost, now));
+    // FAIL applies only to a lease that expired: an execution existed and was lost. A task with no
+    // lease is waiting for room, so it is claimed whatever its policy.
+    if (read.lease() != null && read.request().onTakeover() == TakeoverPolicy.FAIL) {
+      return store.failAbandoned(taskId, lost(), now);
+    }
+    if (!reserve()) {
+      LOG.debug(
+          "Node {} is at {}; task {} is left to another node",
+          settings.nodeId(),
+          MAX_RUNNING,
+          taskId);
+      return Optional.empty();
     }
     Lease lease = newLease(now);
-    Optional<TaskRecord> claimed =
-        store.update(
-            taskId, current -> abandoned(current, now) ? current.claim(lease, now) : current);
-    return launch(claimed.orElse(null), lease, workFor);
+    return launch(() -> store.claim(taskId, lease, now), lease, workFor);
   }
 
   /**
@@ -227,13 +290,19 @@ public final class TaskRunner implements AutoCloseable {
   @Override
   public void close() {
     closed = true;
-    heartbeat.cancel(false);
+    heartbeat.get().cancel(false);
     executions.values().forEach(TaskExecution::stop);
   }
 
   /** Whether the task is running on this node. */
   boolean isRunning(String taskId) {
     return executions.containsKey(taskId);
+  }
+
+  /** How many unconfirmed renewals the task's execution here keeps; 0 if it does not run here. */
+  int pendingLeases(String taskId) {
+    TaskExecution execution = executions.get(taskId);
+    return execution == null ? 0 : execution.pendingLeases();
   }
 
   private void requireOpen() {
@@ -243,47 +312,118 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /**
-   * Starts the task if {@code record}, the store's answer to a claim, holds the lease the claim
-   * made.
+   * Starts the task a claim or resume made {@code lease} for, on a slot already reserved. {@code
+   * acquire} is that store call; empty if it did not apply. The slot is freed unless an execution
+   * takes it.
    */
   private Optional<TaskRecord> launch(
-      TaskRecord task, Lease lease, Function<String, TaskWork> workFor) {
-    if (task == null || !lease.equals(task.lease())) {
-      return Optional.empty();
-    }
-    String tool = task.request().toolName();
-    TaskWork work = workFor.apply(tool);
-    if (work == null) {
-      Instant now = clock.instant();
-      JsonNode lost = lost();
-      Optional<TaskRecord> failed =
-          store.update(
-              task.taskId(),
-              current ->
-                  current.phase().state() == TaskState.WORKING && lease.equals(current.lease())
-                      ? current.settle(TaskState.FAILED, lost, now)
-                      : current);
-      failed = failed.filter(after -> settled(after, TaskState.FAILED, lost, now));
-      if (failed.isPresent()) {
-        LOG.warn(
-            "Task {} cannot run: its tool '{}' is not registered on node {}; the task failed with"
-                + " \"{}\"",
-            task.taskId(),
-            tool,
-            settings.nodeId(),
-            LOST);
+      Supplier<Optional<TaskRecord>> acquire, Lease lease, Function<String, TaskWork> workFor) {
+    boolean handed = false;
+    try {
+      TaskRecord task = acquire.get().orElse(null);
+      if (task == null) {
+        return Optional.empty();
       }
-      return failed;
+      String tool = task.request().toolName();
+      TaskWork work = workFor.apply(tool);
+      if (work == null) {
+        return goneTool(task, tool, lease);
+      }
+      handed = true;
+      begin(task, work);
+      return Optional.of(task);
+    } finally {
+      if (!handed) {
+        release();
+      }
     }
-    start(task, work);
-    return Optional.of(task);
   }
 
-  /** Whether {@code record} shows the settle into this state and outcome, made at {@code at}. */
-  private static boolean settled(TaskRecord task, TaskState state, JsonNode outcome, Instant at) {
-    return task.phase().state() == state
-        && at.equals(task.phase().lastUpdatedAt())
-        && Objects.equals(outcome, task.phase().outcome());
+  /** Fails a task this node holds whose tool is not registered here. */
+  private Optional<TaskRecord> goneTool(TaskRecord task, String tool, Lease lease) {
+    Instant now = clock.instant();
+    JsonNode lost = lost();
+    if (!store.settle(task.taskId(), lease, TaskState.FAILED, lost, now)) {
+      return Optional.empty();
+    }
+    LOG.warn(
+        "Task {} cannot run: its tool '{}' is not registered on node {}; the task failed with"
+            + " \"{}\"",
+        task.taskId(),
+        tool,
+        settings.nodeId(),
+        LOST);
+    // Only this lease could have changed the task since the claim, so this is what is stored.
+    return Optional.of(task.settle(TaskState.FAILED, lost, now));
+  }
+
+  /**
+   * Runs the task on a new thread, on a slot already reserved: the execution frees the slot when it
+   * ends, and a start that fails frees it at once.
+   *
+   * @throws IllegalStateException if the runner is closed or the task is already running here
+   */
+  private void begin(TaskRecord claimed, TaskWork work) {
+    String taskId = claimed.taskId();
+    TaskExecution mapped = null;
+    boolean started = false;
+    try {
+      TaskExecution execution =
+          new TaskExecution(
+              taskId,
+              claimed.request().createdAt().plus(claimed.request().ttl()),
+              claimed.lease(),
+              threads,
+              body -> run(body, claimed, work),
+              this::uncaught);
+      if (executions.putIfAbsent(taskId, execution) != null) {
+        throw new IllegalStateException("Task " + taskId + " is already running on this node");
+      }
+      mapped = execution;
+      requireOpen();
+      execution.start();
+      started = true;
+    } finally {
+      if (!started) {
+        if (mapped != null) {
+          executions.remove(taskId, mapped);
+        }
+        release();
+      }
+    }
+  }
+
+  /**
+   * Fails a task that was stored under this node's lease but could not start, so that it does not
+   * wait for a takeover; returns the task as this call left it.
+   */
+  private TaskRecord orphaned(TaskRecord created, RuntimeException cause) {
+    Instant now = clock.instant();
+    JsonNode error = error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
+    if (!store.settle(created.taskId(), created.lease(), TaskState.FAILED, error, now)) {
+      return store.get(created.taskId()).orElse(created);
+    }
+    LOG.warn(
+        "Task {} (tool '{}') was created but could not start on node {}; the task failed with"
+            + " \"{}\"",
+        created.taskId(),
+        created.request().toolName(),
+        settings.nodeId(),
+        ErrorCodes.INTERNAL_ERROR_MESSAGE,
+        cause);
+    // Only this lease could have changed the task since it was created, so this is what is stored.
+    return created.settle(TaskState.FAILED, error, now);
+  }
+
+  /** Takes a slot for one more execution, if this node is under its cap. */
+  private boolean reserve() {
+    int max = settings.maxRunning();
+    return running.getAndUpdate(count -> count < max ? count + 1 : count) < max;
+  }
+
+  /** Frees a slot. */
+  private void release() {
+    running.decrementAndGet();
   }
 
   /** A working task whose lease has run out, or that has none, and whose ttl has not. */
@@ -301,47 +441,128 @@ public final class TaskRunner implements AutoCloseable {
   private Lease newLease(Instant now) {
     Instant end =
         lastLeaseEnd.accumulateAndGet(
-            now.plus(settings.leaseDuration()),
-            (last, next) -> next.isAfter(last) ? next : last.plusNanos(1));
+            now.plus(settings.leaseDuration()).truncatedTo(ChronoUnit.MILLIS),
+            (last, next) -> next.isAfter(last) ? next : last.plusMillis(1));
     return new Lease(settings.nodeId(), end);
   }
 
-  /** Whether the task is working under one of the execution's leases. */
-  private static boolean fencedBy(TaskExecution execution, TaskRecord task) {
-    return task.phase().state() == TaskState.WORKING && execution.holds(task.lease());
+  /**
+   * Makes a fenced write under each of the execution's leases in turn, until one applies: the store
+   * applies it only while the task is working under that lease.
+   *
+   * <p>When every lease read is refused, the leases are read again and any new one is tried: a
+   * heartbeat may have renewed the lease between the read and the store call. The renewal names its
+   * lease ({@link TaskExecution#renewing}) before the store applies it, so a second read sees it.
+   * The write is refused only when no lease is left untried.
+   *
+   * @return whether the write applied
+   */
+  private static boolean fenced(TaskExecution execution, Predicate<Lease> write) {
+    Set<Lease> tried = new HashSet<>();
+    List<Lease> untried = execution.leases();
+    while (!untried.isEmpty()) {
+      for (Lease held : untried) {
+        tried.add(held);
+        if (write.test(held)) {
+          return true;
+        }
+      }
+      untried = execution.leases().stream().filter(lease -> !tried.contains(lease)).toList();
+    }
+    return false;
   }
 
-  /** Applies {@code change} only while the task is working under the execution's own lease. */
-  private Optional<TaskRecord> fenced(TaskExecution execution, UnaryOperator<TaskRecord> change) {
-    return store.update(
-        execution.taskId(),
-        current -> fencedBy(execution, current) ? change.apply(current) : current);
+  /** Schedules the next tick, unless the runner is closed. */
+  private void armHeartbeat() {
+    if (closed) {
+      return;
+    }
+    long delay = settings.heartbeatInterval().toNanos();
+    ScheduledFuture<?> next = scheduler.schedule(new Tick(), delay, TimeUnit.NANOSECONDS);
+    heartbeat.set(next);
+    // A close between the check above and the set cancelled the previous tick, not this one.
+    if (closed) {
+      next.cancel(false);
+    }
   }
 
+  /** One heartbeat; the next is scheduled however this one ends. */
+  private void tick() {
+    try {
+      beat();
+    } finally {
+      armHeartbeat();
+    }
+  }
+
+  /**
+   * One heartbeat as a task of its own, so that whatever ends it abruptly, an {@link Error}
+   * included, is logged once at WARN rather than kept unseen in the scheduler's future.
+   */
+  private final class Tick extends FutureTask<Void> {
+
+    Tick() {
+      super(TaskRunner.this::tick, null);
+    }
+
+    @Override
+    protected void done() {
+      if (isCancelled()) {
+        return;
+      }
+      try {
+        get();
+      } catch (ExecutionException e) {
+        Throwable cause = e.getCause();
+        LOG.warn(
+            "A heartbeat on node {} ended with {}; the next heartbeat runs as scheduled",
+            settings.nodeId(),
+            cause.getClass().getName(),
+            cause);
+      } catch (InterruptedException _) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  /** Renews every lease; the failures of one tick are logged once, at WARN. */
   private void beat() {
+    int failures = 0;
+    String firstTask = null;
+    RuntimeException firstFailure = null;
     for (TaskExecution execution : executions.values()) {
       if (!execution.stopped()) {
         try {
           renew(execution);
         } catch (RuntimeException e) {
-          LOG.warn(
-              "Renewing the lease of task {} failed; the next heartbeat tries again",
-              execution.taskId(),
-              e);
+          failures++;
+          if (firstFailure == null) {
+            firstTask = execution.taskId();
+            firstFailure = e;
+          }
         }
       }
     }
+    if (firstFailure != null) {
+      LOG.warn(
+          "Renewing the lease of task {} failed ({} failed in this heartbeat); the next heartbeat"
+              + " tries again",
+          firstTask,
+          failures,
+          firstFailure);
+    }
   }
 
+  /**
+   * Renews the execution's lease to a new one, from whichever lease it may hold: its own, or one a
+   * renewal that threw may have stored. Fails nothing if the store throws; the new lease then stays
+   * accepted until a later renewal is confirmed, or it has expired and a newer one was minted.
+   */
   private void renew(TaskExecution execution) {
     Instant now = clock.instant();
     Lease renewed = newLease(now);
-    execution.renewing(renewed);
-    // If the store applies the renewal and then throws, renewing stays set, so this execution's
-    // writes still pass; the next beat renews from a lease it cannot match and stops the
-    // execution, conservatively.
-    Optional<TaskRecord> after = fenced(execution, current -> current.withLease(renewed));
-    if (after.isPresent() && !after.get().expired(now) && renewed.equals(after.get().lease())) {
+    execution.renewing(renewed, now);
+    if (renewFromAny(execution, renewed) && !execution.expired(now)) {
       execution.renewed(renewed);
       return;
     }
@@ -349,6 +570,22 @@ public final class TaskRunner implements AutoCloseable {
         "Task {} is cancelled, expired or under another lease; stopping it here",
         execution.taskId());
     execution.stop();
+  }
+
+  /**
+   * Whether the store renewed the lease to {@code renewed} from one the execution may hold: its
+   * own, then each unconfirmed one, newest first. The lease just minted is never tried as the one
+   * held, unless it is also the execution's own.
+   */
+  private boolean renewFromAny(TaskExecution execution, Lease renewed) {
+    Lease own = execution.lease();
+    for (Lease held : execution.leases()) {
+      boolean minted = held.equals(renewed) && !held.equals(own);
+      if (!minted && store.renewLease(execution.taskId(), held, renewed)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void uncaught(Thread thread, Throwable thrown) {
@@ -363,6 +600,7 @@ public final class TaskRunner implements AutoCloseable {
       }
     } finally {
       executions.remove(claimed.taskId(), execution);
+      release();
     }
   }
 
@@ -403,7 +641,7 @@ public final class TaskRunner implements AutoCloseable {
         Round escaped = round;
         conclude(
             execution,
-            taskId,
+            claimed,
             () -> {
               Instant now = clock.instant();
               return fromRound(taskId, tool, escaped, now)
@@ -414,11 +652,12 @@ public final class TaskRunner implements AutoCloseable {
     Round ran = round;
     JsonNode returned = result;
     RuntimeException failure = thrown;
-    conclude(execution, taskId, () -> outcome(taskId, tool, ran, returned, failure));
+    conclude(execution, claimed, () -> outcome(taskId, tool, ran, returned, failure));
   }
 
   /** Takes the execution off the map, then settles the task unless the execution was stopped. */
-  private void conclude(TaskExecution execution, String taskId, Supplier<Settlement> outcome) {
+  private void conclude(TaskExecution execution, TaskRecord claimed, Supplier<Settlement> outcome) {
+    String taskId = claimed.taskId();
     // Leaving the map before settling: a resume on this node is refused while the execution is
     // mapped, and only this settle can make the task waiting for input again, so a resume right
     // after it finds the map free.
@@ -437,8 +676,7 @@ public final class TaskRunner implements AutoCloseable {
     try {
       // Building the outcome writes trees (the pending request, the journal), so it fails here too.
       Settlement settlement = outcome.get();
-      Optional<TaskRecord> after = fenced(execution, settlement.change());
-      if (settlement.warning() != null && after.filter(settlement::tookEffect).isPresent()) {
+      if (fenced(execution, settlement.write()) && settlement.warning() != null) {
         settlement.warning().run();
       }
     } catch (RuntimeException e) {
@@ -462,9 +700,7 @@ public final class TaskRunner implements AutoCloseable {
   /** Writes the round's journal; if the execution no longer holds the task, stops it. */
   private void recordJournal(TaskExecution execution, ArrayNode journal) {
     if (!execution.stopped()) {
-      Optional<TaskRecord> after = fenced(execution, current -> current.withJournal(journal));
-      // The stored journal itself confirms the write; the fence could read differently now.
-      if (after.isPresent() && journal.equals(after.get().journal())) {
+      if (fenced(execution, held -> store.recordJournal(execution.taskId(), held, journal))) {
         return;
       }
       execution.abandon();
@@ -478,31 +714,19 @@ public final class TaskRunner implements AutoCloseable {
       return;
     }
     Instant now = clock.instant();
-    fenced(
-        execution,
-        current -> current.withPhase(new TaskPhase(TaskState.WORKING, message, now, null)));
+    if (execution.statusDue(now, settings.statusInterval())
+        && fenced(execution, held -> store.reportStatus(execution.taskId(), held, message, now))) {
+      execution.statusWritten(now);
+    }
   }
 
   /**
-   * How a settle changes the task, and the WARN to log only if that change took effect.
+   * How a settle writes the task, and the WARN to log only if that write applied.
    *
-   * @param change the change
-   * @param state the state it settles into
-   * @param outcome the outcome it settles with
-   * @param at when it settles
+   * @param write the store write, fenced by the lease it is given
    * @param warning the WARN, or null for none
    */
-  private record Settlement(
-      UnaryOperator<TaskRecord> change,
-      TaskState state,
-      JsonNode outcome,
-      Instant at,
-      Runnable warning) {
-
-    boolean tookEffect(TaskRecord after) {
-      return settled(after, state, outcome, at);
-    }
-  }
+  private record Settlement(Predicate<Lease> write, Runnable warning) {}
 
   /** The settle, in the order a plain round settles. */
   private Settlement outcome(
@@ -516,7 +740,7 @@ public final class TaskRunner implements AutoCloseable {
       return fromRound.get();
     }
     if (thrown instanceof JsonRpcException protocol) {
-      return failed(error(protocol), now, null);
+      return failed(taskId, error(protocol), now, null);
     }
     if (thrown != null) {
       return unexpected(taskId, tool, thrown, now);
@@ -524,7 +748,7 @@ public final class TaskRunner implements AutoCloseable {
     try {
       round.requireFullyReplayed();
     } catch (JsonRpcException diverged) {
-      return failed(error(diverged), now, null);
+      return failed(taskId, error(diverged), now, null);
     } catch (RuntimeException e) {
       return unexpected(taskId, tool, e, now);
     }
@@ -533,11 +757,7 @@ public final class TaskRunner implements AutoCloseable {
           taskId, tool, new IllegalStateException("The task's work returned null"), now);
     }
     return new Settlement(
-        current -> current.settle(TaskState.COMPLETED, result, now),
-        TaskState.COMPLETED,
-        result,
-        now,
-        null);
+        held -> store.settle(taskId, held, TaskState.COMPLETED, result, now), null);
   }
 
   /**
@@ -550,12 +770,13 @@ public final class TaskRunner implements AutoCloseable {
     }
     Optional<JsonRpcException> failure = round.failure();
     if (failure.isPresent()) {
-      return Optional.of(failed(error(failure.get()), now, null));
+      return Optional.of(failed(taskId, error(failure.get()), now, null));
     }
     if (round.overCap().isPresent()) {
       int size = round.overCap().getAsInt();
       return Optional.of(
           failed(
+              taskId,
               error(ErrorCodes.INTERNAL_ERROR, OVER_CAP, null),
               now,
               () ->
@@ -574,26 +795,19 @@ public final class TaskRunner implements AutoCloseable {
       ArrayNode journal = round.journalJson();
       return Optional.of(
           new Settlement(
-              current -> current.awaitInput(pending.key(), request, journal, now),
-              TaskState.INPUT_REQUIRED,
-              null,
-              now,
-              null));
+              held -> store.awaitInput(taskId, held, pending.key(), request, journal, now), null));
     }
     return Optional.empty();
   }
 
-  private static Settlement failed(JsonNode error, Instant now, Runnable warning) {
+  private Settlement failed(String taskId, JsonNode error, Instant now, Runnable warning) {
     return new Settlement(
-        current -> current.settle(TaskState.FAILED, error, now),
-        TaskState.FAILED,
-        error,
-        now,
-        warning);
+        held -> store.settle(taskId, held, TaskState.FAILED, error, now), warning);
   }
 
   private Settlement unexpected(String taskId, String tool, Throwable thrown, Instant now) {
     return failed(
+        taskId,
         error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null),
         now,
         () ->
@@ -612,6 +826,7 @@ public final class TaskRunner implements AutoCloseable {
    */
   private Settlement abnormal(String taskId, String tool, Instant now) {
     return failed(
+        taskId,
         error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null),
         now,
         () ->

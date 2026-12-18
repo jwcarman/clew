@@ -25,6 +25,8 @@
     <!-- Expected: the failing-startup tests make Spring log each cancelled refresh. -->
     <logger name="org.springframework.context.annotation.AnnotationConfigApplicationContext" level="ERROR"/>
     <logger name="org.springframework.boot.web.context.servlet.AnnotationConfigServletWebApplicationContext" level="ERROR"/>
+    <!-- Expected on macOS: netty's DNS resolver notes that its native macOS provider is absent. -->
+    <logger name="io.netty.resolver.dns.DnsServerAddressStreamProviders" level="ERROR"/>
     <root level="WARN">
         <appender-ref ref="CONSOLE"/>
     </root>

@@ -33,7 +33,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 class ClewHandlerScannerTaskTest {
 
   private final ApplicationContextRunner runner =
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
 
   /** A required task tool whose takeover fails the task, and a plain tool. */

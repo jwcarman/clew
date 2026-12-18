@@ -46,7 +46,7 @@ class ClewHandlerScannerEdgeTest {
   private static final String PROTOTYPE = "prototype";
 
   private final ApplicationContextRunner runner =
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
 
   /** A tool bean. */

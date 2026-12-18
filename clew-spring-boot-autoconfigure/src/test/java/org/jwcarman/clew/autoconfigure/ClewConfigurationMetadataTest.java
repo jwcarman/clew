@@ -32,7 +32,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.convert.DurationStyle;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -100,6 +99,9 @@ class ClewConfigurationMetadataTest {
               "clew.tasks.heartbeat-interval",
               "clew.tasks.max-journal-size",
               "clew.tasks.node-id",
+              "clew.tasks.store",
+              "clew.tasks.max-running",
+              "clew.tasks.status-interval",
               "clew.banner.enabled");
       assertThat(properties.get("clew.tasks.ttl").get("defaultValue").asString()).isEqualTo("1h");
       assertThat(properties.get("clew.tasks.poll-interval").get("defaultValue").asString())
@@ -111,6 +113,11 @@ class ClewConfigurationMetadataTest {
       assertThat(properties.get("clew.tasks.max-journal-size").get("defaultValue").asString())
           .isEqualTo("1MB");
       assertThat(properties.get("clew.tasks.node-id").has("defaultValue")).isFalse();
+      assertThat(properties.get("clew.tasks.store").has("defaultValue")).isFalse();
+      assertThat(properties.get("clew.tasks.max-running").get("defaultValue").asInt())
+          .isEqualTo(256);
+      assertThat(properties.get("clew.tasks.status-interval").get("defaultValue").asString())
+          .isEqualTo("1s");
       assertThat(properties.get("clew.replay.token-ttl").get("defaultValue").asString())
           .isEqualTo("10m");
       assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())
@@ -128,12 +135,26 @@ class ClewConfigurationMetadataTest {
     }
 
     @Test
+    void the_redis_key_prefix_default_is_listed() throws Exception {
+      assertThat(properties().get("clew.tasks.redis.key-prefix").get("defaultValue").asString())
+          .isEqualTo("clew:task:");
+    }
+
+    @Test
+    void the_jdbc_table_name_default_is_listed() throws Exception {
+      assertThat(properties().get("clew.tasks.jdbc.table-name").get("defaultValue").asString())
+          .isEqualTo("clew_task");
+    }
+
+    @Test
     void the_metadata_lists_exactly_the_record_components() throws Exception {
       Set<String> expected = new TreeSet<>();
       addComponents(expected, "clew.server.", ClewProperties.Server.class);
       addComponents(expected, "clew.http.", ClewProperties.Http.class);
       addComponents(expected, "clew.replay.", ClewProperties.Replay.class);
       addComponents(expected, "clew.tasks.", ClewProperties.Tasks.class);
+      addComponents(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
+      addComponents(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addComponents(expected, "clew.banner.", ClewProperties.Banner.class);
 
       assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
@@ -146,7 +167,7 @@ class ClewConfigurationMetadataTest {
     @Test
     void the_listed_defaults_are_the_bound_defaults() throws Exception {
       Map<String, JsonNode> properties = properties();
-      new ApplicationContextRunner()
+      ClewTestRunners.applicationContext()
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
           .run(context -> {
             ClewProperties bound = context.getBean(ClewProperties.class);
@@ -212,6 +233,8 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.http.", ClewProperties.Http.class);
       addTypes(expected, "clew.replay.", ClewProperties.Replay.class);
       addTypes(expected, "clew.tasks.", ClewProperties.Tasks.class);
+      addTypes(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
+      addTypes(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addTypes(expected, "clew.banner.", ClewProperties.Banner.class);
 
       Map<String, String> listed = new HashMap<>();

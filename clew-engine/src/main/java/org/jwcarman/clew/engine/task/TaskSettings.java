@@ -30,7 +30,8 @@ import java.util.Objects;
  *     than the lease duration
  * @param maxJournalBytes the largest a task's journal may grow, in bytes ({@code max-journal-size})
  * @param nodeId this node's name in the leases it holds ({@code node-id}); it must be unique across
- *     the cluster, since a lease is fenced by it
+ *     the cluster, since a lease is fenced by it, and at most 255 characters
+ * @param limits how many executions this node runs at once, and how often one reports progress
  */
 public record TaskSettings(
     Duration ttl,
@@ -38,18 +39,38 @@ public record TaskSettings(
     Duration leaseDuration,
     Duration heartbeatInterval,
     int maxJournalBytes,
-    String nodeId) {
+    String nodeId,
+    Limits limits) {
+
+  /**
+   * What bounds a node's work.
+   *
+   * @param maxRunning the most executions this node runs at once ({@code max-running}); at least 1
+   * @param statusInterval the least time between an execution's progress status writes ({@code
+   *     status-interval})
+   */
+  public record Limits(int maxRunning, Duration statusInterval) {
+
+    /** Returns the defaults: 256 executions at once, and a status write at most every second. */
+    public static Limits defaults() {
+      return new Limits(256, Duration.ofSeconds(1));
+    }
+  }
 
   private static final String PREFIX = "clew.tasks.";
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final int NODE_ID_BYTES = 8;
+
+  /** The longest node ID: a durable store keeps the lease owner in a column this wide. */
+  private static final int MAX_NODE_ID_LENGTH = 255;
 
   /**
    * Checks the settings.
    *
    * @throws IllegalArgumentException if a duration is not positive, the ttl is over {@link
    *     TaskRequest#MAX_TTL}, the heartbeat is not shorter than the lease, the journal cap is not
-   *     positive, or the node ID is blank
+   *     positive, the node ID is blank or over 255 characters, the running cap is below 1, or the
+   *     status interval is not positive
    */
   public TaskSettings {
     Objects.requireNonNull(ttl, "ttl");
@@ -57,6 +78,7 @@ public record TaskSettings(
     Objects.requireNonNull(leaseDuration, "leaseDuration");
     Objects.requireNonNull(heartbeatInterval, "heartbeatInterval");
     Objects.requireNonNull(nodeId, "nodeId");
+    Objects.requireNonNull(limits, "limits");
     requirePositive("ttl", ttl);
     requirePositive("poll-interval", pollInterval);
     requirePositive("lease-duration", leaseDuration);
@@ -82,12 +104,26 @@ public record TaskSettings(
     if (nodeId.isBlank()) {
       throw new IllegalArgumentException(PREFIX + "node-id must not be blank");
     }
+    if (nodeId.length() > MAX_NODE_ID_LENGTH) {
+      throw new IllegalArgumentException(
+          PREFIX
+              + "node-id must be at most "
+              + MAX_NODE_ID_LENGTH
+              + " characters, but is "
+              + nodeId.length());
+    }
+    if (limits.maxRunning() < 1) {
+      throw new IllegalArgumentException(
+          PREFIX + "max-running must be at least 1, but was " + limits.maxRunning());
+    }
+    Objects.requireNonNull(limits.statusInterval(), "statusInterval");
+    requirePositive("status-interval", limits.statusInterval());
   }
 
   /**
    * Returns the defaults: a one-hour ttl, a one-second poll interval, 30-second leases renewed
-   * every 10 seconds, a 1 MiB journal, and a new random node ID on each call, so no two runners
-   * share one.
+   * every 10 seconds, a 1 MiB journal, 256 executions at once, a status write at most every second,
+   * and a new random node ID on each call, so no two runners share one.
    */
   public static TaskSettings defaults() {
     return new TaskSettings(
@@ -96,7 +132,18 @@ public record TaskSettings(
         Duration.ofSeconds(30),
         Duration.ofSeconds(10),
         1_048_576,
-        randomNodeId());
+        randomNodeId(),
+        Limits.defaults());
+  }
+
+  /** Returns the most executions this node runs at once. */
+  public int maxRunning() {
+    return limits.maxRunning();
+  }
+
+  /** Returns the least time between an execution's progress status writes. */
+  public Duration statusInterval() {
+    return limits.statusInterval();
   }
 
   /** Returns a new random node ID: 64 random bits as 16 lowercase hex characters. */

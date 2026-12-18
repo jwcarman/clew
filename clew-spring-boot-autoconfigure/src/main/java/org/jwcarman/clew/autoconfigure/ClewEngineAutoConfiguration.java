@@ -58,6 +58,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -224,12 +225,17 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
-   * Where tasks live: in memory, unless the application supplies a {@link TaskStore}, which is what
-   * lets tasks outlive a node and be taken over by another.
+   * Where tasks live: in memory, unless a store module or the application supplies a {@link
+   * TaskStore}, which is what lets tasks outlive a node and be taken over by another. A durable
+   * store module that is on the classpath but supplied no store is a misconfiguration, so it is
+   * refused here rather than hidden behind memory, unless {@code clew.tasks.store=memory} says
+   * otherwise.
    */
   @Bean
   @ConditionalOnMissingBean
-  TaskStore clewTaskStore() {
+  TaskStore clewTaskStore(ClewProperties properties, ResourceLoader resourceLoader) {
+    ClewTaskStores.requireMemoryAllowed(
+        properties.tasks().store(), resourceLoader.getClassLoader());
     return new InMemoryTaskStore(CLOCK);
   }
 
@@ -247,7 +253,8 @@ public class ClewEngineAutoConfiguration {
         tasks.leaseDuration(),
         tasks.heartbeatInterval(),
         tasks.maxJournalBytes(),
-        tasks.nodeId() != null ? tasks.nodeId() : TaskSettings.randomNodeId());
+        tasks.nodeId() != null ? tasks.nodeId() : TaskSettings.randomNodeId(),
+        new TaskSettings.Limits(tasks.maxRunning(), tasks.statusInterval()));
   }
 
   /**

@@ -37,6 +37,7 @@ class TaskRecordTest {
 
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
   private static final Instant NOW = T0.plusSeconds(5);
+  private static final String HALFWAY = "halfway";
   private static final Lease LEASE = new Lease("node-a", T0.plusSeconds(30));
 
   private static ObjectNode answers(String key) {
@@ -109,6 +110,38 @@ class TaskRecordTest {
       assertThat(settled.phase().outcome()).isSameAs(result);
       assertThat(settled.phase().lastUpdatedAt()).isEqualTo(NOW);
       assertThat(settled.lease()).isNull();
+    }
+
+    @Test
+    void a_failed_task_takes_its_errors_message_as_status() {
+      TaskRecord halfway = halfway();
+      ObjectNode error = NODES.objectNode().put("code", -32602).put("message", "bad answer");
+
+      TaskRecord failed = halfway.settle(TaskState.FAILED, error, NOW);
+
+      assertThat(failed.phase().statusMessage()).isEqualTo("bad answer");
+    }
+
+    @Test
+    void a_failed_task_whose_error_has_no_message_has_no_status() {
+      TaskRecord halfway = halfway();
+      ObjectNode error = NODES.objectNode().put("code", -32603).put("message", 7);
+
+      TaskRecord failed = halfway.settle(TaskState.FAILED, error, NOW);
+
+      assertThat(failed.phase().statusMessage()).isNull();
+    }
+
+    @Test
+    void a_completed_task_keeps_its_status() {
+      TaskRecord completed = halfway().settle(TaskState.COMPLETED, NODES.objectNode(), NOW);
+
+      assertThat(completed.phase().statusMessage()).isEqualTo(HALFWAY);
+    }
+
+    private TaskRecord halfway() {
+      TaskRecord task = TaskFixtures.working("t1").withLease(LEASE);
+      return task.withPhase(new TaskPhase(TaskState.WORKING, HALFWAY, NOW, null));
     }
 
     @Test

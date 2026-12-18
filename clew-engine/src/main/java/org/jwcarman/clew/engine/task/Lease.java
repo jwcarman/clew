@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.task;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 /** The right of one node to run a task until a deadline. */
@@ -25,6 +26,7 @@ public record Lease(String owner, Instant expiresAt) {
   public Lease {
     Objects.requireNonNull(owner, "owner");
     Objects.requireNonNull(expiresAt, "expiresAt");
+    expiresAt = expiresAt.truncatedTo(ChronoUnit.MILLIS);
   }
 
   /** Returns true once {@code now} has reached the deadline. */

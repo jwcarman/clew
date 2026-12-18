@@ -119,7 +119,8 @@ class TaskHandlersTest {
           Duration.ofSeconds(30),
           Duration.ofSeconds(10),
           1_048_576,
-          "node-a");
+          "node-a",
+          TaskSettings.Limits.defaults());
   private final TaskRunner runner =
       new TaskRunner(
           store,
@@ -409,6 +410,19 @@ class TaskHandlersTest {
       assertThat(result.get("status").asString()).isEqualTo("input_required");
       assertThat(result.get("inputRequests").has("name")).isTrue();
       assertThat(result.has("requestState")).isFalse();
+    }
+
+    @Test
+    void a_failed_task_shows_its_errors_message_as_status() {
+      ObjectNode error = JSON.createObjectNode();
+      error.put("code", -32602);
+      error.put("message", "Invalid input response 'name'");
+      store.create(taskRecord(ID, "alice").settle(TaskState.FAILED, error, T0));
+
+      JsonNode result = resultOf(asAlice("tasks/get", params(ID)));
+
+      assertThat(result.get("status").asString()).isEqualTo("failed");
+      assertThat(result.get("statusMessage").asString()).isEqualTo("Invalid input response 'name'");
     }
 
     @Test

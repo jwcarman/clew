@@ -37,7 +37,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -70,6 +69,7 @@ import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
+import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.engine.task.TaskSettings;
@@ -79,6 +79,7 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -215,8 +216,56 @@ class ToolHandlersTaskTest {
     }
 
     @Override
-    public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
-      return delegate.update(taskId, mutation);
+    public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
+      return delegate.claim(taskId, lease, now);
+    }
+
+    @Override
+    public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
+      return delegate.failAbandoned(taskId, error, now);
+    }
+
+    @Override
+    public boolean renewLease(String taskId, Lease held, Lease next) {
+      return delegate.renewLease(taskId, held, next);
+    }
+
+    @Override
+    public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
+      return delegate.recordJournal(taskId, held, journal);
+    }
+
+    @Override
+    public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
+      return delegate.reportStatus(taskId, held, message, now);
+    }
+
+    @Override
+    public boolean settle(
+        String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
+      return delegate.settle(taskId, held, state, outcome, now);
+    }
+
+    @Override
+    public boolean awaitInput(
+        String taskId,
+        Lease held,
+        String key,
+        JsonNode pendingRequest,
+        ArrayNode journal,
+        Instant now) {
+      return delegate.awaitInput(taskId, held, key, pendingRequest, journal, now);
+    }
+
+    @Override
+    public Optional<TaskRecord> resume(
+        String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+      return delegate.resume(taskId, principal, inputResponses, lease, now);
+    }
+
+    @Override
+    public boolean cancel(String taskId, String principal, Instant now) {
+      return delegate.cancel(taskId, principal, now);
     }
   }
 
@@ -230,7 +279,8 @@ class ToolHandlersTaskTest {
           Duration.ofSeconds(30),
           Duration.ofSeconds(10),
           1_048_576,
-          "node-a");
+          "node-a",
+          TaskSettings.Limits.defaults());
   private final List<Thread> taskThreads = new CopyOnWriteArrayList<>();
   private final ThreadFactory virtual = Thread.ofVirtual().name("task-", 0).factory();
   private final ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor();

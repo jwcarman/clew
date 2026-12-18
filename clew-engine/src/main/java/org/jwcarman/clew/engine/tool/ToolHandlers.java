@@ -54,7 +54,6 @@ import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.replay.TaskHandoff;
-import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
@@ -335,15 +334,13 @@ public final class ToolHandlers {
             options.onTakeover(),
             now,
             settings.ttl());
+    // The runner stores the task and runs it, or leaves it to a takeover when this node is full.
     TaskRecord created =
         tasks
-            .store()
-            .create(
-                TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson())
-                    .withLease(new Lease(settings.nodeId(), now.plus(settings.leaseDuration()))));
-    // If start throws (the runner is closed at shutdown), the record stays unreachable until its
-    // ttl, which is harmless in memory.
-    tasks.runner().start(created, taskWork(tool));
+            .runner()
+            .handOff(
+                TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson()),
+                taskWork(tool));
     return taskResults.created(created, settings);
   }
 

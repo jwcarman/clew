@@ -48,10 +48,14 @@
         <module>clew-model</module>
         <module>clew-api</module>
         <module>clew-engine</module>
+        <module>clew-task-tck</module>
+        <module>clew-task-redis</module>
+        <module>clew-task-jdbc</module>
         <module>clew-http</module>
         <module>clew-spring-boot-autoconfigure</module>
         <module>clew-streamable-http-spring-boot-starter</module>
         <module>clew-conformance</module>
+        <module>clew-task-multinode</module>
     </modules>
 
     <properties>
@@ -62,6 +66,9 @@
         <specular.version>0.6.0</specular.version>
         <jsonschema-generator.version>5.0.0</jsonschema-generator.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
+
+        <!-- Ahead of the Spring Boot BOM (2.2.4) on purpose: 3.x is built on Testcontainers 2.0.5. -->
+        <testcontainers-redis.version>3.0.1</testcontainers-redis.version>
 
         <!-- SonarQube Cloud -->
         <sonar.organization>jwcarman</sonar.organization>
@@ -77,6 +84,12 @@
                 <version>${spring-boot.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <!-- Declared here because overriding the property does not reach the imported BOM. -->
+                <groupId>com.redis</groupId>
+                <artifactId>testcontainers-redis</artifactId>
+                <version>${testcontainers-redis.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.methodical</groupId>
@@ -127,6 +140,21 @@
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-engine</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-task-tck</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-task-redis</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-task-jdbc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

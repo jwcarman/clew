@@ -15,32 +15,200 @@
  */
 package org.jwcarman.clew.engine.task;
 
+import java.time.Instant;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 
 /**
- * Where tasks live. Implementations must make {@link #create} visible to the next {@link #get}, and
- * {@link #update} an atomic read-modify-write.
+ * Where tasks live. Every change is one typed operation with a guard: the store checks the guard
+ * and applies the effect as one atomic step, or changes nothing. A backend can therefore implement
+ * each operation as a single conditional write, with no read-modify-write loop.
+ *
+ * <p>Each operation names exactly the parts of the record it changes; every other part stays as
+ * stored. An operation on a task the store does not hold changes nothing, and reports that, as a
+ * failed guard does. {@link #create} must be visible to the next {@link #get}.
+ *
+ * <p>Some guards compare a stored lease with a given one. Leases compare by content, owner and
+ * deadline, to the millisecond. The {@code now} an operation is given is what it stamps as the
+ * phase's {@code lastUpdatedAt} and, where the guard says so, what it judges expiry by: a task has
+ * expired once {@code now} reaches its creation time plus its ttl ({@link TaskRecord#expired}). The
+ * store keeps no clock of its own for these.
+ *
+ * <p>The store never mutates a JSON tree it is given or hands back. A record it returns is the
+ * stored state, so compare content, never identity: a durable store returns decoded trees.
  */
 public interface TaskStore {
 
   /**
    * Stores a new task and returns it.
    *
-   * @throws IllegalStateException if a task with that ID already exists
+   * <p>Guard: no task with that ID exists. Effect: the task is stored as given.
+   *
+   * @param initial the task
+   * @return the task as given
+   * @throws IllegalStateException {@code "Task already exists: <id>"} if a task with that ID exists
    */
   TaskRecord create(TaskRecord initial);
 
-  /** Returns the task, or empty if there is none. Expiry is the caller's concern. */
+  /**
+   * Returns the task, or empty if there is none. Expiry is the caller's concern.
+   *
+   * @param taskId the task
+   * @return the stored task, if any
+   */
   Optional<TaskRecord> get(String taskId);
 
   /**
-   * Atomically replaces the task with the mutation's result and returns that result, or returns
-   * empty if there is no such task.
+   * Takes the lease of an abandoned task.
    *
-   * <p>The mutation must be pure, because it may be called more than once. It must not mutate the
-   * JSON trees of the record it receives, must keep that record's task ID, and must not call back
-   * into the store. The returned record is the stored state, so compare content, never identity.
+   * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds no lease or
+   * one that has expired at {@code now}. Effect: the lease becomes {@code lease}, and the phase's
+   * {@code lastUpdatedAt} becomes {@code now}. The status message, journal and input are kept. This
+   * is {@link TaskRecord#claim}.
+   *
+   * @param taskId the task
+   * @param lease the new lease
+   * @param now when the claim happens
+   * @return the task after the claim, if the guard held
    */
-  Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation);
+  Optional<TaskRecord> claim(String taskId, Lease lease, Instant now);
+
+  /**
+   * Fails a task whose execution was lost.
+   *
+   * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds a lease that
+   * has expired at {@code now}. A task with no lease is waiting for a node to run it, not lost, so
+   * it is not failed. Effect: the state becomes {@code FAILED} with {@code error} as the outcome
+   * and {@code lastUpdatedAt} {@code now}; the status message becomes the error's message ({@link
+   * TaskRecord#failedStatus}); the journal is kept, and the input and the lease are cleared. This
+   * is {@link TaskRecord#settle} with {@code FAILED}.
+   *
+   * @param taskId the task
+   * @param error the JSON-RPC error the task fails with
+   * @param now when the task fails
+   * @return the task after it failed, if the guard held
+   */
+  Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now);
+
+  /**
+   * Renews the lease of a running task.
+   *
+   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
+   * Effect: the lease becomes {@code next}. Nothing else changes, not even {@code lastUpdatedAt}.
+   *
+   * @param taskId the task
+   * @param held the lease the caller runs under
+   * @param next the renewed lease
+   * @return whether the guard held and the lease was renewed
+   */
+  boolean renewLease(String taskId, Lease held, Lease next);
+
+  /**
+   * Records the journal of a running task.
+   *
+   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
+   * Effect: the journal becomes {@code journal}. Nothing else changes.
+   *
+   * @param taskId the task
+   * @param held the lease the caller runs under
+   * @param journal the whole journal
+   * @return whether the guard held and the journal was written
+   */
+  boolean recordJournal(String taskId, Lease held, ArrayNode journal);
+
+  /**
+   * Reports the status of a running task.
+   *
+   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
+   * Effect: the status message becomes {@code message} (none if null), and {@code lastUpdatedAt}
+   * becomes {@code now}. The state stays {@code WORKING}.
+   *
+   * @param taskId the task
+   * @param held the lease the caller runs under
+   * @param message the status message, or null for none
+   * @param now when the status was reported
+   * @return whether the guard held and the status was written
+   */
+  boolean reportStatus(String taskId, Lease held, String message, Instant now);
+
+  /**
+   * Settles a running task as completed or failed, and releases its lease.
+   *
+   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
+   * Effect: the state becomes {@code state} with {@code outcome} and {@code lastUpdatedAt} {@code
+   * now}; a completed task keeps its status message, and a failed one's becomes the error's message
+   * ({@link TaskRecord#failedStatus}); the journal is kept, and the input and the lease are
+   * cleared. This is {@link TaskRecord#settle}.
+   *
+   * @param taskId the task
+   * @param held the lease the caller runs under
+   * @param state {@code COMPLETED} or {@code FAILED}
+   * @param outcome the tool result when completed, the JSON-RPC error when failed
+   * @param now when the task settles
+   * @return whether the guard held and the task settled
+   * @throws IllegalArgumentException if {@code state} is neither {@code COMPLETED} nor {@code
+   *     FAILED}, whatever the task's state
+   */
+  boolean settle(String taskId, Lease held, TaskState state, JsonNode outcome, Instant now);
+
+  /**
+   * Stops a running task to wait for input, and releases its lease.
+   *
+   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
+   * Effect: the state becomes {@code INPUT_REQUIRED} with {@code lastUpdatedAt} {@code now}; the
+   * status message is kept; the journal becomes {@code journal}; the input becomes {@code key} and
+   * {@code pendingRequest} with no responses; the lease is cleared. This is {@link
+   * TaskRecord#awaitInput}.
+   *
+   * @param taskId the task
+   * @param held the lease the caller runs under
+   * @param key the key the input is pending under
+   * @param pendingRequest the request the client is asked to answer
+   * @param journal the whole journal
+   * @param now when the task stops
+   * @return whether the guard held and the task now waits for input
+   */
+  boolean awaitInput(
+      String taskId,
+      Lease held,
+      String key,
+      JsonNode pendingRequest,
+      ArrayNode journal,
+      Instant now);
+
+  /**
+   * Resumes a task waiting for input with the client's answer, under a new lease or none.
+   *
+   * <p>Guard: the task is {@code INPUT_REQUIRED}, has an input pending, belongs to {@code
+   * principal} (null matches only a task with no principal), has not expired at {@code now}, and
+   * {@code inputResponses} has a member named by the pending key. Effect: the state becomes {@code
+   * WORKING} with {@code lastUpdatedAt} {@code now}; the status message and journal are kept; the
+   * input keeps its key and request, and its responses become an object holding only the pending
+   * key's member; the lease becomes {@code lease}. This is {@link TaskRecord#resume}.
+   *
+   * @param taskId the task
+   * @param principal the caller's principal, or null for anonymous
+   * @param inputResponses the client's {@code inputResponses} object
+   * @param lease the new lease, or null for none: the task then waits for a node to claim it
+   * @param now when the task resumes
+   * @return the task after it resumed, if the guard held
+   */
+  Optional<TaskRecord> resume(
+      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now);
+
+  /**
+   * Cancels a task.
+   *
+   * <p>Guard: the task is not terminal, belongs to {@code principal} (null matches only a task with
+   * no principal), and has not expired at {@code now}. Effect: the state becomes {@code CANCELLED}
+   * with {@code lastUpdatedAt} {@code now}; the status message and journal are kept; the input and
+   * the lease are cleared. This is {@link TaskRecord#cancel}.
+   *
+   * @param taskId the task
+   * @param principal the caller's principal, or null for anonymous
+   * @param now when the task is cancelled
+   * @return whether the guard held and the task was cancelled
+   */
+  boolean cancel(String taskId, String principal, Instant now);
 }

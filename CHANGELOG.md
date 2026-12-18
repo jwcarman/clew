@@ -379,7 +379,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each handler registration logs one DEBUG line from the handler scanner, `Registered tool
   'get-weather' → com.example.Weather.weather` (likewise for a prompt, resource, resource template
   and completion), so a large server stays quiet by default.
-- Durable tasks, the `io.modelcontextprotocol/tasks` extension (SEP-2663) on a single node.
+- Durable tasks, the `io.modelcontextprotocol/tasks` extension (SEP-2663), on one node or
+  many.
   `@ClewTask` goes beside `@ClewTool` on a method (alone it fails startup, naming the method);
   `required` (default `false`) and `onTakeover` (a `TakeoverPolicy`, default `RESUME`) are its
   options. The server alone decides whether a call becomes a task; a legacy `task` request
@@ -413,13 +414,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to cancel: `notifications/cancelled` is ignored. All three methods require the extension on the
   request (else -32021), and a task ID that is unknown, expired or owned by another principal
   gets the same -32602 "Task not found". `tasks/result` and `tasks/list` are not methods (-32601).
-  Progress reported inside a task becomes its status message, not a notification.
+  Progress reported inside a task becomes its status message, not a notification, written at
+  most once per `clew.tasks.status-interval`; a report within the interval is dropped. A failed
+  task's status message is its error's message.
 - Takeover. The node running a task holds a lease that a heartbeat renews. A `tasks/get` or
   `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there
   is no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so
   recorded steps and answers return at once and work continues at the first unfinished step;
   `onTakeover = FAIL` fails the task with "Task execution was lost", for tools whose work must
-  not be replayed after the node running it is lost. Steps are what a takeover skips, so put side effects in
+  not be replayed after the node running it is lost; it applies only to a task whose lease
+  expired. Steps are what a takeover skips, so put side effects in
   steps and pass `StepKey.value()` downstream as an idempotency key; a step can still run twice if
   the node is lost before its result is recorded.
 - Task request context. After the handoff a task runs on a background virtual thread with no
@@ -430,22 +434,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never sees it, and no access token is stored. A tool that needs the caller's identity or
   credentials is not a task tool. Tool arguments come from the client, so they are never proof of
   identity, and they are stored with the task until its ttl.
-- Task limits. The in-memory `TaskStore` keeps every task until its ttl, and nothing caps the
-  number of tasks or the concurrent tasks per principal. Put task tools behind authentication or
-  rate limiting.
+- Task limits. A node runs at most `clew.tasks.max-running` task executions at once. A task
+  created or resumed on a full node is stored with no lease and does not run there; the next
+  `tasks/get` or `tasks/update` on any node with room claims and runs it, whatever its
+  `onTakeover`, since nothing ran that could have been lost. A full node claims nothing. Nothing
+  caps the number of tasks or the concurrent tasks per principal, and the in-memory `TaskStore`
+  keeps every task until its ttl. Put task tools behind authentication or rate limiting.
 - Task discovery and routing. `server/discover` advertises
   `extensions["io.modelcontextprotocol/tasks"]` when at least one task tool is registered, and
   the three task methods are registered only then. A task method's `Mcp-Name` header is the task
   ID (`clew-http`).
-- `TaskStore` (`org.jwcarman.clew.engine.task`, public SPI): `create`, `get` and an atomic
-  `update` that takes a pure mutation, which may run more than once and must not mutate the JSON
-  trees of the `TaskRecord` it receives (the journal, the outcome and the pending request are
-  shared), build new trees instead. `create` is visible to the next `get` before the client
-  receives its `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks
+- `TaskStore` (`org.jwcarman.clew.engine.task`, public SPI): `create`, `get` and one typed,
+  guarded operation per change (`claim`, `failAbandoned`, `renewLease`, `recordJournal`,
+  `reportStatus`, `settle`, `awaitInput`, `resume`, `cancel`). Each checks its guard and applies
+  its effect as one atomic step, or changes nothing, so a backend can implement it as a single
+  conditional write; the Javadoc states every guard and effect. A store never mutates the JSON
+  trees it is given. `create` is visible to the next `get` before the client receives its
+  `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks
   are lost on restart and not shared between nodes. Declare a `TaskStore` bean to replace it
   (`@ConditionalOnMissingBean`). Expiry is judged on every read against an absolute deadline.
   Task IDs are 128-bit random values.
-- Task configuration, six properties:
+- Task configuration, nine properties:
   - `clew.tasks.ttl`: how long a task lives, from creation (default `1h`, positive, at most 365
     days);
   - `clew.tasks.poll-interval`: the `pollIntervalMs` clients are told (default `1s`, positive);
@@ -456,8 +465,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `clew.tasks.max-journal-size`: the largest journal of a task (default `1MB`, positive, at most
     2147483647 bytes);
   - `clew.tasks.node-id`: this node's identity in leases (default: 16 random hex characters
-    chosen at startup, not blank). Node IDs must be unique across the cluster, since a lease is
-    told apart from another node's by its owner.
+    chosen at startup, not blank, at most 255 characters). Node IDs must be unique across the cluster, since a lease is
+    told apart from another node's by its owner;
+  - `clew.tasks.max-running`: the most task executions the node runs at once (default `256`, at
+    least 1);
+  - `clew.tasks.status-interval`: the least time between two status message writes of one
+    execution (default `1s`, positive);
+  - `clew.tasks.store`: `memory`, `redis` or `jdbc` (see the store modules below).
 
   A value that fails these rules fails startup with a message naming the property. An app with no
   task tool starts no heartbeat thread and no runner.
@@ -471,3 +485,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The conformance run has a third pass, the ten scenarios of the tasks extension, with
   `expected-failures-tasks.yaml` (43 checks pass; the one failing check is listed with its
   reason), and `TasksIT` runs the task lifecycle over HTTP.
+- `clew-task-redis`: a Redis `TaskStore` (`org.jwcarman.clew.task.redis.RedisTaskStore`, public
+  API) that shares tasks between nodes and keeps them across restarts. Each task is one hash at
+  `<prefix><taskId>` with a field for every part of the task; every operation is one Lua script
+  that checks its guard and writes only the fields it changes, so a lease renewal does not
+  rewrite the journal. Redis expires a task's key at its creation time plus its ttl, as garbage
+  collection only: the engine still judges expiry on every read. With `clew-task-redis` on the
+  classpath and a `RedisConnectionFactory` bean, it is the task store. `clew.tasks.redis.key-prefix`
+  sets the key prefix (default `clew:task:`). Without a connection factory, startup fails naming
+  the cause unless `clew.tasks.store=memory`.
+- `clew-task-jdbc`: a JDBC `TaskStore` (`org.jwcarman.clew.task.jdbc.JdbcTaskStore`, public API)
+  that shares tasks between nodes and keeps them across restarts. Each task is one row with a
+  column for every part of the task; times are epoch milliseconds and the JSON trees are text.
+  Every operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets
+  only the columns it changes, so a lease renewal does not rewrite the journal. Each call runs in
+  a transaction of its own, so a task created inside an application transaction is kept even if
+  that transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later (MariaDB is not
+  supported) and H2 ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; you apply them
+  yourself, as the store never runs DDL. A task whose ttl is up reads as absent, and expired rows
+  are deleted after a task is created, at most once a minute; a failed sweep is logged and does
+  not fail the create. With `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the
+  task store. `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an
+  identifier, optionally schema-qualified). Without a `DataSource`, startup fails naming the cause
+  unless `clew.tasks.store=memory`.
+- Task store selection. `clew.tasks.store` picks the store. Unset, a store module that is the only
+  durable one on the classpath is used, and otherwise the in-memory store. With both
+  `clew-task-redis` and `clew-task-jdbc` present and the property unset, startup fails and says to
+  set it. The store modules are optional dependencies of the auto-configuration: add
+  `clew-task-redis` with Spring Boot's Redis starter, or `clew-task-jdbc` with its JDBC starter.
+  `clew.tasks.store=memory` always means the in-memory store.
+- `clew-task-tck`: `TaskStoreContract`, JUnit 5 tests that every `TaskStore` must pass, for
+  anyone who writes a custom store. A test class extends it and supplies a store.
+- `TaskJson` (`org.jwcarman.clew.engine.task`, public) writes the JSON trees of a task as text and
+  reads them back with their exact numbers, for store implementations. `TaskRequest`,
+  `TaskPhase` and `Lease` keep instants and the ttl to the millisecond.

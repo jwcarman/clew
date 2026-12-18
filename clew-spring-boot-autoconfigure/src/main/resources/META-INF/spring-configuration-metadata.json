@@ -21,6 +21,16 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
     },
     {
+      "name": "clew.tasks.redis",
+      "type": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties"
+    },
+    {
+      "name": "clew.tasks.jdbc",
+      "type": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties"
+    },
+    {
       "name": "clew.banner",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
@@ -137,8 +147,42 @@
     {
       "name": "clew.tasks.node-id",
       "type": "java.lang.String",
-      "description": "This node's name in the leases it holds; it must be unique across the cluster, and must not be blank. When unset, a random one is generated at startup.",
+      "description": "This node's name in the leases it holds; it must be unique across the cluster, must not be blank, and must be at most 255 characters. When unset, a random one is generated at startup.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks"
+    },
+    {
+      "name": "clew.tasks.store",
+      "type": "java.lang.String",
+      "description": "Which store keeps the tasks: memory, redis or jdbc. When unset, a durable store module that is the only one on the classpath is used, and otherwise memory.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks"
+    },
+    {
+      "name": "clew.tasks.max-running",
+      "type": "int",
+      "description": "The most task executions this node runs at once; at least 1. A task created or resumed beyond it is stored with no lease and does not run here; the next read on a node with room claims it, whatever its takeover policy.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
+      "defaultValue": 256
+    },
+    {
+      "name": "clew.tasks.status-interval",
+      "type": "java.time.Duration",
+      "description": "The least time between an execution's progress status messages; must be positive.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
+      "defaultValue": "1s"
+    },
+    {
+      "name": "clew.tasks.redis.key-prefix",
+      "type": "java.lang.String",
+      "description": "What every task's Redis key starts with, when clew-task-redis keeps the tasks; the task ID follows it.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
+      "defaultValue": "clew:task:"
+    },
+    {
+      "name": "clew.tasks.jdbc.table-name",
+      "type": "java.lang.String",
+      "description": "The table that keeps the tasks, when clew-task-jdbc keeps them: an identifier, optionally schema-qualified. Create it from the schema script for your database; clew never runs DDL.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties",
+      "defaultValue": "clew_task"
     },
     {
       "name": "clew.banner.enabled",
