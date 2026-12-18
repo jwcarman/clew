@@ -24,7 +24,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -34,6 +33,9 @@ import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -60,11 +62,14 @@ import tools.jackson.databind.node.ObjectNode;
  * The data source must therefore be able to hand out a second connection to a thread that already
  * holds one.
  *
- * <p>A task whose ttl is up reads as absent. Expired rows are deleted during {@link #create}, at
- * most once a minute; that only collects garbage, since the engine decides what counts as expired.
+ * <p>A task whose ttl is up reads as absent. Expired rows are deleted after a successful {@link
+ * #create}, at most once a minute, in a transaction of their own; that only collects garbage, since
+ * the engine decides what counts as expired. A sweep that fails is logged at WARN and does not fail
+ * the create, whose task is already stored.
  */
 public final class JdbcTaskStore implements TaskStore {
 
+  private static final Logger LOG = LoggerFactory.getLogger(JdbcTaskStore.class);
   private static final Duration SWEEP_INTERVAL = Duration.ofMinutes(1);
 
   private final JdbcTaskStatements sql;
@@ -96,13 +101,13 @@ public final class JdbcTaskStore implements TaskStore {
   @Override
   public TaskRecord create(TaskRecord initial) {
     Objects.requireNonNull(initial, "initial");
-    sweepIfDue();
     Object[] values = JdbcTaskColumns.values(initial);
     try {
       inTransaction(() -> jdbc.update(sql.insert, values));
     } catch (DuplicateKeyException _) {
       throw new IllegalStateException("Task already exists: " + initial.taskId());
     }
+    sweepIfDue();
     return initial;
   }
 
@@ -190,10 +195,11 @@ public final class JdbcTaskStore implements TaskStore {
    * {@inheritDoc}
    *
    * <p>The guard needs the pending key, which only the row knows, to have an answer among {@code
-   * inputResponses}. So each member of {@code inputResponses} is tried as the pending key in turn,
-   * each with the whole guard and with the responses that keep only that member: at most one can
-   * match the row's one pending key. A client answers one request at a time, so there is usually
-   * exactly one. All of them run in one transaction, and nothing is read before the write.
+   * inputResponses}. So the pending key of a live task waiting for input is read first, by primary
+   * key; if {@code inputResponses} has no member by that name, nothing is written. Otherwise one
+   * guarded {@code UPDATE}, which also requires that pending key, decides the outcome: a task that
+   * changed in between is simply not resumed. That is two statements, however many members {@code
+   * inputResponses} has.
    */
   @Override
   public Optional<TaskRecord> resume(
@@ -204,27 +210,34 @@ public final class JdbcTaskStore implements TaskStore {
     Objects.requireNonNull(now, "now");
     String statement = principal == null ? sql.resumeAnonymous : sql.resumeNamed;
     return inTransaction(() -> {
-      for (Entry<String, JsonNode> response : inputResponses.properties()) {
-        ObjectNode kept = JsonNodeFactory.instance.objectNode();
-        kept.set(response.getKey(), response.getValue());
-        List<Object> values =
-            new ArrayList<>(
-                List.of(
-                    millis(now),
-                    json(kept),
-                    text(lease.owner()),
-                    millis(lease.expiresAt()),
-                    text(taskId),
-                    text(response.getKey()),
-                    millis(now)));
-        if (principal != null) {
-          values.add(text(principal));
-        }
-        if (jdbc.update(statement, values.toArray()) == 1) {
-          return read(sql.select, text(taskId));
-        }
+      List<String> pending =
+          jdbc.queryForList(sql.pendingKey, String.class, text(taskId), millis(now));
+      if (pending.isEmpty() || pending.getFirst() == null) {
+        return Optional.empty();
       }
-      return Optional.empty();
+      String key = pending.getFirst();
+      if (!inputResponses.has(key)) {
+        return Optional.empty();
+      }
+      // The effect keeps only the pending key's answer, as TaskRecord.resume does.
+      ObjectNode kept = JsonNodeFactory.instance.objectNode();
+      kept.set(key, inputResponses.get(key));
+      List<Object> values =
+          new ArrayList<>(
+              List.of(
+                  millis(now),
+                  json(kept),
+                  text(lease.owner()),
+                  millis(lease.expiresAt()),
+                  text(taskId),
+                  text(key),
+                  millis(now)));
+      if (principal != null) {
+        values.add(text(principal));
+      }
+      return jdbc.update(statement, values.toArray()) == 1
+          ? read(sql.select, text(taskId))
+          : Optional.empty();
     });
   }
 
@@ -252,14 +265,21 @@ public final class JdbcTaskStore implements TaskStore {
     return deleted == null ? 0 : deleted;
   }
 
-  /** Deletes the expired tasks if the last sweep was at least {@link #SWEEP_INTERVAL} ago. */
+  /**
+   * Deletes the expired tasks if the last sweep was at least {@link #SWEEP_INTERVAL} ago. A sweep
+   * that fails is logged and left to the next one: it only collects garbage.
+   */
   private void sweepIfDue() {
     Instant now = clock.instant();
     Instant last = lastSweep.get();
     if (now.isBefore(last.plus(SWEEP_INTERVAL)) || !lastSweep.compareAndSet(last, now)) {
       return;
     }
-    deleteExpired(now);
+    try {
+      deleteExpired(now);
+    } catch (DataAccessException e) {
+      LOG.warn("Could not delete the expired tasks; the next sweep will try again", e);
+    }
   }
 
   /**

@@ -18,13 +18,18 @@ package org.jwcarman.clew.task.jdbc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -39,6 +44,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class JdbcTaskStoreTest {
@@ -85,6 +91,47 @@ class JdbcTaskStoreTest {
   private <T> T column(String name, Class<T> type) {
     return jdbc.queryForObject(
         "SELECT " + name + " FROM " + TABLE + " WHERE task_id = ?", type, TASK_ID);
+  }
+
+  /** A data source whose connections refuse to prepare a DELETE, and do the rest as usual. */
+  private record FailingDeletes(DataSource target) {
+
+    DataSource dataSource() {
+      return (DataSource)
+          Proxy.newProxyInstance(
+              DataSource.class.getClassLoader(),
+              new Class<?>[] {DataSource.class},
+              (_, method, arguments) -> {
+                Object result = invoke(target, method, arguments);
+                return result instanceof Connection connection
+                    ? refusingDeletes(connection)
+                    : result;
+              });
+    }
+
+    private static Connection refusingDeletes(Connection connection) {
+      return (Connection)
+          Proxy.newProxyInstance(
+              Connection.class.getClassLoader(),
+              new Class<?>[] {Connection.class},
+              (_, method, arguments) -> {
+                if (method.getName().equals("prepareStatement")
+                    && arguments[0] instanceof String sql
+                    && sql.startsWith("DELETE")) {
+                  throw new SQLException("Deletes are refused");
+                }
+                return invoke(connection, method, arguments);
+              });
+    }
+
+    private static Object invoke(Object target, Method method, Object[] arguments)
+        throws Throwable {
+      try {
+        return method.invoke(target, arguments);
+      } catch (InvocationTargetException e) {
+        throw e.getCause();
+      }
+    }
   }
 
   /** A clock a test moves forward by hand. */
@@ -160,6 +207,62 @@ class JdbcTaskStoreTest {
   }
 
   @Nested
+  class Resume {
+
+    private static final String KEY = "name";
+
+    private void storeWaiting() {
+      ObjectNode request =
+          JsonNodeFactory.instance.objectNode().put("method", "elicitation/create");
+      store.create(
+          task(TASK_ID).awaitInput(KEY, request, JsonNodeFactory.instance.arrayNode(), NOW));
+    }
+
+    /** {@code others} members that answer nothing, then the pending key's answer. */
+    private static ObjectNode responses(int others) {
+      ObjectNode responses = JsonNodeFactory.instance.objectNode();
+      for (int i = 0; i < others; i++) {
+        responses.putObject("other-" + i).put("action", "decline");
+      }
+      responses.putObject(KEY).put("action", "accept");
+      return responses;
+    }
+
+    private void assertResumedWithOnlyTheAnswer(ObjectNode responses) {
+      Optional<TaskRecord> resumed = store.resume(TASK_ID, ALICE, responses, OWN, NOW);
+
+      assertThat(resumed).isPresent();
+      assertThat(resumed.orElseThrow().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(column("input_responses", String.class))
+          .isEqualTo("{\"" + KEY + "\":{\"action\":\"accept\"}}");
+    }
+
+    @Test
+    void the_pending_key_last_of_many_members_resumes_the_task() {
+      storeWaiting();
+
+      assertResumedWithOnlyTheAnswer(responses(20));
+    }
+
+    @Test
+    void ten_thousand_members_that_answer_nothing_do_not_stop_the_answer() {
+      storeWaiting();
+
+      assertResumedWithOnlyTheAnswer(responses(10_000));
+    }
+
+    @Test
+    void members_that_answer_nothing_resume_nothing() {
+      storeWaiting();
+      ObjectNode responses = responses(10_000);
+      responses.remove(KEY);
+
+      assertThat(store.resume(TASK_ID, ALICE, responses, OWN, NOW)).isEmpty();
+      assertThat(column("state", String.class)).isEqualTo("INPUT_REQUIRED");
+    }
+  }
+
+  @Nested
   class Transactions {
 
     @Test
@@ -214,6 +317,19 @@ class JdbcTaskStoreTest {
 
       assertThat(deleted).isOne();
       assertThat(jdbc.queryForList(TASK_IDS, String.class)).containsExactly("young");
+    }
+
+    @Test
+    void a_failing_sweep_does_not_fail_the_create() {
+      JdbcTaskStore failingSweeps =
+          new JdbcTaskStore(new FailingDeletes(DATA_SOURCE).dataSource(), TABLE, clock);
+      failingSweeps.create(JdbcFixture.task("old", ALICE, NOW.minus(TTL), TTL));
+      clock.advance(Duration.ofMinutes(1));
+
+      TaskRecord created = failingSweeps.create(task("new"));
+
+      assertThat(created.taskId()).isEqualTo("new");
+      assertThat(jdbc.queryForList(TASK_IDS, String.class)).containsExactlyInAnyOrder("old", "new");
     }
 
     @Test

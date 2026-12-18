@@ -22,6 +22,8 @@
             <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} -- %msg%n</pattern>
         </encoder>
     </appender>
+    <!-- Expected: JdbcTaskStoreTest makes a sweep fail on purpose, and the store logs it. -->
+    <logger name="org.jwcarman.clew.task.jdbc.JdbcTaskStore" level="ERROR"/>
     <root level="WARN">
         <appender-ref ref="CONSOLE"/>
     </root>

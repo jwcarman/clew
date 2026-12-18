@@ -102,6 +102,7 @@ final class JdbcTaskStatements {
   final String reportStatus;
   final String settle;
   final String awaitInput;
+  final String pendingKey;
   final String resumeNamed;
   final String resumeAnonymous;
   final String cancelNamed;
@@ -215,6 +216,15 @@ final class JdbcTaskStatements {
             + AND
             + LIVE
             + AND;
+    pendingKey =
+        "SELECT "
+            + PENDING_KEY
+            + " FROM "
+            + tableName
+            + BY_ID
+            + state(TaskState.INPUT_REQUIRED)
+            + AND
+            + LIVE;
     resumeNamed = resume + NAMED;
     resumeAnonymous = resume + ANONYMOUS;
     String cancel =
