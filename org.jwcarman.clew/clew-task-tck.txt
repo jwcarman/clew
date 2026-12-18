@@ -1,0 +1,1461 @@
+classPath:
+- {name: org.jwcarman.clew.api.ClewCompletion, hash: 2780798663, hierarchicalHash: a5bf9ec7}
+- {name: org.jwcarman.clew.api.ClewContext, hash: 2320269936, hierarchicalHash: 8a4c8270}
+- {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: 1360993db}
+- {name: org.jwcarman.clew.api.ClewExceptionTranslator, hash: 631609460, hierarchicalHash: 25a59874}
+- {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
+- {name: org.jwcarman.clew.api.ClewParam, hash: 2483723439, hierarchicalHash: 940a9caf}
+- {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
+- {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
+- {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
+- {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
+- {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
+- {name: org.jwcarman.clew.api.ClewTool, hash: 19045184, hierarchicalHash: 1229b40}
+- {name: org.jwcarman.clew.api.ClewToolException, hash: 2719183662, hierarchicalHash: a213732e}
+- {name: org.jwcarman.clew.api.ElicitResult, hash: 1121467872, hierarchicalHash: 42d83de0}
+- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 1545852212, hierarchicalHash: 9efc1314}
+- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 594121887, hierarchicalHash: 6641d27f}
+- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 2469630407, hierarchicalHash: d60bcfa7}
+- {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
+- {name: org.jwcarman.clew.api.ProtocolError, hash: 1248172118, hierarchicalHash: 4a659856}
+- {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
+- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3105357096, hierarchicalHash: b917fd28}
+- {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
+- {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
+- {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
+- {name: org.jwcarman.clew.engine.ClewEngine, hash: 416095275, hierarchicalHash: 18cd1c2b}
+- {name: org.jwcarman.clew.engine.LogSafe, hash: 1820591966, hierarchicalHash: 6c84075e}
+- {name: org.jwcarman.clew.engine.ParamHeaders, hash: 641248790, hierarchicalHash: 2638ae16}
+- {name: org.jwcarman.clew.engine.ProtocolVersions, hash: 4253918852, hierarchicalHash: fd8da684}
+- {name: org.jwcarman.clew.engine.RequestContext, hash: 4031990173, hierarchicalHash: f053499d}
+- {name: org.jwcarman.clew.engine.RequestMeta, hash: 1504433889, hierarchicalHash: 59abd6e1}
+- {name: org.jwcarman.clew.engine.ResponseSink, hash: 2125496856, hierarchicalHash: 7eb08218}
+- {name: org.jwcarman.clew.engine.completion.CompletionHandlers, hash: 459150675, hierarchicalHash: 1b5e1553}
+- {name: org.jwcarman.clew.engine.completion.CompletionRef, hash: 3389213276, hierarchicalHash: ca034a5c}
+- {name: org.jwcarman.clew.engine.completion.CompletionRegistry, hash: 1824279547, hierarchicalHash: 6cbc4bfb}
+- {name: org.jwcarman.clew.engine.completion.CompletionRegistry$Key, hash: 2868042794,
+  hierarchicalHash: 117af2825}
+- {name: org.jwcarman.clew.engine.completion.CompletionResultMapper, hash: 2152735946,
+  hierarchicalHash: 805024ca}
+- {name: org.jwcarman.clew.engine.completion.CompletionSignature, hash: 2715230197,
+  hierarchicalHash: a1d71ff5}
+- {name: org.jwcarman.clew.engine.completion.RegisteredCompletion, hash: 10222678, hierarchicalHash: 9bfc56}
+- {name: org.jwcarman.clew.engine.completion.package-info, hash: 3197314829, hierarchicalHash: be93270d}
+- {name: org.jwcarman.clew.engine.discover.DiscoverHandler, hash: 3810824176, hierarchicalHash: e3248ff0}
+- {name: org.jwcarman.clew.engine.discover.package-info, hash: 1266624048, hierarchicalHash: 4b7f2630}
+- {name: org.jwcarman.clew.engine.dispatch.MethodHandler, hash: 145130747, hierarchicalHash: 8a684fb}
+- {name: org.jwcarman.clew.engine.dispatch.MethodRegistry, hash: 1584346843, hierarchicalHash: 5e6f36db}
+- {name: org.jwcarman.clew.engine.dispatch.package-info, hash: 1174480417, hierarchicalHash: '46012621'}
+- {name: org.jwcarman.clew.engine.handler.ArgumentException, hash: 1162269132, hierarchicalHash: 4546d1cc}
+- {name: org.jwcarman.clew.engine.handler.DefaultStringConverter, hash: 2689012929,
+  hierarchicalHash: a04714c1}
+- {name: org.jwcarman.clew.engine.handler.ExceptionTranslators, hash: 3359194917, hierarchicalHash: c8393f25}
+- {name: org.jwcarman.clew.engine.handler.ExceptionTranslators$1, hash: 3408919163,
+  hierarchicalHash: 1936939a0}
+- {name: org.jwcarman.clew.engine.handler.ExceptionTranslators$TranslatorReturnedNull,
+  hash: 1797764361, hierarchicalHash: 13360f42e}
+- {name: org.jwcarman.clew.engine.handler.HandlerFailures, hash: 2218011727, hierarchicalHash: 84342c4f}
+- {name: org.jwcarman.clew.engine.handler.HandlerInvoker, hash: 1264855069, hierarchicalHash: 4b64281d}
+- {name: org.jwcarman.clew.engine.handler.HandlerMethod, hash: 2366557352, hierarchicalHash: 8d0ecca8}
+- {name: org.jwcarman.clew.engine.handler.HandlerMethod$Subject, hash: 2955285227, hierarchicalHash: 13d34df93}
+- {name: org.jwcarman.clew.engine.handler.HandlerNames, hash: 109147467, hierarchicalHash: 681754b}
+- {name: org.jwcarman.clew.engine.handler.HandlerParameter, hash: 1211190398, hierarchicalHash: 48314c7e}
+- {name: org.jwcarman.clew.engine.handler.HeaderSafe, hash: 662835388, hierarchicalHash: 278210bc}
+- {name: org.jwcarman.clew.engine.handler.Pagination, hash: 1586097656, hierarchicalHash: 5e89edf8}
+- {name: org.jwcarman.clew.engine.handler.StringConverter, hash: 3236387783, hierarchicalHash: c0e75bc7}
+- {name: org.jwcarman.clew.engine.handler.StringSourced, hash: 1414194138, hierarchicalHash: 544ae3da}
+- {name: org.jwcarman.clew.engine.handler.internal.ArgumentResolver, hash: 183097142,
+  hierarchicalHash: ae9d736}
+- {name: org.jwcarman.clew.engine.handler.internal.ArgumentResolver$ValueReader, hash: 1321568622,
+  hierarchicalHash: 59af60a4}
+- {name: org.jwcarman.clew.engine.handler.internal.BindingIntrospection, hash: 36488003,
+  hierarchicalHash: 22cc343}
+- {name: org.jwcarman.clew.engine.handler.internal.BindingIntrospection$Unusable, hash: 2603973831,
+  hierarchicalHash: 9d62400a}
+- {name: org.jwcarman.clew.engine.handler.internal.HandlerContext, hash: 813111892,
+  hierarchicalHash: 30771a54}
+- {name: org.jwcarman.clew.engine.handler.internal.Invocation, hash: 3934435982, hierarchicalHash: ea82ba8e}
+- {name: org.jwcarman.clew.engine.handler.internal.UserValues, hash: 1973824106, hierarchicalHash: 75a62a6a}
+- {name: org.jwcarman.clew.engine.handler.internal.package-info, hash: 4218366275, hierarchicalHash: fb6f2943}
+- {name: org.jwcarman.clew.engine.handler.package-info, hash: 189408686, hierarchicalHash: b4a25ae}
+- {name: org.jwcarman.clew.engine.internal.Cancellation, hash: 4159903077, hierarchicalHash: f7f31565}
+- {name: org.jwcarman.clew.engine.internal.GuardedSink, hash: 3364215417, hierarchicalHash: c885da79}
+- {name: org.jwcarman.clew.engine.internal.package-info, hash: 1258694190, hierarchicalHash: 4b06262e}
+- {name: org.jwcarman.clew.engine.jsonrpc.ErrorCodes, hash: 1420209983, hierarchicalHash: 54a6af3f}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec, hash: 2134787031, hierarchicalHash: 7f3e43d7}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcError, hash: 2616050120, hierarchicalHash: 9bedc1c8}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcException, hash: 2003733652, hierarchicalHash: 776e8c94}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcException$InternalError, hash: 930792582,
+  hierarchicalHash: 12657ddae}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcException$InvalidParams, hash: 473623608,
+  hierarchicalHash: 10b180560}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcException$InvalidRequest, hash: 1213318529,
+  hierarchicalHash: 1372edea9}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcException$MethodNotFound, hash: 3539584302,
+  hierarchicalHash: 1c1d6de56}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcException$ParseError, hash: 2198585340,
+  hierarchicalHash: 171e8d924}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcException$ProtocolError, hash: 2452801712,
+  hierarchicalHash: 1810fe1d8}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage, hash: 1867409838, hierarchicalHash: 6f4e69ae}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification, hash: 1172157193, hierarchicalHash: 45ddb309}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest, hash: 1806285843, hierarchicalHash: 6ba9bc13}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse, hash: 1985570536, hierarchicalHash: '765966e8'}
+- {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcResult, hash: 1016242348, hierarchicalHash: 3c92a0ac}
+- {name: org.jwcarman.clew.engine.jsonrpc.package-info, hash: 403121615, hierarchicalHash: 180725cf}
+- {name: org.jwcarman.clew.engine.package-info, hash: 1993810585, hierarchicalHash: 76d72299}
+- {name: org.jwcarman.clew.engine.prompt.PromptHandlers, hash: 558109448, hierarchicalHash: '21441308'}
+- {name: org.jwcarman.clew.engine.prompt.PromptRegistry, hash: 11938311, hierarchicalHash: b62a07}
+- {name: org.jwcarman.clew.engine.prompt.PromptResultMapper, hash: 1711948044, hierarchicalHash: 660a410c}
+- {name: org.jwcarman.clew.engine.prompt.PromptSignature, hash: 2133830411, hierarchicalHash: 7f2fab0b}
+- {name: org.jwcarman.clew.engine.prompt.RegisteredPrompt, hash: 4055488338, hierarchicalHash: f1b9d752}
+- {name: org.jwcarman.clew.engine.prompt.package-info, hash: 3852215665, hierarchicalHash: e59c2571}
+- {name: org.jwcarman.clew.engine.replay.ElicitationShape, hash: 1668008650, hierarchicalHash: 636bcaca}
+- {name: org.jwcarman.clew.engine.replay.ElicitationShape$Component, hash: 996310397,
+  hierarchicalHash: 9ece4847}
+- {name: org.jwcarman.clew.engine.replay.ElicitationShape$Kind, hash: 788032232, hierarchicalHash: 926435b2}
+- {name: org.jwcarman.clew.engine.replay.ElicitationShape$Property, hash: 554955879,
+  hierarchicalHash: 847fbf31}
+- {name: org.jwcarman.clew.engine.replay.ElicitationShapes, hash: 3816189628, hierarchicalHash: e3766ebc}
+- {name: org.jwcarman.clew.engine.replay.ExactJson, hash: 1698536302, hierarchicalHash: 653d9b6e}
+- {name: org.jwcarman.clew.engine.replay.ExecutionIds, hash: 1517804085, hierarchicalHash: 5a77da35}
+- {name: org.jwcarman.clew.engine.replay.Fingerprint, hash: 2359168629, hierarchicalHash: 8c9e0e75}
+- {name: org.jwcarman.clew.engine.replay.InputRequiredSignal, hash: 272332519, hierarchicalHash: 103b76e7}
+- {name: org.jwcarman.clew.engine.replay.InputResponses, hash: 214939771, hierarchicalHash: ccfb87b}
+- {name: org.jwcarman.clew.engine.replay.InputResponses$Answer, hash: 3634750627, hierarchicalHash: e5759d1e}
+- {name: org.jwcarman.clew.engine.replay.InvalidRequestState, hash: 2851201527, hierarchicalHash: a9f1e1f7}
+- {name: org.jwcarman.clew.engine.replay.Journal, hash: 2506216179, hierarchicalHash: 9561d2f3}
+- {name: org.jwcarman.clew.engine.replay.Journal$Sizes, hash: 4251358574, hierarchicalHash: 192c86861}
+- {name: org.jwcarman.clew.engine.replay.JournalEntry, hash: 3325840040, hierarchicalHash: c63c4aa8}
+- {name: org.jwcarman.clew.engine.replay.JournalEntry$Kind, hash: 3216663734, hierarchicalHash: 185f6af5e}
+- {name: org.jwcarman.clew.engine.replay.Replay, hash: 1043017145, hierarchicalHash: 3e2b2db9}
+- {name: org.jwcarman.clew.engine.replay.ReplayKeys, hash: 387786038, hierarchicalHash: 171d2536}
+- {name: org.jwcarman.clew.engine.replay.ReplayRequest, hash: 3317600340, hierarchicalHash: c5be9054}
+- {name: org.jwcarman.clew.engine.replay.ReplaySettings, hash: 1866145387, hierarchicalHash: 6f3b1e6b}
+- {name: org.jwcarman.clew.engine.replay.RequestStateCodec, hash: 432647071, hierarchicalHash: 19c9ab9f}
+- {name: org.jwcarman.clew.engine.replay.Round, hash: 981732048, hierarchicalHash: 3a840ad0}
+- {name: org.jwcarman.clew.engine.replay.Round$Execution, hash: 2341723001, hierarchicalHash: c617e649}
+- {name: org.jwcarman.clew.engine.replay.Round$FailedStep, hash: 2924452569, hierarchicalHash: e8d3a5a9}
+- {name: org.jwcarman.clew.engine.replay.Round$Mode, hash: 4211477253, hierarchicalHash: 1358a15d5}
+- {name: org.jwcarman.clew.engine.replay.Round$PendingInput, hash: 1185407027, hierarchicalHash: 812beb03}
+- {name: org.jwcarman.clew.engine.replay.Round$Recorder, hash: 898986690, hierarchicalHash: 70197d92}
+- {name: org.jwcarman.clew.engine.replay.Round$Services, hash: 1534618889, hierarchicalHash: 95fc77d9}
+- {name: org.jwcarman.clew.engine.replay.Round$TaskInputs, hash: 2128279370, hierarchicalHash: b95f021a}
+- {name: org.jwcarman.clew.engine.replay.TaskHandoff, hash: 229148859, hierarchicalHash: da888bb}
+- {name: org.jwcarman.clew.engine.replay.TaskHandoffSignal, hash: 2794681291, hierarchicalHash: a69373cb}
+- {name: org.jwcarman.clew.engine.replay.TokenPayload, hash: 3232984389, hierarchicalHash: c0b36d45}
+- {name: org.jwcarman.clew.engine.replay.package-info, hash: 3719177564, hierarchicalHash: ddae255c}
+- {name: org.jwcarman.clew.engine.resource.RegisteredResource, hash: 2764024114, hierarchicalHash: a4bfa932}
+- {name: org.jwcarman.clew.engine.resource.RegisteredResourceTemplate, hash: 47452305,
+  hierarchicalHash: 2d41091}
+- {name: org.jwcarman.clew.engine.resource.ResourceHandlers, hash: 443070413, hierarchicalHash: 1a68b7cd}
+- {name: org.jwcarman.clew.engine.resource.ResourceMatch, hash: 1866631504, hierarchicalHash: 6f428950}
+- {name: org.jwcarman.clew.engine.resource.ResourceRegistry, hash: 367024315, hierarchicalHash: 15e058bb}
+- {name: org.jwcarman.clew.engine.resource.ResourceResultMapper, hash: 3362186164, hierarchicalHash: c866e3b4}
+- {name: org.jwcarman.clew.engine.resource.ResourceSignature, hash: 4111940812, hierarchicalHash: f5173ccc}
+- {name: org.jwcarman.clew.engine.resource.ResourceTemplateSignature, hash: 1482870018,
+  hierarchicalHash: 5862cd02}
+- {name: org.jwcarman.clew.engine.resource.internal.UriTemplate, hash: 3004800727, hierarchicalHash: b3199ed7}
+- {name: org.jwcarman.clew.engine.resource.internal.UriTemplate$Parser, hash: 1783674346,
+  hierarchicalHash: 11d6a54c1}
+- {name: org.jwcarman.clew.engine.resource.internal.package-info, hash: 1148135886,
+  hierarchicalHash: 446f29ce}
+- {name: org.jwcarman.clew.engine.resource.package-info, hash: 1330587193, hierarchicalHash: 4f4f2639}
+- {name: org.jwcarman.clew.engine.task.InMemoryTaskStore, hash: 306310196, hierarchicalHash: 1241ec34}
+- {name: org.jwcarman.clew.engine.task.Lease, hash: 2511597669, hierarchicalHash: 95b3f065}
+- {name: org.jwcarman.clew.engine.task.TaskExecution, hash: 2157676504, hierarchicalHash: 809b87d8}
+- {name: org.jwcarman.clew.engine.task.TaskIds, hash: 1184288557, hierarchicalHash: 4696cf2d}
+- {name: org.jwcarman.clew.engine.task.TaskInput, hash: 2481706196, hierarchicalHash: 93ebd4d4}
+- {name: org.jwcarman.clew.engine.task.TaskJson, hash: 327839011, hierarchicalHash: 138a6d23}
+- {name: org.jwcarman.clew.engine.task.TaskPhase, hash: 370492699, hierarchicalHash: 1615451b}
+- {name: org.jwcarman.clew.engine.task.TaskRecord, hash: 5970246, hierarchicalHash: 5b1946}
+- {name: org.jwcarman.clew.engine.task.TaskRequest, hash: 272836689, hierarchicalHash: '10432851'}
+- {name: org.jwcarman.clew.engine.task.TaskRunner, hash: 853686658, hierarchicalHash: '32e23982'}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$Settlement, hash: 3721208297, hierarchicalHash: 110af5b6b}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$Tick, hash: 4087259903, hierarchicalHash: 12680dc81}
+- {name: org.jwcarman.clew.engine.task.TaskSettings, hash: 2676864120, hierarchicalHash: 9f8db478}
+- {name: org.jwcarman.clew.engine.task.TaskSettings$Limits, hash: 1336856212, hierarchicalHash: ef3c830c}
+- {name: org.jwcarman.clew.engine.task.TaskSink, hash: 3795621312, hierarchicalHash: e23c95c0}
+- {name: org.jwcarman.clew.engine.task.TaskState, hash: 851078275, hierarchicalHash: 32ba6c83}
+- {name: org.jwcarman.clew.engine.task.TaskStore, hash: 2729113067, hierarchicalHash: a2aaf5eb}
+- {name: org.jwcarman.clew.engine.task.TaskWork, hash: 2432724336, hierarchicalHash: 91006d70}
+- {name: org.jwcarman.clew.engine.task.package-info, hash: 1854022784, hierarchicalHash: '6e822480'}
+- {name: org.jwcarman.clew.engine.task.wire.TaskHandlers, hash: 1927671771, hierarchicalHash: 72e5efdb}
+- {name: org.jwcarman.clew.engine.task.wire.TaskResults, hash: 3040648454, hierarchicalHash: b53c9d06}
+- {name: org.jwcarman.clew.engine.task.wire.TaskResults$1, hash: 2021253206, hierarchicalHash: 12db67d5c}
+- {name: org.jwcarman.clew.engine.task.wire.TasksExtension, hash: 2420035681, hierarchicalHash: 903ed061}
+- {name: org.jwcarman.clew.engine.task.wire.package-info, hash: 1901667947, hierarchicalHash: 7159266b}
+- {name: org.jwcarman.clew.engine.tool.RegisteredTool, hash: 3475632383, hierarchicalHash: cf29f0ff}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers, hash: 4154029339, hierarchicalHash: f799751b}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$1, hash: 2044041920, hierarchicalHash: 26adc8c10}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$HeaderArgument, hash: 206291301,
+  hierarchicalHash: '103e53680'}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Settler, hash: 1200135367, hierarchicalHash: 13f2211e2}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Tasks, hash: 2633526457, hierarchicalHash: 19491e1d4}
+- {name: org.jwcarman.clew.engine.tool.ToolRegistry, hash: 4057666094, hierarchicalHash: f1db122e}
+- {name: org.jwcarman.clew.engine.tool.ToolResultMapper, hash: 1696242299, hierarchicalHash: 651a9a7b}
+- {name: org.jwcarman.clew.engine.tool.ToolSchemaGenerator, hash: 2709450327, hierarchicalHash: a17eee57}
+- {name: org.jwcarman.clew.engine.tool.ToolSignature, hash: 3438291451, hierarchicalHash: ccf029fb}
+- {name: org.jwcarman.clew.engine.tool.package-info, hash: 1923359883, hierarchicalHash: 72a4248b}
+- {name: org.jwcarman.clew.model.Annotations, hash: 1147815191, hierarchicalHash: 446a4517}
+- {name: org.jwcarman.clew.model.AudioContent, hash: 696665914, hierarchicalHash: 2986473a}
+- {name: org.jwcarman.clew.model.BlobResourceContents, hash: 1387015501, hierarchicalHash: 52ac2d4d}
+- {name: org.jwcarman.clew.model.CacheScope, hash: 1175600900, hierarchicalHash: 46123f04}
+- {name: org.jwcarman.clew.model.CallToolRequestParams, hash: 1559022008, hierarchicalHash: 5cecc9b8}
+- {name: org.jwcarman.clew.model.CallToolResult, hash: 103770075, hierarchicalHash: 62f67db}
+- {name: org.jwcarman.clew.model.CompleteResult, hash: 2823633453, hierarchicalHash: a84d3a2d}
+- {name: org.jwcarman.clew.model.CompleteResult$Completion, hash: 3904794171, hierarchicalHash: 1910ba868}
+- {name: org.jwcarman.clew.model.ContentBlock, hash: 1981594367, hierarchicalHash: 761cbaff}
+- {name: org.jwcarman.clew.model.CreateTaskResult, hash: 189877827, hierarchicalHash: b514e43}
+- {name: org.jwcarman.clew.model.DiscoverResult, hash: 3879561734, hierarchicalHash: e73d6a06}
+- {name: org.jwcarman.clew.model.ElicitRequest, hash: 1441411071, hierarchicalHash: 55ea2fff}
+- {name: org.jwcarman.clew.model.ElicitRequestFormParams, hash: 2877834023, hierarchicalHash: ab884327}
+- {name: org.jwcarman.clew.model.EmbeddedResource, hash: 1333881853, hierarchicalHash: 4f816bfd}
+- {name: org.jwcarman.clew.model.GetPromptResult, hash: 1328411752, hierarchicalHash: 4f2df468}
+- {name: org.jwcarman.clew.model.GetTaskResult, hash: 3070815002, hierarchicalHash: b708eb1a}
+- {name: org.jwcarman.clew.model.Icon, hash: 443229781, hierarchicalHash: 1a6b2655}
+- {name: org.jwcarman.clew.model.ImageContent, hash: 1072580260, hierarchicalHash: 3fee46a4}
+- {name: org.jwcarman.clew.model.Implementation, hash: 1091209795, hierarchicalHash: 410a8a43}
+- {name: org.jwcarman.clew.model.InputRequiredResult, hash: 1618169222, hierarchicalHash: 60734d86}
+- {name: org.jwcarman.clew.model.ListPromptsResult, hash: 2666536889, hierarchicalHash: 9ef01fb9}
+- {name: org.jwcarman.clew.model.ListResourceTemplatesResult, hash: 1381125201, hierarchicalHash: 52524c51}
+- {name: org.jwcarman.clew.model.ListResourcesResult, hash: 1654466641, hierarchicalHash: 629d2851}
+- {name: org.jwcarman.clew.model.ListToolsResult, hash: 606475735, hierarchicalHash: 242615d7}
+- {name: org.jwcarman.clew.model.ProgressNotificationParams, hash: 3316957942, hierarchicalHash: c5b4c2f6}
+- {name: org.jwcarman.clew.model.Prompt, hash: 812128426, hierarchicalHash: 306818aa}
+- {name: org.jwcarman.clew.model.PromptArgument, hash: 1177287947, hierarchicalHash: 462bfd0b}
+- {name: org.jwcarman.clew.model.PromptMessage, hash: 2703739219, hierarchicalHash: a127c953}
+- {name: org.jwcarman.clew.model.ProtocolVersion, hash: 4231093197, hierarchicalHash: fc315bcd}
+- {name: org.jwcarman.clew.model.ReadResourceResult, hash: 3145898117, hierarchicalHash: bb829885}
+- {name: org.jwcarman.clew.model.Resource, hash: 2939382642, hierarchicalHash: af336b72}
+- {name: org.jwcarman.clew.model.ResourceContents, hash: 3112249490, hierarchicalHash: b9812892}
+- {name: org.jwcarman.clew.model.ResourceLink, hash: 641989081, hierarchicalHash: 2643f9d9}
+- {name: org.jwcarman.clew.model.ResourceTemplate, hash: 1820352418, hierarchicalHash: 6c805fa2}
+- {name: org.jwcarman.clew.model.ResultType, hash: 922576237, hierarchicalHash: 36fd656d}
+- {name: org.jwcarman.clew.model.Role, hash: 3269472116, hierarchicalHash: c2e02f74}
+- {name: org.jwcarman.clew.model.ServerCapabilities, hash: 1662474761, hierarchicalHash: 63175a09}
+- {name: org.jwcarman.clew.model.ServerCapabilities$Completions, hash: 1817046638, hierarchicalHash: cf654877}
+- {name: org.jwcarman.clew.model.ServerCapabilities$Prompts, hash: 3625118498, hierarchicalHash: 13b2a452b}
+- {name: org.jwcarman.clew.model.ServerCapabilities$Resources, hash: 2301561362, hierarchicalHash: ec46641b}
+- {name: org.jwcarman.clew.model.ServerCapabilities$Tools, hash: 4200982035, hierarchicalHash: 15d7d401c}
+- {name: org.jwcarman.clew.model.TaskStatus, hash: 1618062430, hierarchicalHash: 6071ac5e}
+- {name: org.jwcarman.clew.model.TextContent, hash: 1506549454, hierarchicalHash: 59cc1ece}
+- {name: org.jwcarman.clew.model.TextResourceContents, hash: 3849727756, hierarchicalHash: e5762f0c}
+- {name: org.jwcarman.clew.model.Tool, hash: 1841063294, hierarchicalHash: 6dbc657e}
+- {name: org.jwcarman.clew.model.ToolAnnotations, hash: 1876174895, hierarchicalHash: 6fd4282f}
+- {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract, hash: 3680350055, hierarchicalHash: db5daf67}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Await_input, hash: 3891474683,
+  hierarchicalHash: 1c350e062}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Cancel, hash: 773852039, hierarchicalHash: 1097dbaee}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Claim, hash: 2378965732, hierarchicalHash: 16929d24b}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Concurrency, hash: 1871953599,
+  hierarchicalHash: 14af16e26}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Create, hash: 3797858405, hierarchicalHash: 1bdbc67cc}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Fail_abandoned, hash: 217881092,
+  hierarchicalHash: e85a496b}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Get, hash: 1166289345, hierarchicalHash: 120e1d928}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Record_journal, hash: 1814679867,
+  hierarchicalHash: 1478780a2}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Renew_lease, hash: 2007414201,
+  hierarchicalHash: '153046520'}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Report_status, hash: 1933462853,
+  hierarchicalHash: 14e9bfcac}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Resume, hash: 3331141907, hierarchicalHash: 1a1eae07a}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Settle, hash: 490333337, hierarchicalHash: f8979400}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Trees, hash: 3542769543, hierarchicalHash: 1ae880eee}
+- {name: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest, hash: 3778269222,
+  hierarchicalHash: 1bc917f8d}
+- {name: org.jwcarman.clew.task.tck.package-info, hash: 3519423305, hierarchicalHash: d1c62349}
+files:
+- name: TaskStoreContract.java
+  classes:
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract
+    mutants:
+    - line: 108
+      method: clock
+      methodDesc: ()Ljava/time/Clock;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [4]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 113
+      method: start
+      methodDesc: ()Ljava/time/Instant;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Fail_abandoned]/[method:an_unknown_task_is_not_failed()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 113
+      method: start
+      methodDesc: ()Ljava/time/Instant;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Report_status]/[method:an_expired_task_still_takes_the_status()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 116
+      method: start
+      methodDesc: ()Ljava/time/Instant;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [20]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Fail_abandoned]/[method:an_unknown_task_is_not_failed()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 121
+      method: at
+      methodDesc: (J)Ljava/time/Instant;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Fail_abandoned]/[method:an_unknown_task_is_not_failed()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 125
+      method: own
+      methodDesc: ()Lorg/jwcarman/clew/engine/task/Lease;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Renew_lease]/[method:an_unknown_task_is_not_renewed()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 129
+      method: other
+      methodDesc: ()Lorg/jwcarman/clew/engine/task/Lease;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [10]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 133
+      method: next
+      methodDesc: ()Lorg/jwcarman/clew/engine/task/Lease;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Renew_lease]/[method:an_unknown_task_is_not_renewed()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 146
+      method: working
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [68]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Create]/[method:creating_an_existing_id_fails()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 150
+      method: working
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Create]/[method:creating_an_existing_id_fails()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 156
+      method: leased
+      methodDesc: (Lorg/jwcarman/clew/engine/task/Lease;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [22]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Settle]/[method:a_failed_task_without_an_error_message_has_no_status()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 161
+      method: waiting
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [15]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Create]/[method:create_returns_the_record_given()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 166
+      method: waiting
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Create]/[method:create_returns_the_record_given()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 170
+      method: waiting
+      methodDesc: ()Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Create]/[method:create_returns_the_record_given()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 178
+      method: resumed
+      methodDesc: (Lorg/jwcarman/clew/engine/task/Lease;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Fail_abandoned]/[method:a_parked_resumed_task_is_not_failed_and_keeps_its_answer()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 185
+      method: pendingRequest
+      methodDesc: ()Ltools/jackson/databind/node/ObjectNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [25]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Await_input]/[method:an_unknown_task_changes_nothing()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 192
+      method: journal
+      methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ArrayNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [28]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Record_journal]/[method:an_unknown_task_records_nothing()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 198
+      method: responses
+      methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [23]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Resume]/[method:an_unknown_task_is_not_resumed()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 205
+      method: result
+      methodDesc: ()Ltools/jackson/databind/JsonNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [29]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Settle]/[method:an_unknown_task_settles_nothing()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 209
+      method: error
+      methodDesc: ()Ltools/jackson/databind/JsonNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Fail_abandoned]/[method:an_unknown_task_is_not_failed()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 235
+      method: content
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [128]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Create]/[method:a_created_task_is_readable_at_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 235
+      method: content
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [128]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 236
+      method: content
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [143]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Create]/[method:a_created_task_is_readable_at_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 236
+      method: content
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [143]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 237
+      method: content
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [159]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Create]/[method:a_created_task_is_readable_at_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 237
+      method: content
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [159]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 239
+      method: content
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [181]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 243
+      method: tree
+      methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Create]/[method:a_created_task_is_readable_at_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 243
+      method: tree
+      methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [4]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 243
+      method: tree
+      methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [13]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 248
+      method: stored
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Get]/[method:a_read_returns_the_stored_record()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 261
+      method: assertApplied
+      methodDesc: (Ljava/util/Optional;Lorg/jwcarman/clew/engine/task/TaskRecord;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [15]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 269
+      method: runConcurrently
+      methodDesc: (ILjava/util/concurrent/Callable;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [27]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 269
+      method: runConcurrently
+      methodDesc: (ILjava/util/concurrent/Callable;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [27]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 272
+      method: lambda$runConcurrently$0
+      methodDesc: (Ljava/util/concurrent/CountDownLatch;Ljava/util/concurrent/Callable;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [4]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 273
+      method: lambda$runConcurrently$0
+      methodDesc: (Ljava/util/concurrent/CountDownLatch;Ljava/util/concurrent/Callable;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [9]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 276
+      method: runConcurrently
+      methodDesc: (ILjava/util/concurrent/Callable;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [50]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 281
+      method: runConcurrently
+      methodDesc: (ILjava/util/concurrent/Callable;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [97]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 285
+      method: runConcurrently
+      methodDesc: (ILjava/util/concurrent/Callable;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [117]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Await_input
+    mutants:
+    - line: 971
+      method: await
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [16]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Await_input]/[method:the_task_waits_for_input()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 971
+      method: await
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [16]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Await_input]/[method:an_unknown_task_changes_nothing()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 981
+      method: the_task_waits_for_input
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [39]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 991
+      method: a_resumed_task_waits_again
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [46]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1002
+      method: an_expired_task_still_waits
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [40]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1012
+      method: another_lease_changes_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [30]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1022
+      method: the_owners_lease_with_another_deadline_changes_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [30]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1032
+      method: a_task_with_no_lease_changes_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [28]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1042
+      method: a_task_that_is_not_working_changes_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [33]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Cancel
+    mutants:
+    - line: 1209
+      method: a_working_task_is_cancelled
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [38]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1219
+      method: a_waiting_task_is_cancelled
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [35]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1229
+      method: an_anonymous_task_is_cancelled_by_an_anonymous_caller
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [37]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1239
+      method: an_empty_principal_cancels_its_own_task
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [37]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1251
+      method: the_empty_principal_and_anonymous_cancel_nothing_of_each_other
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [58]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1252
+      method: the_empty_principal_and_anonymous_cancel_nothing_of_each_other
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [64]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1262
+      method: a_terminal_task_is_not_cancelled
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [40]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1272
+      method: another_principal_cancels_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [33]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1282
+      method: an_anonymous_caller_cancels_no_owned_task
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [33]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1292
+      method: a_named_caller_cancels_no_anonymous_task
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [32]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1302
+      method: an_expired_task_is_not_cancelled
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [33]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Claim
+    mutants:
+    - line: 408
+      method: a_working_task_with_no_lease_is_claimed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [38]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 418
+      method: a_working_task_whose_lease_has_expired_is_claimed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [40]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 429
+      method: a_parked_resumed_task_is_claimed_with_its_answer
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [42]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 441
+      method: a_resumed_task_whose_lease_has_expired_is_claimed_with_its_answer
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [44]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 452
+      method: a_live_lease_is_not_claimed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [34]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 462
+      method: a_task_that_is_not_working_is_not_claimed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [31]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 472
+      method: an_expired_task_is_not_claimed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [32]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Concurrency
+    mutants:
+    - line: 1329
+      method: lambda$concurrent_creates_of_one_id_succeed_once$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskStore;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1334
+      method: lambda$concurrent_creates_of_one_id_succeed_once$1
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskStore;)Ljava/lang/Boolean;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [15]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1336
+      method: lambda$concurrent_creates_of_one_id_succeed_once$1
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskStore;)Ljava/lang/Boolean;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [24]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1340
+      method: lambda$concurrent_creates_of_one_id_succeed_once$2
+      methodDesc: (Ljava/lang/Boolean;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1340
+      method: lambda$concurrent_creates_of_one_id_succeed_once$2
+      methodDesc: (Ljava/lang/Boolean;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1341
+      method: lambda$concurrent_creates_of_one_id_succeed_once$3
+      methodDesc: (Ljava/lang/Boolean;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1341
+      method: lambda$concurrent_creates_of_one_id_succeed_once$3
+      methodDesc: (Ljava/lang/Boolean;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [13]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_creates_of_one_id_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1356
+      method: lambda$concurrent_claims_of_one_abandoned_task_succeed_once$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskStore;Ljava/util/concurrent/atomic/AtomicInteger;Ljava/time/Instant;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_claims_of_one_abandoned_task_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1359
+      method: lambda$concurrent_claims_of_one_abandoned_task_succeed_once$1
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskStore;Ljava/util/concurrent/atomic/AtomicInteger;Ljava/time/Instant;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_claims_of_one_abandoned_task_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1382
+      method: lambda$concurrent_resumes_of_one_task_succeed_once$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskStore;Ltools/jackson/databind/node/ObjectNode;Ljava/util/concurrent/atomic/AtomicInteger;Ljava/time/Instant;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_resumes_of_one_task_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1385
+      method: lambda$concurrent_resumes_of_one_task_succeed_once$1
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskStore;Ltools/jackson/databind/node/ObjectNode;Ljava/util/concurrent/atomic/AtomicInteger;Ljava/time/Instant;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [23]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:concurrent_resumes_of_one_task_succeed_once()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1404
+      method: a_renewal_racing_a_settle_never_outlives_it
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [15]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1404
+      method: a_renewal_racing_a_settle_never_outlives_it
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [15]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1413
+      method: lambda$a_renewal_racing_a_settle_never_outlives_it$0
+      methodDesc: (Ljava/util/concurrent/atomic/AtomicInteger;Lorg/jwcarman/clew/engine/task/TaskStore;Ljava/lang/String;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:a_renewal_racing_a_settle_never_outlives_it()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1416
+      method: lambda$a_renewal_racing_a_settle_never_outlives_it$1
+      methodDesc: (Ljava/util/concurrent/atomic/AtomicInteger;Lorg/jwcarman/clew/engine/task/TaskStore;Ljava/lang/String;)Ljava/lang/Boolean;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1416
+      method: lambda$a_renewal_racing_a_settle_never_outlives_it$1
+      methodDesc: (Ljava/util/concurrent/atomic/AtomicInteger;Lorg/jwcarman/clew/engine/task/TaskStore;Ljava/lang/String;)Ljava/lang/Boolean;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [64]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1418
+      method: lambda$a_renewal_racing_a_settle_never_outlives_it$1
+      methodDesc: (Ljava/util/concurrent/atomic/AtomicInteger;Lorg/jwcarman/clew/engine/task/TaskStore;Ljava/lang/String;)Ljava/lang/Boolean;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [35]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Concurrency]/[method:a_renewal_racing_a_settle_never_outlives_it()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1418
+      method: lambda$a_renewal_racing_a_settle_never_outlives_it$1
+      methodDesc: (Ljava/util/concurrent/atomic/AtomicInteger;Lorg/jwcarman/clew/engine/task/TaskStore;Ljava/lang/String;)Ljava/lang/Boolean;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [35]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1419
+      method: lambda$a_renewal_racing_a_settle_never_outlives_it$1
+      methodDesc: (Ljava/util/concurrent/atomic/AtomicInteger;Lorg/jwcarman/clew/engine/task/TaskStore;Ljava/lang/String;)Ljava/lang/Boolean;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [52]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1419
+      method: lambda$a_renewal_racing_a_settle_never_outlives_it$1
+      methodDesc: (Ljava/util/concurrent/atomic/AtomicInteger;Lorg/jwcarman/clew/engine/task/TaskStore;Ljava/lang/String;)Ljava/lang/Boolean;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [52]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1425
+      method: a_renewal_racing_a_settle_never_outlives_it
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [88]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Create
+    mutants:
+    - line: 303
+      method: a_created_task_is_readable_at_once
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [21]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 327
+      method: a_failed_create_leaves_the_first_task_in_place
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [39]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 347
+      method: an_empty_principal_is_stored_as_itself
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [22]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 348
+      method: lambda$an_empty_principal_is_stored_as_itself$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [6]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 359
+      method: an_empty_status_message_is_stored_as_itself
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [34]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 360
+      method: lambda$an_empty_status_message_is_stored_as_itself$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [6]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 370
+      method: every_part_of_a_record_is_stored
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [32]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Fail_abandoned
+    mutants:
+    - line: 498
+      method: a_working_task_with_no_lease_is_not_failed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [39]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 508
+      method: a_parked_resumed_task_is_not_failed_and_keeps_its_answer
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [31]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 519
+      method: a_resumed_task_whose_lease_has_expired_fails_and_its_input_is_cleared
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [43]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 520
+      method: a_resumed_task_whose_lease_has_expired_fails_and_its_input_is_cleared
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [49]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 530
+      method: lambda$the_failed_task_takes_its_errors_message_as_status$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Fail_abandoned]/[method:the_failed_task_takes_its_errors_message_as_status()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 531
+      method: lambda$the_failed_task_takes_its_errors_message_as_status$1
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Fail_abandoned]/[method:the_failed_task_takes_its_errors_message_as_status()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 541
+      method: a_working_task_whose_lease_has_expired_fails
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [39]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 551
+      method: a_live_lease_is_not_failed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [33]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 561
+      method: a_task_that_is_not_working_is_not_failed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [30]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 571
+      method: an_expired_task_is_not_failed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [31]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Record_journal
+    mutants:
+    - line: 655
+      method: the_journal_is_recorded
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [36]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 665
+      method: another_lease_records_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [33]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 675
+      method: the_owners_lease_with_another_deadline_records_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [33]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 685
+      method: a_task_with_no_lease_records_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [31]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 695
+      method: a_task_that_is_not_working_records_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [34]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Renew_lease
+    mutants:
+    - line: 593
+      method: the_held_lease_is_renewed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [38]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 603
+      method: another_lease_is_not_renewed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [34]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 613
+      method: the_owners_lease_with_another_deadline_is_not_renewed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [39]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 623
+      method: a_task_with_no_lease_is_not_renewed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [32]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 633
+      method: a_task_that_is_not_working_is_not_renewed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [35]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Report_status
+    mutants:
+    - line: 719
+      method: the_status_is_reported
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [47]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 729
+      method: an_empty_message_is_kept_apart_from_none
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [47]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 730
+      method: lambda$an_empty_message_is_kept_apart_from_none$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [6]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 740
+      method: a_null_message_clears_the_status_message
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [47]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 751
+      method: an_expired_task_still_takes_the_status
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [48]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 761
+      method: another_lease_reports_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [36]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 771
+      method: the_owners_lease_with_another_deadline_reports_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [36]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 781
+      method: a_task_with_no_lease_reports_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [34]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 791
+      method: a_task_that_is_not_working_reports_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [37]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Resume
+    mutants:
+    - line: 1069
+      method: the_answer_to_the_pending_key_resumes_the_task
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [56]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1081
+      method: a_task_resumes_with_no_lease
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [44]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1082
+      method: a_task_resumes_with_no_lease
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [50]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1093
+      method: a_pending_key_that_json_escapes_is_matched
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [48]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1103
+      method: an_anonymous_task_is_resumed_by_an_anonymous_caller
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [44]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1113
+      method: an_empty_principal_resumes_its_own_task
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [44]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1125
+      method: the_empty_principal_and_anonymous_resume_nothing_of_each_other
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [67]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1126
+      method: the_empty_principal_and_anonymous_resume_nothing_of_each_other
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [73]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1136
+      method: responses_without_the_pending_key_resume_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [34]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1146
+      method: a_task_that_is_not_waiting_is_not_resumed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [35]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1156
+      method: another_principal_resumes_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [34]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1166
+      method: an_anonymous_caller_resumes_no_owned_task
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [34]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1176
+      method: a_named_caller_resumes_no_anonymous_task
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [36]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 1187
+      method: an_expired_task_is_not_resumed
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [38]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+  - name: org.jwcarman.clew.task.tck.TaskStoreContract$Settle
+    mutants:
+    - line: 813
+      method: the_task_completes
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [44]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 823
+      method: the_task_fails
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [51]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 834
+      method: a_resumed_task_completes_and_its_input_is_cleared
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [48]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 835
+      method: a_resumed_task_completes_and_its_input_is_cleared
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [54]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 847
+      method: a_claimed_parked_task_settles_and_its_input_is_cleared
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [71]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 848
+      method: a_claimed_parked_task_settles_and_its_input_is_cleared
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [77]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 858
+      method: lambda$a_failed_task_takes_its_errors_message_as_status$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Settle]/[method:a_failed_task_takes_its_errors_message_as_status()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 869
+      method: lambda$a_failed_task_without_an_error_message_has_no_status$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Settle]/[method:a_failed_task_without_an_error_message_has_no_status()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 879
+      method: lambda$a_completed_task_keeps_its_status$0
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]/[nested-class:Settle]/[method:a_completed_task_keeps_its_status()]
+      killingTestClass: org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 890
+      method: an_expired_task_still_settles
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [45]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 905
+      method: a_state_other_than_completed_or_failed_is_refused
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [54]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 915
+      method: another_lease_settles_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [37]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 925
+      method: the_owners_lease_with_another_deadline_settles_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [37]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 935
+      method: a_task_with_no_lease_settles_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [35]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 945
+      method: a_task_that_is_not_working_settles_nothing
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [38]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
+    - line: 955
+      method: a_terminal_task_stays_terminal
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [44]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.tck.memory.InMemoryTaskStoreContractTest]
