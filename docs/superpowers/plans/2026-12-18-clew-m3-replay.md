@@ -118,11 +118,12 @@ ruled provisionally (sampling and roots stay out of M3) and is flagged to James,
      method reference that is ambiguous.
    - *Reason:* these are the design's §8.3 signatures plus a named form, because the suite
      requires the key `user_name`.
-4. **`TypeRef<T>` is clew-api's own:** `public abstract class TypeRef<T>` with a protected
-   constructor that captures the type argument (super-type token) and `Type type()`. Subclassing
-   it raw throws `IllegalStateException`. The engine resolves `Type` with the binding mapper's
-   `TypeFactory`, never with Specular, so no file imports two `TypeRef`s. *Reason:* `clew-api`
-   may depend only on `clew-model` (design §5).
+4. **`TypeRef<T>` is Specular's** (James, 2026-12-18, replacing "clew-api's own"):
+   `ClewContext.step(name, org.jwcarman.specular.TypeRef<T>, work)`. clew-api takes a public
+   dependency on Specular; the engine resolves `typeRef.type()` with the binding mapper's
+   `TypeFactory`. *Reason:* Specular is James's library and already on every clew app's
+   classpath; one TypeRef concept, with Specular's factories (`listOf`, `mapOf`, ...). Task 2's
+   clew TypeRef is removed in Task 8.
 5. **`ElicitResult<T>` and the declined exception.**
    - `public sealed interface ElicitResult<T>` with nested records `Accepted<T>(T value)`,
      `Declined<T>()` and `Cancelled<T>()`.

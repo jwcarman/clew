@@ -169,7 +169,7 @@ every design decision.
 
 | Module | Contents |
 |---|---|
-| `clew-api` | **Everything a user compiles against, and nothing else.** That's the annotations (`@ClewTool`, `@ClewParam`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`, `@ClewTask`), the handler context (`ClewContext` with `step`, `elicit`, progress and `isCancelled`), `ElicitResult`, `StepKey`, `ClewIdentity` and the exceptions handlers may throw. It depends only on `clew-model`. This is the semver contract (§2) |
+| `clew-api` | **Everything a user compiles against, and nothing else.** That's the annotations (`@ClewTool`, `@ClewParam`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`, `@ClewTask`), the handler context (`ClewContext` with `step`, `elicit`, progress and `isCancelled`), `ElicitResult`, `StepKey`, `ClewIdentity` and the exceptions handlers may throw. It depends on `clew-model` and on Specular, whose `TypeRef` it exposes (James, 2026-12-18). This is the semver contract (§2) |
 | `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types. Public API under semver (§2): tools return its content types, built with its static factories |
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
