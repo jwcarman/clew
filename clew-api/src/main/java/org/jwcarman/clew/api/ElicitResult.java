@@ -34,7 +34,7 @@ public sealed interface ElicitResult<T>
    * @return the value of an {@link Accepted}, otherwise empty
    */
   default Optional<T> accepted() {
-    return this instanceof Accepted<T> answer ? Optional.of(answer.value()) : Optional.empty();
+    return this instanceof Accepted<T>(T value) ? Optional.of(value) : Optional.empty();
   }
 
   /**

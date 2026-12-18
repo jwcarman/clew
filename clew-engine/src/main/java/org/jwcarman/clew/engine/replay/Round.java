@@ -79,7 +79,7 @@ public final class Round {
   private static final Logger LOG = LoggerFactory.getLogger(Round.class);
   private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
   private static final String ACTION = "action";
-  private static final String SERVICES = "services";
+  private static final String SERVICES_ARG = "services";
   private static final String CONTENT = "content";
   private static final String ACCEPT = "accept";
   private static final String DECLINE = "decline";
@@ -305,13 +305,13 @@ public final class Round {
         new Mode(
             null,
             handOff,
-            Objects.requireNonNull(services, SERVICES).settings().maxJournalBytes(),
+            Objects.requireNonNull(services, SERVICES_ARG).settings().maxJournalBytes(),
             REPLAY_CAP,
             null));
   }
 
   private Round(Services services, Execution execution, Mode mode) {
-    this.services = Objects.requireNonNull(services, SERVICES);
+    this.services = Objects.requireNonNull(services, SERVICES_ARG);
     this.exact = new ExactJson(services.wire());
     this.executionId = execution.executionId();
     this.arguments = execution.arguments();
@@ -352,7 +352,7 @@ public final class Round {
    */
   public static Round forTask(
       Services services, TaskInputs inputs, int maxJournalBytes, Recorder recorder) {
-    Objects.requireNonNull(services, SERVICES);
+    Objects.requireNonNull(services, SERVICES_ARG);
     Objects.requireNonNull(inputs, "inputs");
     Objects.requireNonNull(recorder, "recorder");
     if (maxJournalBytes <= 0) {
