@@ -34,6 +34,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
 import tools.jackson.databind.JsonNode;
@@ -110,6 +111,13 @@ class RequestStateCodecTest {
     byte[] nonce = Arrays.copyOfRange(bytes, HEADER, HEADER + NONCE);
     return cipher(Cipher.DECRYPT_MODE, base64Key, header, nonce)
         .doFinal(bytes, HEADER + NONCE, bytes.length - HEADER - NONCE);
+  }
+
+  private void assertReason(String token, String reason) {
+    assertThatThrownBy(() -> codec.decode(token))
+        .isInstanceOfSatisfying(
+            InvalidRequestState.class, e -> assertThat(e.reason()).isEqualTo(reason))
+        .hasMessage("Invalid requestState");
   }
 
   private void assertInvalid(String token) {
@@ -214,7 +222,7 @@ class RequestStateCodecTest {
       byte[] bytes = URL_DECODER.decode(codec.encode(payload(null)));
       bytes[0] = 2;
 
-      assertInvalid(URL.encodeToString(bytes));
+      assertReason(URL.encodeToString(bytes), "unknown token version");
     }
 
     @Test
@@ -272,26 +280,51 @@ class RequestStateCodecTest {
           .hasMessage("Invalid requestState");
     }
 
+    // Each rejection's reason is for the server's DEBUG log; the client sees the same message.
     @ParameterizedTest
-    @ValueSource(
-        strings = {
-          "",
-          "not json",
-          "[]",
-          "{}",
-          "{\"m\":1,\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":[]}",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":[],\"i\":1,\"x\":\"e\",\"j\":[]}",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"p\":7,\"i\":1,\"x\":\"e\",\"j\":[]}",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":\"1\",\"x\":\"e\",\"j\":[]}",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1.5,\"x\":\"e\",\"j\":[]}",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"j\":[]}",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":{}}",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":[{\"k\":\"?\"}]}"
+    @CsvSource(
+        delimiter = '|',
+        quoteCharacter = '`',
+        value = {
+          "``|payload is not a JSON object",
+          "not json|payload is not valid",
+          "[]|payload is not a JSON object",
+          "{}|payload has no arguments object",
+          "{\"m\":1,\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":[]}|payload has no string \"m\"",
+          "{\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":[]}|payload has no string \"m\"",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":[],\"i\":1,\"x\":\"e\",\"j\":[]}|payload has no arguments object",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"p\":7,\"i\":1,\"x\":\"e\",\"j\":[]}|payload principal is not a string",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":\"1\",\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1.0,\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1.5,\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":99999999999999999999,\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"j\":[]}|payload has no string \"x\"",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":{}}|payload is not valid",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":[{\"k\":\"?\"}]}|payload is not valid"
         })
-    void authenticated_garbage_json_is_rejected(String plaintext) throws GeneralSecurityException {
+    void authenticated_garbage_json_gives_its_reason(String plaintext, String reason)
+        throws GeneralSecurityException {
       String token = forge(activeKey, plaintext.getBytes(StandardCharsets.UTF_8));
 
-      assertInvalid(token);
+      assertReason(token, reason);
+    }
+
+    @Test
+    void a_token_of_exactly_the_minimum_length_is_opened() throws GeneralSecurityException {
+      // An empty plaintext seals to the tag alone: the shortest token that can authenticate.
+      String token = forge(activeKey, new byte[0]);
+
+      assertThat(URL_DECODER.decode(token)).hasSize(1 + 8 + 12 + 16);
+      assertReason(token, "payload is not a JSON object");
+    }
+
+    @Test
+    void a_token_one_byte_short_is_too_short() {
+      byte[] bytes = new byte[1 + 8 + 12 + 15];
+      bytes[0] = 1;
+
+      assertReason(URL.encodeToString(bytes), "token is too short (36 bytes)");
     }
 
     @Test

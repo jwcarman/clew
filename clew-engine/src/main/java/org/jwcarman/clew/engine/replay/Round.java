@@ -35,6 +35,8 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
 import org.jwcarman.clew.model.ElicitRequest;
 import org.jwcarman.clew.model.ElicitRequestFormParams;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
@@ -55,10 +57,19 @@ import tools.jackson.databind.node.ObjectNode;
  * outcome when the round is settled. Every {@link JsonRpcException} the round throws is its {@link
  * #failure()}.
  *
+ * <p>The size cap is checked whenever the journal grows. A step that takes it over the cap stops
+ * the round ({@link #overCap()}). An answer that does, even a decline on a nearly full journal, is
+ * reported to the client as -32602 {@code Input response '<key>' is too large} against that answer.
+ *
+ * <p>Each elicit in an execution needs its own name: reaching a name the journal already holds for
+ * an earlier elicit throws {@link IllegalArgumentException}, so one answer is never taken for two
+ * questions.
+ *
  * <p>A round belongs to one request and is not thread-safe.
  */
 public final class Round {
 
+  private static final Logger LOG = LoggerFactory.getLogger(Round.class);
   private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
   private static final String ACTION = "action";
   private static final String CONTENT = "content";
@@ -224,9 +235,11 @@ public final class Round {
    * @param message the message shown to the user
    * @param type the record the user fills in
    * @return the user's answer
-   * @throws IllegalArgumentException if the name is invalid or the type cannot be elicited
-   * @throws IllegalStateException if the round is ephemeral, if called inside a step's work, or if
-   *     the journal goes over the size cap
+   * @throws IllegalArgumentException if the name is invalid, an earlier elicit in this execution
+   *     used it, or the type cannot be elicited
+   * @throws IllegalStateException if the round is ephemeral, if called inside a step's work, if the
+   *     answer does not round-trip through the binding mapper, or if the journal goes over the size
+   *     cap
    * @throws InvalidParams if the round diverges, or the answer is invalid or too large
    * @throws ProtocolError -32021 if the client cannot be asked
    */
@@ -240,6 +253,7 @@ public final class Round {
     int at = position;
     String key = name == null ? "elicit-" + at : validate(name);
     requireOutsideStep();
+    requireUnused(key, at);
     ElicitationShape shape = services.shapes().shape(type);
     ObjectNode schema = shape.requestedSchema();
     String fingerprint = Fingerprint.elicit(key, message, schema);
@@ -249,7 +263,7 @@ public final class Round {
       expect(entry, Kind.ELICIT, key, fingerprint);
       if (!entry.pending()) {
         position++;
-        return result(entry.value(), type);
+        return result(key, entry.value(), type);
       }
     }
     Optional<JsonNode> response = responses.get(key);
@@ -267,7 +281,7 @@ public final class Round {
       throw fail(
           new InvalidParams("Input response '" + LogSafe.clientString(key) + "' is too large"));
     }
-    return result(tree, type);
+    return result(key, tree, type);
   }
 
   /** Whether an unanswered elicit suspended this round. */
@@ -368,7 +382,24 @@ public final class Round {
    */
   private void expect(JournalEntry entry, Kind kind, String name, String fingerprint) {
     if (!entry.fingerprint().equals(fingerprint)) {
-      throw fail(diverged(entry, kind.wireName() + " '" + name + "'"));
+      String reached = kind.wireName() + " '" + name + "'";
+      if (entry.kind() == kind && entry.name().equals(name)) {
+        reached += " (result type or schema differs)";
+      }
+      throw fail(diverged(entry, reached));
+    }
+  }
+
+  /** Checks that no earlier elicit in this execution used {@code key}. */
+  private void requireUnused(String key, int at) {
+    for (int i = 0; i < at; i++) {
+      JournalEntry earlier = journal.at(i).orElseThrow();
+      if (earlier.kind() == Kind.ELICIT && earlier.name().equals(key)) {
+        throw new IllegalArgumentException(
+            "Elicit name '"
+                + LogSafe.clientString(key)
+                + "' is already used in this execution; give each elicit a distinct name");
+      }
     }
   }
 
@@ -396,22 +427,47 @@ public final class Round {
     } catch (InvalidParams e) {
       throw fail(e);
     } catch (IllegalArgumentException e) {
+      // The shape's messages name properties and types, never the client's values.
+      LOG.debug("Input response '{}' rejected: {}", LogSafe.clientString(key), e.getMessage());
       throw fail(InputResponses.invalid(key));
     }
     ObjectNode tree = services.binding().createObjectNode();
     tree.put(ACTION, answer.action());
     if (value != null) {
-      tree.set(CONTENT, services.binding().valueToTree(value));
+      try {
+        tree.set(CONTENT, services.binding().valueToTree(value));
+      } catch (JacksonException e) {
+        throw answerNotRoundTripped(key, e);
+      }
     }
     return tree;
   }
 
-  private <T> ElicitResult<T> result(JsonNode recorded, Class<T> type) {
+  /**
+   * The recorded answer as the user's result. The content was written by the binding mapper from a
+   * record it built, so a failure to read it back is the application's fault (an asymmetric mapper,
+   * or a record whose checks changed), not the client's: a handler failure, as for a step.
+   */
+  private <T> ElicitResult<T> result(String key, JsonNode recorded, Class<T> type) {
     return switch (recorded.get(ACTION).stringValue()) {
-      case ACCEPT -> new Accepted<>(services.binding().treeToValue(recorded.get(CONTENT), type));
+      case ACCEPT -> {
+        try {
+          yield new Accepted<>(services.binding().treeToValue(recorded.get(CONTENT), type));
+        } catch (JacksonException e) {
+          throw answerNotRoundTripped(key, e);
+        }
+      }
       case DECLINE -> new Declined<>();
       default -> new Cancelled<>();
     };
+  }
+
+  private static IllegalStateException answerNotRoundTripped(String key, JacksonException cause) {
+    return new IllegalStateException(
+        "The answer to elicit '"
+            + key
+            + "' does not round-trip through the application's JsonMapper",
+        cause);
   }
 
   private RuntimeException suspend(

@@ -68,6 +68,18 @@ class ReplayKeysTest {
     }
 
     @Test
+    void to_string_counts_the_keys_and_never_shows_them() {
+      String active = key();
+      String previous = key();
+
+      assertThat(ReplayKeys.of(active, List.of(previous)))
+          .hasToString("ReplayKeys[keys=2]")
+          .asString()
+          .doesNotContain(active)
+          .doesNotContain(previous);
+    }
+
+    @Test
     void no_active_key_and_no_previous_keys_is_none() {
       assertThat(ReplayKeys.of(null, List.of()).configured()).isFalse();
       assertThat(ReplayKeys.of(" ", List.of()).configured()).isFalse();
@@ -134,9 +146,17 @@ class ReplayKeysTest {
 
       assertThatThrownBy(() -> ReplayKeys.of(null, previous))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageStartingWith(ACTIVE)
-          .message()
-          .doesNotContain(value);
+          .hasMessage(ACTIVE + "is required when clew.replay.previous-keys is set");
+    }
+
+    @Test
+    void a_null_previous_key_fails_naming_its_index() {
+      List<String> previous = Arrays.asList(key(), null);
+      String active = key();
+
+      assertThatThrownBy(() -> ReplayKeys.of(active, previous))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(previous(1) + "must not be blank");
     }
 
     @Test
@@ -181,7 +201,7 @@ class ReplayKeysTest {
 
       assertThatThrownBy(() -> ReplayKeys.of(active, previous))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageStartingWith(previous(1));
+          .hasMessage(previous(1) + "must not be blank");
     }
 
     @Test

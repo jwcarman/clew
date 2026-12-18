@@ -75,6 +75,9 @@ final class ElicitationShape {
    */
   private static final int MAX_INTEGER_DIGITS = 1000;
 
+  /** The bits of a double's significand after the implicit leading bit. */
+  private static final int SIGNIFICAND_BITS = 52;
+
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
   private static final Predicate<JsonNode> ANY = node -> true;
@@ -174,8 +177,9 @@ final class ElicitationShape {
                 + " through its canonical constructor");
       }
       Property property = resolved.property(definition.getName());
-      if (ignored.contains(definition.getInternalName())
-          || ignored.contains(definition.getName())) {
+      // Jackson records an ignored property under its internal name (the component's), whatever
+      // a naming strategy or @JsonProperty renames it to.
+      if (ignored.contains(definition.getInternalName())) {
         if (property.required()) {
           throw new IllegalArgumentException(
               resolved.rejected()
@@ -259,17 +263,22 @@ final class ElicitationShape {
           node,
           (long) value.precision() - value.scale() <= MAX_INTEGER_DIGITS,
           name + " is out of range");
-      return integer(value.toBigIntegerExact());
+      return NODES.numberNode(value.toBigIntegerExact());
     }
     double value = node.doubleValue();
     require(node, Double.isFinite(value) && value == Math.rint(value), notInteger);
-    return integer(BigDecimal.valueOf(value).toBigIntegerExact());
+    return NODES.numberNode(exact(value));
   }
 
-  private static JsonNode integer(BigInteger value) {
-    return value.bitLength() < Long.SIZE
-        ? NODES.numberNode(value.longValue())
-        : NODES.numberNode(value);
+  /**
+   * The exact value of a whole double. {@code BigDecimal.valueOf} would go through the shortest
+   * decimal form, which past 2^53 is not the double's value (2^63 prints as 9.223372036854776E18).
+   */
+  private static BigInteger exact(double whole) {
+    // Scale the value to its 53-bit significand, which a long holds exactly, then shift it back.
+    // For a value below 2^52 the shift is negative, and only zero bits are shifted out.
+    int shift = Math.getExponent(whole) - SIGNIFICAND_BITS;
+    return BigInteger.valueOf((long) Math.scalb(whole, -shift)).shiftLeft(shift);
   }
 
   private static boolean isValue(Property property, JsonNode node) {

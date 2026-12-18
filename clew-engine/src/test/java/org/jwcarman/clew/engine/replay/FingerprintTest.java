@@ -34,6 +34,31 @@ class FingerprintTest {
   }
 
   @Nested
+  class Known_answers {
+
+    // Computed outside Java: SHA-256 over each field as a 4-byte big-endian length plus UTF-8
+    // bytes ("clew-journal-1", kind, name, then the kind's fields), base64url without padding.
+    // These pin the domain, the length prefixes and the sorted schema encoding.
+
+    @Test
+    void step_digest_is_frozen() {
+      assertThat(Fingerprint.step("lookup", "java.util.List<java.lang.String>"))
+          .isEqualTo("Z3Px2CAecee0zheEtB6SOlJwGdLUKPKkwgpL7Ac800I");
+    }
+
+    @Test
+    void elicit_digest_is_frozen() {
+      JsonNode schema =
+          schema(
+              "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},"
+                  + "\"age\":{\"type\":\"integer\"}},\"required\":[\"name\"]}");
+
+      assertThat(Fingerprint.elicit("user_name", "What is your name?", schema))
+          .isEqualTo("MlcqVum4ceK7dJ-0_ymL354uEQ-bfyJbVlU0fEQExsk");
+    }
+  }
+
+  @Nested
   class Stability {
 
     @Test

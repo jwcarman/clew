@@ -19,6 +19,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +44,8 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
 import org.jwcarman.clew.model.ElicitRequest;
+import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -58,6 +64,23 @@ class RoundTest {
   record Name(String name) {}
 
   record Point(int x, int y) {}
+
+  /** A record whose accessor fails, so a bound answer cannot be written back. */
+  record Grumpy(String name) {
+    @Override
+    public String name() {
+      throw new IllegalStateException("grumpy");
+    }
+  }
+
+  /** A record that refuses a blank name, so a recorded blank answer cannot be read back. */
+  record Picky(String name) {
+    Picky {
+      if (name.isBlank()) {
+        throw new IllegalArgumentException("blank");
+      }
+    }
+  }
 
   /** A type with a getter and no way to build it back: its values write but cannot be read. */
   interface Opaque {
@@ -366,6 +389,143 @@ class RoundTest {
 
   @Nested
   class Elicit {
+
+    @Test
+    void duplicate_elicit_name_is_not_answered_twice() {
+      // Tokenless, one round: the second elicit must not reuse the first answer.
+      Round single = round(Journal.empty(), ADA);
+      single.elicit(KEY, MESSAGE, Name.class);
+
+      Throwable again = askName(single);
+
+      assertThat(again)
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "Elicit name 'user_name' is already used in this execution; give each elicit a"
+                  + " distinct name");
+      assertThat(single.journal().size()).isEqualTo(1);
+
+      // Across rounds: round 1 suspends on the name, round 2 answers it and asks again.
+      Journal pending = pendingName();
+      Round next = round(pending, ADA);
+      next.step("a", String.class, never());
+      next.elicit(KEY, MESSAGE, Name.class);
+
+      assertThat(askName(next))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageStartingWith("Elicit name 'user_name' is already used");
+      assertThat(next.suspended()).isFalse();
+    }
+
+    @Test
+    void named_elicit_using_a_generated_key_is_a_duplicate() {
+      Round round =
+          round(
+              Journal.empty(),
+              "{\"elicit-1\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}");
+      round.elicit("elicit-1", MESSAGE, Name.class);
+
+      assertThatThrownBy(() -> round.elicit(null, MESSAGE, Name.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageStartingWith("Elicit name 'elicit-1' is already used");
+    }
+
+    @Test
+    void a_step_and_an_elicit_may_share_a_name() {
+      Round round = round(Journal.empty(), ADA);
+      round.step(KEY, String.class, key -> "A");
+
+      assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
+    }
+
+    @Test
+    void unnamed_elicits_in_a_loop_are_fine() {
+      String answers =
+          "{\"elicit-0\":{\"action\":\"accept\",\"content\":{\"name\":\"A\"}},"
+              + "\"elicit-1\":{\"action\":\"accept\",\"content\":{\"name\":\"B\"}}}";
+      Round round = round(Journal.empty(), answers);
+      List<ElicitResult<Name>> results = new ArrayList<>();
+
+      Throwable thrown =
+          catchThrowable(() -> {
+            for (int i = 0; i < 3; i++) {
+              results.add(round.elicit(null, MESSAGE, Name.class));
+            }
+          });
+
+      assertThat(results)
+          .containsExactly(new Accepted<>(new Name("A")), new Accepted<>(new Name("B")));
+      assertThat(thrown).isExactlyInstanceOf(InputRequiredSignal.class);
+      assertThat(round.pendingInput().orElseThrow().key()).isEqualTo("elicit-2");
+    }
+
+    @Test
+    void recorded_answer_that_does_not_read_back_is_a_handler_failure() {
+      ObjectNode schema = SERVICES.shapes().shape(Picky.class).requestedSchema();
+      JsonNode recorded = JSON.readTree("{\"action\":\"accept\",\"content\":{\"name\":\"\"}}");
+      Journal journal =
+          Journal.empty()
+              .append(
+                  new JournalEntry(
+                      0, Kind.ELICIT, KEY, Fingerprint.elicit(KEY, MESSAGE, schema), recorded));
+      Round round = round(journal);
+
+      Throwable thrown = catchThrowable(() -> round.elicit(KEY, MESSAGE, Picky.class));
+
+      assertThat(thrown)
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "The answer to elicit 'user_name' does not round-trip through the application's"
+                  + " JsonMapper")
+          .hasCauseInstanceOf(JacksonException.class);
+      assertThat(round.failure()).isEmpty();
+    }
+
+    @Test
+    void answer_that_cannot_be_written_back_is_a_handler_failure() {
+      Round round = round(Journal.empty(), ADA);
+
+      Throwable thrown = catchThrowable(() -> round.elicit(KEY, MESSAGE, Grumpy.class));
+
+      assertThat(thrown)
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "The answer to elicit 'user_name' does not round-trip through the application's"
+                  + " JsonMapper")
+          .hasCauseInstanceOf(JacksonException.class);
+      assertThat(round.failure()).isEmpty();
+      assertThat(round.journal().size()).isZero();
+    }
+
+    @Test
+    void invalid_answer_logs_its_reason_at_debug() {
+      Logger logger = (Logger) LoggerFactory.getLogger(Round.class);
+      ListAppender<ILoggingEvent> logs = new ListAppender<>();
+      Level level = logger.getLevel();
+      boolean additive = logger.isAdditive();
+      logger.setLevel(Level.DEBUG);
+      logger.setAdditive(false);
+      logs.start();
+      logger.addAppender(logs);
+      try {
+        Round round =
+            round(
+                Journal.empty(),
+                "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":5}}}");
+        askName(round);
+      } finally {
+        logger.detachAppender(logs);
+        logger.setLevel(level);
+        logger.setAdditive(additive);
+        logs.stop();
+      }
+
+      assertThat(logs.list).hasSize(1);
+      ILoggingEvent event = logs.list.getFirst();
+      assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+      assertThat(event.getFormattedMessage())
+          .isEqualTo("Input response 'user_name' rejected: name must be a string");
+    }
 
     @Test
     void fresh_elicit_without_response_suspends() {
@@ -708,7 +868,9 @@ class RoundTest {
 
       assertThat(thrown)
           .isExactlyInstanceOf(InvalidParams.class)
-          .hasMessage("Replay diverged at journal entry 0: expected step 'a', reached step 'a'");
+          .hasMessage(
+              "Replay diverged at journal entry 0: expected step 'a', reached step 'a' (result type"
+                  + " or schema differs)");
     }
 
     @Test
@@ -723,7 +885,52 @@ class RoundTest {
           .isExactlyInstanceOf(InvalidParams.class)
           .hasMessage(
               "Replay diverged at journal entry 1: expected elicit 'user_name', reached elicit"
+                  + " 'user_name' (result type or schema differs)");
+    }
+
+    @Test
+    void same_name_with_another_kind_diverges_without_the_type_hint() {
+      Round first = fresh();
+      first.step(KEY, String.class, key -> "A");
+
+      Round second = round(first.journal(), ADA);
+      Throwable thrown = askName(second);
+
+      assertThat(thrown)
+          .hasMessage(
+              "Replay diverged at journal entry 0: expected step 'user_name', reached elicit"
                   + " 'user_name'");
+    }
+
+    @Test
+    void caught_failing_step_with_a_fallback_diverges_on_the_next_round() {
+      // Round 1: step a throws, is caught, and fallback runs at the same position 0.
+      Round first = fresh();
+      handlerWithFallback(first);
+      assertThat(first.journal().at(0).orElseThrow().name()).isEqualTo("fallback");
+
+      // Round 2 reaches a at position 0, where fallback was recorded.
+      Round second = round(first.journal());
+      handlerWithFallback(second);
+
+      assertThat(second.failure())
+          .get()
+          .extracting(Throwable::getMessage)
+          .isEqualTo(
+              "Replay diverged at journal entry 0: expected step 'fallback', reached step 'a'");
+    }
+
+    private void handlerWithFallback(Round round) {
+      try {
+        round.step(
+            "a",
+            String.class,
+            key -> {
+              throw new IllegalStateException("flaky");
+            });
+      } catch (RuntimeException e) {
+        catchThrowable(() -> round.step("fallback", String.class, key -> "F"));
+      }
     }
 
     @Test
@@ -943,6 +1150,7 @@ class RoundTest {
       assertThat(round.overCap()).isPresent();
       assertThat(round.suspended()).isFalse();
       assertThat(round.pendingInput()).isEmpty();
+      assertThat(round.failure()).isEmpty();
     }
 
     @Test

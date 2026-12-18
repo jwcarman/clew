@@ -25,7 +25,9 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import com.networknt.schema.InputFormat;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -163,6 +165,38 @@ class ElicitationShapeTest {
   enum Nothing {}
 
   record Empty(Nothing nothing) {}
+
+  /** A creator parameter with a component's name but another type. */
+  record Retyped(String value) {
+    @JsonCreator
+    Retyped(@JsonProperty("value") int value) {
+      this(String.valueOf(value));
+    }
+  }
+
+  record SnakeLeaky(String userName, @JsonIgnore String secretCode) {}
+
+  record SnakeMasked(String userName, @JsonIgnore Optional<String> secretCode) {}
+
+  record RenamedLeaky(String name, @JsonProperty("hidden") @JsonIgnore String secret) {}
+
+  record Mapped(Map<Color, String> labels) {}
+
+  record Collected(Collection<Color> colors) {}
+
+  record Bounded(List<? extends Color> colors) {}
+
+  /** An enum whose written values fail to read back with an exception, not a wrong constant. */
+  enum Unreadable {
+    ONLY;
+
+    @JsonCreator
+    static Unreadable from(String value) {
+      throw new IllegalArgumentException("never " + value.length());
+    }
+  }
+
+  record UsesUnreadable(Unreadable value) {}
 
   /** A String deserializer that upper-cases, visible in what binding produces. */
   static final class Shouting extends ValueDeserializer<String> {
@@ -374,6 +408,62 @@ class ElicitationShapeTest {
     }
 
     @Test
+    void record_whose_creator_retypes_a_component_is_rejected() {
+      assertThatThrownBy(() -> shape(Retyped.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(Retyped.class.getName() + " cannot be elicited: ")
+          .hasMessageContaining("does not build it from value through its canonical constructor");
+    }
+
+    @Test
+    void ignored_component_renamed_by_the_naming_strategy_is_rejected() {
+      JsonMapper snake =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+
+      assertThatThrownBy(() -> ElicitationShape.of(SnakeLeaky.class, snake))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("cannot be elicited: secretCode is ")
+          .hasMessageContaining("ignored by the binding mapper");
+    }
+
+    @Test
+    void ignored_component_with_an_explicit_name_is_rejected() {
+      assertThatThrownBy(() -> shape(RenamedLeaky.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("cannot be elicited: secret is ")
+          .hasMessageContaining("ignored by the binding mapper");
+    }
+
+    @Test
+    void map_keyed_by_an_enum_is_rejected() {
+      assertThatThrownBy(() -> shape(Mapped.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("cannot be elicited: labels is java.util.Map<");
+    }
+
+    @Test
+    void collection_of_an_enum_is_rejected() {
+      assertThatThrownBy(() -> shape(Collected.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("cannot be elicited: colors is java.util.Collection<");
+    }
+
+    @Test
+    void list_of_a_wildcard_enum_is_rejected() {
+      assertThatThrownBy(() -> shape(Bounded.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("cannot be elicited: colors is java.util.List<? extends ");
+    }
+
+    @Test
+    void enum_whose_values_fail_to_read_back_is_rejected() {
+      assertThatThrownBy(() -> shape(UsesUnreadable.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("cannot be elicited: value is ")
+          .hasMessageContaining("does not read back each constant it writes");
+    }
+
+    @Test
     void enum_with_no_constants_is_rejected() {
       assertThatThrownBy(() -> shape(Empty.class))
           .isExactlyInstanceOf(IllegalArgumentException.class)
@@ -517,6 +607,21 @@ class ElicitationShapeTest {
       record Local(String value) {}
 
       assertThat(shape(Local.class).read(json("{\"value\":\"x\"}"))).isEqualTo(new Local("x"));
+    }
+
+    @Test
+    void ignored_optional_renamed_by_the_naming_strategy_is_absent() {
+      JsonMapper snake =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+      ElicitationShape shape = ElicitationShape.of(SnakeMasked.class, snake);
+
+      assertThat(shape.requestedSchema())
+          .isEqualTo(
+              json(
+                  "{\"type\":\"object\",\"properties\":{\"user_name\":{\"type\":\"string\"}},"
+                      + "\"required\":[\"user_name\"]}"));
+      assertThat(shape.read(json("{\"user_name\":\"Ada\",\"secret_code\":\"s\"}")))
+          .isEqualTo(new SnakeMasked("Ada", Optional.empty()));
     }
 
     @Test
@@ -753,6 +858,47 @@ class ElicitationShapeTest {
           .isEqualTo(new OneShort(Short.MAX_VALUE));
       assertThat(shape(OneByte.class).read(json("{\"value\":-128}")))
           .isEqualTo(new OneByte(Byte.MIN_VALUE));
+    }
+
+    @Test
+    void two_to_the_63_is_rejected_for_long_and_kept_exact_for_big_integer() {
+      assertRejected(OneLong.class, "{\"value\":9223372036854775808.0}", "value is out of range");
+      assertThat(shape(OneBig.class).read(json("{\"value\":9223372036854775808.0}")))
+          .isEqualTo(new OneBig(BigInteger.TWO.pow(63)));
+    }
+
+    @Test
+    void a_large_whole_double_binds_its_exact_value() {
+      // The largest double below 2^63; its shortest decimal form is 9.2233720368547748E18.
+      assertThat(shape(OneLong.class).read(json("{\"value\":9223372036854774784.0}")))
+          .isEqualTo(new OneLong(9_223_372_036_854_774_784L));
+      assertThat(shape(OneBig.class).read(json("{\"value\":-9223372036854775808.0}")))
+          .isEqualTo(new OneBig(BigInteger.TWO.pow(63).negate()));
+      // 2^1000, written as Double.toString writes it.
+      assertThat(shape(OneBig.class).read(json("{\"value\":1.0715086071862673E301}")))
+          .isEqualTo(new OneBig(BigInteger.TWO.pow(1000)));
+    }
+
+    @Test
+    void a_decimal_of_exactly_the_digit_limit_binds_and_one_more_is_rejected() {
+      ElicitationShape shape = shape(OneBig.class);
+      ObjectNode limit = JsonNodeFactory.instance.objectNode();
+      limit.put("value", new BigDecimal("1E+999"));
+      ObjectNode over = JsonNodeFactory.instance.objectNode();
+      over.put("value", new BigDecimal("1E+1000"));
+
+      assertThat(shape.read(limit)).isEqualTo(new OneBig(BigInteger.TEN.pow(999)));
+      assertThatThrownBy(() -> shape.read(over))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("value is out of range");
+    }
+
+    @Test
+    void float_max_value_is_accepted() {
+      ObjectNode content = JsonNodeFactory.instance.objectNode();
+      content.put("value", (double) Float.MAX_VALUE);
+
+      assertThat(shape(OneFloat.class).read(content)).isEqualTo(new OneFloat(Float.MAX_VALUE));
     }
 
     @Test

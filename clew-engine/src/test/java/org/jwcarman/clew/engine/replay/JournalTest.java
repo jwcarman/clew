@@ -192,6 +192,12 @@ class JournalTest {
       assertThat(answered).isNotEqualTo(sample());
       assertThat(Journal.empty()).isNotEqualTo(sample()).isNotEqualTo("[]");
     }
+
+    @Test
+    void to_string_lists_the_entries() {
+      assertThat(Journal.empty()).hasToString("Journal[]");
+      assertThat(sample().toString()).startsWith("Journal[JournalEntry[position=0, kind=STEP");
+    }
   }
 
   @Nested
@@ -273,7 +279,7 @@ class JournalTest {
 
       assertThatThrownBy(() -> Journal.fromJson(node))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("entry 0");
+          .hasMessage("Journal entry 0 is not an object");
     }
 
     @Test
