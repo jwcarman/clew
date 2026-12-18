@@ -1,0 +1,84 @@
+# clew-conformance
+
+A small Spring Boot app built on the clew starter, and a script that runs the official
+[MCP conformance suite](https://github.com/modelcontextprotocol/conformance) against it on the
+JVM. The module is never published.
+
+## Running it
+
+From the repository root (or anywhere: the script finds the root itself):
+
+```bash
+clew-conformance/run-conformance.sh
+```
+
+You need a JDK, Node.js with `npx`, `curl`, network access the first time (to fetch the suite),
+and port 8081 free. The script:
+
+1. builds the app (`./mvnw -q -pl clew-conformance -am package -DskipTests`);
+2. starts it with `java -jar` on port 8081, logging to
+   `clew-conformance/target/conformance-app.log`, and waits up to 60 seconds for it to answer;
+3. runs the suite against `http://localhost:8081/mcp`:
+   ```bash
+   npx @modelcontextprotocol/conformance@0.2.0-alpha.10 server \
+     --url http://localhost:8081/mcp \
+     --spec-version 2026-07-28 \
+     --expected-failures clew-conformance/expected-failures.yaml
+   ```
+4. stops the app, however the run ends, and exits with the suite's status.
+
+The suite version is pinned to **0.2.0-alpha.10**. Changing it is a deliberate step: new suite
+versions add and change scenarios.
+
+To run the app on its own, for example to point one scenario at it:
+
+```bash
+./mvnw -q -pl clew-conformance -am package -DskipTests
+java -jar clew-conformance/target/clew-conformance-0.1.0-SNAPSHOT.jar
+npx @modelcontextprotocol/conformance@0.2.0-alpha.10 server \
+  --url http://localhost:8081/mcp --spec-version 2026-07-28 --scenario tools-list
+```
+
+`npx @modelcontextprotocol/conformance@0.2.0-alpha.10 list --server --spec-version 2026-07-28`
+lists every server scenario.
+
+## The app
+
+`ConformanceApp` registers the tools the suite's tools scenarios call, under the names the
+suite expects (`test_simple_text`, `test_image_content`, `test_audio_content`,
+`test_embedded_resource`, `test_multiple_content_types`, `test_error_handling`,
+`test_tool_with_progress`), as ordinary `@ClewTool` methods. The one exception is
+`json_schema_2020_12_tool`: its input schema uses keywords no Java signature produces, and clew
+has no annotation for a user-supplied input schema yet (planned for milestone 2). So the app
+reads the schema from a JSON resource and registers the tool in its own `ToolRegistry` bean,
+which replaces clew's (that bean is `@ConditionalOnMissingBean`).
+
+## Expected failures
+
+`expected-failures.yaml` lists the scenarios that fail today because clew does not implement
+them yet. Each entry names the roadmap milestone that will
+(`docs/superpowers/plans/2026-12-17-clew-roadmap.md`). The suite then fails only on
+*unexpected* failures, so the run passes while those features are missing, but fails as soon as
+anything that works breaks.
+
+The list must only shrink. When a milestone lands, delete its entries: the suite also fails when
+a listed scenario starts passing, so a stale entry cannot linger. Discovery, tools, header,
+error and transport scenarios belong to milestone 1 and are never listed.
+
+## The other suites
+
+Without `--suite`, the suite runs its *active* scenarios, which is the gate above. The *pending*
+and *draft* suites (`--suite pending`, `--suite draft`) hold scenarios the suite itself does not
+yet treat as settled, and are not part of the gate.
+
+### Known draft-suite gaps
+
+Found by running `--suite draft` and `--suite pending` against this app; carried into the
+milestone 2 plan:
+
+- `server-stateless`: a request with no `_meta`, or with no protocol version in it, gets
+  JSON-RPC `-32602` with HTTP 200; the draft scenario expects HTTP 400.
+- `server-stateless`: a request whose `_meta` has no `io.modelcontextprotocol/clientCapabilities`
+  is accepted; the draft scenario expects `-32602`.
+- `http-custom-header-server-validation`: SEP-2243 custom headers (`x-mcp-header` in a tool's
+  input schema, validated against `Mcp-Param-*` headers) are not supported.

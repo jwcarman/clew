@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+#
+# Copyright © 2026 James Carman
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+# Builds the conformance app, starts it on port 8081, runs the official MCP conformance suite
+# against it, stops it, and exits with the suite's status. Run it from anywhere.
+#
+# To list the scenarios:
+#   npx @modelcontextprotocol/conformance@0.2.0-alpha.10 list --server --spec-version 2026-07-28
+
+set -euo pipefail
+
+SUITE_VERSION="0.2.0-alpha.10"
+SPEC_VERSION="2026-07-28"
+PORT=8081
+URL="http://localhost:${PORT}/mcp"
+READY_TIMEOUT_SECONDS=60
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${ROOT}"
+
+LOG="${ROOT}/clew-conformance/target/conformance-app.log"
+APP_PID=""
+
+stop_app() {
+  if [[ -n "${APP_PID}" ]] && kill -0 "${APP_PID}" 2>/dev/null; then
+    kill "${APP_PID}" 2>/dev/null || true
+    wait "${APP_PID}" 2>/dev/null || true
+  fi
+}
+trap stop_app EXIT
+
+echo "Building the conformance app..."
+./mvnw -q -pl clew-conformance -am package -DskipTests
+
+if curl -s -o /dev/null "http://localhost:${PORT}/"; then
+  echo "Port ${PORT} is already in use; stop whatever is listening there first." >&2
+  exit 1
+fi
+
+echo "Starting the conformance app on port ${PORT} (log: ${LOG})..."
+java -jar "${ROOT}/clew-conformance/target/clew-conformance-0.1.0-SNAPSHOT.jar" >"${LOG}" 2>&1 &
+APP_PID=$!
+
+# Any HTTP answer means the server is up: a bare GET on the endpoint gets 405.
+ready=false
+for _ in $(seq 1 "${READY_TIMEOUT_SECONDS}"); do
+  if ! kill -0 "${APP_PID}" 2>/dev/null; then
+    echo "The conformance app exited during startup; see ${LOG}" >&2
+    exit 1
+  fi
+  if curl -s -o /dev/null "${URL}"; then
+    ready=true
+    break
+  fi
+  sleep 1
+done
+if [[ "${ready}" != true ]]; then
+  echo "The conformance app was not ready after ${READY_TIMEOUT_SECONDS}s; see ${LOG}" >&2
+  exit 1
+fi
+
+status=0
+npx --yes "@modelcontextprotocol/conformance@${SUITE_VERSION}" server \
+  --url "${URL}" \
+  --spec-version "${SPEC_VERSION}" \
+  --expected-failures clew-conformance/expected-failures.yaml || status=$?
+exit "${status}"

@@ -6,3 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- MCP 2026-07-28 model types for discovery and tools (`clew-model`).
+- A JSON-RPC 2.0 core with strict parsing, method dispatch and the engine/transport contract:
+  each request runs on its own virtual thread and is cancelled by interrupt (`clew-engine`).
+- `server/discover`, reporting the supported version, the `tools` capability and the server's
+  identity under `_meta["io.modelcontextprotocol/serverInfo"]`.
+- Tools: `@ClewTool` and `@ClewParam` on Spring bean methods, with one parameter model driving
+  both the generated JSON Schema (draft 2020-12, with `$defs`) and argument binding;
+  `tools/list` (with an `outputSchema` for structured results) and `tools/call`.
+- Safe-by-default tool errors: a tool's exception becomes an `isError` result reading "Tool
+  execution failed", so internal details never reach the client, unless the tool throws
+  `ClewToolException` (message, and optional code and details, sent as written) or a
+  `ClewExceptionTranslator` bean maps the exception to a `ToolError`.
+- The Streamable HTTP transport (`clew-http`): one `POST` endpoint answering with JSON, or with
+  SSE once a handler sends a notification; MCP routing headers validated against the body.
+- HTTP security defaults: with no configured allowlist only a missing or loopback `Origin` is
+  accepted, request bodies are limited to 4 MiB, and requests time out after 5 minutes.
+- Spring Boot auto-configuration and `clew-spring-boot-starter`, with these properties:
+  - `clew.server.name`, `clew.server.version`, `clew.server.title`: the server identity;
+  - `clew.http.path`: the endpoint path (default `/mcp`);
+  - `clew.http.allowed-origins`: the exact `Origin` values to accept (default: loopback only);
+  - `clew.http.max-request-bytes`: the request body limit (default 4 MiB);
+  - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none).
+- A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
+  against clew on the JVM. Every scenario of its active suite passes, except those for features
+  later milestones add (prompts, resources, completions and progress notifications).
