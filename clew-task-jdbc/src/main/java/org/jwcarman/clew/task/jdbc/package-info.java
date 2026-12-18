@@ -15,8 +15,10 @@
  */
 /**
  * A JDBC-backed {@code TaskStore}: tasks live in a relational database table, so every node of a
- * clew server shares them and they survive a restart. Apply the schema for your database from
- * {@code org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, add {@code clew-task-jdbc} to the
- * classpath, configure a {@code DataSource}, and the auto-configuration uses it.
+ * clew server shares them and they survive a restart. Add {@code clew-task-jdbc} to the classpath
+ * and configure a {@code DataSource}: migratory creates the table at startup by running the
+ * Liquibase changelog {@code org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml}, and the
+ * auto-configuration uses the store. Without Liquibase, apply the schema for your database from
+ * {@code org/jwcarman/clew/task/jdbc/schema-<platform>.sql}.
  */
 package org.jwcarman.clew.task.jdbc;

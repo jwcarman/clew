@@ -50,7 +50,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * A {@link TaskStore} in a relational database. Each task is one row, with a column for each part
  * of the task; the schemas for PostgreSQL, MySQL and H2 ship in this module as {@code
- * org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, and the store never runs DDL itself.
+ * org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, applied by the Liquibase changelog beside
+ * them. The store never runs DDL itself.
  *
  * <p>Every operation is one conditional {@code UPDATE} that checks its guard in its {@code WHERE}
  * clause and sets only the columns its effect changes: a lease renewal writes the lease and leaves
