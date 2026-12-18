@@ -1,0 +1,13 @@
+# Clew
+
+> Clew is a from-scratch Spring Boot framework for building Model Context Protocol (MCP) servers, targeting MCP 2026-07-28. Add the starter, annotate a method, and get a stateless MCP server with durable long-running tasks.
+
+Maven coordinates: `org.jwcarman.clew` (add `clew-spring-boot-starter`; import `clew-bom` for version alignment).
+Clew is pre-1.0 and nothing is released yet: the API is still being built, so do not assume any type or annotation exists until the docs describe it. The rules an agent needs:
+
+- Target Java 25 and Spring Boot 4.
+- Depend on `clew-spring-boot-starter`; `clew-api` is the user-facing contract, and the engine and model modules are internal.
+
+## Docs
+
+- [Home](https://jwcarman.org/clew/index.md): overview and status
