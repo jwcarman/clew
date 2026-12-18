@@ -20,10 +20,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +42,7 @@ import org.jwcarman.clew.engine.tool.ToolSignature;
 import org.jwcarman.clew.model.Implementation;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.model.ServerCapabilities;
+import org.jwcarman.clew.model.SpecSchema;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -55,8 +52,6 @@ class DiscoverHandlerTest {
 
   private static final String SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo";
   private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
-  private static final SchemaRegistry SCHEMAS =
-      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
   public static class Tools {
     @ClewTool
@@ -84,9 +79,7 @@ class DiscoverHandlerTest {
   }
 
   private static List<Error> validate(JsonNode node) {
-    Schema schema =
-        SCHEMAS.getSchema(SchemaLocation.of("classpath:mcp/schema.json#/$defs/DiscoverResult"));
-    return schema.validate(node.toString(), InputFormat.JSON);
+    return SpecSchema.definition("DiscoverResult").validate(node.toString(), InputFormat.JSON);
   }
 
   private ToolRegistry registryWithOneTool() throws NoSuchMethodException {

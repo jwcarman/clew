@@ -27,10 +27,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import io.micrometer.context.ContextRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -49,6 +45,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.SpecSchema;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -65,9 +62,6 @@ class ClewHttpControllerTest {
 
   private static final String META =
       "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"" + ProtocolVersion.CURRENT + "\"}";
-
-  private static final SchemaRegistry SCHEMAS =
-      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
   private final ClewEngine engine = TestEngines.create();
   private final JsonRpcCodec codec = new JsonRpcCodec(TestEngines.JSON);
@@ -165,9 +159,9 @@ class ClewHttpControllerTest {
 
   /** Asserts that {@code node} is valid against the spec schema's {@code $defs/<definition>}. */
   private static void assertValid(String definition, JsonNode node) {
-    Schema schema =
-        SCHEMAS.getSchema(SchemaLocation.of("classpath:mcp/schema.json#/$defs/" + definition));
-    assertThat(schema.validate(node.toString(), InputFormat.JSON)).as(definition).isEmpty();
+    assertThat(SpecSchema.definition(definition).validate(node.toString(), InputFormat.JSON))
+        .as(definition)
+        .isEmpty();
   }
 
   @Nested

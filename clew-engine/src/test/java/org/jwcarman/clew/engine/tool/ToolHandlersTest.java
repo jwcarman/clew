@@ -27,10 +27,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import java.io.Serial;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -62,6 +58,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.SpecSchema;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -251,8 +248,6 @@ class ToolHandlersTest {
   }
 
   private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
-  private static final SchemaRegistry SCHEMAS =
-      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final ToolRegistry tools = new ToolRegistry();
@@ -340,9 +335,7 @@ class ToolHandlersTest {
   }
 
   private static List<Error> validate(String definition, JsonNode node) {
-    Schema schema =
-        SCHEMAS.getSchema(SchemaLocation.of("classpath:mcp/schema.json#/$defs/" + definition));
-    return schema.validate(node.toString(), InputFormat.JSON);
+    return SpecSchema.definition(definition).validate(node.toString(), InputFormat.JSON);
   }
 
   @Nested

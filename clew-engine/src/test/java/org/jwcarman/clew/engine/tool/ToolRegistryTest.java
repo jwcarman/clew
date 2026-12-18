@@ -23,6 +23,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -57,50 +58,58 @@ class ToolRegistryTest {
         new ToolInvoker(sig, new Tools(), json));
   }
 
-  @Test
-  void finds_a_registered_tool_by_name() throws Exception {
-    var first = tool("first");
-    registry.register(first);
+  @Nested
+  class Lookup {
 
-    assertThat(registry.find("first")).containsSame(first);
+    @Test
+    void finds_a_registered_tool_by_name() throws Exception {
+      var first = tool("first");
+      registry.register(first);
+
+      assertThat(registry.find("first")).containsSame(first);
+    }
+
+    @Test
+    void finds_nothing_for_an_unknown_name() {
+      assertThat(registry.find("nope")).isEmpty();
+    }
   }
 
-  @Test
-  void finds_nothing_for_an_unknown_name() {
-    assertThat(registry.find("nope")).isEmpty();
-  }
+  @Nested
+  class Registration {
 
-  @Test
-  void lists_tools_in_registration_order() throws Exception {
-    registry.register(tool("second"));
-    registry.register(tool("first"));
+    @Test
+    void lists_tools_in_registration_order() throws Exception {
+      registry.register(tool("second"));
+      registry.register(tool("first"));
 
-    assertThat(registry.all())
-        .extracting(t -> t.signature().name())
-        .containsExactly("second", "first");
-  }
+      assertThat(registry.all())
+          .extracting(t -> t.signature().name())
+          .containsExactly("second", "first");
+    }
 
-  @Test
-  void a_duplicate_name_is_rejected_naming_the_tool() throws Exception {
-    registry.register(tool("first"));
-    var again = tool("first");
+    @Test
+    void a_duplicate_name_is_rejected_naming_the_tool() throws Exception {
+      registry.register(tool("first"));
+      var again = tool("first");
 
-    assertThatThrownBy(() -> registry.register(again))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("first");
-  }
+      assertThatThrownBy(() -> registry.register(again))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("first");
+    }
 
-  @Test
-  void a_tool_registered_after_the_handlers_are_registered_is_rejected() throws Exception {
-    registry.register(tool("first"));
-    new ToolHandlers(
-            registry, new ToolResultMapper(json), new ExceptionTranslators(List.of()), json)
-        .registerWith(new MethodRegistry());
-    var late = tool("second");
+    @Test
+    void a_tool_registered_after_the_handlers_are_registered_is_rejected() throws Exception {
+      registry.register(tool("first"));
+      new ToolHandlers(
+              registry, new ToolResultMapper(json), new ExceptionTranslators(List.of()), json)
+          .registerWith(new MethodRegistry());
+      var late = tool("second");
 
-    assertThatThrownBy(() -> registry.register(late))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("second");
-    assertThat(registry.find("second")).isEmpty();
+      assertThatThrownBy(() -> registry.register(late))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("second");
+      assertThat(registry.find("second")).isEmpty();
+    }
   }
 }

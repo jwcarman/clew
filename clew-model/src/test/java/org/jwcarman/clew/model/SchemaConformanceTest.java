@@ -19,10 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -38,15 +34,10 @@ import tools.jackson.databind.json.JsonMapper;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class SchemaConformanceTest {
 
-  private static final String SCHEMA_RESOURCE = "classpath:mcp/schema.json";
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
-  private static final SchemaRegistry REGISTRY =
-      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
   private static List<Error> validate(String definition, String json) {
-    Schema schema =
-        REGISTRY.getSchema(SchemaLocation.of(SCHEMA_RESOURCE + "#/$defs/" + definition));
-    return schema.validate(json, InputFormat.JSON);
+    return SpecSchema.definition(definition).validate(json, InputFormat.JSON);
   }
 
   private static Map<String, Object> requestMeta() {

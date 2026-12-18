@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
 import tools.jackson.databind.ObjectMapper;
@@ -38,17 +39,22 @@ class RegisteredToolTest {
 
   private final ObjectMapper json = JsonMapper.builder().build();
 
-  @Test
-  void of_derives_schemas_and_invoker_from_the_one_signature() throws Exception {
-    Method greet = Tools.class.getMethod("greet", String.class);
-    ToolSignature sig = ToolSignature.of(greet, Tools.class);
-    ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
+  @Nested
+  class Creation {
 
-    RegisteredTool tool = RegisteredTool.of(sig, schemas, new Tools(), json);
+    @Test
+    void of_derives_schemas_and_invoker_from_the_one_signature() throws Exception {
+      Method greet = Tools.class.getMethod("greet", String.class);
+      ToolSignature sig = ToolSignature.of(greet, Tools.class);
+      ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
 
-    assertThat(tool.signature()).isSameAs(sig);
-    assertThat(tool.inputSchema()).isEqualTo(schemas.inputSchema(sig));
-    assertThat(tool.outputSchema()).isEqualTo(schemas.outputSchema(sig).orElse(null));
-    assertThat(tool.invoker().invoke(json.readTree("{\"name\":\"Ada\"}"))).isEqualTo("Hello, Ada");
+      RegisteredTool tool = RegisteredTool.of(sig, schemas, new Tools(), json);
+
+      assertThat(tool.signature()).isSameAs(sig);
+      assertThat(tool.inputSchema()).isEqualTo(schemas.inputSchema(sig));
+      assertThat(tool.outputSchema()).isEqualTo(schemas.outputSchema(sig).orElse(null));
+      assertThat(tool.invoker().invoke(json.readTree("{\"name\":\"Ada\"}")))
+          .isEqualTo("Hello, Ada");
+    }
   }
 }

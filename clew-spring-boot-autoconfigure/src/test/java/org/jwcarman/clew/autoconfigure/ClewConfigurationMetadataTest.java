@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.convert.DurationStyle;
@@ -53,59 +54,6 @@ class ClewConfigurationMetadataTest {
     }
   }
 
-  @Test
-  void every_clew_property_is_listed_with_its_default() throws Exception {
-    Map<String, JsonNode> properties = properties();
-
-    assertThat(properties)
-        .containsKeys(
-            "clew.server.name",
-            "clew.server.version",
-            "clew.server.title",
-            "clew.http.path",
-            "clew.http.allowed-origins",
-            "clew.http.max-request-bytes",
-            "clew.http.request-timeout");
-    assertThat(properties.get("clew.server.version").get("defaultValue").asString())
-        .isEqualTo("0.0.0");
-    assertThat(properties.get("clew.http.path").get("defaultValue").asString()).isEqualTo("/mcp");
-    assertThat(properties.get("clew.http.max-request-bytes").get("defaultValue").asString())
-        .isEqualTo("4MB");
-    assertThat(properties.get("clew.http.request-timeout").get("defaultValue").asString())
-        .isEqualTo("5m");
-  }
-
-  @Test
-  void the_metadata_lists_exactly_the_record_components() throws Exception {
-    Set<String> expected = new TreeSet<>();
-    addComponents(expected, "clew.server.", ClewProperties.Server.class);
-    addComponents(expected, "clew.http.", ClewProperties.Http.class);
-
-    assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
-  }
-
-  @Test
-  void the_listed_defaults_are_the_bound_defaults() throws Exception {
-    Map<String, JsonNode> properties = properties();
-    new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
-        .run(context -> {
-          ClewProperties bound = context.getBean(ClewProperties.class);
-          assertThat(properties.get("clew.server.version").get("defaultValue").asString())
-              .isEqualTo(bound.server().version());
-          assertThat(properties.get("clew.http.path").get("defaultValue").asString())
-              .isEqualTo(bound.http().path());
-          assertThat(
-                  DataSize.parse(
-                      properties.get("clew.http.max-request-bytes").get("defaultValue").asString()))
-              .isEqualTo(bound.http().maxRequestBytes());
-          assertThat(
-                  DurationStyle.detectAndParse(
-                      properties.get("clew.http.request-timeout").get("defaultValue").asString()))
-              .isEqualTo(bound.http().requestTimeout());
-        });
-  }
-
   private static void addComponents(
       Set<String> names, String prefix, Class<? extends Record> type) {
     for (RecordComponent component : type.getRecordComponents()) {
@@ -113,18 +61,6 @@ class ClewConfigurationMetadataTest {
           prefix
               + component.getName().replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT));
     }
-  }
-
-  @Test
-  void each_listed_type_is_the_record_components_type() throws Exception {
-    Map<String, String> expected = new HashMap<>();
-    addTypes(expected, "clew.server.", ClewProperties.Server.class);
-    addTypes(expected, "clew.http.", ClewProperties.Http.class);
-
-    Map<String, String> listed = new HashMap<>();
-    properties().forEach((name, property) -> listed.put(name, property.get("type").asString()));
-
-    assertThat(listed).isEqualTo(expected);
   }
 
   private static void addTypes(
@@ -136,5 +72,81 @@ class ClewConfigurationMetadataTest {
 
   private static String kebab(String name) {
     return name.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT);
+  }
+
+  @Nested
+  class Listing {
+
+    @Test
+    void every_clew_property_is_listed_with_its_default() throws Exception {
+      Map<String, JsonNode> properties = properties();
+
+      assertThat(properties)
+          .containsKeys(
+              "clew.server.name",
+              "clew.server.version",
+              "clew.server.title",
+              "clew.http.path",
+              "clew.http.allowed-origins",
+              "clew.http.max-request-bytes",
+              "clew.http.request-timeout");
+      assertThat(properties.get("clew.server.version").get("defaultValue").asString())
+          .isEqualTo("0.0.0");
+      assertThat(properties.get("clew.http.path").get("defaultValue").asString()).isEqualTo("/mcp");
+      assertThat(properties.get("clew.http.max-request-bytes").get("defaultValue").asString())
+          .isEqualTo("4MB");
+      assertThat(properties.get("clew.http.request-timeout").get("defaultValue").asString())
+          .isEqualTo("5m");
+    }
+
+    @Test
+    void the_metadata_lists_exactly_the_record_components() throws Exception {
+      Set<String> expected = new TreeSet<>();
+      addComponents(expected, "clew.server.", ClewProperties.Server.class);
+      addComponents(expected, "clew.http.", ClewProperties.Http.class);
+
+      assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
+    }
+  }
+
+  @Nested
+  class Consistency {
+
+    @Test
+    void the_listed_defaults_are_the_bound_defaults() throws Exception {
+      Map<String, JsonNode> properties = properties();
+      new ApplicationContextRunner()
+          .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
+          .run(context -> {
+            ClewProperties bound = context.getBean(ClewProperties.class);
+            assertThat(properties.get("clew.server.version").get("defaultValue").asString())
+                .isEqualTo(bound.server().version());
+            assertThat(properties.get("clew.http.path").get("defaultValue").asString())
+                .isEqualTo(bound.http().path());
+            assertThat(
+                    DataSize.parse(
+                        properties
+                            .get("clew.http.max-request-bytes")
+                            .get("defaultValue")
+                            .asString()))
+                .isEqualTo(bound.http().maxRequestBytes());
+            assertThat(
+                    DurationStyle.detectAndParse(
+                        properties.get("clew.http.request-timeout").get("defaultValue").asString()))
+                .isEqualTo(bound.http().requestTimeout());
+          });
+    }
+
+    @Test
+    void each_listed_type_is_the_record_components_type() throws Exception {
+      Map<String, String> expected = new HashMap<>();
+      addTypes(expected, "clew.server.", ClewProperties.Server.class);
+      addTypes(expected, "clew.http.", ClewProperties.Http.class);
+
+      Map<String, String> listed = new HashMap<>();
+      properties().forEach((name, property) -> listed.put(name, property.get("type").asString()));
+
+      assertThat(listed).isEqualTo(expected);
+    }
   }
 }

@@ -18,10 +18,6 @@ package org.jwcarman.clew.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -36,15 +32,13 @@ class FactoriesTest {
   private static final Annotations ANNOTATIONS = new Annotations(List.of(Role.USER), 0.5, null);
   private static final Map<String, Object> META = Map.of("example.com/k", "v");
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
-  private static final SchemaRegistry REGISTRY =
-      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
   private static void assertValid(Object value) {
     String definition = value.getClass().getSimpleName();
-    Schema schema =
-        REGISTRY.getSchema(SchemaLocation.of("classpath:mcp/schema.json#/$defs/" + definition));
     String json = MAPPER.writeValueAsString(value);
-    assertThat(schema.validate(json, InputFormat.JSON)).as(json).isEmpty();
+    assertThat(SpecSchema.definition(definition).validate(json, InputFormat.JSON))
+        .as(json)
+        .isEmpty();
   }
 
   @Nested

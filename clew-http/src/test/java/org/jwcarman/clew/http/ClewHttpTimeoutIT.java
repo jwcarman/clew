@@ -33,6 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
@@ -168,20 +169,24 @@ class ClewHttpTimeoutIT {
     return new String(socket.getInputStream().readAllBytes(), StandardCharsets.US_ASCII);
   }
 
-  @Test
-  void request_timeout_interrupts_an_idle_handler_and_the_client_gets_503() throws Exception {
-    String response;
-    try (Socket socket = new Socket("localhost", port)) {
-      send(socket);
-      assertThat(PROBE.started.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-      response = receive(socket);
+  @Nested
+  class Request_timeout {
+
+    @Test
+    void request_timeout_interrupts_an_idle_handler_and_the_client_gets_503() throws Exception {
+      String response;
+      try (Socket socket = new Socket("localhost", port)) {
+        send(socket);
+        assertThat(PROBE.started.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+        response = receive(socket);
+      }
+
+      // Spring answers an async request that timed out with 503 Service Unavailable.
+      assertThat(response).startsWith("HTTP/1.1 503 ");
+
+      assertThat(PROBE.interrupted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+      assertThat(PROBE.done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+      assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN));
     }
-
-    // Spring answers an async request that timed out with 503 Service Unavailable.
-    assertThat(response).startsWith("HTTP/1.1 503 ");
-
-    assertThat(PROBE.interrupted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-    assertThat(PROBE.done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-    assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN));
   }
 }

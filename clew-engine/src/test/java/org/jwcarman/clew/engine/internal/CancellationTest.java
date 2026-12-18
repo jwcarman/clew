@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -31,31 +32,39 @@ class CancellationTest {
     Thread.interrupted();
   }
 
-  @Test
-  void an_ordinary_exception_is_not_a_cancellation() {
-    assertThat(Cancellation.isCancellation(new IllegalStateException("boom"))).isFalse();
+  @Nested
+  class Interrupt_signals {
+
+    @Test
+    void an_interrupted_thread_is_a_cancellation() {
+      Thread.currentThread().interrupt();
+
+      assertThat(Cancellation.isCancellation(new IllegalStateException("boom"))).isTrue();
+    }
+
+    @Test
+    void an_interrupted_exception_deep_in_the_cause_chain_is_a_cancellation() {
+      var e = new RuntimeException(new IllegalStateException(new InterruptedException()));
+
+      assertThat(Cancellation.isCancellation(e)).isTrue();
+    }
   }
 
-  @Test
-  void an_interrupted_thread_is_a_cancellation() {
-    Thread.currentThread().interrupt();
+  @Nested
+  class Ordinary_failures {
 
-    assertThat(Cancellation.isCancellation(new IllegalStateException("boom"))).isTrue();
-  }
+    @Test
+    void an_ordinary_exception_is_not_a_cancellation() {
+      assertThat(Cancellation.isCancellation(new IllegalStateException("boom"))).isFalse();
+    }
 
-  @Test
-  void an_interrupted_exception_deep_in_the_cause_chain_is_a_cancellation() {
-    var e = new RuntimeException(new IllegalStateException(new InterruptedException()));
+    @Test
+    void a_cyclic_cause_chain_terminates() {
+      var a = new RuntimeException("a");
+      var b = new RuntimeException("b", a);
+      a.initCause(b);
 
-    assertThat(Cancellation.isCancellation(e)).isTrue();
-  }
-
-  @Test
-  void a_cyclic_cause_chain_terminates() {
-    var a = new RuntimeException("a");
-    var b = new RuntimeException("b", a);
-    a.initCause(b);
-
-    assertThat(Cancellation.isCancellation(a)).isFalse();
+      assertThat(Cancellation.isCancellation(a)).isFalse();
+    }
   }
 }

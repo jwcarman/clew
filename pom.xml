@@ -115,6 +115,12 @@
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-model</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-api</artifactId>
                 <version>${project.version}</version>
             </dependency>

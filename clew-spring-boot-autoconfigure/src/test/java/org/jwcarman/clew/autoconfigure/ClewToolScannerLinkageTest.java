@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.springframework.beans.BeanUtils;
@@ -97,22 +98,27 @@ class ClewToolScannerLinkageTest {
     }
   }
 
-  @Test
-  void a_bean_whose_interface_cannot_be_introspected_never_fails_startup() throws Exception {
-    Class<?> leaky = new FilteringLoader().loadClass(LeakyBean.class.getName());
+  @Nested
+  class Introspection {
 
-    new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
-        .withBean("shortcut", Shortcut.class, () -> new Shortcut(BeanUtils.instantiateClass(leaky)))
-        .withBean(
-            "leaky",
-            Object.class,
-            () -> {
-              throw new IllegalStateException("the post processor supplies this bean");
-            })
-        .run(context -> {
-          assertThat(context).hasNotFailed();
-          assertThat(context.getBean(MethodRegistry.class).find("tools/call")).isPresent();
-        });
+    @Test
+    void a_bean_whose_interface_cannot_be_introspected_never_fails_startup() throws Exception {
+      Class<?> leaky = new FilteringLoader().loadClass(LeakyBean.class.getName());
+
+      new ApplicationContextRunner()
+          .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
+          .withBean(
+              "shortcut", Shortcut.class, () -> new Shortcut(BeanUtils.instantiateClass(leaky)))
+          .withBean(
+              "leaky",
+              Object.class,
+              () -> {
+                throw new IllegalStateException("the post processor supplies this bean");
+              })
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(MethodRegistry.class).find("tools/call")).isPresent();
+          });
+    }
   }
 }
