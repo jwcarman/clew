@@ -19,6 +19,8 @@ package org.jwcarman.clew.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,7 +44,11 @@ class PlaceholderPromptTemplatesTest {
 
   private static final String NAME = "name";
 
-  private final ClewPromptTemplates templates = new PlaceholderPromptTemplates();
+  private static final String FORGED_MARKER = "\uE0000\uE000";
+  private static final String MARKER_THEN_PLACEHOLDER = "\uE000\uE001${x}";
+
+  private final ClewPromptTemplates templates =
+      new PlaceholderPromptTemplates(PlaceholderPromptTemplatesTest.class.getClassLoader());
 
   private String render(String text, Map<String, ?> values) {
     return templates.compile(text).render(values);
@@ -110,6 +116,30 @@ class PlaceholderPromptTemplatesTest {
       assertThatThrownBy(() -> template.render(values))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessage("Prompt template value 'nope' is missing");
+    }
+
+    @Test
+    void a_missing_default_placeholder_names_its_own_key() {
+      ClewPromptTemplate template = templates.compile("${a:${b}}");
+      Map<String, Object> values = Map.of();
+
+      assertThatThrownBy(() -> template.render(values))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("Prompt template value 'b' is missing");
+    }
+
+    @Test
+    void rendering_null_values_fails() {
+      ClewPromptTemplate template = templates.compile("${name}");
+
+      assertThatThrownBy(() -> template.render(null))
+          .isExactlyInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void compiling_null_text_fails() {
+      assertThatThrownBy(() -> templates.compile(null))
+          .isExactlyInstanceOf(NullPointerException.class);
     }
 
     @Test
@@ -201,9 +231,9 @@ class PlaceholderPromptTemplatesTest {
           "${x",
           "$}{",
           "a:b",
-          "",
-          "0",
-          "${x}"
+          "\uE000",
+          FORGED_MARKER,
+          MARKER_THEN_PLACEHOLDER
         })
     void argument_values_are_inserted_exactly(String value) {
       Map<String, Object> values = Map.of(NAME, value, "x", "boom", "y", "boom");
@@ -212,23 +242,32 @@ class PlaceholderPromptTemplatesTest {
     }
 
     @Test
-    void a_value_may_hold_the_template_markers_of_another_value() {
-      Map<String, Object> values = Map.of("a", "1", "b", "B");
+    void the_forged_marker_inputs_hold_private_use_characters() {
+      assertThat(FORGED_MARKER.chars())
+          .anyMatch(c -> Character.getType(c) == Character.PRIVATE_USE);
+      assertThat(MARKER_THEN_PLACEHOLDER.chars())
+          .anyMatch(c -> Character.getType(c) == Character.PRIVATE_USE);
+      assertThat(Character.getType('\uE000')).isEqualTo(Character.PRIVATE_USE);
+    }
 
-      assertThat(render("${a}${b}", values)).isEqualTo("1B");
+    @Test
+    void a_value_may_hold_the_template_markers_of_another_value() {
+      Map<String, Object> values = Map.of("a", "\uE0001\uE000", "b", "B");
+
+      assertThat(render("${a}${b}", values)).isEqualTo("\uE0001\uE000B");
     }
 
     @Test
     void a_template_may_hold_private_use_characters() {
       Map<String, Object> values = Map.of(NAME, "Ada");
 
-      assertThat(render("${name}", values)).isEqualTo("Ada");
+      assertThat(render("\uE000${name}\uE001", values)).isEqualTo("\uE000Ada\uE001");
     }
 
     @Test
     void a_template_holding_every_private_use_character_is_refused() {
       StringBuilder text = new StringBuilder();
-      for (char c = ''; c <= ''; c++) {
+      for (char c = '\uE000'; c <= '\uF8FF'; c++) {
         text.append(c);
       }
       String all = text.toString();
@@ -261,6 +300,24 @@ class PlaceholderPromptTemplatesTest {
       ClewPromptTemplate template = templates.load("/prompts/greeting.txt");
 
       assertThat(template.render(Map.of(NAME, "Ada"))).isEqualTo(GREETING);
+    }
+
+    @Test
+    void a_resource_that_is_not_utf8_fails_naming_the_path() {
+      assertThatThrownBy(() -> templates.load("prompts/malformed.txt"))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("Prompt template 'prompts/malformed.txt' is not valid UTF-8");
+    }
+
+    @Test
+    void templates_load_through_the_given_class_loader() throws Exception {
+      try (URLClassLoader isolated = new URLClassLoader(new URL[0], null)) {
+        ClewPromptTemplates blind = new PlaceholderPromptTemplates(isolated);
+
+        assertThatThrownBy(() -> blind.load("prompts/greeting.txt"))
+            .isExactlyInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("prompts/greeting.txt");
+      }
     }
 
     @Test

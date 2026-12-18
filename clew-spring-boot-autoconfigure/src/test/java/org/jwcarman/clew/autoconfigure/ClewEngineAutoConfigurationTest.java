@@ -77,6 +77,7 @@ import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.ContextConsumer;
@@ -1322,6 +1323,22 @@ class ClewEngineAutoConfigurationTest {
             context.getBean(ClewPromptTemplates.class).compile("Hello, ${name}!");
         assertThat(template.render(Map.of("name", "Ada"))).isEqualTo("Hello, Ada!");
       });
+    }
+
+    @Test
+    void the_default_prompt_templates_load_through_the_application_class_loader() {
+      runner.run(context -> {
+        ClewPromptTemplates templates = context.getBean(ClewPromptTemplates.class);
+        assertThat(templates.load("prompts/greeting.txt").render(Map.of("name", "Ada")))
+            .startsWith("Gr");
+      });
+      runner
+          .withClassLoader(new FilteredClassLoader(new ClassPathResource("prompts/greeting.txt")))
+          .run(context -> {
+            ClewPromptTemplates templates = context.getBean(ClewPromptTemplates.class);
+            assertThatThrownBy(() -> templates.load("prompts/greeting.txt"))
+                .isExactlyInstanceOf(IllegalArgumentException.class);
+          });
     }
 
     @Test

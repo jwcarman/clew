@@ -28,7 +28,10 @@ import java.util.Map;
  *   <li>{@code ${name}} is replaced by the value of {@code name};
  *   <li>{@code ${name:default}} uses {@code default} when the value is missing, and the default may
  *       itself be a placeholder, as in {@code ${name:${fallback}}};
- *   <li>{@code \${name}} is the literal text {@code ${name}}.
+ *   <li>{@code \${name}} is the literal text {@code ${name}};
+ *   <li>{@code ${${key}}} looks a value up by another value's text: the value of {@code key} is the
+ *       name whose value is inserted. Lookups are confined to the map passed to {@link
+ *       #render(Map)}, and the caller decides what that map holds.
  * </ul>
  *
  * <p>Text that is not a well-formed placeholder, such as an unclosed <code>${</code>, is literal.

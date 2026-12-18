@@ -17,6 +17,9 @@
 package org.jwcarman.clew.autoconfigure;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,15 +55,35 @@ import org.springframework.util.PropertyPlaceholderHelper;
  * through the helper's parser, and since every other character of the output comes from the
  * template, which holds no {@code M}, a marker cannot be forged or confused with text. A key built
  * from a nested placeholder, as in {@code ${${key}}}, has its markers swapped back before the
- * lookup.
+ * lookup, so it names a key by another value's text, still only within the render map.
+ *
+ * <p>A missing value is reported without Spring's exception as the cause: that exception's message
+ * holds the marked text, private-use markers included, and the key it names is already in the
+ * message, unmarked.
+ *
+ * <p>{@link #load} reads through the class loader it is given, which is the application's (Boot's
+ * {@code ResourceLoader}'s), and decodes strictly: a resource that is not valid UTF-8 fails rather
+ * than rendering replacement characters.
  */
 final class PlaceholderPromptTemplates implements ClewPromptTemplates {
 
-  private static final char FIRST_PRIVATE_USE = '';
-  private static final char LAST_PRIVATE_USE = '';
+  private static final char FIRST_PRIVATE_USE = '\uE000';
+  private static final char LAST_PRIVATE_USE = '\uF8FF';
 
   private final PropertyPlaceholderHelper helper =
       new PropertyPlaceholderHelper("${", "}", ":", '\\', false);
+
+  private final ClassLoader classLoader;
+
+  /**
+   * Creates the engine.
+   *
+   * @param classLoader the class loader {@link #load} reads templates through; {@code null} means
+   *     Spring's default class loader
+   */
+  PlaceholderPromptTemplates(ClassLoader classLoader) {
+    this.classLoader = classLoader;
+  }
 
   @Override
   public ClewPromptTemplate compile(String text) {
@@ -71,10 +94,18 @@ final class PlaceholderPromptTemplates implements ClewPromptTemplates {
   @Override
   public ClewPromptTemplate load(String path) {
     Objects.requireNonNull(path, "path");
-    ClassPathResource resource = new ClassPathResource(path);
+    ClassPathResource resource = new ClassPathResource(path, classLoader);
     String text;
     try {
-      text = resource.getContentAsString(StandardCharsets.UTF_8);
+      text =
+          StandardCharsets.UTF_8
+              .newDecoder()
+              .onMalformedInput(CodingErrorAction.REPORT)
+              .onUnmappableCharacter(CodingErrorAction.REPORT)
+              .decode(ByteBuffer.wrap(resource.getContentAsByteArray()))
+              .toString();
+    } catch (CharacterCodingException e) {
+      throw new IllegalArgumentException("Prompt template '" + path + "' is not valid UTF-8", e);
     } catch (IOException e) {
       throw new IllegalArgumentException(
           "Prompt template '" + path + "' cannot be read from the classpath", e);
@@ -108,8 +139,9 @@ final class PlaceholderPromptTemplates implements ClewPromptTemplates {
                 text, key -> mark(values.get(unmark(key, inserted)), inserted));
         return unmark(marked, inserted);
       } catch (PlaceholderResolutionException e) {
+        // Not chained: Spring's message holds the marked text, and the key is reported below.
         throw new IllegalArgumentException(
-            "Prompt template value '" + unmark(e.getPlaceholder(), inserted) + "' is missing", e);
+            "Prompt template value '" + unmark(e.getPlaceholder(), inserted) + "' is missing");
       }
     }
 

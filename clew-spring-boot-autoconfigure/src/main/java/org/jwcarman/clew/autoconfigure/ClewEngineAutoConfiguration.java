@@ -190,13 +190,13 @@ public class ClewEngineAutoConfiguration {
 
   /**
    * The prompt template engine: Spring placeholders that see only the values passed to {@code
-   * render}, each inserted literally. An application's own {@link ClewPromptTemplates} bean
-   * replaces it.
+   * render}, each inserted literally. It loads templates through the application's class loader. An
+   * application's own {@link ClewPromptTemplates} bean replaces it.
    */
   @Bean
   @ConditionalOnMissingBean
-  ClewPromptTemplates clewPromptTemplates() {
-    return new PlaceholderPromptTemplates();
+  ClewPromptTemplates clewPromptTemplates(ResourceLoader resourceLoader) {
+    return new PlaceholderPromptTemplates(resourceLoader.getClassLoader());
   }
 
   /** The one failure policy of every handler; not an override seam. */
