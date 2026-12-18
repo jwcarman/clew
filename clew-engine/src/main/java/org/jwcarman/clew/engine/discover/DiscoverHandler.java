@@ -1,0 +1,84 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.engine.discover;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.tool.ToolRegistry;
+import org.jwcarman.clew.model.CacheScope;
+import org.jwcarman.clew.model.DiscoverResult;
+import org.jwcarman.clew.model.Implementation;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.ServerCapabilities;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/** The {@code server/discover} method handler. */
+public final class DiscoverHandler {
+
+  private static final String SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo";
+
+  private final Implementation serverInfo;
+  private final ServerCapabilities capabilities;
+  private final ObjectMapper json;
+
+  /** Creates a handler that reports the given identity and capabilities. */
+  public DiscoverHandler(
+      Implementation serverInfo, ServerCapabilities capabilities, ObjectMapper json) {
+    this.serverInfo = Objects.requireNonNull(serverInfo, "serverInfo");
+    this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
+    this.json = Objects.requireNonNull(json, "json");
+  }
+
+  /**
+   * Returns the capabilities for the registered tools: the tools capability is present only when at
+   * least one tool is registered, and every other capability is absent.
+   *
+   * <p>The tool list never changes after startup, so {@code listChanged} is false.
+   */
+  public static ServerCapabilities capabilitiesFor(ToolRegistry tools) {
+    ServerCapabilities.Tools toolsCapability =
+        tools.all().isEmpty() ? null : new ServerCapabilities.Tools(false);
+    return new ServerCapabilities(null, null, null, null, toolsCapability, null);
+  }
+
+  /**
+   * Registers {@code server/discover}.
+   *
+   * <p>The result is built here, once: it never varies by request.
+   */
+  public void registerWith(MethodRegistry registry) {
+    JsonNode result = json.valueToTree(discoverResult());
+    registry.register("server/discover", (params, ctx, sink) -> result);
+  }
+
+  private DiscoverResult discoverResult() {
+    // Spec CacheScope: "private" is reusable only within one authorization context, the least
+    // sharing; "public" lets any client or intermediary serve it across contexts. Since clew does
+    // not yet know whether discovery differs per caller, it picks "private" (as for tools/list).
+    return new DiscoverResult(
+        Map.of(SERVER_INFO_KEY, serverInfo),
+        "complete",
+        0L,
+        CacheScope.PRIVATE,
+        List.of(ProtocolVersion.CURRENT),
+        capabilities,
+        null);
+  }
+}
