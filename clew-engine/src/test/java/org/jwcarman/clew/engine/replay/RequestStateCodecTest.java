@@ -25,6 +25,7 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
@@ -113,17 +114,40 @@ class RequestStateCodecTest {
         .doFinal(bytes, HEADER + NONCE, bytes.length - HEADER - NONCE);
   }
 
+  /** Opens a token with no length limit. */
+  private TokenPayload decode(String token) {
+    return codec.decode(token, Integer.MAX_VALUE);
+  }
+
   private void assertReason(String token, String reason) {
-    assertThatThrownBy(() -> codec.decode(token))
+    assertReason(codec, token, reason);
+  }
+
+  private static void assertReason(RequestStateCodec codec, String token, String reason) {
+    assertThatThrownBy(() -> codec.decode(token, Integer.MAX_VALUE))
         .isInstanceOfSatisfying(
-            InvalidRequestState.class, e -> assertThat(e.reason()).isEqualTo(reason))
+            InvalidRequestState.class,
+            e -> {
+              assertThat(e.reason()).isEqualTo(reason);
+              assertThat(e.unknownKeyId()).isEmpty();
+            })
         .hasMessage("Invalid requestState");
   }
 
   private void assertInvalid(String token) {
-    assertThatThrownBy(() -> codec.decode(token))
+    assertInvalid(codec, token);
+  }
+
+  private static void assertInvalid(RequestStateCodec codec, String token) {
+    assertThatThrownBy(() -> codec.decode(token, Integer.MAX_VALUE))
         .isInstanceOf(InvalidRequestState.class)
         .hasMessage("Invalid requestState");
+  }
+
+  /** A base64url character whose lowest bit differs from {@code c}'s. */
+  private static char flipLowBit(char c) {
+    String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    return alphabet.charAt(alphabet.indexOf(c) ^ 1);
   }
 
   @Nested
@@ -133,14 +157,14 @@ class RequestStateCodecTest {
     void round_trips_a_payload() {
       TokenPayload payload = payload(null);
 
-      assertThat(codec.decode(codec.encode(payload))).isEqualTo(payload);
+      assertThat(decode(codec.encode(payload))).isEqualTo(payload);
     }
 
     @Test
     void round_trips_a_principal() {
       TokenPayload payload = payload("alice");
 
-      assertThat(codec.decode(codec.encode(payload))).isEqualTo(payload);
+      assertThat(decode(codec.encode(payload))).isEqualTo(payload);
     }
 
     @Test
@@ -182,17 +206,11 @@ class RequestStateCodecTest {
     }
 
     @Test
-    void encode_without_keys_throws() {
-      RequestStateCodec keyless = new RequestStateCodec(ReplayKeys.none(), wire);
-      TokenPayload payload = payload(null);
+    void an_ephemeral_key_round_trips_a_payload() {
+      RequestStateCodec ephemeral = new RequestStateCodec(ReplayKeys.ephemeral(), wire);
+      TokenPayload payload = payload("alice");
 
-      assertThat(keyless.canIssue()).isFalse();
-      assertThatThrownBy(() -> keyless.encode(payload)).isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    void can_issue_with_a_key() {
-      assertThat(codec.canIssue()).isTrue();
+      assertThat(ephemeral.decode(ephemeral.encode(payload), Integer.MAX_VALUE)).isEqualTo(payload);
     }
   }
 
@@ -226,7 +244,8 @@ class RequestStateCodecTest {
     }
 
     @Test
-    void swapping_the_key_id_is_rejected() throws GeneralSecurityException {
+    void a_key_id_swapped_for_another_held_key_fails_authentication()
+        throws GeneralSecurityException {
       String other = ReplayKeysTest.key();
       RequestStateCodec both =
           new RequestStateCodec(ReplayKeys.of(activeKey, List.of(other)), wire);
@@ -234,7 +253,8 @@ class RequestStateCodecTest {
       System.arraycopy(keyId(other), 0, bytes, 1, 8);
       String token = URL.encodeToString(bytes);
 
-      assertThatThrownBy(() -> both.decode(token)).isInstanceOf(InvalidRequestState.class);
+      assertInvalid(both, token);
+      assertReason(both, token, "authentication failed");
     }
 
     @Test
@@ -244,18 +264,66 @@ class RequestStateCodecTest {
       RequestStateCodec rotated =
           new RequestStateCodec(ReplayKeys.of(ReplayKeysTest.key(), List.of(activeKey)), wire);
 
-      assertThat(rotated.decode(token)).isEqualTo(payload);
+      assertThat(rotated.decode(token, Integer.MAX_VALUE)).isEqualTo(payload);
     }
 
     @Test
-    void token_from_a_removed_key_is_rejected() {
+    void token_from_a_removed_key_is_an_unknown_key_id() throws GeneralSecurityException {
       String token = codec.encode(payload(null));
       RequestStateCodec rotated =
           new RequestStateCodec(ReplayKeys.of(ReplayKeysTest.key(), List.of()), wire);
+      long keyId = ByteBuffer.wrap(keyId(activeKey)).getLong();
 
-      assertThatThrownBy(() -> rotated.decode(token))
-          .isInstanceOf(InvalidRequestState.class)
+      assertThatThrownBy(() -> rotated.decode(token, Integer.MAX_VALUE))
+          .isInstanceOfSatisfying(
+              InvalidRequestState.class,
+              e -> {
+                assertThat(e.unknownKeyId()).hasValue(keyId);
+                assertThat(e.reason())
+                    .isEqualTo("unknown key ID " + HexFormat.of().toHexDigits(keyId));
+              })
           .hasMessage("Invalid requestState");
+    }
+
+    @Test
+    void an_unknown_key_id_is_reported_before_any_decryption() {
+      // Garbage after a well-formed header: only the header is read.
+      byte[] bytes = new byte[1 + 8 + 12 + 16 + 5];
+      bytes[0] = 1;
+      bytes[1] = 42;
+      String token = URL.encodeToString(bytes);
+
+      assertThatThrownBy(() -> codec.decode(token, Integer.MAX_VALUE))
+          .isInstanceOfSatisfying(
+              InvalidRequestState.class,
+              e -> assertThat(e.reason()).startsWith("unknown key ID 2a00"))
+          .hasMessage("Invalid requestState");
+    }
+
+    @Test
+    void padded_base64url_is_rejected() throws GeneralSecurityException {
+      // 37 bytes of overhead plus 63 of plaintext: 100 bytes, which pads with two '='.
+      String json = "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":5,\"x\":\"e\",\"j\":[]}";
+      String plaintext = json + " ".repeat(63 - json.length());
+      byte[] bytes =
+          URL_DECODER.decode(forge(activeKey, plaintext.getBytes(StandardCharsets.UTF_8)));
+      String padded = Base64.getUrlEncoder().encodeToString(bytes);
+
+      assertThat(padded).endsWith("==");
+      assertThat(decode(URL.encodeToString(bytes)).target()).isEqualTo("x");
+      assertReason(padded, "token is not canonical base64url (136 characters)");
+    }
+
+    @Test
+    void non_zero_trailing_bits_are_rejected() throws GeneralSecurityException {
+      String json = "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":5,\"x\":\"e\",\"j\":[]}";
+      String plaintext = json + " ".repeat(63 - json.length());
+      String token = forge(activeKey, plaintext.getBytes(StandardCharsets.UTF_8));
+      String altered =
+          token.substring(0, token.length() - 1) + flipLowBit(token.charAt(token.length() - 1));
+
+      assertThat(URL_DECODER.decode(altered)).isEqualTo(URL_DECODER.decode(token));
+      assertReason(altered, "token is not canonical base64url (134 characters)");
     }
 
     @ParameterizedTest
@@ -268,16 +336,6 @@ class RequestStateCodecTest {
     @Test
     void null_token_is_rejected() {
       assertInvalid(null);
-    }
-
-    @Test
-    void decode_without_keys_is_rejected() {
-      String token = codec.encode(payload(null));
-      RequestStateCodec keyless = new RequestStateCodec(ReplayKeys.none(), wire);
-
-      assertThatThrownBy(() -> keyless.decode(token))
-          .isInstanceOf(InvalidRequestState.class)
-          .hasMessage("Invalid requestState");
     }
 
     // Each rejection's reason is for the server's DEBUG log; the client sees the same message.
@@ -332,7 +390,7 @@ class RequestStateCodecTest {
       String json = "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":5,\"x\":\"e\",\"j\":[]}";
       String token = forge(activeKey, json.getBytes(StandardCharsets.UTF_8));
 
-      assertThat(codec.decode(token))
+      assertThat(decode(token))
           .isEqualTo(
               new TokenPayload(
                   "tools/call",
@@ -348,7 +406,7 @@ class RequestStateCodecTest {
     void every_rejection_carries_a_reason_and_no_token_text() {
       String token = codec.encode(payload(null)) + "-TAMPERED";
 
-      assertThatThrownBy(() -> codec.decode(token))
+      assertThatThrownBy(() -> codec.decode(token, Integer.MAX_VALUE))
           .isInstanceOfSatisfying(
               InvalidRequestState.class,
               e -> {
@@ -356,6 +414,75 @@ class RequestStateCodecTest {
                 assertThat(e.getMessage()).doesNotContain(token);
                 assertThat(e.getCause()).isNull();
               });
+    }
+  }
+
+  @Nested
+  class Length_limit {
+
+    private final JsonNode arguments = tree("{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]}");
+
+    /** A payload with the longest issued-at time and a journal of exactly {@code journalBytes}. */
+    private TokenPayload fullest(String principal, int journalBytes) {
+      Journal empty = Journal.empty();
+      int base = empty.append(stepOf("")).encodedSize(wire);
+      Journal journal = empty.append(stepOf("v".repeat(journalBytes - base)));
+      assertThat(journal.encodedSize(wire)).isEqualTo(journalBytes);
+      return new TokenPayload(
+          "tools/call",
+          "greet",
+          arguments,
+          principal,
+          Instant.ofEpochMilli(Long.MIN_VALUE),
+          ExecutionIds.newId(),
+          journal);
+    }
+
+    private JournalEntry stepOf(String value) {
+      return new JournalEntry(0, Kind.STEP, "s", "fp", JsonNodeFactory.instance.stringNode(value));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 201, 202, 1000})
+    void a_token_with_a_full_journal_is_exactly_the_limit(int journalBytes) {
+      for (String principal : Arrays.asList(null, "alice")) {
+        TokenPayload payload = fullest(principal, journalBytes);
+        String token = codec.encode(payload);
+        int limit = codec.maxLength("tools/call", "greet", arguments, principal, journalBytes);
+
+        assertThat(token).hasSize(limit);
+        assertThat(codec.decode(token, limit)).isEqualTo(payload);
+      }
+    }
+
+    @Test
+    void a_token_one_character_over_the_limit_is_too_long() {
+      String token = codec.encode(fullest("alice", 300));
+      int limit = token.length() - 1;
+
+      assertThatThrownBy(() -> codec.decode(token, limit))
+          .isInstanceOfSatisfying(
+              InvalidRequestState.class,
+              e ->
+                  assertThat(e.reason())
+                      .isEqualTo("token is too long (" + token.length() + " characters)"))
+          .hasMessage("Invalid requestState");
+    }
+
+    @Test
+    void the_limit_is_checked_before_decoding() {
+      // Not base64url at all: the length is checked first.
+      assertThatThrownBy(() -> codec.decode("!!!!!", 4))
+          .isInstanceOfSatisfying(
+              InvalidRequestState.class,
+              e -> assertThat(e.reason()).isEqualTo("token is too long (5 characters)"));
+    }
+
+    @Test
+    void a_null_token_is_missing_whatever_the_limit() {
+      assertThatThrownBy(() -> codec.decode(null, 0))
+          .isInstanceOfSatisfying(
+              InvalidRequestState.class, e -> assertThat(e.reason()).isEqualTo("token is missing"));
     }
   }
 }

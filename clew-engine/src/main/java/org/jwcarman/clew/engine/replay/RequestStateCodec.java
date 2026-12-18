@@ -40,7 +40,11 @@ import tools.jackson.databind.node.ObjectNode;
  * compressed, because compressing attacker-influenced data before encryption leaks its length.
  *
  * <p>Every failure to open a token is the same {@link InvalidRequestState}, so there is no oracle.
- * A {@link Cipher} is made per call, because it is not thread-safe.
+ * A token is checked before it is decoded: it must be no longer than any valid token for the
+ * request ({@link #maxLength}), and canonical base64url (no padding, no stray trailing bits). A
+ * token whose well-formed header names a key this node does not hold is reported as {@linkplain
+ * InvalidRequestState#unknownKeyId() an unknown key} before any decryption. A {@link Cipher} is
+ * made per call, because it is not thread-safe.
  */
 public final class RequestStateCodec {
 
@@ -49,6 +53,7 @@ public final class RequestStateCodec {
   private static final int NONCE_BYTES = 12;
   private static final int TAG_BITS = 128;
   private static final int MIN_TOKEN_BYTES = HEADER_BYTES + NONCE_BYTES + TAG_BITS / Byte.SIZE;
+  private static final int EMPTY_JOURNAL_BYTES = "[]".length();
   private static final String TRANSFORMATION = "AES/GCM/NoPadding";
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
@@ -76,16 +81,7 @@ public final class RequestStateCodec {
     this.wire = Objects.requireNonNull(wire, "wire");
   }
 
-  /** Whether a key is configured, so tokens can be issued. */
-  public boolean canIssue() {
-    return keys.configured();
-  }
-
-  /**
-   * Seals a payload with the active key.
-   *
-   * @throws IllegalStateException if no key is configured
-   */
+  /** Seals a payload with the active key. */
   String encode(TokenPayload payload) {
     Objects.requireNonNull(payload, "payload");
     SecretKey key = keys.active();
@@ -107,12 +103,49 @@ public final class RequestStateCodec {
   }
 
   /**
+   * The length, in characters, of the longest token that can be valid for a request with these
+   * values: its payload holds them, a journal of {@code maxJournalBytes}, the longest issued-at
+   * time and an execution ID.
+   *
+   * @param method the request's method
+   * @param target the request's tool or prompt name, or resource URI
+   * @param arguments the request's arguments object
+   * @param principal the caller's principal name, or {@code null} when anonymous
+   * @param maxJournalBytes the largest journal a round may build
+   */
+  int maxLength(
+      String method, String target, JsonNode arguments, String principal, int maxJournalBytes) {
+    TokenPayload longest =
+        new TokenPayload(
+            method,
+            target,
+            arguments,
+            principal,
+            Instant.ofEpochMilli(Long.MIN_VALUE),
+            ExecutionIds.newId(),
+            Journal.empty());
+    long bytes =
+        (long) MIN_TOKEN_BYTES + plaintext(longest).length - EMPTY_JOURNAL_BYTES + maxJournalBytes;
+    // Unpadded base64 spends 4 characters on every 3 bytes, and 2 or 3 on a final 1 or 2.
+    return (int) Math.min(Integer.MAX_VALUE, (bytes * 4 + 2) / 3);
+  }
+
+  /**
    * Opens a token.
    *
-   * @throws InvalidRequestState if the token is not base64url, is too short, has an unknown version
-   *     or key ID, fails authentication, or does not hold a valid payload
+   * @param token the token
+   * @param maxLength the longest token to decode, from {@link #maxLength}; a longer one is rejected
+   *     before it is decoded
+   * @throws InvalidRequestState if the token is too long, is not canonical base64url, is too short,
+   *     has an unknown version or key ID, fails authentication, or does not hold a valid payload
    */
-  TokenPayload decode(String token) {
+  TokenPayload decode(String token, int maxLength) {
+    if (token == null) {
+      throw new InvalidRequestState("token is missing");
+    }
+    if (token.length() > maxLength) {
+      throw new InvalidRequestState("token is too long (" + token.length() + " characters)");
+    }
     byte[] bytes = bytes(token);
     if (bytes.length < MIN_TOKEN_BYTES) {
       throw new InvalidRequestState("token is too short (" + bytes.length + " bytes)");
@@ -121,8 +154,8 @@ public final class RequestStateCodec {
     if (buffer.get() != VERSION) {
       throw new InvalidRequestState("unknown token version");
     }
-    SecretKey key =
-        keys.find(buffer.getLong()).orElseThrow(() -> new InvalidRequestState("unknown key ID"));
+    long keyId = buffer.getLong();
+    SecretKey key = keys.find(keyId).orElseThrow(() -> InvalidRequestState.unknownKey(keyId));
     byte[] header = new byte[HEADER_BYTES];
     System.arraycopy(bytes, 0, header, 0, HEADER_BYTES);
     byte[] nonce = new byte[NONCE_BYTES];
@@ -138,15 +171,19 @@ public final class RequestStateCodec {
   }
 
   private static byte[] bytes(String token) {
-    if (token == null) {
-      throw new InvalidRequestState("token is missing");
-    }
+    byte[] bytes;
     try {
-      return DECODER.decode(token);
+      bytes = DECODER.decode(token);
     } catch (IllegalArgumentException _) {
       // The decoder's own message quotes the offending character, so it is not carried over.
       throw new InvalidRequestState("token is not base64url (" + token.length() + " characters)");
     }
+    // The decoder accepts padding and ignores trailing bits; one byte string has one token.
+    if (!ENCODER.encodeToString(bytes).equals(token)) {
+      throw new InvalidRequestState(
+          "token is not canonical base64url (" + token.length() + " characters)");
+    }
+    return bytes;
   }
 
   private static Cipher cipher(int mode, SecretKey key, byte[] header, byte[] nonce) {

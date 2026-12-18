@@ -52,19 +52,20 @@ class ReplayKeysTest {
 
     @Test
     void accepts_32_byte_keys() {
-      ReplayKeys keys = ReplayKeys.of(key(), List.of(key(), key()));
+      String previous = key();
+      ReplayKeys keys = ReplayKeys.of(key(), List.of(previous, key()));
 
-      assertThat(keys.configured()).isTrue();
+      assertThat(keys.find(ReplayKeys.keyId(Base64.getDecoder().decode(previous)))).isPresent();
+      assertThat(keys.isEphemeral()).isFalse();
     }
 
     @Test
     void accepts_an_active_key_alone() {
-      assertThat(ReplayKeys.of(key(), List.of()).configured()).isTrue();
-    }
+      String active = key();
+      ReplayKeys keys = ReplayKeys.of(active, List.of());
 
-    @Test
-    void none_is_not_configured() {
-      assertThat(ReplayKeys.none().configured()).isFalse();
+      assertThat(keys.activeId()).isEqualTo(ReplayKeys.keyId(Base64.getDecoder().decode(active)));
+      assertThat(keys.find(keys.activeId())).contains(keys.active());
     }
 
     @Test
@@ -78,22 +79,51 @@ class ReplayKeysTest {
           .doesNotContain(active)
           .doesNotContain(previous);
     }
+  }
+
+  @Nested
+  class Ephemeral_key {
 
     @Test
-    void no_active_key_and_no_previous_keys_is_none() {
-      assertThat(ReplayKeys.of(null, List.of()).configured()).isFalse();
-      assertThat(ReplayKeys.of(" ", List.of()).configured()).isFalse();
+    void is_ephemeral_and_has_a_32_byte_active_key() {
+      ReplayKeys keys = ReplayKeys.ephemeral();
+
+      assertThat(keys.isEphemeral()).isTrue();
+      assertThat(keys.active().getEncoded()).hasSize(32);
+      assertThat(keys.activeId()).isEqualTo(ReplayKeys.keyId(keys.active().getEncoded()));
+      assertThat(keys).hasToString("ReplayKeys[keys=1]");
+    }
+
+    @Test
+    void two_ephemeral_keys_differ() {
+      assertThat(ReplayKeys.ephemeral().activeId()).isNotEqualTo(ReplayKeys.ephemeral().activeId());
     }
   }
 
   @Nested
   class Active_key {
 
+    private final List<String> none = List.of();
+
+    @Test
+    void that_is_missing_fails() {
+      assertThatThrownBy(() -> ReplayKeys.of(null, none))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(ACTIVE + "must not be blank");
+    }
+
+    @Test
+    void that_is_blank_fails() {
+      assertThatThrownBy(() -> ReplayKeys.of(" ", none))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(ACTIVE + "must not be blank");
+    }
+
     @Test
     void that_is_not_base64_fails() {
       String value = "not*base64*at*all";
 
-      assertThatThrownBy(() -> ReplayKeys.of(value, List.of()))
+      assertThatThrownBy(() -> ReplayKeys.of(value, none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(ACTIVE)
           .message()
@@ -106,7 +136,7 @@ class ReplayKeysTest {
       Arrays.fill(bytes, (byte) 0xFB);
       String value = Base64.getUrlEncoder().encodeToString(bytes);
 
-      assertThatThrownBy(() -> ReplayKeys.of(value, List.of()))
+      assertThatThrownBy(() -> ReplayKeys.of(value, none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(ACTIVE)
           .message()
@@ -117,7 +147,7 @@ class ReplayKeysTest {
     void that_is_too_short_fails() {
       String value = key(16);
 
-      assertThatThrownBy(() -> ReplayKeys.of(value, List.of()))
+      assertThatThrownBy(() -> ReplayKeys.of(value, none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(ACTIVE)
           .message()
@@ -128,7 +158,7 @@ class ReplayKeysTest {
     void that_is_too_long_fails() {
       String value = key(33);
 
-      assertThatThrownBy(() -> ReplayKeys.of(value, List.of()))
+      assertThatThrownBy(() -> ReplayKeys.of(value, none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(ACTIVE)
           .message()

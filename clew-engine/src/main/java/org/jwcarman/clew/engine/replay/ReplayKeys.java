@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.replay;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -37,6 +38,9 @@ import javax.crypto.spec.SecretKeySpec;
  * Validation fails fast with an {@link IllegalArgumentException} whose message starts with the
  * property path ({@code clew.replay.active-key} or {@code clew.replay.previous-keys[i]}) and never
  * contains a key's value.
+ *
+ * <p>There is always an active key. With none configured, {@link #ephemeral()} makes a random one
+ * that lives only as long as the process.
  */
 public final class ReplayKeys {
 
@@ -45,68 +49,66 @@ public final class ReplayKeys {
   private static final String ACTIVE_KEY = "clew.replay.active-key";
   private static final String PREVIOUS_KEYS = "clew.replay.previous-keys";
   private static final int KEY_BYTES = 32;
-  private static final ReplayKeys NONE = new ReplayKeys(0L, Map.of());
+  private static final SecureRandom RANDOM = new SecureRandom();
 
   private final long activeId;
   private final Map<Long, SecretKey> keysById;
+  private final boolean ephemeral;
 
-  private ReplayKeys(long activeId, Map<Long, SecretKey> keysById) {
+  private ReplayKeys(long activeId, Map<Long, SecretKey> keysById, boolean ephemeral) {
     this.activeId = activeId;
     this.keysById = keysById;
+    this.ephemeral = ephemeral;
   }
 
   /**
    * Validates and holds the configured keys.
    *
-   * <p>A null or blank active key with no previous keys means no key is configured, the same as
-   * {@link #none()}.
-   *
-   * @param activeBase64 the active key ({@code clew.replay.active-key}), or {@code null}
+   * @param activeBase64 the active key ({@code clew.replay.active-key})
    * @param previousBase64 the previous keys ({@code clew.replay.previous-keys}), possibly empty
-   * @throws IllegalArgumentException if a key is not valid base64, does not decode to 32 bytes or
-   *     duplicates an earlier key, or if previous keys are given without an active key
+   * @throws IllegalArgumentException if the active key is missing or blank, if a key is not valid
+   *     base64, does not decode to 32 bytes or duplicates an earlier key
    */
   public static ReplayKeys of(String activeBase64, List<String> previousBase64) {
     Objects.requireNonNull(previousBase64, "previousBase64");
-    boolean noActive = activeBase64 == null || activeBase64.isBlank();
-    if (noActive && previousBase64.isEmpty()) {
-      return NONE;
-    }
-    if (noActive) {
+    if ((activeBase64 == null || activeBase64.isBlank()) && !previousBase64.isEmpty()) {
       throw new IllegalArgumentException(
           ACTIVE_KEY + ": is required when " + PREVIOUS_KEYS + " is set");
     }
     Map<Long, SecretKey> keysById = new LinkedHashMap<>();
-    long activeId = add(keysById, ACTIVE_KEY, activeBase64);
+    long activeId = add(keysById, ACTIVE_KEY, decode(ACTIVE_KEY, activeBase64));
     for (int i = 0; i < previousBase64.size(); i++) {
-      add(keysById, PREVIOUS_KEYS + "[" + i + "]", previousBase64.get(i));
+      String property = PREVIOUS_KEYS + "[" + i + "]";
+      add(keysById, property, decode(property, previousBase64.get(i)));
     }
-    return new ReplayKeys(activeId, Map.copyOf(keysById));
+    return new ReplayKeys(activeId, Map.copyOf(keysById), false);
   }
 
-  /** No keys: tokens can be neither issued nor accepted. */
-  public static ReplayKeys none() {
-    return NONE;
+  /**
+   * A random active key from a {@link SecureRandom}, for when none is configured. Tokens sealed
+   * with it open only in this process, and only until it ends.
+   */
+  public static ReplayKeys ephemeral() {
+    byte[] bytes = new byte[KEY_BYTES];
+    RANDOM.nextBytes(bytes);
+    Map<Long, SecretKey> keysById = new LinkedHashMap<>();
+    long activeId = add(keysById, ACTIVE_KEY, bytes);
+    return new ReplayKeys(activeId, Map.copyOf(keysById), true);
   }
 
-  /** Whether an active key is configured, so tokens can be issued. */
-  public boolean configured() {
-    return !keysById.isEmpty();
+  /** Whether the active key is {@linkplain #ephemeral() ephemeral} rather than configured. */
+  public boolean isEphemeral() {
+    return ephemeral;
   }
 
-  /** The active key's ID. Only meaningful when {@link #configured()}. */
+  /** The active key's ID. */
   long activeId() {
     return activeId;
   }
 
-  /**
-   * The active key.
-   *
-   * @throws IllegalStateException if no key is configured
-   */
+  /** The active key. */
   SecretKey active() {
-    return find(activeId)
-        .orElseThrow(() -> new IllegalStateException("No replay key is configured"));
+    return keysById.get(activeId);
   }
 
   /** The key with the given ID, if it is the active key or a previous key. */
@@ -119,8 +121,8 @@ public final class ReplayKeys {
     return ByteBuffer.wrap(sha256().digest(key), 0, KEY_ID_BYTES).getLong();
   }
 
-  private static long add(Map<Long, SecretKey> keysById, String property, String base64) {
-    byte[] bytes = decode(property, base64);
+  /** Adds the key in {@code bytes}, then zeroes them. */
+  private static long add(Map<Long, SecretKey> keysById, String property, byte[] bytes) {
     try {
       long id = keyId(bytes);
       if (keysById.containsKey(id)) {
