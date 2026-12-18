@@ -377,3 +377,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each handler registration logs one DEBUG line from the handler scanner, `Registered tool
   'get-weather' → com.example.Weather.weather` (likewise for a prompt, resource, resource template
   and completion), so a large server stays quiet by default.
+- Durable tasks, the `io.modelcontextprotocol/tasks` extension (SEP-2663) on a single node.
+  `@ClewTask` goes beside `@ClewTool` on a method (alone it fails startup, naming the method);
+  `required` (default `false`) and `onTakeover` (a `TakeoverPolicy`, default `RESUME`) are its
+  options. The server alone decides whether a call becomes a task; a legacy `task` request
+  parameter is ignored. For a client that declares the extension on the request, a task tool runs
+  synchronously until its first `ctx.step`, and the handoff happens at that step: the client gets
+  a `CreateTaskResult` (`resultType` `task`, `ttlMs`, `pollIntervalMs`) and the handler continues
+  in the background from the top, with the journal replayed. An elicit before the first step is an
+  ordinary `input_required` round with a `requestState` token, and no task exists yet. A tool that
+  returns before any step gives an ordinary result and no task, and one without a `ClewContext`
+  parameter becomes a task before it runs. The task keeps the call's execution ID, so `StepKey`s
+  are the same across the handoff. A client that did not declare the extension gets an ordinary
+  call, or -32021 with the extension in `requiredCapabilities` before the handler runs when the
+  tool is `required`.
+- Task outcomes. A returned value, a `ClewToolException`, a translated exception, an argument
+  error and any other unexpected exception complete the task with a `CallToolResult`, the last
+  two as an `isError` result whose text is "Tool execution failed" (logged at WARN), the same as
+  for a plain call. A `ClewProtocolException`, a replay divergence (-32602), a journal over
+  `clew.tasks.max-journal-size` (-32603) and a lost node under `FAIL` fail the task with that
+  error.
+- `tasks/get`, `tasks/update` and `tasks/cancel`. `tasks/get` returns the task's status and
+  status message, with `inputRequests` while it is `input_required`, `result` when `completed`
+  and `error` when `failed`. A task is `working`, `input_required`, `completed`, `failed` or
+  `cancelled`, and the last three are final. `tasks/update` delivers `inputResponses`: the answer
+  to the pending prompt resumes the task exactly once however many updates race, an answer to any
+  other key is ignored, and the update is acknowledged either way. A task asks for one input at a
+  time and keeps only the answer to the pending prompt. `tasks/cancel` sets a `cancelled` status
+  and acknowledges; a final task is acknowledged unchanged. The node running a task sees the
+  cancellation within one heartbeat and interrupts its execution, and `ctx.isCancelled()` turns
+  true; anything the execution produces afterwards is discarded. `tasks/cancel` is the only way
+  to cancel: `notifications/cancelled` is ignored. All three methods require the extension on the
+  request (else -32021), and a task ID that is unknown, expired or owned by another principal
+  gets the same -32602 "Task not found". `tasks/result` and `tasks/list` are not methods (-32601).
+  Progress reported inside a task becomes its status message, not a notification.
+- Takeover. The node running a task holds a lease that a heartbeat renews. A `tasks/get` or
+  `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there
+  is no background sweeper). `onTakeover = RESUME` replays the handler from the journal under the
+  stored principal, so recorded steps and answers return at once and work continues at the first
+  unfinished step; `onTakeover = FAIL` fails the task with "Task execution was lost", for tools
+  that need a live credential a replay cannot recreate. A takeover runs with the principal's name
+  only, no access token. Steps are what a takeover skips, so put side effects in steps and pass
+  `StepKey.value()` downstream as an idempotency key; a step can still run twice if the node is
+  lost before its result is recorded.
+- Task discovery and routing. `server/discover` advertises
+  `extensions["io.modelcontextprotocol/tasks"]` when at least one task tool is registered, and
+  the three task methods are registered only then. A task method's `Mcp-Name` header is the task
+  ID (`clew-http`).
+- `TaskStore` (`org.jwcarman.clew.engine.task`, public SPI): `create`, `get` and an atomic
+  `update` that takes a pure mutation, which may run more than once and must not mutate the JSON
+  trees of the `TaskRecord` it receives (the journal, the outcome and the pending request are
+  shared), build new trees instead. `create` is visible to the next `get` before the client
+  receives its `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks
+  are lost on restart and not shared between nodes. Declare a `TaskStore` bean to replace it
+  (`@ConditionalOnMissingBean`). Expiry is judged on every read against an absolute deadline.
+  Task IDs are 128-bit random values.
+- Task configuration, six properties:
+  - `clew.tasks.ttl`: how long a task lives, from creation (default `1h`, positive, at most 365
+    days);
+  - `clew.tasks.poll-interval`: the `pollIntervalMs` clients are told (default `1s`, positive);
+  - `clew.tasks.lease-duration`: how long a lease lasts without renewal (default `30s`,
+    positive);
+  - `clew.tasks.heartbeat-interval`: how often the node renews its leases and notices
+    cancellation (default `10s`, positive, shorter than the lease duration);
+  - `clew.tasks.max-journal-size`: the largest journal of a task (default `1MB`, positive, at most
+    2147483647 bytes);
+  - `clew.tasks.node-id`: this node's identity in leases (default: 16 random hex characters
+    chosen at startup, not blank). Node IDs must be unique across the cluster, since a lease is
+    told apart from another node's by its owner.
+
+  A value that fails these rules fails startup with a message naming the property. An app with no
+  task tool starts no heartbeat thread and no runner.
+- Record tool arguments bind through their canonical constructor. A tool parameter that is a
+  record, or an `Optional` of one, must be built by the application's `JsonMapper` through its
+  canonical constructor, which is checked at startup; startup fails naming the tool, the
+  parameter, the record and the offending components.
+- The startup banner has a `tasks` row, after `completions`, with the count and, when there are
+  ten or fewer, the names of the task tools; it is absent when there are none.
+- The conformance run has a third pass, the ten scenarios of the tasks extension, with
+  `expected-failures-tasks.yaml` (43 checks pass; the one failing check is listed with its
+  reason), and `TasksIT` runs the task lifecycle over HTTP.

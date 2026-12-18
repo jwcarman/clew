@@ -28,4 +28,5 @@ servers. It is pre-release: this site fills in as the pieces land.
 
 **Status:** tools, prompts, resources, resource templates and completions work over Streamable
 HTTP, with progress and cancellation. Elicitation and journaled steps work: a handler can ask the
-user a question mid-call and replay safely. Durable tasks are still to come.
+user a question mid-call and replay safely. Tasks work on a single node, with an in-memory store;
+Redis and multi-node tasks are still to come.

@@ -424,7 +424,10 @@ interface TaskStore {
     takeover policy, created-at and TTL;
   - the phase: status (`working`, `input_required`, `completed`, `failed`
     or `cancelled`), status message, last-updated-at, and the outcome (the
-    tool result when completed, the JSON-RPC error when failed);
+    tool result when completed, the JSON-RPC error when failed). An
+    unexpected exception in a task tool completes the task with an
+    `isError` "Tool execution failed" result, as a plain call does; only a
+    protocol error or a clew-internal failure fails it;
   - the journal;
   - the pending input: the key and request, plus the responses delivered by
     `tasks/update`;
