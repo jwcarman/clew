@@ -1,0 +1,534 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.completion.CompletionHandlers;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
+import org.jwcarman.clew.engine.completion.CompletionResultMapper;
+import org.jwcarman.clew.engine.completion.CompletionSignature;
+import org.jwcarman.clew.engine.completion.RegisteredCompletion;
+import org.jwcarman.clew.engine.discover.DiscoverHandler;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.StringConverter;
+import org.jwcarman.clew.engine.prompt.PromptHandlers;
+import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.prompt.PromptResultMapper;
+import org.jwcarman.clew.engine.prompt.PromptSignature;
+import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
+import org.jwcarman.clew.engine.resource.RegisteredResource;
+import org.jwcarman.clew.engine.resource.RegisteredResourceTemplate;
+import org.jwcarman.clew.engine.resource.ResourceHandlers;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.resource.ResourceResultMapper;
+import org.jwcarman.clew.engine.resource.ResourceSignature;
+import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
+import org.jwcarman.clew.engine.tool.RegisteredTool;
+import org.jwcarman.clew.engine.tool.ToolHandlers;
+import org.jwcarman.clew.engine.tool.ToolRegistry;
+import org.jwcarman.clew.engine.tool.ToolResultMapper;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import org.jwcarman.clew.engine.tool.ToolSignature;
+import org.jwcarman.clew.model.Implementation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.aop.framework.AopProxyUtils;
+import org.springframework.aop.scope.ScopedProxyUtils;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.core.MethodIntrospector;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.util.ClassUtils;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Finds the clew handler methods ({@code @ClewTool}, {@code @ClewPrompt}, {@code @ClewResource},
+ * {@code @ClewResourceTemplate} and {@code @ClewCompletion}) of every singleton bean in one pass
+ * once all singletons exist, then registers, in order: the tools, the prompts, the resources, the
+ * resource templates, the completers (which are checked against the prompts and templates), their
+ * JSON-RPC handlers, and {@code server/discover}. A primitive with no entry registers no method and
+ * is not advertised.
+ *
+ * <p>This runs in {@link SmartInitializingSingleton#afterSingletonsInstantiated()}, which is the
+ * end of context refresh's singleton phase, so it completes before the embedded web server starts
+ * accepting requests.
+ *
+ * <p>A handler's signature comes from the bean's user class, but the handler is invoked on the bean
+ * itself, so advice such as {@code @Transactional} still applies. That needs a class-based (CGLIB)
+ * proxy; a JDK dynamic proxy hides the handler methods, so a bean like that fails startup, as does
+ * a {@code final} handler method on a proxied bean. A non-singleton bean or a {@code FactoryBean}
+ * product with handler methods is skipped with a warning naming it.
+ */
+final class ClewHandlerScanner implements SmartInitializingSingleton {
+
+  private static final Logger LOG = LoggerFactory.getLogger(ClewHandlerScanner.class);
+
+  /** Every clew handler annotation the scanner looks for. */
+  private static final List<Class<? extends Annotation>> HANDLER_ANNOTATIONS =
+      List.of(
+          ClewTool.class,
+          ClewPrompt.class,
+          ClewResource.class,
+          ClewResourceTemplate.class,
+          ClewCompletion.class);
+
+  /** Where a handler name or URI was first declared, for the duplicate message. */
+  private record Origin(String beanName, Method method) {
+    @Override
+    public String toString() {
+      return "bean '%s' (%s.%s)"
+          .formatted(beanName, method.getDeclaringClass().getName(), method.getName());
+    }
+  }
+
+  /** One handler method found on a bean, waiting to be registered. */
+  private record Found(String beanName, Class<?> userClass, Method method, Object bean) {
+    Origin origin() {
+      return new Origin(beanName, method);
+    }
+  }
+
+  /**
+   * The tool-only collaborators: the registry, the schema generator, the result mapper and the
+   * exception translators that turn a tool's exception into an error result.
+   */
+  record ToolServices(
+      ToolRegistry tools,
+      ToolSchemaGenerator schemas,
+      ToolResultMapper resultMapper,
+      ExceptionTranslators translators) {}
+
+  /**
+   * Everything the scanner registers handlers with: the tool collaborators, the prompt, resource
+   * and completion registries, the failure policy of prompts, resources and completions, and {@code
+   * strings}, which converts the arguments of prompts, resource templates and completers.
+   */
+  record HandlerServices(
+      ToolServices tools,
+      PromptRegistry prompts,
+      ResourceRegistry resources,
+      CompletionRegistry completions,
+      HandlerFailures failures,
+      StringConverter strings) {}
+
+  private final ConfigurableListableBeanFactory beanFactory;
+  private final ToolRegistry tools;
+  private final ToolSchemaGenerator schemas;
+  private final ToolResultMapper resultMapper;
+  private final ExceptionTranslators translators;
+  private final PromptRegistry prompts;
+  private final ResourceRegistry resources;
+  private final CompletionRegistry completions;
+  private final HandlerFailures failures;
+  private final StringConverter strings;
+  private final MethodRegistry methods;
+  private final Implementation serverInfo;
+  private final ObjectMapper wire;
+  private final ObjectMapper binding;
+
+  /**
+   * {@code wire} is clew's own mapper, which writes the MCP results; {@code binding} is the
+   * application's, which binds tool arguments and reads a user-supplied input schema.
+   */
+  ClewHandlerScanner(
+      ConfigurableListableBeanFactory beanFactory,
+      HandlerServices services,
+      MethodRegistry methods,
+      Implementation serverInfo,
+      ObjectMapper wire,
+      ObjectMapper binding) {
+    this.beanFactory = beanFactory;
+    this.tools = services.tools().tools();
+    this.schemas = services.tools().schemas();
+    this.resultMapper = services.tools().resultMapper();
+    this.translators = services.tools().translators();
+    this.prompts = services.prompts();
+    this.resources = services.resources();
+    this.completions = services.completions();
+    this.failures = services.failures();
+    this.strings = services.strings();
+    this.methods = methods;
+    this.serverInfo = serverInfo;
+    this.wire = wire;
+    this.binding = binding;
+  }
+
+  @Override
+  public void afterSingletonsInstantiated() {
+    List<Found> found = new ArrayList<>();
+    for (String beanName : beanFactory.getBeanDefinitionNames()) {
+      scan(beanName, found);
+    }
+    registerTools(found);
+    registerPrompts(found);
+    registerResources(found);
+    registerResourceTemplates(found);
+    registerCompletions(found);
+    new ToolHandlers(tools, resultMapper, translators, failures, wire).registerWith(methods);
+    new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire)
+        .registerWith(methods);
+    new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire)
+        .registerWith(methods);
+    new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire)
+        .registerWith(methods);
+    // Capabilities are computed after registration: they depend on which primitives have entries.
+    new DiscoverHandler(
+            serverInfo,
+            DiscoverHandler.capabilitiesFor(tools, prompts, resources, completions),
+            wire)
+        .registerWith(methods);
+    LOG.debug(
+        "Registered {} Clew tool(s), {} prompt(s), {} resource(s), {} resource template(s) and {}"
+            + " completer(s)",
+        tools.all().size(),
+        prompts.all().size(),
+        resources.resources().size(),
+        resources.templates().size(),
+        completions.size());
+  }
+
+  private void registerTools(List<Found> found) {
+    Map<String, Origin> seen = new HashMap<>();
+    for (Found handler : annotated(found, ClewTool.class)) {
+      ToolSignature signature = ToolSignature.of(handler.method(), handler.userClass());
+      requireUnique("tool name", signature.name(), handler, seen);
+      RegisteredTool tool = RegisteredTool.of(signature, schemas, handler.bean(), binding);
+      String inputSchema = handler.method().getAnnotation(ClewTool.class).inputSchema();
+      tools.register(inputSchema.isEmpty() ? tool : withInputSchema(tool, handler, inputSchema));
+    }
+  }
+
+  /**
+   * Replaces the generated input schema with the one in the classpath resource {@code path},
+   * resolved with the bean class's class loader. The schema is user text, so the binding mapper
+   * reads it.
+   */
+  private RegisteredTool withInputSchema(RegisteredTool tool, Found handler, String path) {
+    String subject =
+        "Tool '%s' declared by %s: its input schema resource '%s'"
+            .formatted(tool.signature().name(), handler.origin(), path);
+    ClassPathResource resource = new ClassPathResource(path, handler.userClass().getClassLoader());
+    if (!resource.exists()) {
+      throw new IllegalStateException(
+          subject
+              + " was not found on the classpath; give a path from the classpath root, such as"
+              + " \"schemas/my-tool.json\"");
+    }
+    JsonNode schema;
+    try {
+      schema = binding.readTree(resource.getContentAsByteArray());
+    } catch (IOException e) {
+      throw new UncheckedIOException(subject + " could not be read", e);
+    } catch (JacksonException e) {
+      throw new IllegalStateException(subject + " is not valid JSON", e);
+    }
+    if (!(schema instanceof ObjectNode object)) {
+      throw new IllegalStateException(
+          subject + " must hold a JSON object whose root is \"type\": \"object\"");
+    }
+    try {
+      return tool.withInputSchema(object);
+    } catch (IllegalStateException e) {
+      throw new IllegalStateException(subject + " does not agree with the method", e);
+    }
+  }
+
+  private void registerPrompts(List<Found> found) {
+    Map<String, Origin> seen = new HashMap<>();
+    for (Found handler : annotated(found, ClewPrompt.class)) {
+      PromptSignature signature =
+          PromptSignature.of(handler.method(), handler.userClass(), strings);
+      requireUnique("prompt name", signature.name(), handler, seen);
+      prompts.register(RegisteredPrompt.of(signature, handler.bean(), strings));
+    }
+  }
+
+  private void registerResources(List<Found> found) {
+    Map<String, Origin> seen = new HashMap<>();
+    for (Found handler : annotated(found, ClewResource.class)) {
+      ResourceSignature signature = ResourceSignature.of(handler.method(), handler.userClass());
+      requireUnique("resource URI", signature.uri(), handler, seen);
+      resources.register(RegisteredResource.of(signature, handler.bean()));
+    }
+  }
+
+  /**
+   * Two templates that differ only in their variable names would match the same URIs, so they fail
+   * startup naming both beans; the registry rejects them too, as the engine's own backstop.
+   */
+  private void registerResourceTemplates(List<Found> found) {
+    Map<String, Seen> seen = new HashMap<>();
+    for (Found handler : annotated(found, ClewResourceTemplate.class)) {
+      ResourceTemplateSignature signature =
+          ResourceTemplateSignature.of(handler.method(), handler.userClass(), strings);
+      Seen current = new Seen(signature.uriTemplate(), handler.origin());
+      Seen earlier = seen.putIfAbsent(signature.template().skeleton(), current);
+      if (earlier != null) {
+        throw new IllegalStateException(
+            ("Resource templates '%s', declared by %s, and '%s', declared by %s, differ only in"
+                    + " their variable names, so they match the same URIs; remove one or change"
+                    + " its literal text")
+                .formatted(
+                    earlier.uriTemplate(),
+                    earlier.origin(),
+                    current.uriTemplate(),
+                    current.origin()));
+      }
+      resources.register(RegisteredResourceTemplate.of(signature, handler.bean(), strings));
+    }
+  }
+
+  /**
+   * Two completers of the same argument fail startup naming both beans; the registry rejects them
+   * too, as the engine's own backstop, and checks each against its prompt or template.
+   */
+  private void registerCompletions(List<Found> found) {
+    Map<String, Origin> seen = new HashMap<>();
+    for (Found handler : annotated(found, ClewCompletion.class)) {
+      CompletionSignature signature =
+          CompletionSignature.of(handler.method(), handler.userClass(), strings);
+      String target =
+          "argument '%s' of %s".formatted(signature.argument(), signature.ref().describe());
+      Origin earlier = seen.putIfAbsent(target, handler.origin());
+      if (earlier != null) {
+        throw new IllegalStateException(
+            "Duplicate completer of %s: declared by %s and by %s"
+                .formatted(target, earlier, handler.origin()));
+      }
+      completions.register(RegisteredCompletion.of(signature, handler.bean(), strings));
+    }
+  }
+
+  /** A template as written and where it was declared, for the duplicate message. */
+  private record Seen(String uriTemplate, Origin origin) {}
+
+  private static List<Found> annotated(List<Found> found, Class<? extends Annotation> annotation) {
+    return found.stream().filter(f -> f.method().isAnnotationPresent(annotation)).toList();
+  }
+
+  private static void requireUnique(
+      String key, String value, Found handler, Map<String, Origin> seen) {
+    Origin origin = handler.origin();
+    Origin earlier = seen.putIfAbsent(value, origin);
+    if (earlier != null) {
+      throw new IllegalStateException(
+          "Duplicate %s '%s': declared by %s and by %s".formatted(key, value, earlier, origin));
+    }
+  }
+
+  private void scan(String beanName, List<Found> found) {
+    BeanDefinition definition = beanFactory.getMergedBeanDefinition(beanName);
+    if (definition.isAbstract()) {
+      return;
+    }
+    if (!definition.isSingleton()) {
+      warnIfHandlers(
+          beanName,
+          "is %s-scoped; clew registers handlers only from singleton beans"
+              .formatted(scope(definition)));
+      return;
+    }
+    if (beanFactory.isFactoryBean(beanName)) {
+      // A scoped proxy is a FactoryBean too; its target bean was already warned about above.
+      if (!beanFactory.containsBeanDefinition(ScopedProxyUtils.getTargetBeanName(beanName))) {
+        warnIfHandlers(
+            beanName,
+            "is produced by a FactoryBean; clew registers handlers only from singleton beans"
+                + " declared directly");
+      }
+      return;
+    }
+    Object existing = beanFactory.getSingleton(beanName);
+    Class<?> userClass =
+        existing != null
+            ? AopProxyUtils.ultimateTargetClass(existing)
+            : userClass(beanFactory.getType(beanName, false));
+    if (userClass != null) {
+      warnAboutInterfaceOnlyHandlers(beanName, userClass);
+    }
+    List<Method> handlerMethods = handlerMethods(userClass);
+    if (handlerMethods.isEmpty()) {
+      return;
+    }
+    Object bean = existing != null ? existing : beanFactory.getBean(beanName);
+    if (AopUtils.isJdkDynamicProxy(bean)) {
+      throw new IllegalStateException(
+          ("Bean '%s' is a JDK dynamic proxy, which hides the %s methods of its target class %s."
+                  + " Use class-based proxies instead, for example"
+                  + " spring.aop.proxy-target-class=true.")
+              .formatted(beanName, annotationNames(handlerMethods), userClass.getName()));
+    }
+    boolean proxied = AopUtils.isAopProxy(bean);
+    for (Method method : handlerMethods) {
+      requireOnePrimitive(beanName, userClass, method);
+      if (proxied && Modifier.isFinal(method.getModifiers())) {
+        throw new IllegalStateException(
+            ("Bean '%s' is a proxy, but its %s method %s.%s is final, so the proxy cannot"
+                    + " intercept it: it would run against the proxy's own empty fields. Remove"
+                    + " final from the method.")
+                .formatted(
+                    beanName,
+                    annotationNames(List.of(method)),
+                    userClass.getName(),
+                    method.getName()));
+      }
+      found.add(new Found(beanName, userClass, method, bean));
+    }
+  }
+
+  /** A method is one handler: two or more handler annotations on it fail startup. */
+  private static void requireOnePrimitive(String beanName, Class<?> userClass, Method method) {
+    long count = HANDLER_ANNOTATIONS.stream().filter(method::isAnnotationPresent).count();
+    if (count > 1) {
+      throw new IllegalStateException(
+          ("Bean '%s': method %s.%s carries %s, but a method can be only one kind of handler."
+                  + " Keep one annotation and move the other to its own method.")
+              .formatted(
+                  beanName,
+                  userClass.getName(),
+                  method.getName(),
+                  annotationNames(List.of(method))));
+    }
+  }
+
+  /**
+   * Warns, naming the bean, when a bean clew cannot register handlers from has handler methods. It
+   * may be intentional, so startup goes on.
+   */
+  private void warnIfHandlers(String beanName, String reason) {
+    Class<?> type = userClass(beanFactory.getType(beanName, false));
+    List<Method> handlerMethods = handlerMethods(type);
+    if (!handlerMethods.isEmpty()) {
+      LOG.warn(
+          "Bean '{}' ({}) has {} methods but {}, so they are not registered.",
+          beanName,
+          type.getName(),
+          annotationNames(handlerMethods),
+          reason);
+    }
+  }
+
+  private static String scope(BeanDefinition definition) {
+    String scope = definition.getScope();
+    return scope == null || scope.isEmpty() ? BeanDefinition.SCOPE_PROTOTYPE : scope;
+  }
+
+  /** Warns about a clew handler annotation on an interface method whose implementation lacks it. */
+  private static void warnAboutInterfaceOnlyHandlers(String beanName, Class<?> userClass) {
+    try {
+      for (Class<?> iface : ClassUtils.getAllInterfacesForClassAsSet(userClass)) {
+        for (Method declared : iface.getDeclaredMethods()) {
+          warnIfInterfaceOnly(beanName, userClass, iface, declared);
+        }
+      }
+    } catch (LinkageError | IllegalStateException e) {
+      // This check runs for every bean, clew's or not, so an interface naming a class absent from
+      // the classpath must never fail startup: skip the check for this bean.
+      if (!isUnresolvableClass(e)) {
+        throw e;
+      }
+      LOG.debug(
+          "Skipping the interface check of {}: its interfaces cannot be resolved", beanName, e);
+    }
+  }
+
+  private static void warnIfInterfaceOnly(
+      String beanName, Class<?> userClass, Class<?> iface, Method declared) {
+    for (Class<? extends Annotation> annotation : HANDLER_ANNOTATIONS) {
+      if (declared.isAnnotationPresent(annotation)
+          && ClassUtils.getMostSpecificMethod(declared, userClass).getAnnotation(annotation)
+              == null) {
+        LOG.warn(
+            "Bean '{}': {}.{} is annotated with @{}, but {} does not repeat it, so it is not"
+                + " registered. Annotate the concrete method.",
+            beanName,
+            iface.getName(),
+            declared.getName(),
+            annotation.getSimpleName(),
+            userClass.getName());
+      }
+    }
+  }
+
+  private static Class<?> userClass(Class<?> type) {
+    return type == null ? null : ClassUtils.getUserClass(type);
+  }
+
+  private static boolean isHandler(Method method) {
+    return HANDLER_ANNOTATIONS.stream().anyMatch(method::isAnnotationPresent);
+  }
+
+  /** The handler annotations {@code methods} carry, as {@code "@ClewTool"} or a list of them. */
+  private static String annotationNames(List<Method> methods) {
+    return HANDLER_ANNOTATIONS.stream()
+        .filter(annotation -> methods.stream().anyMatch(m -> m.isAnnotationPresent(annotation)))
+        .map(annotation -> "@" + annotation.getSimpleName())
+        .collect(Collectors.joining(", "));
+  }
+
+  private static List<Method> handlerMethods(Class<?> type) {
+    if (type == null) {
+      return List.of();
+    }
+    try {
+      return MethodIntrospector.selectMethods(
+              type, (MethodIntrospector.MetadataLookup<Method>) m -> isHandler(m) ? m : null)
+          .keySet()
+          .stream()
+          .sorted(Comparator.comparing(Method::toGenericString))
+          .toList();
+    } catch (LinkageError | IllegalStateException e) {
+      // A bean class whose method signatures name classes absent from the classpath cannot hold
+      // handlers we could describe; skip it as Spring's own method scanners do.
+      if (!isUnresolvableClass(e)) {
+        throw e;
+      }
+      LOG.debug("Skipping {}: its methods cannot be resolved", type.getName(), e);
+      return List.of();
+    }
+  }
+
+  /**
+   * Returns whether {@code failure} is a class that cannot be linked, either directly or as the
+   * cause that Spring's reflection helpers wrap in an {@link IllegalStateException}.
+   */
+  private static boolean isUnresolvableClass(Throwable failure) {
+    return failure instanceof LinkageError || failure.getCause() instanceof LinkageError;
+  }
+}

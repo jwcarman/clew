@@ -20,48 +20,86 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import java.lang.reflect.Method;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
+import org.jwcarman.clew.engine.completion.CompletionSignature;
+import org.jwcarman.clew.engine.completion.RegisteredCompletion;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.DefaultStringConverter;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.prompt.PromptSignature;
+import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
+import org.jwcarman.clew.engine.resource.RegisteredResource;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.resource.ResourceSignature;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
-import org.jwcarman.clew.engine.tool.ToolInvoker;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
 import org.jwcarman.clew.model.Implementation;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.model.ServerCapabilities;
+import org.jwcarman.clew.model.SpecSchema;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class DiscoverHandlerTest {
 
+  private static final DefaultStringConverter STRINGS = new DefaultStringConverter();
   private static final String SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo";
-  private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
-  private static final SchemaRegistry SCHEMAS =
-      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
+  private static final RequestContext CTX =
+      RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
 
   public static class Tools {
     @ClewTool
     public String ping() {
       return "pong";
+    }
+  }
+
+  public static class Prompts {
+    @ClewPrompt
+    public String hello() {
+      return "Hello";
+    }
+
+    @ClewPrompt(name = "greeting")
+    public String greeting(String name) {
+      return "Hello, " + name;
+    }
+  }
+
+  public static class Completers {
+    @ClewCompletion(prompt = "greeting", argument = "name")
+    public List<String> names(String name) {
+      return List.of(name);
+    }
+  }
+
+  public static class Resources {
+    @ClewResource(uri = "test://readme")
+    public String readme() {
+      return "Read me";
     }
   }
 
@@ -84,9 +122,7 @@ class DiscoverHandlerTest {
   }
 
   private static List<Error> validate(JsonNode node) {
-    Schema schema =
-        SCHEMAS.getSchema(SchemaLocation.of("classpath:mcp/schema.json#/$defs/DiscoverResult"));
-    return schema.validate(node.toString(), InputFormat.JSON);
+    return SpecSchema.definition("DiscoverResult").validate(node.toString(), InputFormat.JSON);
   }
 
   private ToolRegistry registryWithOneTool() throws NoSuchMethodException {
@@ -98,8 +134,43 @@ class DiscoverHandlerTest {
             sig,
             new ToolSchemaGenerator(json).inputSchema(sig),
             null,
-            new ToolInvoker(sig, new Tools(), json)));
+            new HandlerInvoker(sig.handler(), new Tools(), json)));
     return tools;
+  }
+
+  private PromptRegistry registryWithOnePrompt() throws NoSuchMethodException {
+    PromptRegistry prompts = new PromptRegistry();
+    prompts.register(prompt(Prompts.class.getDeclaredMethod("hello")));
+    prompts.register(prompt(Prompts.class.getDeclaredMethod("greeting", String.class)));
+    return prompts;
+  }
+
+  private static RegisteredPrompt prompt(Method m) {
+    return RegisteredPrompt.of(
+        PromptSignature.of(m, Prompts.class, STRINGS), new Prompts(), STRINGS);
+  }
+
+  private ResourceRegistry registryWithOneResource() throws NoSuchMethodException {
+    Method m = Resources.class.getDeclaredMethod("readme");
+    ResourceRegistry resources = new ResourceRegistry();
+    resources.register(
+        RegisteredResource.of(ResourceSignature.of(m, Resources.class), new Resources()));
+    return resources;
+  }
+
+  private static CompletionRegistry noCompletions() {
+    return new CompletionRegistry(new PromptRegistry(), new ResourceRegistry());
+  }
+
+  private CompletionRegistry registryWithOneCompleter() throws NoSuchMethodException {
+    PromptRegistry prompts = registryWithOnePrompt();
+    ResourceRegistry resources = new ResourceRegistry();
+    CompletionRegistry completions = new CompletionRegistry(prompts, resources);
+    Method m = Completers.class.getDeclaredMethod("names", String.class);
+    completions.register(
+        RegisteredCompletion.of(
+            CompletionSignature.of(m, Completers.class, STRINGS), new Completers(), STRINGS));
+    return completions;
   }
 
   @Nested
@@ -145,7 +216,13 @@ class DiscoverHandlerTest {
 
     @Test
     void result_validates_against_schema_json() throws NoSuchMethodException {
-      JsonNode result = discover(DiscoverHandler.capabilitiesFor(registryWithOneTool()));
+      JsonNode result =
+          discover(
+              DiscoverHandler.capabilitiesFor(
+                  registryWithOneTool(),
+                  registryWithOnePrompt(),
+                  registryWithOneResource(),
+                  noCompletions()));
 
       assertThat(validate(result)).isEmpty();
     }
@@ -166,7 +243,9 @@ class DiscoverHandlerTest {
 
     @Test
     void advertises_tools_capability_when_tools_registered() throws NoSuchMethodException {
-      ServerCapabilities capabilities = DiscoverHandler.capabilitiesFor(registryWithOneTool());
+      ServerCapabilities capabilities =
+          DiscoverHandler.capabilitiesFor(
+              registryWithOneTool(), new PromptRegistry(), new ResourceRegistry(), noCompletions());
 
       assertThat(capabilities.tools()).isNotNull();
       assertThat(capabilities.tools().listChanged()).isFalse();
@@ -177,9 +256,86 @@ class DiscoverHandlerTest {
 
     @Test
     void omits_tools_capability_when_no_tools() {
-      ServerCapabilities capabilities = DiscoverHandler.capabilitiesFor(new ToolRegistry());
+      ServerCapabilities capabilities =
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), new PromptRegistry(), new ResourceRegistry(), noCompletions());
 
       assertThat(capabilities.tools()).isNull();
+    }
+
+    @Test
+    void prompts_capability_only_with_prompts() throws NoSuchMethodException {
+      ServerCapabilities with =
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), registryWithOnePrompt(), new ResourceRegistry(), noCompletions());
+      ServerCapabilities without =
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), new PromptRegistry(), new ResourceRegistry(), noCompletions());
+
+      assertThat(with.prompts()).isEqualTo(new ServerCapabilities.Prompts(false));
+      assertThat(with.tools()).isNull();
+      assertThat(without.prompts()).isNull();
+    }
+
+    @Test
+    void resources_capability_only_with_resources() throws NoSuchMethodException {
+      ServerCapabilities with =
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), new PromptRegistry(), registryWithOneResource(), noCompletions());
+      ServerCapabilities without =
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), new PromptRegistry(), new ResourceRegistry(), noCompletions());
+
+      assertThat(with.resources()).isEqualTo(new ServerCapabilities.Resources(null, false));
+      assertThat(with.tools()).isNull();
+      assertThat(with.prompts()).isNull();
+      assertThat(without.resources()).isNull();
+    }
+
+    @Test
+    void the_resources_capability_validates_without_subscribe() throws NoSuchMethodException {
+      JsonNode result =
+          discover(
+              DiscoverHandler.capabilitiesFor(
+                  new ToolRegistry(),
+                  new PromptRegistry(),
+                  registryWithOneResource(),
+                  noCompletions()));
+
+      assertThat(validate(result)).isEmpty();
+      assertThat(result.get("capabilities").get("resources").toString())
+          .isEqualTo("{\"listChanged\":false}");
+    }
+
+    @Test
+    void completions_capability_only_with_completers() throws NoSuchMethodException {
+      ServerCapabilities with =
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(),
+              registryWithOnePrompt(),
+              new ResourceRegistry(),
+              registryWithOneCompleter());
+      ServerCapabilities without =
+          DiscoverHandler.capabilitiesFor(
+              new ToolRegistry(), registryWithOnePrompt(), new ResourceRegistry(), noCompletions());
+
+      assertThat(with.completions()).isEqualTo(ServerCapabilities.Completions.of());
+      assertThat(without.completions()).isNull();
+    }
+
+    @Test
+    void the_completions_capability_is_an_empty_object_and_validates()
+        throws NoSuchMethodException {
+      JsonNode result =
+          discover(
+              DiscoverHandler.capabilitiesFor(
+                  new ToolRegistry(),
+                  registryWithOnePrompt(),
+                  new ResourceRegistry(),
+                  registryWithOneCompleter()));
+
+      assertThat(validate(result)).isEmpty();
+      assertThat(result.get("capabilities").get("completions").toString()).isEqualTo("{}");
     }
   }
 }

@@ -77,6 +77,12 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>clew-model</artifactId>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
             <scope>test</scope>
@@ -137,19 +143,4 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
-
-    <build>
-        <testResources>
-            <testResource>
-                <directory>src/test/resources</directory>
-            </testResource>
-            <!-- The spec's schema.json lives in clew-model's tests; envelope tests here read it. -->
-            <testResource>
-                <directory>${project.basedir}/../clew-model/src/test/resources</directory>
-                <includes>
-                    <include>mcp/schema.json</include>
-                </includes>
-            </testResource>
-        </testResources>
-    </build>
 </project>

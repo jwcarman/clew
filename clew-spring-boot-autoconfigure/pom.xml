@@ -80,6 +80,10 @@
         </dependency>
         <dependency>
             <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
         <dependency>
@@ -139,4 +143,58 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-test</id>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/ClewWithoutHttpTest.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                    <!-- The engine without clew-http and Spring MVC on the classpath at all. -->
+                    <execution>
+                        <id>without-http</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/ClewWithoutHttpTest.java</include>
+                            </includes>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>org.jwcarman.clew:clew-http</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.springframework:spring-web</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.springframework:spring-webmvc</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.springframework.boot:spring-boot-webmvc</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.springframework.boot:spring-boot-tomcat</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.springframework.boot:spring-boot-web-server</classpathDependencyExclude>
+                                <classpathDependencyExclude>jakarta.servlet:jakarta.servlet-api</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.apache.tomcat.embed:tomcat-embed-core</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.springframework.boot:spring-boot-servlet</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.springframework.boot:spring-boot-http-converter</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- ClewWithoutHttpTest asserts that clew-http is absent, which holds only in the
+                     without-http execution. -->
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <configuration>
+                    <excludedTestClasses>
+                        <excludedTestClass>org.jwcarman.clew.autoconfigure.ClewWithoutHttpTest</excludedTestClass>
+                    </excludedTestClasses>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

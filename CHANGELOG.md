@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A primitive's JSON-RPC methods are registered, and its capability advertised in
+  `server/discover`, only when it has at least one entry: `tools/list` and `tools/call` on a
+  server with no tools now get -32601 (method not found) instead of an empty list.
+- A `cursor` on `tools/list`, `prompts/list`, `resources/list` or `resources/templates/list`
+  gets -32602 "Invalid cursor":
+  clew never issues one.
+- One rule for an allowed origin: `ClewHttpSettings` owns it and `clew.http.allowed-origins` startup
+  failures now start `clew.http.allowed-origins: `. A host with a trailing dot is rejected too.
+  An unset `clew.http.request-timeout` or `clew.http.max-request-bytes` means the default
+  everywhere, instead of failing with a `NullPointerException` when the properties are built by
+  hand.
+- The autoconfigure module's tests also run the engine on a classpath without `clew-http` and
+  Spring MVC (a second surefire execution, `without-http`).
+
 ### Added
 
 - MCP 2026-07-28 model types for discovery and tools (`clew-model`). The content and result
@@ -18,6 +34,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   factory takes only the required fields; each optional field has a `with` method that returns
   a copy (`withAnnotations`, `withMeta`, `withMimeType`, `withStructuredContent`). A
   `CallToolResult` a tool returns without a `resultType` is sent with `"complete"`.
+- MCP 2026-07-28 model types for prompts, resources and completions (`clew-model`): `Prompt`,
+  `PromptArgument`, `PromptMessage`, `GetPromptResult`, `ListPromptsResult`, `Resource`,
+  `ResourceTemplate`, `ListResourcesResult`, `ListResourceTemplatesResult`, `ReadResourceResult`
+  and `CompleteResult`. Build handler results with `PromptMessage.of(role, content)`,
+  `GetPromptResult.of(messages...)` (then `withDescription`, `withMeta`),
+  `ReadResourceResult.of(contents...)` (`ttlMs` 0 and `cacheScope` `private` unless changed
+  with `withTtlMs` or `withCacheScope`; also `withMeta`) and `CompleteResult.of(values)` (then
+  `withTotal`, `withHasMore`, `withMeta`); each sets `resultType` to `ResultType.COMPLETE`.
+  `ResourceLink` gains `ResourceLink.of(uri, name)` and the withers `withTitle`,
+  `withDescription`, `withMimeType`, `withAnnotations`, `withSize`, `withIcons` and `withMeta`.
 - A JSON-RPC 2.0 core with strict parsing, method dispatch and the engine/transport contract:
   each request runs on its own virtual thread and is cancelled by interrupt (`clew-engine`).
 - `server/discover`, reporting the supported version, the `tools` capability and the server's
@@ -27,6 +53,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tools/list` (with an `outputSchema` for structured results) and `tools/call`. An argument's
   name comes from `@ClewParam(name = ...)` or the `-parameters` compiler name only (methodical's
   `@Named` is not consulted).
+- User-supplied tool input schemas (`clew-api`): `@ClewTool(inputSchema = "schemas/my-tool.json")`
+  names a classpath resource (a path from the classpath root, resolved with the bean class's class
+  loader) whose JSON is advertised as the tool's `inputSchema` instead of the generated one, for
+  keywords no Java signature produces (`allOf`, `if`/`then`/`else`, `$anchor`). It is read once at
+  startup, which fails naming the tool if the resource is missing, is not valid JSON, or its root
+  is not `"type": "object"`. Binding still follows the method signature, and the schema must
+  agree with it by name: its `properties` name exactly the method's arguments, its top-level
+  `required` lists every required argument, and its `x-mcp-header` annotations are exactly those
+  of `@ClewParam(header)`; otherwise startup fails. A header property's type must suit its
+  parameter's Java type (`string` for a `String`, `char`, enum or another type converted from a
+  string such as `UUID` or a `java.time` value; `integer` for `byte` to `long`, their wrappers or
+  `BigInteger`; `boolean` for a boolean; an `Optional` judged by its element), or startup fails
+  naming the parameter. Other property types are **not** cross-checked, so a schema type that
+  disagrees with the parameter's Java type surfaces only at call time, as a bad-argument error
+  result. The resource is read by the application's `JsonMapper`.
+- SEP-2243 parameter headers (`clew-api`): `@ClewParam(header = "Region")` on a tool parameter
+  adds `"x-mcp-header": "Region"` to its schema property, so HTTP clients mirror the argument
+  into an `Mcp-Param-Region` header. The suffix must be letters, digits and `-`, unique within the
+  tool ignoring case, and the argument's schema type must be `string`, `integer` or `boolean`
+  (a header property states its type in place, never through `$ref`); otherwise startup fails, as
+  it does for `header` on a prompt, resource template or completer parameter. Before the tool
+  runs, every such argument is checked against its header: a header missing while the argument
+  has a value, present while it has none (absent or `null`), malformed, or different is JSON-RPC
+  -32020 with HTTP 400. Matching follows the advertised schema type (of the generated or the
+  supplied schema), so header and bound value cannot differ: a `string` (or enum) argument must
+  be a JSON string equal to the header; a `boolean` a JSON boolean with the header exactly `true`
+  or `false`; an `integer` a JSON number with an integral value within ±(2^53−1), with the header
+  a plain decimal of the same value (`42` or `42.0`; no exponent, `+` or leading zeros). Header
+  values in the `=?base64?...?=` form are decoded strictly (padding required, standard alphabet
+  only, valid UTF-8); any other value is literal and must be printable ASCII. Any routing header
+  sent more than once (an `Mcp-Param-*`, `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name`
+  header) is -32020 with HTTP 400 on any request or notification, stricter than the spec.
+  In a supplied input schema, a header property must state its type as `string`, `integer` or
+  `boolean`, suited to its parameter's Java type, and `x-mcp-header` anywhere but directly on a
+  top-level property fails startup; an `x-mcp-header` key inside a data keyword (`default`,
+  `examples`, `const`, `enum`) is data, not a header, and is allowed.
+- The application's Jackson `JsonMapper` binds and generates schemas. Everything user-typed
+  uses the application's `JsonMapper` bean (Boot's auto-configured one), or a plain default
+  `JsonMapper` when there is none: tool argument binding, structured results, `ToolError`
+  details, `ProtocolError` data, every `_meta` value inside a result a handler returns (the
+  result's own, each content block's and each resource contents', for tools, prompts, resources
+  and completions) and a returned `CallToolResult`'s `structuredContent`, reading a
+  `@ClewTool(inputSchema)` resource, and the tool schema
+  generator, which asks that mapper's own bean introspection for every property name, so a
+  global `PropertyNamingStrategy` (for example `spring.jackson.property-naming-strategy`),
+  `@JsonNaming` and `@JsonProperty` appear in the advertised schemas exactly as binding reads
+  and writes them. clew's own mapper writes only the MCP wire (the JSON-RPC envelope and the
+  `clew-model` records) and the data of errors clew raises itself (the `{"uri": ...}` of
+  "Resource not found"), so an application Jackson setting never changes the protocol's field
+  names. A tool's text block repeats its structured content's JSON exactly. There is no property for this and no new override seam: configure Jackson as usual.
+  The mapper's settings are the application's own, including ones that change a value's shape:
+  with `WRAP_ROOT_VALUE` a structured result is wrapped, so its `structuredContent` no longer
+  matches the generated `outputSchema`.
+  Prompt arguments, template variables and completion values are still converted from strings
+  by the `StringConverter`, not by Jackson. Known gaps: a custom serializer or deserializer is
+  invisible to the schema generator, which still describes the Java type's members; names come
+  from serialization introspection, so a property named differently for reading than for
+  writing is advertised by its written name; enum constants follow only `@JsonProperty` or
+  `@JsonValue`, not `@EnumNaming` or mapper-wide enum features. Annotate the type or supply
+  `@ClewTool(inputSchema)`. Two `JsonMapper` beans with neither `@Primary` fail startup.
+- Startup messages for tool, prompt and resource names or URIs that are not header-safe now say
+  that clew requires printable-ASCII names and URIs so `Mcp-Name` values need no encoding.
+- `Mcp-Name` values in the `=?base64?...?=` form are decoded before they are compared with
+  `params.name` or `params.uri`, as SEP-2243 requires, so a non-ASCII resource URI can be read.
 - Startup checks for tools: a `@ClewTool` method that is not public, is static, or is final on a
   proxied bean fails startup, as does a tool name with a control or non-ASCII character or
   with leading or trailing whitespace (it travels in the `Mcp-Name` header). A prototype or scoped bean, or a `FactoryBean` product, with
@@ -40,13 +130,149 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `(message)`, `(message, cause)`, `(toolError)` and `(toolError, cause)`, so a code and details
   travel only inside a `ToolError`:
   `throw new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND"))`. Throwing
-  clew-engine's internal `ClewException` from a tool is not supported.
+  clew-engine's internal `JsonRpcException` from a tool is not supported.
+- User-throwable protocol errors (`clew-api`): `ProtocolError`, a new `TranslatedError` permit,
+  is a JSON-RPC error with a code, a message and optional data. Create one with
+  `ProtocolError.of(code, message)`, `ProtocolError.invalidParams(message)` (-32602) or
+  `ProtocolError.resourceNotFound(uri)` (-32602 "Resource not found" with `{"uri": uri}`), and
+  add data with `withData(data)`, which returns a copy. The codes clew owns (-32700, -32600,
+  -32601, -32603, -32020, -32021, -32022) are rejected. Throw
+  `new ClewProtocolException(protocolError)` (or `(protocolError, cause)`; the cause is logged,
+  never sent) from a handler, or return a `ProtocolError` from a `ClewExceptionTranslator`, to
+  fail the request with that error. Outside tools (prompts, resources, completions) a
+  `ClewToolException` or a translator's `ToolError` means nothing: the client gets -32603
+  "Internal error" and a WARN says to throw `ClewProtocolException`.
+- Prompts (`clew-api`): `@ClewPrompt(name, title, description)` on a Spring bean method, with
+  `prompts/list` and `prompts/get`. An empty `name` means the method name in kebab-case, as for
+  tools. Each parameter is a prompt argument (named and described with `@ClewParam`; a
+  `ClewContext` parameter is not one) of any type the `StringConverter` converts (see below); any
+  other type fails startup naming the parameter, and a value that fails to convert gets -32602
+  naming the argument (never echoing the value). A
+  prompt returns a `String` (one user text message), any content block (one user message), a
+  `PromptMessage`, a `List<PromptMessage>` (or a subtype, or `List<? extends PromptMessage>`;
+  sent with the prompt's description) or a whole
+  `GetPromptResult` (sent as it is, a null `resultType` becoming `complete`); any other return
+  type fails startup. `prompts/get` answers -32602 for a missing or non-string `name`, an
+  unknown prompt (`Unknown prompt: <name>`), non-object `arguments` or a missing required
+  argument (naming it). Prompt arguments are a map of strings, so every argument value must be a
+  JSON string, declared or not: any other value, `null` included, gets -32602 naming the
+  argument; extra string arguments are ignored. A prompt that throws gets -32603
+  "Internal error" and a WARN unless it throws `ClewProtocolException` (or a translator returns
+  a `ProtocolError`); a prompt that returns `null`, a list holding `null`, or a
+  `GetPromptResult` whose `messages` are `null` or hold `null`, gets -32603 and a WARN; so does a
+  result the application mapper cannot write (such as a `_meta` value), on every primitive. The
+  `Mcp-Name` header must equal `params.name` on `prompts/get`, as on `tools/call`. Prompt
+  methods follow the startup rules of tool methods, and a duplicate prompt name fails startup
+  naming both beans. A method carrying two clew handler annotations (say `@ClewTool` and
+  `@ClewPrompt`) fails startup naming the bean, the method and the annotations.
+- Resources (`clew-api`): `@ClewResource(uri, name, title, description, mimeType)` on a Spring
+  bean method, with `resources/list` and `resources/read`, and the `resources` capability
+  (`listChanged` false, no `subscribe`) in `server/discover`. `uri` must be an absolute URI of
+  printable ASCII (it travels in the `Mcp-Name` header); an empty `name` means the method name
+  in kebab-case. A resource method declares no parameter or only a `ClewContext`. It returns a
+  `String` (text contents) or `byte[]` (base64 blob contents), both carrying the resource's URI
+  and `mimeType`, any `ResourceContents`, a `List` of them, or a whole `ReadResourceResult` (sent
+  as it is, a null `resultType` becoming `complete`); any other return type fails startup.
+  `resources/read` answers -32602 for a missing or non-string `uri`, and -32602 "Resource not
+  found" with `data.uri` (SEP-2164) for an unknown URI or a resource that returns `null`.
+  Failures follow the prompt rules: -32603 and a WARN unless the resource throws
+  `ClewProtocolException`; a list holding `null` gets -32603 and a WARN. The `Mcp-Name` header
+  must equal `params.uri` on `resources/read`. Resource methods follow the startup rules of tool
+  methods, and two resources at one URI fail startup naming both beans.
+- Resource templates (`clew-api`): `@ClewResourceTemplate(uriTemplate, name, title, description,
+  mimeType)` on a Spring bean method, with `resources/templates/list`; `resources/read` now
+  resolves a URI to a static resource first, then to the first matching template. A template
+  uses RFC 6570 `{name}` (one or more characters other than `/`, `?` and `#`) and `{+name}`
+  (which also spans `/`, never `?` or `#`); every other operator, a modifier or a list fails
+  startup, as does a repeated variable, two adjacent expressions (`{a}{b}`), more than one
+  `{+name}`, a literal starting with `%` right after a `{name}` (that variable could never hold a
+  percent-escape), a template with no variable (use `@ClewResource`) or one without a scheme. A
+  `{name}` value cannot contain the first character of the literal that follows it (in
+  `{y}-{m}`, `y` cannot contain `-`; clients percent-encode it, as with `/`), which keeps
+  matching free of catastrophic backtracking, and a requested URI over 2048 characters matches
+  no template ("Resource not found"). Variable values are
+  percent-decoded (`%XX` as UTF-8, `+` stays literal); a malformed escape matches nothing, so
+  the client gets "Resource not found", never an internal error. Templates are tried by most
+  literal characters, then fewer `{+name}` variables, then registration order; two templates
+  that differ only in their variable names fail startup naming both. The method's parameters
+  (besides a `ClewContext`) must be exactly the template's variables, converted from their
+  strings by the `StringConverter`. Contents built from a `String` or `byte[]` carry the
+  requested URI. `resources/list`, `resources/templates/list` and `resources/read` are
+  registered, and the `resources` capability advertised, when there is any resource or template.
+- Completions (`clew-api`): `@ClewCompletion(prompt | resourceTemplate, argument)` on a Spring
+  bean method completes one argument of a `@ClewPrompt` or one variable of a
+  `@ClewResourceTemplate` (named by its URI template exactly as written), with
+  `completion/complete` and the `completions` capability (an empty object) in `server/discover`,
+  both present only when at least one completer exists. Exactly one of `prompt` and
+  `resourceTemplate` must be set; a completer of a prompt or template that does not exist, of an
+  argument it does not have, with a parameter (other than a `ClewContext`) that is not one of its
+  arguments, or of an argument another completer already completes (naming both beans) fails
+  startup. The parameter named `argument` receives the partial value; the others receive
+  `context.arguments`, which clients need not send, so each must be `Optional` or
+  `@ClewParam(required = false)` on a reference type (a required or primitive one fails startup
+  naming it); all are converted by the `StringConverter`. A completer returns a
+  `List<String>` or a `CompleteResult` (sent as it is, a null `resultType` becoming `complete`);
+  more than 100 values are cut to the first 100 with `hasMore: true` and `total` the number there
+  were (or the result's own larger `total`). A known argument without a completer gets an empty
+  list; an unknown reference type, prompt, template or argument gets -32602 (a `ref/resource`
+  naming a static resource: "Resource '<uri>' has no arguments to complete"), as do malformed
+  `ref`, `argument` or `context` params and a non-string context argument. Failures follow the
+  prompt rules: -32603 and a WARN unless the completer throws `ClewProtocolException`; returning
+  `null`, or a list holding `null`, gets -32603 and a WARN. `completion/complete` carries no
+  `Mcp-Name` header.
+- `StringConverter` (`clew-engine`, a supported override seam): converts prompt arguments,
+  resource template variables and completer arguments from their strings. The engine's `DefaultStringConverter` handles
+  `String`, primitives and wrappers, enums (by constant name), `UUID`, `URI`, `BigInteger`,
+  `BigDecimal`, the `java.time` value types (ISO-8601) and an `Optional` of any of them. Under
+  Spring Boot the auto-configured converter is Spring's: Boot's `ApplicationConversionService`
+  with every `Converter`, `GenericConverter` and `Formatter` bean added, so an application type
+  with a converter works as for a `@PathVariable`. Spring's conversion is used as it is, so it
+  is looser than the default (`yes`/`on`/`1` booleans, trimming, comma-separated collections). A
+  `StringConverter` bean of your own replaces it.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
-  not match its schema.
+  not match its schema. So is a returned `CallToolResult` whose `content` is `null` or holds a
+  `null` block, since the spec requires the content.
+- `ServerCapabilities.Completions` (`clew-model`): the `completions` capability is now a record,
+  built with `ServerCapabilities.Completions.of()` and written as `{}`, instead of a
+  `Map<String, Object>`.
+- Every client-supplied string an error message echoes (an unknown tool, prompt, method, protocol
+  version or reference, an argument name, a repeated `Mcp-Param-*` header) is stripped of control
+  characters and cut to 100 characters first.
 - The Streamable HTTP transport (`clew-http`): one `POST` endpoint answering with JSON, or with
   SSE once a handler sends a notification; MCP routing headers validated against the body.
   Error responses omit an unknown `id` and echo the request's `id` once the message has parsed.
+- Request envelope checks on the Streamable HTTP transport, all before dispatch: every request
+  must carry `_meta` with `io.modelcontextprotocol/protocolVersion` and
+  `io.modelcontextprotocol/clientCapabilities` (an object; `clientInfo` stays optional), and a
+  `progressToken`, when present, must be a string or an integer; otherwise the client gets
+  -32602 with HTTP 400 and the request's `id`. A notification whose `MCP-Protocol-Version`
+  header names an unsupported version gets -32022 with HTTP 400 and no `id`. Every rejection
+  before dispatch is HTTP 400, whatever its JSON-RPC code. A body whose `Content-Type` is
+  missing or not `application/json` (parameters such as `charset` are allowed) gets HTTP 415,
+  checked after `Accept` (406) and `Origin` (403) and before the body limit (413).
+- `notifications/cancelled`: a client cancels a running request by its `requestId`. The cancel
+  is honoured only from the authenticated principal (the servlet `Principal`'s name) that issued
+  the request, on the node running it; an anonymous cancel, one from another principal, one for
+  an unknown or finished request, and a repeated one are ignored at DEBUG. An honoured cancel
+  interrupts the handler's thread and the exchange ends with no JSON-RPC response: HTTP 204 with
+  an empty body, or the end of the stream once it is SSE. A non-HTTP engine caller now gets
+  -32022 for an unsupported protocol version even when `clientCapabilities` is also missing.
+- Progress notifications (`clew-api`): declare a `ClewContext` parameter on a handler method
+  (it is never an argument and never in the input schema; one with `@ClewParam`, or wrapped in
+  another type such as `Optional<ClewContext>`, fails startup) and call
+  `ctx.progress(Progress.of(50).withTotal(100).withMessage("Halfway"))`. `Progress.of(progress)`
+  takes the required value; `withTotal(total)` and `withMessage(message)` return a copy. A
+  non-finite value, or a total not greater than zero, is an `IllegalArgumentException`. When the
+  request's `_meta` has a `progressToken`, each report is sent as `notifications/progress` with
+  that token as it came (string or integer), switching the response to SSE; without one,
+  `progress` does nothing and the response stays plain JSON. A value not greater than the last
+  one sent is dropped with one WARN per request, never failing the handler, and a report after
+  the request was cancelled is dropped at DEBUG. Call `progress` only on the handler's own
+  thread: any other thread gets `IllegalStateException`. `ctx.isCancelled()` is true once the
+  client's cancel reached the request (even if the handler swallowed the interrupt) or the
+  handler's thread is interrupted. Clew implements
+  `ClewContext`; users must not, since later milestones add methods to it.
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
   context (the security context, the current observation, MDC) reaches tool methods.
@@ -55,8 +281,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Spring Boot auto-configuration and `clew-streamable-http-spring-boot-starter`, the one
   dependency to add for a server over Streamable HTTP. In `clew-spring-boot-autoconfigure`,
   `clew-http` and Spring MVC are optional: without them the engine still starts. A user bean
-  replaces clew's `ToolRegistry`, `ExceptionTranslators` or `ClewHttpSettings` (the first two
-  live in an internal package; their Javadoc says what users may rely on); clew's other beans are
+  replaces clew's `ToolRegistry`, `ExceptionTranslators`, `StringConverter` or `ClewHttpSettings`
+  (the first three live in internal packages, `org.jwcarman.clew.engine.tool` and
+  `org.jwcarman.clew.engine.handler`; their Javadoc says what users may rely on); clew's other beans are
   internal and not extension points, and a `@Primary` bean of another clew type is unsupported. Every package outside `clew-api` and `clew-model` is documented as
   internal. The properties:
   - `clew.server.name`, `clew.server.version`, `clew.server.title`: the server identity;
@@ -69,5 +296,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     2147483646 bytes);
   - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none).
 - A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
-  against clew on the JVM. Every scenario of its active suite passes, except those for features
-  later milestones add (prompts, resources, completions and progress notifications).
+  against clew on the JVM. Every scenario of its active suite passes and none is listed as an
+  expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'
+  remaining gaps, each with its owning milestone, are in the module's README.

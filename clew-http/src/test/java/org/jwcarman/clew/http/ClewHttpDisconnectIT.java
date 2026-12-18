@@ -31,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
@@ -142,7 +143,7 @@ class ClewHttpDisconnectIT {
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"test/block\",\"params\":{\"_meta\":"
             + "{\"io.modelcontextprotocol/protocolVersion\":\""
             + ProtocolVersion.CURRENT
-            + "\"}}}";
+            + "\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}";
     byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
     String head =
         "POST /mcp HTTP/1.1\r\n"
@@ -162,17 +163,21 @@ class ClewHttpDisconnectIT {
     out.flush();
   }
 
-  @Test
-  void client_disconnect_interrupts_a_handler_that_writes() throws Exception {
-    try (Socket socket = new Socket("localhost", port)) {
-      // Reset on close, so the server's next write fails at once.
-      socket.setSoLinger(true, 0);
-      send(socket);
-      assertThat(PROBE.started.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-    }
+  @Nested
+  class Client_disconnect {
 
-    assertThat(PROBE.interrupted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-    assertThat(PROBE.done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-    assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.ERROR));
+    @Test
+    void client_disconnect_interrupts_a_handler_that_writes() throws Exception {
+      try (Socket socket = new Socket("localhost", port)) {
+        // Reset on close, so the server's next write fails at once.
+        socket.setSoLinger(true, 0);
+        send(socket);
+        assertThat(PROBE.started.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+      }
+
+      assertThat(PROBE.interrupted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+      assertThat(PROBE.done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+      assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.ERROR));
+    }
   }
 }

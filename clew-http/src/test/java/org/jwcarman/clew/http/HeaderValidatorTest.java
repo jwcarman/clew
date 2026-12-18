@@ -19,12 +19,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -68,8 +69,17 @@ class HeaderValidatorTest {
   private void assertHeaderMismatch(HttpHeaders headers, JsonRpcMessage message) {
     assertThatThrownBy(() -> validator.validate(headers, message))
         .isInstanceOfSatisfying(
-            ClewException.ProtocolError.class,
+            JsonRpcException.ProtocolError.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH));
+  }
+
+  private void assertRepeated(HttpHeaders headers, String header) {
+    JsonRpcRequest call = toolsCall(ProtocolVersion.CURRENT);
+    assertThatThrownBy(() -> validator.validate(headers, call))
+        .isInstanceOfSatisfying(
+            JsonRpcException.ProtocolError.class,
+            e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH))
+        .hasMessage(header + " header must be sent once");
   }
 
   @Nested
@@ -93,6 +103,14 @@ class HeaderValidatorTest {
               validator.validate(
                   headers(ProtocolVersion.CURRENT, "tools/call", "greet"), toolsCall(null)))
           .doesNotThrowAnyException();
+    }
+
+    @Test
+    void sent_more_than_once_is_header_mismatch() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", "greet");
+      headers.add("MCP-Protocol-Version", ProtocolVersion.CURRENT);
+
+      assertRepeated(headers, "MCP-Protocol-Version");
     }
   }
 
@@ -119,6 +137,14 @@ class HeaderValidatorTest {
           headers(ProtocolVersion.CURRENT, "tools/call", null),
           new JsonRpcNotification("notifications/initialized", params));
     }
+
+    @Test
+    void sent_more_than_once_is_header_mismatch() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", "greet");
+      headers.add("Mcp-Method", "tools/call");
+
+      assertRepeated(headers, "Mcp-Method");
+    }
   }
 
   @Nested
@@ -138,12 +164,118 @@ class HeaderValidatorTest {
     }
 
     @Test
+    void name_header_required_on_prompts_get() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "prompts/get", null),
+          request("prompts/get", "{\"name\":\"greeting\"}"));
+    }
+
+    @Test
+    void must_match_the_prompt_name() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "prompts/get", "other"),
+          request("prompts/get", "{\"name\":\"greeting\"}"));
+    }
+
+    @Test
+    void a_matching_prompt_name_passes() {
+      assertThatCode(() ->
+              validator.validate(
+                  headers(ProtocolVersion.CURRENT, "prompts/get", "greeting"),
+                  request("prompts/get", "{\"name\":\"greeting\"}")))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
+    void name_header_required_on_resources_read() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "resources/read", null),
+          request("resources/read", "{\"uri\":\"test://doc\"}"));
+    }
+
+    @Test
+    void must_match_the_resource_uri() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "resources/read", "test://other"),
+          request("resources/read", "{\"uri\":\"test://doc\"}"));
+    }
+
+    @Test
+    void a_resource_name_instead_of_its_uri_is_header_mismatch() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "resources/read", "doc"),
+          request("resources/read", "{\"uri\":\"test://doc\",\"name\":\"doc\"}"));
+    }
+
+    @Test
+    void a_matching_resource_uri_passes() {
+      assertThatCode(() ->
+              validator.validate(
+                  headers(ProtocolVersion.CURRENT, "resources/read", "test://doc"),
+                  request("resources/read", "{\"uri\":\"test://doc\"}")))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
+    void a_base64_name_is_decoded_before_comparing() {
+      assertThatCode(() ->
+              validator.validate(
+                  headers(ProtocolVersion.CURRENT, "tools/call", "=?base64?Z3JlZXQ=?="),
+                  toolsCall(ProtocolVersion.CURRENT)))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
+    void a_non_ascii_uri_travels_as_base64() {
+      assertThatCode(() ->
+              validator.validate(
+                  headers(ProtocolVersion.CURRENT, "resources/read", "=?base64?dGVzdDovL2NhZsOp?="),
+                  request("resources/read", "{\"uri\":\"test://caf\u00e9\"}")))
+          .doesNotThrowAnyException();
+    }
+
+    @Test
+    void an_invalid_base64_name_is_header_mismatch() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "tools/call", "=?base64?Z3JlZXQ?="),
+          toolsCall(ProtocolVersion.CURRENT));
+    }
+
+    @Test
+    void a_base64_name_of_another_tool_is_header_mismatch() {
+      assertHeaderMismatch(
+          headers(ProtocolVersion.CURRENT, "tools/call", "=?base64?b3RoZXI=?="),
+          toolsCall(ProtocolVersion.CURRENT));
+    }
+
+    @Test
     void is_ignored_on_other_methods() {
       assertThatCode(() ->
               validator.validate(
                   headers(ProtocolVersion.CURRENT, "tools/list", "anything"),
                   request("tools/list", "{}")))
           .doesNotThrowAnyException();
+    }
+
+    @Test
+    void sent_more_than_once_is_header_mismatch() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", "greet");
+      headers.add("Mcp-Name", "greet");
+
+      assertRepeated(headers, "Mcp-Name");
+    }
+
+    @Test
+    void sent_more_than_once_is_header_mismatch_even_where_it_is_ignored() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/list", "anything");
+      headers.add("Mcp-Name", "else");
+      JsonRpcRequest list = request("tools/list", "{}");
+
+      assertThatThrownBy(() -> validator.validate(headers, list))
+          .isInstanceOfSatisfying(
+              JsonRpcException.ProtocolError.class,
+              e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH))
+          .hasMessage("Mcp-Name header must be sent once");
     }
   }
 
@@ -154,5 +286,53 @@ class HeaderValidatorTest {
                 headers(ProtocolVersion.CURRENT, "tools/call", "greet"),
                 toolsCall(ProtocolVersion.CURRENT)))
         .doesNotThrowAnyException();
+  }
+
+  @Nested
+  class Param_headers {
+
+    @Test
+    void are_keyed_by_their_lower_cased_suffix_and_kept_encoded() {
+      HttpHeaders headers = new HttpHeaders();
+      headers.set("Mcp-Param-Region", "us-west1");
+      headers.set("mcp-param-greeting", "=?base64?SGk=?=");
+
+      assertThat(validator.paramHeaders(headers))
+          .containsExactlyInAnyOrderEntriesOf(
+              Map.of("region", "us-west1", "greeting", "=?base64?SGk=?="));
+    }
+
+    @Test
+    void other_headers_and_a_bare_prefix_are_ignored() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", "greet");
+      headers.set("Mcp-Param-", "nothing");
+      headers.set("X-Mcp-Param-Region", "elsewhere");
+
+      assertThat(validator.paramHeaders(headers)).isEmpty();
+    }
+
+    @Test
+    void a_repeated_param_header_is_header_mismatch() {
+      HttpHeaders headers = new HttpHeaders();
+      headers.add("Mcp-Param-Region", "us-west1");
+      headers.add("MCP-PARAM-REGION", "eu-west1");
+
+      assertThatThrownBy(() -> validator.paramHeaders(headers))
+          .isInstanceOfSatisfying(
+              JsonRpcException.ProtocolError.class,
+              e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH))
+          .hasMessageContaining("Mcp-Param-Region");
+    }
+
+    @Test
+    void a_repeated_param_header_is_named_without_control_characters() {
+      HttpHeaders headers = new HttpHeaders();
+      headers.add("Mcp-Param-Re\u0007gion", "us-west1");
+      headers.add("Mcp-Param-Re\u0007gion", "eu-west1");
+
+      assertThatThrownBy(() -> validator.paramHeaders(headers))
+          .isInstanceOf(JsonRpcException.ProtocolError.class)
+          .hasMessage("Mcp-Param-Region header must be sent once");
+    }
   }
 }

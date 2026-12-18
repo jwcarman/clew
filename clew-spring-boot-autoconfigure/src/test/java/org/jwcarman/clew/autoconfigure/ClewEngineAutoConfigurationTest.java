@@ -17,13 +17,18 @@
 package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import java.lang.reflect.Type;
+import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
@@ -32,17 +37,34 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewProtocolException;
+import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
-import org.jwcarman.clew.engine.tool.ExceptionTranslators;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -59,16 +81,25 @@ import org.springframework.boot.test.context.runner.ContextConsumer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewEngineAutoConfigurationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
+  private static final RequestContext CTX =
+      RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
   private static final AtomicInteger ADVISED_CALLS = new AtomicInteger();
+  private static final String ERROR_DETAILS = "/_meta/org.jwcarman.clew~1error/details";
 
   private final ApplicationContextRunner runner =
       new ApplicationContextRunner()
@@ -87,6 +118,277 @@ class ClewEngineAutoConfigurationTest {
     @ClewTool(name = "greet")
     public String hello(String name) {
       return "Hi, " + name;
+    }
+  }
+
+  /** A tool whose input schema is read from a classpath resource. */
+  public static class Registrar {
+    @ClewTool(inputSchema = "schemas/register.json")
+    public String register(String name, Optional<String> email) {
+      return "Registered " + name + email.map(e -> " <" + e + ">").orElse("");
+    }
+  }
+
+  /** A tool whose schema resource does not exist. */
+  public static class LostSchema {
+    @ClewTool(inputSchema = "schemas/absent.json")
+    public String lost(String name) {
+      return name;
+    }
+  }
+
+  /** A tool whose schema resource lacks one of its parameters. */
+  public static class PartialSchema {
+    @ClewTool(inputSchema = "schemas/partial.json")
+    public String partial(String name, String email) {
+      return name + email;
+    }
+  }
+
+  /** A tool whose schema resource is not valid JSON. */
+  public static class BrokenSchema {
+    @ClewTool(inputSchema = "schemas/broken.json")
+    public String broken(String name) {
+      return name;
+    }
+  }
+
+  /** A tool whose schema resource describes an array, not an object. */
+  public static class ArraySchema {
+    @ClewTool(inputSchema = "schemas/array.json")
+    public String listed(String name) {
+      return name;
+    }
+  }
+
+  /** A shipping address, which cannot travel in a header. */
+  public record Address(String street, String city) {}
+
+  /** A tool that mirrors a record argument into a header, which fails startup. */
+  public static class RecordHeader {
+    @ClewTool
+    public String ship(@ClewParam(header = "Address") Address address) {
+      return address.city();
+    }
+  }
+
+  /** A tool that mirrors its region argument into the {@code Mcp-Param-Region} header. */
+  public static class Router {
+    @ClewTool
+    public String route(@ClewParam(header = "Region") String region) {
+      return "routed to " + region;
+    }
+  }
+
+  /** A prompt bean. */
+  public static class Reviewer {
+    @ClewPrompt(description = "Reviews code")
+    public String review(String code) {
+      return "Review: " + code;
+    }
+  }
+
+  /** Another bean that declares a prompt of the same name as {@link Reviewer}. */
+  public static class OtherReviewer {
+    @ClewPrompt(name = "review")
+    public String critique(String code) {
+      return "Critique: " + code;
+    }
+  }
+
+  /** A method that is both a tool and a prompt, which fails startup. */
+  public static class ToolAndPrompt {
+    @ClewTool
+    @ClewPrompt
+    public String both() {
+      return "both";
+    }
+  }
+
+  /** Completes the {@code code} argument of {@link Reviewer}'s prompt, as a Duration under Boot. */
+  public static class ReviewCompleter {
+    @ClewCompletion(prompt = "review", argument = "code")
+    public List<String> codes(String code) {
+      return List.of("alpha", "beta", "gamma").stream().filter(c -> c.startsWith(code)).toList();
+    }
+
+    @ClewCompletion(resourceTemplate = "docs://{+path}", argument = "path")
+    public List<String> paths(Duration path) {
+      return List.of(path.toString());
+    }
+  }
+
+  /** Another completer of the argument {@link ReviewCompleter} completes. */
+  public static class OtherReviewCompleter {
+    @ClewCompletion(prompt = "review", argument = "code")
+    public List<String> moreCodes(String code) {
+      return List.of(code);
+    }
+  }
+
+  /** A completer of a prompt nothing declares. */
+  public static class OrphanCompleter {
+    @ClewCompletion(prompt = "missing", argument = "code")
+    public List<String> codes(String code) {
+      return List.of(code);
+    }
+  }
+
+  /** A method that is both a prompt and a completer, which fails startup. */
+  public static class PromptAndCompleter {
+    @ClewPrompt(name = "self")
+    @ClewCompletion(prompt = "self", argument = "code")
+    public List<String> both(String code) {
+      return List.of(code);
+    }
+  }
+
+  /** A resource bean. */
+  public static class Readme {
+    @ClewResource(uri = "docs://readme", description = "The read-me", mimeType = "text/markdown")
+    public String readme() {
+      return "# Read me";
+    }
+  }
+
+  /** Another bean that declares a resource at the same URI as {@link Readme}. */
+  public static class OtherReadme {
+    @ClewResource(uri = "docs://readme", name = "other")
+    public String other() {
+      return "# Other";
+    }
+  }
+
+  /** A method that is both a tool and a resource, which fails startup. */
+  public static class ToolAndResource {
+    @ClewTool
+    @ClewResource(uri = "docs://both")
+    public String both() {
+      return "both";
+    }
+  }
+
+  /** A resource template bean. */
+  public static class Docs {
+    @ClewResourceTemplate(uriTemplate = "docs://{+path}", mimeType = "text/markdown")
+    public String doc(String path) {
+      return "# " + path;
+    }
+  }
+
+  /** A template that differs from {@link Docs}'s only in its variable name. */
+  public static class OtherDocs {
+    @ClewResourceTemplate(uriTemplate = "docs://{+page}")
+    public String page(String page) {
+      return page;
+    }
+  }
+
+  /** A method that is both a resource and a resource template, which fails startup. */
+  public static class ResourceAndTemplate {
+    @ClewResource(uri = "docs://both")
+    @ClewResourceTemplate(uriTemplate = "docs://{id}")
+    public String both(String id) {
+      return id;
+    }
+  }
+
+  /** An interface that carries the template annotation on its method only. */
+  public interface AnnotatedTemplate {
+    @ClewResourceTemplate(uriTemplate = "notes://{id}")
+    String note(String id);
+  }
+
+  /** Implements {@link AnnotatedTemplate} without repeating the annotation. */
+  public static class UnannotatedTemplateImpl implements AnnotatedTemplate {
+    @Override
+    public String note(String id) {
+      return id;
+    }
+  }
+
+  /** An application value type with no string constructor or factory. */
+  public record Point(double x, double y) {}
+
+  /** The application's converter for {@link Point}, written as {@code "x,y"}. */
+  static final class PointConverter implements Converter<String, Point> {
+    @Override
+    public Point convert(String source) {
+      String[] parts = source.split(",", -1);
+      if (parts.length != 2) {
+        throw new IllegalArgumentException("Not a point");
+      }
+      return new Point(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]));
+    }
+  }
+
+  /** A template and a prompt that take a {@link Point} and a Spring-only conversion. */
+  public static class Plotter {
+    @ClewResourceTemplate(uriTemplate = "plot://{point}")
+    public String plot(Point point) {
+      return "plotted " + point.x() + " " + point.y();
+    }
+
+    @ClewPrompt
+    public String describe(Point point, Duration within) {
+      return "point " + point.x() + " " + point.y() + " within " + within.toSeconds() + "s";
+    }
+  }
+
+  /** A template whose variable is an int. */
+  public static class Numbers {
+    @ClewResourceTemplate(uriTemplate = "numbers://{n}")
+    public String number(int n) {
+      return "n=" + n;
+    }
+  }
+
+  /** Converts only strings, upper-casing them, to show a user converter replaces Spring's. */
+  static final class ShoutingConverter implements StringConverter {
+    @Override
+    public boolean canConvert(Type target) {
+      return target == String.class;
+    }
+
+    @Override
+    public Object convert(String value, Type target) {
+      return value.toUpperCase(Locale.ROOT);
+    }
+  }
+
+  /** A resource bean whose URI is relative, which fails startup. */
+  public static class RelativeResource {
+    @ClewResource(uri = "readme")
+    public String readme() {
+      return "relative";
+    }
+  }
+
+  /** An interface that carries the resource annotation on its method only. */
+  public interface AnnotatedResource {
+    @ClewResource(uri = "docs://notes")
+    String notes();
+  }
+
+  /** Implements {@link AnnotatedResource} without repeating the annotation. */
+  public static class UnannotatedResourceImpl implements AnnotatedResource {
+    @Override
+    public String notes() {
+      return "notes";
+    }
+  }
+
+  /** An interface that carries the prompt annotation on its method only. */
+  public interface AnnotatedPrompt {
+    @ClewPrompt
+    String draft();
+  }
+
+  /** Implements {@link AnnotatedPrompt} without repeating the annotation. */
+  public static class UnannotatedPromptImpl implements AnnotatedPrompt {
+    @Override
+    public String draft() {
+      return "draft";
     }
   }
 
@@ -236,6 +538,31 @@ class ClewEngineAutoConfigurationTest {
     }
   }
 
+  /** A parcel with a camelCase component, so a naming strategy shows in every use of it. */
+  public record Parcel(String trackingNumber) {}
+
+  /** Error details or data with a camelCase component. */
+  public record Problem(String errorCode) {}
+
+  /** Tools that bind and return user values, and fail with user values. */
+  public static class Shipper {
+    @ClewTool
+    public Parcel send(Parcel parcel) {
+      return parcel;
+    }
+
+    @ClewTool
+    public String refuse() {
+      throw new ClewToolException(ToolError.of("refused").withDetails(new Problem("too_heavy")));
+    }
+
+    @ClewTool
+    public String reject() {
+      throw new ClewProtocolException(
+          ProtocolError.invalidParams("rejected").withData(new Problem("no_route")));
+    }
+  }
+
   /** An interface that carries the annotation on its method only. */
   public interface Annotated {
     @ClewTool
@@ -272,6 +599,11 @@ class ClewEngineAutoConfigurationTest {
     public void respond(JsonRpcResponse r) {
       // nothing is sent in these tests
     }
+
+    @Override
+    public void cancelled() {
+      // nothing is cancelled in these tests
+    }
   }
 
   private static Throwable rootCause(Throwable failure) {
@@ -280,6 +612,15 @@ class ClewEngineAutoConfigurationTest {
       current = current.getCause();
     }
     return current;
+  }
+
+  /** Every message in {@code failure}'s cause chain, one per line. */
+  private static String messages(Throwable failure) {
+    StringBuilder messages = new StringBuilder();
+    for (Throwable current = failure; current != null; current = current.getCause()) {
+      messages.append(current.getMessage()).append('\n');
+    }
+    return messages.toString();
   }
 
   private static JsonNode call(AssertableApplicationContext context, String method, String params) {
@@ -296,6 +637,16 @@ class ClewEngineAutoConfigurationTest {
         context, "tools/call", "{\"name\":\"" + name + "\",\"arguments\":" + arguments + "}");
   }
 
+  /** The {@code tools/list} entry of the tool {@code name}. */
+  private static JsonNode tool(AssertableApplicationContext context, String name) {
+    for (JsonNode tool : call(context, "tools/list", "{}").get("tools")) {
+      if (tool.get("name").asString().equals(name)) {
+        return tool;
+      }
+    }
+    throw new AssertionError("No tool " + name);
+  }
+
   private static JsonNode serverInfo(AssertableApplicationContext context) {
     return call(context, "server/discover", "{}")
         .get("_meta")
@@ -305,7 +656,7 @@ class ClewEngineAutoConfigurationTest {
   /** Runs {@code runner}, which must start, and returns what the scanner logged at WARN. */
   private static List<ILoggingEvent> scannerWarnings(
       ApplicationContextRunner runner, ContextConsumer<AssertableApplicationContext> check) {
-    Logger scanner = (Logger) LoggerFactory.getLogger(ClewToolScanner.class);
+    Logger scanner = (Logger) LoggerFactory.getLogger(ClewHandlerScanner.class);
     ListAppender<ILoggingEvent> logs = new ListAppender<>();
     boolean additive = scanner.isAdditive();
     scanner.setAdditive(false);
@@ -342,11 +693,25 @@ class ClewEngineAutoConfigurationTest {
         assertThat(context).hasSingleBean(ToolSchemaGenerator.class);
         assertThat(context).hasSingleBean(ToolResultMapper.class);
         assertThat(context).hasSingleBean(ExceptionTranslators.class);
+        assertThat(context).hasSingleBean(HandlerFailures.class);
+        assertThat(context).hasSingleBean(PromptRegistry.class);
+        assertThat(context).hasSingleBean(ResourceRegistry.class);
+        assertThat(context).hasSingleBean(CompletionRegistry.class);
+        assertThat(context).hasSingleBean(StringConverter.class);
         assertThat(context).hasSingleBean(ClewEngine.class);
         MethodRegistry methods = context.getBean(MethodRegistry.class);
         assertThat(methods.find("server/discover")).isPresent();
-        assertThat(methods.find("tools/list")).isPresent();
-        assertThat(methods.find("tools/call")).isPresent();
+        // A primitive's methods exist only when it has an entry.
+        assertThat(methods.find("tools/list")).isEmpty();
+        assertThat(methods.find("tools/call")).isEmpty();
+        assertThat(methods.find("prompts/list")).isEmpty();
+        assertThat(methods.find("prompts/get")).isEmpty();
+        assertThat(methods.find("resources/list")).isEmpty();
+        assertThat(methods.find("resources/read")).isEmpty();
+        assertThat(methods.find("resources/templates/list")).isEmpty();
+        assertThat(methods.find("completion/complete")).isEmpty();
+        assertThat(call(context, "server/discover", "{}").get("capabilities").has("completions"))
+            .isFalse();
       });
     }
 
@@ -437,6 +802,273 @@ class ClewEngineAutoConfigurationTest {
     }
 
     @Test
+    void discovers_clew_prompt_beans() {
+      runner
+          .withBean(Reviewer.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(PromptRegistry.class).find("review")).isPresent();
+
+            JsonNode listed = call(context, "prompts/list", "{}").get("prompts");
+            assertThat(listed).hasSize(1);
+            assertThat(listed.get(0).get("name").asString()).isEqualTo("review");
+
+            JsonNode result =
+                call(
+                    context,
+                    "prompts/get",
+                    "{\"name\":\"review\",\"arguments\":{\"code\":\"x = 1\"}}");
+            assertThat(result.get("description").asString()).isEqualTo("Reviews code");
+            assertThat(result.get("messages").get(0).get("content").get("text").asString())
+                .isEqualTo("Review: x = 1");
+            assertThat(call(context, "server/discover", "{}").get("capabilities").has("prompts"))
+                .isTrue();
+            assertThat(context.getBean(MethodRegistry.class).find("tools/list")).isEmpty();
+          });
+    }
+
+    @Test
+    void tools_and_prompts_on_one_bean_are_both_registered() {
+      runner
+          .withBean(Greeter.class)
+          .withBean(Reviewer.class)
+          .run(context -> {
+            JsonNode capabilities = call(context, "server/discover", "{}").get("capabilities");
+            assertThat(capabilities.has("tools")).isTrue();
+            assertThat(capabilities.has("prompts")).isTrue();
+          });
+    }
+
+    @Test
+    void a_method_with_two_handler_annotations_fails_startup_naming_them() {
+      runner
+          .withBean("twoFaced", ToolAndPrompt.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("twoFaced")
+                .contains(ToolAndPrompt.class.getName() + ".both")
+                .contains("@ClewTool, @ClewPrompt");
+          });
+    }
+
+    @Test
+    void discovers_clew_resource_beans() {
+      runner
+          .withBean(Readme.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ResourceRegistry.class).find("docs://readme")).isPresent();
+
+            JsonNode listed = call(context, "resources/list", "{}").get("resources");
+            assertThat(listed).hasSize(1);
+            assertThat(listed.get(0).get("uri").asString()).isEqualTo("docs://readme");
+            assertThat(listed.get(0).get("name").asString()).isEqualTo("readme");
+            assertThat(listed.get(0).get("description").asString()).isEqualTo("The read-me");
+
+            JsonNode contents =
+                call(context, "resources/read", "{\"uri\":\"docs://readme\"}")
+                    .get("contents")
+                    .get(0);
+            assertThat(contents.get("text").asString()).isEqualTo("# Read me");
+            assertThat(contents.get("mimeType").asString()).isEqualTo("text/markdown");
+            JsonNode capabilities = call(context, "server/discover", "{}").get("capabilities");
+            assertThat(capabilities.get("resources").toString())
+                .isEqualTo("{\"listChanged\":false}");
+            assertThat(capabilities.has("tools")).isFalse();
+            assertThat(capabilities.has("prompts")).isFalse();
+          });
+    }
+
+    @Test
+    void discovers_clew_resource_template_beans() {
+      runner
+          .withBean(Docs.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ResourceRegistry.class).templates()).hasSize(1);
+
+            JsonNode listed =
+                call(context, "resources/templates/list", "{}").get("resourceTemplates");
+            assertThat(listed).hasSize(1);
+            assertThat(listed.get(0).get("uriTemplate").asString()).isEqualTo("docs://{+path}");
+            assertThat(listed.get(0).get("name").asString()).isEqualTo("doc");
+            assertThat(call(context, "resources/list", "{}").get("resources")).isEmpty();
+
+            JsonNode contents =
+                call(context, "resources/read", "{\"uri\":\"docs://guides/intro.md\"}")
+                    .get("contents")
+                    .get(0);
+            assertThat(contents.get("uri").asString()).isEqualTo("docs://guides/intro.md");
+            assertThat(contents.get("text").asString()).isEqualTo("# guides/intro.md");
+            assertThat(contents.get("mimeType").asString()).isEqualTo("text/markdown");
+            assertThat(call(context, "server/discover", "{}").get("capabilities").has("resources"))
+                .isTrue();
+          });
+    }
+
+    @Test
+    void templates_that_differ_only_in_variable_names_fail_startup_naming_both() {
+      runner
+          .withBean("first", Docs.class)
+          .withBean("second", OtherDocs.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("docs://{+path}")
+                .contains("docs://{+page}")
+                .contains("bean 'first'")
+                .contains("bean 'second'")
+                .contains("Docs.doc")
+                .contains("OtherDocs.page");
+          });
+    }
+
+    @Test
+    void a_method_that_is_a_resource_and_a_template_fails_startup_naming_them() {
+      runner
+          .withBean("twoFaced", ResourceAndTemplate.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("twoFaced")
+                .contains("@ClewResource, @ClewResourceTemplate");
+          });
+    }
+
+    @Test
+    void duplicate_resource_uri_fails_naming_both_beans() {
+      runner
+          .withBean("first", Readme.class)
+          .withBean("second", OtherReadme.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("Duplicate resource URI 'docs://readme'")
+                .contains("first")
+                .contains("second")
+                .contains("Readme.readme")
+                .contains("OtherReadme.other");
+          });
+    }
+
+    @Test
+    void a_method_that_is_a_tool_and_a_resource_fails_startup_naming_them() {
+      runner
+          .withBean("twoFaced", ToolAndResource.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("twoFaced")
+                .contains(ToolAndResource.class.getName() + ".both")
+                .contains("@ClewTool, @ClewResource");
+          });
+    }
+
+    @Test
+    void a_relative_resource_uri_fails_startup() {
+      runner
+          .withBean(RelativeResource.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains(RelativeResource.class.getName() + ".readme")
+                .contains("absolute URI");
+          });
+    }
+
+    @Test
+    void discovers_clew_completion_beans_after_their_prompts_and_templates() {
+      runner
+          .withBean(ReviewCompleter.class)
+          .withBean(Reviewer.class)
+          .withBean(Docs.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(CompletionRegistry.class).isEmpty()).isFalse();
+
+            JsonNode completion =
+                call(
+                        context,
+                        "completion/complete",
+                        "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"review\"},"
+                            + "\"argument\":{\"name\":\"code\",\"value\":\"al\"}}")
+                    .get("completion");
+            assertThat(completion.get("values").toString()).isEqualTo("[\"alpha\"]");
+            // Spring's conversion reaches a completer's argument: "10s" is a Boot-only format.
+            JsonNode paths =
+                call(
+                        context,
+                        "completion/complete",
+                        "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"docs://{+path}\"},"
+                            + "\"argument\":{\"name\":\"path\",\"value\":\"10s\"}}")
+                    .get("completion");
+            assertThat(paths.get("values").toString()).isEqualTo("[\"PT10S\"]");
+            assertThat(
+                    call(context, "server/discover", "{}").get("capabilities").get("completions"))
+                .isEmpty();
+          });
+    }
+
+    @Test
+    void duplicate_completers_fail_startup_naming_both_beans() {
+      runner
+          .withBean(Reviewer.class)
+          .withBean("first", ReviewCompleter.class)
+          .withBean("second", OtherReviewCompleter.class)
+          .withBean(Docs.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("Duplicate completer of argument 'code' of prompt 'review'")
+                .contains("bean 'first'")
+                .contains("bean 'second'")
+                .contains("ReviewCompleter.codes")
+                .contains("OtherReviewCompleter.moreCodes");
+          });
+    }
+
+    @Test
+    void a_completer_of_an_unknown_prompt_fails_startup() {
+      runner
+          .withBean(OrphanCompleter.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains(OrphanCompleter.class.getName() + ".codes")
+                .contains("prompt 'missing', which does not exist");
+          });
+    }
+
+    @Test
+    void a_method_that_is_a_prompt_and_a_completer_fails_startup_naming_them() {
+      runner
+          .withBean("twoFaced", PromptAndCompleter.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("twoFaced")
+                .contains("@ClewPrompt, @ClewCompletion");
+          });
+    }
+
+    @Test
+    void duplicate_prompt_name_fails_naming_both_beans() {
+      runner
+          .withBean("first", Reviewer.class)
+          .withBean("second", OtherReviewer.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("Duplicate prompt name 'review'")
+                .contains("first")
+                .contains("second")
+                .contains("Reviewer.review")
+                .contains("OtherReviewer.critique");
+          });
+    }
+
+    @Test
     void duplicate_tool_name_fails_startup_naming_both_beans() {
       runner
           .withBean("first", Greeter.class)
@@ -454,7 +1086,196 @@ class ClewEngineAutoConfigurationTest {
   }
 
   @Nested
+  class Tool_schemas {
+
+    @Test
+    void input_schema_resource_replaces_the_generated_schema() {
+      runner
+          .withBean(Registrar.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode tool = call(context, "tools/list", "{}").get("tools").get(0);
+            assertThat(tool.get("inputSchema"))
+                .isEqualTo(
+                    JSON.readTree(
+                        new ClassPathResource("schemas/register.json").getContentAsByteArray()));
+
+            JsonNode result = callTool(context, "register", "{\"name\":\"Ada\"}");
+            assertThat(result.at("/content/0/text").asString()).isEqualTo("Registered Ada");
+          });
+    }
+
+    @Test
+    void missing_schema_resource_fails_startup() {
+      runner
+          .withBean(LostSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'lost'")
+                .contains(LostSchema.class.getName() + ".lost")
+                .contains("schemas/absent.json")
+                .contains("not found");
+          });
+    }
+
+    @Test
+    void schema_without_a_parameter_fails_startup() {
+      runner
+          .withBean(PartialSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'partial'")
+                .contains("schemas/partial.json")
+                .contains("'email'");
+          });
+    }
+
+    @Test
+    void a_schema_that_is_not_json_fails_startup() {
+      runner
+          .withBean(BrokenSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'broken'")
+                .contains("schemas/broken.json")
+                .contains("not valid JSON");
+          });
+    }
+
+    @Test
+    void a_schema_that_is_not_an_object_schema_fails_startup() {
+      runner
+          .withBean(ArraySchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'listed'")
+                .contains("schemas/array.json")
+                .contains("\"type\": \"object\"");
+          });
+    }
+
+    @Test
+    void header_on_a_record_parameter_fails_startup() {
+      runner
+          .withBean(RecordHeader.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains(RecordHeader.class.getName() + ".ship")
+                .contains("'address'")
+                .contains("string, integer or boolean");
+          });
+    }
+
+    @Test
+    void a_header_argument_is_advertised_and_checked_against_its_header() {
+      runner
+          .withBean(Router.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode tool = call(context, "tools/list", "{}").get("tools").get(0);
+            assertThat(tool.at("/inputSchema/properties/region/x-mcp-header").asString())
+                .isEqualTo("Region");
+            MethodHandler toolsCall =
+                context.getBean(MethodRegistry.class).find("tools/call").orElseThrow();
+            JsonNode params =
+                JSON.readTree("{\"name\":\"route\",\"arguments\":{\"region\":\"eu\"}}");
+
+            JsonNode result =
+                toolsCall.handle(
+                    params, CTX.withParamHeaders(Map.of("region", "eu")), new NoSink());
+
+            assertThat(result.at("/content/0/text").asString()).isEqualTo("routed to eu");
+            assertThatThrownBy(() -> toolsCall.handle(params, CTX, new NoSink()))
+                .isInstanceOfSatisfying(
+                    JsonRpcException.ProtocolError.class,
+                    e -> assertThat(e.code()).isEqualTo(-32020));
+          });
+    }
+  }
+
+  @Nested
+  class String_conversion {
+
+    @Test
+    void a_converter_bean_reaches_a_template_variable_and_a_prompt_argument() {
+      runner
+          .withBean(PointConverter.class)
+          .withBean(Plotter.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode contents =
+                call(context, "resources/read", "{\"uri\":\"plot://1.5,2.5\"}")
+                    .get("contents")
+                    .get(0);
+            assertThat(contents.get("text").asString()).isEqualTo("plotted 1.5 2.5");
+
+            JsonNode prompt =
+                call(
+                    context,
+                    "prompts/get",
+                    "{\"name\":\"describe\",\"arguments\":"
+                        + "{\"point\":\"3,4\",\"within\":\"10s\"}}");
+            assertThat(prompt.get("messages").get(0).get("content").get("text").asString())
+                .isEqualTo("point 3.0 4.0 within 10s");
+          });
+    }
+
+    @Test
+    void without_a_converter_an_unconvertible_type_fails_startup_naming_the_parameter() {
+      runner
+          .withBean(Plotter.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains(Plotter.class.getName())
+                .contains("'point'")
+                .contains(Point.class.getName());
+          });
+    }
+
+    @Test
+    void a_value_that_fails_conversion_is_invalid_params_naming_the_variable() {
+      runner
+          .withBean(PointConverter.class)
+          .withBean(Plotter.class)
+          .withBean(Numbers.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThatThrownBy(() -> call(context, "resources/read", "{\"uri\":\"numbers://x\"}"))
+                .isInstanceOf(JsonRpcException.InvalidParams.class)
+                .hasMessage("Invalid value for argument 'n'");
+            assertThatThrownBy(
+                    () -> call(context, "resources/read", "{\"uri\":\"plot://nowhere\"}"))
+                .isInstanceOf(JsonRpcException.InvalidParams.class)
+                .hasMessage("Invalid value for argument 'point'");
+          });
+    }
+  }
+
+  @Nested
   class Overriding {
+
+    @Test
+    void a_user_string_converter_replaces_the_default() {
+      StringConverter shouting = new ShoutingConverter();
+      runner
+          .withBean(StringConverter.class, () -> shouting)
+          .withBean(Docs.class)
+          .run(context -> {
+            assertThat(context).hasSingleBean(StringConverter.class);
+            assertThat(context.getBean(StringConverter.class)).isSameAs(shouting);
+            JsonNode contents =
+                call(context, "resources/read", "{\"uri\":\"docs://intro\"}")
+                    .get("contents")
+                    .get(0);
+            assertThat(contents.get("text").asString()).isEqualTo("# INTRO");
+          });
+    }
 
     @Test
     void a_user_tool_registry_replaces_the_default_and_receives_the_scanned_tools() {
@@ -495,26 +1316,129 @@ class ClewEngineAutoConfigurationTest {
                 .isInstanceOf(NoUniqueBeanDefinitionException.class);
           });
     }
+  }
+
+  @Nested
+  class Application_mapper {
+
+    private final JsonMapper snakeCase =
+        JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
 
     @Test
-    void the_application_object_mapper_is_not_used_and_not_replaced() {
-      JsonMapper applicationMapper =
-          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+    void the_application_mapper_binds_arguments_results_and_schema() {
       runner
-          .withBean(JsonMapper.class, () -> applicationMapper)
-          .withBean(People.class)
+          .withBean(JsonMapper.class, () -> snakeCase)
+          .withBean(Shipper.class)
           .run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).getBeans(JsonMapper.class).hasSize(1);
-            assertThat(context.getBean(JsonMapper.class)).isSameAs(applicationMapper);
+            assertThat(context.getBean(JsonMapper.class)).isSameAs(snakeCase);
+            JsonNode send = tool(context, "send");
+            assertThat(send.at("/inputSchema/properties/parcel/properties").propertyNames())
+                .containsExactly("tracking_number");
+            assertThat(send.at("/outputSchema/properties").propertyNames())
+                .containsExactly("tracking_number");
 
-            // Arguments bind by the camelCase parameter name, and the result keeps its names.
-            JsonNode result = callTool(context, "find", "{\"firstName\":\"Ada\"}");
-            assertThat(result.get("structuredContent").get("fullName").asString())
-                .isEqualTo("Ada Lovelace");
-            assertThat(result.has("resultType")).isTrue();
-            assertThat(result.has("result_type")).isFalse();
-            assertThat(call(context, "server/discover", "{}").has("supportedVersions")).isTrue();
+            JsonNode result =
+                callTool(context, "send", "{\"parcel\":{\"tracking_number\":\"1Z999\"}}");
+
+            assertThat(result.at("/structuredContent/tracking_number").asString())
+                .isEqualTo("1Z999");
+            assertThat(callTool(context, "refuse", "{}").at(ERROR_DETAILS).has("error_code"))
+                .isTrue();
+            assertThatThrownBy(() -> callTool(context, "reject", "{}"))
+                .isInstanceOfSatisfying(
+                    JsonRpcException.ProtocolError.class,
+                    e -> assertThat(e.data().has("error_code")).isTrue());
+          });
+    }
+
+    @Test
+    void wire_format_ignores_the_application_mapper() {
+      JsonMapper hostile =
+          JsonMapper.builder()
+              .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+              .enable(SerializationFeature.WRAP_ROOT_VALUE)
+              .activateDefaultTyping(
+                  BasicPolymorphicTypeValidator.builder().allowIfBaseType(Object.class).build(),
+                  DefaultTyping.NON_FINAL)
+              .build();
+      runner
+          .withBean(JsonMapper.class, () -> hostile)
+          .withBean(Shipper.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonRpcCodec codec = context.getBean(JsonRpcCodec.class);
+            JsonNode id = JsonNodeFactory.instance.numberNode(1);
+
+            JsonNode list = codec.write(new JsonRpcResult(id, call(context, "tools/list", "{}")));
+            JsonNode discover =
+                codec.write(new JsonRpcResult(id, call(context, "server/discover", "{}")));
+            JsonNode called =
+                codec.write(
+                    new JsonRpcResult(
+                        id,
+                        callTool(context, "send", "{\"parcel\":{\"tracking_number\":\"1Z999\"}}")));
+
+            JsonNode send =
+                list.at("/result/tools")
+                    .valueStream()
+                    .filter(tool -> tool.get("name").asString().equals("send"))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(list.get("jsonrpc").asString()).isEqualTo("2.0");
+            assertThat(send.has("inputSchema")).isTrue();
+            assertThat(send.has("outputSchema")).isTrue();
+            assertThat(list.at("/result").has("resultType")).isTrue();
+            assertThat(list.at("/result").has("result_type")).isFalse();
+            assertThat(discover.at("/result").has("supportedVersions")).isTrue();
+            assertThat(discover.at("/result").has("supported_versions")).isFalse();
+            assertThat(callTool(context, "refuse", "{}").has("isError")).isTrue();
+            assertThat(called.get("result").propertyNames())
+                .contains("structuredContent", "resultType", "content")
+                .doesNotContain("structured_content", "result_type");
+            assertThat(called.at("/result/content/0/type").asString()).isEqualTo("text");
+            // The text block holds exactly the JSON of structuredContent, whatever the mapper's
+            // document-level features.
+            assertThat(JSON.readTree(called.at("/result/content/0/text").asString()))
+                .isEqualTo(called.at("/result/structuredContent"));
+          });
+    }
+
+    @Test
+    void two_application_mappers_without_a_primary_fail_startup() {
+      runner
+          .withBean("firstMapper", JsonMapper.class, () -> JsonMapper.builder().build())
+          .withBean("secondMapper", JsonMapper.class, () -> JsonMapper.builder().build())
+          .withBean(Shipper.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                .rootCause()
+                .isInstanceOf(NoUniqueBeanDefinitionException.class);
+          });
+    }
+
+    @Test
+    void without_an_application_mapper_a_default_mapper_binds() {
+      runner
+          .withBean(Shipper.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(JsonMapper.class);
+            assertThat(
+                    tool(context, "send")
+                        .at("/inputSchema/properties/parcel/properties")
+                        .propertyNames())
+                .containsExactly("trackingNumber");
+
+            JsonNode result =
+                callTool(context, "send", "{\"parcel\":{\"trackingNumber\":\"1Z999\"}}");
+
+            assertThat(result.at("/structuredContent/trackingNumber").asString())
+                .isEqualTo("1Z999");
+            assertThat(callTool(context, "refuse", "{}").at(ERROR_DETAILS).has("errorCode"))
+                .isTrue();
           });
     }
   }
@@ -542,7 +1466,7 @@ class ClewEngineAutoConfigurationTest {
 
     @Test
     void an_annotation_on_an_interface_method_only_is_not_registered_and_is_warned_about() {
-      Logger scanner = (Logger) LoggerFactory.getLogger(ClewToolScanner.class);
+      Logger scanner = (Logger) LoggerFactory.getLogger(ClewHandlerScanner.class);
       ListAppender<ILoggingEvent> logs = new ListAppender<>();
       boolean additive = scanner.isAdditive();
       scanner.setAdditive(false);
@@ -571,6 +1495,76 @@ class ClewEngineAutoConfigurationTest {
                 .contains("ping")
                 .contains("concrete");
           });
+    }
+
+    @Test
+    void a_prompt_annotation_on_an_interface_method_only_is_warned_about() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean("promptImpl", UnannotatedPromptImpl.class),
+              context -> assertThat(context.getBean(PromptRegistry.class).all()).isEmpty());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("promptImpl")
+                  .contains("@ClewPrompt")
+                  .contains("draft")
+                  .contains("concrete"));
+    }
+
+    @Test
+    void a_resource_annotation_on_an_interface_method_only_is_warned_about() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean("resourceImpl", UnannotatedResourceImpl.class),
+              context -> assertThat(context.getBean(ResourceRegistry.class).isEmpty()).isTrue());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("resourceImpl")
+                  .contains("@ClewResource")
+                  .contains("notes")
+                  .contains("concrete"));
+    }
+
+    @Test
+    void a_template_annotation_on_an_interface_method_only_is_warned_about() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean("templateImpl", UnannotatedTemplateImpl.class),
+              context -> assertThat(context.getBean(ResourceRegistry.class).isEmpty()).isTrue());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("templateImpl")
+                  .contains("@ClewResourceTemplate")
+                  .contains("note"));
+    }
+
+    @Test
+    void a_prototype_scoped_prompt_bean_is_skipped_with_a_warning_naming_it() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(
+                  "protoReviewer",
+                  Reviewer.class,
+                  Reviewer::new,
+                  definition -> definition.setScope("prototype")),
+              context -> assertThat(context.getBean(PromptRegistry.class).all()).isEmpty());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("protoReviewer")
+                  .contains("@ClewPrompt")
+                  .contains("singleton"));
     }
 
     @Test

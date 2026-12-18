@@ -19,18 +19,25 @@ package org.jwcarman.clew.autoconfigure;
 import java.util.List;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
-import org.jwcarman.clew.engine.tool.ExceptionTranslators;
+import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.model.Implementation;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
@@ -38,20 +45,39 @@ import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Auto-configures Clew's engine: the registries, the {@code @ClewTool} scanner and the handlers for
- * {@code server/discover}, {@code tools/list} and {@code tools/call}. It needs no web server.
+ * Auto-configures Clew's engine: the registries, the handler scanner (for {@code @ClewTool},
+ * {@code @ClewPrompt}, {@code @ClewResource}, {@code @ClewResourceTemplate} and
+ * {@code @ClewCompletion} methods) and the handlers for {@code server/discover}, {@code
+ * tools/list}, {@code tools/call}, {@code prompts/list}, {@code prompts/get}, {@code
+ * resources/list}, {@code resources/templates/list}, {@code resources/read} and {@code
+ * completion/complete}. A primitive's methods are registered only when it has at least one entry.
+ * It needs no web server.
  *
- * <p>Clew uses its own {@link JsonMapper}, never the application's, for both the JSON-RPC wire and
- * tool argument binding. An application-wide Jackson customization (a naming strategy, say) would
- * otherwise silently change the MCP wire format and drift from the schemas Clew generates. The
- * mapper is deliberately not a bean: a {@code JsonMapper} bean would switch off the application's
- * own Jackson auto-configuration.
+ * <p>Two Jackson mappers are in play. Clew's own {@link JsonMapper} writes only the MCP wire: the
+ * JSON-RPC envelope and the {@code clew-model} records. The application never customizes it, so an
+ * application-wide Jackson setting (a naming strategy, say) cannot change the MCP wire format. It
+ * is deliberately not a bean: a {@code JsonMapper} bean would switch off the application's own
+ * Jackson auto-configuration. Everything user-typed uses the binding mapper, which is the
+ * application's {@code JsonMapper} bean (Boot's auto-configured one) or, when there is none, a
+ * plain default {@code JsonMapper}: it binds tool arguments, writes structured results, {@code
+ * ToolError} details, {@code ProtocolError} data and every {@code _meta} value (and a passthrough
+ * {@code structuredContent}) inside a model record a handler returns, reads a
+ * {@code @ClewTool(inputSchema)} resource, and drives the schema generator, so the advertised
+ * schemas match what binding accepts. The data of an error clew raises itself (such as "Resource
+ * not found") is clew's, so clew's own mapper writes it. Clew never customizes the application's
+ * mapper, and it is not an override seam of its own: configure Jackson as usual (for example {@code
+ * spring.jackson.*} or a {@code JsonMapperBuilderCustomizer}). Its settings are the application's
+ * own choice: one that changes a value's shape applies too, so with {@code WRAP_ROOT_VALUE} a
+ * structured result is wrapped and no longer matches the generated {@code outputSchema}. A custom
+ * serializer or deserializer is invisible to the schema generator: annotate the type, or supply
+ * {@code @ClewTool(inputSchema)}. Prompt arguments, resource template variables and completion
+ * values are strings, converted by the {@link StringConverter}, not by Jackson.
  *
- * <p>Exactly three beans are supported overrides: a user bean of type {@link ToolRegistry} or
- * {@link ExceptionTranslators} replaces clew's (see those classes for what users may rely on, since
- * they live in an internal package), as does a {@code ClewHttpSettings} bean for the HTTP
- * transport. Every other bean is internal and is not an extension point: a plain user bean of
- * another clew type fails startup with {@code NoUniqueBeanDefinitionException}, and a
+ * <p>Exactly four beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * ExceptionTranslators} or {@link StringConverter} replaces clew's (see those classes for what
+ * users may rely on, since they live in internal packages), as does a {@code ClewHttpSettings} bean
+ * for the HTTP transport. Every other bean is internal and is not an extension point: a plain user
+ * bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException}, and a
  * {@code @Primary} one, which Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
@@ -59,11 +85,16 @@ import tools.jackson.databind.json.JsonMapper;
 public class ClewEngineAutoConfiguration {
 
   private static final String DEFAULT_SERVER_NAME = "clew-server";
-  private static final JsonMapper JSON = JsonMapper.builder().build();
+
+  /** Clew's own mapper, for the MCP wire only. */
+  private static final JsonMapper WIRE = JsonMapper.builder().build();
+
+  /** The binding mapper when the application has no {@code JsonMapper} bean; never the wire's. */
+  private static final JsonMapper DEFAULT_BINDING = JsonMapper.builder().build();
 
   @Bean
   JsonRpcCodec clewJsonRpcCodec() {
-    return new JsonRpcCodec(JSON);
+    return new JsonRpcCodec(WIRE);
   }
 
   @Bean
@@ -78,13 +109,28 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
-  ToolSchemaGenerator clewToolSchemaGenerator() {
-    return new ToolSchemaGenerator(JSON);
+  PromptRegistry clewPromptRegistry() {
+    return new PromptRegistry();
   }
 
   @Bean
-  ToolResultMapper clewToolResultMapper() {
-    return new ToolResultMapper(JSON);
+  ResourceRegistry clewResourceRegistry() {
+    return new ResourceRegistry();
+  }
+
+  @Bean
+  CompletionRegistry clewCompletionRegistry(PromptRegistry prompts, ResourceRegistry resources) {
+    return new CompletionRegistry(prompts, resources);
+  }
+
+  @Bean
+  ToolSchemaGenerator clewToolSchemaGenerator(ObjectProvider<JsonMapper> applicationMapper) {
+    return new ToolSchemaGenerator(binding(applicationMapper));
+  }
+
+  @Bean
+  ToolResultMapper clewToolResultMapper(ObjectProvider<JsonMapper> applicationMapper) {
+    return new ToolResultMapper(binding(applicationMapper));
   }
 
   /** Translators in Spring order, so {@code @Order} breaks ties between the same exception type. */
@@ -96,30 +142,78 @@ public class ClewEngineAutoConfiguration {
     return new ExceptionTranslators(ordered);
   }
 
+  /**
+   * Converts prompt arguments, resource template variables and completer arguments with Spring's
+   * conversion: Boot's {@link ApplicationConversionService} plus every {@code Converter}, {@code
+   * GenericConverter} and {@code Formatter} bean, as Spring MVC converts a {@code @PathVariable}.
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  StringConverter clewStringConverter(ListableBeanFactory beanFactory) {
+    ApplicationConversionService conversions = new ApplicationConversionService();
+    ApplicationConversionService.addBeans(conversions, beanFactory);
+    return new ConversionServiceStringConverter(conversions);
+  }
+
+  /** The one failure policy of every handler; not an override seam. */
+  @Bean
+  HandlerFailures clewHandlerFailures(
+      ExceptionTranslators translators, ObjectProvider<JsonMapper> applicationMapper) {
+    return new HandlerFailures(translators, WIRE, binding(applicationMapper));
+  }
+
   @Bean
   ClewEngine clewEngine(MethodRegistry methods) {
     return new ClewEngine(methods);
+  }
+
+  @Bean
+  ClewHandlerScanner.ToolServices clewToolServices(
+      ToolRegistry tools,
+      ToolSchemaGenerator schemas,
+      ToolResultMapper resultMapper,
+      ExceptionTranslators translators) {
+    return new ClewHandlerScanner.ToolServices(tools, schemas, resultMapper, translators);
+  }
+
+  @Bean
+  ClewHandlerScanner.HandlerServices clewHandlerServices(
+      ClewHandlerScanner.ToolServices tools,
+      PromptRegistry prompts,
+      ResourceRegistry resources,
+      CompletionRegistry completions,
+      HandlerFailures failures,
+      StringConverter strings) {
+    return new ClewHandlerScanner.HandlerServices(
+        tools, prompts, resources, completions, failures, strings);
   }
 
   // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,
   // and no handler would be registered.
   @Bean
   @Lazy(false)
-  ClewToolScanner clewToolScanner(
+  ClewHandlerScanner clewHandlerScanner(
       ConfigurableListableBeanFactory beanFactory,
-      ToolRegistry tools,
-      ToolSchemaGenerator schemas,
-      ToolResultMapper resultMapper,
-      ExceptionTranslators translators,
+      ClewHandlerScanner.HandlerServices services,
       MethodRegistry methods,
       ClewProperties properties,
-      Environment environment) {
-    return new ClewToolScanner(
+      Environment environment,
+      ObjectProvider<JsonMapper> applicationMapper) {
+    return new ClewHandlerScanner(
         beanFactory,
-        new ClewToolScanner.ToolServices(tools, schemas, resultMapper, translators),
+        services,
         methods,
         serverInfo(properties.server(), environment),
-        JSON);
+        WIRE,
+        binding(applicationMapper));
+  }
+
+  /**
+   * The binding mapper: the application's {@code JsonMapper} bean, else a plain default. Two
+   * candidates with no primary one fail startup, as they would for any other single-bean lookup.
+   */
+  private static JsonMapper binding(ObjectProvider<JsonMapper> applicationMapper) {
+    return applicationMapper.getIfAvailable(() -> DEFAULT_BINDING);
   }
 
   private static Implementation serverInfo(ClewProperties.Server server, Environment environment) {

@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 /**
- * Tools: the parameter model, schema generation, invocation, result mapping and handlers.
+ * Tools: signatures, schema generation, result mapping and handlers, built on the shared handler
+ * model of {@code engine.handler}.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. Write against {@code clew-api} and {@code clew-model} instead. The
- * exceptions are {@link ToolRegistry} and {@link ExceptionTranslators}, supported override points
- * whose class Javadoc says what users may rely on.
+ * exception is {@link ToolRegistry}, a supported override point whose class Javadoc says what users
+ * may rely on.
  */
 package org.jwcarman.clew.engine.tool;

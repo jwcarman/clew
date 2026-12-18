@@ -15,9 +15,10 @@
  */
 package org.jwcarman.clew.http;
 
-import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
@@ -26,7 +27,10 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import tools.jackson.databind.JsonNode;
 
@@ -36,12 +40,15 @@ import tools.jackson.databind.JsonNode;
  * <p>If {@link #respond} comes first the body is a single {@code application/json} message whose
  * HTTP status follows {@link ErrorStatus}. If {@link #notify} comes first the response commits as
  * {@code text/event-stream}: each notification is an SSE {@code message} event, then the response
- * is the last event and the status stays 200.
+ * is the last event and the status stays 200. If the client cancelled the request ({@link
+ * #cancelled}) there is no response: an empty 204 before any output, or the end of the stream.
  *
- * <p>Only the handler's thread calls this class (the engine enforces it). It sets the status and
- * content type on the servlet response before the first write; that is safe because the emitter is
- * a bare {@link ResponseBodyEmitter}, so Spring writes neither before the first send. Once the
- * request is closed every write is dropped.
+ * <p>Only the handler's thread calls this class (the engine enforces it), and it never touches the
+ * servlet response. The first call hands a {@link ResponseEntity} carrying the status, the headers
+ * and a new {@link ResponseBodyEmitter} to the {@link DeferredResult}; Spring applies the status
+ * and headers on a container thread, and the handler's thread only sends body text through the
+ * emitter, which is Spring's supported cross-thread path. The emitter's completion, timeout and
+ * error callbacks close the request. Once the request is closed every write is dropped.
  */
 final class HttpResponseSink implements ResponseSink {
 
@@ -55,22 +62,31 @@ final class HttpResponseSink implements ResponseSink {
     SSE
   }
 
-  private final ResponseBodyEmitter emitter;
-  private final HttpServletResponse response;
+  private final DeferredResult<ResponseEntity<ResponseBodyEmitter>> result;
   private final JsonRpcCodec codec;
   private final RequestLifecycle lifecycle;
+  private final Duration timeout;
+  private final long startNanos;
+  private ResponseBodyEmitter emitter;
   private Mode mode = Mode.UNDECIDED;
   private boolean responded;
+  private boolean cancelled;
 
+  /**
+   * Creates a sink that hands its response to {@code result}. The request may run for {@code
+   * timeout} (zero means no limit) from {@code startNanos}, a {@link System#nanoTime()} reading.
+   */
   HttpResponseSink(
-      ResponseBodyEmitter emitter,
-      HttpServletResponse response,
+      DeferredResult<ResponseEntity<ResponseBodyEmitter>> result,
       JsonRpcCodec codec,
-      RequestLifecycle lifecycle) {
-    this.emitter = emitter;
-    this.response = response;
+      RequestLifecycle lifecycle,
+      Duration timeout,
+      long startNanos) {
+    this.result = result;
     this.codec = codec;
     this.lifecycle = lifecycle;
+    this.timeout = timeout;
+    this.startNanos = startNanos;
   }
 
   @Override
@@ -91,12 +107,35 @@ final class HttpResponseSink implements ResponseSink {
     String json = codec.write(r).toString();
     if (mode == Mode.UNDECIDED) {
       mode = Mode.JSON;
-      response.setStatus(statusOf(r));
-      response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+      handOver(
+          ResponseEntity.status(statusOf(r)).contentType(MediaType.APPLICATION_JSON).body(open()));
       send(json, MediaType.APPLICATION_JSON);
     } else {
       sendEvent(json);
     }
+  }
+
+  /**
+   * Ends a request the client cancelled, with no JSON-RPC response: before any output it hands over
+   * an empty 204; once streaming, the stream simply ends. Either way {@link #complete()} finishes
+   * the exchange on the container's side; this writes no body.
+   */
+  @Override
+  public void cancelled() {
+    cancelled = true;
+    if (dropped("cancellation")) {
+      return;
+    }
+    if (mode == Mode.UNDECIDED) {
+      mode = Mode.JSON;
+      // noContent() builds no body, so the status is set directly to carry the emitter.
+      handOver(ResponseEntity.status(HttpStatus.NO_CONTENT).body(open()));
+    }
+  }
+
+  /** Returns whether the client cancelled the request. */
+  boolean wasCancelled() {
+    return cancelled;
   }
 
   /** Returns whether a response was written to the client. */
@@ -104,9 +143,12 @@ final class HttpResponseSink implements ResponseSink {
     return responded;
   }
 
-  /** Completes the response unless the client has already gone. */
+  /**
+   * Completes the response once one was handed over. On an exchange that has already ended this is
+   * a no-op, but without it a closed exchange would wait for its own timeout.
+   */
   void complete() {
-    if (!lifecycle.isClosed()) {
+    if (emitter != null) {
       emitter.complete();
     }
   }
@@ -130,9 +172,43 @@ final class HttpResponseSink implements ResponseSink {
   private void startStreaming() {
     if (mode == Mode.UNDECIDED) {
       mode = Mode.SSE;
-      response.setContentType(EVENT_STREAM.toString());
-      response.setHeader("Cache-Control", "no-cache");
-      response.setHeader("X-Accel-Buffering", "no");
+      handOver(
+          ResponseEntity.ok()
+              .contentType(EVENT_STREAM)
+              .header("Cache-Control", "no-cache")
+              .header("X-Accel-Buffering", "no")
+              .body(open()));
+    }
+  }
+
+  /**
+   * Creates the emitter with the time left of the request timeout, at least 1 ms because Spring
+   * reads 0 as no timeout, or with no timeout when the request has none.
+   */
+  private ResponseBodyEmitter open() {
+    long timeoutMillis =
+        timeout.isZero()
+            ? 0L
+            : Math.max(
+                1L,
+                TimeUnit.NANOSECONDS.toMillis(
+                    timeout.toNanos() - (System.nanoTime() - startNanos)));
+    emitter = new ResponseBodyEmitter(timeoutMillis);
+    emitter.onCompletion(lifecycle::close);
+    emitter.onTimeout(lifecycle::close);
+    emitter.onError(_ -> lifecycle.close());
+    return emitter;
+  }
+
+  /**
+   * Gives Spring the status, headers and emitter; it applies them on a container thread. If the
+   * request has already ended (timed out, failed, or completed without a result, as on container
+   * shutdown), Spring ignores the result, so the request is closed to stop the handler.
+   */
+  private void handOver(ResponseEntity<ResponseBodyEmitter> entity) {
+    if (!result.setResult(entity)) {
+      LOG.debug("Request already ended; closing it");
+      lifecycle.close();
     }
   }
 

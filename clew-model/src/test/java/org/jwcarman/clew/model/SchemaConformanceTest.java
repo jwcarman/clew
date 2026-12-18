@@ -19,10 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -38,15 +34,10 @@ import tools.jackson.databind.json.JsonMapper;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class SchemaConformanceTest {
 
-  private static final String SCHEMA_RESOURCE = "classpath:mcp/schema.json";
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
-  private static final SchemaRegistry REGISTRY =
-      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
   private static List<Error> validate(String definition, String json) {
-    Schema schema =
-        REGISTRY.getSchema(SchemaLocation.of(SCHEMA_RESOURCE + "#/$defs/" + definition));
-    return schema.validate(json, InputFormat.JSON);
+    return SpecSchema.definition(definition).validate(json, InputFormat.JSON);
   }
 
   private static Map<String, Object> requestMeta() {
@@ -77,6 +68,41 @@ class SchemaConformanceTest {
         Map.of("vendor/key", "value"));
   }
 
+  private static Prompt prompt() {
+    return new Prompt(
+        "greet",
+        "Greet",
+        "Greets someone",
+        List.of(new PromptArgument("who", "Who", "Who to greet", true)),
+        List.of(icon()),
+        Map.of("k", "v"));
+  }
+
+  private static Resource resource() {
+    return new Resource(
+        "file:///README.md",
+        "readme",
+        "README",
+        "The readme",
+        "text/markdown",
+        annotations(),
+        1024L,
+        List.of(icon()),
+        Map.of("k", "v"));
+  }
+
+  private static ResourceTemplate resourceTemplate() {
+    return new ResourceTemplate(
+        "file:///{path}",
+        "files",
+        "Files",
+        "Any file",
+        "text/plain",
+        annotations(),
+        List.of(icon()),
+        Map.of("k", "v"));
+  }
+
   static Stream<Arguments> samples() {
     return Stream.of(
         Arguments.of(new Icon("https://example.com/icon.png", null, null, null)),
@@ -91,7 +117,7 @@ class SchemaConformanceTest {
         Arguments.of(
             new ServerCapabilities(
                 Map.of("x", Map.of()),
-                Map.of(),
+                ServerCapabilities.Completions.of(),
                 new ServerCapabilities.Prompts(true),
                 new ServerCapabilities.Resources(true, false),
                 new ServerCapabilities.Tools(true),
@@ -130,6 +156,8 @@ class SchemaConformanceTest {
         Arguments.of(
             new CallToolRequestParams(
                 requestMeta(), "get_weather", Map.of("city", "Paris"), Map.of(), "state")),
+        Arguments.of(new ProgressNotificationParams(null, "token", 0, null, null)),
+        Arguments.of(new ProgressNotificationParams(Map.of(), 7, 50, 100.0, "Halfway")),
         Arguments.of(new CallToolResult(null, "complete", List.of(), null, null)),
         Arguments.of(
             new CallToolResult(
@@ -146,12 +174,12 @@ class SchemaConformanceTest {
         Arguments.of(new AudioContent("aGk=", "audio/wav", annotations(), Map.of("k", "v"))),
         Arguments.of(
             new ResourceLink(
-                "readme", null, "file:///README.md", null, null, null, null, null, null)),
+                "file:///README.md", "readme", null, null, null, null, null, null, null)),
         Arguments.of(
             new ResourceLink(
+                "file:///README.md",
                 "readme",
                 "README",
-                "file:///README.md",
                 "The readme",
                 "text/markdown",
                 annotations(),
@@ -172,7 +200,64 @@ class SchemaConformanceTest {
         Arguments.of(new BlobResourceContents("file:///a.bin", null, "aGk=", null)),
         Arguments.of(
             new BlobResourceContents(
-                "file:///a.bin", "application/octet-stream", "aGk=", Map.of("k", "v"))));
+                "file:///a.bin", "application/octet-stream", "aGk=", Map.of("k", "v"))),
+        Arguments.of(new PromptArgument("who", null, null, null)),
+        Arguments.of(new PromptArgument("who", "Who", "Who to greet", false)),
+        Arguments.of(new Prompt("greet", null, null, null, null, null)),
+        Arguments.of(prompt()),
+        Arguments.of(new PromptMessage(Role.USER, new TextContent("hi", null, null))),
+        Arguments.of(
+            new PromptMessage(
+                Role.ASSISTANT,
+                new EmbeddedResource(
+                    new TextResourceContents("file:///a.txt", null, "text", null), null, null))),
+        Arguments.of(new GetPromptResult(null, "complete", null, List.of())),
+        Arguments.of(
+            new GetPromptResult(
+                Map.of("k", "v"),
+                "complete",
+                "A greeting",
+                List.of(new PromptMessage(Role.USER, new TextContent("hi", null, null))))),
+        Arguments.of(
+            new ListPromptsResult(null, "complete", 0L, CacheScope.PUBLIC, List.of(), null)),
+        Arguments.of(
+            new ListPromptsResult(
+                Map.of(), "complete", 5L, CacheScope.PRIVATE, List.of(prompt()), "next")),
+        Arguments.of(
+            new Resource("file:///README.md", "readme", null, null, null, null, null, null, null)),
+        Arguments.of(resource()),
+        Arguments.of(
+            new ResourceTemplate("file:///{path}", "files", null, null, null, null, null, null)),
+        Arguments.of(resourceTemplate()),
+        Arguments.of(
+            new ListResourcesResult(null, "complete", 0L, CacheScope.PUBLIC, List.of(), null)),
+        Arguments.of(
+            new ListResourcesResult(
+                Map.of(), "complete", 5L, CacheScope.PRIVATE, List.of(resource()), "next")),
+        Arguments.of(
+            new ListResourceTemplatesResult(
+                null, "complete", 0L, CacheScope.PUBLIC, List.of(), null)),
+        Arguments.of(
+            new ListResourceTemplatesResult(
+                Map.of(), "complete", 5L, CacheScope.PRIVATE, List.of(resourceTemplate()), "next")),
+        Arguments.of(new ReadResourceResult(null, "complete", 0L, CacheScope.PRIVATE, List.of())),
+        Arguments.of(
+            new ReadResourceResult(
+                Map.of("k", "v"),
+                "complete",
+                60_000L,
+                CacheScope.PUBLIC,
+                List.of(
+                    new TextResourceContents("file:///a.txt", "text/plain", "text", null),
+                    new BlobResourceContents("file:///a.bin", null, "aGk=", null)))),
+        Arguments.of(
+            new CompleteResult(
+                null, "complete", new CompleteResult.Completion(List.of(), null, null))),
+        Arguments.of(
+            new CompleteResult(
+                Map.of("k", "v"),
+                "complete",
+                new CompleteResult.Completion(List.of("alpha", "beta"), 2, false))));
   }
 
   static Stream<Arguments> contentBlockSamples() {
@@ -225,7 +310,7 @@ class SchemaConformanceTest {
               new TextContent("t", null, null),
               new ImageContent("aGk=", "image/png", null, null),
               new AudioContent("aGk=", "audio/wav", null, null),
-              new ResourceLink("n", null, "file:///a", null, null, null, null, null, null),
+              new ResourceLink("file:///a", "n", null, null, null, null, null, null, null),
               new EmbeddedResource(
                   new TextResourceContents("file:///a", null, "t", null), null, null));
 

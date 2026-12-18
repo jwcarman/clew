@@ -20,46 +20,55 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ErrorStatusTest {
 
-  @Test
-  void parse_error_is_400() {
-    assertThat(ErrorStatus.httpStatus(ErrorCodes.PARSE_ERROR)).isEqualTo(400);
+  @Nested
+  class Client_errors {
+
+    @Test
+    void parse_error_is_400() {
+      assertThat(ErrorStatus.httpStatus(ErrorCodes.PARSE_ERROR)).isEqualTo(400);
+    }
+
+    @Test
+    void invalid_request_is_400() {
+      assertThat(ErrorStatus.httpStatus(ErrorCodes.INVALID_REQUEST)).isEqualTo(400);
+    }
+
+    @Test
+    void header_mismatch_is_400() {
+      assertThat(ErrorStatus.httpStatus(ErrorCodes.HEADER_MISMATCH)).isEqualTo(400);
+    }
+
+    @Test
+    void unsupported_protocol_version_is_400() {
+      assertThat(ErrorStatus.httpStatus(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION)).isEqualTo(400);
+    }
+
+    @Test
+    void method_not_found_is_404() {
+      assertThat(ErrorStatus.httpStatus(ErrorCodes.METHOD_NOT_FOUND)).isEqualTo(404);
+    }
   }
 
-  @Test
-  void invalid_request_is_400() {
-    assertThat(ErrorStatus.httpStatus(ErrorCodes.INVALID_REQUEST)).isEqualTo(400);
-  }
+  @Nested
+  class Everything_else {
 
-  @Test
-  void header_mismatch_is_400() {
-    assertThat(ErrorStatus.httpStatus(ErrorCodes.HEADER_MISMATCH)).isEqualTo(400);
-  }
+    @Test
+    void every_other_error_is_200() {
+      List<Integer> codes =
+          List.of(
+              ErrorCodes.INVALID_PARAMS,
+              ErrorCodes.INTERNAL_ERROR,
+              ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY,
+              -32000);
 
-  @Test
-  void unsupported_protocol_version_is_400() {
-    assertThat(ErrorStatus.httpStatus(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION)).isEqualTo(400);
-  }
-
-  @Test
-  void method_not_found_is_404() {
-    assertThat(ErrorStatus.httpStatus(ErrorCodes.METHOD_NOT_FOUND)).isEqualTo(404);
-  }
-
-  @Test
-  void every_other_error_is_200() {
-    List<Integer> codes =
-        List.of(
-            ErrorCodes.INVALID_PARAMS,
-            ErrorCodes.INTERNAL_ERROR,
-            ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY,
-            -32000);
-
-    assertThat(codes).isNotEmpty().allMatch(code -> ErrorStatus.httpStatus(code) == 200);
+      assertThat(codes).isNotEmpty().allMatch(code -> ErrorStatus.httpStatus(code) == 200);
+    }
   }
 }

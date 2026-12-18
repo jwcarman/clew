@@ -49,10 +49,6 @@
         </dependency>
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
-            <artifactId>clew-engine</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-spring-boot-autoconfigure</artifactId>
             <scope>runtime</scope>
         </dependency>

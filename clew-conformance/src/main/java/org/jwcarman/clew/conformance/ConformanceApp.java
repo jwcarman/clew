@@ -16,20 +16,17 @@
 
 package org.jwcarman.clew.conformance;
 
-import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The server the official MCP conformance suite runs against: the clew starter plus the tools the
- * suite's tools scenarios call. It listens on port 8081 (see {@code application.properties}).
+ * The server the official MCP conformance suite runs against: the clew starter plus the tools,
+ * prompts, resources and completer the suite's scenarios call. It listens on port 8081 (see {@code
+ * application.properties}).
  */
 @SpringBootApplication
 public class ConformanceApp {
-
-  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   /** Starts the server. */
   public static void main(String[] args) {
@@ -41,16 +38,23 @@ public class ConformanceApp {
     return new ConformanceTools();
   }
 
-  /**
-   * The tool registry, seeded with the one tool whose input schema is written by hand. Clew has no
-   * annotation for a user-supplied input schema yet (planned for milestone 2), so this replaces
-   * clew's registry bean, which backs off ({@code @ConditionalOnMissingBean}); the scanner then
-   * adds the {@code @ClewTool} methods to it as usual.
-   */
   @Bean
-  ToolRegistry clewToolRegistry() {
-    ToolRegistry registry = new ToolRegistry();
-    registry.register(JsonSchemaTool.registeredTool(JSON));
-    return registry;
+  ConformancePrompts conformancePrompts() {
+    return new ConformancePrompts();
+  }
+
+  @Bean
+  ConformanceResources conformanceResources() {
+    return new ConformanceResources();
+  }
+
+  @Bean
+  ConformanceCompletions conformanceCompletions() {
+    return new ConformanceCompletions();
+  }
+
+  @Bean
+  JsonSchemaTool jsonSchemaTool() {
+    return new JsonSchemaTool();
   }
 }

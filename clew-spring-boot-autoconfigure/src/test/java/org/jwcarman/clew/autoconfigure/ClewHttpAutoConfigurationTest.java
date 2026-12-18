@@ -17,14 +17,19 @@
 package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import jakarta.servlet.ServletContext;
 import java.time.Duration;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
@@ -36,6 +41,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.servlet.DispatcherServlet;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -137,6 +143,43 @@ class ClewHttpAutoConfigurationTest {
           });
     }
 
+    static Stream<Arguments> rejectedOrigins() {
+      return Stream.of(
+          arguments("https://app.example/", "scheme://host with an optional :port"),
+          arguments("HTTPS://app.example", "lower case"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("rejectedOrigins")
+    void rejected_origin_fails_startup_naming_the_property(String origin, String fragment) {
+      web.withPropertyValues("clew.http.allowed-origins=" + origin)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(originFailure(context.getStartupFailure()))
+                .startsWith("clew.http.allowed-origins: ")
+                .contains(fragment)
+                .contains(origin);
+          });
+    }
+
+    @Test
+    void an_unset_request_timeout_means_the_default() {
+      ClewProperties.Http http =
+          new ClewProperties.Http("/mcp", List.of(), DataSize.ofBytes(1024), null);
+
+      assertThat(ClewHttpAutoConfiguration.toSettings(http).requestTimeout())
+          .isEqualTo(ClewHttpSettings.DEFAULT_REQUEST_TIMEOUT);
+    }
+
+    @Test
+    void an_unset_body_limit_means_the_default() {
+      ClewProperties.Http http =
+          new ClewProperties.Http("/mcp", List.of(), null, Duration.ofSeconds(1));
+
+      assertThat(ClewHttpAutoConfiguration.toSettings(http).maxRequestBytes())
+          .isEqualTo(ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES);
+    }
+
     @Test
     void a_body_limit_beyond_an_int_fails_startup() {
       web.withPropertyValues("clew.http.max-request-bytes=3GB")
@@ -145,6 +188,25 @@ class ClewHttpAutoConfigurationTest {
             assertThat(rootCause(context.getStartupFailure()).getMessage())
                 .contains("max-request-bytes");
           });
+    }
+
+    @Test
+    void a_request_timeout_beyond_the_nanosecond_range_fails_startup() {
+      web.withPropertyValues("clew.http.request-timeout=110000d")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("clew.http.request-timeout");
+          });
+    }
+
+    private static String originFailure(Throwable failure) {
+      Throwable current = failure;
+      while (!String.valueOf(current.getMessage()).startsWith("clew.http.allowed-origins: ")) {
+        current = current.getCause();
+        assertThat(current).as("a cause naming the property").isNotNull();
+      }
+      return current.getMessage();
     }
 
     private static Throwable rootCause(Throwable failure) {

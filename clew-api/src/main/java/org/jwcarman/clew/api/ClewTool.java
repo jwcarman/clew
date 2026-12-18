@@ -26,10 +26,14 @@ import java.lang.annotation.Target;
  * method alone is not seen, and the scanner warns about it at startup.
  *
  * <p>The method must be a public instance method, and not {@code final} on a proxied bean;
- * otherwise startup fails. Tools are registered only from singleton beans declared directly: a
- * prototype or scoped bean, or a {@code FactoryBean} product, with tool methods gets a startup
- * warning instead. The tool name travels in the {@code Mcp-Name} HTTP header, so it must be
+ * otherwise startup fails, as it does for a method that carries another clew handler annotation
+ * (such as {@link ClewPrompt}) as well. Tools are registered only from singleton beans declared
+ * directly: a prototype or scoped bean, or a {@code FactoryBean} product, with tool methods gets a
+ * startup warning instead. The tool name travels in the {@code Mcp-Name} HTTP header, so it must be
  * printable ASCII.
+ *
+ * <p>Each parameter is an argument, except a {@link ClewContext} parameter, which receives the
+ * running request (to report {@link Progress}, for example) and never appears in the input schema.
  *
  * <p>Failures are safe by default. A {@link ClewToolException} shows its message to the model, as
  * does an exception a registered {@link ClewExceptionTranslator} maps to a {@link ToolError}; both
@@ -40,9 +44,10 @@ import java.lang.annotation.Target;
  * content or {@code void}) advertises an output schema, so it must not return {@code null}; a
  * {@code null} is logged and reported to the model as "Tool execution failed".
  *
- * <p>Throwing clew-engine's internal {@code ClewException} (or any of its subclasses) from a tool
- * is not supported: it is not part of the API and its handling may change in any version. A
- * user-throwable protocol error is planned for a later milestone.
+ * <p>To fail the request itself with a JSON-RPC error instead of an error result, throw {@link
+ * ClewProtocolException}, or have a translator return a {@link ProtocolError}. Throwing
+ * clew-engine's internal {@code JsonRpcException} (or any of its subclasses) from a tool is not
+ * supported: it is not part of the API and its handling may change in any version.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -57,4 +62,31 @@ public @interface ClewTool {
 
   /** A description of what the tool does, for the model; empty means none. */
   String description() default "";
+
+  /**
+   * A classpath resource holding the tool's input schema, to advertise instead of the generated
+   * one; empty means generate it from the method's parameters.
+   *
+   * <p>The path is resolved from the classpath root with the bean class's class loader, for example
+   * {@code "schemas/register.json"} (no {@code classpath:} prefix). Use it for schema keywords no
+   * Java signature produces, such as {@code allOf} or {@code if}/{@code then}. The resource is read
+   * once at startup, which fails, naming the tool, if it is missing, is not valid JSON, or its root
+   * is not {@code "type": "object"}.
+   *
+   * <p>Binding still follows the method signature, so the schema must agree with it: its {@code
+   * properties} must name exactly the method's arguments (a {@link ClewContext} parameter is not
+   * one), its top-level {@code required} must list every required argument, and its {@code
+   * x-mcp-header} annotations must be exactly those of {@link ClewParam#header()}; otherwise
+   * startup fails. A header property's {@code type} must suit its parameter's Java type, or startup
+   * fails naming the parameter: {@code "string"} for a {@code String}, an enum or another type
+   * converted from a string (such as {@code UUID}), {@code "integer"} for an integral number and
+   * {@code "boolean"} for a boolean, or an {@code Optional} of one. Other property <em>types</em>
+   * are not cross-checked: an argument whose value does not bind to its parameter's type is
+   * reported to the model as a bad argument at call time, as usual.
+   *
+   * <p>The resource is read by the application's Jackson mapper, the one that binds the arguments.
+   * Supply a schema here also when a custom serializer or deserializer changes a type's JSON shape:
+   * the generated schema cannot see it.
+   */
+  String inputSchema() default "";
 }

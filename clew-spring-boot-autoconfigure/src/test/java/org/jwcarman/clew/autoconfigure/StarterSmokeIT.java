@@ -27,6 +27,7 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
@@ -48,7 +49,9 @@ class StarterSmokeIT {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String META =
-      "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"" + ProtocolVersion.CURRENT + "\"}";
+      "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\""
+          + ProtocolVersion.CURRENT
+          + "\",\"io.modelcontextprotocol/clientCapabilities\":{}}";
 
   static {
     // Tomcat logs through java.util.logging; route it to logback, where the test config mutes it.
@@ -89,49 +92,59 @@ class StarterSmokeIT {
     return message.get("result");
   }
 
-  @Test
-  void the_application_runs_on_embedded_tomcat_with_spring_mvc() {
-    assertThat(context.getBeanNamesForType(TomcatServletWebServerFactory.class)).hasSize(1);
-    assertThat(context.getBeanNamesForType(WebMvcAutoConfiguration.class)).hasSize(1);
+  @Nested
+  class Startup {
+
+    @Test
+    void the_application_runs_on_embedded_tomcat_with_spring_mvc() {
+      assertThat(context.getBeanNamesForType(TomcatServletWebServerFactory.class)).hasSize(1);
+      assertThat(context.getBeanNamesForType(WebMvcAutoConfiguration.class)).hasSize(1);
+    }
+
+    @Test
+    void tools_are_registered_before_the_web_server_serves() {
+      assertThat(probe.toolsRegisteredWhenServing()).isTrue();
+    }
   }
 
-  @Test
-  void tools_are_registered_before_the_web_server_serves() {
-    assertThat(probe.toolsRegisteredWhenServing()).isTrue();
-  }
+  @Nested
+  class Protocol {
 
-  @Test
-  void server_discover_reports_the_server_and_the_tools_capability() throws Exception {
-    JsonNode result = result(post("/mcp", "server/discover", null, ""));
+    @Test
+    void server_discover_reports_the_server_and_the_tools_capability() throws Exception {
+      JsonNode result = result(post("/mcp", "server/discover", null, ""));
 
-    assertThat(result.get("supportedVersions").get(0).asString())
-        .isEqualTo(ProtocolVersion.CURRENT);
-    assertThat(result.get("capabilities").has("tools")).isTrue();
-    assertThat(result.get("_meta").get("io.modelcontextprotocol/serverInfo").get("name").asString())
-        .isEqualTo("clew-server");
-  }
+      assertThat(result.get("supportedVersions").get(0).asString())
+          .isEqualTo(ProtocolVersion.CURRENT);
+      assertThat(result.get("capabilities").has("tools")).isTrue();
+      assertThat(
+              result.get("_meta").get("io.modelcontextprotocol/serverInfo").get("name").asString())
+          .isEqualTo("clew-server");
+    }
 
-  @Test
-  void tools_list_returns_the_tool_with_its_schema() throws Exception {
-    JsonNode result = result(post("/mcp", "tools/list", null, ""));
+    @Test
+    void tools_list_returns_the_tool_with_its_schema() throws Exception {
+      JsonNode result = result(post("/mcp", "tools/list", null, ""));
 
-    JsonNode tool = result.get("tools").get(0);
-    assertThat(tool.get("name").asString()).isEqualTo("greet");
-    assertThat(tool.get("description").asString()).isEqualTo("Says hello");
-    assertThat(tool.get("inputSchema").get("properties").get("name").get("description").asString())
-        .isEqualTo("Who to greet");
-  }
+      JsonNode tool = result.get("tools").get(0);
+      assertThat(tool.get("name").asString()).isEqualTo("greet");
+      assertThat(tool.get("description").asString()).isEqualTo("Says hello");
+      assertThat(
+              tool.get("inputSchema").get("properties").get("name").get("description").asString())
+          .isEqualTo("Who to greet");
+    }
 
-  @Test
-  void tools_call_runs_the_tool() throws Exception {
-    JsonNode result =
-        result(
-            post(
-                "/mcp",
-                "tools/call",
-                "greet",
-                "\"name\":\"greet\",\"arguments\":{\"name\":\"Ada\"}"));
+    @Test
+    void tools_call_runs_the_tool() throws Exception {
+      JsonNode result =
+          result(
+              post(
+                  "/mcp",
+                  "tools/call",
+                  "greet",
+                  "\"name\":\"greet\",\"arguments\":{\"name\":\"Ada\"}"));
 
-    assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("Hello, Ada");
+      assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("Hello, Ada");
+    }
   }
 }

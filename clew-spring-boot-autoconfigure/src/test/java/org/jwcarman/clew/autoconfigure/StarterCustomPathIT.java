@@ -25,6 +25,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
@@ -55,7 +56,7 @@ class StarterCustomPathIT {
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":"
             + "{\"io.modelcontextprotocol/protocolVersion\":\""
             + ProtocolVersion.CURRENT
-            + "\"}}}";
+            + "\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}";
     HttpRequest request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Content-Type", "application/json")
@@ -67,13 +68,17 @@ class StarterCustomPathIT {
     return HttpClient.newHttpClient().send(request, BodyHandlers.ofString()).statusCode();
   }
 
-  @Test
-  void the_configured_path_is_served() throws Exception {
-    assertThat(statusOf("/custom")).isEqualTo(200);
-  }
+  @Nested
+  class Paths {
 
-  @Test
-  void the_default_path_is_not_served() throws Exception {
-    assertThat(statusOf("/mcp")).isEqualTo(404);
+    @Test
+    void the_configured_path_is_served() throws Exception {
+      assertThat(statusOf("/custom")).isEqualTo(200);
+    }
+
+    @Test
+    void the_default_path_is_not_served() throws Exception {
+      assertThat(statusOf("/mcp")).isEqualTo(404);
+    }
   }
 }

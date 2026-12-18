@@ -27,10 +27,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import io.micrometer.context.ContextRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -46,7 +42,10 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.SpecSchema;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -61,11 +60,8 @@ import tools.jackson.databind.JsonNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHttpControllerTest {
 
-  private static final String META =
-      "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"" + ProtocolVersion.CURRENT + "\"}";
-
-  private static final SchemaRegistry SCHEMAS =
-      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
+  private static final String CAPABILITIES = "\"io.modelcontextprotocol/clientCapabilities\":{}";
+  private static final String META = meta(ProtocolVersion.CURRENT);
 
   private final ClewEngine engine = TestEngines.create();
   private final JsonRpcCodec codec = new JsonRpcCodec(TestEngines.JSON);
@@ -107,6 +103,11 @@ class ClewHttpControllerTest {
     return mvc(ClewHttpSettings.defaults());
   }
 
+  private static String meta(String version) {
+    return "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",%s}"
+        .formatted(version, CAPABILITIES);
+  }
+
   private static String requestBody(String method, String params) {
     return "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"%s\",\"params\":{%s}}"
         .formatted(method, params);
@@ -145,7 +146,8 @@ class ClewHttpControllerTest {
   private MockHttpServletResponse exchange(MockMvc mvc, MockHttpServletRequestBuilder request)
       throws Exception {
     MvcResult result = mvc.perform(request).andReturn();
-    if (result.getRequest().isAsyncStarted()) {
+    // A request hands over a ResponseEntity first, then streams through its emitter: two cycles.
+    while (result.getRequest().isAsyncStarted()) {
       result.getAsyncResult(TimeUnit.SECONDS.toMillis(5));
       result = mvc.perform(asyncDispatch(result)).andReturn();
     }
@@ -162,9 +164,9 @@ class ClewHttpControllerTest {
 
   /** Asserts that {@code node} is valid against the spec schema's {@code $defs/<definition>}. */
   private static void assertValid(String definition, JsonNode node) {
-    Schema schema =
-        SCHEMAS.getSchema(SchemaLocation.of("classpath:mcp/schema.json#/$defs/" + definition));
-    assertThat(schema.validate(node.toString(), InputFormat.JSON)).as(definition).isEmpty();
+    assertThat(SpecSchema.definition(definition).validate(node.toString(), InputFormat.JSON))
+        .as(definition)
+        .isEmpty();
   }
 
   @Nested
@@ -191,6 +193,45 @@ class ClewHttpControllerTest {
       assertThat(events).hasSize(2).allMatch(e -> e.startsWith("event: message\ndata: {"));
       assertThat(events.get(0)).contains("notifications/progress");
       assertThat(events.get(1)).contains("\"result\"").contains("\"id\":1");
+    }
+
+    @Test
+    void tool_progress_with_token_streams_events_before_the_result() throws Exception {
+      String meta =
+          "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",%s,\"progressToken\":\"p1\"}"
+              .formatted(ProtocolVersion.CURRENT, CAPABILITIES);
+      MockHttpServletResponse response =
+          exchange(
+              mcp("tools/call", requestBody("tools/call", "\"name\":\"progress\"," + meta))
+                  .header("Mcp-Name", "progress"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getContentType()).startsWith("text/event-stream");
+      List<String> events = List.of(response.getContentAsString().split("\n\n"));
+      assertThat(events).hasSize(3).allMatch(e -> e.startsWith("event: message\ndata: {"));
+      List<JsonNode> messages =
+          events.stream()
+              .map(e -> TestEngines.JSON.readTree(e.substring("event: message\ndata: ".length())))
+              .toList();
+      assertValid("ProgressNotification", messages.get(0));
+      assertValid("ProgressNotification", messages.get(1));
+      assertThat(messages.get(0).path("params").toString())
+          .isEqualTo(
+              "{\"progressToken\":\"p1\",\"progress\":1.0,\"total\":2.0,\"message\":\"half\"}");
+      assertThat(messages.get(1).path("params").toString())
+          .isEqualTo("{\"progressToken\":\"p1\",\"progress\":2.0,\"total\":2.0}");
+      assertThat(messages.get(2).path("id").asInt()).isEqualTo(1);
+      assertThat(messages.get(2).path("result").toString()).contains("progressed");
+    }
+
+    @Test
+    void tool_progress_without_token_answers_plain_json() throws Exception {
+      MockHttpServletResponse response = exchange(tool("progress"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getContentType()).startsWith("application/json");
+      assertThat(body(response).path("id").asInt()).isEqualTo(1);
+      assertThat(body(response).path("result").toString()).contains("progressed");
     }
 
     @Test
@@ -233,7 +274,7 @@ class ClewHttpControllerTest {
 
     @Test
     void unsupported_protocol_version_is_400() throws Exception {
-      String params = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1999-01-01\"}";
+      String params = meta("1999-01-01");
 
       MockHttpServletResponse response =
           exchange(mcp("1999-01-01", "tools/list", requestBody("tools/list", params)));
@@ -250,6 +291,52 @@ class ClewHttpControllerTest {
 
       assertThat(response.getStatus()).isEqualTo(200);
       assertThat(response.getHeader("Mcp-Session-Id")).isNull();
+    }
+  }
+
+  @Nested
+  class Wire_body {
+
+    private static final String EVENT_PREFIX = "event: message\ndata: ";
+
+    /** Returns the codec's bytes for the result the response in {@code json} carries. */
+    private byte[] resultAsCodecWritesIt(String json) {
+      JsonNode tree = TestEngines.JSON.readTree(json);
+      JsonRpcResult result = new JsonRpcResult(tree.get("id"), tree.get("result"));
+      return codec.write(result).toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** Returns the codec's bytes for the notification in {@code json}. */
+    private byte[] notificationAsCodecWritesIt(String json) {
+      JsonRpcNotification notification =
+          (JsonRpcNotification) codec.parse(codec.readTree(json.getBytes(StandardCharsets.UTF_8)));
+      return codec.write(notification).toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void wire_body_is_byte_identical_to_the_codec_output() throws Exception {
+      byte[] json =
+          exchange(
+                  mcp(
+                          "tools/call",
+                          requestBody(
+                              "tools/call",
+                              "\"name\":\"greet\",\"arguments\":{\"name\":\"Zoë ✓\"}," + META))
+                      .header("Mcp-Name", "greet"))
+              .getContentAsByteArray();
+      String sse = exchange(call("test/notify")).getContentAsString(StandardCharsets.UTF_8);
+
+      // Non-ASCII text pins UTF-8 on the String converter path: a wrong charset would garble it.
+      assertThat(new String(json, StandardCharsets.UTF_8)).contains("Hello, Zoë ✓");
+      assertThat(json).isEqualTo(resultAsCodecWritesIt(new String(json, StandardCharsets.UTF_8)));
+      assertThat(sse).contains("half – ½").endsWith("\n\n");
+      List<String> events = List.of(sse.split("\n\n"));
+      assertThat(events).hasSize(2).allMatch(event -> event.startsWith(EVENT_PREFIX));
+      String notification = events.get(0).substring(EVENT_PREFIX.length());
+      String result = events.get(1).substring(EVENT_PREFIX.length());
+      assertThat(notification.getBytes(StandardCharsets.UTF_8))
+          .isEqualTo(notificationAsCodecWritesIt(notification));
+      assertThat(result.getBytes(StandardCharsets.UTF_8)).isEqualTo(resultAsCodecWritesIt(result));
     }
   }
 
@@ -296,11 +383,171 @@ class ClewHttpControllerTest {
     }
 
     @Test
+    void missing_meta_is_400_invalid_params() throws Exception {
+      MockHttpServletResponse response = exchange(mcp("tools/list", requestBody("tools/list", "")));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(body.path("error").path("message").asString()).isEqualTo("Missing _meta");
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+    }
+
+    @Test
+    void missing_client_capabilities_is_400_invalid_params() throws Exception {
+      String params =
+          "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\"}"
+              .formatted(ProtocolVersion.CURRENT);
+
+      MockHttpServletResponse response =
+          exchange(mcp("tools/list", requestBody("tools/list", params)));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(body.path("error").path("message").asString())
+          .isEqualTo("Missing client capabilities");
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+    }
+
+    @Test
+    void missing_protocol_version_in_meta_is_400() throws Exception {
+      String params = "\"_meta\":{" + CAPABILITIES + "}";
+
+      MockHttpServletResponse response =
+          exchange(mcp("tools/list", requestBody("tools/list", params)));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(body.path("error").path("message").asString())
+          .isEqualTo("Missing protocol version");
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+    }
+
+    @Test
+    void notification_with_unsupported_version_header_is_400_unsupported_version()
+        throws Exception {
+      String notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\"}";
+
+      MockHttpServletResponse response =
+          exchange(mcp("1999-01-01", "notifications/cancelled", notification));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.has("id")).isFalse();
+      assertThat(body.path("error").path("data").path("requested").asString())
+          .isEqualTo("1999-01-01");
+      assertValid("JSONRPCErrorResponse", body);
+      assertValid("UnsupportedProtocolVersionError", body);
+    }
+
+    @Test
+    void non_json_content_type_is_415() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").contentType(MediaType.TEXT_PLAIN));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+      assertThat(response.getContentAsString()).isEmpty();
+    }
+
+    @Test
+    void missing_content_type_is_415() throws Exception {
+      MockHttpServletResponse response =
+          exchange(
+              post("/mcp")
+                  .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+                  .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
+                  .header("Mcp-Method", "tools/list")
+                  .content(requestBody("tools/list", META)));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+    }
+
+    @Test
+    void an_unparseable_content_type_is_415() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").header(HttpHeaders.CONTENT_TYPE, "not a media type"));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+    }
+
+    @Test
+    void json_content_type_with_charset_is_accepted() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").contentType("application/json;charset=UTF-8"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void json_content_type_is_matched_case_insensitively() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").header(HttpHeaders.CONTENT_TYPE, "Application/JSON"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void a_json_suffixed_content_type_is_415() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("tools/list").contentType("application/merge-patch+json"));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+    }
+
+    @Test
+    void content_type_is_checked_after_origin() throws Exception {
+      MockHttpServletResponse response =
+          exchange(
+              call("tools/list")
+                  .contentType(MediaType.TEXT_PLAIN)
+                  .header(HttpHeaders.ORIGIN, "https://evil.example"));
+
+      assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void content_type_is_checked_before_the_body_size() throws Exception {
+      MockMvc small = mvc(new ClewHttpSettings(List.of(), 8, Duration.ofMinutes(1)));
+
+      MockHttpServletResponse response =
+          exchange(small, call("tools/list").contentType(MediaType.TEXT_PLAIN));
+
+      assertThat(response.getStatus()).isEqualTo(415);
+    }
+
+    @Test
     void missing_accept_is_406() throws Exception {
       MockHttpServletResponse response =
           exchange(post("/mcp").contentType(MediaType.APPLICATION_JSON).content("{}"));
 
       assertThat(response.getStatus()).isEqualTo(406);
+    }
+
+    @Test
+    void accept_is_checked_before_content_type() throws Exception {
+      MockHttpServletResponse response =
+          exchange(post("/mcp").contentType(MediaType.TEXT_PLAIN).content("{}"));
+
+      assertThat(response.getStatus()).isEqualTo(406);
+    }
+
+    @Test
+    void an_unsupported_version_header_without_meta_is_400_unsupported_version() throws Exception {
+      MockHttpServletResponse response =
+          exchange(mcp("1999-01-01", "tools/list", requestBody("tools/list", "")));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertThat(body.path("error").path("data").path("requested").asString())
+          .isEqualTo("1999-01-01");
+      assertValid("JSONRPCErrorResponse", body);
+      assertValid("UnsupportedProtocolVersionError", body);
     }
 
     @Test
@@ -331,6 +578,76 @@ class ClewHttpControllerTest {
 
       assertThat(response.getStatus()).isEqualTo(405);
       assertThat(response.getHeader("Allow")).isEqualTo("POST");
+    }
+  }
+
+  @Nested
+  class Param_headers {
+
+    private MockHttpServletRequestBuilder route(String region) {
+      return mcp(
+              "tools/call",
+              requestBody(
+                  "tools/call",
+                  "\"name\":\"route\",\"arguments\":{\"region\":\"%s\"},%s"
+                      .formatted(region, META)))
+          .header("Mcp-Name", "route");
+    }
+
+    @Test
+    void param_headers_reach_the_engine_by_lower_cased_suffix() throws Exception {
+      MockHttpServletResponse response =
+          exchange(
+              call("test/param-headers")
+                  .header("Mcp-Param-Region", "us-west1")
+                  .header("mcp-param-tenant", "=?base64?YWNtZQ==?="));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      JsonNode result = body(response).path("result");
+      assertThat(result.path("region").asString()).isEqualTo("us-west1");
+      assertThat(result.path("tenant").asString()).isEqualTo("=?base64?YWNtZQ==?=");
+    }
+
+    @Test
+    void a_matching_param_header_calls_the_tool() throws Exception {
+      MockHttpServletResponse response =
+          exchange(route("us-west1").header("Mcp-Param-Region", "us-west1"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(body(response).at("/result/content/0/text").asString())
+          .isEqualTo("routed to us-west1");
+    }
+
+    @Test
+    void a_mismatched_param_header_is_400_with_32020() throws Exception {
+      MockHttpServletResponse response =
+          exchange(route("us-west1").header("Mcp-Param-Region", "eu-west1"));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.HEADER_MISMATCH);
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+    }
+
+    @Test
+    void a_missing_param_header_is_400_with_32020() throws Exception {
+      MockHttpServletResponse response = exchange(route("us-west1"));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.HEADER_MISMATCH);
+    }
+
+    @Test
+    void repeated_param_header_is_400() throws Exception {
+      MockHttpServletResponse response =
+          exchange(call("test/param-headers").header("Mcp-Param-Region", "us-west1", "us-west1"));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.HEADER_MISMATCH);
+      assertThat(body.path("id").asInt()).isEqualTo(1);
     }
   }
 
@@ -376,7 +693,7 @@ class ClewHttpControllerTest {
 
     @Test
     void an_unsupported_version_echoes_the_request_id() throws Exception {
-      String params = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1999-01-01\"}";
+      String params = meta("1999-01-01");
 
       JsonNode body =
           body(exchange(mcp("1999-01-01", "tools/list", requestBody("tools/list", params))));
@@ -469,6 +786,78 @@ class ClewHttpControllerTest {
   }
 
   @Nested
+  class Principal_in_the_context {
+
+    @Test
+    void the_authenticated_principal_reaches_the_engine() throws Exception {
+      MockHttpServletResponse response = exchange(call("test/principal").principal(() -> "alice"));
+
+      assertThat(body(response).path("result").path("principal").asString()).isEqualTo("alice");
+    }
+
+    @Test
+    void an_anonymous_request_has_no_principal() throws Exception {
+      MockHttpServletResponse response = exchange(call("test/principal"));
+
+      assertThat(body(response).path("result").path("principal").isNull()).isTrue();
+    }
+
+    @Test
+    void the_authenticated_principal_reaches_the_engine_for_a_notification() throws Exception {
+      assertThat(cancelLogFor(cancel().principal(() -> "alice"))).contains("no request in flight");
+    }
+
+    @Test
+    void an_anonymous_notification_has_no_principal() throws Exception {
+      assertThat(cancelLogFor(cancel())).contains("anonymous");
+    }
+
+    private MockHttpServletRequestBuilder cancel() {
+      return mcp(
+          "notifications/cancelled",
+          "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\","
+              + "\"params\":{\"requestId\":1}}");
+    }
+
+    /** Sends the cancel and returns the engine's DEBUG line for it. */
+    private String cancelLogFor(MockHttpServletRequestBuilder cancel) throws Exception {
+      Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
+      CancelRecorder recorder = new CancelRecorder();
+      Level level = engineLogger.getLevel();
+      boolean additive = engineLogger.isAdditive();
+      engineLogger.setLevel(Level.DEBUG);
+      engineLogger.setAdditive(false);
+      recorder.start();
+      engineLogger.addAppender(recorder);
+      try {
+        MockHttpServletResponse response = exchange(cancel);
+
+        assertThat(response.getStatus()).isEqualTo(202);
+        assertThat(recorder.handled.await(5, TimeUnit.SECONDS)).isTrue();
+        return recorder.message;
+      } finally {
+        engineLogger.detachAppender(recorder);
+        engineLogger.setLevel(level);
+        engineLogger.setAdditive(additive);
+        recorder.stop();
+      }
+    }
+  }
+
+  /** Records the engine's DEBUG line for a {@code notifications/cancelled}. */
+  private static final class CancelRecorder extends AppenderBase<ILoggingEvent> {
+
+    private final CountDownLatch handled = new CountDownLatch(1);
+    private volatile String message;
+
+    @Override
+    protected void append(ILoggingEvent event) {
+      message = event.getFormattedMessage();
+      handled.countDown();
+    }
+  }
+
+  @Nested
   class Request_limits {
 
     private MockMvc small() {
@@ -498,6 +887,7 @@ class ClewHttpControllerTest {
           };
       HttpHeaders headers = new HttpHeaders();
       headers.set("Accept", "application/json, text/event-stream");
+      headers.setContentType(MediaType.APPLICATION_JSON);
       request.setContent(requestBody("tools/list", META).getBytes(StandardCharsets.UTF_8));
       MockHttpServletResponse response = new MockHttpServletResponse();
       ClewHttpController controller =

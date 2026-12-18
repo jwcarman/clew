@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -29,8 +30,10 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.TextContent;
@@ -56,6 +59,15 @@ class ToolSchemaGeneratorTest {
 
   @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
   record Forecast(int daysAhead, String summaryText) {}
+
+  /** Undoes {@link Weather}'s {@code temp_c} rename. */
+  abstract static class WeatherMixin {
+    @JsonProperty("tempC")
+    double tempC;
+  }
+
+  /** No naming annotation: only a mapper-wide naming strategy renames its members. */
+  record Shipment(String trackingNumber, int itemCount) {}
 
   enum Sky {
     @JsonProperty("clear-sky")
@@ -149,6 +161,11 @@ class ToolSchemaGeneratorTest {
     }
 
     @ClewTool
+    public String withContext(String city, ClewContext ctx) {
+      return city;
+    }
+
+    @ClewTool
     public String text() {
       return "";
     }
@@ -184,8 +201,43 @@ class ToolSchemaGeneratorTest {
     }
 
     @ClewTool
+    public String routed(
+        @ClewParam(header = "Region") String region,
+        @ClewParam(header = "Priority") int priority,
+        @ClewParam(header = "Verbose") Optional<Boolean> verbose,
+        @ClewParam(header = "Sky") Sky sky,
+        String query) {
+      return query;
+    }
+
+    @ClewTool
+    public String sharedSky(@ClewParam(header = "From") Sky from, Sky to) {
+      return "";
+    }
+
+    @ClewTool
+    public String headerOnDouble(@ClewParam(header = "Ratio") double ratio) {
+      return "";
+    }
+
+    @ClewTool
+    public String headerOnRecord(@ClewParam(header = "Item") Item item) {
+      return "";
+    }
+
+    @ClewTool
+    public String headerOnList(@ClewParam(header = "Skus") List<String> skus) {
+      return "";
+    }
+
+    @ClewTool
     public ObjectNode jsonObject() {
       return null;
+    }
+
+    @ClewTool
+    public Shipment ship(Shipment shipment) {
+      return shipment;
     }
   }
 
@@ -308,12 +360,89 @@ class ToolSchemaGeneratorTest {
     }
 
     @Test
+    void context_parameter_is_absent_from_the_input_schema() {
+      var schema = input("withContext");
+
+      assertThat(schema.get("properties").propertyNames()).containsExactly("city");
+      assertThat(schema.get("required"))
+          .containsExactly(mapper.getNodeFactory().stringNode("city"));
+      assertThat(schema.has("$defs")).isFalse();
+    }
+
+    @Test
     void no_defs_or_required_when_there_is_nothing_to_put_in_them() {
       var schema = input("noArgs");
 
       assertThat(schema.has("$defs")).isFalse();
       assertThat(schema.has("required")).isFalse();
       assertThat(schema.get("properties").isEmpty()).isTrue();
+    }
+  }
+
+  @Nested
+  class Header_parameters {
+
+    @Test
+    void header_parameter_carries_x_mcp_header() {
+      var schema = input("routed");
+
+      assertThat(schema.at("/properties/region/x-mcp-header").asString()).isEqualTo("Region");
+      assertThat(schema.at("/properties/region/type").asString()).isEqualTo("string");
+      assertThat(schema.at("/properties/query").has("x-mcp-header")).isFalse();
+    }
+
+    @Test
+    void integer_boolean_and_enum_parameters_may_carry_a_header() {
+      var schema = input("routed");
+
+      assertThat(schema.at("/properties/priority/x-mcp-header").asString()).isEqualTo("Priority");
+      assertThat(schema.at("/properties/priority/type").asString()).isEqualTo("integer");
+      assertThat(schema.at("/properties/verbose/x-mcp-header").asString()).isEqualTo("Verbose");
+      assertThat(schema.at("/properties/verbose/type").asString()).isEqualTo("boolean");
+      assertThat(schema.at("/properties/sky/x-mcp-header").asString()).isEqualTo("Sky");
+      assertThat(schema.at("/properties/sky/type").asString()).isEqualTo("string");
+    }
+
+    @Test
+    void a_header_property_states_its_type_in_place_even_when_the_type_is_shared() {
+      var schema = input("sharedSky");
+
+      assertThat(schema.at("/properties/from/type").asString()).isEqualTo("string");
+      assertThat(schema.at("/properties/from/x-mcp-header").asString()).isEqualTo("From");
+      assertThat(schema.at("/properties/from").has("$ref")).isFalse();
+      assertThat(schema.at("/properties/to/$ref").asString()).isEqualTo("#/$defs/Sky");
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void a_number_parameter_cannot_carry_a_header() {
+      var sig = signature("headerOnDouble");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName() + ".headerOnDouble")
+          .hasMessageContaining("'ratio'")
+          .hasMessageContaining("number");
+    }
+
+    @Test
+    void a_record_parameter_cannot_carry_a_header() {
+      var sig = signature("headerOnRecord");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'item'")
+          .hasMessageContaining("string, integer or boolean");
+    }
+
+    @Test
+    void a_list_parameter_cannot_carry_a_header() {
+      var sig = signature("headerOnList");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'skus'")
+          .hasMessageContaining("array");
     }
   }
 
@@ -449,6 +578,59 @@ class ToolSchemaGeneratorTest {
       assertThat(generator.outputSchema(signature("object"))).isEmpty();
       assertThat(generator.outputSchema(signature("json"))).isEmpty();
       assertThat(generator.outputSchema(signature("jsonObject"))).isEmpty();
+    }
+  }
+
+  @Nested
+  class Global_naming_strategy {
+
+    private final ObjectMapper snakeCase =
+        JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+    private final ToolSchemaGenerator snakeCaseGenerator = new ToolSchemaGenerator(snakeCase);
+
+    @Test
+    void global_snake_case_strategy_names_schema_properties() {
+      var input = snakeCaseGenerator.inputSchema(signature("ship"));
+      var output = snakeCaseGenerator.outputSchema(signature("ship")).orElseThrow();
+
+      assertThat(deref(input, input.at("/properties/shipment")).get("properties").propertyNames())
+          .containsExactlyInAnyOrder("tracking_number", "item_count");
+      assertThat(deref(output, output).get("properties").propertyNames())
+          .containsExactlyInAnyOrder("tracking_number", "item_count");
+    }
+
+    @Test
+    void a_mixin_that_undoes_a_json_property_rename_wins_as_it_does_in_binding() {
+      ObjectMapper mixedIn =
+          JsonMapper.builder().addMixIn(Weather.class, WeatherMixin.class).build();
+      var schema =
+          new ToolSchemaGenerator(mixedIn).outputSchema(signature("weather")).orElseThrow();
+
+      assertThat(deref(schema, schema).get("properties").propertyNames())
+          .containsExactlyInAnyOrder("tempC", "sky");
+      assertThat(mixedIn.valueToTree(new Weather(20, "x", Sky.CLEAR)).has("tempC")).isTrue();
+    }
+
+    @Test
+    void binding_reads_the_advertised_snake_case_name() {
+      var input = snakeCaseGenerator.inputSchema(signature("ship"));
+      ObjectNode shipment = snakeCase.createObjectNode();
+      for (String name :
+          deref(input, input.at("/properties/shipment")).get("properties").propertyNames()) {
+        if (name.startsWith("tracking")) {
+          shipment.put(name, "1Z999");
+        } else {
+          shipment.put(name, 3);
+        }
+      }
+      ObjectNode arguments = snakeCase.createObjectNode();
+      arguments.set("shipment", shipment);
+      HandlerInvoker invoker =
+          new HandlerInvoker(signature("ship").handler(), new Tools(), snakeCase);
+
+      Object bound = invoker.invoke(arguments, null);
+
+      assertThat(bound).isEqualTo(new Shipment("1Z999", 3));
     }
   }
 }

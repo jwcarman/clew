@@ -17,7 +17,10 @@ package org.jwcarman.clew.http;
 
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 
-/** The one place that maps a JSON-RPC error code to the HTTP status that carries it. */
+/**
+ * The one place that maps the JSON-RPC error code of an engine response to the HTTP status that
+ * carries it. A message the controller rejects before dispatch is always 400, whatever its code.
+ */
 final class ErrorStatus {
 
   private static final int OK = 200;

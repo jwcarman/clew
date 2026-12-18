@@ -17,9 +17,10 @@
  * The MCP 2026-07-28 wire types, one record per type of the spec's schema.
  *
  * <p><strong>Public API.</strong> Together with {@code clew-api} this package is clew's semver
- * contract. Tools return its content and result types; build them with the static factories (such
- * as {@code TextContent.of} and {@code CallToolResult.of}) rather than the canonical constructors,
- * which gain a parameter whenever the spec adds a field. A factory takes the required fields only;
- * each optional field has a {@code with} method that returns a copy.
+ * contract. Tools, prompts, resources and completers return its content and result types; build
+ * them with the static factories (such as {@code TextContent.of}, {@code CallToolResult.of} and
+ * {@code GetPromptResult.of}) rather than the canonical constructors, which gain a parameter
+ * whenever the spec adds a field. A factory takes the required fields only; each optional field has
+ * a {@code with} method that returns a copy.
  */
 package org.jwcarman.clew.model;

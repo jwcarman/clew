@@ -1,0 +1,169 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.completion;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import org.jwcarman.clew.engine.handler.HandlerMethod;
+import org.jwcarman.clew.engine.handler.HandlerParameter;
+import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
+
+/**
+ * The completers a server offers, each for one argument of a registered prompt or one variable of a
+ * registered resource template.
+ *
+ * <p>Register the prompts and templates first: a completer is checked against them. Registration
+ * happens at startup, before requests are served. Lookups never lock: they read concurrent maps.
+ */
+public final class CompletionRegistry {
+
+  private final PromptRegistry prompts;
+  private final ResourceRegistry resources;
+  private final Map<Key, RegisteredCompletion> byKey = new ConcurrentHashMap<>();
+  private volatile boolean frozen;
+
+  /** A completer's identity: what it completes. */
+  private record Key(CompletionRef ref, String argument) {}
+
+  /** Creates a registry whose completers complete the arguments of these prompts and templates. */
+  public CompletionRegistry(PromptRegistry prompts, ResourceRegistry resources) {
+    this.prompts = Objects.requireNonNull(prompts, "prompts");
+    this.resources = Objects.requireNonNull(resources, "resources");
+  }
+
+  /**
+   * Registers a completer.
+   *
+   * @throws IllegalStateException if the prompt or template it completes does not exist; if the
+   *     argument it completes, or a parameter other than a {@code ClewContext}, is not one of that
+   *     prompt's arguments or template's variables; if another completer already completes the same
+   *     argument, naming both; or if the registry was frozen because the completion handlers were
+   *     already registered from it
+   */
+  public void register(RegisteredCompletion completion) {
+    CompletionSignature signature = completion.signature();
+    CompletionRef ref = signature.ref();
+    String subject = describe(signature);
+    if (frozen) {
+      throw new IllegalStateException(
+          "Cannot register %s: completers were already published".formatted(subject));
+    }
+    List<String> arguments =
+        argumentsOf(ref)
+            .orElseThrow(() ->
+                new IllegalStateException(
+                    "%s completes %s, which does not exist".formatted(subject, ref.describe())));
+    requireArgument(subject, "completes", signature.argument(), ref, arguments);
+    for (HandlerParameter parameter : signature.handler().parameters()) {
+      if (!parameter.isContext()) {
+        requireArgument(subject, "has parameter", parameter.name(), ref, arguments);
+      }
+    }
+    RegisteredCompletion existing =
+        byKey.putIfAbsent(new Key(ref, signature.argument()), completion);
+    if (existing != null) {
+      throw new IllegalStateException(
+          "%s and %s both complete argument '%s' of %s; keep one"
+              .formatted(
+                  describe(existing.signature()), subject, signature.argument(), ref.describe()));
+    }
+  }
+
+  /** Returns the completer of {@code argument} of {@code ref}, or empty if there is none. */
+  public Optional<RegisteredCompletion> find(CompletionRef ref, String argument) {
+    return Optional.ofNullable(byKey.get(new Key(ref, argument)));
+  }
+
+  /** Returns whether {@code ref} names a registered prompt or resource template. */
+  public boolean knows(CompletionRef ref) {
+    return argumentsOf(ref).isPresent();
+  }
+
+  /**
+   * Returns whether {@code argument} is an argument of the prompt, or a variable of the template,
+   * that {@code ref} names, whether or not a completer completes it.
+   */
+  public boolean knows(CompletionRef ref, String argument) {
+    return argumentsOf(ref).filter(arguments -> arguments.contains(argument)).isPresent();
+  }
+
+  /**
+   * Returns whether there is no completer: the one test of whether {@code completion/complete} and
+   * the {@code completions} capability exist.
+   */
+  public boolean isEmpty() {
+    return byKey.isEmpty();
+  }
+
+  /** Returns how many completers are registered. */
+  public int size() {
+    return byKey.size();
+  }
+
+  /**
+   * Returns whether {@code ref} is a resource reference naming a registered static resource, which
+   * has no arguments to complete.
+   */
+  public boolean namesStaticResource(CompletionRef ref) {
+    return !ref.isPrompt() && resources.find(ref.name()).isPresent();
+  }
+
+  /** Rejects every later registration; called once the completion handlers are registered. */
+  void freeze() {
+    frozen = true;
+  }
+
+  /** The argument names of the prompt, or the variables of the template, {@code ref} names. */
+  private Optional<List<String>> argumentsOf(CompletionRef ref) {
+    if (ref.isPrompt()) {
+      return prompts.find(ref.name()).map(prompt -> argumentNames(prompt.signature().handler()));
+    }
+    return resources
+        .findTemplate(ref.name())
+        .map(template -> template.signature().template().variables());
+  }
+
+  private static List<String> argumentNames(HandlerMethod handler) {
+    return handler.parameters().stream()
+        .filter(parameter -> !parameter.isContext())
+        .map(HandlerParameter::name)
+        .toList();
+  }
+
+  private static void requireArgument(
+      String subject, String role, String name, CompletionRef ref, List<String> arguments) {
+    if (!arguments.contains(name)) {
+      throw new IllegalStateException(
+          "%s %s '%s', which is not one of the %s of %s: %s"
+              .formatted(
+                  subject,
+                  role,
+                  name,
+                  ref.isPrompt() ? "arguments" : "variables",
+                  ref.describe(),
+                  arguments));
+    }
+  }
+
+  private static String describe(CompletionSignature signature) {
+    return HandlerMethod.describe(
+        CompletionSignature.LABEL, signature.handler().method(), signature.handler().beanClass());
+  }
+}

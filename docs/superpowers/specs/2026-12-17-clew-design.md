@@ -192,6 +192,11 @@ Nothing outside the task store holds state between requests:
 - no sticky routing;
 - no in-memory caches that affect correctness.
 
+One documented exception: each node keeps a map of its in-flight requests,
+keyed by principal and request id, so a `notifications/cancelled` can
+reach the running thread (§10). It only points at running threads; losing
+it loses nothing but a cancel.
+
 The `requestState` token is self-contained. The only configuration nodes
 must share is the token encryption key (§8.6) and, for multi-node tasks,
 the Redis store.
@@ -526,6 +531,21 @@ touches only that package. That includes:
   the security and observation context.
 - **Status mapping.** Unknown method gets `404`. Once a response has
   committed as SSE, errors are delivered in the stream.
+- **`notifications/cancelled`.** Honoured only from an authenticated
+  caller (the servlet `Principal`'s name) for a request the same principal
+  issued on this node; an anonymous cancel is ignored at DEBUG, since
+  request ids are small integers any client could guess. The engine keeps
+  an in-flight map keyed by principal and request id (the JSON text of the
+  id, so `1` and `"1"` differ) pointing at each running request's thread:
+  the one exception to the statelessness rule. An entry is removed however
+  its request ends (response, error, abort, timeout, disconnect or cancel).
+  An honoured cancel interrupts the thread and the exchange ends with no
+  JSON-RPC response: HTTP `204` with an empty body before any output, or
+  the end of the stream once it is SSE. A cancel that arrives after the
+  response, or names no running request, does nothing.
+  "Principal" means `Principal.getName()`: callers whose names are equal
+  share one cancel scope, so a deployment whose principal names are not
+  unique per user lets those users cancel each other's requests.
 
 ## 11. Slim OAuth2 (`clew-oauth2`)
 

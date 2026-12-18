@@ -19,7 +19,10 @@ package org.jwcarman.clew.engine.discover;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.prompt.PromptRegistry;
+import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.DiscoverResult;
@@ -48,15 +51,29 @@ public final class DiscoverHandler {
   }
 
   /**
-   * Returns the capabilities for the registered tools: the tools capability is present only when at
-   * least one tool is registered, and every other capability is absent.
+   * Returns the capabilities for the registered handlers: a primitive's capability is present
+   * exactly when at least one of its handlers is registered (its methods are registered then too),
+   * and every other capability is absent.
    *
-   * <p>The tool list never changes after startup, so {@code listChanged} is false.
+   * <p>No list changes after startup, so {@code listChanged} is false. Resource subscriptions are
+   * not implemented, so {@code resources.subscribe} is absent. The {@code completions} capability,
+   * present when there is a completer, is an empty object.
    */
-  public static ServerCapabilities capabilitiesFor(ToolRegistry tools) {
+  public static ServerCapabilities capabilitiesFor(
+      ToolRegistry tools,
+      PromptRegistry prompts,
+      ResourceRegistry resources,
+      CompletionRegistry completions) {
     ServerCapabilities.Tools toolsCapability =
         tools.all().isEmpty() ? null : new ServerCapabilities.Tools(false);
-    return new ServerCapabilities(null, null, null, null, toolsCapability, null);
+    ServerCapabilities.Prompts promptsCapability =
+        prompts.all().isEmpty() ? null : new ServerCapabilities.Prompts(false);
+    ServerCapabilities.Resources resourcesCapability =
+        resources.isEmpty() ? null : new ServerCapabilities.Resources(null, false);
+    ServerCapabilities.Completions completionsCapability =
+        completions.isEmpty() ? null : ServerCapabilities.Completions.of();
+    return new ServerCapabilities(
+        null, completionsCapability, promptsCapability, resourcesCapability, toolsCapability, null);
   }
 
   /**

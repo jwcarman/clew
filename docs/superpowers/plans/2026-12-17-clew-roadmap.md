@@ -7,12 +7,12 @@ is built as a sequence of milestone plans.
 - Each milestone ends with working, tested software.
 - Each gets its own detailed plan, written when the previous milestone
   lands, so it can build on what actually exists.
-- Only milestone 1 has a detailed plan so far.
+- Milestones 1 and 2 have detailed plans so far.
 
 | # | Milestone | Ends with | Design § |
 |---|---|---|---|
 | 1 | **Foundation: tools over HTTP** ([plan](2026-12-17-clew-m1-foundation.md)) | Build on oss-parent and the repo standard; native spike done; model, JSON-RPC core, dispatch, the tool parameter model, `@ClewTool`, `tools/list`, `tools/call`, `server/discover`, streamable HTTP, the starter; conformance passing for tools and discovery on the JVM | 3, 5, 6, 7, 10, 13 (spike) |
-| 2 | **Remaining primitives** | Prompts, resources, resource templates, completions; progress notifications through the SSE path; conformance for those scenarios | 5, 7, 10 |
+| 2 | **Remaining primitives** ([plan](2026-12-18-clew-m2-primitives.md)) | Prompts, resources, resource templates, completions; progress notifications through the SSE path; conformance for those scenarios | 5, 7, 10 |
 | 3 | **Journaled replay** | Journal model, `ctx.elicit` (`ElicitResult`), `ctx.step`, execution IDs and `StepKey`, the encrypted `requestState` token with key rotation, size cap, identity binding; conformance for elicitation via `input_required` | 8 |
 | 4 | **Tasks, single node** | `@ClewTask` decision rule, `TaskStore` SPI and in-memory store, task runner with leases and heartbeats, takeover (`RESUME`/`FAIL`), cancellation by interrupt, ownership checks, the isolated wire-mapping package; conformance for the tasks scenarios | 9 |
 | 5 | **Redis and multi-node** | `clew-redis` store and cancel channel; Testcontainers multi-node tests (takeover resumes at the first unfinished step, cross-node cancel, exactly-once resume) | 9, 14 |

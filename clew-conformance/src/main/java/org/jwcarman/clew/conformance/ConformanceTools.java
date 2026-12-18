@@ -16,8 +16,11 @@
 
 package org.jwcarman.clew.conformance;
 
+import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.model.AudioContent;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.EmbeddedResource;
@@ -36,8 +39,11 @@ public class ConformanceTools {
   static final String SILENT_WAV =
       "UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==";
 
-  /** The two ~50 ms waits between the scenario's three progress steps. */
-  private static final long PROGRESS_RUN_MILLIS = 100;
+  /** The scenario's wait between two progress steps. */
+  private static final long PROGRESS_STEP_MILLIS = 50;
+
+  /** The scenario's total, which its three steps reach. */
+  private static final double PROGRESS_TOTAL = 100;
 
   @ClewTool(name = "test_simple_text", description = "Returns simple text content")
   public String simpleText() {
@@ -74,18 +80,32 @@ public class ConformanceTools {
                 .withMimeType("application/json")));
   }
 
+  /**
+   * Mirrors its {@code region} argument into the {@code Mcp-Param-Region} header, for the draft
+   * suite's {@code http-custom-header-server-validation} scenario (SEP-2243).
+   */
+  @ClewTool(name = "test_header_param", description = "Routes to a region named in a header")
+  public String headerParam(
+      @ClewParam(header = "Region", description = "The region to route to") String region) {
+    return "Routed to " + region;
+  }
+
   @ClewTool(name = "test_error_handling", description = "Always fails")
   public String errorHandling() {
     throw new ClewToolException("This tool intentionally returns an error for testing");
   }
 
   /**
-   * Runs as long as the scenario expects. It does not report progress yet: tools get a progress API
-   * in milestone 2, so {@code tools-call-with-progress} is an expected failure until then.
+   * Reports 0/100, 50/100 and 100/100 with about 50 ms between them, as the scenario asks. Without
+   * a {@code progressToken} in the request, {@code progress} does nothing and the tool just waits.
    */
-  @ClewTool(name = "test_tool_with_progress", description = "Runs for about 100 ms")
-  public String toolWithProgress() throws InterruptedException {
-    Thread.sleep(PROGRESS_RUN_MILLIS);
+  @ClewTool(name = "test_tool_with_progress", description = "Reports progress in three steps")
+  public String toolWithProgress(ClewContext ctx) throws InterruptedException {
+    ctx.progress(Progress.of(0).withTotal(PROGRESS_TOTAL));
+    Thread.sleep(PROGRESS_STEP_MILLIS);
+    ctx.progress(Progress.of(50).withTotal(PROGRESS_TOTAL));
+    Thread.sleep(PROGRESS_STEP_MILLIS);
+    ctx.progress(Progress.of(100).withTotal(PROGRESS_TOTAL));
     return "Progress tool completed";
   }
 }

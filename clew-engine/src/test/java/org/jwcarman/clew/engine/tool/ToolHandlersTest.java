@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -25,17 +26,15 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import java.io.Serial;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -47,29 +46,56 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
-import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.ResultType;
+import org.jwcarman.clew.model.SpecSchema;
+import org.jwcarman.clew.model.TextContent;
 import org.slf4j.LoggerFactory;
+import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolHandlersTest {
 
   record Sum(int total) {}
+
+  enum Sky {
+    CLEAR,
+    CLOUDY
+  }
 
   static class OrderNotFound extends Exception {
     @Serial private static final long serialVersionUID = 1L;
@@ -105,6 +131,14 @@ class ToolHandlersTest {
 
   static class ReturnsNothing extends RuntimeException {
     @Serial private static final long serialVersionUID = 1L;
+  }
+
+  static class CityMissing extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    CityMissing(String message) {
+      super(message);
+    }
   }
 
   public static class Unserializable {
@@ -156,7 +190,7 @@ class ToolHandlersTest {
 
     @ClewTool
     public String reject() {
-      throw new ClewException.InvalidParams("nope");
+      throw new JsonRpcException.InvalidParams("nope");
     }
 
     @ClewTool
@@ -211,6 +245,18 @@ class ToolHandlersTest {
     }
 
     @ClewTool
+    public String protocolFailure() {
+      throw new ClewProtocolException(
+          ProtocolError.of(-32000, "Unknown city").withData(Map.of("city", "Atlantis")),
+          new IllegalStateException("cause secret"));
+    }
+
+    @ClewTool
+    public String cityMissing() {
+      throw new CityMissing("city secret");
+    }
+
+    @ClewTool
     public String blankMessage() {
       throw new ClewToolException(" ");
     }
@@ -248,11 +294,48 @@ class ToolHandlersTest {
     public String strayInterrupt() {
       throw new IllegalStateException(new InterruptedException("not a cancellation"));
     }
+
+    /** Mirrors three arguments into {@code Mcp-Param-*} headers. */
+    @ClewTool
+    public String route(
+        @ClewParam(header = "Region") String region,
+        @ClewParam(header = "Priority") Optional<Integer> priority,
+        @ClewParam(header = "Verbose") Optional<Boolean> verbose,
+        String query) {
+      return "%s %s %s %s".formatted(region, priority.orElse(null), verbose.orElse(null), query);
+    }
+
+    /** Mirrors an enum and a long argument into headers. */
+    @ClewTool
+    public String routeMore(
+        @ClewParam(header = "Sky") Optional<Sky> sky,
+        @ClewParam(header = "Count") Optional<Long> count) {
+      return sky.orElse(null) + " " + count.orElse(null);
+    }
+
+    /** Reports two progress steps, then whether it saw a cancellation. */
+    @ClewTool
+    public String steps(ClewContext ctx) {
+      ctx.progress(Progress.of(1).withTotal(2));
+      ctx.progress(Progress.of(2).withTotal(2).withMessage("done"));
+      return ctx.isCancelled() ? "cancelled" : "finished";
+    }
+
+    @ClewTool
+    public CallToolResult resultWithoutContent() {
+      return new CallToolResult(null, ResultType.COMPLETE, null, null, null);
+    }
+
+    @ClewTool
+    public CallToolResult resultHoldingNull() {
+      return new CallToolResult(
+          null, ResultType.COMPLETE, Arrays.asList(TextContent.of("a"), null), null, null);
+    }
   }
 
-  private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
-  private static final SchemaRegistry SCHEMAS =
-      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
+  private static final RequestContext CTX =
+      RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final ToolRegistry tools = new ToolRegistry();
@@ -289,8 +372,16 @@ class ToolHandlersTest {
                 e -> {
                   throw new IllegalStateException("translator secret");
                 }),
-            ClewExceptionTranslator.of(ReturnsNothing.class, e -> null));
-    new ToolHandlers(tools, new ToolResultMapper(json), new ExceptionTranslators(translators), json)
+            ClewExceptionTranslator.of(ReturnsNothing.class, e -> null),
+            ClewExceptionTranslator.of(
+                CityMissing.class, e -> ProtocolError.invalidParams("No such city")));
+    ExceptionTranslators registered = new ExceptionTranslators(translators);
+    new ToolHandlers(
+            tools,
+            new ToolResultMapper(json),
+            registered,
+            new HandlerFailures(registered, json, json),
+            json)
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
@@ -315,13 +406,17 @@ class ToolHandlersTest {
         sig,
         schemas.inputSchema(sig),
         schemas.outputSchema(sig).orElse(null),
-        new ToolInvoker(sig, bean, json));
+        new HandlerInvoker(sig.handler(), bean, json));
   }
 
   private void send(String method, String params) {
+    send(method, params, CTX);
+  }
+
+  private void send(String method, String params, RequestContext ctx) {
     engine.handle(
         new JsonRpcRequest(json.getNodeFactory().numberNode(7), method, json.readTree(params)),
-        CTX,
+        ctx,
         sink);
   }
 
@@ -340,9 +435,7 @@ class ToolHandlersTest {
   }
 
   private static List<Error> validate(String definition, JsonNode node) {
-    Schema schema =
-        SCHEMAS.getSchema(SchemaLocation.of("classpath:mcp/schema.json#/$defs/" + definition));
-    return schema.validate(node.toString(), InputFormat.JSON);
+    return SpecSchema.definition(definition).validate(node.toString(), InputFormat.JSON);
   }
 
   @Nested
@@ -358,7 +451,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(26);
+      assertThat(listed).hasSize(33);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -367,6 +460,32 @@ class ToolHandlersTest {
           .isEqualTo("Who to greet");
       assertThat(greet.has("outputSchema")).isFalse();
       assertThat(find(listed, "add").get("outputSchema").get("properties").has("total")).isTrue();
+    }
+
+    @Test
+    void cursor_is_invalid_params() {
+      send("tools/list", "{\"cursor\":\"abc\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Invalid cursor");
+    }
+
+    @Test
+    void tools_methods_only_with_tools() {
+      MethodRegistry empty = new MethodRegistry();
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+
+      new ToolHandlers(
+              new ToolRegistry(),
+              new ToolResultMapper(json),
+              none,
+              new HandlerFailures(none, json, json),
+              json)
+          .registerWith(empty);
+
+      assertThat(empty.find("tools/list")).isEmpty();
+      assertThat(empty.find("tools/call")).isEmpty();
     }
 
     private JsonNode find(JsonNode listed, String name) {
@@ -476,6 +595,13 @@ class ToolHandlersTest {
     }
 
     @Test
+    void an_unknown_tool_name_is_echoed_without_control_characters() {
+      call("{\"name\":\"no\\npe\\u0007\"}");
+
+      assertThat(onlyError().message()).isEqualTo("Unknown tool: nope");
+    }
+
+    @Test
     void tool_missing_argument_is_an_error_result_naming_it() {
       call("{\"name\":\"greet\",\"arguments\":{}}");
 
@@ -534,6 +660,30 @@ class ToolHandlersTest {
           .isExactlyInstanceOf(AssertionError.class)
           .hasMessage("an Error, not an Exception");
       assertThat(sink.responses()).isEmpty();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void protocol_exception_from_a_tool_is_a_json_rpc_error() {
+      call("{\"name\":\"protocol-failure\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(-32000);
+      assertThat(error.message()).isEqualTo("Unknown city");
+      assertThat(error.data().get("city").asString()).isEqualTo("Atlantis");
+      assertThat(error.toString()).doesNotContain("cause secret");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void translator_protocol_error_is_a_json_rpc_error() {
+      call("{\"name\":\"city-missing\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("No such city");
+      assertThat(error.data()).isNull();
+      assertThat(error.toString()).doesNotContain("city secret");
       assertThat(warnings()).isEmpty();
     }
 
@@ -757,6 +907,32 @@ class ToolHandlersTest {
       assertThat(result.toString()).doesNotContain("locked");
       assertThat(warnings()).hasSize(1);
     }
+
+    @Test
+    void a_returned_result_without_content_is_a_generic_tool_error_and_a_warning() {
+      call("{\"name\":\"result-without-content\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("'result-without-content'")
+                  .contains("null content"));
+    }
+
+    @Test
+    void a_returned_result_holding_a_null_block_is_a_generic_tool_error_and_a_warning() {
+      call("{\"name\":\"result-holding-null\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("'result-holding-null'")
+                  .contains("null content block"));
+    }
   }
 
   @Nested
@@ -787,6 +963,375 @@ class ToolHandlersTest {
       assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(error.message()).doesNotContain("cannot serialize");
       assertThat(warnings()).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Progress_from_a_tool {
+
+    private RequestContext withToken(JsonNode token) {
+      return RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), token));
+    }
+
+    @Test
+    void a_tool_reports_progress_with_the_request_token_before_its_result() {
+      send(
+          "tools/call", "{\"name\":\"steps\"}", withToken(json.getNodeFactory().stringNode("abc")));
+
+      assertThat(sink.events()).hasSize(3);
+      assertThat(sink.events().subList(0, 2))
+          .extracting(JsonRpcNotification.class::cast)
+          .extracting(JsonRpcNotification::method, n -> n.params().toString())
+          .containsExactly(
+              tuple(
+                  "notifications/progress",
+                  "{\"progressToken\":\"abc\",\"progress\":1.0,\"total\":2.0}"),
+              tuple(
+                  "notifications/progress",
+                  "{\"progressToken\":\"abc\",\"progress\":2.0,\"total\":2.0,"
+                      + "\"message\":\"done\"}"));
+      assertThat(sink.events().get(2)).isInstanceOf(JsonRpcResult.class);
+      assertThat(onlyResult().toString()).contains("finished");
+    }
+
+    @Test
+    void a_tool_without_a_token_sends_only_its_result() {
+      call("{\"name\":\"steps\"}");
+
+      assertThat(sink.events()).hasSize(1);
+      assertThat(onlyResult().toString()).contains("finished");
+    }
+
+    @Test
+    void a_context_without_meta_reports_no_progress() {
+      RecordingSink direct = new RecordingSink();
+      JsonNode result =
+          methods
+              .find("tools/call")
+              .orElseThrow()
+              .handle(json.readTree("{\"name\":\"steps\"}"), RequestContext.of(null), direct);
+
+      assertThat(direct.events()).isEmpty();
+      assertThat(result.toString()).contains("finished");
+    }
+
+    @Test
+    void the_context_is_not_an_argument_of_the_tool() {
+      call("{\"name\":\"steps\",\"arguments\":{\"ctx\":\"not a context\"}}");
+
+      assertThat(onlyResult().path("isError").asBoolean()).isFalse();
+    }
+  }
+
+  @Nested
+  class Header_parameters {
+
+    private void route(String arguments, Map<String, String> headers) {
+      send(
+          "tools/call",
+          "{\"name\":\"route\",\"arguments\":" + arguments + "}",
+          CTX.withParamHeaders(headers));
+    }
+
+    private void assertHeaderMismatch(String header) {
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH);
+      assertThat(error.message()).contains("Mcp-Param-" + header);
+    }
+
+    @Test
+    void matching_header_passes() {
+      route("{\"region\":\"us-west1\",\"query\":\"q\"}", Map.of("region", "us-west1"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("us-west1 null null q");
+    }
+
+    @Test
+    void a_base64_header_is_decoded_before_comparing() {
+      route(
+          "{\"region\":\"Hello, 世界\",\"query\":\"q\"}",
+          Map.of("region", "=?base64?SGVsbG8sIOS4lueVjA==?="));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).startsWith("Hello, 世界");
+    }
+
+    @Test
+    void integers_and_booleans_compare_by_their_text() {
+      route(
+          "{\"region\":\"r\",\"priority\":42,\"verbose\":false,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "42.0", "verbose", "false"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r 42 false q");
+    }
+
+    @Test
+    void missing_header_with_body_value_is_header_mismatch() {
+      route("{\"region\":\"us-west1\",\"query\":\"q\"}", Map.of());
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void mismatched_header_is_header_mismatch() {
+      route("{\"region\":\"us-west1\",\"query\":\"q\"}", Map.of("region", "eu-west1"));
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void invalid_base64_is_header_mismatch() {
+      route("{\"region\":\"Hello\",\"query\":\"q\"}", Map.of("region", "=?base64?SGVsbG8?="));
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void a_header_without_an_argument_is_header_mismatch() {
+      route("{\"region\":\"r\",\"query\":\"q\"}", Map.of("region", "r", "priority", "1"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_null_argument_expects_no_header() {
+      route("{\"region\":\"r\",\"priority\":null,\"query\":\"q\"}", Map.of("region", "r"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r null null q");
+    }
+
+    @Test
+    void a_differently_written_integer_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"priority\":42,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "forty-two"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_boolean_header_must_be_lower_case() {
+      route(
+          "{\"region\":\"r\",\"verbose\":true,\"query\":\"q\"}",
+          Map.of("region", "r", "verbose", "TRUE"));
+
+      assertHeaderMismatch("Verbose");
+    }
+
+    @Test
+    void a_non_scalar_argument_is_header_mismatch() {
+      route("{\"region\":{\"name\":\"r\"},\"query\":\"q\"}", Map.of("region", "r"));
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void headers_of_arguments_without_a_header_are_ignored() {
+      route("{\"region\":\"r\",\"query\":\"q\"}", Map.of("region", "r", "query", "other"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r null null q");
+    }
+
+    private void routeMore(String arguments, Map<String, String> headers) {
+      send(
+          "tools/call",
+          "{\"name\":\"route-more\",\"arguments\":" + arguments + "}",
+          CTX.withParamHeaders(headers));
+    }
+
+    @Test
+    void a_fractional_number_for_an_integer_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"priority\":1.5,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "1.5"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_number_for_a_boolean_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"verbose\":1,\"query\":\"q\"}",
+          Map.of("region", "r", "verbose", "1"));
+
+      assertHeaderMismatch("Verbose");
+    }
+
+    @Test
+    void a_number_for_an_enum_is_header_mismatch() {
+      routeMore("{\"sky\":0}", Map.of("sky", "0"));
+
+      assertHeaderMismatch("Sky");
+    }
+
+    @Test
+    void an_enum_matches_its_constant() {
+      routeMore("{\"sky\":\"CLEAR\"}", Map.of("sky", "CLEAR"));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("CLEAR null");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "1.0"})
+    void a_number_for_a_string_is_header_mismatch(String header) {
+      route("{\"region\":1,\"query\":\"q\"}", Map.of("region", header));
+
+      assertHeaderMismatch("Region");
+    }
+
+    @Test
+    void a_string_for_an_integer_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"priority\":\"01\",\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "1"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e0", "+1", "01", "1.", ".0", "-0x1", " 1"})
+    void an_integer_header_must_be_a_plain_decimal(String header) {
+      route(
+          "{\"region\":\"r\",\"priority\":1,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", header));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void an_infinite_number_is_header_mismatch() {
+      route(
+          "{\"region\":\"r\",\"priority\":1e400,\"query\":\"q\"}",
+          Map.of("region", "r", "priority", "1"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9007199254740991", "-9007199254740991"})
+    void integers_at_the_safe_range_limits_pass(String value) {
+      routeMore("{\"count\":" + value + "}", Map.of("count", value));
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("null " + value);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9007199254740992", "-9007199254740992"})
+    void integers_beyond_the_safe_range_are_header_mismatch(String value) {
+      routeMore("{\"count\":" + value + "}", Map.of("count", value));
+
+      assertHeaderMismatch("Count");
+    }
+
+    @Test
+    void a_supplied_schema_header_is_matched_by_its_advertised_type() throws Exception {
+      // A supplied header type must suit the Java type, so it is the generated type: a number is
+      // no match for a "string" header, even when its digits equal the header's.
+      Method method =
+          Tools.class.getMethod(
+              "route", String.class, Optional.class, Optional.class, String.class);
+      ObjectNode supplied =
+          json.readValue(
+              """
+              {"type": "object",
+               "properties": {"region": {"type": "string", "x-mcp-header": "Region"},
+                              "priority": {"type": "integer", "x-mcp-header": "Priority"},
+                              "verbose": {"type": "boolean", "x-mcp-header": "Verbose"},
+                              "query": {"type": "string"}},
+               "required": ["region", "query"]}\
+              """,
+              ObjectNode.class);
+      ToolRegistry registry = new ToolRegistry();
+      registry.register(
+          registered(method, new Tools(), new ToolSchemaGenerator(json)).withInputSchema(supplied));
+      MethodRegistry own = new MethodRegistry();
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+      new ToolHandlers(
+              registry,
+              new ToolResultMapper(json),
+              none,
+              new HandlerFailures(none, json, json),
+              json)
+          .registerWith(own);
+      MethodHandler call = own.find("tools/call").orElseThrow();
+      JsonNode params =
+          json.readTree("{\"name\":\"route\",\"arguments\":{\"region\":7,\"query\":\"q\"}}");
+      RequestContext headers = CTX.withParamHeaders(Map.of("region", "7"));
+
+      assertThatThrownBy(() -> call.handle(params, headers, sink))
+          .isInstanceOfSatisfying(
+              JsonRpcException.ProtocolError.class,
+              e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH));
+    }
+
+    @Test
+    void the_mismatch_message_never_echoes_the_values() {
+      route("{\"region\":\"secret-a\",\"query\":\"q\"}", Map.of("region", "secret-b"));
+
+      assertThat(onlyError().message()).doesNotContain("secret");
+    }
+  }
+
+  @Nested
+  class Hostile_binding_mapper {
+
+    private final JsonMapper hostile =
+        JsonMapper.builder()
+            .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+            .changeDefaultPropertyInclusion(
+                inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_EMPTY))
+            .enable(SerializationFeature.WRAP_ROOT_VALUE)
+            .activateDefaultTyping(
+                BasicPolymorphicTypeValidator.builder().allowIfBaseType(Object.class).build(),
+                DefaultTyping.NON_FINAL)
+            .build();
+
+    private MethodRegistry registered() throws Exception {
+      ToolSchemaGenerator schemas = new ToolSchemaGenerator(hostile);
+      ToolRegistry registry = new ToolRegistry();
+      for (Method method :
+          List.of(
+              Tools.class.getMethod("add", int.class, int.class),
+              Tools.class.getMethod("nothing"))) {
+        registry.register(
+            RegisteredTool.of(
+                ToolSignature.of(method, Tools.class), schemas, new Tools(), hostile));
+      }
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+      MethodRegistry own = new MethodRegistry();
+      new ToolHandlers(
+              registry,
+              new ToolResultMapper(hostile),
+              none,
+              new HandlerFailures(none, json, hostile),
+              json)
+          .registerWith(own);
+      return own;
+    }
+
+    private JsonNode envelope(MethodRegistry own, String method, String params) {
+      JsonNode result = own.find(method).orElseThrow().handle(json.readTree(params), CTX, sink);
+      return new JsonRpcCodec(json)
+          .write(new JsonRpcResult(JsonNodeFactory.instance.numberNode(1), result));
+    }
+
+    @Test
+    void list_and_call_envelopes_keep_the_spec_names_and_empty_values() throws Exception {
+      MethodRegistry own = registered();
+
+      JsonNode list = envelope(own, "tools/list", "{}");
+      JsonNode added =
+          envelope(own, "tools/call", "{\"name\":\"add\",\"arguments\":{\"a\":1,\"b\":2}}");
+      JsonNode nothing = envelope(own, "tools/call", "{\"name\":\"nothing\"}");
+
+      assertThat(list.get("jsonrpc").asString()).isEqualTo("2.0");
+      assertThat(list.get("result").propertyNames()).contains("resultType", "ttlMs", "tools");
+      assertThat(list.at("/result/tools/0").propertyNames()).contains("inputSchema");
+      assertThat(added.get("result").propertyNames())
+          .contains("resultType", "content", "structuredContent")
+          .doesNotContain("result_type", "structured_content");
+      assertThat(nothing.at("/result/content").isArray()).isTrue();
+      assertThat(nothing.at("/result/content")).isEmpty();
     }
   }
 
