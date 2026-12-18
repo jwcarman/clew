@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 /**
- * Resources: signatures, the registry, result mapping and the {@code resources/list} and {@code
- * resources/read} handlers, built on the shared handler model of {@code engine.handler}.
+ * Resources and resource templates: signatures, the registry, result mapping and the {@code
+ * resources/list}, {@code resources/templates/list} and {@code resources/read} handlers, built on
+ * the shared handler model of {@code engine.handler}.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. Write against {@code clew-api} and {@code clew-model} instead.

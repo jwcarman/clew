@@ -17,9 +17,12 @@ package org.jwcarman.clew.conformance;
 
 import java.util.Base64;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceTemplate;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 /**
- * The resources the conformance suite's resources scenarios read, at the URIs the suite expects.
+ * The resources and the resource template the conformance suite's resources scenarios read, at the
+ * URIs the suite expects.
  */
 public class ConformanceResources {
 
@@ -39,5 +42,19 @@ public class ConformanceResources {
       mimeType = "image/png")
   public byte[] staticBinary() {
     return Base64.getDecoder().decode(ConformanceTools.RED_PIXEL_PNG);
+  }
+
+  @ClewResourceTemplate(
+      uriTemplate = "test://template/{id}/data",
+      name = "template-data",
+      description = "A resource template that substitutes its id",
+      mimeType = "application/json")
+  public String templateData(String id) {
+    return JsonNodeFactory.instance
+        .objectNode()
+        .put("id", id)
+        .put("templateTest", true)
+        .put("data", "Data for ID: " + id)
+        .toString();
   }
 }

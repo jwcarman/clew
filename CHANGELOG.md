@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A primitive's JSON-RPC methods are registered, and its capability advertised in
   `server/discover`, only when it has at least one entry: `tools/list` and `tools/call` on a
   server with no tools now get -32601 (method not found) instead of an empty list.
-- A `cursor` on `tools/list`, `prompts/list` or `resources/list` gets -32602 "Invalid cursor":
+- A `cursor` on `tools/list`, `prompts/list`, `resources/list` or `resources/templates/list`
+  gets -32602 "Invalid cursor":
   clew never issues one.
 
 ### Added
@@ -73,8 +74,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Prompts (`clew-api`): `@ClewPrompt(name, title, description)` on a Spring bean method, with
   `prompts/list` and `prompts/get`. An empty `name` means the method name in kebab-case, as for
   tools. Each parameter is a prompt argument (named and described with `@ClewParam`; a
-  `ClewContext` parameter is not one) and must be a `String`, a primitive or its wrapper, an
-  enum, or an `Optional` of one of those; any other type fails startup naming the parameter. A
+  `ClewContext` parameter is not one) of any type the `StringConverter` converts (see below); any
+  other type fails startup naming the parameter, and a value that fails to convert gets -32602
+  naming the argument (never echoing the value). A
   prompt returns a `String` (one user text message), any content block (one user message), a
   `PromptMessage`, a `List<PromptMessage>` (or a subtype, or `List<? extends PromptMessage>`;
   sent with the prompt's description) or a whole
@@ -105,6 +107,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ClewProtocolException`; a list holding `null` gets -32603 and a WARN. The `Mcp-Name` header
   must equal `params.uri` on `resources/read`. Resource methods follow the startup rules of tool
   methods, and two resources at one URI fail startup naming both beans.
+- Resource templates (`clew-api`): `@ClewResourceTemplate(uriTemplate, name, title, description,
+  mimeType)` on a Spring bean method, with `resources/templates/list`; `resources/read` now
+  resolves a URI to a static resource first, then to the first matching template. A template
+  uses RFC 6570 `{name}` (one or more characters other than `/`, `?` and `#`) and `{+name}`
+  (which also spans `/`, never `?` or `#`); every other operator, a modifier or a list fails
+  startup, as does a repeated variable or a template without a scheme. Variable values are
+  percent-decoded (`%XX` as UTF-8, `+` stays literal); a malformed escape matches nothing, so
+  the client gets "Resource not found", never an internal error. Templates are tried by most
+  literal characters, then fewer `{+name}` variables, then registration order; two templates
+  that differ only in their variable names fail startup naming both. The method's parameters
+  (besides a `ClewContext`) must be exactly the template's variables, converted from their
+  strings by the `StringConverter`. Contents built from a `String` or `byte[]` carry the
+  requested URI. `resources/list`, `resources/templates/list` and `resources/read` are
+  registered, and the `resources` capability advertised, when there is any resource or template.
+- `StringConverter` (`clew-engine`, a supported override seam): converts prompt arguments and
+  resource template variables from their strings. The engine's `DefaultStringConverter` handles
+  `String`, primitives and wrappers, enums (by constant name), `UUID`, `URI`, `BigInteger`,
+  `BigDecimal`, the `java.time` value types (ISO-8601) and an `Optional` of any of them. Under
+  Spring Boot the auto-configured converter is Spring's: Boot's `ApplicationConversionService`
+  with every `Converter`, `GenericConverter` and `Formatter` bean added, so an application type
+  with a converter works as for a `@PathVariable`. A `StringConverter` bean of your own replaces
+  it.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema.

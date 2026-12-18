@@ -19,10 +19,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Type;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -32,6 +35,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.engine.handler.DefaultStringConverter;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.GetPromptResult;
 import org.jwcarman.clew.model.ImageContent;
@@ -41,6 +46,8 @@ import org.jwcarman.clew.model.TextContent;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class PromptSignatureTest {
+
+  private static final StringConverter STRINGS = new DefaultStringConverter();
 
   enum Tone {
     FORMAL,
@@ -77,6 +84,11 @@ class PromptSignatureTest {
     @ClewPrompt
     public String record(Person person) {
       return person.name();
+    }
+
+    @ClewPrompt
+    public String identified(UUID id, Optional<LocalDate> since) {
+      return id + " " + since;
     }
 
     @ClewPrompt
@@ -158,7 +170,7 @@ class PromptSignatureTest {
   }
 
   private static PromptSignature signature(String name) {
-    return PromptSignature.of(declared(name), Prompts.class);
+    return PromptSignature.of(declared(name), Prompts.class, STRINGS);
   }
 
   private static String subject(String method) {
@@ -195,7 +207,7 @@ class PromptSignatureTest {
     void header_unsafe_name_fails_startup(String method) {
       var m = declared(method);
 
-      assertThatThrownBy(() -> PromptSignature.of(m, Prompts.class))
+      assertThatThrownBy(() -> PromptSignature.of(m, Prompts.class, STRINGS))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(subject(method))
           .hasMessageContaining("Mcp-Name")
@@ -227,10 +239,38 @@ class PromptSignatureTest {
     void record_parameter_fails_startup() {
       var m = declared("record");
 
-      assertThatThrownBy(() -> PromptSignature.of(m, Prompts.class))
+      assertThatThrownBy(() -> PromptSignature.of(m, Prompts.class, STRINGS))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(subject("record"))
           .hasMessageContaining("'person'");
+    }
+
+    @Test
+    void any_type_the_converter_converts_is_an_argument() {
+      assertThat(signature("identified").arguments())
+          .containsExactly(
+              new PromptArgument("id", null, null, true),
+              new PromptArgument("since", null, null, false));
+    }
+
+    @Test
+    void the_converter_in_use_decides_which_types_are_arguments() {
+      var m = declared("record");
+      StringConverter people =
+          new StringConverter() {
+            @Override
+            public boolean canConvert(Type target) {
+              return target == Person.class;
+            }
+
+            @Override
+            public Object convert(String value, Type target) {
+              return new Person(value);
+            }
+          };
+
+      assertThat(PromptSignature.of(m, Prompts.class, people).arguments())
+          .containsExactly(new PromptArgument("person", null, null, true));
     }
   }
 
@@ -259,7 +299,7 @@ class PromptSignatureTest {
     void unsupported_return_type_fails_startup(String method) {
       var m = declared(method);
 
-      assertThatThrownBy(() -> PromptSignature.of(m, Prompts.class))
+      assertThatThrownBy(() -> PromptSignature.of(m, Prompts.class, STRINGS))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(subject(method))
           .hasMessageContaining("GetPromptResult");

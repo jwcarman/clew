@@ -22,8 +22,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -88,6 +90,42 @@ class HandlerInvokerTest {
 
     public String failChecked() throws IOException {
       throw new IOException("disk");
+    }
+  }
+
+  enum Size {
+    SMALL,
+    LARGE
+  }
+
+  static class StringHandlers {
+    public String order(long id, Size size, Optional<Integer> count, ClewContext ctx) {
+      return id + " " + size + " " + count.map(String::valueOf).orElse("none") + " " + ctx;
+    }
+
+    public String echo(String text) {
+      return text;
+    }
+
+    public String echoOptional(@ClewParam(required = false) String text) {
+      return String.valueOf(text);
+    }
+  }
+
+  /** Shouts every value back; "nothing" converts to null and "bad" is not a valid value. */
+  static final class ShoutingConverter implements StringConverter {
+    @Override
+    public boolean canConvert(Type target) {
+      return target == String.class;
+    }
+
+    @Override
+    public Object convert(String value, Type target) {
+      return switch (value) {
+        case "nothing" -> null;
+        case "bad" -> throw new IllegalArgumentException("bad value secret");
+        default -> value.toUpperCase(Locale.ROOT);
+      };
     }
   }
 
@@ -295,6 +333,99 @@ class HandlerInvokerTest {
       assertThatThrownBy(() -> invoker.invoke(args, NONE))
           .isInstanceOf(RuntimeException.class)
           .hasCauseExactlyInstanceOf(IOException.class);
+    }
+  }
+
+  @Nested
+  class String_binding {
+
+    private final StringConverter converter = new DefaultStringConverter();
+
+    private HandlerInvoker invoker(String name, StringConverter with) {
+      return new HandlerInvoker(handler(StringHandlers.class, name), new StringHandlers(), with);
+    }
+
+    @Test
+    void converts_each_string_with_the_converter_and_injects_the_context() {
+      var ctx = new StubContext();
+
+      Object result =
+          invoker("order", converter)
+              .invoke(json("{\"id\":\"42\",\"size\":\"LARGE\",\"count\":\"3\"}"), ctx);
+
+      assertThat(result).isEqualTo("42 LARGE 3 " + ctx);
+    }
+
+    @Test
+    void an_absent_optional_binds_empty() {
+      Object result =
+          invoker("order", converter).invoke(json("{\"id\":\"7\",\"size\":\"SMALL\"}"), NONE);
+
+      assertThat(result).isEqualTo("7 SMALL none null");
+    }
+
+    @Test
+    void a_custom_converter_is_used() {
+      Object result =
+          invoker("echo", new ShoutingConverter()).invoke(json("{\"text\":\"hi\"}"), NONE);
+
+      assertThat(result).isEqualTo("HI");
+    }
+
+    @Test
+    void a_value_the_converter_rejects_is_an_argument_exception_naming_it() {
+      var invoker = invoker("order", converter);
+      var arguments = json("{\"id\":\"forty-two\",\"size\":\"LARGE\"}");
+
+      assertThatThrownBy(() -> invoker.invoke(arguments, NONE))
+          .asInstanceOf(InstanceOfAssertFactories.type(ArgumentException.class))
+          .satisfies(e -> {
+            assertThat(e.parameterName()).isEqualTo("id");
+            assertThat(e.getMessage())
+                .isEqualTo("Invalid value for argument 'id'")
+                .doesNotContain("forty-two");
+            assertThat(e.getCause()).isInstanceOf(IllegalArgumentException.class);
+          });
+    }
+
+    @Test
+    void a_missing_required_value_is_an_argument_exception_naming_it() {
+      var invoker = invoker("order", converter);
+      var arguments = json("{\"size\":\"LARGE\"}");
+
+      assertThatThrownBy(() -> invoker.invoke(arguments, NONE))
+          .isInstanceOf(ArgumentException.class)
+          .hasMessage("Missing required argument 'id'");
+    }
+
+    @Test
+    void a_null_conversion_of_a_required_value_is_invalid() {
+      var invoker = invoker("echo", new ShoutingConverter());
+      var arguments = json("{\"text\":\"nothing\"}");
+
+      assertThatThrownBy(() -> invoker.invoke(arguments, NONE))
+          .isInstanceOf(ArgumentException.class)
+          .hasMessage("Invalid value for argument 'text'");
+    }
+
+    @Test
+    void a_null_conversion_of_an_optional_value_is_absent() {
+      Object result =
+          invoker("echoOptional", new ShoutingConverter())
+              .invoke(json("{\"text\":\"nothing\"}"), NONE);
+
+      assertThat(result).isEqualTo("null");
+    }
+
+    @Test
+    void the_converters_message_is_kept_only_as_the_cause() {
+      var invoker = invoker("echo", new ShoutingConverter());
+      var arguments = json("{\"text\":\"bad\"}");
+
+      assertThatThrownBy(() -> invoker.invoke(arguments, NONE))
+          .isInstanceOf(ArgumentException.class)
+          .hasMessage("Invalid value for argument 'text'")
+          .hasRootCauseMessage("bad value secret");
     }
   }
 

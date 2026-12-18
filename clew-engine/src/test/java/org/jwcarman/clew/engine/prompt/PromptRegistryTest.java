@@ -25,8 +25,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -46,11 +48,14 @@ class PromptRegistryTest {
   }
 
   private final ObjectMapper json = JsonMapper.builder().build();
+  private final StringConverter strings = new DefaultStringConverter();
   private final PromptRegistry registry = new PromptRegistry();
 
   private RegisteredPrompt prompt(String method) throws NoSuchMethodException {
     return RegisteredPrompt.of(
-        PromptSignature.of(Prompts.class.getMethod(method), Prompts.class), new Prompts(), json);
+        PromptSignature.of(Prompts.class.getMethod(method), Prompts.class, strings),
+        new Prompts(),
+        strings);
   }
 
   private void registerHandlers() {

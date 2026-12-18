@@ -25,12 +25,14 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import java.time.LocalDate;
 import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,8 +54,10 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -74,6 +78,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class PromptHandlersTest {
 
+  private static final StringConverter STRINGS = new DefaultStringConverter();
   private static final String HINT = "Throw ClewProtocolException to send a protocol error";
 
   enum Tone {
@@ -109,6 +114,11 @@ class PromptHandlersTest {
     @ClewPrompt
     public String contextual(ClewContext arg0, String topic) {
       return "About " + topic + (arg0 == null ? " without" : " with") + " a context";
+    }
+
+    @ClewPrompt
+    public String withId(UUID id, Optional<LocalDate> since) {
+      return "Item %s since %s".formatted(id, since.map(LocalDate::toString).orElse("ever"));
     }
 
     @ClewPrompt
@@ -178,7 +188,7 @@ class PromptHandlersTest {
     Arrays.stream(Prompts.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewPrompt.class))
         .sorted(Comparator.comparing(m -> m.getName()))
-        .map(m -> RegisteredPrompt.of(PromptSignature.of(m, Prompts.class), bean, json))
+        .map(m -> RegisteredPrompt.of(PromptSignature.of(m, Prompts.class, STRINGS), bean, STRINGS))
         .forEach(prompts::register);
     handlers(prompts).registerWith(methods);
     originalLevel = failuresLogger.getLevel();
@@ -254,7 +264,7 @@ class PromptHandlersTest {
       assertThat(result.get("ttlMs").asInt()).isZero();
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
-      assertThat(result.get("prompts")).hasSize(10);
+      assertThat(result.get("prompts")).hasSize(11);
       JsonNode greeting = result.get("prompts").get(4);
       assertThat(greeting.get("name").asString()).isEqualTo("greeting");
       assertThat(greeting.get("title").asString()).isEqualTo("Greeting");
@@ -379,6 +389,26 @@ class PromptHandlersTest {
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error.message()).contains("'tone'");
+    }
+
+    @Test
+    void arguments_are_converted_from_their_strings() {
+      get(
+          "{\"name\":\"with-id\",\"arguments\":"
+              + "{\"id\":\"123e4567-e89b-12d3-a456-426614174000\",\"since\":\"2026-12-18\"}}");
+
+      assertThat(text(onlyResult(), 0))
+          .isEqualTo("Item 123e4567-e89b-12d3-a456-426614174000 since 2026-12-18");
+    }
+
+    @Test
+    void a_value_that_fails_conversion_is_invalid_params_naming_it_without_the_value() {
+      get("{\"name\":\"with-id\",\"arguments\":{\"id\":\"not-a-uuid\"}}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Invalid value for argument 'id'");
+      assertThat(error.toString()).doesNotContain("not-a-uuid");
     }
 
     @Test

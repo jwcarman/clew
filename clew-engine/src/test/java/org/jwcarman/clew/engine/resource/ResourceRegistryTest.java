@@ -18,15 +18,21 @@ package org.jwcarman.clew.engine.resource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -48,9 +54,47 @@ class ResourceRegistryTest {
     public String sameUri() {
       return "1 again";
     }
+
+    @ClewResource(uri = "files://docs/readme", mimeType = "text/plain")
+    public String readme() {
+      return "readme";
+    }
+  }
+
+  public static class Templates {
+    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}")
+    public String anyFile(String bucket, String path) {
+      return bucket + path;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "files://docs/{+path}", mimeType = "text/markdown")
+    public String doc(String path) {
+      return path;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{name}")
+    public String topLevel(String bucket, String name) {
+      return bucket + name;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "files://{b}/{+p}")
+    public String sameShape(String b, String p) {
+      return b + p;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "notes://{id}x")
+    public String suffixed(String id) {
+      return id;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "notes://x{id}")
+    public String prefixed(String id) {
+      return id;
+    }
   }
 
   private final ObjectMapper json = JsonMapper.builder().build();
+  private final StringConverter strings = new DefaultStringConverter();
   private final ResourceRegistry registry = new ResourceRegistry();
 
   private RegisteredResource resource(String method) throws NoSuchMethodException {
@@ -58,6 +102,20 @@ class ResourceRegistryTest {
         ResourceSignature.of(Resources.class.getMethod(method), Resources.class),
         new Resources(),
         json);
+  }
+
+  private RegisteredResourceTemplate template(String method) {
+    Method m =
+        Arrays.stream(Templates.class.getMethods())
+            .filter(candidate -> candidate.getName().equals(method))
+            .findFirst()
+            .orElseThrow();
+    return RegisteredResourceTemplate.of(
+        ResourceTemplateSignature.of(m, Templates.class, strings), new Templates(), strings);
+  }
+
+  private String resolvedLabel(String uri) {
+    return registry.resolve(uri).map(ResourceMatch::label).orElse("nothing");
   }
 
   private void registerHandlers() {
@@ -137,6 +195,112 @@ class ResourceRegistryTest {
       assertThatThrownBy(() -> registry.register(late))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("already published");
+    }
+  }
+
+  @Nested
+  class Templates_registry {
+
+    @Test
+    void is_not_empty_with_only_a_template() {
+      registry.register(template("anyFile"));
+
+      assertThat(registry.isEmpty()).isFalse();
+      assertThat(registry.resources()).isEmpty();
+    }
+
+    @Test
+    void lists_templates_in_precedence_order() {
+      registry.register(template("anyFile"));
+      registry.register(template("topLevel"));
+      registry.register(template("doc"));
+
+      assertThat(registry.templates())
+          .extracting(t -> t.signature().uriTemplate())
+          .containsExactly(
+              "files://docs/{+path}", "files://{bucket}/{name}", "files://{bucket}/{+path}");
+    }
+
+    @Test
+    void same_skeleton_fails_naming_both() {
+      registry.register(template("anyFile"));
+      var same = template("sameShape");
+
+      assertThatThrownBy(() -> registry.register(same))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("files://{bucket}/{+path}")
+          .hasMessageContaining("files://{b}/{+p}")
+          .hasMessageContaining(Templates.class.getName() + ".anyFile")
+          .hasMessageContaining(Templates.class.getName() + ".sameShape");
+      assertThat(registry.templates()).hasSize(1);
+    }
+
+    @Test
+    void a_template_registered_after_the_handlers_are_registered_is_rejected() {
+      registerHandlers();
+      var late = template("anyFile");
+
+      assertThatThrownBy(() -> registry.register(late))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("files://{bucket}/{+path}")
+          .hasMessageContaining("already published");
+    }
+  }
+
+  @Nested
+  class Resolving {
+
+    @Test
+    void static_resource_wins_over_template() throws Exception {
+      registry.register(template("anyFile"));
+      registry.register(resource("readme"));
+
+      ResourceMatch match = registry.resolve("files://docs/readme").orElseThrow();
+
+      assertThat(match.label()).isEqualTo("resource 'files://docs/readme'");
+      assertThat(match.mimeType()).isEqualTo("text/plain");
+      assertThat(match.variables()).isEmpty();
+    }
+
+    @Test
+    void more_literal_template_wins() {
+      registry.register(template("anyFile"));
+      registry.register(template("doc"));
+
+      ResourceMatch match = registry.resolve("files://docs/guides/setup.md").orElseThrow();
+
+      assertThat(match.label()).isEqualTo("resource template 'files://docs/{+path}'");
+      assertThat(match.mimeType()).isEqualTo("text/markdown");
+      assertThat(match.variables()).isEqualTo(Map.of("path", "guides/setup.md"));
+      assertThat(resolvedLabel("files://other/guides/setup.md"))
+          .isEqualTo("resource template 'files://{bucket}/{+path}'");
+    }
+
+    @Test
+    void simple_variable_template_wins_over_reserved_at_equal_literals() {
+      registry.register(template("anyFile"));
+      registry.register(template("topLevel"));
+
+      assertThat(resolvedLabel("files://docs/readme.md"))
+          .isEqualTo("resource template 'files://{bucket}/{name}'");
+      assertThat(resolvedLabel("files://docs/guides/readme.md"))
+          .isEqualTo("resource template 'files://{bucket}/{+path}'");
+    }
+
+    @Test
+    void registration_order_breaks_a_tie() {
+      registry.register(template("suffixed"));
+      registry.register(template("prefixed"));
+
+      assertThat(resolvedLabel("notes://xax")).isEqualTo("resource template 'notes://{id}x'");
+    }
+
+    @Test
+    void a_uri_nothing_matches_resolves_to_nothing() {
+      registry.register(template("anyFile"));
+
+      assertThat(registry.resolve("notes://1")).isEmpty();
+      assertThat(registry.resolve("files://docs/a%zz")).isEmpty();
     }
   }
 }

@@ -27,16 +27,23 @@ import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.model.CacheScope;
+import org.jwcarman.clew.model.ListResourceTemplatesResult;
 import org.jwcarman.clew.model.ListResourcesResult;
 import org.jwcarman.clew.model.ReadResourceResult;
 import org.jwcarman.clew.model.Resource;
+import org.jwcarman.clew.model.ResourceTemplate;
 import org.jwcarman.clew.model.ResultType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
-/** The {@code resources/list} and {@code resources/read} method handlers. */
+/**
+ * The {@code resources/list}, {@code resources/templates/list} and {@code resources/read} method
+ * handlers.
+ */
 public final class ResourceHandlers {
 
   private static final Logger LOG = LoggerFactory.getLogger(ResourceHandlers.class);
@@ -62,12 +69,12 @@ public final class ResourceHandlers {
   }
 
   /**
-   * Registers {@code resources/list} and {@code resources/read}, or nothing when the registry is
-   * {@linkplain ResourceRegistry#isEmpty() empty}, so a server without resources answers them with
-   * method not found.
+   * Registers {@code resources/list}, {@code resources/templates/list} and {@code resources/read},
+   * or nothing when the registry is {@linkplain ResourceRegistry#isEmpty() empty} (no resource and
+   * no template), so a server without either answers them with method not found.
    *
-   * <p>The {@code resources/list} result is built here, once: resources do not change after
-   * startup. Register every resource before calling this: it freezes the registry, so a later
+   * <p>Both list results are built here, once: resources and templates do not change after startup.
+   * Register every resource and template before calling this: it freezes the registry, so a later
    * registration throws.
    */
   public void registerWith(MethodRegistry registry) {
@@ -79,11 +86,18 @@ public final class ResourceHandlers {
     // node (the codec only wraps it), so sharing is safe; keep it that way or deep-copy per
     // request.
     JsonNode listResult = wire.valueToTree(listResourcesResult());
+    JsonNode templatesResult = wire.valueToTree(listResourceTemplatesResult());
     registry.register(
         "resources/list",
         (params, ctx, sink) -> {
           Pagination.requireNoCursor(params);
           return listResult;
+        });
+    registry.register(
+        "resources/templates/list",
+        (params, ctx, sink) -> {
+          Pagination.requireNoCursor(params);
+          return templatesResult;
         });
     registry.register("resources/read", this::read);
   }
@@ -94,6 +108,26 @@ public final class ResourceHandlers {
     // "private" is the least sharing CacheScope, as for tools/list.
     return new ListResourcesResult(
         null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, descriptors, null);
+  }
+
+  private ListResourceTemplatesResult listResourceTemplatesResult() {
+    List<ResourceTemplate> descriptors =
+        resources.templates().stream().map(ResourceHandlers::descriptor).toList();
+    return new ListResourceTemplatesResult(
+        null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, descriptors, null);
+  }
+
+  private static ResourceTemplate descriptor(RegisteredResourceTemplate template) {
+    ResourceTemplateSignature sig = template.signature();
+    return new ResourceTemplate(
+        sig.uriTemplate(),
+        sig.name(),
+        sig.title(),
+        sig.description(),
+        sig.mimeType(),
+        null,
+        null,
+        null);
   }
 
   private static Resource descriptor(RegisteredResource resource) {
@@ -119,18 +153,18 @@ public final class ResourceHandlers {
       throw new JsonRpcException.InvalidParams("resources/read requires a resource uri");
     }
     String uri = requested.asString();
-    RegisteredResource resource = resources.find(uri).orElseThrow(() -> notFound(uri));
+    ResourceMatch match = resources.resolve(uri).orElseThrow(() -> notFound(uri));
+    String label = match.label();
     HandlerContext context =
         new HandlerContext(
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
-            "Resource '" + uri + "'",
+            Character.toUpperCase(label.charAt(0)) + label.substring(1),
             wire);
-    String label = "resource '" + uri + "'";
     Object value;
     String problem;
     try {
-      value = resource.invoker().invoke(null, context);
+      value = match.invoker().invoke(variables(match), context);
       // Reading the returned list is still the resource's code: a list that throws is its failure.
       problem = contentsProblem(value);
     } catch (RuntimeException e) {
@@ -143,7 +177,17 @@ public final class ResourceHandlers {
     if (problem != null) {
       throw failures.badResult(label, problem);
     }
-    return render(uri, value, resource.signature().mimeType());
+    return render(uri, value, match.mimeType(), label);
+  }
+
+  /** A template's variables as the arguments object, each a string; null for a static resource. */
+  private static JsonNode variables(ResourceMatch match) {
+    if (match.variables().isEmpty()) {
+      return null;
+    }
+    ObjectNode arguments = JsonNodeFactory.instance.objectNode();
+    match.variables().forEach(arguments::put);
+    return arguments;
   }
 
   /** What is wrong with the contents a resource returned, or null if nothing is. */
@@ -171,12 +215,12 @@ public final class ResourceHandlers {
    * Maps and serializes the result. A failure here is a clew bug, not the resource's, so it is an
    * internal error and its text never reaches the client.
    */
-  private JsonNode render(String uri, Object value, String mimeType) {
+  private JsonNode render(String uri, Object value, String mimeType, String label) {
     try {
       ReadResourceResult result = mapper.map(value, uri, mimeType);
       return wire.valueToTree(result);
     } catch (RuntimeException e) {
-      LOG.warn("Mapping the result of resource '{}' failed", uri, e);
+      LOG.warn("Mapping the result of {} failed", label, e);
       throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
   }

@@ -22,6 +22,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
@@ -29,11 +30,13 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.model.Implementation;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
@@ -42,23 +45,24 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Auto-configures Clew's engine: the registries, the handler scanner (for {@code @ClewTool},
- * {@code @ClewPrompt} and {@code @ClewResource} methods) and the handlers for {@code
- * server/discover}, {@code tools/list}, {@code tools/call}, {@code prompts/list}, {@code
- * prompts/get}, {@code resources/list} and {@code resources/read}. A primitive's methods are
- * registered only when it has at least one entry. It needs no web server.
+ * {@code @ClewPrompt}, {@code @ClewResource} and {@code @ClewResourceTemplate} methods) and the
+ * handlers for {@code server/discover}, {@code tools/list}, {@code tools/call}, {@code
+ * prompts/list}, {@code prompts/get}, {@code resources/list}, {@code resources/templates/list} and
+ * {@code resources/read}. A primitive's methods are registered only when it has at least one entry.
+ * It needs no web server.
  *
  * <p>Clew uses its own {@link JsonMapper}, never the application's, for both the JSON-RPC wire and
- * handler argument binding. An application-wide Jackson customization (a naming strategy, say)
- * would otherwise silently change the MCP wire format and drift from the schemas Clew generates.
- * The mapper is deliberately not a bean: a {@code JsonMapper} bean would switch off the
- * application's own Jackson auto-configuration.
+ * tool argument binding. An application-wide Jackson customization (a naming strategy, say) would
+ * otherwise silently change the MCP wire format and drift from the schemas Clew generates. The
+ * mapper is deliberately not a bean: a {@code JsonMapper} bean would switch off the application's
+ * own Jackson auto-configuration.
  *
- * <p>Exactly three beans are supported overrides: a user bean of type {@link ToolRegistry} or
- * {@link ExceptionTranslators} replaces clew's (see those classes for what users may rely on, since
- * they live in internal packages), as does a {@code ClewHttpSettings} bean for the HTTP transport.
- * Every other bean is internal and is not an extension point: a plain user bean of another clew
- * type fails startup with {@code NoUniqueBeanDefinitionException}, and a {@code @Primary} one,
- * which Spring would silently prefer, is unsupported.
+ * <p>Exactly four beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * ExceptionTranslators} or {@link StringConverter} replaces clew's (see those classes for what
+ * users may rely on, since they live in internal packages), as does a {@code ClewHttpSettings} bean
+ * for the HTTP transport. Every other bean is internal and is not an extension point: a plain user
+ * bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException}, and a
+ * {@code @Primary} one, which Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -112,6 +116,19 @@ public class ClewEngineAutoConfiguration {
     return new ExceptionTranslators(ordered);
   }
 
+  /**
+   * Converts prompt arguments and resource template variables with Spring's conversion: Boot's
+   * {@link ApplicationConversionService} plus every {@code Converter}, {@code GenericConverter} and
+   * {@code Formatter} bean, as Spring MVC converts a {@code @PathVariable}.
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  StringConverter clewStringConverter(ListableBeanFactory beanFactory) {
+    ApplicationConversionService conversions = new ApplicationConversionService();
+    ApplicationConversionService.addBeans(conversions, beanFactory);
+    return new ConversionServiceStringConverter(conversions);
+  }
+
   /** The one failure policy of every handler; not an override seam. */
   @Bean
   HandlerFailures clewHandlerFailures(ExceptionTranslators translators) {
@@ -124,16 +141,22 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
-  ClewHandlerScanner.HandlerServices clewHandlerServices(
+  ClewHandlerScanner.ToolServices clewToolServices(
       ToolRegistry tools,
       ToolSchemaGenerator schemas,
       ToolResultMapper resultMapper,
-      ExceptionTranslators translators,
+      ExceptionTranslators translators) {
+    return new ClewHandlerScanner.ToolServices(tools, schemas, resultMapper, translators);
+  }
+
+  @Bean
+  ClewHandlerScanner.HandlerServices clewHandlerServices(
+      ClewHandlerScanner.ToolServices tools,
       PromptRegistry prompts,
       ResourceRegistry resources,
-      HandlerFailures failures) {
-    return new ClewHandlerScanner.HandlerServices(
-        tools, schemas, resultMapper, translators, prompts, resources, failures);
+      HandlerFailures failures,
+      StringConverter strings) {
+    return new ClewHandlerScanner.HandlerServices(tools, prompts, resources, failures, strings);
   }
 
   // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,

@@ -15,22 +15,37 @@
  */
 package org.jwcarman.clew.engine.resource;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.jwcarman.clew.engine.handler.HandlerMethod;
 
 /**
- * The resources a server offers, in registration order.
+ * The resources and resource templates a server offers: resources in registration order, templates
+ * in precedence order.
+ *
+ * <p>A URI resolves to the static resource at exactly that URI if there is one; otherwise to the
+ * first template that matches it, trying templates by most literal characters, then by fewer {@code
+ * {+name}} variables, then in registration order.
  *
  * <p>Registration happens at startup, before requests are served. Lookups never lock: they read a
- * concurrent map and a copy-on-write list.
+ * concurrent map, a copy-on-write list and a list replaced whole on each template registration.
  */
 public final class ResourceRegistry {
 
+  private static final Comparator<RegisteredResourceTemplate> PRECEDENCE =
+      Comparator.<RegisteredResourceTemplate>comparingInt(
+              t -> -t.signature().template().literalLength())
+          .thenComparingInt(t -> t.signature().template().reservedCount());
+
   private final Map<String, RegisteredResource> byUri = new ConcurrentHashMap<>();
   private final List<RegisteredResource> ordered = new CopyOnWriteArrayList<>();
+  private final Map<String, RegisteredResourceTemplate> bySkeleton = new ConcurrentHashMap<>();
+  private volatile List<RegisteredResourceTemplate> templates = List.of();
   private volatile boolean frozen;
 
   /**
@@ -41,19 +56,50 @@ public final class ResourceRegistry {
    */
   public void register(RegisteredResource resource) {
     String uri = resource.signature().uri();
-    if (frozen) {
-      throw new IllegalStateException(
-          "Cannot register resource '%s': the resource list was already published".formatted(uri));
-    }
+    requireNotFrozen("resource", uri);
     if (byUri.putIfAbsent(uri, resource) != null) {
       throw new IllegalStateException("Resource already registered: " + uri);
     }
     ordered.add(resource);
   }
 
+  /**
+   * Registers a resource template.
+   *
+   * @throws IllegalStateException if a template with the same skeleton (the same template but for
+   *     its variable names, so it would match the same URIs) is already registered, naming both, or
+   *     if the registry was frozen because the resource handlers were already registered from it
+   */
+  public void register(RegisteredResourceTemplate template) {
+    ResourceTemplateSignature signature = template.signature();
+    requireNotFrozen("resource template", signature.uriTemplate());
+    RegisteredResourceTemplate existing =
+        bySkeleton.putIfAbsent(signature.template().skeleton(), template);
+    if (existing != null) {
+      throw new IllegalStateException(
+          ("Resource templates '%s' (%s) and '%s' (%s) differ only in their variable names, so"
+                  + " they match the same URIs; remove one or change its literal text")
+              .formatted(
+                  existing.signature().uriTemplate(),
+                  describe(existing.signature()),
+                  signature.uriTemplate(),
+                  describe(signature)));
+    }
+    List<RegisteredResourceTemplate> next = new ArrayList<>(templates);
+    next.add(template);
+    // A stable sort, so registration order breaks a tie.
+    next.sort(PRECEDENCE);
+    templates = List.copyOf(next);
+  }
+
   /** Returns every resource, in registration order. */
   public List<RegisteredResource> resources() {
     return List.copyOf(ordered);
+  }
+
+  /** Returns every resource template, in precedence order. */
+  public List<RegisteredResourceTemplate> templates() {
+    return templates;
   }
 
   /** Returns the resource at exactly that URI, or empty if there is none. */
@@ -62,16 +108,60 @@ public final class ResourceRegistry {
   }
 
   /**
-   * Returns whether the registry holds nothing a client could list or read. This is the one test of
-   * whether the resource methods and capability exist, so it must cover every kind of entry the
-   * registry holds.
+   * Returns what reads {@code uri}: the static resource at exactly that URI, else the first
+   * template in precedence order that matches it, with its decoded variables; empty if nothing
+   * does.
+   */
+  public Optional<ResourceMatch> resolve(String uri) {
+    RegisteredResource resource = byUri.get(uri);
+    if (resource != null) {
+      return Optional.of(
+          new ResourceMatch(
+              resource.invoker(),
+              resource.signature().mimeType(),
+              Map.of(),
+              "resource '" + uri + "'"));
+    }
+    for (RegisteredResourceTemplate template : templates) {
+      ResourceTemplateSignature signature = template.signature();
+      Optional<Map<String, String>> variables = signature.template().match(uri);
+      if (variables.isPresent()) {
+        return Optional.of(
+            new ResourceMatch(
+                template.invoker(),
+                signature.mimeType(),
+                variables.get(),
+                "resource template '" + signature.uriTemplate() + "'"));
+      }
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * Returns whether the registry holds nothing a client could list or read: no resource and no
+   * template. This is the one test of whether the resource methods and capability exist, so it must
+   * cover every kind of entry the registry holds.
    */
   public boolean isEmpty() {
-    return ordered.isEmpty();
+    return ordered.isEmpty() && templates.isEmpty();
   }
 
   /** Rejects every later registration; called once the resource handlers are registered. */
   void freeze() {
     frozen = true;
+  }
+
+  private void requireNotFrozen(String kind, String uri) {
+    if (frozen) {
+      throw new IllegalStateException(
+          "Cannot register %s '%s': the resource list was already published".formatted(kind, uri));
+    }
+  }
+
+  private static String describe(ResourceTemplateSignature signature) {
+    return HandlerMethod.describe(
+        ResourceTemplateSignature.LABEL,
+        signature.handler().method(),
+        signature.handler().beanClass());
   }
 }

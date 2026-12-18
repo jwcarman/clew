@@ -32,15 +32,19 @@ import java.lang.annotation.Target;
  * as a tool (or any other handler) fails startup.
  *
  * <p><strong>Arguments.</strong> Each parameter is a prompt argument, named and described with
- * {@link ClewParam}; a {@link ClewContext} parameter is not. Prompt arguments arrive as strings, so
- * a parameter must be a {@code String}, a primitive or its wrapper, an enum, or an {@code Optional}
- * of one of those; any other type fails startup naming the parameter. An {@code Optional}
- * parameter, or one with {@code @ClewParam(required = false)}, is an optional argument. A missing
- * required argument, or a value that cannot be read into its parameter's type, fails the request
- * with invalid params naming the argument. Every argument value the client sends must be a JSON
- * string, whether the method declares it or not: any other value, {@code null} included, fails the
- * request with invalid params naming the argument. String arguments the method does not declare are
- * ignored.
+ * {@link ClewParam}; a {@link ClewContext} parameter is not. Prompt arguments arrive as strings and
+ * are converted to the parameter's type: {@code String}, a primitive or its wrapper, an enum (by
+ * constant name), {@code UUID}, {@code URI}, {@code BigInteger}, {@code BigDecimal}, a {@code
+ * java.time} value type (ISO-8601) or an {@code Optional} of one. Under Spring Boot the conversion
+ * is Spring's ({@code ApplicationConversionService}) with the application's {@code Converter},
+ * {@code GenericConverter} and {@code Formatter} beans added, so an application type with a
+ * converter works as it does for a {@code @PathVariable}. A parameter type that cannot be converted
+ * fails startup naming the parameter. An {@code Optional} parameter, or one with
+ * {@code @ClewParam(required = false)}, is an optional argument. A missing required argument, or a
+ * value that fails to convert, fails the request with invalid params naming the argument. Every
+ * argument value the client sends must be a JSON string, whether the method declares it or not: any
+ * other value, {@code null} included, fails the request with invalid params naming the argument.
+ * String arguments the method does not declare are ignored.
  *
  * <p><strong>Results.</strong> The method returns a {@code String} (one user text message), any
  * content block such as {@code TextContent} or {@code ImageContent} (one user message), a {@code

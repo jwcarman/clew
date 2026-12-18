@@ -63,7 +63,9 @@ scenario texts give.
 
 `ConformanceResources` holds the resources the suite's resources scenarios read, as ordinary
 `@ClewResource` methods: `test://static-text` (`text/plain`, the scenario's text) and
-`test://static-binary` (`image/png`, the 1x1 PNG of `ConformanceTools`, returned as bytes).
+`test://static-binary` (`image/png`, the 1x1 PNG of `ConformanceTools`, returned as bytes),
+and the `@ClewResourceTemplate` `test://template/{id}/data` (`application/json`, the scenario's
+JSON with the `id` substituted).
 
 ## Expected failures
 

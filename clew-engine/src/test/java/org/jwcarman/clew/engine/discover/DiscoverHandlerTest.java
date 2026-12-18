@@ -34,6 +34,7 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
@@ -59,6 +60,7 @@ import tools.jackson.databind.node.ObjectNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class DiscoverHandlerTest {
 
+  private static final DefaultStringConverter STRINGS = new DefaultStringConverter();
   private static final String SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo";
   private static final RequestContext CTX =
       RequestContext.of(
@@ -124,7 +126,7 @@ class DiscoverHandlerTest {
     Method m = Prompts.class.getDeclaredMethod("hello");
     PromptRegistry prompts = new PromptRegistry();
     prompts.register(
-        RegisteredPrompt.of(PromptSignature.of(m, Prompts.class), new Prompts(), json));
+        RegisteredPrompt.of(PromptSignature.of(m, Prompts.class, STRINGS), new Prompts(), STRINGS));
     return prompts;
   }
 

@@ -24,7 +24,9 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Invokes one handler method on its bean, binding the arguments object to parameters by the names
- * and types in its {@link HandlerMethod}; built once, then safe to call from any thread.
+ * and types in its {@link HandlerMethod}; built once, then safe to call from any thread. Arguments
+ * are JSON read by a mapper (tools) or strings converted by a {@link StringConverter} (prompts and
+ * resource templates).
  */
 public final class HandlerInvoker {
 
@@ -36,15 +38,28 @@ public final class HandlerInvoker {
    * @throws IllegalArgumentException if {@code bean} is not an instance of the handler's bean class
    */
   public HandlerInvoker(HandlerMethod handler, Object bean, ObjectMapper mapper) {
+    this(handler, bean, ArgumentResolver.json(handler.parameters(), mapper));
+  }
+
+  /**
+   * Builds an invoker whose arguments are strings, each converted to its parameter's type by {@code
+   * converter}; all reflection happens here. Check the parameters with {@link
+   * StringSourced#requireConvertible} first.
+   *
+   * @throws IllegalArgumentException if {@code bean} is not an instance of the handler's bean class
+   */
+  public HandlerInvoker(HandlerMethod handler, Object bean, StringConverter converter) {
+    this(handler, bean, ArgumentResolver.strings(handler.parameters(), converter));
+  }
+
+  private HandlerInvoker(HandlerMethod handler, Object bean, ArgumentResolver resolver) {
     if (!handler.beanClass().isInstance(bean)) {
       throw new IllegalArgumentException(
           "Bean %s is not an instance of %s"
               .formatted(bean.getClass().getName(), handler.beanClass().getName()));
     }
     this.invoker =
-        MethodInvoker.builder(handler.method(), bean, Invocation.class)
-            .resolver(new ArgumentResolver(handler.parameters(), mapper))
-            .build();
+        MethodInvoker.builder(handler.method(), bean, Invocation.class).resolver(resolver).build();
   }
 
   /**

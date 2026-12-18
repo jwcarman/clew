@@ -21,5 +21,3 @@
 server:
   # Milestone 2: completions.
   - completion-complete
-  # Milestone 2: resource templates.
-  - resources-templates-read

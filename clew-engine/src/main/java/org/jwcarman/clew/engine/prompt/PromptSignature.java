@@ -22,7 +22,8 @@ import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
-import org.jwcarman.clew.engine.handler.ScalarTypes;
+import org.jwcarman.clew.engine.handler.StringConverter;
+import org.jwcarman.clew.engine.handler.StringSourced;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.GetPromptResult;
 import org.jwcarman.clew.model.PromptArgument;
@@ -58,17 +59,18 @@ public record PromptSignature(
   }
 
   /**
-   * Derives the signature of {@code method} as a prompt of {@code beanClass}.
+   * Derives the signature of {@code method} as a prompt of {@code beanClass}, whose arguments
+   * {@code converter} converts.
    *
    * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}
-   * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method, if a parameter
-   *     cannot be read from a string argument, if the return type is not one a prompt may return,
-   *     or if the prompt name cannot travel in the {@code Mcp-Name} header
+   * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method, if {@code
+   *     converter} cannot convert a parameter's type, if the return type is not one a prompt may
+   *     return, or if the prompt name cannot travel in the {@code Mcp-Name} header
    */
-  public static PromptSignature of(Method method, Class<?> beanClass) {
+  public static PromptSignature of(Method method, Class<?> beanClass, StringConverter converter) {
     HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
-    ScalarTypes.requireStringSourced(handler, LABEL);
+    StringSourced.requireConvertible(handler, LABEL, converter);
     if (!isPromptResult(handler.resultType())) {
       throw new IllegalStateException(
           ("%s returns %s, which a prompt cannot return; return String, a ContentBlock,"

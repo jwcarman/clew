@@ -16,13 +16,16 @@
 package org.jwcarman.clew.engine.handler.internal;
 
 import java.lang.reflect.Array;
+import java.lang.reflect.Type;
 import java.math.BigInteger;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.methodical.ParameterInfo;
 import org.jwcarman.methodical.ParameterResolver;
 import org.jwcarman.specular.TypeRef;
@@ -32,19 +35,48 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectReader;
 
 /**
- * Binds each handler parameter from the arguments object by its {@link HandlerParameter} name,
- * reading into the parameter's full generic type with a reader built once per parameter. A context
- * parameter receives the invocation's {@link Invocation#context()} instead.
+ * Binds each handler parameter from the arguments object by its {@link HandlerParameter} name. A
+ * JSON resolver reads the argument into the parameter's full generic type with a reader built once
+ * per parameter; a string resolver converts the argument's string with a {@link StringConverter}. A
+ * context parameter receives the invocation's {@link Invocation#context()} instead.
  */
 public final class ArgumentResolver implements ParameterResolver<Invocation> {
 
-  private final List<HandlerParameter> parameters;
-  private final ObjectMapper mapper;
+  /** Reads one present argument into its parameter's type. */
+  @FunctionalInterface
+  private interface ValueReader {
+    /**
+     * Returns the value, or null if there is none.
+     *
+     * @throws ArgumentException if the argument cannot be read
+     */
+    Object read(JsonNode node);
+  }
 
-  /** Creates a resolver for {@code parameters}, in method parameter order. */
-  public ArgumentResolver(List<HandlerParameter> parameters, ObjectMapper mapper) {
+  private final List<HandlerParameter> parameters;
+  private final Function<HandlerParameter, ValueReader> readers;
+
+  private ArgumentResolver(
+      List<HandlerParameter> parameters, Function<HandlerParameter, ValueReader> readers) {
     this.parameters = List.copyOf(parameters);
-    this.mapper = mapper;
+    this.readers = readers;
+  }
+
+  /**
+   * Returns a resolver for {@code parameters}, in method parameter order, that reads each argument
+   * as JSON with {@code mapper}.
+   */
+  public static ArgumentResolver json(List<HandlerParameter> parameters, ObjectMapper mapper) {
+    return new ArgumentResolver(parameters, parameter -> jsonReader(parameter, mapper));
+  }
+
+  /**
+   * Returns a resolver for {@code parameters}, in method parameter order, that converts each
+   * argument's string with {@code converter}.
+   */
+  public static ArgumentResolver strings(
+      List<HandlerParameter> parameters, StringConverter converter) {
+    return new ArgumentResolver(parameters, parameter -> stringReader(parameter, converter));
   }
 
   @Override
@@ -53,9 +85,8 @@ public final class ArgumentResolver implements ParameterResolver<Invocation> {
     if (parameter.isContext()) {
       return Optional.of(Invocation::context);
     }
-    ObjectReader reader = mapper.readerFor(mapper.constructType(parameter.type().type()));
+    ValueReader reader = readers.apply(parameter);
     Object absent = absentValue(parameter.type());
-    String invalid = invalidMessage(parameter);
     String missing = "Missing required argument '%s'".formatted(parameter.name());
     return Optional.of(invocation -> {
       JsonNode arguments = invocation.arguments();
@@ -66,12 +97,42 @@ public final class ArgumentResolver implements ParameterResolver<Invocation> {
         }
         return absent;
       }
+      Object value = reader.read(node);
+      return value == null ? absent : value;
+    });
+  }
+
+  private static ValueReader jsonReader(HandlerParameter parameter, ObjectMapper mapper) {
+    ObjectReader reader = mapper.readerFor(mapper.constructType(parameter.type().type()));
+    String invalid = invalidMessage(parameter);
+    return node -> {
       try {
         return reader.readValue(node);
       } catch (JacksonException e) {
         throw new ArgumentException(parameter.name(), invalid, e);
       }
-    });
+    };
+  }
+
+  /**
+   * A converter's message may quote the client's value, so it is kept only as the cause; the client
+   * is told which argument, never why.
+   */
+  private static ValueReader stringReader(HandlerParameter parameter, StringConverter converter) {
+    Type type = parameter.type().type();
+    String invalid = "Invalid value for argument '%s'".formatted(parameter.name());
+    return node -> {
+      Object value;
+      try {
+        value = converter.convert(node.asString(), type);
+      } catch (IllegalArgumentException e) {
+        throw new ArgumentException(parameter.name(), invalid, e);
+      }
+      if (value == null && parameter.required()) {
+        throw new ArgumentException(parameter.name(), invalid);
+      }
+      return value;
+    };
   }
 
   private static Object absentValue(TypeRef<?> type) {

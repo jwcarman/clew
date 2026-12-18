@@ -21,7 +21,10 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Describes one argument of a {@link ClewTool} or {@link ClewPrompt} method. */
+/**
+ * Describes one argument of a {@link ClewTool} or {@link ClewPrompt} method, or names the variable
+ * a {@link ClewResourceTemplate} method parameter binds.
+ */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.PARAMETER)

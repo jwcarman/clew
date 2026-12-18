@@ -25,6 +25,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import java.lang.reflect.Method;
 import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -41,9 +42,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -51,8 +54,10 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -72,6 +77,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ResourceHandlersTest {
 
+  private static final StringConverter STRINGS = new DefaultStringConverter();
   private static final String HINT = "Throw ClewProtocolException to send a protocol error";
   private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0, (byte) 0xff};
 
@@ -155,6 +161,43 @@ class ResourceHandlersTest {
     }
   }
 
+  public static class Templates {
+    @ClewResourceTemplate(
+        uriTemplate = "test://template/{id}/data",
+        name = "data",
+        title = "Data",
+        description = "Data by id",
+        mimeType = "application/json")
+    public String data(String id, ClewContext ctx) {
+      return "{\"id\":\"%s\",\"context\":%s}".formatted(id, ctx != null);
+    }
+
+    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}")
+    public String file(String bucket, String path) {
+      return bucket + "|" + path;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "numbers://{n}")
+    public String number(int n) {
+      return "n=" + n;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "missing://{id}")
+    public String missing(String id) {
+      return null;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "boom://{id}")
+    public String boom(String id) {
+      throw new IllegalStateException("template secret " + id);
+    }
+
+    @ClewResource(uri = "test://template/fixed/data")
+    public String fixed() {
+      return "static";
+    }
+  }
+
   /** A list that fails as soon as it is read. */
   static final class ExplodingList extends AbstractList<ResourceContents> {
     @Override
@@ -199,6 +242,17 @@ class ResourceHandlersTest {
         .sorted(Comparator.comparing(m -> m.getName()))
         .map(m -> RegisteredResource.of(ResourceSignature.of(m, Resources.class), bean, json))
         .forEach(resources::register);
+    Templates templates = new Templates();
+    for (Method m : sorted(Templates.class)) {
+      if (m.isAnnotationPresent(ClewResource.class)) {
+        resources.register(
+            RegisteredResource.of(ResourceSignature.of(m, Templates.class), templates, json));
+      } else if (m.isAnnotationPresent(ClewResourceTemplate.class)) {
+        resources.register(
+            RegisteredResourceTemplate.of(
+                ResourceTemplateSignature.of(m, Templates.class, STRINGS), templates, STRINGS));
+      }
+    }
     handlers(resources).registerWith(methods);
     originalLevel = failuresLogger.getLevel();
     originalAdditive = failuresLogger.isAdditive();
@@ -219,6 +273,12 @@ class ResourceHandlersTest {
     failuresLogger.setLevel(originalLevel);
     failuresLogger.setAdditive(originalAdditive);
     logs.stop();
+  }
+
+  private static List<Method> sorted(Class<?> type) {
+    return Arrays.stream(type.getDeclaredMethods())
+        .sorted(Comparator.comparing(Method::getName))
+        .toList();
   }
 
   private ResourceHandlers handlers(ResourceRegistry registry) {
@@ -281,7 +341,7 @@ class ResourceHandlersTest {
       assertThat(result.get("ttlMs").asInt()).isZero();
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
-      assertThat(result.get("resources")).hasSize(13);
+      assertThat(result.get("resources")).hasSize(14);
       JsonNode bytes = result.get("resources").get(1);
       assertThat(bytes.toString())
           .isEqualTo("{\"uri\":\"test://bytes\",\"name\":\"picture\",\"mimeType\":\"image/png\"}");
@@ -380,6 +440,141 @@ class ResourceHandlersTest {
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error.data()).isNull();
+    }
+  }
+
+  @Nested
+  class Templates_listing {
+
+    @Test
+    void templates_list_validates_against_ListResourceTemplatesResult() {
+      send("resources/templates/list", "{}");
+
+      JsonNode result = onlyResult();
+      assertThat(validate("ListResourceTemplatesResult", result)).isEmpty();
+      assertThat(result.get("resultType").asString()).isEqualTo("complete");
+      assertThat(result.get("ttlMs").asInt()).isZero();
+      assertThat(result.get("cacheScope").asString()).isEqualTo("private");
+      assertThat(result.has("nextCursor")).isFalse();
+      JsonNode templates = result.get("resourceTemplates");
+      assertThat(templates).hasSize(5);
+      assertThat(templates.get(0).toString())
+          .isEqualTo(
+              "{\"uriTemplate\":\"test://template/{id}/data\",\"name\":\"data\","
+                  + "\"title\":\"Data\",\"description\":\"Data by id\","
+                  + "\"mimeType\":\"application/json\"}");
+      assertThat(templates)
+          .extracting(t -> t.get("uriTemplate").asString())
+          .containsExactly(
+              "test://template/{id}/data",
+              "missing://{id}",
+              "numbers://{n}",
+              "files://{bucket}/{+path}",
+              "boom://{id}");
+    }
+
+    @Test
+    void cursor_is_invalid_params() {
+      send("resources/templates/list", "{\"cursor\":\"abc\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Invalid cursor");
+    }
+  }
+
+  @Nested
+  class Template_reading {
+
+    @Test
+    void read_through_template_binds_variables_and_uses_the_requested_uri() {
+      read("test://template/123/data");
+
+      JsonNode result = onlyResult();
+      assertThat(validate("ReadResourceResult", result)).isEmpty();
+      assertThat(onlyContents(result).toString())
+          .isEqualTo(
+              "{\"uri\":\"test://template/123/data\",\"mimeType\":\"application/json\","
+                  + "\"text\":\"{\\\"id\\\":\\\"123\\\",\\\"context\\\":true}\"}");
+    }
+
+    @Test
+    void a_reserved_variable_reads_a_multi_segment_path() {
+      read("files://docs/guides/setup/install.md");
+
+      assertThat(onlyContents(onlyResult()).get("text").asString())
+          .isEqualTo("docs|guides/setup/install.md");
+    }
+
+    @Test
+    void an_escaped_slash_binds_decoded() {
+      read("test://template/a%2Fb/data");
+
+      JsonNode contents = onlyContents(onlyResult());
+      assertThat(contents.get("uri").asString()).isEqualTo("test://template/a%2Fb/data");
+      assertThat(contents.get("text").asString()).isEqualTo("{\"id\":\"a/b\",\"context\":true}");
+    }
+
+    @Test
+    void a_static_resource_wins_over_a_template_match() {
+      read("test://template/fixed/data");
+
+      assertThat(onlyContents(onlyResult()).get("text").asString()).isEqualTo("static");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "test://template//data",
+          "test://template/%zz/data",
+          "test://template/%/data",
+          "test://template/%C3/data",
+          "test://template/a/b/data"
+        })
+    void an_awkward_uri_is_resource_not_found_never_internal_error(String uri) {
+      read(uri);
+
+      assertResourceNotFound(uri);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_template_returning_null_is_resource_not_found() {
+      read("missing://7");
+
+      assertResourceNotFound("missing://7");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_value_that_fails_conversion_is_invalid_params_naming_the_variable() {
+      read("numbers://twelve");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Invalid value for argument 'n'");
+      assertThat(error.toString()).doesNotContain("twelve");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_converted_value_is_bound() {
+      read("numbers://12");
+
+      assertThat(onlyContents(onlyResult()).get("text").asString()).isEqualTo("n=12");
+    }
+
+    @Test
+    void a_template_failure_is_internal_error_naming_the_template() {
+      read("boom://x");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.toString()).doesNotContain("template secret");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage()).contains("resource template 'boom://{id}'"));
     }
   }
 
@@ -519,6 +714,63 @@ class ResourceHandlersTest {
 
       assertThat(empty.find("resources/list")).isEmpty();
       assertThat(empty.find("resources/read")).isEmpty();
+    }
+
+    @Test
+    void empty_registry_registers_no_templates_list() {
+      MethodRegistry empty = new MethodRegistry();
+
+      handlers(new ResourceRegistry()).registerWith(empty);
+
+      assertThat(empty.find("resources/templates/list")).isEmpty();
+    }
+
+    @Test
+    void a_template_only_server_registers_all_three_methods() {
+      ResourceRegistry onlyTemplates = new ResourceRegistry();
+      Method m =
+          sorted(Templates.class).stream()
+              .filter(candidate -> candidate.getName().equals("file"))
+              .findFirst()
+              .orElseThrow();
+      onlyTemplates.register(
+          RegisteredResourceTemplate.of(
+              ResourceTemplateSignature.of(m, Templates.class, STRINGS), new Templates(), STRINGS));
+      MethodRegistry registered = new MethodRegistry();
+
+      handlers(onlyTemplates).registerWith(registered);
+
+      assertThat(registered.find("resources/list")).isPresent();
+      assertThat(registered.find("resources/read")).isPresent();
+      assertThat(registered.find("resources/templates/list")).isPresent();
+    }
+
+    @Test
+    void a_resource_only_server_lists_no_templates() {
+      ResourceRegistry onlyResources = new ResourceRegistry();
+      Method m =
+          sorted(Resources.class).stream()
+              .filter(candidate -> candidate.getName().equals("text"))
+              .findFirst()
+              .orElseThrow();
+      onlyResources.register(
+          RegisteredResource.of(ResourceSignature.of(m, Resources.class), new Resources(), json));
+      MethodRegistry registered = new MethodRegistry();
+      handlers(onlyResources).registerWith(registered);
+      RecordingSink recorded = new RecordingSink();
+
+      new ClewEngine(registered)
+          .handle(
+              new JsonRpcRequest(
+                  json.getNodeFactory().numberNode(1),
+                  "resources/templates/list",
+                  json.readTree("{}")),
+              CTX,
+              recorded);
+
+      JsonNode result = ((JsonRpcResult) recorded.responses().get(0)).result();
+      assertThat(validate("ListResourceTemplatesResult", result)).isEmpty();
+      assertThat(result.get("resourceTemplates")).isEmpty();
     }
 
     @Test

@@ -72,12 +72,7 @@ public record ResourceSignature(
     HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     requireNoArguments(handler, subject);
-    if (!isResourceResult(handler.resultType())) {
-      throw new IllegalStateException(
-          ("%s returns %s, which a resource cannot return; return String, byte[], a"
-                  + " ResourceContents, a List of ResourceContents or ReadResourceResult")
-              .formatted(subject, handler.resultType().type().getTypeName()));
-    }
+    requireResourceResult(handler, subject);
     String uri = resource.uri();
     HeaderSafe.requireUri(subject, uri);
     requireAbsolute(subject, uri);
@@ -115,6 +110,18 @@ public record ResourceSignature(
     }
   }
 
+  /**
+   * Requires that the handler returns a type a resource may return; shared with resource templates.
+   */
+  static void requireResourceResult(HandlerMethod handler, String subject) {
+    if (!isResourceResult(handler.resultType())) {
+      throw new IllegalStateException(
+          ("%s returns %s, which a resource cannot return; return String, byte[], a"
+                  + " ResourceContents, a List of ResourceContents or ReadResourceResult")
+              .formatted(subject, handler.resultType().type().getTypeName()));
+    }
+  }
+
   private static boolean isResourceResult(TypeRef<?> type) {
     Class<?> erasure = type.erasure();
     if (List.class.isAssignableFrom(erasure)) {
@@ -135,7 +142,7 @@ public record ResourceSignature(
     return ResourceContents.class.isAssignableFrom(element.erasure());
   }
 
-  private static String emptyToNull(String value) {
+  static String emptyToNull(String value) {
     return value.isEmpty() ? null : value;
   }
 }

@@ -17,7 +17,7 @@ package org.jwcarman.clew.engine.prompt;
 
 import java.util.Objects;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
-import tools.jackson.databind.ObjectMapper;
+import org.jwcarman.clew.engine.handler.StringConverter;
 
 /**
  * A prompt ready to serve: its signature and invoker.
@@ -34,13 +34,15 @@ public record RegisteredPrompt(PromptSignature signature, HandlerInvoker invoker
   }
 
   /**
-   * Builds a prompt whose invoker derives from {@code signature}, binding arguments with {@code
-   * binding}.
+   * Builds a prompt whose invoker derives from {@code signature}, converting its string arguments
+   * with {@code converter}, the converter the signature was checked against.
    *
    * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
    *     class
    */
-  public static RegisteredPrompt of(PromptSignature signature, Object bean, ObjectMapper binding) {
-    return new RegisteredPrompt(signature, new HandlerInvoker(signature.handler(), bean, binding));
+  public static RegisteredPrompt of(
+      PromptSignature signature, Object bean, StringConverter converter) {
+    return new RegisteredPrompt(
+        signature, new HandlerInvoker(signature.handler(), bean, converter));
   }
 }
