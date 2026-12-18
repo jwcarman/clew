@@ -35,6 +35,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -466,6 +468,44 @@ class ReplayTest {
   @Nested
   class Binding {
 
+    private String stateFor(String arguments) {
+      return handle(call(GREET, arguments, params(null, null)), ANONYMOUS).requestState();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"a\":1e400}", "{\"a\":-1e400}", "{\"a\":[1e400,{\"b\":-1e999}]}"})
+    void arguments_that_overflow_a_double_match_on_retry(String arguments) {
+      String state = stateFor(arguments);
+
+      assertThat(handle(call(GREET, arguments, params(state, ADA)), ANONYMOUS).value())
+          .isEqualTo("Hello Ada (id-1)");
+    }
+
+    @Test
+    void the_token_seals_the_canonical_arguments() {
+      String state = stateFor("{\"a\":1e400}");
+
+      TokenPayload payload =
+          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+              .decode(state, Integer.MAX_VALUE);
+
+      assertThat(payload.arguments()).isEqualTo(JSON.readTree("{\"a\":\"Infinity\"}"));
+    }
+
+    @Test
+    void one_and_one_point_zero_are_a_mismatch() {
+      String state = stateFor("{\"a\":1}");
+
+      assertRejected(call(GREET, "{\"a\":1.0}", params(state, ADA)), ANONYMOUS, MISMATCH);
+    }
+
+    @Test
+    void null_and_missing_are_a_mismatch() {
+      String state = stateFor("{\"a\":null}");
+
+      assertRejected(call(GREET, "{}", params(state, ADA)), ANONYMOUS, MISMATCH);
+    }
+
     @Test
     void different_tool_name_is_rejected() {
       String state = firstState(ANONYMOUS);
@@ -677,6 +717,33 @@ class ReplayTest {
     }
 
     @Test
+    void a_backward_clock_step_allows_a_warn() {
+      assertRejected(request(underKey(1), ADA), ANONYMOUS, INVALID);
+      assertRejected(request(underKey(2), ADA), ANONYMOUS, INVALID);
+      clock.advance(Duration.ofMillis(-1));
+      assertRejected(request(underKey(3), ADA), ANONYMOUS, INVALID);
+      assertRejected(request(underKey(4), ADA), ANONYMOUS, INVALID);
+
+      assertThat(logged(Level.WARN))
+          .containsExactly(warning("0000000000000001", 0), warning("0000000000000003", 1));
+    }
+
+    @Test
+    void a_large_backward_clock_step_does_not_silence_the_warn_for_its_size() {
+      assertRejected(request(underKey(1), ADA), ANONYMOUS, INVALID);
+      clock.advance(Duration.ofDays(-30));
+      assertRejected(request(underKey(2), ADA), ANONYMOUS, INVALID);
+      clock.advance(Replay.UNKNOWN_KEY_WARNING_INTERVAL);
+      assertRejected(request(underKey(3), ADA), ANONYMOUS, INVALID);
+
+      assertThat(logged(Level.WARN))
+          .containsExactly(
+              warning("0000000000000001", 0),
+              warning("0000000000000002", 0),
+              warning("0000000000000003", 0));
+    }
+
+    @Test
     void the_interval_is_one_minute() {
       assertThat(Replay.UNKNOWN_KEY_WARNING_INTERVAL).isEqualTo(Duration.ofMinutes(1));
     }
@@ -709,13 +776,14 @@ class ReplayTest {
         requests.add(request(underKey(keyId), ADA));
       }
       CountDownLatch start = new CountDownLatch(1);
+      Queue<Throwable> outcomes = new ConcurrentLinkedQueue<>();
       List<Thread> threads = new ArrayList<>();
       for (ReplayRequest request : requests) {
         threads.add(
             Thread.ofPlatform()
                 .start(() -> {
                   awaitQuietly(start);
-                  catchThrowable(() -> replay.begin(request, ANONYMOUS));
+                  outcomes.add(catchThrowable(() -> replay.begin(request, ANONYMOUS)));
                 }));
       }
       start.countDown();
@@ -723,6 +791,9 @@ class ReplayTest {
         thread.join();
       }
 
+      assertThat(outcomes)
+          .hasSize(callers)
+          .allSatisfy(e -> assertThat(e).isInstanceOf(InvalidParams.class).hasMessage(INVALID));
       assertThat(logged(Level.WARN)).hasSize(1);
       assertThat(logged(Level.DEBUG)).hasSize(callers - 1);
     }
@@ -757,6 +828,44 @@ class ReplayTest {
 
   @Nested
   class Settle {
+
+    @Test
+    void settle_requires_a_round() {
+      ReplayRequest request = request(null, null);
+
+      assertThatThrownBy(() -> replay.settle(null, request, ANONYMOUS, LABEL, true))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("round");
+    }
+
+    @Test
+    void settle_requires_a_request() {
+      Round round = replay.begin(request(null, null), ANONYMOUS);
+
+      assertThatThrownBy(() -> replay.settle(round, null, ANONYMOUS, LABEL, true))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("request");
+    }
+
+    @Test
+    void settle_requires_a_context() {
+      ReplayRequest request = request(null, null);
+      Round round = replay.begin(request, ANONYMOUS);
+
+      assertThatThrownBy(() -> replay.settle(round, request, null, LABEL, true))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("ctx");
+    }
+
+    @Test
+    void settle_requires_a_label() {
+      ReplayRequest request = request(null, null);
+      Round round = replay.begin(request, ANONYMOUS);
+
+      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, null, true))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("label");
+    }
 
     @Test
     void over_cap_is_internal_error_with_make_it_a_task_warn() {

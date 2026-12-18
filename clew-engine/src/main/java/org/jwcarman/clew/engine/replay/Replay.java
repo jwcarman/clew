@@ -34,6 +34,7 @@ import org.jwcarman.clew.model.InputRequiredResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The {@code requestState} carrier: it begins each round of a plain request from the client's token
@@ -50,10 +51,26 @@ import tools.jackson.databind.JsonNode;
  *       token that opened, since it gives nothing away.
  * </ul>
  *
+ * <p>The arguments are the client's values, carried and compared as JSON trees and never bound.
+ * They are compared in their canonical form, as clew's wire mapper writes and reads them back,
+ * which is also the form sealed in the token: a value that does not survive the trip unchanged,
+ * such as a number too large for a {@code double} (which becomes the string {@code "Infinity"}),
+ * still matches on retry. Otherwise the comparison is strict: {@code 1} and {@code 1.0} differ, and
+ * so do a {@code null} and a missing property.
+ *
+ * <p>A token is not single-use: within its TTL a client can send it again, and the round replays
+ * from the same journal. An anonymous token is a bearer capability, since any anonymous caller
+ * holding it can continue the execution. The protection is the stable {@code StepKey}: a step that
+ * runs again gets the same key, which handlers pass downstream as an idempotency key. Exactly-once
+ * side effects without downstream keys need a task.
+ *
  * <p>The reason for a rejection is logged at DEBUG; a token and a principal are never logged. A
  * token sealed under a key this node does not hold is also warned about, at most once a minute;
  * each warning counts the ones held back since the last. Its key ID is in the cleartext header, so
- * anyone can forge one: a time limit, unlike a set of key IDs seen, cannot be used up.
+ * anyone can forge one: a time limit, unlike a set of key IDs seen, cannot be used up. A flood of
+ * forged tokens can make each minute's warning name a key ID of the attacker's choosing, but its
+ * count of held-back tokens still shows the flood. A clock that steps back allows a warning at
+ * once, rather than holding them back until it catches up.
  *
  * <p>A replay is thread-safe.
  */
@@ -153,6 +170,10 @@ public final class Replay {
    */
   public Optional<JsonNode> settle(
       Round round, ReplayRequest request, RequestContext ctx, String label, boolean returned) {
+    Objects.requireNonNull(round, "round");
+    Objects.requireNonNull(request, "request");
+    Objects.requireNonNull(ctx, "ctx");
+    Objects.requireNonNull(label, "label");
     Optional<JsonRpcException> failure = round.failure();
     if (failure.isPresent()) {
       throw failure.get();
@@ -182,13 +203,14 @@ public final class Replay {
     if (!state.isString()) {
       throw reject("it is not a string", INVALID);
     }
+    JsonNode arguments = canonicalArguments(request);
     TokenPayload payload;
     try {
       int maxLength =
           codec.maxLength(
               request.method(),
               request.target(),
-              request.arguments(),
+              arguments,
               ctx.principal(),
               services.settings().maxJournalBytes());
       payload = codec.decode(state.stringValue(), maxLength);
@@ -204,16 +226,20 @@ public final class Replay {
     if (clock.instant().isAfter(payload.issuedAt().plus(services.settings().tokenTtl()))) {
       throw reject("it has expired", EXPIRED);
     }
-    String difference = difference(payload, request, ctx);
+    String difference = difference(payload, request, arguments, ctx);
     if (difference != null) {
       throw reject("the " + difference, MISMATCH);
     }
     return payload;
   }
 
-  /** What differs between the token and the retry, or null when they match. */
+  /**
+   * What differs between the token and the retry, or null when they match.
+   *
+   * @param arguments the retry's {@linkplain #canonicalArguments canonical} arguments
+   */
   private static String difference(
-      TokenPayload payload, ReplayRequest request, RequestContext ctx) {
+      TokenPayload payload, ReplayRequest request, JsonNode arguments, RequestContext ctx) {
     if (!payload.method().equals(request.method())) {
       return "method differs";
     }
@@ -221,7 +247,7 @@ public final class Replay {
       return "target differs";
     }
     // The client's values, compared as trees: object property order does not matter.
-    if (!payload.arguments().equals(request.arguments())) {
+    if (!payload.arguments().equals(arguments)) {
       return "arguments differ";
     }
     if (!Objects.equals(payload.principal(), ctx.principal())) {
@@ -242,10 +268,11 @@ public final class Replay {
    */
   private void unknownKey(long keyId, String reason) {
     long now = clock.millis();
+    long interval = UNKNOWN_KEY_WARNING_INTERVAL.toMillis();
     long next = nextUnknownKeyWarning.get();
-    if (now >= next
-        && nextUnknownKeyWarning.compareAndSet(
-            next, now + UNKNOWN_KEY_WARNING_INTERVAL.toMillis())) {
+    // A next-warning time more than an interval ahead means the clock stepped back.
+    boolean due = now >= next || next - now > interval;
+    if (due && nextUnknownKeyWarning.compareAndSet(next, now + interval)) {
       LOG.warn(
           "requestState was issued under a key this node does not have; nodes may hold different"
               + " keys, or this node restarted with an ephemeral key; configure"
@@ -259,6 +286,16 @@ public final class Replay {
     }
   }
 
+  /**
+   * The request's arguments as clew's wire mapper writes and reads them back: the one form both
+   * sealed in a token and compared with a token's, so the two cannot drift. One trip reaches it; a
+   * second changes nothing.
+   */
+  private JsonNode canonicalArguments(ReplayRequest request) {
+    ObjectMapper wire = services.wire();
+    return wire.readTree(wire.writeValueAsBytes(request.arguments()));
+  }
+
   private JsonNode inputRequired(Round round, ReplayRequest request, RequestContext ctx) {
     PendingInput pending = round.pendingInput().orElseThrow();
     String token =
@@ -266,7 +303,7 @@ public final class Replay {
             new TokenPayload(
                 request.method(),
                 request.target(),
-                request.arguments(),
+                canonicalArguments(request),
                 ctx.principal(),
                 clock.instant(),
                 round.executionId(),

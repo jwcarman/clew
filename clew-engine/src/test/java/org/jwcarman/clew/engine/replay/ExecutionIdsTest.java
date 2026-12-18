@@ -33,4 +33,9 @@ class ExecutionIdsTest {
     assertThat(second).hasSize(22).matches("[A-Za-z0-9_-]{22}");
     assertThat(first).isNotEqualTo(second);
   }
+
+  @Test
+  void length_is_the_length_of_every_id() {
+    assertThat(ExecutionIds.LENGTH).isEqualTo(22).isEqualTo(ExecutionIds.newId().length());
+  }
 }

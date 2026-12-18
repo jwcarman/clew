@@ -21,6 +21,9 @@ import java.util.Base64;
 /** Creates execution IDs: 16 random bytes, base64url with no padding (22 characters). */
 final class ExecutionIds {
 
+  /** The length of every execution ID. */
+  static final int LENGTH = 22;
+
   private static final int BYTES = 16;
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();

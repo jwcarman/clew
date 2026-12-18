@@ -442,17 +442,25 @@ class RequestStateCodecTest {
       return new JournalEntry(0, Kind.STEP, "s", "fp", JsonNodeFactory.instance.stringNode(value));
     }
 
+    // An empty principal column is null: an anonymous token, with no "p".
     @ParameterizedTest
-    @ValueSource(ints = {200, 201, 202, 1000})
-    void a_token_with_a_full_journal_is_exactly_the_limit(int journalBytes) {
-      for (String principal : Arrays.asList(null, "alice")) {
-        TokenPayload payload = fullest(principal, journalBytes);
-        String token = codec.encode(payload);
-        int limit = codec.maxLength("tools/call", "greet", arguments, principal, journalBytes);
+    @CsvSource({
+      "200,",
+      "201,",
+      "202,",
+      "1000,",
+      "200,alice",
+      "201,alice",
+      "202,alice",
+      "1000,alice"
+    })
+    void a_token_with_a_full_journal_is_exactly_the_limit(int journalBytes, String principal) {
+      TokenPayload payload = fullest(principal, journalBytes);
+      String token = codec.encode(payload);
+      int limit = codec.maxLength("tools/call", "greet", arguments, principal, journalBytes);
 
-        assertThat(token).hasSize(limit);
-        assertThat(codec.decode(token, limit)).isEqualTo(payload);
-      }
+      assertThat(token).hasSize(limit);
+      assertThat(codec.decode(token, limit)).isEqualTo(payload);
     }
 
     @Test
