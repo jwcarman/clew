@@ -182,8 +182,19 @@ class TaskRecordTest {
       TaskRecord resumed = waiting.resume(responses, LEASE, NOW.plusSeconds(1));
 
       assertThat(resumed.phase().state()).isEqualTo(TaskState.WORKING);
-      assertThat(resumed.input().inputResponses()).isSameAs(responses);
+      assertThat(resumed.input().inputResponses()).isEqualTo(responses);
       assertThat(resumed.lease()).isEqualTo(LEASE);
+    }
+
+    @Test
+    void resume_keeps_only_the_pending_keys_response() {
+      ObjectNode responses = answers("name");
+      responses.set("extra", NODES.objectNode());
+
+      TaskRecord resumed = waiting.resume(responses, LEASE, NOW);
+
+      assertThat(resumed.input().inputResponses().propertyNames()).containsExactly("name");
+      assertThat(responses.propertyNames()).containsExactly("name", "extra");
     }
 
     @Test

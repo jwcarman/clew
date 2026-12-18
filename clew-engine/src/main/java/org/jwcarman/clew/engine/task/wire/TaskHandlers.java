@@ -110,7 +110,14 @@ public final class TaskHandlers {
   private JsonNode cancel(JsonNode params, RequestContext ctx) {
     TaskRecord read = owned(params, ctx);
     Instant now = clock.instant();
-    store.update(read.taskId(), r -> r.cancel(now));
+    String principal = ctx.principal();
+    // Guarded inside the atomic update, as resume is, so the owner check cannot be raced.
+    store.update(
+        read.taskId(),
+        r ->
+            !Objects.equals(r.request().principal(), principal) || r.expired(now)
+                ? r
+                : r.cancel(now));
     return ack();
   }
 

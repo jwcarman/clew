@@ -19,6 +19,8 @@ import java.time.Instant;
 import java.util.Objects;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The durable state of one task. Immutable: every change returns a copy, and a transition that does
@@ -115,8 +117,8 @@ public record TaskRecord(
   }
 
   /**
-   * Resumes from {@code INPUT_REQUIRED} when the responses answer the pending key; any other record
-   * comes back unchanged.
+   * Resumes from {@code INPUT_REQUIRED} when the responses answer the pending key, keeping only
+   * that key's response; any other record comes back unchanged.
    */
   public TaskRecord resume(JsonNode inputResponses, Lease newLease, Instant now) {
     if (phase.state() != TaskState.INPUT_REQUIRED
@@ -126,7 +128,10 @@ public record TaskRecord(
       return this;
     }
     TaskPhase working = new TaskPhase(TaskState.WORKING, phase.statusMessage(), now, null);
-    TaskInput answered = new TaskInput(input.pendingKey(), input.pendingRequest(), inputResponses);
+    // Only the answer to the pending key is kept; other keys are not outstanding and are dropped.
+    ObjectNode kept = JsonNodeFactory.instance.objectNode();
+    kept.set(input.pendingKey(), inputResponses.get(input.pendingKey()));
+    TaskInput answered = new TaskInput(input.pendingKey(), input.pendingRequest(), kept);
     return new TaskRecord(taskId, executionId, request, working, journal, answered, newLease);
   }
 

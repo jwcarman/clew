@@ -220,6 +220,22 @@ class TaskHandlersTest {
     return TaskRecord.of(taskId, "exec-" + taskId, request, JSON.createArrayNode());
   }
 
+  private static TaskRecord newRecord(String taskId, String principal) {
+    TaskRecord base = record(taskId, principal);
+    TaskRequest old = base.request();
+    TaskRequest request =
+        new TaskRequest(
+            old.toolName(),
+            old.arguments(),
+            old.clientCapabilities(),
+            principal,
+            old.onTakeover(),
+            T0.plus(TTL),
+            TTL);
+    return new TaskRecord(
+        taskId, base.executionId(), request, base.phase(), base.journal(), null, null);
+  }
+
   private TaskRecord waitingForName() {
     TaskRecord waiting =
         record(ID, "alice").awaitInput("name", JSON.readTree(ELICIT), JSON.createArrayNode(), T0);
@@ -280,32 +296,19 @@ class TaskHandlersTest {
 
     @Test
     void unknown_expired_and_foreign_tasks_are_indistinguishable() {
-      store.create(record("expired", "alice"));
-      store.create(record("foreign", "bob"));
+      // Both are abandoned (working, no lease), so any takeover would change them.
+      TaskRecord expiredOne = store.create(record("expired", "alice"));
+      // Created while the first is live (the store evicts on create), but it outlives it.
+      TaskRecord bobs = store.create(newRecord("bobs", "bob"));
       clock.advance(TTL);
-      TaskRecord live = record("live-but-bobs", "bob");
-      store.create(
-          new TaskRecord(
-              live.taskId(),
-              live.executionId(),
-              new TaskRequest(
-                  "slow",
-                  JSON.createObjectNode(),
-                  JSON.createObjectNode(),
-                  "bob",
-                  TakeoverPolicy.RESUME,
-                  clock.instant(),
-                  TTL),
-              live.phase(),
-              live.journal(),
-              null,
-              null));
 
       for (String method : List.of("tasks/get", "tasks/update", "tasks/cancel")) {
         String body = "{\"inputResponses\":{\"name\":{}},\"taskId\":\"%s\"}";
         JsonRpcResponse unknown = asAlice(method, body.formatted("unknown"));
         JsonRpcResponse expired = asAlice(method, body.formatted("expired"));
-        JsonRpcResponse foreign = asAlice(method, body.formatted("live-but-bobs"));
+        JsonRpcResponse foreign = asAlice(method, body.formatted("bobs"));
+        JsonRpcResponse foreignAgain =
+            send(method, body.formatted("bobs"), ctx(DECLARED, "mallory"));
 
         JsonRpcError error = errorOf(unknown);
         assertThat(error.code()).as(method).isEqualTo(ErrorCodes.INVALID_PARAMS);
@@ -313,15 +316,19 @@ class TaskHandlersTest {
         assertThat(error.data()).as(method).isNull();
         assertThat(expired).as(method).isEqualTo(unknown);
         assertThat(foreign).as(method).isEqualTo(unknown);
+        assertThat(foreignAgain).as(method).isEqualTo(unknown);
       }
       assertThat(warnings()).isEmpty();
+      assertThat(store.get("bobs")).contains(bobs);
+      assertThat(store.get("expired")).contains(expiredOne);
+      assertThat(bobs.lease()).isNull();
+      assertThat(threads).isEmpty();
     }
 
     @Test
     void a_foreign_update_or_cancel_changes_nothing() {
       TaskRecord waiting = waitingForName();
 
-      asAlice("tasks/update", params(ID));
       JsonRpcResponse update =
           send(
               "tasks/update",
@@ -343,6 +350,15 @@ class TaskHandlersTest {
 
       assertThat(resultOf(anonymous).get("taskId").asString()).isEqualTo(ID);
       assertThat(errorOf(alice).message()).isEqualTo("Task not found");
+    }
+
+    @Test
+    void an_anonymous_caller_cannot_read_alices_task() {
+      store.create(record(ID, "alice"));
+
+      JsonRpcResponse anonymous = send("tasks/get", params(ID), ctx(DECLARED, null));
+
+      assertThat(errorOf(anonymous).message()).isEqualTo("Task not found");
     }
 
     @Test
@@ -426,6 +442,18 @@ class TaskHandlersTest {
       assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
       assertThat(stored().lease().owner()).isEqualTo("node-a");
       assertThat(stored().input().inputResponses().has("name")).isTrue();
+    }
+
+    @Test
+    void update_stores_only_the_pending_keys_response() {
+      waitingForName();
+
+      asAlice(
+          "tasks/update",
+          "{\"taskId\":\"task-1\",\"inputResponses\":{\"name\":{\"action\":\"accept\"},"
+              + "\"extra\":{\"action\":\"accept\"}}}");
+
+      assertThat(stored().input().inputResponses().propertyNames()).containsExactly("name");
     }
 
     @Test
