@@ -78,8 +78,10 @@ class TaskSettingsTest {
                   + " clew.tasks.lease-duration (PT30S)");
       assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, LEASE, 1024, "n", LIMITS))
           .isInstanceOf(IllegalArgumentException.class);
-      assertThat(new TaskSettings(HOUR, SECOND, LEASE, LEASE.dividedBy(2), 1024, "n", LIMITS))
-          .isNotNull();
+      assertThat(
+              new TaskSettings(HOUR, SECOND, LEASE, LEASE.dividedBy(2), 1024, "n", LIMITS)
+                  .heartbeatInterval())
+          .isEqualTo(Duration.ofSeconds(15));
     }
 
     @Test

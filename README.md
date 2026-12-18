@@ -172,8 +172,10 @@ it renews runs out.
 `clew.tasks.lease-duration` minus `clew.tasks.heartbeat-interval` (20 seconds at the defaults of
 30 and 10). A node whose clock runs further ahead sees a healthy lease as expired, fails its
 `FAIL` tasks and takes over its `RESUME` tasks. Startup fails unless the heartbeat interval is at
-most half the lease duration. Run NTP (or chrony) on every node. The Redis store sets a task's
-expiry from the Redis server's clock, and the JDBC store sweeps expired tasks by the node's clock.
+most half the lease duration. Run NTP (or chrony) on every node. The Redis store
+gives each task key an expiry the node computes from its own clock, and Redis deletes the key
+when its clock passes it, so a Redis clock ahead of the nodes deletes tasks early; lease checks
+use the node's clock. The JDBC store sweeps expired tasks by the node's clock.
 
 **Your own store.** `TaskStore` is a set of typed operations, each with a guard that the store
 checks and applies as one atomic step. Declare a `TaskStore` bean to use one, and run

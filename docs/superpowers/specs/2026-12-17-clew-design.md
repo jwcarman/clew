@@ -491,8 +491,10 @@ fails if the heartbeat interval is over half the lease duration.
 **Clocks.** Stores receive the node's `now` and judge lease expiry by it, so
 node clocks must agree within lease duration minus heartbeat interval (20 s at
 the defaults); a node further ahead sees healthy leases as expired. NTP is
-recommended. Redis expiry of a task uses the Redis server's clock, and the
-JDBC expiry sweep uses the node's clock.
+recommended. The node computes a task's expiry deadline (creation plus ttl)
+and passes it to `PEXPIREAT`; Redis deletes the key when its own clock passes
+the deadline, so a Redis clock ahead of the nodes deletes task keys early.
+Lease and liveness checks use the node's clock, as does the JDBC expiry sweep.
 
 **Recording.** After each step or elicit, the journal is persisted to the
 store before execution continues.

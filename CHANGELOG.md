@@ -467,6 +467,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Task IDs are 128-bit random values. A task ID is the task's bearer capability, so logs name a
   task by its first 8 characters only; so does the `"Task already exists: <short id>"` that
   `create` throws for an ID that exists.
+- Clock bounds for tasks. Each node judges a lease by its own clock, so the nodes' clocks agree
+  within `clew.tasks.lease-duration` minus `clew.tasks.heartbeat-interval` (20 seconds at the
+  defaults), and startup fails when the heartbeat interval is over half the lease duration.
+  Redis deletes a task key when its own clock passes the expiry the node computed, and the JDBC
+  store sweeps expired tasks by the node's clock.
 - Task configuration, nine properties:
   - `clew.tasks.ttl`: how long a task lives, from creation (default `1h`, positive, at most 365
     days);
@@ -474,7 +479,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `clew.tasks.lease-duration`: how long a lease lasts without renewal (default `30s`,
     positive);
   - `clew.tasks.heartbeat-interval`: how often the node renews its leases and notices
-    cancellation (default `10s`, positive, shorter than the lease duration);
+    cancellation (default `10s`, positive, at most half the lease duration);
   - `clew.tasks.max-journal-size`: the largest journal of a task (default `1MB`, positive, at most
     2147483647 bytes);
   - `clew.tasks.node-id`: this node's identity in leases (default: 16 random hex characters
