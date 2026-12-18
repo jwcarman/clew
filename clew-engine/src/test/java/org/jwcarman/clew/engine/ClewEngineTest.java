@@ -53,10 +53,15 @@ class ClewEngineTest {
   private final RecordingSink sink = new RecordingSink();
   private final Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private Level originalLevel;
+  private boolean originalAdditive;
 
   @BeforeEach
   void attach_log_appender() {
+    originalLevel = engineLogger.getLevel();
+    originalAdditive = engineLogger.isAdditive();
     engineLogger.setLevel(Level.DEBUG);
+    engineLogger.setAdditive(false);
     logs.start();
     engineLogger.addAppender(logs);
   }
@@ -64,6 +69,8 @@ class ClewEngineTest {
   @AfterEach
   void detach_log_appender() {
     engineLogger.detachAppender(logs);
+    engineLogger.setLevel(originalLevel);
+    engineLogger.setAdditive(originalAdditive);
     logs.stop();
     // clear any interrupt flag a test left behind
     Thread.interrupted();

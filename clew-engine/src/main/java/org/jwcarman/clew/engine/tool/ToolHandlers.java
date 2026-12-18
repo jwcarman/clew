@@ -103,7 +103,7 @@ public final class ToolHandlers {
             .find(name.asString())
             .orElseThrow(() -> new ClewException.InvalidParams("Unknown tool: " + name.asString()));
     JsonNode arguments = params.get("arguments");
-    if (arguments == null || arguments.isNull()) {
+    if (arguments == null) {
       arguments = json.createObjectNode();
     } else if (!arguments.isObject()) {
       throw new ClewException.InvalidParams("tools/call arguments must be an object");

@@ -107,6 +107,8 @@ class ToolHandlersTest {
   private final RecordingSink sink = new RecordingSink();
   private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(ToolHandlers.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private Level originalLevel;
+  private boolean originalAdditive;
 
   @BeforeEach
   void register_tools_and_handlers() {
@@ -118,7 +120,10 @@ class ToolHandlersTest {
         .map(m -> registered(m, bean, schemas))
         .forEach(tools::register);
     new ToolHandlers(tools, new ToolResultMapper(json), json).registerWith(methods);
+    originalLevel = handlerLogger.getLevel();
+    originalAdditive = handlerLogger.isAdditive();
     handlerLogger.setLevel(Level.DEBUG);
+    handlerLogger.setAdditive(false);
     logs.start();
     handlerLogger.addAppender(logs);
   }
@@ -126,6 +131,8 @@ class ToolHandlersTest {
   @AfterEach
   void detach_log_appender() {
     handlerLogger.detachAppender(logs);
+    handlerLogger.setLevel(originalLevel);
+    handlerLogger.setAdditive(originalAdditive);
     logs.stop();
     Thread.interrupted();
   }
@@ -239,10 +246,10 @@ class ToolHandlersTest {
     }
 
     @Test
-    void null_arguments_mean_an_empty_object() {
+    void null_arguments_are_invalid_params() {
       call("{\"name\":\"nothing\",\"arguments\":null}");
 
-      assertThat(onlyResult().has("isError")).isFalse();
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
     }
 
     @Test
