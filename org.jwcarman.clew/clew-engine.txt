@@ -186,7 +186,7 @@ classPath:
   hierarchicalHash: d9a8e39b}
 - {name: org.jwcarman.clew.engine.handler.ExceptionTranslatorsTest$Translating, hash: 4032102617,
   hierarchicalHash: '14520e233'}
-- {name: org.jwcarman.clew.engine.handler.HandlerFailures, hash: 370645802, hierarchicalHash: 16179b2a}
+- {name: org.jwcarman.clew.engine.handler.HandlerFailures, hash: 888131560, hierarchicalHash: 34efcfe8}
 - {name: org.jwcarman.clew.engine.handler.HandlerFailuresTest, hash: 621045616, hierarchicalHash: '25046770'}
 - {name: org.jwcarman.clew.engine.handler.HandlerFailuresTest$A_clew_protocol_exception,
   hash: 2661742965, hierarchicalHash: c3ab60e5}
@@ -4947,77 +4947,117 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 123
-      method: toProtocolFailure
-      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [54]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:An_argument_failure]/[method:without_a_cause_is_logged_as_missing()]
-      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
-      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
-        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 123
-      method: toProtocolFailure
-      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [54]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:An_argument_failure]/[method:is_logged_at_debug_with_the_cause_class_and_never_the_client_value()]
-      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
-      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
-        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 126
+    - line: 117
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [84]
+      indexes: [28]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:An_argument_failure]/[method:is_invalid_params_naming_the_argument()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 131
+    - line: 122
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [94]
+      indexes: [38]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Failures_that_are_rethrown]/[method:an_error_cause_is_rethrown()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 131
+    - line: 122
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [97]
+      indexes: [41]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Failures_that_are_rethrown]/[method:an_error_cause_is_rethrown()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerFailuresTest]
-    - line: 134
+    - line: 125
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [108]
+      indexes: [52]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Failures_that_are_rethrown]/[method:an_error_cause_is_rethrown()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 134
+    - line: 125
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [108]
+      indexes: [52]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Any_other_exception]/[method:the_handler_label_is_made_log_safe()]
+      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
+      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 133
+      method: toProtocolFailure
+      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [89]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_translator]/[method:that_returns_null_is_an_internal_error_and_one_warning()]
+      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
+      coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerFailuresTest]
+    - line: 135
+      method: toProtocolFailure
+      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [95]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:with_a_translator_is_translated_first()]
+      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
+      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 135
+      method: toProtocolFailure
+      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [95]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Any_other_exception]/[method:the_handler_label_is_made_log_safe()]
+      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
+      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 136
+      method: toProtocolFailure
+      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [105]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:with_a_translator_is_translated_first()]
+      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
+      coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerFailuresTest]
+    - line: 140
+      method: toProtocolFailure
+      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [110]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:sends_its_code_message_and_data()]
+      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
+      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 140
+      method: toProtocolFailure
+      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [113]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:sends_its_code_message_and_data()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
@@ -5026,18 +5066,9 @@ files:
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [145]
+      indexes: [131]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_translator]/[method:that_returns_null_is_an_internal_error_and_one_warning()]
-      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
-      coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerFailuresTest]
-    - line: 144
-      method: toProtocolFailure
-      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [151]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:with_a_translator_is_translated_first()]
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:sends_its_code_message_and_data()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
@@ -5045,112 +5076,92 @@ files:
     - line: 144
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [151]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Any_other_exception]/[method:the_handler_label_is_made_log_safe()]
-      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
-      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
-        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 145
-      method: toProtocolFailure
-      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [161]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:with_a_translator_is_translated_first()]
-      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
-      coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerFailuresTest]
-    - line: 149
-      method: toProtocolFailure
-      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [166]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:sends_its_code_message_and_data()]
-      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
-      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
-        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 149
-      method: toProtocolFailure
-      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [169]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:sends_its_code_message_and_data()]
-      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
-      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
-        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 151
-      method: toProtocolFailure
-      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [187]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_clew_protocol_exception]/[method:sends_its_code_message_and_data()]
-      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
-      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
-        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 153
-      method: toProtocolFailure
-      methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [193]
+      indexes: [137]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Any_other_exception]/[method:is_an_internal_error_hiding_its_message_with_one_warning()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 153
+    - line: 144
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [196]
+      indexes: [140]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Any_other_exception]/[method:a_clew_tool_exception_is_an_internal_error_with_the_hint()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 159
+    - line: 150
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [234]
+      indexes: [178]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_translator]/[method:tool_error_is_an_internal_error_with_the_hint()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 159
+    - line: 150
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [234]
+      indexes: [178]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Any_other_exception]/[method:is_an_internal_error_hiding_its_message_with_one_warning()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 161
+    - line: 152
       method: toProtocolFailure
       methodDesc: (Ljava/lang/String;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [256]
+      indexes: [200]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:Any_other_exception]/[method:is_an_internal_error_hiding_its_message_with_one_warning()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 171
+    - line: 162
+      method: invalidParams
+      methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/handler/ArgumentException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [32]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:An_argument_failure]/[method:without_a_cause_is_logged_as_missing()]
+      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
+      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 162
+      method: invalidParams
+      methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/handler/ArgumentException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [32]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:An_argument_failure]/[method:is_logged_at_debug_with_the_cause_class_and_never_the_client_value()]
+      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
+      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 165
+      method: invalidParams
+      methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/handler/ArgumentException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [62]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:An_argument_failure]/[method:is_invalid_params_naming_the_argument()]
+      killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
+      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 175
       method: nullResult
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -5160,7 +5171,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest]
-    - line: 190
+    - line: 194
       method: badResult
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -5171,7 +5182,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.handler.HandlerFailuresTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 200
+    - line: 204
       method: translatorFailed
       methodDesc: (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -5180,7 +5191,7 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_translator]/[method:that_returns_null_is_an_internal_error_and_one_warning()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerFailuresTest]
-    - line: 200
+    - line: 204
       method: translatorFailed
       methodDesc: (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -5189,7 +5200,7 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_translator]/[method:that_throws_is_an_internal_error_logging_both_failures()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerFailuresTest]
-    - line: 203
+    - line: 207
       method: translatorFailed
       methodDesc: (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -5198,7 +5209,7 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_translator]/[method:that_throws_is_an_internal_error_logging_both_failures()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerFailuresTest]
-    - line: 203
+    - line: 207
       method: translatorFailed
       methodDesc: (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -5207,7 +5218,7 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.HandlerFailuresTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerFailuresTest]/[nested-class:A_translator]/[method:that_throws_is_an_internal_error_logging_both_failures()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerFailuresTest
       coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerFailuresTest]
-    - line: 210
+    - line: 214
       method: translatorFailed
       methodDesc: (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
