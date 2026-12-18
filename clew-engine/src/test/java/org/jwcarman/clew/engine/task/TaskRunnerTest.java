@@ -23,6 +23,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -221,6 +222,74 @@ class TaskRunnerTest {
           release.countDown();
         }
       }
+    }
+  }
+
+  @Nested
+  class Over_a_serializing_store {
+
+    private final SerializingTaskStore durable = new SerializingTaskStore(clock);
+    private final TaskRunner over =
+        new TaskRunner(durable, settings(NODE_A, 1_048_576), SERVICES, clock, threads, heartbeat);
+
+    @AfterEach
+    void close_runner() {
+      over.close();
+    }
+
+    @Test
+    void a_settle_through_a_serializing_store_is_seen_as_settled() throws InterruptedException {
+      ObjectNode fractional = object("{\"x\":1.5}");
+      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      durable.create(task);
+      over.start(task, (t, ctx) -> fractional);
+      threads.joinAll();
+
+      TaskRecord stored = durable.get(ID).orElseThrow();
+      assertThat(stored.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored.phase().outcome().get("x").decimalValue())
+          .isEqualByComparingTo(new BigDecimal("1.5"));
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_failed_settle_through_a_serializing_store_warns_once() throws InterruptedException {
+      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      durable.create(task);
+      over.start(
+          task,
+          (t, ctx) -> {
+            throw new IllegalStateException(STORE_DOWN);
+          });
+      threads.joinAll();
+
+      assertThat(durable.get(ID).orElseThrow().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void a_lost_lease_takeover_through_a_serializing_store_is_seen_as_settled() {
+      TaskRecord task = claimed(ID, NODE_B, TakeoverPolicy.FAIL);
+      durable.create(task);
+      clock.advance(LEASE);
+
+      Optional<TaskRecord> taken = over.takeOverIfAbandoned(task, tool -> (t, ctx) -> RESULT);
+
+      assertThat(taken).isPresent();
+      assertThat(taken.orElseThrow().phase().state()).isEqualTo(TaskState.FAILED);
+    }
+
+    @Test
+    void a_gone_tool_through_a_serializing_store_fails_the_task_and_warns_once() {
+      TaskRecord task = claimed(ID, NODE_B, TakeoverPolicy.RESUME);
+      durable.create(task);
+      clock.advance(LEASE);
+
+      Optional<TaskRecord> taken = over.takeOverIfAbandoned(task, tool -> null);
+
+      assertThat(taken).isPresent();
+      assertThat(taken.orElseThrow().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(warnings()).hasSize(1);
     }
   }
 

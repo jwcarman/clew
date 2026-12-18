@@ -211,7 +211,7 @@ public final class TaskRunner implements AutoCloseable {
               taskId,
               current ->
                   abandoned(current, now) ? current.settle(TaskState.FAILED, lost, now) : current);
-      return failed.filter(task -> settled(task, TaskState.FAILED, lost, now));
+      return failed.filter(task -> settled(task, read.executionId(), TaskState.FAILED, now));
     }
     Lease lease = newLease(now);
     Optional<TaskRecord> claimed =
@@ -263,7 +263,7 @@ public final class TaskRunner implements AutoCloseable {
                   current.phase().state() == TaskState.WORKING && lease.equals(current.lease())
                       ? current.settle(TaskState.FAILED, lost, now)
                       : current);
-      failed = failed.filter(after -> settled(after, TaskState.FAILED, lost, now));
+      failed = failed.filter(after -> settled(after, task.executionId(), TaskState.FAILED, now));
       if (failed.isPresent()) {
         LOG.warn(
             "Task {} cannot run: its tool '{}' is not registered on node {}; the task failed with"
@@ -279,11 +279,15 @@ public final class TaskRunner implements AutoCloseable {
     return Optional.of(task);
   }
 
-  /** Whether {@code record} shows the settle into this state and outcome, made at {@code at}. */
-  private static boolean settled(TaskRecord task, TaskState state, JsonNode outcome, Instant at) {
-    return task.phase().state() == state
-        && at.equals(task.phase().lastUpdatedAt())
-        && Objects.equals(outcome, task.phase().outcome());
+  /**
+   * Whether {@code task} shows the settle of this execution into this state, made at {@code at}.
+   * The outcome tree is not compared: a durable store hands back a decoded tree, whose number nodes
+   * may differ in kind from the ones written.
+   */
+  private static boolean settled(TaskRecord task, String executionId, TaskState state, Instant at) {
+    return executionId.equals(task.executionId())
+        && task.phase().state() == state
+        && at.equals(task.phase().lastUpdatedAt());
   }
 
   /** A working task whose lease has run out, or that has none, and whose ttl has not. */
@@ -403,7 +407,7 @@ public final class TaskRunner implements AutoCloseable {
         Round escaped = round;
         conclude(
             execution,
-            taskId,
+            claimed,
             () -> {
               Instant now = clock.instant();
               return fromRound(taskId, tool, escaped, now)
@@ -414,11 +418,12 @@ public final class TaskRunner implements AutoCloseable {
     Round ran = round;
     JsonNode returned = result;
     RuntimeException failure = thrown;
-    conclude(execution, taskId, () -> outcome(taskId, tool, ran, returned, failure));
+    conclude(execution, claimed, () -> outcome(taskId, tool, ran, returned, failure));
   }
 
   /** Takes the execution off the map, then settles the task unless the execution was stopped. */
-  private void conclude(TaskExecution execution, String taskId, Supplier<Settlement> outcome) {
+  private void conclude(TaskExecution execution, TaskRecord claimed, Supplier<Settlement> outcome) {
+    String taskId = claimed.taskId();
     // Leaving the map before settling: a resume on this node is refused while the execution is
     // mapped, and only this settle can make the task waiting for input again, so a resume right
     // after it finds the map free.
@@ -428,17 +433,18 @@ public final class TaskRunner implements AutoCloseable {
     } else {
       // A work that left its thread interrupted must not fail the store call.
       Thread.interrupted();
-      settle(execution, outcome);
+      settle(execution, claimed.executionId(), outcome);
     }
   }
 
   /** Settles the task; a store failure is logged, and the lease lapses into a takeover. */
-  private void settle(TaskExecution execution, Supplier<Settlement> outcome) {
+  private void settle(TaskExecution execution, String executionId, Supplier<Settlement> outcome) {
     try {
       // Building the outcome writes trees (the pending request, the journal), so it fails here too.
       Settlement settlement = outcome.get();
       Optional<TaskRecord> after = fenced(execution, settlement.change());
-      if (settlement.warning() != null && after.filter(settlement::tookEffect).isPresent()) {
+      if (settlement.warning() != null
+          && after.filter(task -> settlement.tookEffect(task, executionId)).isPresent()) {
         settlement.warning().run();
       }
     } catch (RuntimeException e) {
@@ -488,19 +494,14 @@ public final class TaskRunner implements AutoCloseable {
    *
    * @param change the change
    * @param state the state it settles into
-   * @param outcome the outcome it settles with
    * @param at when it settles
    * @param warning the WARN, or null for none
    */
   private record Settlement(
-      UnaryOperator<TaskRecord> change,
-      TaskState state,
-      JsonNode outcome,
-      Instant at,
-      Runnable warning) {
+      UnaryOperator<TaskRecord> change, TaskState state, Instant at, Runnable warning) {
 
-    boolean tookEffect(TaskRecord after) {
-      return settled(after, state, outcome, at);
+    boolean tookEffect(TaskRecord after, String executionId) {
+      return settled(after, executionId, state, at);
     }
   }
 
@@ -535,7 +536,6 @@ public final class TaskRunner implements AutoCloseable {
     return new Settlement(
         current -> current.settle(TaskState.COMPLETED, result, now),
         TaskState.COMPLETED,
-        result,
         now,
         null);
   }
@@ -576,7 +576,6 @@ public final class TaskRunner implements AutoCloseable {
           new Settlement(
               current -> current.awaitInput(pending.key(), request, journal, now),
               TaskState.INPUT_REQUIRED,
-              null,
               now,
               null));
     }
@@ -585,11 +584,7 @@ public final class TaskRunner implements AutoCloseable {
 
   private static Settlement failed(JsonNode error, Instant now, Runnable warning) {
     return new Settlement(
-        current -> current.settle(TaskState.FAILED, error, now),
-        TaskState.FAILED,
-        error,
-        now,
-        warning);
+        current -> current.settle(TaskState.FAILED, error, now), TaskState.FAILED, now, warning);
   }
 
   private Settlement unexpected(String taskId, String tool, Throwable thrown, Instant now) {
