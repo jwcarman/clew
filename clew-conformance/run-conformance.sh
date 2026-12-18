@@ -17,8 +17,8 @@
 
 # Builds the conformance app, starts it on port 8081 (or $CLEW_CONFORMANCE_PORT),
 # runs the official MCP conformance suite
-# against it (the active pass, then the draft pass), stops it, and exits non-zero if either pass
-# fails. Run it from anywhere.
+# against it (the active pass, the draft pass, then the tasks extension pass), stops it, and exits
+# non-zero if any pass fails. Run it from anywhere.
 #
 # To list the scenarios:
 #   npx @modelcontextprotocol/conformance@0.2.0 list --server --spec-version 2026-07-28
@@ -27,6 +27,20 @@ set -euo pipefail
 
 SUITE_VERSION="0.2.0"
 SPEC_VERSION="2026-07-28"
+# The tasks extension's scenarios (io.modelcontextprotocol/tasks, SEP-2663). They are not on the
+# spec timeline, so the active pass skips them; the tasks pass runs each one by name.
+TASKS_SCENARIOS=(
+  tasks-lifecycle
+  tasks-capability-negotiation
+  tasks-wire-fields
+  tasks-request-state-removal
+  tasks-mrtr-input
+  tasks-request-headers
+  tasks-dispatch-and-envelope
+  tasks-status-notifications
+  tasks-required-task-error
+  tasks-mrtr-composition
+)
 PORT="${CLEW_CONFORMANCE_PORT:-8081}"
 URL="http://localhost:${PORT}/mcp"
 READY_TIMEOUT_SECONDS=60
@@ -114,7 +128,24 @@ npx --yes "@modelcontextprotocol/conformance@${SUITE_VERSION}" server \
   --suite draft \
   --expected-failures clew-conformance/expected-failures-draft.yaml || draft_status=$?
 
-echo "Active suite exit status: ${active_status}; draft suite exit status: ${draft_status}"
-if [[ "${active_status}" -ne 0 || "${draft_status}" -ne 0 ]]; then
+# Extension scenarios take no --spec-version: they are not applicable at a dated revision.
+tasks_status=0
+failed_tasks=()
+for scenario in "${TASKS_SCENARIOS[@]}"; do
+  if ! npx --yes "@modelcontextprotocol/conformance@${SUITE_VERSION}" server \
+    --url "${URL}" \
+    --scenario "${scenario}" \
+    --expected-failures clew-conformance/expected-failures-tasks.yaml; then
+    tasks_status=1
+    failed_tasks+=("${scenario}")
+  fi
+done
+
+echo "Active suite exit status: ${active_status}; draft suite exit status: ${draft_status};" \
+  "tasks suite exit status: ${tasks_status}"
+if [[ "${#failed_tasks[@]}" -gt 0 ]]; then
+  echo "Tasks scenarios that failed: ${failed_tasks[*]}" >&2
+fi
+if [[ "${active_status}" -ne 0 || "${draft_status}" -ne 0 || "${tasks_status}" -ne 0 ]]; then
   exit 1
 fi

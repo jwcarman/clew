@@ -30,8 +30,11 @@ and port 8081 free. The script:
    ```
 4. runs the draft suite against the same server (`--suite draft --expected-failures
    clew-conformance/expected-failures-draft.yaml`);
-5. stops the app, however the run ends, and exits non-zero if either pass failed, reporting both
-   statuses.
+5. runs the ten scenarios of the tasks extension (`io.modelcontextprotocol/tasks`, SEP-2663)
+   against the same server, one `--scenario` at a time and without `--spec-version`, each with
+   `--expected-failures clew-conformance/expected-failures-tasks.yaml`;
+6. stops the app, however the run ends, and exits non-zero if any pass failed, reporting all three
+   statuses and naming any tasks scenario that failed.
 
 The app signs its replay tokens with `clew.replay.active-key`. The script generates a fresh key
 for each run (`openssl rand -base64 32`) and passes it as `CLEW_REPLAY_ACTIVE_KEY`, which Spring's
@@ -92,6 +95,23 @@ text's values (`paris`, `park`, `party`) that start with the partial value.
 `test_input_required_result_prompt`.
 Its answers are plain records, bound through the application's mapper.
 
+`ConformanceTasks` holds the tools of the `tasks-*` scenarios. `greet` is an ordinary tool. The
+others are `@ClewTask` tools, which become tasks at their first `ClewContext.step`:
+
+- `slow_compute` works inside its `compute` step for `seconds` seconds (none for `0`); a
+  `tasks/cancel` while it runs settles the task `cancelled`, and the sleep ends when the execution
+  is interrupted;
+- `failing_job` (`required = true`) works for about a second, then throws `ClewToolException`, so
+  its task completes with `isError: true`;
+- `protocol_error_job` throws `ClewProtocolException` (code -32000) inside a step, so its task
+  fails with that error;
+- `confirm_delete` looks its file up in a step, then asks for confirmation, so the task waits in
+  `input_required` until `tasks/update` answers;
+- `multi_input` takes a step, then asks two questions one after the other;
+- `test_tool_with_task` (`required = true`) asks for `user_name` in an ordinary
+  `input_required` round, then steps, so its second round creates the task, whose result greets
+  the name.
+
 ## Expected failures
 
 `expected-failures.yaml` lists the scenarios of the active suite that fail, each with its reason,
@@ -103,6 +123,9 @@ entry cannot linger. Discovery, tools, header, error and transport scenarios are
 
 `expected-failures-draft.yaml` does the same for the draft pass. Suite 0.2.0's draft suite is
 empty, so the file is `server: []`.
+
+`expected-failures-tasks.yaml` does the same for the tasks pass, listing checks as
+`scenario:check-id`.
 
 ### Known gaps (suite 0.2.0)
 
@@ -116,6 +139,14 @@ All 37 active scenarios run; 105 checks pass and 7 fail, every one of them liste
   `sep-2575-server-no-log-without-loglevel` needs logging, also deprecated under SEP-2577 and
   not implemented.
 
+The tasks pass runs all ten `tasks-*` scenarios; 43 checks pass and 1 fails, listed:
+
+- `tasks-mrtr-input:tasks-mrtr-partial-fulfillment`: it needs two input requests pending at once.
+  clew asks for one input at a time, so a task waits on one pending request per round.
+
+`tasks-status-notifications` has no checks: `notifications/tasks` is optional and clew does not
+send it.
+
 ## The other suites
 
 Without `--suite`, the suite runs its *active* scenarios, which is the first pass above. The
@@ -123,3 +154,7 @@ Without `--suite`, the suite runs its *active* scenarios, which is the first pas
 settled, and is not part of the gate. The *draft* suite (`--suite draft`) holds requirements
 newer than 2026-07-28; it is the second pass of the script, gated by
 `expected-failures-draft.yaml`.
+
+Extension scenarios are not on the spec timeline, so the suite skips them at
+`--spec-version 2026-07-28`. The script's third pass runs the tasks extension's scenarios by name,
+gated by `expected-failures-tasks.yaml`.

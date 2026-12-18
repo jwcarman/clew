@@ -22,8 +22,8 @@ import org.springframework.context.annotation.Bean;
 
 /**
  * The server the official MCP conformance suite runs against: the clew starter plus the tools,
- * prompts, resources and completer the suite's scenarios call. It listens on port 8081 (see {@code
- * application.properties}).
+ * prompts, resources, completer and task tools the suite's scenarios call. It listens on port 8081
+ * (see {@code application.properties}).
  */
 @SpringBootApplication
 public class ConformanceApp {
@@ -56,6 +56,11 @@ public class ConformanceApp {
   @Bean
   ConformanceElicitation conformanceElicitation() {
     return new ConformanceElicitation();
+  }
+
+  @Bean
+  ConformanceTasks conformanceTasks() {
+    return new ConformanceTasks();
   }
 
   @Bean
