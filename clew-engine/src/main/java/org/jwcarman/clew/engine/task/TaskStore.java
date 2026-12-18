@@ -36,8 +36,11 @@ public interface TaskStore {
 
   /**
    * Atomically replaces the task with the mutation's result and returns that result, or returns
-   * empty if there is no such task. The mutation may be called more than once, so it must be free
-   * of side effects.
+   * empty if there is no such task.
+   *
+   * <p>The mutation must be pure, because it may be called more than once. It must not mutate the
+   * JSON trees of the record it receives, must keep that record's task ID, and must not call back
+   * into the store. The returned record is the stored state, so compare content, never identity.
    */
   Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation);
 }

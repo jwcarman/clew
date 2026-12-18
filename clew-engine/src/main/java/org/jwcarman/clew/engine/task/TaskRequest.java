@@ -22,7 +22,10 @@ import org.jwcarman.clew.api.TakeoverPolicy;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** The facts about a task that are fixed when it is created. */
+/**
+ * The facts about a task that are fixed when it is created. The ttl must be positive and at most
+ * {@link #MAX_TTL}.
+ */
 public record TaskRequest(
     String toolName,
     JsonNode arguments,
@@ -32,11 +35,17 @@ public record TaskRequest(
     Instant createdAt,
     Duration ttl) {
 
+  /** The longest ttl a task may have. */
+  public static final Duration MAX_TTL = Duration.ofDays(365);
+
   /** Creates a request; the tool name, takeover policy, creation time and ttl are required. */
   public TaskRequest {
     Objects.requireNonNull(toolName, "toolName");
     Objects.requireNonNull(onTakeover, "onTakeover");
     Objects.requireNonNull(createdAt, "createdAt");
     Objects.requireNonNull(ttl, "ttl");
+    if (ttl.isZero() || ttl.isNegative() || ttl.compareTo(MAX_TTL) > 0) {
+      throw new IllegalArgumentException("ttl must be positive and at most 365 days: " + ttl);
+    }
   }
 }

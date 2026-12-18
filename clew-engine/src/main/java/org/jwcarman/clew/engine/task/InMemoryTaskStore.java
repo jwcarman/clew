@@ -53,11 +53,14 @@ public final class InMemoryTaskStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> get(String taskId) {
+    Objects.requireNonNull(taskId, "taskId");
     return Optional.ofNullable(tasks.get(taskId));
   }
 
   @Override
   public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
+    Objects.requireNonNull(taskId, "taskId");
+    Objects.requireNonNull(mutation, "mutation");
     return Optional.ofNullable(
         tasks.computeIfPresent(
             taskId,

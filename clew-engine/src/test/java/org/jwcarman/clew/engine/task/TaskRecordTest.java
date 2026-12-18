@@ -67,7 +67,9 @@ class TaskRecordTest {
 
     @Test
     void an_outcome_is_rejected_when_working() {
-      assertThatThrownBy(() -> new TaskPhase(TaskState.WORKING, null, NOW, NODES.objectNode()))
+      ObjectNode outcome = NODES.objectNode();
+
+      assertThatThrownBy(() -> new TaskPhase(TaskState.WORKING, null, NOW, outcome))
           .isInstanceOf(IllegalArgumentException.class);
     }
   }
@@ -82,11 +84,14 @@ class TaskRecordTest {
     void terminal_states_are_final(TaskState state) {
       JsonNode outcome = state == TaskState.CANCELLED ? null : NODES.objectNode();
       TaskRecord record =
-          TaskFixtures.working("t1").withPhase(new TaskPhase(state, null, NOW, outcome));
+          TaskFixtures.working("t1")
+              .awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW)
+              .withPhase(new TaskPhase(state, null, NOW, outcome));
       ObjectNode responses = answers("k");
       assertThat(state.terminal()).isTrue();
 
       assertThat(record.settle(TaskState.COMPLETED, NODES.objectNode(), NOW)).isSameAs(record);
+      assertThat(record.settle(TaskState.FAILED, NODES.objectNode(), NOW)).isSameAs(record);
       assertThat(record.cancel(NOW)).isSameAs(record);
       assertThat(record.awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW))
           .isSameAs(record);
@@ -114,6 +119,26 @@ class TaskRecordTest {
 
       assertThatThrownBy(() -> record.settle(TaskState.WORKING, result, NOW))
           .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void settle_needs_a_state() {
+      TaskRecord record = TaskFixtures.working("t1");
+      ObjectNode result = NODES.objectNode();
+
+      assertThatThrownBy(() -> record.settle(null, result, NOW))
+          .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void cancel_from_input_required_clears_the_input() {
+      TaskRecord waiting =
+          TaskFixtures.working("t1").awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW);
+
+      TaskRecord cancelled = waiting.cancel(NOW.plusSeconds(1));
+
+      assertThat(cancelled.phase().state()).isEqualTo(TaskState.CANCELLED);
+      assertThat(cancelled.input()).isNull();
     }
 
     @Test
@@ -162,6 +187,13 @@ class TaskRecordTest {
     }
 
     @Test
+    void resume_bumps_last_updated_at() {
+      TaskRecord resumed = waiting.resume(answers("name"), LEASE, NOW.plusSeconds(7));
+
+      assertThat(resumed.phase().lastUpdatedAt()).isEqualTo(NOW.plusSeconds(7));
+    }
+
+    @Test
     void resume_only_applies_to_a_task_waiting_for_input() {
       TaskRecord working = TaskFixtures.working("t1");
 
@@ -183,6 +215,13 @@ class TaskRecordTest {
       assertThat(free.claim(other, NOW).lease()).isEqualTo(other);
       assertThat(live.claim(other, NOW)).isSameAs(live);
       assertThat(lapsed.claim(other, NOW).lease()).isEqualTo(other);
+    }
+
+    @Test
+    void claim_bumps_last_updated_at() {
+      TaskRecord claimed = TaskFixtures.working("t1").claim(LEASE, NOW);
+
+      assertThat(claimed.phase().lastUpdatedAt()).isEqualTo(NOW);
     }
 
     @Test

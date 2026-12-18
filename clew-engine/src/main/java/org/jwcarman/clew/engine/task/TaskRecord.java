@@ -23,6 +23,9 @@ import tools.jackson.databind.node.ArrayNode;
 /**
  * The durable state of one task. Immutable: every change returns a copy, and a transition that does
  * not apply returns the same instance.
+ *
+ * <p>The JSON trees it holds (arguments, journal, outcome and the rest) are shared between copies,
+ * not deep-copied, so they must never be mutated. A change builds a new tree.
  */
 public record TaskRecord(
     String taskId,
@@ -76,6 +79,7 @@ public record TaskRecord(
 
   /** Settles as completed (a tool result) or failed (a JSON-RPC error) and releases the lease. */
   public TaskRecord settle(TaskState state, JsonNode resultOrError, Instant now) {
+    Objects.requireNonNull(state, "state");
     if (state != TaskState.COMPLETED && state != TaskState.FAILED) {
       throw new IllegalArgumentException("Cannot settle as " + state.wireName());
     }

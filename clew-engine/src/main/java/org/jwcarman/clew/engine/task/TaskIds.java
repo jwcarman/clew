@@ -28,7 +28,7 @@ public final class TaskIds {
   private TaskIds() {}
 
   /** Returns a new, unguessable task ID. */
-  static String newId() {
+  public static String newId() {
     byte[] bytes = new byte[BYTES];
     RANDOM.nextBytes(bytes);
     return ENCODER.encodeToString(bytes);

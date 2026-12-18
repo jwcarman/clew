@@ -67,6 +67,22 @@ class InMemoryTaskStoreTest {
   }
 
   @Test
+  void update_needs_a_task_id() {
+    assertThatThrownBy(() -> store.update(null, record -> record))
+        .isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void update_needs_a_mutation() {
+    assertThatThrownBy(() -> store.update("t1", null)).isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void get_needs_a_task_id() {
+    assertThatThrownBy(() -> store.get(null)).isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
   void update_stores_and_returns_the_mutation_result() {
     store.create(TaskFixtures.working("t1"));
     Lease lease = new Lease("node-a", T0.plusSeconds(30));
