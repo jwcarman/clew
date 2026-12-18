@@ -30,6 +30,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -131,6 +132,26 @@ class JdbcTaskStoreTest {
       } catch (InvocationTargetException e) {
         throw e.getCause();
       }
+    }
+  }
+
+  /**
+   * A data source that hands out {@code allowed} connections and then refuses each one, so a
+   * transaction can no longer start.
+   */
+  private record RationedConnections(DataSource target, AtomicInteger allowed) {
+
+    DataSource dataSource() {
+      return (DataSource)
+          Proxy.newProxyInstance(
+              DataSource.class.getClassLoader(),
+              new Class<?>[] {DataSource.class},
+              (_, method, arguments) -> {
+                if (method.getName().equals("getConnection") && allowed.getAndDecrement() <= 0) {
+                  throw new SQLException("No more connections");
+                }
+                return FailingDeletes.invoke(target, method, arguments);
+              });
     }
   }
 
@@ -330,6 +351,23 @@ class JdbcTaskStoreTest {
 
       assertThat(created.taskId()).isEqualTo("new");
       assertThat(jdbc.queryForList(TASK_IDS, String.class)).containsExactlyInAnyOrder("old", "new");
+    }
+
+    @Test
+    void a_sweep_whose_transaction_cannot_start_does_not_fail_the_create() {
+      AtomicInteger allowed = new AtomicInteger(Integer.MAX_VALUE);
+      JdbcTaskStore rationed =
+          new JdbcTaskStore(
+              new RationedConnections(DATA_SOURCE, allowed).dataSource(), TABLE, clock);
+      clock.advance(Duration.ofMinutes(1));
+      // One connection for the insert; the sweep's transaction gets none.
+      allowed.set(1);
+
+      TaskRecord created = rationed.create(task(TASK_ID));
+
+      assertThat(created.taskId()).isEqualTo(TASK_ID);
+      assertThat(allowed.get()).isNegative();
+      assertThat(jdbc.queryForList(TASK_IDS, String.class)).containsExactly(TASK_ID);
     }
 
     @Test
