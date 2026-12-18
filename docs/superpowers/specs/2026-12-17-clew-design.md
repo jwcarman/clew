@@ -783,5 +783,7 @@ These are candidates for 1.x, roughly in order:
 - MCP Apps;
 - more prompt template engines (Mustache first);
 - an actuator endpoint;
+- store-synced clocks: a `Clock` that tracks Redis or database time, so
+  nodes agree on "now" without relying on NTP (James, 2026-12-18);
 - the March 2027 spec, if adopted, which is additive under the 12-month
   deprecation policy.
