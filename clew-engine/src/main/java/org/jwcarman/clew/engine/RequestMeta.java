@@ -34,11 +34,13 @@ import tools.jackson.databind.node.ObjectNode;
 public record RequestMeta(
     String protocolVersion, ObjectNode clientCapabilities, JsonNode progressToken) {
 
-  /** The {@code _meta} key holding the request's protocol version. */
-  public static final String PROTOCOL_VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
+  /** The -32602 message for a request without client capabilities. */
+  static final String MISSING_CLIENT_CAPABILITIES = "Missing client capabilities";
 
-  /** The {@code _meta} key holding the client's capabilities for the request. */
-  public static final String CLIENT_CAPABILITIES_KEY = "io.modelcontextprotocol/clientCapabilities";
+  private static final String PROTOCOL_VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
+
+  private static final String CLIENT_CAPABILITIES_KEY =
+      "io.modelcontextprotocol/clientCapabilities";
 
   private static final String META = "_meta";
   private static final String PROGRESS_TOKEN = "progressToken";
@@ -66,7 +68,7 @@ public record RequestMeta(
       throw new ClewException.InvalidParams("Missing protocol version");
     }
     if (!(meta.get(CLIENT_CAPABILITIES_KEY) instanceof ObjectNode capabilities)) {
-      throw new ClewException.InvalidParams("Missing client capabilities");
+      throw new ClewException.InvalidParams(MISSING_CLIENT_CAPABILITIES);
     }
     JsonNode token = meta.get(PROGRESS_TOKEN);
     if (token != null && !token.isString() && !token.isIntegralNumber()) {

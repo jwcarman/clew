@@ -145,6 +145,13 @@ class RequestMetaTest {
     }
 
     @Test
+    void an_explicit_null_token_is_rejected() {
+      assertInvalid(
+          params(VERSION + "," + CAPABILITIES + ",\"progressToken\":null"),
+          "progressToken must be a string or an integer");
+    }
+
+    @Test
     void an_object_token_is_rejected() {
       assertInvalid(
           params(VERSION + "," + CAPABILITIES + ",\"progressToken\":{}"),

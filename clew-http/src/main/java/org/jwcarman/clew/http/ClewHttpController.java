@@ -74,6 +74,8 @@ public class ClewHttpController {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewHttpController.class);
 
+  private static final String RESPONSE_NOT_ACCEPTED = "A server does not accept JSON-RPC responses";
+
   private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
 
   private final ClewEngine engine;
@@ -128,32 +130,27 @@ public class ClewHttpController {
     return switch (message) {
       case JsonRpcRequest r -> startRequest(r, context);
       case JsonRpcNotification n -> acceptNotification(n, context, response);
-      case JsonRpcResponse _ ->
-          writeError(
-              response,
-              HttpServletResponse.SC_BAD_REQUEST,
-              null,
-              new ClewException.InvalidRequest("Responses are not accepted"));
+      // HeaderValidator has already rejected a response.
+      case JsonRpcResponse _ -> throw new IllegalStateException(RESPONSE_NOT_ACCEPTED);
     };
   }
 
   /**
-   * Returns the context of a message whose headers passed: a request's validated {@code _meta}, or
-   * for a notification, which carries no {@code _meta} version, the {@code MCP-Protocol-Version}
-   * header once it names a supported version.
+   * Returns the context of a message whose headers passed. The {@code MCP-Protocol-Version} header
+   * must name a supported version first, so an older client always gets the supported list to
+   * negotiate with; then a request's {@code _meta} is validated, while a notification, which
+   * carries no {@code _meta} version, takes the header's.
    *
+   * @throws ClewException.ProtocolError if the header's version is unsupported
    * @throws ClewException.InvalidParams if a request's {@code _meta} is missing or invalid
-   * @throws ClewException.ProtocolError if a notification's version is unsupported
    */
   private static RequestContext contextOf(JsonRpcMessage message, HttpHeaders headers) {
+    String version = headers.getFirst(HeaderValidator.PROTOCOL_VERSION_HEADER);
+    ProtocolVersions.requireSupported(version);
     return switch (message) {
       case JsonRpcRequest r -> RequestContext.of(RequestMeta.parse(r.params()));
-      case JsonRpcNotification _ -> {
-        String version = headers.getFirst(HeaderValidator.PROTOCOL_VERSION_HEADER);
-        ProtocolVersions.requireSupported(version);
-        yield RequestContext.of(RequestMeta.notification(version));
-      }
-      case JsonRpcResponse _ -> null;
+      case JsonRpcNotification _ -> RequestContext.of(RequestMeta.notification(version));
+      case JsonRpcResponse _ -> throw new IllegalStateException(RESPONSE_NOT_ACCEPTED);
     };
   }
 

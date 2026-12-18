@@ -118,6 +118,10 @@ public final class ClewEngine {
       // The spec requires _meta on every request; a transport that did not parse one gets -32602.
       throw new ClewException.InvalidParams("Missing _meta");
     }
+    if (ctx.meta().clientCapabilities() == null) {
+      // RequestMeta.parse enforces this on HTTP; other transports get the same rule here.
+      throw new ClewException.InvalidParams(RequestMeta.MISSING_CLIENT_CAPABILITIES);
+    }
     ProtocolVersions.requireSupported(ctx.protocolVersion());
     MethodHandler handler = registry.find(request.method()).orElse(null);
     if (handler == null) {

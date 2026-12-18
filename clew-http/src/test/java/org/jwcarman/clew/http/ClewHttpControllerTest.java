@@ -490,6 +490,28 @@ class ClewHttpControllerTest {
     }
 
     @Test
+    void accept_is_checked_before_content_type() throws Exception {
+      MockHttpServletResponse response =
+          exchange(post("/mcp").contentType(MediaType.TEXT_PLAIN).content("{}"));
+
+      assertThat(response.getStatus()).isEqualTo(406);
+    }
+
+    @Test
+    void an_unsupported_version_header_without_meta_is_400_unsupported_version() throws Exception {
+      MockHttpServletResponse response =
+          exchange(mcp("1999-01-01", "tools/list", requestBody("tools/list", "")));
+
+      assertThat(response.getStatus()).isEqualTo(400);
+      JsonNode body = body(response);
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertThat(body.path("error").path("data").path("requested").asString())
+          .isEqualTo("1999-01-01");
+      assertValid("JSONRPCErrorResponse", body);
+      assertValid("UnsupportedProtocolVersionError", body);
+    }
+
+    @Test
     void accept_without_event_stream_is_406() throws Exception {
       MockHttpServletResponse response = exchange(greet().accept(MediaType.APPLICATION_JSON));
 

@@ -264,6 +264,25 @@ class ClewEngineTest {
     }
 
     @Test
+    void meta_without_client_capabilities_is_invalid_params_and_never_invokes_the_handler() {
+      registry.register(
+          "ping",
+          (p, ctx, s) -> {
+            throw new AssertionError("handler must not run");
+          });
+
+      engine.handle(
+          request("ping"),
+          RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT)),
+          sink);
+
+      var error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Missing client capabilities");
+      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
+    }
+
+    @Test
     void server_discover_is_not_exempt() {
       engine.handle(request("server/discover"), context("2025-01-01"), sink);
 
