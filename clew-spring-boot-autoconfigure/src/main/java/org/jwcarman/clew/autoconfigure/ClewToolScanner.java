@@ -142,20 +142,30 @@ final class ClewToolScanner implements SmartInitializingSingleton {
 
   /** Warns about {@code @ClewTool} on an interface method whose implementation lacks it. */
   private static void warnAboutInterfaceOnlyTools(String beanName, Class<?> userClass) {
-    for (Class<?> iface : ClassUtils.getAllInterfacesForClassAsSet(userClass)) {
-      for (Method declared : iface.getDeclaredMethods()) {
-        if (declared.isAnnotationPresent(ClewTool.class)
-            && ClassUtils.getMostSpecificMethod(declared, userClass).getAnnotation(ClewTool.class)
-                == null) {
-          LOG.warn(
-              "Bean '{}': {}.{} is annotated with @ClewTool, but {} does not repeat it, so it is"
-                  + " not a tool. Annotate the concrete method.",
-              beanName,
-              iface.getName(),
-              declared.getName(),
-              userClass.getName());
+    try {
+      for (Class<?> iface : ClassUtils.getAllInterfacesForClassAsSet(userClass)) {
+        for (Method declared : iface.getDeclaredMethods()) {
+          if (declared.isAnnotationPresent(ClewTool.class)
+              && ClassUtils.getMostSpecificMethod(declared, userClass).getAnnotation(ClewTool.class)
+                  == null) {
+            LOG.warn(
+                "Bean '{}': {}.{} is annotated with @ClewTool, but {} does not repeat it, so it is"
+                    + " not a tool. Annotate the concrete method.",
+                beanName,
+                iface.getName(),
+                declared.getName(),
+                userClass.getName());
+          }
         }
       }
+    } catch (LinkageError | IllegalStateException e) {
+      // This check runs for every bean, clew's or not, so an interface naming a class absent from
+      // the classpath must never fail startup: skip the check for this bean.
+      if (!isUnresolvableClass(e)) {
+        throw e;
+      }
+      LOG.debug(
+          "Skipping the interface check of {}: its interfaces cannot be resolved", beanName, e);
     }
   }
 
@@ -189,11 +199,22 @@ final class ClewToolScanner implements SmartInitializingSingleton {
           .stream()
           .sorted(Comparator.comparing(Method::toGenericString))
           .toList();
-    } catch (LinkageError e) {
+    } catch (LinkageError | IllegalStateException e) {
       // A bean class whose method signatures name classes absent from the classpath cannot hold
       // tools we could describe; skip it as Spring's own method scanners do.
+      if (!isUnresolvableClass(e)) {
+        throw e;
+      }
       LOG.debug("Skipping {}: its methods cannot be resolved", type.getName(), e);
       return List.of();
     }
+  }
+
+  /**
+   * Returns whether {@code failure} is a class that cannot be linked, either directly or as the
+   * cause that Spring's reflection helpers wrap in an {@link IllegalStateException}.
+   */
+  private static boolean isUnresolvableClass(Throwable failure) {
+    return failure instanceof LinkageError || failure.getCause() instanceof LinkageError;
   }
 }

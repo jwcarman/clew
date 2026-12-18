@@ -44,7 +44,7 @@ class ClewConfigurationMetadataTest {
         ClewConfigurationMetadataTest.class
             .getClassLoader()
             .getResourceAsStream("META-INF/spring-configuration-metadata.json")) {
-      assertThat(in).as("generated configuration metadata").isNotNull();
+      assertThat(in).as("the configuration metadata resource").isNotNull();
       Map<String, JsonNode> byName = new HashMap<>();
       for (JsonNode property : JsonMapper.builder().build().readTree(in).get("properties")) {
         byName.put(property.get("name").asString(), property);
@@ -113,5 +113,28 @@ class ClewConfigurationMetadataTest {
           prefix
               + component.getName().replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT));
     }
+  }
+
+  @Test
+  void each_listed_type_is_the_record_components_type() throws Exception {
+    Map<String, String> expected = new HashMap<>();
+    addTypes(expected, "clew.server.", ClewProperties.Server.class);
+    addTypes(expected, "clew.http.", ClewProperties.Http.class);
+
+    Map<String, String> listed = new HashMap<>();
+    properties().forEach((name, property) -> listed.put(name, property.get("type").asString()));
+
+    assertThat(listed).isEqualTo(expected);
+  }
+
+  private static void addTypes(
+      Map<String, String> types, String prefix, Class<? extends Record> type) {
+    for (RecordComponent component : type.getRecordComponents()) {
+      types.put(prefix + kebab(component.getName()), component.getGenericType().getTypeName());
+    }
+  }
+
+  private static String kebab(String name) {
+    return name.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT);
   }
 }
