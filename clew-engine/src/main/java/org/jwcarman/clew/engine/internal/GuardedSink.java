@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.internal;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
@@ -40,10 +41,20 @@ public final class GuardedSink implements ResponseSink {
   private final ResponseSink delegate;
   private final Thread owner = Thread.currentThread();
   private final AtomicInteger state = new AtomicInteger(OPEN);
+  private final BooleanSupplier cancelRequested;
 
   /** Wraps the transport's sink for one request; must be created on the request thread. */
   public GuardedSink(ResponseSink delegate) {
+    this(delegate, () -> false);
+  }
+
+  /**
+   * Wraps the transport's sink for one request whose cancel state {@code cancelRequested} reports;
+   * must be created on the request thread.
+   */
+  public GuardedSink(ResponseSink delegate, BooleanSupplier cancelRequested) {
     this.delegate = delegate;
+    this.cancelRequested = cancelRequested;
   }
 
   @Override
@@ -94,6 +105,12 @@ public final class GuardedSink implements ResponseSink {
     }
     delegate.cancelled();
     return true;
+  }
+
+  /** Returns what the cancel state given at construction reports; callable from any thread. */
+  @Override
+  public boolean cancelRequested() {
+    return cancelRequested.getAsBoolean();
   }
 
   private IllegalStateException ended() {

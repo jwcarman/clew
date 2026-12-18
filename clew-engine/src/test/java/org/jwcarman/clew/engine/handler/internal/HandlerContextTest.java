@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.engine.RecordingSink;
+import org.jwcarman.clew.engine.internal.GuardedSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.model.SpecSchema;
 import org.slf4j.LoggerFactory;
@@ -182,6 +183,58 @@ class HandlerContextTest {
           .isEqualTo(
               "Tool 'import' reported progress 1.0 after 1.0; progress must increase, so the"
                   + " report was dropped (later drops in this request are not logged)");
+    }
+  }
+
+  @Nested
+  class After_a_cancel {
+
+    @Test
+    void progress_on_an_interrupted_handler_thread_is_dropped_at_debug() {
+      Level original = contextLogger.getLevel();
+      contextLogger.setLevel(Level.DEBUG);
+      HandlerContext context = context(NODES.stringNode("t1"));
+      Thread.currentThread().interrupt();
+      try {
+        context.progress(Progress.of(1));
+      } finally {
+        Thread.interrupted();
+        contextLogger.setLevel(original);
+      }
+
+      assertThat(sink.events()).isEmpty();
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo(
+                    "Tool 'import' reported progress after its request was cancelled; the"
+                        + " report was dropped");
+          });
+    }
+
+    @Test
+    void a_cancel_the_sink_reports_is_seen_although_the_interrupt_was_swallowed() {
+      GuardedSink cancelled = new GuardedSink(sink, () -> true);
+      HandlerContext context = new HandlerContext(NODES.stringNode("t1"), cancelled, LABEL, wire);
+
+      context.progress(Progress.of(1));
+
+      assertThat(Thread.currentThread().isInterrupted()).isFalse();
+      assertThat(context.isCancelled()).isTrue();
+      assertThat(sink.events()).isEmpty();
+    }
+
+    @Test
+    void a_sink_that_reports_no_cancel_leaves_the_context_running() {
+      GuardedSink running = new GuardedSink(sink, () -> false);
+      HandlerContext context = new HandlerContext(NODES.stringNode("t1"), running, LABEL, wire);
+
+      context.progress(Progress.of(1));
+
+      assertThat(context.isCancelled()).isFalse();
+      assertThat(sink.events()).hasSize(1);
     }
   }
 

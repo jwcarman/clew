@@ -35,6 +35,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
@@ -44,6 +45,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -614,6 +616,36 @@ class ClewEngineTest {
       assertThat(sink.events()).containsExactly(RecordingSink.CANCELLED);
       assertThat(inFlightWhileRunning).hasValue(1);
       assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void a_handler_that_swallows_the_interrupt_still_sees_the_cancel_in_its_context()
+        throws Exception {
+      AtomicBoolean cancelledSeen = new AtomicBoolean();
+      AtomicBoolean interruptFlagSeen = new AtomicBoolean(true);
+      registry.register(
+          "swallow",
+          (p, ctx, s) -> {
+            HandlerContext context =
+                new HandlerContext(null, s, "Handler 'swallow'", JsonMapper.builder().build());
+            started.countDown();
+            try {
+              release.await(WAIT_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException _) {
+              // swallowed on purpose: the interrupt flag is now clear
+            }
+            interruptFlagSeen.set(Thread.currentThread().isInterrupted());
+            cancelledSeen.set(context.isCancelled());
+            return NODES.objectNode();
+          });
+      Thread thread = start("swallow", as(ALICE));
+
+      engine.handleNotification(cancel(7), notificationAs(ALICE));
+
+      finish(thread);
+      assertThat(interruptFlagSeen).isFalse();
+      assertThat(cancelledSeen).isTrue();
+      assertThat(sink.events()).containsExactly(RecordingSink.CANCELLED);
     }
 
     @Test

@@ -898,6 +898,19 @@ class ToolHandlersTest {
     }
 
     @Test
+    void a_context_without_meta_reports_no_progress() {
+      RecordingSink direct = new RecordingSink();
+      JsonNode result =
+          methods
+              .find("tools/call")
+              .orElseThrow()
+              .handle(json.readTree("{\"name\":\"steps\"}"), RequestContext.of(null), direct);
+
+      assertThat(direct.events()).isEmpty();
+      assertThat(result.toString()).contains("finished");
+    }
+
+    @Test
     void the_context_is_not_an_argument_of_the_tool() {
       call("{\"name\":\"steps\",\"arguments\":{\"ctx\":\"not a context\"}}");
 

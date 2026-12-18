@@ -95,7 +95,7 @@ public final class ClewEngine {
    */
   public void handle(JsonRpcMessage message, RequestContext ctx, ResponseSink sink) {
     switch (message) {
-      case JsonRpcRequest request -> handleRequest(request, ctx, new GuardedSink(sink));
+      case JsonRpcRequest request -> handleRequest(request, ctx, sink);
       case JsonRpcNotification notification -> handleNotification(notification, ctx);
       case JsonRpcResponse response ->
           throw new IllegalArgumentException(
@@ -154,10 +154,11 @@ public final class ClewEngine {
     }
   }
 
-  private void handleRequest(JsonRpcRequest request, RequestContext ctx, GuardedSink sink) {
+  private void handleRequest(JsonRpcRequest request, RequestContext ctx, ResponseSink transport) {
     JsonRpcResponse response = null;
     RuntimeException failure = null;
     InFlightRequests.Registration registration = inFlight.register(ctx.principal(), request.id());
+    GuardedSink sink = new GuardedSink(transport, registration::cancelRequested);
     try {
       response = dispatch(request, ctx, sink);
     } catch (RuntimeException e) {

@@ -15,9 +15,13 @@
  */
 package org.jwcarman.clew.engine.handler;
 
+import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -27,6 +31,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Flow;
 import java.util.concurrent.Future;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.specular.TypeRef;
 
@@ -142,19 +147,46 @@ public record HandlerMethod(
                   type.unresolvedVariables(),
                   subject.beanClass().getName()));
     }
+    ClewParam clewParam = parameter.getAnnotation(ClewParam.class);
     HandlerParameter context = new HandlerParameter(parameter.getName(), type, false, null);
     if (context.isContext()) {
       // The request's ClewContext, not an argument: it needs no name, is never required and has
-      // no description, whatever @ClewParam says.
+      // no description. Its name may be arg0, so errors name its position.
+      if (clewParam != null) {
+        throw new IllegalStateException(
+            "%s: parameter %d is a ClewContext and must not carry @ClewParam"
+                .formatted(subject, position));
+      }
       return context;
     }
-    ClewParam clewParam = parameter.getAnnotation(ClewParam.class);
+    if (mentionsClewContext(type.type())) {
+      throw new IllegalStateException(
+          "%s: parameter %d has type %s, which wraps or implements ClewContext; declare a plain"
+                  .formatted(subject, position, type.type().getTypeName())
+              + " ClewContext parameter");
+    }
     boolean optional = type.erasure() == Optional.class;
     return new HandlerParameter(
         parameterName(parameter, position, clewParam, subject),
         type,
         !optional && (clewParam == null || clewParam.required()),
         clewParam == null ? null : emptyToNull(clewParam.description()));
+  }
+
+  /** Whether {@code type} is, implements or contains ClewContext anywhere in its structure. */
+  private static boolean mentionsClewContext(Type type) {
+    return switch (type) {
+      case Class<?> c ->
+          ClewContext.class.isAssignableFrom(c)
+              || (c.isArray() && mentionsClewContext(c.getComponentType()));
+      case ParameterizedType p ->
+          Arrays.stream(p.getActualTypeArguments()).anyMatch(HandlerMethod::mentionsClewContext);
+      case GenericArrayType a -> mentionsClewContext(a.getGenericComponentType());
+      case WildcardType w ->
+          Arrays.stream(w.getUpperBounds()).anyMatch(HandlerMethod::mentionsClewContext)
+              || Arrays.stream(w.getLowerBounds()).anyMatch(HandlerMethod::mentionsClewContext);
+      default -> false;
+    };
   }
 
   private static String parameterName(

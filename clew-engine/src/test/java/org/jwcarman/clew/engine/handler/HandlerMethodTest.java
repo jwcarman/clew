@@ -32,6 +32,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.methodical.Named;
@@ -46,6 +48,9 @@ class HandlerMethodTest {
   record Person(String name, int age) {}
 
   record Item(String sku, int qty) {}
+
+  /** A user type that implements ClewContext, which a handler must not ask for. */
+  abstract static class OwnContext implements ClewContext {}
 
   static class Handlers {
     public String getWeather(String city) {
@@ -76,11 +81,33 @@ class HandlerMethodTest {
       return town;
     }
 
-    public String withContext(
-        ClewContext ctx,
-        @ClewParam(required = true, description = "Ignored") ClewContext annotated,
-        String city) {
+    public String withContext(ClewContext ctx, String city) {
       return city;
+    }
+
+    public String annotatedContext(
+        String city, @ClewParam(required = true, description = "Ignored") ClewContext ctx) {
+      return city;
+    }
+
+    public String optionalContext(Optional<ClewContext> ctx) {
+      return "";
+    }
+
+    public String contextList(List<? extends ClewContext> contexts) {
+      return "";
+    }
+
+    public String contextArray(ClewContext[] contexts) {
+      return "";
+    }
+
+    public String contextMap(Map<String, ClewContext> contexts) {
+      return "";
+    }
+
+    public String contextImplementation(OwnContext ctx) {
+      return "";
     }
 
     public void nothing() {
@@ -270,8 +297,40 @@ class HandlerMethodTest {
               HandlerParameter::isContext,
               HandlerParameter::required,
               HandlerParameter::description)
-          .containsExactly(
-              tuple(true, false, null), tuple(true, false, null), tuple(false, true, null));
+          .containsExactly(tuple(true, false, null), tuple(false, true, null));
+    }
+
+    @Test
+    void clew_param_on_a_context_parameter_fails_startup_naming_its_position() {
+      var m = method(Handlers.class, "annotatedContext");
+
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              LABEL
+                  + " "
+                  + Handlers.class.getName()
+                  + ".annotatedContext: parameter 1 is a ClewContext and must not carry"
+                  + " @ClewParam");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "optionalContext",
+          "contextList",
+          "contextArray",
+          "contextMap",
+          "contextImplementation"
+        })
+    void a_wrapped_or_implemented_context_fails_startup_naming_its_position(String name) {
+      var m = method(Handlers.class, name);
+
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(LABEL + " " + Handlers.class.getName() + "." + name)
+          .hasMessageContaining("parameter 0")
+          .hasMessageContaining("declare a plain ClewContext parameter");
     }
 
     @Test

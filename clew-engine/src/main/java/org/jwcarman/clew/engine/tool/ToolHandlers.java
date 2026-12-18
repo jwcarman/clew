@@ -142,7 +142,10 @@ public final class ToolHandlers {
     }
     HandlerContext context =
         new HandlerContext(
-            ctx.meta().progressToken(), sink, "Tool '" + tool.signature().name() + "'", json);
+            ctx.meta() == null ? null : ctx.meta().progressToken(),
+            sink,
+            "Tool '" + tool.signature().name() + "'",
+            json);
     return execute(tool, arguments, context);
   }
 

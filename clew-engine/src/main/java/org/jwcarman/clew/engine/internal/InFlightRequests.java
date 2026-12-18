@@ -101,9 +101,13 @@ public final class InFlightRequests {
       this.thread = thread;
     }
 
-    /** Returns whether a cancel reached this request while it ran. */
+    /**
+     * Returns whether a cancel reached this request while it ran. True from the moment the cancel
+     * starts interrupting, so a thread woken by that interrupt already sees it.
+     */
     public boolean cancelRequested() {
-      return state.get() == CANCELLED;
+      int current = state.get();
+      return current == INTERRUPTING || current == CANCELLED;
     }
 
     private boolean cancel() {
