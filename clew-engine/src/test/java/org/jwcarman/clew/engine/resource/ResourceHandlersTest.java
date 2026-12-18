@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.resource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -31,6 +32,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -53,6 +55,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -60,6 +63,7 @@ import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.CacheScope;
@@ -70,9 +74,16 @@ import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.SpecSchema;
 import org.jwcarman.clew.model.TextResourceContents;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import tools.jackson.databind.jsontype.TypeSerializer;
+import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.ser.std.StdSerializer;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ResourceHandlersTest {
@@ -284,7 +295,10 @@ class ResourceHandlersTest {
   private ResourceHandlers handlers(ResourceRegistry registry) {
     ExceptionTranslators translators = new ExceptionTranslators(List.of());
     return new ResourceHandlers(
-        registry, new ResourceResultMapper(), new HandlerFailures(translators, json), json);
+        registry,
+        new ResourceResultMapper(json),
+        new HandlerFailures(translators, json, json),
+        json);
   }
 
   private void send(String method, String params) {
@@ -414,6 +428,32 @@ class ResourceHandlersTest {
       read("test://nope");
 
       assertResourceNotFound("test://nope");
+    }
+
+    @Test
+    void resource_not_found_data_is_clews_own_whatever_the_application_mapper() {
+      JsonMapper hostile =
+          JsonMapper.builder()
+              .activateDefaultTyping(
+                  BasicPolymorphicTypeValidator.builder().allowIfBaseType(Object.class).build(),
+                  DefaultTyping.NON_FINAL)
+              .addModule(new SimpleModule().addSerializer(String.class, new Shouting()))
+              .build();
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+      MethodRegistry own = new MethodRegistry();
+      new ResourceHandlers(
+              resources,
+              new ResourceResultMapper(hostile),
+              new HandlerFailures(none, json, hostile),
+              json)
+          .registerWith(own);
+      MethodHandler read = own.find("resources/read").orElseThrow();
+      JsonNode params = json.readTree("{\"uri\":\"test://missing\"}");
+
+      assertThatThrownBy(() -> read.handle(params, CTX, sink))
+          .isInstanceOfSatisfying(
+              JsonRpcException.class,
+              e -> assertThat(e.data()).isEqualTo(json.readTree("{\"uri\":\"test://missing\"}")));
     }
 
     @Test
@@ -802,6 +842,27 @@ class ResourceHandlersTest {
 
       assertThat(((JsonRpcError) recorded.responses().get(0)).code())
           .isEqualTo(ErrorCodes.METHOD_NOT_FOUND);
+    }
+  }
+
+  /** An application serializer that changes every string it writes. */
+  static final class Shouting extends StdSerializer<String> {
+    Shouting() {
+      super(String.class);
+    }
+
+    @Override
+    public void serialize(String value, JsonGenerator generator, SerializationContext context) {
+      generator.writeString(value.toUpperCase(Locale.ROOT));
+    }
+
+    @Override
+    public void serializeWithType(
+        String value,
+        JsonGenerator generator,
+        SerializationContext context,
+        TypeSerializer typeSerializer) {
+      serialize(value, generator, context);
     }
   }
 }

@@ -207,9 +207,12 @@ public final class ResourceHandlers {
     return values.stream().anyMatch(Objects::isNull);
   }
 
-  /** The one "Resource not found" of {@code resources/read}: -32602 with the URI as data. */
+  /**
+   * The one "Resource not found" of {@code resources/read}: -32602 with the URI as data, which is
+   * clew's own, so clew's mapper writes it.
+   */
   private JsonRpcException notFound(String uri) {
-    return failures.fromProtocolError(ProtocolError.resourceNotFound(uri));
+    return failures.fromClewProtocolError(ProtocolError.resourceNotFound(uri));
   }
 
   /**

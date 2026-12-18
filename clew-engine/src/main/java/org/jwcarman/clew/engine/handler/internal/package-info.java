@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 /**
- * The handler model's machinery: argument binding and the {@code ClewContext} a handler receives.
+ * The handler model's machinery: argument binding, the {@code ClewContext} a handler receives, and
+ * writing the user's values inside a result with the binding mapper.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. Write against {@code clew-api} and {@code clew-model} instead.

@@ -24,31 +24,41 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.model.EmbeddedResource;
 import org.jwcarman.clew.model.GetPromptResult;
 import org.jwcarman.clew.model.ImageContent;
 import org.jwcarman.clew.model.PromptMessage;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.Role;
 import org.jwcarman.clew.model.TextContent;
+import org.jwcarman.clew.model.TextResourceContents;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class PromptResultMapperTest {
 
   private static final String DESCRIPTION = "Reviews code";
 
-  private final PromptResultMapper mapper = new PromptResultMapper();
+  private final JsonMapper json = JsonMapper.builder().build();
+  private final PromptResultMapper mapper = new PromptResultMapper(json);
+
+  private JsonNode tree(Object value) {
+    return json.valueToTree(value);
+  }
 
   @Nested
   class A_get_prompt_result {
 
     @Test
-    void passes_through_as_it_is() {
+    void passes_through_with_the_same_json() {
       GetPromptResult result =
           GetPromptResult.of(PromptMessage.of(Role.ASSISTANT, TextContent.of("hi")))
               .withDescription("own")
               .withMeta(Map.of("k", "v"));
 
-      assertThat(mapper.map(result, DESCRIPTION)).isSameAs(result);
+      assertThat(tree(mapper.map(result, DESCRIPTION))).isEqualTo(tree(result));
     }
 
     @Test
@@ -110,5 +120,37 @@ class PromptResultMapperTest {
     assertThatThrownBy(() -> mapper.map(value, DESCRIPTION))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(Integer.class.getName());
+  }
+
+  /** A user value with a camelCase component. */
+  record Origin(String sourceSystem) {}
+
+  @Nested
+  class User_values {
+
+    private final JsonMapper snakeCase =
+        JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+
+    @Test
+    void meta_in_the_result_its_blocks_and_their_contents_is_written_by_the_binding_mapper() {
+      var result =
+          GetPromptResult.of(
+                  PromptMessage.of(
+                      Role.USER,
+                      EmbeddedResource.of(
+                              TextResourceContents.of("docs://a", "text")
+                                  .withMeta(Map.of("origin", new Origin("wiki"))))
+                          .withMeta(Map.of("origin", new Origin("block")))))
+              .withMeta(Map.of("origin", new Origin("prompt")));
+
+      JsonNode wire = tree(new PromptResultMapper(snakeCase).map(result, null));
+
+      assertThat(wire.at("/_meta/origin/source_system").asString()).isEqualTo("prompt");
+      assertThat(wire.at("/messages/0/content/_meta/origin/source_system").asString())
+          .isEqualTo("block");
+      assertThat(wire.at("/messages/0/content/resource/_meta/origin/source_system").asString())
+          .isEqualTo("wiki");
+      assertThat(wire.has("resultType")).isTrue();
+    }
   }
 }

@@ -275,8 +275,8 @@ class CompletionHandlersTest {
   private CompletionHandlers handlers(CompletionRegistry registry) {
     return new CompletionHandlers(
         registry,
-        new CompletionResultMapper(),
-        new HandlerFailures(new ExceptionTranslators(List.of()), json),
+        new CompletionResultMapper(json),
+        new HandlerFailures(new ExceptionTranslators(List.of()), json, json),
         json);
   }
 

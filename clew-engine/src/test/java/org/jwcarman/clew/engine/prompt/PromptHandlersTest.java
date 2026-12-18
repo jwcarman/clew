@@ -215,7 +215,7 @@ class PromptHandlersTest {
   private PromptHandlers handlers(PromptRegistry registry) {
     ExceptionTranslators translators = new ExceptionTranslators(List.of());
     return new PromptHandlers(
-        registry, new PromptResultMapper(), new HandlerFailures(translators, json), json);
+        registry, new PromptResultMapper(json), new HandlerFailures(translators, json, json), json);
   }
 
   private void send(String method, String params) {

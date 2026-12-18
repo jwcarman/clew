@@ -83,9 +83,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -1352,8 +1355,16 @@ class ClewEngineAutoConfigurationTest {
 
     @Test
     void wire_format_ignores_the_application_mapper() {
+      JsonMapper hostile =
+          JsonMapper.builder()
+              .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+              .enable(SerializationFeature.WRAP_ROOT_VALUE)
+              .activateDefaultTyping(
+                  BasicPolymorphicTypeValidator.builder().allowIfBaseType(Object.class).build(),
+                  DefaultTyping.NON_FINAL)
+              .build();
       runner
-          .withBean(JsonMapper.class, () -> snakeCase)
+          .withBean(JsonMapper.class, () -> hostile)
           .withBean(Shipper.class)
           .run(context -> {
             assertThat(context).hasNotFailed();
@@ -1363,6 +1374,11 @@ class ClewEngineAutoConfigurationTest {
             JsonNode list = codec.write(new JsonRpcResult(id, call(context, "tools/list", "{}")));
             JsonNode discover =
                 codec.write(new JsonRpcResult(id, call(context, "server/discover", "{}")));
+            JsonNode called =
+                codec.write(
+                    new JsonRpcResult(
+                        id,
+                        callTool(context, "send", "{\"parcel\":{\"tracking_number\":\"1Z999\"}}")));
 
             JsonNode send =
                 list.at("/result/tools")
@@ -1378,6 +1394,28 @@ class ClewEngineAutoConfigurationTest {
             assertThat(discover.at("/result").has("supportedVersions")).isTrue();
             assertThat(discover.at("/result").has("supported_versions")).isFalse();
             assertThat(callTool(context, "refuse", "{}").has("isError")).isTrue();
+            assertThat(called.get("result").propertyNames())
+                .contains("structuredContent", "resultType", "content")
+                .doesNotContain("structured_content", "result_type");
+            assertThat(called.at("/result/content/0/type").asString()).isEqualTo("text");
+            // The text block holds exactly the JSON of structuredContent, whatever the mapper's
+            // document-level features.
+            assertThat(JSON.readTree(called.at("/result/content/0/text").asString()))
+                .isEqualTo(called.at("/result/structuredContent"));
+          });
+    }
+
+    @Test
+    void two_application_mappers_without_a_primary_fail_startup() {
+      runner
+          .withBean("firstMapper", JsonMapper.class, () -> JsonMapper.builder().build())
+          .withBean("secondMapper", JsonMapper.class, () -> JsonMapper.builder().build())
+          .withBean(Shipper.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                .rootCause()
+                .isInstanceOf(NoUniqueBeanDefinitionException.class);
           });
     }
 

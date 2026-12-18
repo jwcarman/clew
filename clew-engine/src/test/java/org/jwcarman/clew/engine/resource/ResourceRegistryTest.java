@@ -121,7 +121,10 @@ class ResourceRegistryTest {
   private void registerHandlers() {
     var translators = new ExceptionTranslators(List.of());
     new ResourceHandlers(
-            registry, new ResourceResultMapper(), new HandlerFailures(translators, json), json)
+            registry,
+            new ResourceResultMapper(json),
+            new HandlerFailures(translators, json, json),
+            json)
         .registerWith(new MethodRegistry());
   }
 

@@ -109,7 +109,7 @@ class ToolRegistryTest {
               registry,
               new ToolResultMapper(json),
               translators,
-              new HandlerFailures(translators, json),
+              new HandlerFailures(translators, json, json),
               json)
           .registerWith(new MethodRegistry());
       var late = tool("second");

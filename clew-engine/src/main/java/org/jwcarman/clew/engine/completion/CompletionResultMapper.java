@@ -17,16 +17,26 @@ package org.jwcarman.clew.engine.completion;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.jwcarman.clew.engine.handler.internal.UserValues;
 import org.jwcarman.clew.model.CompleteResult;
 import org.jwcarman.clew.model.ResultType;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Maps a completer's return value to the {@link CompleteResult} sent to the client, enforcing the
  * spec's limit of {@value #MAX_VALUES} values: a longer list is cut to its first {@value
  * #MAX_VALUES}, with {@code hasMore} true and {@code total} the number of values there were (or the
- * result's own {@code total}, if larger).
+ * result's own {@code total}, if larger). The values of the result's {@code _meta} are written to
+ * JSON trees by the binding mapper.
  */
 public final class CompletionResultMapper {
+
+  private final UserValues values;
+
+  /** Creates a mapper whose user values inside the result are written by {@code binding}. */
+  public CompletionResultMapper(ObjectMapper binding) {
+    this.values = new UserValues(binding);
+  }
 
   /** The most values a {@code CompleteResult} may carry (spec {@code CompleteResult.values}). */
   public static final int MAX_VALUES = 100;
@@ -40,7 +50,8 @@ public final class CompletionResultMapper {
    */
   public CompleteResult map(Object value) {
     return switch (value) {
-      case CompleteResult result -> capped(withResultType(result));
+      case CompleteResult result ->
+          capped(withResultType(result.withMeta(values.meta(result.meta()))));
       case List<?> values -> capped(CompleteResult.of(strings(values)));
       default ->
           throw new IllegalArgumentException(

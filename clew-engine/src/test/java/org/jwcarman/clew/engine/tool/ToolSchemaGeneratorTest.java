@@ -60,6 +60,12 @@ class ToolSchemaGeneratorTest {
   @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
   record Forecast(int daysAhead, String summaryText) {}
 
+  /** Undoes {@link Weather}'s {@code temp_c} rename. */
+  abstract static class WeatherMixin {
+    @JsonProperty("tempC")
+    double tempC;
+  }
+
   /** No naming annotation: only a mapper-wide naming strategy renames its members. */
   record Shipment(String trackingNumber, int itemCount) {}
 
@@ -591,6 +597,18 @@ class ToolSchemaGeneratorTest {
           .containsExactlyInAnyOrder("tracking_number", "item_count");
       assertThat(deref(output, output).get("properties").propertyNames())
           .containsExactlyInAnyOrder("tracking_number", "item_count");
+    }
+
+    @Test
+    void a_mixin_that_undoes_a_json_property_rename_wins_as_it_does_in_binding() {
+      ObjectMapper mixedIn =
+          JsonMapper.builder().addMixIn(Weather.class, WeatherMixin.class).build();
+      var schema =
+          new ToolSchemaGenerator(mixedIn).outputSchema(signature("weather")).orElseThrow();
+
+      assertThat(deref(schema, schema).get("properties").propertyNames())
+          .containsExactlyInAnyOrder("tempC", "sky");
+      assertThat(mixedIn.valueToTree(new Weather(20, "x", Sky.CLEAR)).has("tempC")).isTrue();
     }
 
     @Test

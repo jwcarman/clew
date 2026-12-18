@@ -54,9 +54,14 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code @JsonIgnore} members are omitted, and enum constants follow their {@code @JsonProperty} or
  * {@code @JsonValue}.
  *
- * <p>A custom serializer or deserializer registered on the mapper is invisible to the generator,
- * which still describes the Java type's members: annotate the type instead, or supply the schema
- * with {@code @ClewTool(inputSchema)}.
+ * <p>Known gaps, where the schema can disagree with binding: a custom serializer or deserializer
+ * registered on the mapper is invisible to the generator, which still describes the Java type's
+ * members; names come from the mapper's serialization introspection, so a property named
+ * differently for reading than for writing (asymmetric {@code @JsonProperty} on a setter and a
+ * getter, say) is advertised by its written name; and enum constants follow only their
+ * {@code @JsonProperty} or {@code @JsonValue}, not {@code @EnumNaming} or a mapper-wide enum
+ * feature such as writing enums with {@code toString()}. In each case annotate the type to match,
+ * or supply the schema with {@code @ClewTool(inputSchema)}.
  */
 public final class ToolSchemaGenerator {
 
@@ -193,15 +198,15 @@ public final class ToolSchemaGenerator {
   }
 
   /**
-   * The name the binding mapper gives {@code field}'s property, or null to keep the declared name.
+   * The name the binding mapper gives {@code field}'s property, or null when its introspection does
+   * not know the field. A known name is returned even when it equals the declared one, so a mixin
+   * that undoes a {@code @JsonProperty} rename wins over the Jackson module's direct reading of the
+   * annotation, as it does in binding.
    */
   private String bindingName(FieldScope field) {
-    String declared = field.getDeclaredName();
-    String name =
-        propertyNames
-            .computeIfAbsent(field.getRawMember().getDeclaringClass(), this::introspect)
-            .get(declared);
-    return name == null || name.equals(declared) ? null : name;
+    return propertyNames
+        .computeIfAbsent(field.getRawMember().getDeclaringClass(), this::introspect)
+        .get(field.getDeclaredName());
   }
 
   /** Asks the binding mapper's bean introspection for {@code type}'s property names. */

@@ -27,11 +27,19 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.model.CompleteResult;
 import org.jwcarman.clew.model.ResultType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class CompletionResultMapperTest {
 
-  private final CompletionResultMapper mapper = new CompletionResultMapper();
+  private final JsonMapper json = JsonMapper.builder().build();
+  private final CompletionResultMapper mapper = new CompletionResultMapper(json);
+
+  private JsonNode tree(Object value) {
+    return json.valueToTree(value);
+  }
 
   private static List<String> values(int count) {
     return IntStream.range(0, count).mapToObj(i -> "v" + i).toList();
@@ -94,7 +102,7 @@ class CompletionResultMapperTest {
 
       CompleteResult result = mapper.map(given);
 
-      assertThat(result).isEqualTo(given);
+      assertThat(tree(result)).isEqualTo(tree(given));
     }
 
     @Test
@@ -117,7 +125,7 @@ class CompletionResultMapperTest {
       assertThat(result.completion().values()).isEqualTo(values(100));
       assertThat(result.completion().hasMore()).isTrue();
       assertThat(result.completion().total()).isEqualTo(250);
-      assertThat(result.meta()).isEqualTo(Map.of("k", "v"));
+      assertThat(tree(result.meta())).isEqualTo(tree(Map.of("k", "v")));
     }
 
     @Test
@@ -142,5 +150,29 @@ class CompletionResultMapperTest {
   @Test
   void any_other_value_is_rejected() {
     assertThatThrownBy(() -> mapper.map("paris")).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  /** A user value with a camelCase component. */
+  record Origin(String sourceSystem) {}
+
+  @Nested
+  class User_values {
+
+    private final JsonMapper snakeCase =
+        JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+
+    @Test
+    void meta_in_the_result_is_written_by_the_binding_mapper() {
+      var result =
+          CompleteResult.of(List.of("a"))
+              .withHasMore(true)
+              .withMeta(Map.of("origin", new Origin("db")));
+
+      JsonNode wire = tree(new CompletionResultMapper(snakeCase).map(result));
+
+      assertThat(wire.at("/_meta/origin/source_system").asString()).isEqualTo("db");
+      assertThat(wire.at("/completion/hasMore").asBoolean()).isTrue();
+      assertThat(wire.has("resultType")).isTrue();
+    }
   }
 }

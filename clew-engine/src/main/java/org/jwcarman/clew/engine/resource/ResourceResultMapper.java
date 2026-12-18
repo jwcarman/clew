@@ -17,18 +17,29 @@ package org.jwcarman.clew.engine.resource;
 
 import java.util.Base64;
 import java.util.List;
+import org.jwcarman.clew.engine.handler.internal.UserValues;
 import org.jwcarman.clew.model.BlobResourceContents;
 import org.jwcarman.clew.model.ReadResourceResult;
 import org.jwcarman.clew.model.ResourceContents;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.TextResourceContents;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Turns what a resource method returned into its {@code resources/read} result. A {@link
  * ReadResourceResult} is sent as it is (a null {@code resultType} becomes {@code complete}); any
- * other value is wrapped in a complete, uncached, private result.
+ * other value is wrapped in a complete, uncached, private result. The user's values inside (every
+ * {@code _meta} value, in the result and its contents) are written to JSON trees by the binding
+ * mapper.
  */
 public final class ResourceResultMapper {
+
+  private final UserValues values;
+
+  /** Creates a mapper whose user values inside the result are written by {@code binding}. */
+  public ResourceResultMapper(ObjectMapper binding) {
+    this.values = new UserValues(binding);
+  }
 
   /**
    * Maps a resource's non-null return value. A {@code String} becomes text contents and a {@code
@@ -40,6 +51,20 @@ public final class ResourceResultMapper {
    * @throws ClassCastException if a list holds a value that is not {@link ResourceContents}
    */
   public ReadResourceResult map(Object value, String uri, String mimeType) {
+    ReadResourceResult result = mapped(value, uri, mimeType);
+    List<ResourceContents> contents =
+        result.contents() == null
+            ? null
+            : result.contents().stream().map(values::contents).toList();
+    return new ReadResourceResult(
+        values.meta(result.meta()),
+        result.resultType(),
+        result.ttlMs(),
+        result.cacheScope(),
+        contents);
+  }
+
+  private static ReadResourceResult mapped(Object value, String uri, String mimeType) {
     return switch (value) {
       case ReadResourceResult result when result.resultType() == null ->
           new ReadResourceResult(

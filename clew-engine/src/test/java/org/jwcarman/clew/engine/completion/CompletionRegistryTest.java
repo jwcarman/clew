@@ -205,8 +205,8 @@ class CompletionRegistryTest {
       CompletionHandlers handlers =
           new CompletionHandlers(
               registry,
-              new CompletionResultMapper(),
-              new HandlerFailures(new ExceptionTranslators(List.of()), json),
+              new CompletionResultMapper(json),
+              new HandlerFailures(new ExceptionTranslators(List.of()), json, json),
               json);
       handlers.registerWith(new MethodRegistry());
       RegisteredCompletion names = completer("names");

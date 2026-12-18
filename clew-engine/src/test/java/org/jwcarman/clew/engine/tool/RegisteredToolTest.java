@@ -25,6 +25,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -68,8 +69,17 @@ class RegisteredToolTest {
         @ClewParam(header = "Limit") Optional<Integer> limit,
         @ClewParam(header = "Big") BigInteger big,
         @ClewParam(header = "Flag") Boolean flag,
-        @ClewParam(header = "Quiet") Optional<Boolean> quiet) {
-      return region + sky + id + count + limit + big + flag + quiet;
+        @ClewParam(header = "Quiet") Optional<Boolean> quiet,
+        @ClewParam(header = "Size") int size,
+        @ClewParam(header = "On") boolean on,
+        @ClewParam(header = "Mood") Optional<Sky> mood,
+        @ClewParam(header = "Trace") Optional<UUID> trace) {
+      return region + sky + id + count + limit + big + flag + quiet + size + on + mood + trace;
+    }
+
+    @ClewTool
+    public String recordHeader(@ClewParam(header = "Item") Item item) {
+      return String.valueOf(item);
     }
 
     @ClewTool
@@ -77,6 +87,8 @@ class RegisteredToolTest {
       return String.valueOf(ratio);
     }
   }
+
+  record Item(String sku) {}
 
   enum Sky {
     CLEAR,
@@ -86,15 +98,22 @@ class RegisteredToolTest {
   /** Each argument of {@code typed} with the schema type that suits its Java type. */
   private static final Map<String, String> SUITED =
       new LinkedHashMap<>(
-          Map.of(
-              "region", "string",
-              "sky", "string",
-              "id", "string",
-              "count", "integer",
-              "limit", "integer",
-              "big", "integer",
-              "flag", "boolean",
-              "quiet", "boolean"));
+          Map.ofEntries(
+              Map.entry("region", "string"),
+              Map.entry("sky", "string"),
+              Map.entry("id", "string"),
+              Map.entry("count", "integer"),
+              Map.entry("limit", "integer"),
+              Map.entry("big", "integer"),
+              Map.entry("flag", "boolean"),
+              Map.entry("quiet", "boolean"),
+              Map.entry("size", "integer"),
+              Map.entry("on", "boolean"),
+              Map.entry("mood", "string"),
+              Map.entry("trace", "string")));
+
+  /** The arguments of {@code typed} that are optional. */
+  private static final Set<String> OPTIONAL = Set.of("limit", "quiet", "mood", "trace");
 
   /** A schema that agrees with {@code register}, with {@code extra} spliced into its root. */
   private static final String AGREEING =
@@ -368,7 +387,7 @@ class RegisteredToolTest {
       types.forEach((name, type) -> {
         String header = Character.toUpperCase(name.charAt(0)) + name.substring(1);
         properties.putObject(name).put("type", type).put("x-mcp-header", header);
-        if (!name.equals("limit") && !name.equals("quiet")) {
+        if (!OPTIONAL.contains(name)) {
           required.add(name);
         }
       });
@@ -394,6 +413,10 @@ class RegisteredToolTest {
           "big=string",
           "flag=string",
           "quiet=integer",
+          "size=string",
+          "on=integer",
+          "mood=integer",
+          "trace=boolean",
         })
     void a_header_property_whose_type_does_not_suit_its_parameter_fails_naming_it(String change) {
       String name = change.substring(0, change.indexOf('='));
@@ -406,7 +429,31 @@ class RegisteredToolTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith("Tool 'typed'")
           .hasMessageContaining("'" + name + "'")
-          .hasMessageContaining("\"" + types.get(name) + "\"");
+          .hasMessageContaining("\"" + types.get(name) + "\"")
+          .hasMessageContaining(javaType(tool, name));
+    }
+
+    @Test
+    void a_string_header_does_not_suit_a_type_not_converted_from_a_string() {
+      RegisteredTool tool = tool("recordHeader");
+      ObjectNode supplied = schema(Map.of("item", "string"));
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'record-header'")
+          .hasMessageContaining("'item'")
+          .hasMessageContaining(Item.class.getTypeName());
+    }
+
+    /** The Java type of the parameter {@code name}, as the signature resolved it. */
+    private static String javaType(RegisteredTool tool, String name) {
+      return tool.signature().parameters().stream()
+          .filter(parameter -> parameter.name().equals(name))
+          .findFirst()
+          .orElseThrow()
+          .type()
+          .type()
+          .getTypeName();
     }
 
     @ParameterizedTest

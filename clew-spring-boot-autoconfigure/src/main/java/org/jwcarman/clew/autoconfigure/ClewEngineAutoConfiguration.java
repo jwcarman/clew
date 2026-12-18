@@ -60,14 +60,16 @@ import tools.jackson.databind.json.JsonMapper;
  * Jackson auto-configuration. Everything user-typed uses the binding mapper, which is the
  * application's {@code JsonMapper} bean (Boot's auto-configured one) or, when there is none, a
  * plain default {@code JsonMapper}: it binds tool arguments, writes structured results, {@code
- * ToolError} details and {@code ProtocolError} data, reads a {@code @ClewTool(inputSchema)}
- * resource, and drives the schema generator, so the advertised schemas match what binding accepts.
- * Clew never customizes the application's mapper, and it is not an override seam of its own:
- * configure Jackson as usual (for example {@code spring.jackson.*} or a {@code
- * JsonMapperBuilderCustomizer}). A custom serializer or deserializer is invisible to the schema
- * generator: annotate the type, or supply {@code @ClewTool(inputSchema)}. Prompt arguments,
- * resource template variables and completion values are strings, converted by the {@link
- * StringConverter}, not by Jackson.
+ * ToolError} details, {@code ProtocolError} data and every {@code _meta} value (and a passthrough
+ * {@code structuredContent}) inside a model record a handler returns, reads a
+ * {@code @ClewTool(inputSchema)} resource, and drives the schema generator, so the advertised
+ * schemas match what binding accepts. The data of an error clew raises itself (such as "Resource
+ * not found") is clew's, so clew's own mapper writes it. Clew never customizes the application's
+ * mapper, and it is not an override seam of its own: configure Jackson as usual (for example {@code
+ * spring.jackson.*} or a {@code JsonMapperBuilderCustomizer}). A custom serializer or deserializer
+ * is invisible to the schema generator: annotate the type, or supply
+ * {@code @ClewTool(inputSchema)}. Prompt arguments, resource template variables and completion
+ * values are strings, converted by the {@link StringConverter}, not by Jackson.
  *
  * <p>Exactly four beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
  * ExceptionTranslators} or {@link StringConverter} replaces clew's (see those classes for what
@@ -155,7 +157,7 @@ public class ClewEngineAutoConfiguration {
   @Bean
   HandlerFailures clewHandlerFailures(
       ExceptionTranslators translators, ObjectProvider<JsonMapper> applicationMapper) {
-    return new HandlerFailures(translators, binding(applicationMapper));
+    return new HandlerFailures(translators, WIRE, binding(applicationMapper));
   }
 
   @Bean

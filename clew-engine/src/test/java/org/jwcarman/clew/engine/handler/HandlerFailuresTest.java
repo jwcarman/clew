@@ -117,6 +117,7 @@ class HandlerFailuresTest {
                         throw new IllegalStateException("translator secret");
                       }),
                   ClewExceptionTranslator.of(ReturnsNothing.class, e -> null))),
+          json,
           json);
   private final Logger logger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();

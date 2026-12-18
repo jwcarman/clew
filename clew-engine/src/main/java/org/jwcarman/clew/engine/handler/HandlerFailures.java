@@ -43,25 +43,43 @@ public final class HandlerFailures {
       " Throw ClewProtocolException to send a protocol error.";
 
   private final ExceptionTranslators translators;
+  private final ObjectMapper wire;
   private final ObjectMapper binding;
 
   /**
-   * Creates the policy over {@code translators}; {@code binding} serializes a {@link
-   * ProtocolError}'s data.
+   * Creates the policy over {@code translators}. {@code binding}, the application's mapper, writes
+   * the data of a {@link ProtocolError} a handler or translator produced; {@code wire}, clew's own,
+   * writes the data of one clew produced itself.
    */
-  public HandlerFailures(ExceptionTranslators translators, ObjectMapper binding) {
+  public HandlerFailures(
+      ExceptionTranslators translators, ObjectMapper wire, ObjectMapper binding) {
     this.translators = Objects.requireNonNull(translators, "translators");
+    this.wire = Objects.requireNonNull(wire, "wire");
     this.binding = Objects.requireNonNull(binding, "binding");
   }
 
   /**
-   * Returns the JSON-RPC error for {@code error}. Data that will not serialize is a clew-side
-   * failure: it is logged and the client gets only an internal error.
+   * Returns the JSON-RPC error for {@code error}, a user's: its data is written by the binding
+   * mapper. Data that will not serialize is a clew-side failure: it is logged and the client gets
+   * only an internal error.
    */
   public JsonRpcException fromProtocolError(ProtocolError error) {
+    return toWire(error, binding);
+  }
+
+  /**
+   * Returns the JSON-RPC error for {@code error}, one clew built (such as {@link
+   * ProtocolError#resourceNotFound}): its data is clew's, so clew's own mapper writes it and no
+   * application Jackson setting can change its shape.
+   */
+  public JsonRpcException fromClewProtocolError(ProtocolError error) {
+    return toWire(error, wire);
+  }
+
+  private static JsonRpcException toWire(ProtocolError error, ObjectMapper mapper) {
     JsonNode data;
     try {
-      data = error.data() == null ? null : binding.valueToTree(error.data());
+      data = error.data() == null ? null : mapper.valueToTree(error.data());
     } catch (RuntimeException e) {
       LOG.warn(
           "The data of protocol error {} could not be serialized; the client was told only \"{}\"",

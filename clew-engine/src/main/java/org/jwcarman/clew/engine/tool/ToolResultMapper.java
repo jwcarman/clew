@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.engine.handler.internal.UserValues;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.ResultType;
@@ -39,9 +40,10 @@ import tools.jackson.databind.ObjectMapper;
  * "complete"}. A {@code null} from a tool that has an output schema never reaches this class: the
  * tools/call handler reports it as a tool failure.
  *
- * <p>The user's values (a structured result and a {@link ToolError}'s details) are written to JSON
- * here, by the binding mapper, so the application's Jackson configuration applies to them; the
- * {@code CallToolResult} around them is written later by clew's own wire mapper.
+ * <p>The user's values (a structured result, a {@link ToolError}'s details, and every {@code _meta}
+ * value and the structured content of a returned {@code CallToolResult} or content block) are
+ * written to JSON here, by the binding mapper, so the application's Jackson configuration applies
+ * to them; the {@code CallToolResult} around them is written later by clew's own wire mapper.
  */
 public final class ToolResultMapper {
 
@@ -49,10 +51,15 @@ public final class ToolResultMapper {
   static final String ERROR_META_KEY = "org.jwcarman.clew/error";
 
   private final ObjectMapper binding;
+  private final UserValues values;
 
-  /** Creates a mapper that writes structured results and error details with {@code binding}. */
+  /**
+   * Creates a mapper that writes structured results, error details and the user's values inside a
+   * returned result with {@code binding}.
+   */
   public ToolResultMapper(ObjectMapper binding) {
     this.binding = Objects.requireNonNull(binding, "binding");
+    this.values = new UserValues(binding);
   }
 
   /** Maps the value a tool returned (null for none). */
@@ -61,7 +68,7 @@ public final class ToolResultMapper {
       case null -> CallToolResult.of();
       case CallToolResult passthrough -> complete(passthrough);
       case String text -> CallToolResult.of(TextContent.of(text));
-      case ContentBlock block -> CallToolResult.of(block);
+      case ContentBlock block -> CallToolResult.of(values.content(block));
       default -> structured(returnValue);
     };
   }
@@ -95,15 +102,17 @@ public final class ToolResultMapper {
         meta, ResultType.COMPLETE, List.of(TextContent.of(error.message())), null, true);
   }
 
-  private static CallToolResult complete(CallToolResult result) {
-    if (result.resultType() != null) {
-      return result;
-    }
+  /**
+   * The returned result with {@code "complete"} for a missing {@code resultType}, and its user
+   * values ({@code _meta} values, each block's {@code _meta}, structured content) written by the
+   * binding mapper.
+   */
+  private CallToolResult complete(CallToolResult result) {
     return new CallToolResult(
-        result.meta(),
-        ResultType.COMPLETE,
-        result.content(),
-        result.structuredContent(),
+        values.meta(result.meta()),
+        result.resultType() == null ? ResultType.COMPLETE : result.resultType(),
+        result.content() == null ? null : result.content().stream().map(values::content).toList(),
+        values.value(result.structuredContent()),
         result.isError());
   }
 
@@ -112,7 +121,9 @@ public final class ToolResultMapper {
     return new CallToolResult(
         null,
         ResultType.COMPLETE,
-        List.of(TextContent.of(binding.writeValueAsString(tree))),
+        // The tree is already the value: its own JSON text, not a re-serialization that a mapper
+        // feature such as root wrapping could change, is what the text block repeats.
+        List.of(TextContent.of(tree.toString())),
         tree,
         null);
   }

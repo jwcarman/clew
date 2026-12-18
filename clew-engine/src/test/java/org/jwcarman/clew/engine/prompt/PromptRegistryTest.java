@@ -61,7 +61,10 @@ class PromptRegistryTest {
   private void registerHandlers() {
     var translators = new ExceptionTranslators(List.of());
     new PromptHandlers(
-            registry, new PromptResultMapper(), new HandlerFailures(translators, json), json)
+            registry,
+            new PromptResultMapper(json),
+            new HandlerFailures(translators, json, json),
+            json)
         .registerWith(new MethodRegistry());
   }
 

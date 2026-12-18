@@ -25,6 +25,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.model.AudioContent;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ImageContent;
 import org.jwcarman.clew.model.ResultType;
@@ -49,10 +50,10 @@ class ToolResultMapperTest {
   class Passthrough {
 
     @Test
-    void a_complete_call_tool_result_is_returned_unchanged() {
+    void a_complete_call_tool_result_is_returned_with_the_same_json() {
       var own = CallToolResult.error(TextContent.of("x"));
 
-      assertThat(mapper.map(own)).isSameAs(own);
+      assertThat(tree(mapper.map(own))).isEqualTo(tree(own));
     }
 
     @Test
@@ -62,10 +63,15 @@ class ToolResultMapperTest {
 
       var result = mapper.map(own);
 
-      assertThat(result)
+      assertThat(tree(result))
           .isEqualTo(
-              new CallToolResult(
-                  meta, ResultType.COMPLETE, List.of(TextContent.of("x")), Map.of("a", 1), true));
+              tree(
+                  new CallToolResult(
+                      meta,
+                      ResultType.COMPLETE,
+                      List.of(TextContent.of("x")),
+                      Map.of("a", 1),
+                      true)));
     }
   }
 
@@ -188,6 +194,45 @@ class ToolResultMapperTest {
       assertThat(error.at("/details/temp_c").asInt()).isEqualTo(31);
       assertThat(result.isError()).isTrue();
       assertThat(result.content()).containsExactly(TextContent.of("too hot"));
+    }
+  }
+
+  /** A user value with a camelCase component. */
+  record Origin(String sourceSystem) {}
+
+  @Nested
+  class User_values {
+
+    private final JsonMapper snakeCase =
+        JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+
+    @Test
+    void a_passthrough_result_has_its_user_values_written_by_the_binding_mapper() {
+      var own =
+          new CallToolResult(
+              Map.of("origin", new Origin("erp")),
+              ResultType.COMPLETE,
+              List.of(TextContent.of("x").withMeta(Map.of("origin", new Origin("crm")))),
+              new Weather("Oslo", 31),
+              null);
+
+      JsonNode wire = tree(new ToolResultMapper(snakeCase).map(own));
+
+      assertThat(wire.at("/_meta/origin/source_system").asString()).isEqualTo("erp");
+      assertThat(wire.at("/content/0/_meta/origin/source_system").asString()).isEqualTo("crm");
+      assertThat(wire.at("/structuredContent/temp_c").asInt()).isEqualTo(31);
+      assertThat(wire.has("resultType")).isTrue();
+    }
+
+    @Test
+    void a_content_block_has_its_meta_written_by_the_binding_mapper() {
+      var block =
+          AudioContent.of("AAAA", "audio/wav").withMeta(Map.of("origin", new Origin("mic")));
+
+      JsonNode wire = tree(new ToolResultMapper(snakeCase).map(block));
+
+      assertThat(wire.at("/content/0/_meta/origin/source_system").asString()).isEqualTo("mic");
+      assertThat(wire.at("/content/0/mimeType").asString()).isEqualTo("audio/wav");
     }
   }
 }

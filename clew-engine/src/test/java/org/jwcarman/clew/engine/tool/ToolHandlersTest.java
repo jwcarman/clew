@@ -26,6 +26,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
 import java.io.Serial;
@@ -65,6 +66,7 @@ import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -73,8 +75,12 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.model.SpecSchema;
 import org.slf4j.LoggerFactory;
+import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -360,7 +366,7 @@ class ToolHandlersTest {
             tools,
             new ToolResultMapper(json),
             registered,
-            new HandlerFailures(registered, json),
+            new HandlerFailures(registered, json, json),
             json)
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
@@ -460,7 +466,7 @@ class ToolHandlersTest {
               new ToolRegistry(),
               new ToolResultMapper(json),
               none,
-              new HandlerFailures(none, json),
+              new HandlerFailures(none, json, json),
               json)
           .registerWith(empty);
 
@@ -1194,7 +1200,11 @@ class ToolHandlersTest {
       MethodRegistry own = new MethodRegistry();
       ExceptionTranslators none = new ExceptionTranslators(List.of());
       new ToolHandlers(
-              registry, new ToolResultMapper(json), none, new HandlerFailures(none, json), json)
+              registry,
+              new ToolResultMapper(json),
+              none,
+              new HandlerFailures(none, json, json),
+              json)
           .registerWith(own);
       MethodHandler call = own.find("tools/call").orElseThrow();
       JsonNode params =
@@ -1212,6 +1222,69 @@ class ToolHandlersTest {
       route("{\"region\":\"secret-a\",\"query\":\"q\"}", Map.of("region", "secret-b"));
 
       assertThat(onlyError().message()).doesNotContain("secret");
+    }
+  }
+
+  @Nested
+  class Hostile_binding_mapper {
+
+    private final JsonMapper hostile =
+        JsonMapper.builder()
+            .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+            .changeDefaultPropertyInclusion(
+                inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_EMPTY))
+            .enable(SerializationFeature.WRAP_ROOT_VALUE)
+            .activateDefaultTyping(
+                BasicPolymorphicTypeValidator.builder().allowIfBaseType(Object.class).build(),
+                DefaultTyping.NON_FINAL)
+            .build();
+
+    private MethodRegistry registered() throws Exception {
+      ToolSchemaGenerator schemas = new ToolSchemaGenerator(hostile);
+      ToolRegistry registry = new ToolRegistry();
+      for (Method method :
+          List.of(
+              Tools.class.getMethod("add", int.class, int.class),
+              Tools.class.getMethod("nothing"))) {
+        registry.register(
+            RegisteredTool.of(
+                ToolSignature.of(method, Tools.class), schemas, new Tools(), hostile));
+      }
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+      MethodRegistry own = new MethodRegistry();
+      new ToolHandlers(
+              registry,
+              new ToolResultMapper(hostile),
+              none,
+              new HandlerFailures(none, json, hostile),
+              json)
+          .registerWith(own);
+      return own;
+    }
+
+    private JsonNode envelope(MethodRegistry own, String method, String params) {
+      JsonNode result = own.find(method).orElseThrow().handle(json.readTree(params), CTX, sink);
+      return new JsonRpcCodec(json)
+          .write(new JsonRpcResult(JsonNodeFactory.instance.numberNode(1), result));
+    }
+
+    @Test
+    void list_and_call_envelopes_keep_the_spec_names_and_empty_values() throws Exception {
+      MethodRegistry own = registered();
+
+      JsonNode list = envelope(own, "tools/list", "{}");
+      JsonNode added =
+          envelope(own, "tools/call", "{\"name\":\"add\",\"arguments\":{\"a\":1,\"b\":2}}");
+      JsonNode nothing = envelope(own, "tools/call", "{\"name\":\"nothing\"}");
+
+      assertThat(list.get("jsonrpc").asString()).isEqualTo("2.0");
+      assertThat(list.get("result").propertyNames()).contains("resultType", "ttlMs", "tools");
+      assertThat(list.at("/result/tools/0").propertyNames()).contains("inputSchema");
+      assertThat(added.get("result").propertyNames())
+          .contains("resultType", "content", "structuredContent")
+          .doesNotContain("result_type", "structured_content");
+      assertThat(nothing.at("/result/content").isArray()).isTrue();
+      assertThat(nothing.at("/result/content")).isEmpty();
     }
   }
 

@@ -84,17 +84,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The application's Jackson `JsonMapper` binds and generates schemas. Everything user-typed
   uses the application's `JsonMapper` bean (Boot's auto-configured one), or a plain default
   `JsonMapper` when there is none: tool argument binding, structured results, `ToolError`
-  details, `ProtocolError` data, reading a `@ClewTool(inputSchema)` resource, and the tool schema
+  details, `ProtocolError` data, every `_meta` value inside a result a handler returns (the
+  result's own, each content block's and each resource contents', for tools, prompts, resources
+  and completions) and a returned `CallToolResult`'s `structuredContent`, reading a
+  `@ClewTool(inputSchema)` resource, and the tool schema
   generator, which asks that mapper's own bean introspection for every property name, so a
   global `PropertyNamingStrategy` (for example `spring.jackson.property-naming-strategy`),
   `@JsonNaming` and `@JsonProperty` appear in the advertised schemas exactly as binding reads
   and writes them. clew's own mapper writes only the MCP wire (the JSON-RPC envelope and the
-  `clew-model` records), so an application Jackson setting never changes the protocol's field
-  names. There is no property for this and no new override seam: configure Jackson as usual.
+  `clew-model` records) and the data of errors clew raises itself (the `{"uri": ...}` of
+  "Resource not found"), so an application Jackson setting never changes the protocol's field
+  names. A tool's text block repeats its structured content's JSON exactly. There is no property for this and no new override seam: configure Jackson as usual.
   Prompt arguments, template variables and completion values are still converted from strings
-  by the `StringConverter`, not by Jackson. Known gap: a custom serializer or deserializer is
-  invisible to the schema generator, which still describes the Java type's members; annotate
-  the type or supply `@ClewTool(inputSchema)`.
+  by the `StringConverter`, not by Jackson. Known gaps: a custom serializer or deserializer is
+  invisible to the schema generator, which still describes the Java type's members; names come
+  from serialization introspection, so a property named differently for reading than for
+  writing is advertised by its written name; enum constants follow only `@JsonProperty` or
+  `@JsonValue`, not `@EnumNaming` or mapper-wide enum features. Annotate the type or supply
+  `@ClewTool(inputSchema)`. Two `JsonMapper` beans with neither `@Primary` fail startup.
 - Startup messages for tool, prompt and resource names or URIs that are not header-safe now say
   that clew requires printable-ASCII names and URIs so `Mcp-Name` values need no encoding.
 - `Mcp-Name` values in the `=?base64?...?=` form are decoded before they are compared with

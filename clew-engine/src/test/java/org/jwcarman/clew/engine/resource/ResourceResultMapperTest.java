@@ -33,25 +33,33 @@ import org.jwcarman.clew.model.ResourceContents;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.TextContent;
 import org.jwcarman.clew.model.TextResourceContents;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ResourceResultMapperTest {
 
   private static final String URI = "test://doc";
 
-  private final ResourceResultMapper mapper = new ResourceResultMapper();
+  private final JsonMapper json = JsonMapper.builder().build();
+  private final ResourceResultMapper mapper = new ResourceResultMapper(json);
+
+  private JsonNode tree(Object value) {
+    return json.valueToTree(value);
+  }
 
   @Nested
   class A_read_resource_result {
 
     @Test
-    void passes_through_as_it_is() {
+    void passes_through_with_the_same_json() {
       ReadResourceResult result =
           ReadResourceResult.of(TextResourceContents.of("test://other", "own"))
               .withTtlMs(500)
               .withMeta(Map.of("k", "v"));
 
-      assertThat(mapper.map(result, URI, "text/plain")).isSameAs(result);
+      assertThat(tree(mapper.map(result, URI, "text/plain"))).isEqualTo(tree(result));
     }
 
     @Test
@@ -140,5 +148,30 @@ class ResourceResultMapperTest {
     assertThatThrownBy(() -> mapper.map(content, URI, null))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(TextContent.class.getName());
+  }
+
+  /** A user value with a camelCase component. */
+  record Origin(String sourceSystem) {}
+
+  @Nested
+  class User_values {
+
+    private final JsonMapper snakeCase =
+        JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+
+    @Test
+    void meta_in_the_result_and_its_contents_is_written_by_the_binding_mapper() {
+      var result =
+          ReadResourceResult.of(
+                  BlobResourceContents.of("files://a", "AAAA")
+                      .withMeta(Map.of("origin", new Origin("disk"))))
+              .withMeta(Map.of("origin", new Origin("store")));
+
+      JsonNode wire = tree(new ResourceResultMapper(snakeCase).map(result, "files://a", null));
+
+      assertThat(wire.at("/_meta/origin/source_system").asString()).isEqualTo("store");
+      assertThat(wire.at("/contents/0/_meta/origin/source_system").asString()).isEqualTo("disk");
+      assertThat(wire.has("cacheScope")).isTrue();
+    }
   }
 }

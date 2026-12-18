@@ -197,10 +197,11 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     registerResourceTemplates(found);
     registerCompletions(found);
     new ToolHandlers(tools, resultMapper, translators, failures, wire).registerWith(methods);
-    new PromptHandlers(prompts, new PromptResultMapper(), failures, wire).registerWith(methods);
-    new ResourceHandlers(resources, new ResourceResultMapper(), failures, wire)
+    new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire)
         .registerWith(methods);
-    new CompletionHandlers(completions, new CompletionResultMapper(), failures, wire)
+    new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire)
+        .registerWith(methods);
+    new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire)
         .registerWith(methods);
     // Capabilities are computed after registration: they depend on which primitives have entries.
     new DiscoverHandler(

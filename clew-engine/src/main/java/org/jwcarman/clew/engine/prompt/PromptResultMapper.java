@@ -16,19 +16,30 @@
 package org.jwcarman.clew.engine.prompt;
 
 import java.util.List;
+import org.jwcarman.clew.engine.handler.internal.UserValues;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.GetPromptResult;
 import org.jwcarman.clew.model.PromptMessage;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.Role;
 import org.jwcarman.clew.model.TextContent;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Turns what a prompt method returned into its {@code prompts/get} result. A {@link
  * GetPromptResult} is sent as it is (a null {@code resultType} becomes {@code complete}); anything
- * else is wrapped in a result that carries the prompt's description.
+ * else is wrapped in a result that carries the prompt's description. The user's values inside
+ * (every {@code _meta} value, in the result, its content blocks and embedded contents) are written
+ * to JSON trees by the binding mapper.
  */
 public final class PromptResultMapper {
+
+  private final UserValues values;
+
+  /** Creates a mapper whose user values inside the result are written by {@code binding}. */
+  public PromptResultMapper(ObjectMapper binding) {
+    this.values = new UserValues(binding);
+  }
 
   /**
    * Maps a prompt's non-null return value.
@@ -37,6 +48,10 @@ public final class PromptResultMapper {
    * @throws IllegalArgumentException if the value is not of a type a prompt may return
    */
   public GetPromptResult map(Object value, String description) {
+    return normalised(mapped(value, description));
+  }
+
+  private GetPromptResult mapped(Object value, String description) {
     return switch (value) {
       case GetPromptResult result when result.resultType() == null ->
           new GetPromptResult(
@@ -53,6 +68,19 @@ public final class PromptResultMapper {
           throw new IllegalArgumentException(
               "A prompt cannot return a " + value.getClass().getName());
     };
+  }
+
+  /** The result with its {@code _meta} and each message's content written by the binding mapper. */
+  private GetPromptResult normalised(GetPromptResult result) {
+    List<PromptMessage> messages =
+        result.messages() == null
+            ? null
+            : result.messages().stream()
+                .map(
+                    m -> m == null ? null : PromptMessage.of(m.role(), values.content(m.content())))
+                .toList();
+    return new GetPromptResult(
+        values.meta(result.meta()), result.resultType(), result.description(), messages);
   }
 
   private static GetPromptResult built(List<PromptMessage> messages, String description) {

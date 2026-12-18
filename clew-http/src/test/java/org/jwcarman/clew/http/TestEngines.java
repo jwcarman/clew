@@ -131,7 +131,7 @@ final class TestEngines {
             tools,
             new ToolResultMapper(JSON),
             translators,
-            new HandlerFailures(translators, JSON),
+            new HandlerFailures(translators, JSON, JSON),
             JSON)
         .registerWith(methods);
     methods.register(
