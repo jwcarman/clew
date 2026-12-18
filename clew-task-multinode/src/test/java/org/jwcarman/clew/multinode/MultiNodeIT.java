@@ -57,9 +57,6 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -150,11 +147,6 @@ class MultiNodeIT {
     // Tomcat logs through java.util.logging; route it to logback, where the test config mutes it.
     SLF4JBridgeHandler.removeHandlersForRootLogger();
     SLF4JBridgeHandler.install();
-    // The store never runs DDL: the application applies the shipped schema, once.
-    new ResourceDatabasePopulator(
-            new ClassPathResource("org/jwcarman/clew/task/jdbc/schema-postgresql.sql"))
-        .execute(
-            new DriverManagerDataSource(jdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
   }
 
   @AfterAll
@@ -220,6 +212,8 @@ class MultiNodeIT {
                 "spring.main.log-startup-info=false",
                 "server.address=" + HOST,
                 "server.port=0",
+                // Migratory creates the task table at startup; the app has no changelog of its own.
+                "spring.liquibase.enabled=false",
                 "clew.tasks.store=" + store,
                 MultiNodeApp.NODE_ID + "=" + id,
                 "clew.tasks.lease-duration=" + LEASE.toMillis() + "ms",

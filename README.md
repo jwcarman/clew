@@ -47,7 +47,7 @@ roadmap are still to come.
 | `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal) |
 | `clew-streamable-http-spring-boot-starter` | The one dependency to add |
 | `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |
-| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL and H2, with the schema scripts; public API: `JdbcTaskStore` |
+| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL and H2, with a Liquibase changelog that migratory applies at startup and the plain schema scripts; public API: `JdbcTaskStore` |
 | `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
 | `clew-conformance` | Conformance suite (not published) |
 
@@ -93,12 +93,48 @@ missing, startup fails and names the cause, rather than quietly falling back to 
 **Redis.** Each task is one hash at `<prefix><taskId>`. `clew.tasks.redis.key-prefix` sets the
 prefix (default `clew:task:`).
 
-**JDBC.** You create the table: the store never runs DDL. Apply the script for your database
-from the `clew-task-jdbc` jar, `org/jwcarman/clew/task/jdbc/schema-postgresql.sql`,
-`schema-mysql.sql` or `schema-h2.sql`, before the application starts. To use another table name,
-change it in the script and set `clew.tasks.jdbc.table-name` (default `clew_task`; an identifier,
-optionally `schema.name`). Each store call runs in its own transaction, so the `DataSource` must
-be able to hand out a second connection to a thread that already holds one.
+**JDBC.** The table appears by itself. `clew-task-jdbc` brings
+[migratory](https://jwcarman.org/migratory/), which runs clew's Liquibase changelog at startup,
+before your own, on the application's `DataSource` and `spring.liquibase.*` settings. The store
+itself never runs DDL. Spring Boot's Liquibase, which migratory turns on, needs a changelog of your
+own: add one (`databaseChangeLog: []` is enough) or set `spring.liquibase.enabled=false`;
+migratory runs either way.
+
+The changelog is `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml`, with one change set each
+for PostgreSQL, MySQL and H2 (ids `clew-task-1-<dbms>`, author `clew`). Each applies the plain
+script beside it, so the two cannot drift. To run it from your own changelog instead, set
+`migratory.enabled=false` and include it:
+
+```yaml
+databaseChangeLog:
+  - include:
+      file: org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml
+```
+
+The change sets keep the same identity either way, so switching applies nothing twice.
+
+**Table name.** The changelog parameter `clew_task_table` names the table (default `clew_task`).
+For another name, set `spring.liquibase.parameters.clew_task_table` and
+`clew.tasks.jdbc.table-name` to the same value. The parameter is a plain identifier: the index
+is named after it, and the table goes into Liquibase's default schema. Migratory 0.2.0 does not
+pass `spring.liquibase.parameters` to its run, so it always creates `clew_task`. For another name,
+set `migratory.enabled=false` and include the changelog from your own, as above:
+
+```properties
+migratory.enabled=false
+spring.liquibase.parameters.clew_task_table=mcp_tasks
+clew.tasks.jdbc.table-name=mcp_tasks
+```
+
+**Without Liquibase.** Apply the plain script for your database from the `clew-task-jdbc` jar,
+`org/jwcarman/clew/task/jdbc/schema-postgresql.sql`, `schema-mysql.sql` or `schema-h2.sql`,
+before the application starts. Then either exclude `migratory-spring-boot-starter` from
+`clew-task-jdbc`, which takes Liquibase off the classpath, or set `migratory.enabled=false` and
+`spring.liquibase.enabled=false`. To use another table name, change it in the script and set
+`clew.tasks.jdbc.table-name` (default `clew_task`; an identifier, optionally `schema.name`).
+
+Each store call runs in its own transaction, so the `DataSource` must be able to hand out a
+second connection to a thread that already holds one.
 
 **Limits.** `clew.tasks.max-running` (default `256`) is the most task executions one node runs at
 once. A task created or resumed on a full node is stored without a lease; the next `tasks/get` or

@@ -1,5 +1,7 @@
--- The clew task table for H2. Apply it yourself before the application starts: the store
--- never runs DDL. For another table name, replace clew_task and set clew.tasks.jdbc.table-name.
+-- The clew task table for H2. clew-task.changelog.yaml applies this
+-- script through Liquibase. Without Liquibase, apply it yourself before the application starts:
+-- the store never runs DDL. For another table name, replace clew_task and set
+-- clew.tasks.jdbc.table-name.
 -- Times are epoch milliseconds, and expires_at is created_at + ttl_ms. The JSON columns hold
 -- TaskJson text.
 CREATE TABLE clew_task (

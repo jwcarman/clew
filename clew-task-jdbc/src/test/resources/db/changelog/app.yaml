@@ -1,0 +1,12 @@
+# An application's own changelog, which Spring Boot's Liquibase runs after migratory.
+databaseChangeLog:
+  - changeSet:
+      id: app-1
+      author: app
+      changes:
+        - createTable:
+            tableName: app_note
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT

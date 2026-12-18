@@ -1,0 +1,58 @@
+# The clew task table as a Liquibase changelog. Migratory runs it at startup, as
+# META-INF/migratory.properties declares. With migratory.enabled=false, include it from your own
+# master changelog instead:
+#
+#   - include:
+#       file: org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml
+#
+# Each change set applies the plain schema script beside this file, so the two never differ.
+# The changelog parameter clew_task_table (default clew_task) names the table; keep it equal to
+# clew.tasks.jdbc.table-name. It must be a plain identifier, because the index is named after it;
+# the table is created in Liquibase's default schema.
+#
+# The logical file path keeps the change sets' identity the same whether migratory or your own
+# changelog runs this file, so switching between the two applies nothing twice.
+databaseChangeLog:
+  - logicalFilePath: org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml
+  - property:
+      name: clew_task_table
+      value: clew_task
+  - changeSet:
+      id: clew-task-1-postgresql
+      author: clew
+      dbms: postgresql
+      changes:
+        - sqlFile:
+            path: schema-postgresql.sql
+            relativeToChangelogFile: true
+            stripComments: true
+      modifySql:
+        - replace:
+            replace: clew_task
+            with: ${clew_task_table}
+  - changeSet:
+      id: clew-task-1-mysql
+      author: clew
+      dbms: mysql
+      changes:
+        - sqlFile:
+            path: schema-mysql.sql
+            relativeToChangelogFile: true
+            stripComments: true
+      modifySql:
+        - replace:
+            replace: clew_task
+            with: ${clew_task_table}
+  - changeSet:
+      id: clew-task-1-h2
+      author: clew
+      dbms: h2
+      changes:
+        - sqlFile:
+            path: schema-h2.sql
+            relativeToChangelogFile: true
+            stripComments: true
+      modifySql:
+        - replace:
+            replace: clew_task
+            with: ${clew_task_table}

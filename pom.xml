@@ -70,6 +70,8 @@
         <!-- Ahead of the Spring Boot BOM (2.2.4) on purpose: 3.x is built on Testcontainers 2.0.5. -->
         <testcontainers-redis.version>3.0.1</testcontainers-redis.version>
 
+        <migratory.version>0.2.0</migratory.version>
+
         <!-- SonarQube Cloud -->
         <sonar.organization>jwcarman</sonar.organization>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
@@ -90,6 +92,11 @@
                 <groupId>com.redis</groupId>
                 <artifactId>testcontainers-redis</artifactId>
                 <version>${testcontainers-redis.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.migratory</groupId>
+                <artifactId>migratory-spring-boot-starter</artifactId>
+                <version>${migratory.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.methodical</groupId>

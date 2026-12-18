@@ -1,0 +1,4 @@
+# An application's master changelog that runs clew's changelog itself, as with migratory.enabled=false.
+databaseChangeLog:
+  - include:
+      file: org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml

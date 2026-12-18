@@ -47,9 +47,14 @@ final class JdbcFixture {
 
   /** Returns a data source for a started container, reached at {@link #HOST}. */
   static DataSource dataSource(JdbcDatabaseContainer<?> container) {
+    return database(container).dataSource();
+  }
+
+  /** Returns where a started container is reached, at {@link #HOST}. */
+  static MigratoryFixture.Database database(JdbcDatabaseContainer<?> container) {
     String url =
         container.getJdbcUrl().replace("//" + container.getHost() + ":", "//" + HOST + ":");
-    return new DriverManagerDataSource(url, container.getUsername(), container.getPassword());
+    return new MigratoryFixture.Database(url, container.getUsername(), container.getPassword());
   }
 
   /**
@@ -90,8 +95,13 @@ final class JdbcFixture {
 
   /** Deletes every row of the default table and returns a store over it. */
   static JdbcTaskStore emptyStore(DataSource dataSource) {
-    new JdbcTemplate(dataSource).update("DELETE FROM " + TABLE);
-    return new JdbcTaskStore(dataSource, TABLE, Clock.systemUTC());
+    return emptyStore(dataSource, TABLE);
+  }
+
+  /** Deletes every row of {@code table} and returns a store over it. */
+  static JdbcTaskStore emptyStore(DataSource dataSource, String table) {
+    new JdbcTemplate(dataSource).update("DELETE FROM " + table);
+    return new JdbcTaskStore(dataSource, table, Clock.systemUTC());
   }
 
   /** A working task with no lease, created at {@code createdAt} with a ttl of {@code ttl}. */

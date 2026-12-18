@@ -30,7 +30,7 @@
     <artifactId>clew-task-jdbc</artifactId>
 
     <name>Clew Task JDBC</name>
-    <description>A JDBC-backed TaskStore for Clew, with schemas for PostgreSQL, MySQL and H2</description>
+    <description>A JDBC-backed TaskStore for Clew, with schemas for PostgreSQL, MySQL and H2, applied by Liquibase through migratory</description>
 
     <dependencies>
         <dependency>
@@ -60,6 +60,12 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Runs the shipped changelog, declared in META-INF/migratory.properties, at startup. -->
+            <groupId>org.jwcarman.migratory</groupId>
+            <artifactId>migratory-spring-boot-starter</artifactId>
+            <scope>runtime</scope>
         </dependency>
 
         <dependency>
@@ -115,6 +121,16 @@
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

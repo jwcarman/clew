@@ -501,13 +501,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only the columns it changes, so a lease renewal does not rewrite the journal. Each call runs in
   a transaction of its own, so a task created inside an application transaction is kept even if
   that transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later (MariaDB is not
-  supported) and H2 ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; you apply them
-  yourself, as the store never runs DDL. A task whose ttl is up reads as absent, and expired rows
+  supported) and H2 ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; the store never
+  runs DDL. A task whose ttl is up reads as absent, and expired rows
   are deleted after a task is created, at most once a minute; a failed sweep is logged and does
   not fail the create. With `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the
   task store. `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an
   identifier, optionally schema-qualified). Without a `DataSource`, startup fails naming the cause
   unless `clew.tasks.store=memory`.
+- The JDBC task table is created automatically. `clew-task-jdbc` ships the Liquibase changelog
+  `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml`, with one change set each for
+  PostgreSQL, MySQL and H2 (ids `clew-task-1-<dbms>`, author `clew`) that applies the plain
+  script beside it, and declares it in `META-INF/migratory.properties` (name `clew-task`). It
+  depends on `migratory-spring-boot-starter`, so migratory runs the changelog at startup, before
+  the application's own, with no setup; Spring Boot's Liquibase then needs an application
+  changelog (`databaseChangeLog: []` is enough) or `spring.liquibase.enabled=false`. With
+  `migratory.enabled=false`, include the changelog from your own master changelog; its change
+  sets keep their identity, so switching applies nothing twice. The changelog parameter
+  `clew_task_table` (default `clew_task`, a plain identifier) names the table: set
+  `spring.liquibase.parameters.clew_task_table` to the same value as
+  `clew.tasks.jdbc.table-name`. Migratory does not pass that parameter, so another name needs the
+  changelog included by the application's own Liquibase. Teams that use no Liquibase apply the
+  plain scripts themselves and exclude `migratory-spring-boot-starter`, or set
+  `migratory.enabled=false` and `spring.liquibase.enabled=false`.
 - Task store selection. `clew.tasks.store` picks the store. Unset, a store module that is the only
   durable one on the classpath is used, and otherwise the in-memory store. With both
   `clew-task-redis` and `clew-task-jdbc` present and the property unset, startup fails and says to
