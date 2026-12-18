@@ -121,6 +121,8 @@ class SchemaConformanceTest {
         Arguments.of(
             new CallToolRequestParams(
                 requestMeta(), "get_weather", Map.of("city", "Paris"), Map.of(), "state")),
+        Arguments.of(new ProgressNotificationParams(null, "token", 0, null, null)),
+        Arguments.of(new ProgressNotificationParams(Map.of(), 7, 50, 100.0, "Halfway")),
         Arguments.of(new CallToolResult(null, "complete", List.of(), null, null)),
         Arguments.of(
             new CallToolResult(

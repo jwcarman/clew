@@ -21,9 +21,6 @@
 server:
   # Milestone 2: completions.
   - completion-complete
-  # Milestone 2 (roadmap row 2: "progress notifications through the SSE path"): tools get a
-  # progress API then.
-  - tools-call-with-progress
   # Milestone 2: resources and resource templates.
   - resources-list
   - resources-read-text

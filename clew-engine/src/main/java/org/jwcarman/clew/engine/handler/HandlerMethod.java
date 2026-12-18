@@ -77,7 +77,8 @@ public record HandlerMethod(
     Map<String, Integer> positions = new HashMap<>();
     for (int i = 0; i < declared.length; i++) {
       HandlerParameter parameter = parameter(declared[i], i, subject);
-      Integer previous = positions.putIfAbsent(parameter.name(), i);
+      // A context parameter is not an argument, so its name cannot clash with one.
+      Integer previous = parameter.isContext() ? null : positions.putIfAbsent(parameter.name(), i);
       if (previous != null) {
         throw new IllegalStateException(
             "%s has two parameters named '%s', at positions %d and %d"
@@ -140,6 +141,12 @@ public record HandlerMethod(
                   type.type().getTypeName(),
                   type.unresolvedVariables(),
                   subject.beanClass().getName()));
+    }
+    HandlerParameter context = new HandlerParameter(parameter.getName(), type, false, null);
+    if (context.isContext()) {
+      // The request's ClewContext, not an argument: it needs no name, is never required and has
+      // no description, whatever @ClewParam says.
+      return context;
     }
     ClewParam clewParam = parameter.getAnnotation(ClewParam.class);
     boolean optional = type.erasure() == Optional.class;

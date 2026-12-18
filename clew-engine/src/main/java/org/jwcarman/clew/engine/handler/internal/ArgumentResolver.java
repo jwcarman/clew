@@ -33,9 +33,10 @@ import tools.jackson.databind.ObjectReader;
 
 /**
  * Binds each handler parameter from the arguments object by its {@link HandlerParameter} name,
- * reading into the parameter's full generic type with a reader built once per parameter.
+ * reading into the parameter's full generic type with a reader built once per parameter. A context
+ * parameter receives the invocation's {@link Invocation#context()} instead.
  */
-public final class ArgumentResolver implements ParameterResolver<JsonNode> {
+public final class ArgumentResolver implements ParameterResolver<Invocation> {
 
   private final List<HandlerParameter> parameters;
   private final ObjectMapper mapper;
@@ -47,13 +48,17 @@ public final class ArgumentResolver implements ParameterResolver<JsonNode> {
   }
 
   @Override
-  public Optional<Binding<JsonNode>> bind(ParameterInfo info) {
+  public Optional<Binding<Invocation>> bind(ParameterInfo info) {
     HandlerParameter parameter = parameters.get(info.index());
+    if (parameter.isContext()) {
+      return Optional.of(Invocation::context);
+    }
     ObjectReader reader = mapper.readerFor(mapper.constructType(parameter.type().type()));
     Object absent = absentValue(parameter.type());
     String invalid = invalidMessage(parameter);
     String missing = "Missing required argument '%s'".formatted(parameter.name());
-    return Optional.of(arguments -> {
+    return Optional.of(invocation -> {
+      JsonNode arguments = invocation.arguments();
       JsonNode node = arguments == null ? null : arguments.get(parameter.name());
       if (node == null || node.isNull()) {
         if (parameter.required()) {

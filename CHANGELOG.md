@@ -74,6 +74,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   interrupts the handler's thread and the exchange ends with no JSON-RPC response: HTTP 204 with
   an empty body, or the end of the stream once it is SSE. A non-HTTP engine caller now gets
   -32022 for an unsupported protocol version even when `clientCapabilities` is also missing.
+- Progress notifications (`clew-api`): declare a `ClewContext` parameter on a handler method
+  (it is never an argument and never in the input schema) and call
+  `ctx.progress(Progress.of(50).withTotal(100).withMessage("Halfway"))`. `Progress.of(progress)`
+  takes the required value; `withTotal(total)` and `withMessage(message)` return a copy. A
+  non-finite value, or a total not greater than zero, is an `IllegalArgumentException`. When the
+  request's `_meta` has a `progressToken`, each report is sent as `notifications/progress` with
+  that token as it came (string or integer), switching the response to SSE; without one,
+  `progress` does nothing and the response stays plain JSON. A value not greater than the last
+  one sent is dropped with one WARN per request, never failing the handler. Call `progress` only
+  on the handler's own thread: any other thread gets `IllegalStateException`.
+  `ctx.isCancelled()` says whether the client cancelled the request. Clew implements
+  `ClewContext`; users must not, since later milestones add methods to it.
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
   context (the security context, the current observation, MDC) reaches tool methods.
@@ -97,4 +109,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none).
 - A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
   against clew on the JVM. Every scenario of its active suite passes, except those for features
-  later milestones add (prompts, resources, completions and progress notifications).
+  later milestones add (prompts, resources and completions).

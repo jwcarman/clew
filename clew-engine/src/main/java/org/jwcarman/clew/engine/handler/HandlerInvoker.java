@@ -15,7 +15,9 @@
  */
 package org.jwcarman.clew.engine.handler;
 
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.engine.handler.internal.ArgumentResolver;
+import org.jwcarman.clew.engine.handler.internal.Invocation;
 import org.jwcarman.methodical.MethodInvoker;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -26,7 +28,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 public final class HandlerInvoker {
 
-  private final MethodInvoker<JsonNode> invoker;
+  private final MethodInvoker<Invocation> invoker;
 
   /**
    * Builds the invoker; all reflection happens here.
@@ -40,20 +42,21 @@ public final class HandlerInvoker {
               .formatted(bean.getClass().getName(), handler.beanClass().getName()));
     }
     this.invoker =
-        MethodInvoker.builder(handler.method(), bean, JsonNode.class)
+        MethodInvoker.builder(handler.method(), bean, Invocation.class)
             .resolver(new ArgumentResolver(handler.parameters(), mapper))
             .build();
   }
 
   /**
-   * Binds {@code arguments} (null means none) and invokes the handler, returning its value as-is,
-   * or null for a {@code void} handler.
+   * Binds {@code arguments} (null means none) and {@code context} (passed to every {@link
+   * ClewContext} parameter) and invokes the handler, returning its value as-is, or null for a
+   * {@code void} handler.
    *
    * @throws ArgumentException if an argument is missing or cannot be read into its type
    * @throws RuntimeException whatever the handler throws; a checked exception arrives wrapped, with
    *     the original as its cause
    */
-  public Object invoke(JsonNode arguments) {
-    return invoker.invoke(arguments);
+  public Object invoke(JsonNode arguments, ClewContext context) {
+    return invoker.invoke(new Invocation(arguments, context));
   }
 }

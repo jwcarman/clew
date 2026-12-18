@@ -31,6 +31,9 @@ import java.lang.annotation.Target;
  * warning instead. The tool name travels in the {@code Mcp-Name} HTTP header, so it must be
  * printable ASCII.
  *
+ * <p>Each parameter is an argument, except a {@link ClewContext} parameter, which receives the
+ * running request (to report {@link Progress}, for example) and never appears in the input schema.
+ *
  * <p>Failures are safe by default. A {@link ClewToolException} shows its message to the model, as
  * does an exception a registered {@link ClewExceptionTranslator} maps to a {@link ToolError}; both
  * reach the client as an error result. Any other exception is logged and the model sees only "Tool

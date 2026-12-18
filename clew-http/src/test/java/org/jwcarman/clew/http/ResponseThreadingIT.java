@@ -236,15 +236,31 @@ class ResponseThreadingIT {
     String body =
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"%s\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
             .formatted(method, ProtocolVersion.CURRENT);
-    HttpRequest request =
-        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
-            .timeout(Duration.ofSeconds(5))
-            .header("Content-Type", "application/json")
-            .header("Accept", "application/json, text/event-stream")
-            .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
-            .header("Mcp-Method", method)
+    return send(request(method).POST(HttpRequest.BodyPublishers.ofString(body)).build());
+  }
+
+  /** Calls tool {@code name} with {@code metaExtra} (a JSON member list) added to its _meta. */
+  private HttpResponse<String> post(String method, String name, String metaExtra) throws Exception {
+    String body =
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"%s\",\"params\":{\"name\":\"%s\",\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",\"io.modelcontextprotocol/clientCapabilities\":{},%s}}}"
+            .formatted(method, name, ProtocolVersion.CURRENT, metaExtra);
+    return send(
+        request(method)
+            .header("Mcp-Name", name)
             .POST(HttpRequest.BodyPublishers.ofString(body))
-            .build();
+            .build());
+  }
+
+  private HttpRequest.Builder request(String method) {
+    return HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
+        .timeout(Duration.ofSeconds(5))
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
+        .header("Mcp-Method", method);
+  }
+
+  private HttpResponse<String> send(HttpRequest request) throws Exception {
     return client.send(request, HttpResponse.BodyHandlers.ofString());
   }
 
@@ -315,6 +331,24 @@ class ResponseThreadingIT {
       assertThat(events.get(1)).contains("notifications/progress");
       assertThat(events.get(2)).contains("\"result\"").contains("\"done\":true");
       assertThat(STREAM_INTERRUPTED).isFalse();
+    }
+
+    @Test
+    void deferred_completion_does_not_interrupt_a_tool_reporting_progress() throws Exception {
+      HttpResponse<String> response = post("tools/call", "slow-progress", "\"progressToken\":7");
+
+      assertThat(response.headers().firstValue("Content-Type"))
+          .hasValueSatisfying(type -> assertThat(type).startsWith("text/event-stream"));
+      List<String> events = List.of(response.body().split("\n\n"));
+      assertThat(events).hasSize(3).allMatch(e -> e.startsWith("event: message\ndata: {"));
+      assertThat(events.get(0))
+          .contains("notifications/progress")
+          .contains("\"progressToken\":7,\"progress\":1.0");
+      assertThat(events.get(1))
+          .contains("notifications/progress")
+          .contains("\"progressToken\":7,\"progress\":2.0");
+      assertThat(events.get(2)).contains("\"result\"").contains("\"uninterrupted\"");
+      assertWrittenOnlyOnContainerThreads();
     }
   }
 }

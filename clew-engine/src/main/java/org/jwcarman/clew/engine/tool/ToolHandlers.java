@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
@@ -32,6 +33,7 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -138,13 +140,16 @@ public final class ToolHandlers {
     } else if (!arguments.isObject()) {
       throw new ClewException.InvalidParams("tools/call arguments must be an object");
     }
-    return execute(tool, arguments);
+    HandlerContext context =
+        new HandlerContext(
+            ctx.meta().progressToken(), sink, "Tool '" + tool.signature().name() + "'", json);
+    return execute(tool, arguments, context);
   }
 
-  private JsonNode execute(RegisteredTool tool, JsonNode arguments) {
+  private JsonNode execute(RegisteredTool tool, JsonNode arguments, ClewContext context) {
     Object value;
     try {
-      value = tool.invoker().invoke(arguments);
+      value = tool.invoker().invoke(arguments, context);
     } catch (RuntimeException e) {
       CallToolResult failed = failure(tool, e);
       return render(tool, () -> failed);

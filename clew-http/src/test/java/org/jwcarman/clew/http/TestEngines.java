@@ -19,8 +19,10 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -72,6 +74,32 @@ final class TestEngines {
     @ClewTool
     public String strayInterrupt() {
       throw new IllegalStateException(new InterruptedException("not a cancellation"));
+    }
+
+    /** Reports two progress steps, then answers. */
+    @ClewTool
+    public String progress(ClewContext ctx) {
+      ctx.progress(Progress.of(1).withTotal(2).withMessage("half"));
+      ctx.progress(Progress.of(2).withTotal(2));
+      return "progressed";
+    }
+
+    /**
+     * Reports progress, waits 200 ms, reports again, then answers whether anything interrupted it:
+     * the switch to SSE must not.
+     */
+    @ClewTool
+    public String slowProgress(ClewContext ctx) {
+      ctx.progress(Progress.of(1).withTotal(2));
+      boolean interrupted = false;
+      try {
+        Thread.sleep(200);
+      } catch (InterruptedException _) {
+        interrupted = true;
+        Thread.currentThread().interrupt();
+      }
+      ctx.progress(Progress.of(2).withTotal(2));
+      return interrupted || ctx.isCancelled() ? "interrupted" : "uninterrupted";
     }
   }
 

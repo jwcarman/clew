@@ -15,11 +15,21 @@
  */
 package org.jwcarman.clew.engine.handler;
 
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.specular.TypeRef;
 
 /**
- * One argument of a handler: its name in the arguments object, its fully resolved type, whether it
- * must be supplied, and its description (or null).
+ * One parameter of a handler: its name in the arguments object, its fully resolved type, whether it
+ * must be supplied, and its description (or null). A {@link ClewContext} parameter is not an
+ * argument; see {@link #isContext()}.
  */
-public record HandlerParameter(
-    String name, TypeRef<?> type, boolean required, String description) {}
+public record HandlerParameter(String name, TypeRef<?> type, boolean required, String description) {
+
+  /**
+   * Returns whether this parameter receives the request's {@link ClewContext} rather than an
+   * argument: such a parameter is never required, never in a schema and never a prompt argument.
+   */
+  public boolean isContext() {
+    return type.erasure() == ClewContext.class;
+  }
+}

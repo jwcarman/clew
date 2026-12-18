@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 /**
- * Helpers of the handler model that no other package uses.
+ * The handler model's machinery: argument binding and the {@code ClewContext} a handler receives.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. Write against {@code clew-api} and {@code clew-model} instead.

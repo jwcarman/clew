@@ -29,6 +29,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.model.CallToolResult;
@@ -146,6 +147,11 @@ class ToolSchemaGeneratorTest {
     @ClewTool
     public void nothing() {
       // returns nothing
+    }
+
+    @ClewTool
+    public String withContext(String city, ClewContext ctx) {
+      return city;
     }
 
     @ClewTool
@@ -305,6 +311,16 @@ class ToolSchemaGeneratorTest {
       assertThat(schema.at("/properties/city/description").asString())
           .isEqualTo("The city to look up");
       assertThat(schema.at("/properties/days").has("description")).isFalse();
+    }
+
+    @Test
+    void context_parameter_is_absent_from_the_input_schema() {
+      var schema = input("withContext");
+
+      assertThat(schema.get("properties").propertyNames()).containsExactly("city");
+      assertThat(schema.get("required"))
+          .containsExactly(mapper.getNodeFactory().stringNode("city"));
+      assertThat(schema.has("$defs")).isFalse();
     }
 
     @Test

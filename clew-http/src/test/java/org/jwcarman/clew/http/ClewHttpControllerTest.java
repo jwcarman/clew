@@ -196,6 +196,45 @@ class ClewHttpControllerTest {
     }
 
     @Test
+    void tool_progress_with_token_streams_events_before_the_result() throws Exception {
+      String meta =
+          "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",%s,\"progressToken\":\"p1\"}"
+              .formatted(ProtocolVersion.CURRENT, CAPABILITIES);
+      MockHttpServletResponse response =
+          exchange(
+              mcp("tools/call", requestBody("tools/call", "\"name\":\"progress\"," + meta))
+                  .header("Mcp-Name", "progress"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getContentType()).startsWith("text/event-stream");
+      List<String> events = List.of(response.getContentAsString().split("\n\n"));
+      assertThat(events).hasSize(3).allMatch(e -> e.startsWith("event: message\ndata: {"));
+      List<JsonNode> messages =
+          events.stream()
+              .map(e -> TestEngines.JSON.readTree(e.substring("event: message\ndata: ".length())))
+              .toList();
+      assertValid("ProgressNotification", messages.get(0));
+      assertValid("ProgressNotification", messages.get(1));
+      assertThat(messages.get(0).path("params").toString())
+          .isEqualTo(
+              "{\"progressToken\":\"p1\",\"progress\":1.0,\"total\":2.0,\"message\":\"half\"}");
+      assertThat(messages.get(1).path("params").toString())
+          .isEqualTo("{\"progressToken\":\"p1\",\"progress\":2.0,\"total\":2.0}");
+      assertThat(messages.get(2).path("id").asInt()).isEqualTo(1);
+      assertThat(messages.get(2).path("result").toString()).contains("progressed");
+    }
+
+    @Test
+    void tool_progress_without_token_answers_plain_json() throws Exception {
+      MockHttpServletResponse response = exchange(tool("progress"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getContentType()).startsWith("application/json");
+      assertThat(body(response).path("id").asInt()).isEqualTo(1);
+      assertThat(body(response).path("result").toString()).contains("progressed");
+    }
+
+    @Test
     void notification_gets_202_and_no_body() throws Exception {
       String body = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
 

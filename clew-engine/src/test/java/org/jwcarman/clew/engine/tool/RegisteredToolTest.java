@@ -53,7 +53,7 @@ class RegisteredToolTest {
       assertThat(tool.signature()).isSameAs(sig);
       assertThat(tool.inputSchema()).isEqualTo(schemas.inputSchema(sig));
       assertThat(tool.outputSchema()).isEqualTo(schemas.outputSchema(sig).orElse(null));
-      assertThat(tool.invoker().invoke(json.readTree("{\"name\":\"Ada\"}")))
+      assertThat(tool.invoker().invoke(json.readTree("{\"name\":\"Ada\"}"), null))
           .isEqualTo("Hello, Ada");
     }
   }

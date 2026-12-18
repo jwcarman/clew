@@ -67,13 +67,17 @@ public final class ToolSchemaGenerator {
   }
 
   /**
-   * Returns the {@code inputSchema}: an object with one property per parameter, the required
-   * parameters, and {@code $defs} when any type is shared.
+   * Returns the {@code inputSchema}: an object with one property per argument (a {@code
+   * ClewContext} parameter is not one), the required arguments, and {@code $defs} when any type is
+   * shared.
    */
   public ObjectNode inputSchema(ToolSignature sig) {
     SchemaBuilder builder = generator.buildMultipleSchemaDefinitions();
     Map<HandlerParameter, ObjectNode> references = new LinkedHashMap<>();
     for (HandlerParameter parameter : sig.parameters()) {
+      if (parameter.isContext()) {
+        continue;
+      }
       references.put(parameter, builder.createSchemaReference(schemaType(parameter.type())));
     }
     ObjectNode defs = builder.collectDefinitions(DEFS);

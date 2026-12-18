@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.methodical.Named;
 import org.jwcarman.specular.TypeRef;
@@ -67,6 +69,18 @@ class HandlerMethodTest {
 
     public List<Item> items() {
       return List.of();
+    }
+
+    public String contextNamedLikeAnArgument(
+        @ClewParam(name = "city") String town, ClewContext city) {
+      return town;
+    }
+
+    public String withContext(
+        ClewContext ctx,
+        @ClewParam(required = true, description = "Ignored") ClewContext annotated,
+        String city) {
+      return city;
     }
 
     public void nothing() {
@@ -247,6 +261,24 @@ class HandlerMethodTest {
     @Test
     void parameters_are_required_by_default() {
       assertThat(handler("getWeather").parameters().getFirst().required()).isTrue();
+    }
+
+    @Test
+    void context_parameter_is_never_required_and_has_no_description() {
+      assertThat(handler("withContext").parameters())
+          .extracting(
+              HandlerParameter::isContext,
+              HandlerParameter::required,
+              HandlerParameter::description)
+          .containsExactly(
+              tuple(true, false, null), tuple(true, false, null), tuple(false, true, null));
+    }
+
+    @Test
+    void a_context_parameter_never_clashes_with_an_argument_name() {
+      assertThat(handler("contextNamedLikeAnArgument").parameters())
+          .extracting(HandlerParameter::name)
+          .containsExactly("city", "city");
     }
 
     @Test
@@ -463,6 +495,17 @@ class HandlerMethodTest {
       assertThat(HandlerMethod.of(m, compiled, LABEL).parameters())
           .extracting(HandlerParameter::name)
           .containsExactly("city");
+    }
+
+    @Test
+    void a_context_parameter_needs_no_name() throws Exception {
+      var compiled = WithoutParametersFlag.compile();
+      var m = compiled.getMethod("withContext", String.class, ClewContext.class);
+
+      assertThat(m.getParameters()[1].isNamePresent()).isFalse();
+      assertThat(HandlerMethod.of(m, compiled, LABEL).parameters())
+          .extracting(HandlerParameter::isContext)
+          .containsExactly(false, true);
     }
   }
 }

@@ -30,7 +30,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.Progress;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -76,6 +78,10 @@ class HandlerInvokerTest {
       // returns nothing
     }
 
+    public ClewContext context(String name, ClewContext ctx) {
+      return name.isEmpty() ? null : ctx;
+    }
+
     public String fail() {
       throw new IllegalStateException("boom");
     }
@@ -92,6 +98,22 @@ class HandlerInvokerTest {
   }
 
   static class PersonHandler extends Base<Person> {}
+
+  /** A context the tests that do not declare one pass. */
+  private static final ClewContext NONE = null;
+
+  /** A context a handler can receive: it does nothing. */
+  record StubContext() implements ClewContext {
+    @Override
+    public void progress(Progress progress) {
+      // not reported anywhere
+    }
+
+    @Override
+    public boolean isCancelled() {
+      return false;
+    }
+  }
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
 
@@ -119,7 +141,7 @@ class HandlerInvokerTest {
 
     @Test
     void binds_list_elements_to_declared_type() {
-      var result = invoker("order").invoke(json("{\"items\":[{\"sku\":\"a\",\"qty\":1}]}"));
+      var result = invoker("order").invoke(json("{\"items\":[{\"sku\":\"a\",\"qty\":1}]}"), NONE);
 
       assertThat(result)
           .asInstanceOf(InstanceOfAssertFactories.LIST)
@@ -128,7 +150,8 @@ class HandlerInvokerTest {
 
     @Test
     void binds_generic_record() {
-      var result = invoker("unbox").invoke(json("{\"box\":{\"value\":{\"sku\":\"b\",\"qty\":2}}}"));
+      var result =
+          invoker("unbox").invoke(json("{\"box\":{\"value\":{\"sku\":\"b\",\"qty\":2}}}"), NONE);
 
       assertThat(result).isEqualTo(new Item("b", 2));
     }
@@ -138,49 +161,59 @@ class HandlerInvokerTest {
       var method = handler(PersonHandler.class, "echo");
       var invoker = new HandlerInvoker(method, new PersonHandler(), mapper);
 
-      var result = invoker.invoke(json("{\"value\":{\"name\":\"Grace\",\"age\":85}}"));
+      var result = invoker.invoke(json("{\"value\":{\"name\":\"Grace\",\"age\":85}}"), NONE);
 
       assertThat(result).isEqualTo(new Person("Grace", 85));
     }
 
     @Test
     void binds_by_clew_param_name() {
-      assertThat(invoker("stock").invoke(json("{\"qty\":3}"))).isEqualTo(3);
+      assertThat(invoker("stock").invoke(json("{\"qty\":3}"), NONE)).isEqualTo(3);
     }
 
     @Test
     void advertised_json_property_name_binds_the_value() {
-      var result = invoker("temperature").invoke(json("{\"weather\":{\"temp_c\":21.5}}"));
+      var result = invoker("temperature").invoke(json("{\"weather\":{\"temp_c\":21.5}}"), NONE);
 
       assertThat(result).isEqualTo(21.5);
     }
 
     @Test
     void bounded_wildcard_list_binds_its_bound() {
-      var result = invoker("count").invoke(json("{\"items\":[{\"sku\":\"a\",\"qty\":2}]}"));
+      var result = invoker("count").invoke(json("{\"items\":[{\"sku\":\"a\",\"qty\":2}]}"), NONE);
 
       assertThat(result).isEqualTo(2);
     }
 
     @Test
     void absent_optional_binds_empty() {
-      assertThat(invoker("greet").invoke(json("{}"))).isEqualTo("nobody");
+      assertThat(invoker("greet").invoke(json("{}"), NONE)).isEqualTo("nobody");
     }
 
     @Test
     void present_optional_binds_its_value() {
-      assertThat(invoker("greet").invoke(json("{\"name\":\"Ada\",\"suffix\":\"!\"}")))
+      assertThat(invoker("greet").invoke(json("{\"name\":\"Ada\",\"suffix\":\"!\"}"), NONE))
           .isEqualTo("Ada!");
     }
 
     @Test
     void null_arguments_mean_no_arguments() {
-      assertThat(invoker("greet").invoke(null)).isEqualTo("nobody");
+      assertThat(invoker("greet").invoke(null, NONE)).isEqualTo("nobody");
+    }
+
+    @Test
+    void context_parameter_is_injected_and_not_bound_from_arguments() {
+      ClewContext context = new StubContext();
+
+      var result =
+          invoker("context").invoke(json("{\"name\":\"Ada\",\"ctx\":\"not a context\"}"), context);
+
+      assertThat(result).isSameAs(context);
     }
 
     @Test
     void void_method_returns_null() {
-      assertThat(invoker("nothing").invoke(json("{}"))).isNull();
+      assertThat(invoker("nothing").invoke(json("{}"), NONE)).isNull();
     }
   }
 
@@ -192,7 +225,7 @@ class HandlerInvokerTest {
       var invoker = invoker("stock");
       var args = json("{}");
 
-      assertThatThrownBy(() -> invoker.invoke(args))
+      assertThatThrownBy(() -> invoker.invoke(args, NONE))
           .isInstanceOf(ArgumentException.class)
           .hasMessage("Missing required argument 'qty'")
           .extracting("parameterName")
@@ -204,7 +237,7 @@ class HandlerInvokerTest {
       var invoker = invoker("stock");
       var args = json("{\"qty\":null}");
 
-      assertThatThrownBy(() -> invoker.invoke(args))
+      assertThatThrownBy(() -> invoker.invoke(args, NONE))
           .isInstanceOf(ArgumentException.class)
           .hasMessage("Missing required argument 'qty'");
     }
@@ -214,7 +247,7 @@ class HandlerInvokerTest {
       var invoker = invoker("stock");
       var args = json("{\"qty\":\"lots\"}");
 
-      assertThatThrownBy(() -> invoker.invoke(args))
+      assertThatThrownBy(() -> invoker.invoke(args, NONE))
           .isInstanceOf(ArgumentException.class)
           .hasMessage("Invalid value for argument 'qty': expected integer")
           .extracting("parameterName")
@@ -226,7 +259,7 @@ class HandlerInvokerTest {
       var invoker = invoker("order");
       var args = json("{\"items\":{\"sku\":\"a\"}}");
 
-      assertThatThrownBy(() -> invoker.invoke(args))
+      assertThatThrownBy(() -> invoker.invoke(args, NONE))
           .isInstanceOf(ArgumentException.class)
           .hasMessage("Invalid value for argument 'items': expected array");
     }
@@ -236,7 +269,8 @@ class HandlerInvokerTest {
       var invoker = invoker("stock");
       var args = json("{\"qty\":\"lots\"}");
 
-      assertThatThrownBy(() -> invoker.invoke(args)).hasCauseInstanceOf(RuntimeException.class);
+      assertThatThrownBy(() -> invoker.invoke(args, NONE))
+          .hasCauseInstanceOf(RuntimeException.class);
     }
   }
 
@@ -248,7 +282,7 @@ class HandlerInvokerTest {
       var invoker = invoker("fail");
       var args = json("{}");
 
-      assertThatThrownBy(() -> invoker.invoke(args))
+      assertThatThrownBy(() -> invoker.invoke(args, NONE))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("boom");
     }
@@ -258,7 +292,7 @@ class HandlerInvokerTest {
       var invoker = invoker("failChecked");
       var args = json("{}");
 
-      assertThatThrownBy(() -> invoker.invoke(args))
+      assertThatThrownBy(() -> invoker.invoke(args, NONE))
           .isInstanceOf(RuntimeException.class)
           .hasCauseExactlyInstanceOf(IOException.class);
     }

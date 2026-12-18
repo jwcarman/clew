@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -43,11 +44,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -61,6 +64,7 @@ import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
@@ -272,6 +276,14 @@ class ToolHandlersTest {
     public String strayInterrupt() {
       throw new IllegalStateException(new InterruptedException("not a cancellation"));
     }
+
+    /** Reports two progress steps, then whether it saw a cancellation. */
+    @ClewTool
+    public String steps(ClewContext ctx) {
+      ctx.progress(Progress.of(1).withTotal(2));
+      ctx.progress(Progress.of(2).withTotal(2).withMessage("done"));
+      return ctx.isCancelled() ? "cancelled" : "finished";
+    }
   }
 
   private static final RequestContext CTX =
@@ -351,9 +363,13 @@ class ToolHandlersTest {
   }
 
   private void send(String method, String params) {
+    send(method, params, CTX);
+  }
+
+  private void send(String method, String params, RequestContext ctx) {
     engine.handle(
         new JsonRpcRequest(json.getNodeFactory().numberNode(7), method, json.readTree(params)),
-        CTX,
+        ctx,
         sink);
   }
 
@@ -388,7 +404,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(28);
+      assertThat(listed).hasSize(29);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -841,6 +857,51 @@ class ToolHandlersTest {
       assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(error.message()).doesNotContain("cannot serialize");
       assertThat(warnings()).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Progress_from_a_tool {
+
+    private RequestContext withToken(JsonNode token) {
+      return RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), token));
+    }
+
+    @Test
+    void a_tool_reports_progress_with_the_request_token_before_its_result() {
+      send(
+          "tools/call", "{\"name\":\"steps\"}", withToken(json.getNodeFactory().stringNode("abc")));
+
+      assertThat(sink.events()).hasSize(3);
+      assertThat(sink.events().subList(0, 2))
+          .extracting(JsonRpcNotification.class::cast)
+          .extracting(JsonRpcNotification::method, n -> n.params().toString())
+          .containsExactly(
+              tuple(
+                  "notifications/progress",
+                  "{\"progressToken\":\"abc\",\"progress\":1.0,\"total\":2.0}"),
+              tuple(
+                  "notifications/progress",
+                  "{\"progressToken\":\"abc\",\"progress\":2.0,\"total\":2.0,"
+                      + "\"message\":\"done\"}"));
+      assertThat(sink.events().get(2)).isInstanceOf(JsonRpcResult.class);
+      assertThat(onlyResult().toString()).contains("finished");
+    }
+
+    @Test
+    void a_tool_without_a_token_sends_only_its_result() {
+      call("{\"name\":\"steps\"}");
+
+      assertThat(sink.events()).hasSize(1);
+      assertThat(onlyResult().toString()).contains("finished");
+    }
+
+    @Test
+    void the_context_is_not_an_argument_of_the_tool() {
+      call("{\"name\":\"steps\",\"arguments\":{\"ctx\":\"not a context\"}}");
+
+      assertThat(onlyResult().path("isError").asBoolean()).isFalse();
     }
   }
 

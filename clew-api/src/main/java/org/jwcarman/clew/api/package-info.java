@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 /**
- * The annotations, exceptions and error types a server author writes against.
+ * The annotations, exceptions, error types and request context a server author writes against.
  *
  * <p><strong>Public API.</strong> Together with {@code clew-model} this package is clew's semver
  * contract: incompatible changes come only in a major version.
