@@ -291,6 +291,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it, which is HTTP 400 unless the response has already switched to SSE (for example after
   progress), in which case the error arrives as an SSE event; a recorded answer needs no
   capability.
+- `ElicitResult.accepted()` (`clew-api`) returns the accepted value as an `Optional`, which is
+  empty when the user declined or cancelled.
 - Journaled replay rules (`clew-api`, stated in the `ClewContext` Javadoc). Code between journaled
   calls must be deterministic: wrap clock reads, random IDs and lookups in a step. A step can run
   more than once if a crash lands before its result is recorded, so a side effect passes

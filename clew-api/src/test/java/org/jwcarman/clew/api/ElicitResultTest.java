@@ -51,6 +51,31 @@ class ElicitResultTest {
   }
 
   @Nested
+  class The_accepted_value {
+
+    @Test
+    void is_present_when_the_user_accepted() {
+      ElicitResult<String> result = new ElicitResult.Accepted<>("yes");
+
+      assertThat(result.accepted()).contains("yes");
+    }
+
+    @Test
+    void is_empty_when_the_user_declined() {
+      ElicitResult<String> result = new ElicitResult.Declined<>();
+
+      assertThat(result.accepted()).isEmpty();
+    }
+
+    @Test
+    void is_empty_when_the_user_cancelled() {
+      ElicitResult<String> result = new ElicitResult.Cancelled<>();
+
+      assertThat(result.accepted()).isEmpty();
+    }
+  }
+
+  @Nested
   class Switching {
 
     @Test

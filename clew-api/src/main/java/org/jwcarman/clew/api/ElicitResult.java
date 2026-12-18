@@ -16,6 +16,7 @@
 package org.jwcarman.clew.api;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The user's answer to an elicitation: accepted with a value, declined, or cancelled.
@@ -26,6 +27,15 @@ import java.util.Objects;
  */
 public sealed interface ElicitResult<T>
     permits ElicitResult.Accepted, ElicitResult.Declined, ElicitResult.Cancelled {
+
+  /**
+   * The accepted value, or empty when the user declined or cancelled.
+   *
+   * @return the value of an {@link Accepted}, otherwise empty
+   */
+  default Optional<T> accepted() {
+    return this instanceof Accepted<T> answer ? Optional.of(answer.value()) : Optional.empty();
+  }
 
   /**
    * The user accepted and supplied a value.
