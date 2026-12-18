@@ -25,7 +25,7 @@ classPath:
 - {name: org.jwcarman.clew.model.FactoriesTest$Resource_links, hash: 3706880425, hierarchicalHash: dd4aaee5}
 - {name: org.jwcarman.clew.model.FactoriesTest$Server_capabilities, hash: 2243528108,
   hierarchicalHash: 8611b2e8}
-- {name: org.jwcarman.clew.model.GetPromptResult, hash: 974719619, hierarchicalHash: 3a190a83}
+- {name: org.jwcarman.clew.model.GetPromptResult, hash: 1328411752, hierarchicalHash: 4f2df468}
 - {name: org.jwcarman.clew.model.Icon, hash: 443229781, hierarchicalHash: 1a6b2655}
 - {name: org.jwcarman.clew.model.ImageContent, hash: 1072580260, hierarchicalHash: 3fee46a4}
 - {name: org.jwcarman.clew.model.Implementation, hash: 1091209795, hierarchicalHash: 410a8a43}
