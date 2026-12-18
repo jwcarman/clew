@@ -31,6 +31,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.methodical.Named;
@@ -187,6 +189,16 @@ class ToolSignatureTest {
     public String spacedName() {
       return "";
     }
+
+    @ClewTool(name = " leading")
+    public String leadingSpaceName() {
+      return "";
+    }
+
+    @ClewTool(name = "trailing ")
+    public String trailingSpaceName() {
+      return "";
+    }
   }
 
   /** A reactive type that implements Publisher through a superinterface. */
@@ -321,6 +333,18 @@ class ToolSignatureTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("nonAsciiName")
           .hasMessageContaining("ASCII");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"leadingSpaceName", "trailingSpaceName"})
+    void a_name_with_leading_or_trailing_whitespace_is_rejected(String method) {
+      var m = declared(method);
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(method)
+          .hasMessageContaining("whitespace")
+          .hasMessageContaining("Mcp-Name");
     }
 
     @Test

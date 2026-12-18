@@ -28,8 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   name comes from `@ClewParam(name = ...)` or the `-parameters` compiler name only (methodical's
   `@Named` is not consulted).
 - Startup checks for tools: a `@ClewTool` method that is not public, is static, or is final on a
-  proxied bean fails startup, as does a tool name with a control or non-ASCII character (it
-  travels in the `Mcp-Name` header). A prototype or scoped bean, or a `FactoryBean` product, with
+  proxied bean fails startup, as does a tool name with a control or non-ASCII character or
+  with leading or trailing whitespace (it travels in the `Mcp-Name` header). A prototype or scoped bean, or a `FactoryBean` product, with
   `@ClewTool` methods is skipped with a startup WARN naming the bean.
 - Safe-by-default tool errors: a tool's exception becomes an `isError` result reading "Tool
   execution failed", so internal details never reach the client, unless the tool throws

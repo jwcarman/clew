@@ -124,8 +124,18 @@ public record ToolSignature(
     }
   }
 
-  /** The tool name travels in the {@code Mcp-Name} HTTP header, so it must be printable ASCII. */
+  /**
+   * The tool name travels in the {@code Mcp-Name} HTTP header, so it must be printable ASCII, and
+   * without leading or trailing whitespace, which the container trims from a header value.
+   */
   private static void requireHeaderSafe(String name, Method method, Class<?> beanClass) {
+    if (!name.equals(name.strip())) {
+      throw new IllegalStateException(
+          ("Tool method %s.%s has the name '%s', which has leading or trailing whitespace; tool"
+                  + " names travel in the Mcp-Name header, whose value is trimmed, so the tool"
+                  + " could never be called")
+              .formatted(beanClass.getName(), method.getName(), name));
+    }
     for (int i = 0; i < name.length(); i++) {
       char c = name.charAt(i);
       if (c < 0x20 || c > 0x7E) {
