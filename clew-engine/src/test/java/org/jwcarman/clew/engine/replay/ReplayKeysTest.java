@@ -202,7 +202,7 @@ class ReplayKeysTest {
 
       assertThatThrownBy(() -> ReplayKeys.of(" ", previous))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessage(ACTIVE + "is required when clew.replay.previous-keys is set");
+          .hasMessage(ACTIVE + "must not be blank");
     }
 
     @Test

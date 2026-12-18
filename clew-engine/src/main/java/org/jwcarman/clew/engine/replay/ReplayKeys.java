@@ -66,12 +66,13 @@ public final class ReplayKeys {
    *
    * @param activeBase64 the active key ({@code clew.replay.active-key})
    * @param previousBase64 the previous keys ({@code clew.replay.previous-keys}), possibly empty
-   * @throws IllegalArgumentException if the active key is missing or blank, if a key is not valid
-   *     base64, does not decode to 32 bytes or duplicates an earlier key
+   * @throws IllegalArgumentException if the active key is unset (null) while previous keys are set,
+   *     if a key is blank, is not valid base64, does not decode to 32 bytes or duplicates an
+   *     earlier key
    */
   public static ReplayKeys of(String activeBase64, List<String> previousBase64) {
     Objects.requireNonNull(previousBase64, "previousBase64");
-    if ((activeBase64 == null || activeBase64.isBlank()) && !previousBase64.isEmpty()) {
+    if (activeBase64 == null && !previousBase64.isEmpty()) {
       throw new IllegalArgumentException(
           ACTIVE_KEY + ": is required when " + PREVIOUS_KEYS + " is set");
     }

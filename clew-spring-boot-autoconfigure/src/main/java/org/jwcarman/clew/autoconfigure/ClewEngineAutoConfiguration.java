@@ -175,12 +175,13 @@ public class ClewEngineAutoConfiguration {
 
   /**
    * The keys that seal {@code requestState} tokens: the configured ones, or an ephemeral key when
-   * none is configured. Previous keys without an active key fail startup.
+   * neither an active key nor a previous key is set. A blank active key, or previous keys without
+   * an active key, fail startup.
    */
   @Bean
   ReplayKeys clewReplayKeys(ClewProperties properties) {
     ClewProperties.Replay replay = properties.replay();
-    if (!StringUtils.hasText(replay.activeKey()) && replay.previousKeys().isEmpty()) {
+    if (replay.activeKey() == null && replay.previousKeys().isEmpty()) {
       return ReplayKeys.ephemeral();
     }
     return ReplayKeys.of(replay.activeKey(), replay.previousKeys());

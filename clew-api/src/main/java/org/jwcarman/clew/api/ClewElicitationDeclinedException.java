@@ -18,12 +18,14 @@ package org.jwcarman.clew.api;
 import java.io.Serial;
 
 /**
- * Thrown to fail a tool because the user declined or cancelled an elicitation.
+ * Thrown to fail a tool call because the user declined or cancelled an elicitation.
  *
- * <p>It is a tool error the model sees, with the code {@code ELICITATION_DECLINED} or {@code
- * ELICITATION_CANCELLED}. Create one with {@link #declined()} or {@link #cancelled()}.
+ * <p>In a tool call it is a tool error the model sees, with the code {@code ELICITATION_DECLINED}
+ * or {@code ELICITATION_CANCELLED}. In a prompt or a resource it becomes an internal error (-32603)
+ * for the client, logged at DEBUG, since a user's decline is not a server fault. Create one with
+ * {@link #declined()} or {@link #cancelled()}.
  */
-public class ClewElicitationDeclinedException extends ClewToolException {
+public final class ClewElicitationDeclinedException extends ClewToolException {
 
   @Serial private static final long serialVersionUID = 1L;
 

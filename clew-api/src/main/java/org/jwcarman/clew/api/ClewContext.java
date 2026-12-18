@@ -190,7 +190,10 @@ public interface ClewContext {
    *
    * <p>{@code type} must be a record whose components are strings, booleans, integers, numbers,
    * enums, lists or sets of an enum, or an {@code Optional} of one of these. Every non-{@code
-   * Optional} component is required. A client without the elicitation capability gets -32021.
+   * Optional} component is required. A component the application's {@code JsonMapper} ignores when
+   * it reads (with {@code @JsonIgnore} or read-only access, for one) is never asked for, so it must
+   * be an {@code Optional}. The mapper must build the record through its canonical constructor. A
+   * client without the elicitation capability gets -32021.
    *
    * @param message the message shown to the user
    * @param type the record the user fills in

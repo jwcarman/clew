@@ -395,20 +395,24 @@ final class ElicitationShape {
           throw new IllegalArgumentException(
               rejected() + "; the binding mapper must write its constants as strings");
         }
-        if (!readsBack(written, enumType, constant)) {
-          throw new IllegalArgumentException(
-              rejected() + "; the binding mapper does not read back each constant it writes");
-        }
+        requireReadsBack(written, enumType, constant);
         values.add(written.stringValue());
       }
       return List.copyOf(values);
     }
 
-    private boolean readsBack(JsonNode written, Class<?> enumType, Object constant) {
+    /** Checks that the mapper reads {@code written} back as {@code constant}. */
+    private void requireReadsBack(JsonNode written, Class<?> enumType, Object constant) {
+      String problem =
+          rejected() + "; the binding mapper does not read back each constant it writes";
+      Object read;
       try {
-        return constant.equals(binding.treeToValue(written, enumType));
+        read = binding.treeToValue(written, enumType);
       } catch (JacksonException e) {
-        return false;
+        throw new IllegalArgumentException(problem, e);
+      }
+      if (!constant.equals(read)) {
+        throw new IllegalArgumentException(problem);
       }
     }
   }

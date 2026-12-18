@@ -40,6 +40,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.replay.elsewhere.Elsewhere;
 import org.jwcarman.clew.model.SpecSchema;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.DeserializationFeature;
@@ -208,6 +209,19 @@ class ElicitationShapeTest {
   }
 
   record UsesUnreadable(Unreadable value) {}
+
+  /** An enum the binding mapper reads back as the other constant. */
+  enum Swapped {
+    LEFT,
+    RIGHT;
+
+    @JsonCreator
+    static Swapped from(String value) {
+      return "LEFT".equals(value) ? RIGHT : LEFT;
+    }
+  }
+
+  record UsesSwapped(Swapped value) {}
 
   /** A String deserializer that upper-cases, visible in what binding produces. */
   static final class Shouting extends ValueDeserializer<String> {
@@ -479,7 +493,17 @@ class ElicitationShapeTest {
       assertThatThrownBy(() -> shape(UsesUnreadable.class))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("cannot be elicited: value is ")
-          .hasMessageContaining("does not read back each constant it writes");
+          .hasMessageContaining("does not read back each constant it writes")
+          .hasCauseInstanceOf(JacksonException.class);
+    }
+
+    @Test
+    void enum_whose_values_read_back_as_other_constants_is_rejected() {
+      assertThatThrownBy(() -> shape(UsesSwapped.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("cannot be elicited: value is ")
+          .hasMessageContaining("does not read back each constant it writes")
+          .hasNoCause();
     }
 
     @Test

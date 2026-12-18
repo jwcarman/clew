@@ -178,15 +178,44 @@ class ReplayConfigurationTest {
 
       assertThat(warnings).isEmpty();
     }
+  }
+
+  @Nested
+  class With_a_blank_key {
 
     @Test
-    void a_blank_key_is_the_same_as_none() {
-      List<ILoggingEvent> warnings =
-          scannerWarnings(
-              runner.withBean(Stepper.class).withPropertyValues("clew.replay.active-key="),
-              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+    void an_empty_key_fails_startup() {
+      runner
+          .withBean(Stepper.class)
+          .withPropertyValues("clew.replay.active-key=")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("clew.replay.active-key: must not be blank");
+          });
+    }
 
-      assertThat(warnings).hasSize(1);
+    @Test
+    void a_whitespace_key_fails_startup() {
+      runner
+          .withPropertyValues("clew.replay.active-key=   ")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .hasMessage("clew.replay.active-key: must not be blank");
+          });
+    }
+
+    @Test
+    void a_blank_key_with_previous_keys_fails_startup() {
+      runner
+          .withPropertyValues("clew.replay.active-key=", "clew.replay.previous-keys=" + key(2))
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .hasMessage("clew.replay.active-key: must not be blank");
+          });
     }
   }
 

@@ -71,7 +71,7 @@
     {
       "name": "clew.replay.active-key",
       "type": "java.lang.String",
-      "description": "The key that seals requestState tokens: standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.replay.previous-keys are both unset, an ephemeral key is generated at startup: tokens then open only in this process, so requests waiting for input do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand waiting requests.",
+      "description": "The key that seals requestState tokens: standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.replay.previous-keys are both unset, an ephemeral key is generated at startup (a blank key fails startup): tokens then open only in this process, so requests waiting for input do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand waiting requests.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay"
     },
     {

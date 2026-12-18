@@ -28,7 +28,9 @@ import tools.jackson.databind.JsonNode;
  *
  * @param method the JSON-RPC method
  * @param target the tool or prompt name, or the resource URI
- * @param arguments the arguments object; {@code {}} when the request has none
+ * @param arguments the arguments object; {@code {}} when the request has none. It must already be
+ *     parsed by clew's wire mapper, as the transport parses the request, so its canonical form is
+ *     the one every retry reaches
  * @param params the request's {@code params}, which hold {@code requestState} and {@code
  *     inputResponses}
  */
@@ -58,7 +60,8 @@ public record ReplayRequest(String method, String target, JsonNode arguments, Js
    *
    * @param method the JSON-RPC method
    * @param target the tool or prompt name, or the resource URI
-   * @param arguments the arguments object; {@code {}} when the request has none
+   * @param arguments the arguments object; {@code {}} when the request has none, already parsed by
+   *     clew's wire mapper
    * @param params the request's {@code params}
    * @throws NullPointerException if a value is null
    * @throws IllegalArgumentException if the arguments or params are not JSON objects

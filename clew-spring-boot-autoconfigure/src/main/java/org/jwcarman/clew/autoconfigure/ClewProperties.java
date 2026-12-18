@@ -97,10 +97,11 @@ public record ClewProperties(
    * {@code tokenTtl}, then remove it.
    *
    * @param activeKey the key that seals new tokens ({@code clew.replay.active-key}): standard
-   *     base64 of exactly 32 bytes, generated with {@code openssl rand -base64 32}. When it and
-   *     {@code previousKeys} are both unset, an ephemeral key is generated at startup: tokens then
-   *     open only in this process, so requests waiting for input do not survive a restart or work
-   *     across nodes, and a handler that takes a {@code ClewContext} logs a warning
+   *     base64 of exactly 32 bytes, generated with {@code openssl rand -base64 32}. A blank key
+   *     fails startup. When it and {@code previousKeys} are both unset (absent, not blank), an
+   *     ephemeral key is generated at startup: tokens then open only in this process, so requests
+   *     waiting for input do not survive a restart or work across nodes, and a handler that takes a
+   *     {@code ClewContext} logs a warning
    * @param previousKeys keys that still open tokens sealed before a rotation, in the same format;
    *     they need an {@code activeKey}
    * @param tokenTtl how long a token stays valid after it is issued, ten minutes by default; must
