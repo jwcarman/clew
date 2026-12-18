@@ -111,6 +111,11 @@ class ResourceTemplateSignatureTest {
       return id;
     }
 
+    @ClewResourceTemplate(uriTemplate = "items://fixed")
+    public String noVariables() {
+      return "";
+    }
+
     @ClewResource(uri = "items://static")
     public String notATemplate() {
       return "";
@@ -262,6 +267,17 @@ class ResourceTemplateSignatureTest {
       assertThatThrownBy(() -> ResourceTemplateSignature.of(m, Templates.class, STRINGS))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(subject(method));
+    }
+
+    @Test
+    void a_template_without_variables_fails_startup_pointing_at_clew_resource() {
+      var m = declared("noVariables");
+
+      assertThatThrownBy(() -> ResourceTemplateSignature.of(m, Templates.class, STRINGS))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(subject("noVariables"))
+          .hasMessageContaining("items://fixed")
+          .hasMessageContaining("@ClewResource");
     }
 
     @Test

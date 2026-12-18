@@ -146,7 +146,7 @@ public final class DefaultStringConverter implements StringConverter {
 
   private static Object enumConstant(Class<?> type, String value) {
     for (Object constant : type.getEnumConstants()) {
-      if (((Enum<?>) constant).name().equals(value)) {
+      if (constant instanceof Enum<?> e && e.name().equals(value)) {
         return constant;
       }
     }

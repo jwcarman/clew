@@ -39,13 +39,20 @@ import java.util.regex.Pattern;
  * only itself. A matched value is percent-decoded ({@code %XX} as UTF-8; {@code +} stays a plus); a
  * malformed escape or invalid UTF-8 means the URI does not match. Any other RFC 6570 operator, a
  * modifier ({@code *}, {@code :n}) or a list ({@code {a,b}}) is rejected.
+ *
+ * <p>Two expressions must be separated by literal text, and a template has at most one {@code
+ * {+name}}. A {@code {name}} value also cannot contain the first character of the literal that
+ * follows it (in {@code {key}-end}, {@code key} cannot contain {@code -}); a client percent-encodes
+ * that character, as it does {@code /}. These rules keep matching free of catastrophic
+ * backtracking: every {@code {name}} group is possessive, and only the one {@code {+name}} group
+ * backtracks.
  */
 public final class UriTemplate {
 
   private static final String OPERATORS = "#./;?&=,!@|";
   private static final Pattern VARIABLE_NAME =
       Pattern.compile("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");
-  private static final String SEGMENT = "([^/?#]+)";
+  private static final String SEGMENT_EXCLUDES = "/?#";
   private static final String RESERVED = "([^?#]+)";
 
   private final String template;
@@ -157,6 +164,8 @@ public final class UriTemplate {
     private final StringBuilder literal = new StringBuilder();
     private int literalLength;
     private int reservedCount;
+    private boolean lastWasExpression;
+    private boolean simplePending;
 
     Parser(String template) {
       this.template = template;
@@ -172,23 +181,39 @@ public final class UriTemplate {
       if (expression.indexOf('{') >= 0) {
         throw invalid(template, "has a '{' inside an expression");
       }
+      if (lastWasExpression && literal.isEmpty()) {
+        throw invalid(
+            template,
+            "has two adjacent expressions; separate them with literal text, such as '/' or '-'");
+      }
       flushLiteral();
       boolean reserved = expression.startsWith("+");
       String name = variableName(template, reserved ? expression.substring(1) : expression);
       if (variables.contains(name)) {
         throw invalid(template, "uses the variable '%s' more than once".formatted(name));
       }
+      if (reserved && reservedCount > 0) {
+        throw invalid(
+            template, "has more than one {+name} expression; it may have only one {+name}");
+      }
       variables.add(name);
       if (reserved) {
         reservedCount++;
+        regex.append(RESERVED);
+      } else {
+        // Its group is written once the next literal is known: see simpleGroup.
+        simplePending = true;
       }
-      regex.append(reserved ? RESERVED : SEGMENT);
       skeleton.append(reserved ? "{+}" : "{}");
+      lastWasExpression = true;
       return close + 1;
     }
 
     UriTemplate build() {
       flushLiteral();
+      if (simplePending) {
+        regex.append(simpleGroup(""));
+      }
       return new UriTemplate(
           template,
           variables,
@@ -200,12 +225,36 @@ public final class UriTemplate {
 
     private void flushLiteral() {
       if (!literal.isEmpty()) {
+        if (simplePending) {
+          regex.append(simpleGroup(literal.substring(0, 1)));
+          simplePending = false;
+        }
+        lastWasExpression = false;
         literalLength += literal.length();
         regex.append(Pattern.quote(literal.toString()));
         skeleton.append(literal);
         literal.setLength(0);
       }
     }
+  }
+
+  /**
+   * The group of a {@code {name}} variable followed by {@code next} (empty at the end of the
+   * template): one or more characters other than {@code / ? #} and the first character of the
+   * literal that follows, matched possessively. Excluding that character is what makes the
+   * possessive match correct (the variable can never need to give it back), and possessive groups
+   * keep matching linear: only the single {@code {+name}} group ever backtracks.
+   */
+  private static String simpleGroup(String next) {
+    StringBuilder excluded = new StringBuilder(SEGMENT_EXCLUDES);
+    if (!next.isEmpty() && SEGMENT_EXCLUDES.indexOf(next.charAt(0)) < 0) {
+      char c = next.charAt(0);
+      if (!Character.isLetterOrDigit(c)) {
+        excluded.append('\\');
+      }
+      excluded.append(c);
+    }
+    return "([^" + excluded + "]++)";
   }
 
   /** The variable named by an expression, with its {@code +} already removed. */

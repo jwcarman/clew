@@ -112,7 +112,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resolves a URI to a static resource first, then to the first matching template. A template
   uses RFC 6570 `{name}` (one or more characters other than `/`, `?` and `#`) and `{+name}`
   (which also spans `/`, never `?` or `#`); every other operator, a modifier or a list fails
-  startup, as does a repeated variable or a template without a scheme. Variable values are
+  startup, as does a repeated variable, two adjacent expressions (`{a}{b}`), more than one
+  `{+name}`, a template with no variable (use `@ClewResource`) or one without a scheme. A
+  `{name}` value cannot contain the first character of the literal that follows it (in
+  `{y}-{m}`, `y` cannot contain `-`; clients percent-encode it, as with `/`), which keeps
+  matching free of catastrophic backtracking, and a requested URI over 2048 characters matches
+  no template ("Resource not found"). Variable values are
   percent-decoded (`%XX` as UTF-8, `+` stays literal); a malformed escape matches nothing, so
   the client gets "Resource not found", never an internal error. Templates are tried by most
   literal characters, then fewer `{+name}` variables, then registration order; two templates
@@ -127,8 +132,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `BigDecimal`, the `java.time` value types (ISO-8601) and an `Optional` of any of them. Under
   Spring Boot the auto-configured converter is Spring's: Boot's `ApplicationConversionService`
   with every `Converter`, `GenericConverter` and `Formatter` bean added, so an application type
-  with a converter works as for a `@PathVariable`. A `StringConverter` bean of your own replaces
-  it.
+  with a converter works as for a `@PathVariable`. Spring's conversion is used as it is, so it
+  is looser than the default (`yes`/`on`/`1` booleans, trimming, comma-separated collections). A
+  `StringConverter` bean of your own replaces it.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema.

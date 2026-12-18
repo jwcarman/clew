@@ -37,9 +37,14 @@ import java.lang.annotation.Target;
  * {@code #}. For example {@code files://{bucket}/{+path}} reads {@code
  * files://docs/guides/install.md} with {@code bucket} = {@code docs} and {@code path} = {@code
  * guides/install.md}. Any other operator ({@code {#x}}, {@code {?x}}, ...), a modifier ({@code
- * {x*}}, {@code {x:3}}) or a list ({@code {x,y}}) fails startup, as does a variable used twice. A
- * variable's value is percent-decoded ({@code a%2Fb} is {@code a/b}; {@code +} stays a plus); a URI
- * with a malformed escape matches nothing.
+ * {x*}}, {@code {x:3}}) or a list ({@code {x,y}}) fails startup, as does a variable used twice, two
+ * expressions with no literal text between them ({@code {a}{b}}), more than one {@code {+name}}, or
+ * a template with no variable (use {@link ClewResource} for a fixed URI). A {@code {name}} value
+ * cannot contain the first character of the literal that follows it: in {@code dates://{y}-{m}},
+ * {@code y} cannot contain {@code -}, so a client percent-encodes it ({@code %2D}), as it does
+ * {@code /}. A requested URI longer than 2048 characters matches no template. A variable's value is
+ * percent-decoded ({@code a%2Fb} is {@code a/b}; {@code +} stays a plus); a URI with a malformed
+ * escape matches nothing.
  *
  * <p><strong>Which handler reads a URI.</strong> A static {@link ClewResource} at exactly the URI
  * wins. Otherwise the templates are tried by most literal characters (everything outside the
@@ -56,9 +61,12 @@ import java.lang.annotation.Target;
  * BigDecimal}, a {@code java.time} value type (ISO-8601) or an {@code Optional} of one. Under
  * Spring Boot the conversion is Spring's ({@code ApplicationConversionService}) with the
  * application's {@code Converter}, {@code GenericConverter} and {@code Formatter} beans added, so
- * an application type with a converter works as it does for a {@code @PathVariable}. A parameter
- * type that cannot be converted fails startup naming the parameter; a value that fails to convert
- * fails the request with invalid params naming the variable.
+ * an application type with a converter works as it does for a {@code @PathVariable}. Spring's
+ * conversion is used as it is, so it is looser than clew's own default: a {@code boolean} also
+ * accepts {@code yes}, {@code on} or {@code 1}, values are trimmed, and a comma-separated value
+ * converts to a collection. A parameter type that cannot be converted fails startup naming the
+ * parameter; a value that fails to convert fails the request with invalid params naming the
+ * variable.
  *
  * <p><strong>Results.</strong> As for {@link ClewResource}: a {@code String}, a {@code byte[]}, any
  * {@code ResourceContents}, a {@code List} of them, or a whole {@code ReadResourceResult}. Contents

@@ -211,14 +211,34 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
   }
 
-  /** Two templates that would match the same URIs fail in the registry, which names both. */
+  /**
+   * Two templates that differ only in their variable names would match the same URIs, so they fail
+   * startup naming both beans; the registry rejects them too, as the engine's own backstop.
+   */
   private void registerResourceTemplates(List<Found> found) {
+    Map<String, Seen> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewResourceTemplate.class)) {
       ResourceTemplateSignature signature =
           ResourceTemplateSignature.of(handler.method(), handler.userClass(), strings);
+      Seen current = new Seen(signature.uriTemplate(), handler.origin());
+      Seen earlier = seen.putIfAbsent(signature.template().skeleton(), current);
+      if (earlier != null) {
+        throw new IllegalStateException(
+            ("Resource templates '%s', declared by %s, and '%s', declared by %s, differ only in"
+                    + " their variable names, so they match the same URIs; remove one or change"
+                    + " its literal text")
+                .formatted(
+                    earlier.uriTemplate(),
+                    earlier.origin(),
+                    current.uriTemplate(),
+                    current.origin()));
+      }
       resources.register(RegisteredResourceTemplate.of(signature, handler.bean(), strings));
     }
   }
+
+  /** A template as written and where it was declared, for the duplicate message. */
+  private record Seen(String uriTemplate, Origin origin) {}
 
   private static List<Found> annotated(List<Found> found, Class<? extends Annotation> annotation) {
     return found.stream().filter(f -> f.method().isAnnotationPresent(annotation)).toList();

@@ -757,6 +757,8 @@ class ClewEngineAutoConfigurationTest {
             assertThat(rootCause(context.getStartupFailure()).getMessage())
                 .contains("docs://{+path}")
                 .contains("docs://{+page}")
+                .contains("bean 'first'")
+                .contains("bean 'second'")
                 .contains("Docs.doc")
                 .contains("OtherDocs.page");
           });

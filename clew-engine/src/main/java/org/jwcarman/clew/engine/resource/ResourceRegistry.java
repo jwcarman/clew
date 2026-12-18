@@ -37,6 +37,13 @@ import org.jwcarman.clew.engine.handler.HandlerMethod;
  */
 public final class ResourceRegistry {
 
+  /**
+   * The longest requested URI matched against templates; a longer one matches no template, so it is
+   * "Resource not found" unless a static resource has exactly that URI. This bounds the work a
+   * client can make the matcher do.
+   */
+  public static final int MAX_TEMPLATE_URI_LENGTH = 2048;
+
   private static final Comparator<RegisteredResourceTemplate> PRECEDENCE =
       Comparator.<RegisteredResourceTemplate>comparingInt(
               t -> -t.signature().template().literalLength())
@@ -97,7 +104,10 @@ public final class ResourceRegistry {
     return List.copyOf(ordered);
   }
 
-  /** Returns every resource template, in precedence order. */
+  /**
+   * Returns every resource template, in precedence order, which is the order {@link #resolve} tries
+   * them and the order {@code resources/templates/list} lists them.
+   */
   public List<RegisteredResourceTemplate> templates() {
     return templates;
   }
@@ -108,9 +118,9 @@ public final class ResourceRegistry {
   }
 
   /**
-   * Returns what reads {@code uri}: the static resource at exactly that URI, else the first
-   * template in precedence order that matches it, with its decoded variables; empty if nothing
-   * does.
+   * Returns what reads {@code uri}: the static resource at exactly that URI, else (if the URI is no
+   * longer than {@link #MAX_TEMPLATE_URI_LENGTH}) the first template in precedence order that
+   * matches it, with its decoded variables; empty if nothing does.
    */
   public Optional<ResourceMatch> resolve(String uri) {
     RegisteredResource resource = byUri.get(uri);
@@ -121,6 +131,9 @@ public final class ResourceRegistry {
               resource.signature().mimeType(),
               Map.of(),
               "resource '" + uri + "'"));
+    }
+    if (uri.length() > MAX_TEMPLATE_URI_LENGTH) {
+      return Optional.empty();
     }
     for (RegisteredResourceTemplate template : templates) {
       ResourceTemplateSignature signature = template.signature();

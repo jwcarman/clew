@@ -82,12 +82,12 @@ class ResourceRegistryTest {
       return b + p;
     }
 
-    @ClewResourceTemplate(uriTemplate = "notes://{id}x")
+    @ClewResourceTemplate(uriTemplate = "notes://{id}-x")
     public String suffixed(String id) {
       return id;
     }
 
-    @ClewResourceTemplate(uriTemplate = "notes://x{id}")
+    @ClewResourceTemplate(uriTemplate = "notes://x-{id}")
     public String prefixed(String id) {
       return id;
     }
@@ -292,7 +292,32 @@ class ResourceRegistryTest {
       registry.register(template("suffixed"));
       registry.register(template("prefixed"));
 
-      assertThat(resolvedLabel("notes://xax")).isEqualTo("resource template 'notes://{id}x'");
+      assertThat(resolvedLabel("notes://x-x")).isEqualTo("resource template 'notes://{id}-x'");
+    }
+
+    @Test
+    void a_uri_over_the_cap_reaches_no_template() {
+      registry.register(template("anyFile"));
+      String longest = "files://docs/" + "a".repeat(ResourceRegistry.MAX_TEMPLATE_URI_LENGTH - 13);
+      String over = longest + "a";
+
+      assertThat(longest).hasSize(ResourceRegistry.MAX_TEMPLATE_URI_LENGTH);
+      assertThat(registry.resolve(longest)).isPresent();
+      assertThat(registry.resolve(over)).isEmpty();
+    }
+
+    @Test
+    void a_static_resource_is_found_whatever_the_length() throws Exception {
+      var readme = resource("readme");
+      String longUri = "files://" + "a".repeat(3000);
+      registry.register(
+          new RegisteredResource(
+              new ResourceSignature(
+                  longUri, "long", null, null, null, readme.signature().handler()),
+              readme.invoker()));
+
+      assertThat(registry.resolve(longUri)).isPresent();
+      assertThat(ResourceRegistry.MAX_TEMPLATE_URI_LENGTH).isEqualTo(2048);
     }
 
     @Test

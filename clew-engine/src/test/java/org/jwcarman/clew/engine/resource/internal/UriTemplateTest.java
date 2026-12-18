@@ -17,8 +17,11 @@ package org.jwcarman.clew.engine.resource.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -161,7 +164,101 @@ class UriTemplateTest {
   }
 
   @Nested
+  class Following_literal {
+
+    @Test
+    void a_simple_value_cannot_contain_the_character_that_follows_it() {
+      UriTemplate template = UriTemplate.parse("dates://{y}-{m}-{d}");
+
+      assertThat(template.match("dates://2026-12-18"))
+          .contains(Map.of("y", "2026", "m", "12", "d", "18"));
+      assertThat(template.match("dates://20-26-12-18"))
+          .contains(Map.of("y", "20", "m", "26", "d", "12-18"));
+    }
+
+    @Test
+    void a_value_holding_the_following_character_does_not_match() {
+      UriTemplate template = UriTemplate.parse("keys://{key}-end");
+
+      assertThat(template.match("keys://a-b-end")).isEmpty();
+      assertThat(template.match("keys://a%2Db-end")).contains(Map.of("key", "a-b"));
+    }
+
+    @Test
+    void the_encoded_form_of_that_character_matches_decoded() {
+      UriTemplate template = UriTemplate.parse("dates://{y}-{m}-{d}");
+
+      assertThat(template.match("dates://20%2D26-12-18"))
+          .contains(Map.of("y", "20-26", "m", "12", "d", "18"));
+    }
+
+    @Test
+    void a_letter_after_a_variable_is_excluded_too() {
+      UriTemplate template = UriTemplate.parse("notes://{id}x");
+
+      assertThat(template.match("notes://abx")).contains(Map.of("id", "ab"));
+      assertThat(template.match("notes://axbx")).isEmpty();
+    }
+  }
+
+  @Nested
+  class Bounded_matching {
+
+    private static final Duration FAST = Duration.ofMillis(200);
+
+    @Test
+    void separated_simple_variables_fail_fast_on_a_long_near_miss() {
+      UriTemplate template = UriTemplate.parse("dates://{y}-{m}-{d}");
+      String uri = "dates://" + "a-".repeat(1000) + "#";
+
+      Optional<Map<String, String>> result =
+          assertTimeoutPreemptively(FAST, () -> template.match(uri));
+
+      assertThat(result).isEmpty();
+    }
+
+    @Test
+    void a_reserved_then_simple_variable_fails_fast_on_a_long_near_miss() {
+      UriTemplate template = UriTemplate.parse("files://{+dir}/{file}");
+      String uri = "files://" + "a/".repeat(1019) + "#";
+
+      Optional<Map<String, String>> result =
+          assertTimeoutPreemptively(FAST, () -> template.match(uri));
+
+      assertThat(uri).hasSizeLessThanOrEqualTo(2048);
+      assertThat(result).isEmpty();
+    }
+
+    @Test
+    void a_reserved_then_simple_variable_still_matches() {
+      UriTemplate template = UriTemplate.parse("files://{+dir}/{file}");
+
+      assertThat(template.match("files://a/b/c.txt"))
+          .contains(Map.of("dir", "a/b", "file", "c.txt"));
+    }
+  }
+
+  @Nested
   class Parsing {
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {"test://{a}{b}", "test://{+a}{b}", "test://{a}{+b}", "test://x/{a}{b}/y"})
+    void rejects_adjacent_expressions(String text) {
+      assertThatThrownBy(() -> UriTemplate.parse(text))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(text)
+          .hasMessageContaining("adjacent");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"test://{+a}/{+b}", "test://{+a}/{+b}/{+c}"})
+    void rejects_more_than_one_reserved_variable(String text) {
+      assertThatThrownBy(() -> UriTemplate.parse(text))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(text)
+          .hasMessageContaining("one {+name}");
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"#", ".", "/", ";", "?", "&", "=", ",", "!", "@", "|"})

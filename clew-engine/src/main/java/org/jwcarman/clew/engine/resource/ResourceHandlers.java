@@ -73,9 +73,10 @@ public final class ResourceHandlers {
    * or nothing when the registry is {@linkplain ResourceRegistry#isEmpty() empty} (no resource and
    * no template), so a server without either answers them with method not found.
    *
-   * <p>Both list results are built here, once: resources and templates do not change after startup.
-   * Register every resource and template before calling this: it freezes the registry, so a later
-   * registration throws.
+   * <p>{@code resources/templates/list} lists the templates in the order {@code resources/read}
+   * tries them ({@link ResourceRegistry#templates()}). Both list results are built here, once:
+   * resources and templates do not change after startup. Register every resource and template
+   * before calling this: it freezes the registry, so a later registration throws.
    */
   public void registerWith(MethodRegistry registry) {
     resources.freeze();

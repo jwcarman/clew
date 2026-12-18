@@ -38,13 +38,15 @@ import java.lang.annotation.Target;
  * java.time} value type (ISO-8601) or an {@code Optional} of one. Under Spring Boot the conversion
  * is Spring's ({@code ApplicationConversionService}) with the application's {@code Converter},
  * {@code GenericConverter} and {@code Formatter} beans added, so an application type with a
- * converter works as it does for a {@code @PathVariable}. A parameter type that cannot be converted
- * fails startup naming the parameter. An {@code Optional} parameter, or one with
- * {@code @ClewParam(required = false)}, is an optional argument. A missing required argument, or a
- * value that fails to convert, fails the request with invalid params naming the argument. Every
- * argument value the client sends must be a JSON string, whether the method declares it or not: any
- * other value, {@code null} included, fails the request with invalid params naming the argument.
- * String arguments the method does not declare are ignored.
+ * converter works as it does for a {@code @PathVariable}. Spring's conversion is used as it is, so
+ * it is looser than clew's own default: a {@code boolean} also accepts {@code yes}, {@code on} or
+ * {@code 1}, values are trimmed, and a comma-separated value converts to a collection. A parameter
+ * type that cannot be converted fails startup naming the parameter. An {@code Optional} parameter,
+ * or one with {@code @ClewParam(required = false)}, is an optional argument. A missing required
+ * argument, or a value that fails to convert, fails the request with invalid params naming the
+ * argument. Every argument value the client sends must be a JSON string, whether the method
+ * declares it or not: any other value, {@code null} included, fails the request with invalid params
+ * naming the argument. String arguments the method does not declare are ignored.
  *
  * <p><strong>Results.</strong> The method returns a {@code String} (one user text message), any
  * content block such as {@code TextContent} or {@code ImageContent} (one user message), a {@code

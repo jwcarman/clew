@@ -66,10 +66,10 @@ public record ResourceTemplateSignature(
    * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}, or is
    *     not annotated with {@link ClewResourceTemplate}
    * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method; if the template
-   *     does not parse, has no scheme or cannot travel in the {@code Mcp-Name} header; if the
-   *     parameters other than a {@code ClewContext} are not exactly the template's variables; if
-   *     {@code converter} cannot convert a parameter's type; or if the return type is not one a
-   *     resource may return
+   *     does not parse, has no variable, has no scheme or cannot travel in the {@code Mcp-Name}
+   *     header; if the parameters other than a {@code ClewContext} are not exactly the template's
+   *     variables; if {@code converter} cannot convert a parameter's type; or if the return type is
+   *     not one a resource may return
    */
   public static ResourceTemplateSignature of(
       Method method, Class<?> beanClass, StringConverter converter) {
@@ -102,6 +102,11 @@ public record ResourceTemplateSignature(
       template = UriTemplate.parse(text);
     } catch (IllegalArgumentException e) {
       throw new IllegalStateException("%s: %s".formatted(subject, e.getMessage()), e);
+    }
+    if (template.variables().isEmpty()) {
+      throw new IllegalStateException(
+          "%s has the URI template '%s', which has no variable; use @ClewResource for a fixed URI"
+              .formatted(subject, text));
     }
     if (!SCHEME.matcher(text).matches()) {
       throw new IllegalStateException(

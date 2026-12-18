@@ -539,6 +539,18 @@ class ResourceHandlersTest {
     }
 
     @Test
+    void an_over_length_uri_is_resource_not_found() {
+      String uri = "files://docs/" + "a".repeat(ResourceRegistry.MAX_TEMPLATE_URI_LENGTH);
+
+      read(uri);
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Resource not found");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
     void a_template_returning_null_is_resource_not_found() {
       read("missing://7");
 
