@@ -198,9 +198,8 @@ class RedisTaskStoreTest {
 
       assertThat(store.renewLease(TASK_ID, OWN, NEXT)).isTrue();
 
-      Map<Object, Object> after = hash();
-      assertThat(after).containsEntry(JOURNAL, PLANTED);
-      assertThat(after)
+      assertThat(hash())
+          .containsEntry(JOURNAL, PLANTED)
           .containsEntry("lease_expires_at", Long.toString(NEXT.expiresAt().toEpochMilli()));
     }
 
@@ -210,8 +209,7 @@ class RedisTaskStoreTest {
 
       assertThat(store.reportStatus(TASK_ID, OWN, "halfway", CREATED_AT)).isTrue();
 
-      assertThat(hash()).containsEntry(JOURNAL, PLANTED);
-      assertThat(hash()).containsEntry("status_message", "halfway");
+      assertThat(hash()).containsEntry(JOURNAL, PLANTED).containsEntry("status_message", "halfway");
     }
 
     @Test
@@ -220,8 +218,9 @@ class RedisTaskStoreTest {
 
       assertThat(store.settle(TASK_ID, OWN, TaskState.COMPLETED, RESULT, CREATED_AT)).isTrue();
 
-      assertThat(hash()).containsEntry(JOURNAL, PLANTED);
-      assertThat(hash()).doesNotContainKeys("lease_owner", "lease_expires_at");
+      assertThat(hash())
+          .containsEntry(JOURNAL, PLANTED)
+          .doesNotContainKeys("lease_owner", "lease_expires_at");
       assertThat(store.get(TASK_ID).orElseThrow().lease()).isNull();
     }
 
