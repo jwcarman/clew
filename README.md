@@ -126,7 +126,7 @@ constructor, and render it with the prompt's arguments:
 
 ```java
 @Component
-class GreetingPrompts {
+public class GreetingPrompts {
 
   private final ClewPromptTemplate greeting;
 
@@ -135,9 +135,13 @@ class GreetingPrompts {
   }
 
   @ClewPrompt(name = "greeting", description = "Greets someone")
-  public String greet(@ClewParam(description = "Who to greet") String name,
-      @ClewParam(description = "Their language", required = false) Optional<String> language) {
-    return greeting.render(Map.of("name", name, "language", language.orElse("English")));
+  public String greet(
+      @ClewParam(description = "Who to greet") String name,
+      @ClewParam(description = "Their language") Optional<String> language) {
+    Map<String, Object> values = new HashMap<>();
+    values.put("name", name);
+    language.ifPresent(value -> values.put("language", value));
+    return greeting.render(values);
   }
 }
 ```
@@ -149,6 +153,8 @@ path):
 ```text
 Greet ${name} warmly, in ${language:English}.
 ```
+
+When the client sends no `language`, the map has no such key, so the default applies.
 
 `templates.compile(text)` does the same for text you already hold. A compiled template is
 immutable, so keep it and render it from any thread.
@@ -188,7 +194,14 @@ configuration:
 ```
 
 A placeholder with no value and no default fails startup, naming the handler and the attribute.
-Write `\${` for a literal `${`.
+To keep a literal `${`, escape it with a backslash. In a Java string literal a single `\$` is not a
+legal escape, so write two backslashes; Spring sees `\${` and advertises `${`:
+
+```java
+@ClewTool(name = "expand", description = "Expands \\${HOME} in paths")
+```
+
+Template files are not Java, so they keep the single backslash: `\${name}`.
 
 Nothing else resolves. A name, URI, URI template, `inputSchema` or header is a handler's identity
 and routing, and must not change with configuration: a name containing `${x}` is advertised

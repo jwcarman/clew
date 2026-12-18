@@ -534,7 +534,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configuration placeholders in handler metadata: `${...}` in the `title` and `description` of
   `@ClewTool`, `@ClewPrompt`, `@ClewResource` and `@ClewResourceTemplate`, and in the
   `description` of `@ClewParam`, resolves against the Spring `Environment` at startup, with
-  `\${` for a literal. A placeholder that cannot be resolved fails startup, naming the handler
+  `\${` for a literal (in a Java string literal, write `\\${`). A placeholder that cannot be resolved fails startup, naming the handler
   and the attribute. Names, URIs, URI templates, `inputSchema` and headers are not resolved: a
   name containing `${x}` is advertised literally and a URI containing `${x}` is rejected as not
   absolute.
