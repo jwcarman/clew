@@ -355,9 +355,10 @@ public final class TaskRunner implements AutoCloseable {
    * @throws IllegalStateException if the runner is closed or the task is already running here
    */
   private void begin(TaskRecord claimed, TaskWork work) {
+    String taskId = claimed.taskId();
+    TaskExecution mapped = null;
     boolean started = false;
     try {
-      String taskId = claimed.taskId();
       TaskExecution execution =
           new TaskExecution(
               taskId,
@@ -369,14 +370,15 @@ public final class TaskRunner implements AutoCloseable {
       if (executions.putIfAbsent(taskId, execution) != null) {
         throw new IllegalStateException("Task " + taskId + " is already running on this node");
       }
-      if (closed) {
-        executions.remove(taskId, execution);
-        requireOpen();
-      }
+      mapped = execution;
+      requireOpen();
       execution.start();
       started = true;
     } finally {
       if (!started) {
+        if (mapped != null) {
+          executions.remove(taskId, mapped);
+        }
         release();
       }
     }

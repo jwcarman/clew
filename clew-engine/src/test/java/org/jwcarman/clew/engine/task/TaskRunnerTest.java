@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
@@ -178,6 +179,15 @@ class TaskRunnerTest {
   static void awaitQuietly(CountDownLatch latch) {
     try {
       latch.await();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AssertionError("interrupted", e);
+    }
+  }
+
+  static void awaitEnd(Thread thread) {
+    try {
+      thread.join();
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new AssertionError("interrupted", e);
@@ -1557,6 +1567,36 @@ class TaskRunnerTest {
 
   @Nested
   class Orphans {
+
+    @Test
+    void a_thread_that_fails_to_start_leaves_the_task_free_to_start_again()
+        throws InterruptedException {
+      AtomicBoolean firstMade = new AtomicBoolean();
+      // The first thread it makes has already run and ended, so starting it throws.
+      ThreadFactory spent =
+          body -> {
+            if (firstMade.compareAndSet(false, true)) {
+              Thread ended = Thread.ofVirtual().start(() -> {});
+              awaitEnd(ended);
+              return ended;
+            }
+            return threads.newThread(body);
+          };
+      TaskRunner failing =
+          new TaskRunner(store, settings(NODE_A, 1_048_576), SERVICES, clock, spent, heartbeat);
+      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      store.create(task);
+      TaskWork work = (t, ctx) -> RESULT;
+
+      assertThatThrownBy(() -> failing.start(task, work))
+          .isInstanceOf(IllegalThreadStateException.class);
+      assertThat(failing.isRunning(ID)).isFalse();
+      failing.start(task, work);
+      threads.joinAll();
+      failing.close();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+    }
 
     @Test
     void a_start_failure_after_create_settles_the_task_failed() {
