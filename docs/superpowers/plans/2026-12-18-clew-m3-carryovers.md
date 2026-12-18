@@ -20,3 +20,21 @@ Owner decisions and controller rulings still open after M2. Each one must appear
 
 - James (2026-12-18): native is verified in one "nativization" pass at the end, not per milestone.
 - Elicitation types named only inside a handler body (`ctx.elicit("x", Answer.class)`) are invisible to Spring AOT, so Jackson binding and schema generation for them need hints. Decide the mechanism in M7: documented `@RegisterReflectionForBinding`, a clew annotation, or a build-time scan. Either way, give a clear error naming the type when hints are missing.
+
+## For milestone 4 (from the M3 final review)
+
+- Cancellation is tasks-only (James, 2026-12-18): `notifications/cancelled` stays accepted and ignored; only `tasks/cancel` cancels. No per-request cancel plumbing.
+- No deprecated features (James, 2026-12-18): no sampling, roots or logging, not even no-op conformance tools.
+- Record tool arguments: apply ElicitationShape's canonical-creator rule (a record whose binding mapper builds it through a non-canonical `@JsonCreator` must not advertise fields it cannot read), or document the POJO limits.
+- ITs: bind `server.address=127.0.0.1` and target `127.0.0.1`, not `localhost`. One gate run saw 12 of 13 ReplayIT requests get 404 within 1.4 s; a rerun was clean.
+- `ClewStartupBanner`: `transport.getIfAvailable` throws if a second `BannerTransport` bean exists; revisit when another transport lands.
+- `Journal.append` and `checkCap` cost O(n²) per round; revisit when tasks reuse the journal.
+- Leftover minors, all cosmetic:
+  - Task 3: shared trees and deepCopy.
+  - Task 4: test relabel and `List.of` hoist.
+  - Task 5: a clearer message for read-view-dropped components, and a creator-properties doc note.
+  - Task 6:
+    - nested property-level `@JsonIgnoreProperties`;
+    - ToolSchemaGenerator PIT survivors (`headerProperty`/`$defs`).
+  - Task 8/9: test helper dedupe.
+  - Task 11: detection tests for prompt, resource, completion and proxied beans.
