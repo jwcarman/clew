@@ -16,13 +16,13 @@
 package org.jwcarman.clew.engine.replay;
 
 import java.time.Clock;
-import java.util.HashSet;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
-import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -51,15 +51,16 @@ import tools.jackson.databind.JsonNode;
  * </ul>
  *
  * <p>The reason for a rejection is logged at DEBUG; a token and a principal are never logged. A
- * token sealed under a key this node does not hold is also warned about, once per key ID, for up to
- * 64 key IDs.
+ * token sealed under a key this node does not hold is also warned about, at most once a minute;
+ * each warning counts the ones held back since the last. Its key ID is in the cleartext header, so
+ * anyone can forge one: a time limit, unlike a set of key IDs seen, cannot be used up.
  *
  * <p>A replay is thread-safe.
  */
 public final class Replay {
 
-  /** The most unknown key IDs warned about; past them, an unknown key is logged at DEBUG only. */
-  static final int MAX_WARNED_KEY_IDS = 64;
+  /** The least time between two unknown-key warnings. */
+  static final Duration UNKNOWN_KEY_WARNING_INTERVAL = Duration.ofMinutes(1);
 
   private static final Logger LOG = LoggerFactory.getLogger(Replay.class);
   private static final String REQUEST_STATE = "requestState";
@@ -71,7 +72,8 @@ public final class Replay {
   private final RequestStateCodec codec;
   private final Round.Services services;
   private final Clock clock;
-  private final Set<Long> warnedKeyIds = new HashSet<>();
+  private final AtomicLong nextUnknownKeyWarning = new AtomicLong(Long.MIN_VALUE);
+  private final AtomicLong suppressedUnknownKeys = new AtomicLong();
 
   /**
    * Creates a replay.
@@ -192,12 +194,8 @@ public final class Replay {
       payload = codec.decode(state.stringValue(), maxLength);
     } catch (InvalidRequestState e) {
       OptionalLong keyId = e.unknownKeyId();
-      if (keyId.isPresent() && firstWarning(keyId.getAsLong())) {
-        LOG.warn(
-            "requestState was issued under a key this node does not have; nodes may hold"
-                + " different keys, or this node restarted with an ephemeral key; configure"
-                + " clew.replay.active-key. Key ID: {}",
-            InvalidRequestState.hex(keyId.getAsLong()));
+      if (keyId.isPresent()) {
+        unknownKey(keyId.getAsLong(), e.reason());
       } else {
         LOG.debug(REJECTED, e.reason());
       }
@@ -237,10 +235,27 @@ public final class Replay {
     return new InvalidParams(message);
   }
 
-  /** Whether to warn about {@code keyId}: the first time it is seen, while under the cap. */
-  private boolean firstWarning(long keyId) {
-    synchronized (warnedKeyIds) {
-      return warnedKeyIds.size() < MAX_WARNED_KEY_IDS && warnedKeyIds.add(keyId);
+  /**
+   * Warns about a token under an unknown key, unless another warning was logged in the last
+   * interval; then it is counted and logged at DEBUG. Of concurrent callers, only the one that
+   * moves the next-warning time on warns.
+   */
+  private void unknownKey(long keyId, String reason) {
+    long now = clock.millis();
+    long next = nextUnknownKeyWarning.get();
+    if (now >= next
+        && nextUnknownKeyWarning.compareAndSet(
+            next, now + UNKNOWN_KEY_WARNING_INTERVAL.toMillis())) {
+      LOG.warn(
+          "requestState was issued under a key this node does not have; nodes may hold different"
+              + " keys, or this node restarted with an ephemeral key; configure"
+              + " clew.replay.active-key. Key ID: {} ({} more unknown-key tokens since the last"
+              + " warning)",
+          InvalidRequestState.hex(keyId),
+          suppressedUnknownKeys.getAndSet(0));
+    } else {
+      suppressedUnknownKeys.incrementAndGet();
+      LOG.debug(REJECTED, reason);
     }
   }
 

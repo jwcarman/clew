@@ -35,6 +35,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
@@ -631,52 +632,107 @@ class ReplayTest {
   @Nested
   class Unknown_key {
 
+    private String warning(String keyId, long suppressed) {
+      return UNKNOWN_KEY_WARNING
+          + keyId
+          + " ("
+          + suppressed
+          + " more unknown-key tokens since the last warning)";
+    }
+
     @Test
-    void state_under_an_unknown_key_is_invalid_request_state_with_one_warn() {
+    void two_tokens_within_a_minute_give_one_warn() {
       String first = firstState(ANONYMOUS);
       String second = firstState(ANONYMOUS);
       replay = replay(ReplayKeys.ephemeral(), 65_536);
-      long keyId = ByteBuffer.wrap(Base64.getUrlDecoder().decode(first), 1, 8).getLong();
+      String keyId =
+          HexFormat.of()
+              .toHexDigits(ByteBuffer.wrap(Base64.getUrlDecoder().decode(first), 1, 8).getLong());
 
       assertRejected(request(first, ADA), ANONYMOUS, INVALID);
+      clock.advance(Duration.ofSeconds(59));
       assertRejected(request(second, ADA), ANONYMOUS, INVALID);
 
-      assertThat(logged(Level.WARN))
-          .containsExactly(UNKNOWN_KEY_WARNING + HexFormat.of().toHexDigits(keyId));
+      assertThat(logged(Level.WARN)).containsExactly(warning(keyId, 0));
       assertThat(logged(Level.DEBUG))
-          .containsExactly(
-              "Rejected requestState: unknown key ID " + HexFormat.of().toHexDigits(keyId));
+          .containsExactly("Rejected requestState: unknown key ID " + keyId);
     }
 
     @Test
-    void a_different_unknown_key_warns_again() {
+    void after_a_minute_a_warn_reports_the_suppressed_count() {
       assertRejected(request(underKey(1), ADA), ANONYMOUS, INVALID);
       assertRejected(request(underKey(2), ADA), ANONYMOUS, INVALID);
-      assertRejected(request(underKey(1), ADA), ANONYMOUS, INVALID);
+      assertRejected(request(underKey(3), ADA), ANONYMOUS, INVALID);
+      clock.advance(Replay.UNKNOWN_KEY_WARNING_INTERVAL);
+      assertRejected(request(underKey(4), ADA), ANONYMOUS, INVALID);
+      assertRejected(request(underKey(5), ADA), ANONYMOUS, INVALID);
 
       assertThat(logged(Level.WARN))
+          .containsExactly(warning("0000000000000001", 0), warning("0000000000000004", 2));
+      assertThat(logged(Level.DEBUG))
           .containsExactly(
-              UNKNOWN_KEY_WARNING + "0000000000000001", UNKNOWN_KEY_WARNING + "0000000000000002");
+              "Rejected requestState: unknown key ID 0000000000000002",
+              "Rejected requestState: unknown key ID 0000000000000003",
+              "Rejected requestState: unknown key ID 0000000000000005");
     }
 
     @Test
-    void past_the_cap_unknown_keys_are_logged_at_debug_only() {
-      for (long keyId = 1; keyId <= Replay.MAX_WARNED_KEY_IDS; keyId++) {
+    void the_interval_is_one_minute() {
+      assertThat(Replay.UNKNOWN_KEY_WARNING_INTERVAL).isEqualTo(Duration.ofMinutes(1));
+    }
+
+    @Test
+    void a_flood_of_forged_key_ids_cannot_stop_a_later_warn() {
+      for (long keyId = 1; keyId <= 200; keyId++) {
         assertRejected(request(underKey(keyId), ADA), ANONYMOUS, INVALID);
       }
-      assertThat(logged(Level.WARN)).hasSize(Replay.MAX_WARNED_KEY_IDS);
-      assertThat(logged(Level.DEBUG)).isEmpty();
+      clock.advance(Replay.UNKNOWN_KEY_WARNING_INTERVAL);
+      Replay flooded = replay;
+      replay = replay(ReplayKeys.ephemeral(), 65_536);
+      String genuine = firstState(ANONYMOUS);
+      replay = flooded;
+      String keyId =
+          HexFormat.of()
+              .toHexDigits(ByteBuffer.wrap(Base64.getUrlDecoder().decode(genuine), 1, 8).getLong());
 
-      assertRejected(request(underKey(1000), ADA), ANONYMOUS, INVALID);
+      assertRejected(request(genuine, ADA), ANONYMOUS, INVALID);
 
-      assertThat(logged(Level.WARN)).hasSize(Replay.MAX_WARNED_KEY_IDS);
-      assertThat(logged(Level.DEBUG))
-          .containsExactly("Rejected requestState: unknown key ID 00000000000003e8");
+      assertThat(logged(Level.WARN))
+          .containsExactly(warning("0000000000000001", 0), warning(keyId, 199));
     }
 
     @Test
-    void the_cap_is_64() {
-      assertThat(Replay.MAX_WARNED_KEY_IDS).isEqualTo(64);
+    void concurrent_callers_give_at_most_one_warn_per_window() throws InterruptedException {
+      int callers = 32;
+      List<ReplayRequest> requests = new ArrayList<>();
+      for (long keyId = 1; keyId <= callers; keyId++) {
+        requests.add(request(underKey(keyId), ADA));
+      }
+      CountDownLatch start = new CountDownLatch(1);
+      List<Thread> threads = new ArrayList<>();
+      for (ReplayRequest request : requests) {
+        threads.add(
+            Thread.ofPlatform()
+                .start(() -> {
+                  awaitQuietly(start);
+                  catchThrowable(() -> replay.begin(request, ANONYMOUS));
+                }));
+      }
+      start.countDown();
+      for (Thread thread : threads) {
+        thread.join();
+      }
+
+      assertThat(logged(Level.WARN)).hasSize(1);
+      assertThat(logged(Level.DEBUG)).hasSize(callers - 1);
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+      try {
+        latch.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
     }
 
     @Test
