@@ -67,12 +67,19 @@ class TaskSettingsTest {
   class Validation {
 
     @Test
-    void the_heartbeat_must_be_shorter_than_the_lease() {
-      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, LEASE, 1024, "n", LIMITS))
+    void the_heartbeat_is_at_most_half_the_lease() {
+      Duration justOverHalf = LEASE.dividedBy(2).plusNanos(1);
+
+      assertThatThrownBy(
+              () -> new TaskSettings(HOUR, SECOND, LEASE, justOverHalf, 1024, "n", LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(
-              "clew.tasks.heartbeat-interval (PT30S) must be less than clew.tasks.lease-duration"
-                  + " (PT30S)");
+              "clew.tasks.heartbeat-interval (PT15.000000001S) must be at most half of"
+                  + " clew.tasks.lease-duration (PT30S)");
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, LEASE, 1024, "n", LIMITS))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThat(new TaskSettings(HOUR, SECOND, LEASE, LEASE.dividedBy(2), 1024, "n", LIMITS))
+          .isNotNull();
     }
 
     @Test

@@ -26,8 +26,8 @@ import java.util.Objects;
  * @param ttl how long a task is kept after it is created ({@code ttl})
  * @param pollInterval how often a client is told to poll ({@code poll-interval})
  * @param leaseDuration how long a lease lasts without renewal ({@code lease-duration})
- * @param heartbeatInterval how often this node renews its leases ({@code heartbeat-interval}); less
- *     than the lease duration
+ * @param heartbeatInterval how often this node renews its leases ({@code heartbeat-interval}); at
+ *     most half the lease duration, so that clocks may differ by the rest of it
  * @param maxJournalBytes the largest a task's journal may grow, in bytes ({@code max-journal-size})
  * @param nodeId this node's name in the leases it holds ({@code node-id}); it must be unique across
  *     the cluster, since a lease is fenced by it, and at most 255 characters
@@ -68,7 +68,7 @@ public record TaskSettings(
    * Checks the settings.
    *
    * @throws IllegalArgumentException if a duration is not positive, the ttl is over {@link
-   *     TaskRequest#MAX_TTL}, the heartbeat is not shorter than the lease, the journal cap is not
+   *     TaskRequest#MAX_TTL}, the heartbeat is over half the lease, the journal cap is not
    *     positive, the node ID is blank or over 255 characters, the running cap is below 1, or the
    *     status interval is not positive
    */
@@ -86,12 +86,12 @@ public record TaskSettings(
     if (ttl.compareTo(TaskRequest.MAX_TTL) > 0) {
       throw new IllegalArgumentException(PREFIX + "ttl must be at most 365 days, but was " + ttl);
     }
-    if (heartbeatInterval.compareTo(leaseDuration) >= 0) {
+    if (heartbeatInterval.multipliedBy(2).compareTo(leaseDuration) > 0) {
       throw new IllegalArgumentException(
           PREFIX
               + "heartbeat-interval ("
               + heartbeatInterval
-              + ") must be less than "
+              + ") must be at most half of "
               + PREFIX
               + "lease-duration ("
               + leaseDuration

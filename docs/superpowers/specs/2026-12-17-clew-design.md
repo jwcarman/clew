@@ -485,7 +485,14 @@ interface TaskStore {
 **Starting.** An execution runs on the node that received the triggering
 request: `tools/call` for the handoff, or `tasks/update` for a resume. That
 node atomically claims a **lease**, and while executing renews it with a
-heartbeat. Defaults: a 30 s lease, renewed every 10 s (*my call*).
+heartbeat. Defaults: a 30 s lease, renewed every 10 s (*my call*). Startup
+fails if the heartbeat interval is over half the lease duration.
+
+**Clocks.** Stores receive the node's `now` and judge lease expiry by it, so
+node clocks must agree within lease duration minus heartbeat interval (20 s at
+the defaults); a node further ahead sees healthy leases as expired. NTP is
+recommended. Redis expiry of a task uses the Redis server's clock, and the
+JDBC expiry sweep uses the node's clock.
 
 **Recording.** After each step or elicit, the journal is persisted to the
 store before execution continues.

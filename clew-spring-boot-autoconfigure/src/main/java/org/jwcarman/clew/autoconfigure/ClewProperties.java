@@ -160,7 +160,7 @@ public record ClewProperties(
    * @param leaseDuration how long a node's claim on a task lasts without renewal, 30 seconds by
    *     default; must be positive. A task whose lease lapses is taken over by another node
    * @param heartbeatInterval how often a node renews the leases it holds, 10 seconds by default;
-   *     must be positive and less than {@code leaseDuration}
+   *     must be positive and at most half of {@code leaseDuration}
    * @param maxJournalSize the largest journal a task may build, 1MB by default; must be positive
    *     and at most {@code Integer.MAX_VALUE} bytes
    * @param nodeId this node's name in the leases it holds, which must be unique across the cluster;

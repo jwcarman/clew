@@ -315,17 +315,24 @@ class TaskConfigurationTest {
     }
 
     @Test
-    void heartbeat_not_below_lease_fails_startup() {
+    void heartbeat_above_half_the_lease_fails_startup() {
       runner
-          .withPropertyValues("clew.tasks.lease-duration=10s", "clew.tasks.heartbeat-interval=10s")
+          .withPropertyValues("clew.tasks.lease-duration=30s", "clew.tasks.heartbeat-interval=16s")
           .run(context -> {
             assertThat(context).hasFailed();
             assertThat(rootCause(context.getStartupFailure()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage(
-                    "clew.tasks.heartbeat-interval (PT10S) must be less than"
-                        + " clew.tasks.lease-duration (PT10S)");
+                    "clew.tasks.heartbeat-interval (PT16S) must be at most half of"
+                        + " clew.tasks.lease-duration (PT30S)");
           });
+    }
+
+    @Test
+    void heartbeat_at_half_the_lease_starts() {
+      runner
+          .withPropertyValues("clew.tasks.lease-duration=30s", "clew.tasks.heartbeat-interval=15s")
+          .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test

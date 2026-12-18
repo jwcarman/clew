@@ -133,7 +133,7 @@
     {
       "name": "clew.tasks.heartbeat-interval",
       "type": "java.time.Duration",
-      "description": "How often a node renews the leases it holds; must be positive and less than clew.tasks.lease-duration.",
+      "description": "How often a node renews the leases it holds; must be positive and at most half of clew.tasks.lease-duration; node clocks must agree within the lease duration minus this.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
       "defaultValue": "10s"
     },
