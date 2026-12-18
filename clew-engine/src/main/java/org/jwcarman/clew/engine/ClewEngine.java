@@ -36,14 +36,16 @@ import tools.jackson.databind.JsonNode;
  * Transport-agnostic core: dispatches one parsed JSON-RPC message to its handler.
  *
  * <p>Handling is synchronous on the caller's thread. The transport cancels a request by
- * interrupting that thread. When a request fails while its thread is interrupted, or with an {@link
- * InterruptedException} in the failure's cause chain, the engine treats it as cancelled and sends
- * <strong>no response</strong>; this is logged at DEBUG and the thread's interrupt flag is set. The
- * engine cannot tell a real cancellation from a stray interrupt (a tool that rethrows a wrapped
- * {@code InterruptedException} of its own), so the transport must check, when {@code handle}
- * returns without a response, whether its client is still connected, and answer with an internal
- * error if it is. Likewise an {@link Error} escapes {@code handle} unanswered, and the transport
- * must answer for it.
+ * interrupting that thread and reporting it through {@link ResponseSink#cancelRequested()}. When a
+ * request fails while its thread is interrupted, with an {@link InterruptedException} in the
+ * failure's cause chain, or after its transport cancelled it (a handler that swallowed the
+ * interrupt from a disconnect or timeout and then threw), the engine treats it as cancelled and
+ * sends <strong>no response</strong>; this is logged at DEBUG and the thread's interrupt flag is
+ * set. The engine cannot tell a real cancellation from a stray interrupt (a tool that rethrows a
+ * wrapped {@code InterruptedException} of its own), so the transport must check, when {@code
+ * handle} returns without a response, whether its client is still connected, and answer with an
+ * internal error if it is. Likewise an {@link Error} escapes {@code handle} unanswered, and the
+ * transport must answer for it.
  *
  * <p>The engine keeps no record of running requests. A {@code notifications/cancelled} is accepted
  * like any other notification and does nothing: a plain call is cancelled only by its transport,
@@ -111,7 +113,7 @@ public final class ClewEngine {
     try {
       response = dispatch(request, ctx, sink);
     } catch (RuntimeException e) {
-      response = failureResponse(request, e);
+      response = failureResponse(request, e, sink);
     }
     if (response != null && !sink.tryRespond(response) && LOG.isWarnEnabled()) {
       LOG.warn(
@@ -144,8 +146,9 @@ public final class ClewEngine {
   }
 
   /** Returns the response for a failed request, or null if the request was cancelled. */
-  private JsonRpcResponse failureResponse(JsonRpcRequest request, RuntimeException e) {
-    if (Cancellation.isCancellation(e)) {
+  private JsonRpcResponse failureResponse(
+      JsonRpcRequest request, RuntimeException e, ResponseSink sink) {
+    if (Cancellation.isCancellation(e) || sink.cancelRequested()) {
       if (LOG.isDebugEnabled()) {
         LOG.debug("Request {} cancelled; no response sent", LogSafe.clientString(request.method()));
       }

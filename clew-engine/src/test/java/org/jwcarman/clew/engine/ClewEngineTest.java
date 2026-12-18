@@ -638,6 +638,42 @@ class ClewEngineTest {
     }
 
     @Test
+    void a_failure_after_the_transports_cancel_sends_no_response() {
+      registry.register(
+          "swallowed",
+          (p, ctx, s) -> {
+            throw new IllegalStateException("thrown after the interrupt was swallowed");
+          });
+      sink.cancelByTransport();
+
+      engine.handle(request("swallowed"), CTX, sink);
+
+      assertThat(sink.events()).isEmpty();
+      assertThat(Thread.currentThread().isInterrupted()).isTrue();
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo("Request swallowed cancelled; no response sent");
+          });
+    }
+
+    @Test
+    void a_clew_exception_after_the_transports_cancel_sends_no_response() {
+      registry.register(
+          "swallowed",
+          (p, ctx, s) -> {
+            throw new JsonRpcException.InvalidParams("late");
+          });
+      sink.cancelByTransport();
+
+      engine.handle(request("swallowed"), CTX, sink);
+
+      assertThat(sink.events()).isEmpty();
+    }
+
+    @Test
     void a_handler_whose_transport_has_not_cancelled_is_not_cancelled() {
       engine.handle(request("check"), CTX, sink);
 

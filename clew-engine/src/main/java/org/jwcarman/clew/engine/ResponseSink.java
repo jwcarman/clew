@@ -52,9 +52,10 @@ public interface ResponseSink {
   /**
    * Returns whether the transport cancelled this request: its client went away or it ran out of
    * time. The transport also interrupts the request thread, but this stays true even if the handler
-   * swallowed that interrupt. It may be called from any thread. The default, for a transport that
-   * never cancels, is false. Any sink that wraps another must forward this call to it, or a handler
-   * would never see the cancel.
+   * swallowed that interrupt, so a request that fails after it is treated as cancelled and gets no
+   * response. It may be called from any thread. The default, for a transport that never cancels, is
+   * false. Any sink that wraps another must forward this call to it, or a handler would never see
+   * the cancel.
    */
   default boolean cancelRequested() {
     return false;
