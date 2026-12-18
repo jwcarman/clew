@@ -164,7 +164,8 @@ public record ClewProperties(
    * @param maxJournalSize the largest journal a task may build, 1MB by default; must be positive
    *     and at most {@code Integer.MAX_VALUE} bytes
    * @param nodeId this node's name in the leases it holds, which must be unique across the cluster;
-   *     when unset, a random one is generated at startup. It must not be blank
+   *     when unset, a random one is generated at startup. It must not be blank, and must be at most
+   *     255 characters
    * @param store which store keeps the tasks: {@code memory}, {@code redis} or {@code jdbc}. When
    *     unset, a durable store module that is the only one on the classpath is used, and otherwise
    *     memory

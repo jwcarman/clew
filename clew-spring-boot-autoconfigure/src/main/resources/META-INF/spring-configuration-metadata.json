@@ -147,7 +147,7 @@
     {
       "name": "clew.tasks.node-id",
       "type": "java.lang.String",
-      "description": "This node's name in the leases it holds; it must be unique across the cluster, and must not be blank. When unset, a random one is generated at startup.",
+      "description": "This node's name in the leases it holds; it must be unique across the cluster, must not be blank, and must be at most 255 characters. When unset, a random one is generated at startup.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks"
     },
     {

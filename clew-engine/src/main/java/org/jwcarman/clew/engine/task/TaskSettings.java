@@ -30,7 +30,7 @@ import java.util.Objects;
  *     than the lease duration
  * @param maxJournalBytes the largest a task's journal may grow, in bytes ({@code max-journal-size})
  * @param nodeId this node's name in the leases it holds ({@code node-id}); it must be unique across
- *     the cluster, since a lease is fenced by it
+ *     the cluster, since a lease is fenced by it, and at most 255 characters
  * @param limits how many executions this node runs at once, and how often one reports progress
  */
 public record TaskSettings(
@@ -61,13 +61,16 @@ public record TaskSettings(
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final int NODE_ID_BYTES = 8;
 
+  /** The longest node ID: a durable store keeps the lease owner in a column this wide. */
+  private static final int MAX_NODE_ID_LENGTH = 255;
+
   /**
    * Checks the settings.
    *
    * @throws IllegalArgumentException if a duration is not positive, the ttl is over {@link
    *     TaskRequest#MAX_TTL}, the heartbeat is not shorter than the lease, the journal cap is not
-   *     positive, the node ID is blank, the running cap is below 1, or the status interval is not
-   *     positive
+   *     positive, the node ID is blank or over 255 characters, the running cap is below 1, or the
+   *     status interval is not positive
    */
   public TaskSettings {
     Objects.requireNonNull(ttl, "ttl");
@@ -100,6 +103,14 @@ public record TaskSettings(
     }
     if (nodeId.isBlank()) {
       throw new IllegalArgumentException(PREFIX + "node-id must not be blank");
+    }
+    if (nodeId.length() > MAX_NODE_ID_LENGTH) {
+      throw new IllegalArgumentException(
+          PREFIX
+              + "node-id must be at most "
+              + MAX_NODE_ID_LENGTH
+              + " characters, but is "
+              + nodeId.length());
     }
     if (limits.maxRunning() < 1) {
       throw new IllegalArgumentException(

@@ -117,6 +117,18 @@ class TaskSettingsTest {
     }
 
     @Test
+    void the_node_id_fits_in_255_characters() {
+      String longest = "n".repeat(255);
+      String tooLong = "n".repeat(256);
+
+      assertThat(new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, longest, LIMITS).nodeId())
+          .isEqualTo(longest);
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, tooLong, LIMITS))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.node-id must be at most 255 characters, but is 256");
+    }
+
+    @Test
     void the_running_cap_must_be_at_least_one() {
       TaskSettings.Limits none = new TaskSettings.Limits(0, SECOND);
 

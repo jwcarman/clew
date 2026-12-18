@@ -341,6 +341,18 @@ class TaskConfigurationTest {
     }
 
     @Test
+    void a_node_id_longer_than_255_characters_fails_startup() {
+      runner
+          .withPropertyValues("clew.tasks.node-id=" + "n".repeat(256))
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("clew.tasks.node-id must be at most 255 characters, but is 256");
+          });
+    }
+
+    @Test
     void a_journal_size_over_an_int_fails_startup() {
       runner
           .withPropertyValues("clew.tasks.max-journal-size=3GB")

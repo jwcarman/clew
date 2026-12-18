@@ -465,7 +465,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `clew.tasks.max-journal-size`: the largest journal of a task (default `1MB`, positive, at most
     2147483647 bytes);
   - `clew.tasks.node-id`: this node's identity in leases (default: 16 random hex characters
-    chosen at startup, not blank). Node IDs must be unique across the cluster, since a lease is
+    chosen at startup, not blank, at most 255 characters). Node IDs must be unique across the cluster, since a lease is
     told apart from another node's by its owner;
   - `clew.tasks.max-running`: the most task executions the node runs at once (default `256`, at
     least 1);
