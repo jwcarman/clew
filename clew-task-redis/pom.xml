@@ -30,7 +30,7 @@
     <artifactId>clew-task-redis</artifactId>
 
     <name>Clew Task Redis</name>
-    <description>A Redis-backed TaskStore for Clew, with its Spring Boot auto-configuration</description>
+    <description>A Redis-backed TaskStore for Clew</description>
 
     <dependencies>
         <dependency>
