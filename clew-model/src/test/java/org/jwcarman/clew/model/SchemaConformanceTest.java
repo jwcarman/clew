@@ -174,12 +174,12 @@ class SchemaConformanceTest {
         Arguments.of(new AudioContent("aGk=", "audio/wav", annotations(), Map.of("k", "v"))),
         Arguments.of(
             new ResourceLink(
-                "readme", null, "file:///README.md", null, null, null, null, null, null)),
+                "file:///README.md", "readme", null, null, null, null, null, null, null)),
         Arguments.of(
             new ResourceLink(
+                "file:///README.md",
                 "readme",
                 "README",
-                "file:///README.md",
                 "The readme",
                 "text/markdown",
                 annotations(),
@@ -310,7 +310,7 @@ class SchemaConformanceTest {
               new TextContent("t", null, null),
               new ImageContent("aGk=", "image/png", null, null),
               new AudioContent("aGk=", "audio/wav", null, null),
-              new ResourceLink("n", null, "file:///a", null, null, null, null, null, null),
+              new ResourceLink("file:///a", "n", null, null, null, null, null, null, null),
               new EmbeddedResource(
                   new TextResourceContents("file:///a", null, "t", null), null, null));
 

@@ -414,7 +414,7 @@ class FactoriesTest {
       assertThat(link)
           .isEqualTo(
               new ResourceLink(
-                  "readme", null, "file:///README.md", null, null, null, null, null, null));
+                  "file:///README.md", "readme", null, null, null, null, null, null, null));
       assertValid(link);
     }
 
@@ -432,7 +432,7 @@ class FactoriesTest {
       assertThat(plain)
           .isEqualTo(
               new ResourceLink(
-                  "readme", null, "file:///README.md", null, null, null, null, null, null));
+                  "file:///README.md", "readme", null, null, null, null, null, null, null));
     }
 
     @Test
@@ -450,9 +450,9 @@ class FactoriesTest {
       assertThat(link)
           .isEqualTo(
               new ResourceLink(
+                  "file:///README.md",
                   "readme",
                   "README",
-                  "file:///README.md",
                   "The readme",
                   "text/markdown",
                   ANNOTATIONS,
