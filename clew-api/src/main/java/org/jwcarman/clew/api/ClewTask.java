@@ -20,19 +20,20 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.util.function.Supplier;
 
 /**
- * Makes a {@link ClewTool} method a task-capable tool: a long-running call that the client can
- * poll, and that survives the loss of the node running it. Pair it with {@code @ClewTool} on the
- * same method; otherwise startup fails, naming the method.
+ * Makes a {@link ClewTool} method a task-capable tool: a long-running call that the client can poll
+ * and that, by default, continues on another node if its node is lost (see {@link #onTakeover()}).
+ * Pair it with {@code @ClewTool} on the same method; otherwise startup fails, naming the method.
  *
  * <p>A client that declares the {@code io.modelcontextprotocol/tasks} extension gets the following.
- * The tool runs synchronously until its first {@link ClewContext} step. Any elicitation before that
- * step is answered in ordinary rounds. The first step hands the call off to a task: the client
- * receives a task to poll, and the handler resumes in the background from the top, with the earlier
- * answers replayed rather than asked again. A tool that returns before any step gives an ordinary
- * result and no task. A tool with no {@link ClewContext} parameter cannot step, so it becomes a
- * task before it runs.
+ * The tool runs synchronously until its first {@link ClewContext#step(String, Class, Supplier)
+ * step}. Any elicitation before that step is answered in ordinary rounds. The first step hands the
+ * call off to a task: the client receives a task to poll, and the handler resumes in the background
+ * from the top, with earlier answers and step results replayed rather than asked again. A tool that
+ * returns before any step gives an ordinary result and no task. A tool with no {@link ClewContext}
+ * parameter cannot step, so it becomes a task before it runs.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
