@@ -55,6 +55,12 @@ final class TestEngines {
       throw new ClewToolException("kaboom");
     }
 
+    /** Fails with an {@link Error}, which must take the transport's error path. */
+    @ClewTool
+    public String failsAssertion() {
+      throw new AssertionError("an Error from a tool");
+    }
+
     /** Reports the propagated caller and the name of the thread the tool runs on. */
     @ClewTool
     public String whoAmI() {

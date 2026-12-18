@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.jsonrpc;
 
+import java.io.Serial;
 import tools.jackson.databind.JsonNode;
 
 /** A failure that maps to a JSON-RPC error code; messages are safe to send to clients. */
@@ -26,7 +27,7 @@ public abstract sealed class ClewException extends RuntimeException
         ClewException.InternalError,
         ClewException.ProtocolError {
 
-  private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
 
   private final int code;
   private final transient JsonNode data;
@@ -49,7 +50,7 @@ public abstract sealed class ClewException extends RuntimeException
 
   /** The body was not valid JSON (-32700). */
   public static final class ParseError extends ClewException {
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /** Creates a parse error. */
     public ParseError(String message) {
@@ -59,7 +60,7 @@ public abstract sealed class ClewException extends RuntimeException
 
   /** The message was not a valid JSON-RPC request (-32600). */
   public static final class InvalidRequest extends ClewException {
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /** Creates an invalid-request error. */
     public InvalidRequest(String message) {
@@ -69,7 +70,7 @@ public abstract sealed class ClewException extends RuntimeException
 
   /** The requested method does not exist (-32601). */
   public static final class MethodNotFound extends ClewException {
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /** Creates a method-not-found error. */
     public MethodNotFound(String message) {
@@ -79,7 +80,7 @@ public abstract sealed class ClewException extends RuntimeException
 
   /** The method parameters were invalid (-32602). */
   public static final class InvalidParams extends ClewException {
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /** Creates an invalid-params error. */
     public InvalidParams(String message) {
@@ -94,7 +95,7 @@ public abstract sealed class ClewException extends RuntimeException
 
   /** An internal server error (-32603). */
   public static final class InternalError extends ClewException {
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /** Creates an internal error. */
     public InternalError(String message) {
@@ -104,7 +105,7 @@ public abstract sealed class ClewException extends RuntimeException
 
   /** A spec-defined MCP error with an explicit code, such as -32020. */
   public static final class ProtocolError extends ClewException {
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /** Creates a protocol error with the given code. */
     public ProtocolError(int code, String message) {

@@ -29,6 +29,7 @@ import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ListToolsResult;
@@ -75,6 +76,8 @@ public final class ToolHandlers {
    */
   public void registerWith(MethodRegistry registry) {
     tools.freeze();
+    // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
+    // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = json.valueToTree(listToolsResult());
     registry.register("tools/list", (params, ctx, sink) -> listResult);
     registry.register("tools/call", this::call);
@@ -158,7 +161,7 @@ public final class ToolHandlers {
       return json.valueToTree(result.get());
     } catch (RuntimeException e) {
       LOG.warn("Mapping the result of tool '{}' failed", tool.signature().name(), e);
-      throw new ClewException.InternalError("Internal error");
+      throw new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
   }
 
@@ -166,14 +169,25 @@ public final class ToolHandlers {
     if (Cancellation.isCancellation(e) || e instanceof ClewException) {
       throw e;
     }
-    if (e instanceof ToolArgumentException) {
-      return ToolResultMapper.error(e.getMessage());
+    if (e instanceof ToolArgumentException argument) {
+      LOG.debug(
+          "Tool '{}': argument '{}' could not be bound; the model was told \"{}\"",
+          tool.signature().name(),
+          argument.parameterName(),
+          argument.getMessage(),
+          argument);
+      return ToolResultMapper.error(argument.getMessage());
     }
     // Only clew's own invoker wrapper is unwrapped: a checked exception from the tool body arrives
     // as a MethodInvocationException whose cause is the original. No general cause-chain search.
     Throwable thrown = e;
     if (e instanceof MethodInvocationException && e.getCause() != null) {
       thrown = e.getCause();
+    }
+    if (thrown instanceof Error error) {
+      // An Error (an assertion, OutOfMemoryError, a linkage failure) is never a tool failure to
+      // translate or downgrade: let it reach the transport, which logs it at ERROR.
+      throw error;
     }
     return ToolResultMapper.error(toolError(tool, thrown));
   }
@@ -203,19 +217,24 @@ public final class ToolHandlers {
     try {
       result = translators.translate(thrown).orElse(null);
     } catch (RuntimeException translatorFailure) {
-      // Log the tool's real failure; the translator's own failure is attached to it as suppressed.
-      boolean returnedNull =
-          translatorFailure instanceof ExceptionTranslators.TranslatorReturnedNull;
-      if (translatorFailure != thrown) {
-        thrown.addSuppressed(translatorFailure);
-      }
+      // Log both failures as they are; neither is changed (the tool's may be a shared instance).
       LOG.warn(
           "Tool '{}' failed with {}; its translator {}; the client was told only \"{}\"",
           toolName,
           thrown.getClass().getName(),
-          returnedNull ? "returned null" : "threw " + translatorFailure.getClass().getName(),
+          translatorFailure instanceof ExceptionTranslators.TranslatorReturnedNull
+              ? "returned null"
+              : "threw " + translatorFailure.getClass().getName(),
           GENERIC_FAILURE,
           thrown);
+      if (translatorFailure != thrown
+          && !(translatorFailure instanceof ExceptionTranslators.TranslatorReturnedNull)) {
+        LOG.warn(
+            "The translator for {} used by tool '{}' threw",
+            thrown.getClass().getName(),
+            toolName,
+            translatorFailure);
+      }
       return Optional.of(ToolError.of(GENERIC_FAILURE));
     }
     if (result == null) {

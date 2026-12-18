@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
@@ -166,7 +167,7 @@ public class ClewHttpController {
       engine.handle(request, context, sink);
     } catch (RuntimeException | Error e) {
       failure = e;
-      LOG.error("Request {} failed outside the engine", request.method(), e);
+      LOG.error("Request {} failed outside the engine", LogSafe.clientString(request.method()), e);
     } finally {
       lifecycle.finish();
     }
@@ -180,7 +181,7 @@ public class ClewHttpController {
       LOG.warn(
           "Request {} ended without a response while its client was still connected; sent an"
               + " internal error",
-          request.method());
+          LogSafe.clientString(request.method()));
       sink.abort(request.id());
     } else {
       sink.complete();
@@ -203,7 +204,7 @@ public class ClewHttpController {
     } catch (VirtualMachineError fatal) {
       throw fatal;
     } catch (RuntimeException | Error e) {
-      LOG.error("Notification {} failed", notification.method(), e);
+      LOG.error("Notification {} failed", LogSafe.clientString(notification.method()), e);
     }
   }
 

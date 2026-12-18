@@ -57,8 +57,6 @@ public final class ClewEngine {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewEngine.class);
 
-  private static final String GENERIC_INTERNAL_ERROR = "Internal error";
-
   private final MethodRegistry registry;
 
   /** Creates an engine over the given registry. Transports own the JSON codec. */
@@ -87,7 +85,7 @@ public final class ClewEngine {
 
   /** Handles a notification. M1 has no notification handlers, so unknown ones are ignored. */
   public void handleNotification(JsonRpcNotification n, RequestContext ctx) {
-    LOG.debug("Ignoring notification {}", n.method());
+    LOG.debug("Ignoring notification {}", LogSafe.clientString(n.method()));
   }
 
   private void handleRequest(JsonRpcRequest request, RequestContext ctx, GuardedSink sink) {
@@ -98,7 +96,9 @@ public final class ClewEngine {
       response = failureResponse(request, e);
     }
     if (response != null && !sink.tryRespond(response)) {
-      LOG.warn("Handler for {} already responded; engine response dropped", request.method());
+      LOG.warn(
+          "Handler for {} already responded; engine response dropped",
+          LogSafe.clientString(request.method()));
     }
   }
 
@@ -125,15 +125,16 @@ public final class ClewEngine {
   /** Returns the response for a failed request, or null if the request was cancelled. */
   private JsonRpcResponse failureResponse(JsonRpcRequest request, RuntimeException e) {
     if (Cancellation.isCancellation(e)) {
-      LOG.debug("Request {} cancelled; no response sent", request.method());
+      LOG.debug("Request {} cancelled; no response sent", LogSafe.clientString(request.method()));
       Thread.currentThread().interrupt();
       return null;
     }
     if (e instanceof ClewException clew) {
       return new JsonRpcError(request.id(), clew.code(), clew.getMessage(), clew.data());
     }
-    LOG.warn("Unhandled exception in handler for {}", request.method(), e);
-    return new JsonRpcError(request.id(), ErrorCodes.INTERNAL_ERROR, GENERIC_INTERNAL_ERROR, null);
+    LOG.warn("Unhandled exception in handler for {}", LogSafe.clientString(request.method()), e);
+    return new JsonRpcError(
+        request.id(), ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
   }
 
   /**

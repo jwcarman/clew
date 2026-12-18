@@ -117,7 +117,8 @@ final class HttpResponseSink implements ResponseSink {
    */
   void abort(JsonNode id) {
     if (!responded) {
-      respond(new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, "Internal error", null));
+      respond(
+          new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null));
     }
     complete();
   }

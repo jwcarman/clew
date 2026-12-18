@@ -17,6 +17,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -114,6 +115,11 @@ class ToolHandlersTest {
     @ClewTool
     public Sum add(int a, int b) {
       return new Sum(a + b);
+    }
+
+    @ClewTool
+    public String failsAssertion() {
+      throw new AssertionError("an Error, not an Exception");
     }
 
     @ClewTool
@@ -340,7 +346,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(25);
+      assertThat(listed).hasSize(26);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -476,6 +482,35 @@ class ToolHandlersTest {
       JsonNode result = onlyResult();
       assertThat(result.get("isError").asBoolean()).isTrue();
       assertThat(result.get("content").get(0).get("text").asString()).contains("a");
+    }
+
+    @Test
+    void a_binding_failure_logs_its_cause_at_debug_naming_tool_and_parameter() {
+      call("{\"name\":\"add\",\"arguments\":{\"a\":\"x\",\"b\":2}}");
+
+      assertThat(logs.list)
+          .filteredOn(event -> event.getLevel() == Level.DEBUG)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage()).contains("'add'").contains("'a'");
+            assertThat(event.getThrowableProxy()).isNotNull();
+            assertThat(event.getThrowableProxy().getCause()).isNotNull();
+          });
+    }
+
+    @Test
+    void an_error_thrown_by_a_tool_is_rethrown_not_turned_into_a_tool_failure() {
+      var request =
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7),
+              "tools/call",
+              json.readTree("{\"name\":\"fails-assertion\"}"));
+
+      assertThatThrownBy(() -> engine.handle(request, CTX, sink))
+          .isExactlyInstanceOf(AssertionError.class)
+          .hasMessage("an Error, not an Exception");
+      assertThat(sink.responses()).isEmpty();
+      assertThat(warnings()).isEmpty();
     }
 
     @Test
@@ -645,17 +680,21 @@ class ToolHandlersTest {
     }
 
     @Test
-    void a_translator_that_throws_gives_the_generic_result_and_a_warning() {
+    void a_translator_that_throws_gives_the_generic_result_and_logs_both_failures_unchanged() {
       call("{\"name\":\"fragile\"}");
 
       JsonNode result = onlyResult();
       assertThat(errorText(result)).isEqualTo("Tool execution failed");
       assertThat(result.toString()).doesNotContain("translator secret");
-      assertThat(warnings()).hasSize(1);
+      assertThat(warnings()).hasSize(2);
       assertThat(warnings().get(0).getFormattedMessage())
           .contains("IllegalStateException")
           .contains("Fragile");
       assertThat(warnings().get(0).getThrowableProxy().getClassName()).contains("Fragile");
+      assertThat(warnings().get(0).getThrowableProxy().getSuppressed()).isEmpty();
+      assertThat(warnings().get(1).getThrowableProxy().getClassName())
+          .isEqualTo(IllegalStateException.class.getName());
+      assertThat(warnings().get(1).getThrowableProxy().getMessage()).isEqualTo("translator secret");
     }
 
     @Test

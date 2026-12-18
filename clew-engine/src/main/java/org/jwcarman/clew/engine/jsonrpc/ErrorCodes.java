@@ -33,6 +33,12 @@ public final class ErrorCodes {
   /** JSON-RPC 2.0: an internal error occurred. */
   public static final int INTERNAL_ERROR = -32603;
 
+  /**
+   * The only message clew sends with {@link #INTERNAL_ERROR}: the cause is logged, never sent, so
+   * no internal detail reaches the client.
+   */
+  public static final String INTERNAL_ERROR_MESSAGE = "Internal error";
+
   /** MCP 2026-07-28 schema.ts {@code HEADER_MISMATCH}: HTTP headers disagree with the body. */
   public static final int HEADER_MISMATCH = -32020;
 

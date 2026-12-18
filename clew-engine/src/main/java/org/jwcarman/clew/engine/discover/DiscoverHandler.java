@@ -62,7 +62,9 @@ public final class DiscoverHandler {
   /**
    * Registers {@code server/discover}.
    *
-   * <p>The result is built here, once: it never varies by request.
+   * <p>The result is built here, once: it never varies by request. The same node is handed to every
+   * request; nothing downstream mutates a result node (the codec only wraps it), so sharing is
+   * safe. Keep it that way, or deep-copy it per request.
    */
   public void registerWith(MethodRegistry registry) {
     JsonNode result = json.valueToTree(discoverResult());

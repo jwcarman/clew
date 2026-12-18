@@ -488,6 +488,24 @@ class ClewHttpControllerTest {
     }
 
     @Test
+    void an_error_thrown_by_a_tool_takes_the_transports_error_path() throws Exception {
+      MockHttpServletResponse response = exchange(tool("fails-assertion"));
+
+      assertThat(body(response).path("id").asInt()).isEqualTo(1);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(body(response).path("error").path("message").asString())
+          .isEqualTo("Internal error");
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getThrowableProxy().getClassName())
+                .isEqualTo(AssertionError.class.getName());
+          });
+    }
+
+    @Test
     void an_engine_that_returns_without_responding_to_a_connected_client_gets_an_internal_error()
         throws Exception {
       MockHttpServletResponse response = exchange(tool("stray-interrupt"));
