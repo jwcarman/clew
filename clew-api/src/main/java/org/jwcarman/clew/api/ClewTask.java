@@ -34,6 +34,14 @@ import java.util.function.Supplier;
  * from the top, with earlier answers and step results replayed rather than asked again. A tool that
  * returns before any step gives an ordinary result and no task. A tool with no {@link ClewContext}
  * parameter cannot step, so it becomes a task before it runs.
+ *
+ * <p>After the handoff the task runs on a background virtual thread with no request context: no
+ * Spring {@code SecurityContext}, no request attributes and no MDC, on every node, the node that
+ * created the task included. The handler starts again from the top there, so even its code before
+ * the first step runs without that context. The stored principal decides only who may poll, update
+ * and cancel the task; the handler never sees it. A tool that needs the caller's identity or
+ * credentials must take what it needs as arguments or not be a task tool. {@link
+ * TakeoverPolicy#FAIL} supplies no credential either; it only ends the task when its node is lost.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

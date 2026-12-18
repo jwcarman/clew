@@ -341,6 +341,8 @@ public final class ToolHandlers {
             .create(
                 TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson())
                     .withLease(new Lease(settings.nodeId(), now.plus(settings.leaseDuration()))));
+    // If start throws (the runner is closed at shutdown), the record stays unreachable until its
+    // ttl, which is harmless in memory.
     tasks.runner().start(created, taskWork(tool));
     return taskResults.created(created, settings);
   }

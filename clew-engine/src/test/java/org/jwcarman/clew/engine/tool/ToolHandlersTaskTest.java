@@ -52,6 +52,7 @@ import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
@@ -97,6 +98,7 @@ class ToolHandlersTaskTest {
     final AtomicInteger work = new AtomicInteger();
     final AtomicInteger mandatoryRuns = new AtomicInteger();
     final List<Thread> bareThreads = new CopyOnWriteArrayList<>();
+    final List<StepKey> stepKeys = new CopyOnWriteArrayList<>();
 
     @ClewTool
     @ClewTask
@@ -153,6 +155,26 @@ class ToolHandlersTaskTest {
     public String refusing(ClewContext ctx) {
       ctx.step("work", Integer.class, work::incrementAndGet);
       throw new ClewProtocolException(ProtocolError.invalidParams("No such city"));
+    }
+
+    @ClewTool
+    @ClewTask
+    public String exploding(ClewContext ctx) {
+      ctx.step("work", Integer.class, work::incrementAndGet);
+      throw new IllegalStateException("the vault is on fire");
+    }
+
+    @ClewTool
+    @ClewTask
+    public String askThenKeyed(ClewContext ctx) {
+      ctx.elicit("user_name", "What is your name?", Name.class);
+      return ctx.step(
+          "keyed",
+          String.class,
+          key -> {
+            stepKeys.add(key);
+            return key.value();
+          });
     }
 
     @ClewTool
@@ -469,6 +491,43 @@ class ToolHandlersTaskTest {
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(done.phase().outcome().get("isError").asBoolean()).isTrue();
       assertThat(text(done.phase().outcome())).isEqualTo("The order is gone");
+    }
+
+    @Test
+    void an_unexpected_exception_inside_the_task_completes_it_with_a_generic_error_result()
+        throws Exception {
+      JsonNode result = call(DECLARING, "{\"name\":\"exploding\"}");
+
+      TaskRecord done = settled(result.get("taskId").asString());
+      assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(done.phase().outcome().get("isError").asBoolean()).isTrue();
+      assertThat(text(done.phase().outcome())).isEqualTo("Tool execution failed");
+      assertThat(logs.list).filteredOn(e -> e.getLevel() == Level.WARN).hasSize(1);
+      assertThat(logs.list).noneMatch(e -> e.getLevel().isGreaterOrEqual(Level.ERROR));
+    }
+
+    @Test
+    void the_execution_id_is_the_same_before_and_after_the_handoff() throws Exception {
+      // The input round's token carries the execution ID, so every task handed off from it keeps
+      // that ID; one minted at the handoff would differ between two tasks from the same token.
+      String state =
+          call(DECLARING, "{\"name\":\"ask-then-keyed\"}").get("requestState").asString();
+      String answered =
+          "{\"name\":\"ask-then-keyed\",\"requestState\":\""
+              + state
+              + "\",\"inputResponses\":"
+              + ADA
+              + "}";
+
+      TaskRecord first = settled(call(DECLARING, answered).get("taskId").asString());
+      TaskRecord second = settled(call(DECLARING, answered).get("taskId").asString());
+
+      assertThat(first.taskId()).isNotEqualTo(second.taskId());
+      assertThat(first.executionId()).isEqualTo(second.executionId());
+      assertThat(bean.stepKeys).hasSize(2);
+      assertThat(bean.stepKeys)
+          .allSatisfy(key -> assertThat(key.executionId()).isEqualTo(first.executionId()));
+      assertThat(text(first.phase().outcome())).isEqualTo(bean.stepKeys.get(0).value());
     }
 
     @Test

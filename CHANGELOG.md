@@ -392,9 +392,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   call, or -32021 with the extension in `requiredCapabilities` before the handler runs when the
   tool is `required`.
 - Task outcomes. A returned value, a `ClewToolException`, a translated exception, an argument
-  error and any other unexpected exception complete the task with a `CallToolResult`, the last
-  two as an `isError` result whose text is "Tool execution failed" (logged at WARN), the same as
-  for a plain call. A `ClewProtocolException`, a replay divergence (-32602), a journal over
+  error and any other unexpected exception complete the task with a `CallToolResult`. An
+  argument error is an `isError` result with the argument's own message (logged at DEBUG), and
+  an unexpected exception is an `isError` result whose text is "Tool execution failed" (logged
+  at WARN), the same as for a plain call. A `ClewProtocolException`, a replay divergence (-32602), a journal over
   `clew.tasks.max-journal-size` (-32603) and a lost node under `FAIL` fail the task with that
   error.
 - `tasks/get`, `tasks/update` and `tasks/cancel`. `tasks/get` returns the task's status and
@@ -413,13 +414,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Progress reported inside a task becomes its status message, not a notification.
 - Takeover. The node running a task holds a lease that a heartbeat renews. A `tasks/get` or
   `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there
-  is no background sweeper). `onTakeover = RESUME` replays the handler from the journal under the
-  stored principal, so recorded steps and answers return at once and work continues at the first
-  unfinished step; `onTakeover = FAIL` fails the task with "Task execution was lost", for tools
-  that need a live credential a replay cannot recreate. A takeover runs with the principal's name
-  only, no access token. Steps are what a takeover skips, so put side effects in steps and pass
-  `StepKey.value()` downstream as an idempotency key; a step can still run twice if the node is
-  lost before its result is recorded.
+  is no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so
+  recorded steps and answers return at once and work continues at the first unfinished step;
+  `onTakeover = FAIL` fails the task with "Task execution was lost", for tools that need a live
+  credential a replay cannot recreate. Steps are what a takeover skips, so put side effects in
+  steps and pass `StepKey.value()` downstream as an idempotency key; a step can still run twice if
+  the node is lost before its result is recorded.
+- Task request context. After the handoff a task runs on a background virtual thread with no
+  request context: no Spring `SecurityContext`, no request attributes and no MDC, on every node,
+  the node that created the task included. The handler starts again from the top there, so its
+  code before the first step runs a second time without that context. The stored principal
+  decides only who may `tasks/get`, `tasks/update` and `tasks/cancel` the task; the handler
+  never sees it, and no access token is stored. A tool that needs the caller's identity or
+  credentials takes what it needs as arguments or is not a task tool. `onTakeover = FAIL` does
+  not provide a credential either: it only ends the task when its node is lost.
+- Task limits. The in-memory `TaskStore` keeps every task until its ttl, and nothing caps the
+  number of tasks or the concurrent tasks per principal. Put task tools behind authentication or
+  rate limiting.
 - Task discovery and routing. `server/discover` advertises
   `extensions["io.modelcontextprotocol/tasks"]` when at least one task tool is registered, and
   the three task methods are registered only then. A task method's `Mcp-Name` header is the task

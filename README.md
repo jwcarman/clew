@@ -30,7 +30,9 @@ Clew is a from-scratch Spring Boot framework for building
 resources, resource templates and completions, with progress notifications and cancellation. A
 handler can ask the user a question mid-call (elicitation) and run journaled steps that replay
 safely. Long-running tasks (the `io.modelcontextprotocol/tasks` extension) work on a single
-node, with an in-memory store. Redis-backed and multi-node tasks, and the other pieces of the
+node, with an in-memory store that keeps every task until its ttl; nothing caps the number of
+tasks or the concurrent tasks per principal, so put task tools behind authentication or rate
+limiting. Redis-backed and multi-node tasks, and the other pieces of the
 roadmap, are still to come.
 
 ## Modules
