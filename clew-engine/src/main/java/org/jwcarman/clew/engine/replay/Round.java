@@ -540,6 +540,14 @@ public final class Round {
     return handedOff;
   }
 
+  /**
+   * Whether the round has stopped: it suspended, failed, went over the size cap, handed off, or its
+   * recorder failed. Every later step or elicit rethrows what stopped it.
+   */
+  public boolean stopped() {
+    return stop != null;
+  }
+
   /** The input the round asks for, if it suspended. */
   public Optional<PendingInput> pendingInput() {
     return Optional.ofNullable(pendingInput);

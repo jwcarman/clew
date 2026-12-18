@@ -35,7 +35,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -85,6 +87,12 @@ class RegisteredToolTest {
     @ClewTool
     public String ratio(@ClewParam(header = "Ratio") double ratio) {
       return String.valueOf(ratio);
+    }
+
+    @ClewTool
+    @ClewTask(required = true, onTakeover = TakeoverPolicy.FAIL)
+    public String longRunning(@ClewParam(header = "Region") String region, ClewContext ctx) {
+      return region + ctx;
     }
   }
 
@@ -142,6 +150,66 @@ class RegisteredToolTest {
       assertThat(tool.outputSchema()).isEqualTo(schemas.outputSchema(sig).orElse(null));
       assertThat(tool.invoker().invoke(json.readTree("{\"name\":\"Ada\"}"), null))
           .isEqualTo("Hello, Ada");
+    }
+  }
+
+  @Nested
+  class Task_options {
+
+    private RegisteredTool longRunning() throws Exception {
+      Method method = Tools.class.getMethod("longRunning", String.class, ClewContext.class);
+      return RegisteredTool.of(
+          ToolSignature.of(method, Tools.class), new ToolSchemaGenerator(json), new Tools(), json);
+    }
+
+    private ClewTask options() throws Exception {
+      return Tools.class
+          .getMethod("longRunning", String.class, ClewContext.class)
+          .getAnnotation(ClewTask.class);
+    }
+
+    @Test
+    void a_tool_is_not_a_task_tool_by_default() throws Exception {
+      RegisteredTool tool = longRunning();
+
+      assertThat(tool.task()).isNull();
+      assertThat(tool.taskOptions()).isEmpty();
+    }
+
+    @Test
+    void with_task_gives_a_task_tool_and_leaves_the_original_alone() throws Exception {
+      RegisteredTool tool = longRunning();
+      ClewTask options = options();
+
+      RegisteredTool task = tool.withTask(options);
+
+      assertThat(task.taskOptions()).containsSame(options);
+      assertThat(task.signature()).isSameAs(tool.signature());
+      assertThat(task.inputSchema()).isSameAs(tool.inputSchema());
+      assertThat(task.invoker()).isSameAs(tool.invoker());
+      assertThat(tool.taskOptions()).isEmpty();
+    }
+
+    @Test
+    void with_task_needs_options() throws Exception {
+      RegisteredTool tool = longRunning();
+
+      assertThatThrownBy(() -> tool.withTask(null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("options");
+    }
+
+    @Test
+    void a_supplied_input_schema_keeps_the_task_options() throws Exception {
+      RegisteredTool task = longRunning().withTask(options());
+      ObjectNode supplied =
+          json.readValue(
+              "{\"type\":\"object\",\"properties\":{\"region\":"
+                  + "{\"type\":\"string\",\"x-mcp-header\":\"Region\"}},"
+                  + "\"required\":[\"region\"]}",
+              ObjectNode.class);
+
+      assertThat(task.withInputSchema(supplied).taskOptions()).containsSame(options());
     }
   }
 

@@ -1886,4 +1886,42 @@ class RoundTest {
           .hasMessage("inputs");
     }
   }
+
+  @Nested
+  class Stopped {
+
+    @Test
+    void a_fresh_round_has_not_stopped() {
+      assertThat(fresh().stopped()).isFalse();
+    }
+
+    @Test
+    void a_round_that_ran_a_step_has_not_stopped() {
+      Round round = fresh();
+      round.step("a", String.class, key -> "x");
+
+      assertThat(round.stopped()).isFalse();
+    }
+
+    @Test
+    void a_suspended_round_has_stopped() {
+      Round round = fresh();
+      askName(round);
+
+      assertThat(round.stopped()).isTrue();
+    }
+
+    @Test
+    void a_round_that_handed_off_has_stopped() {
+      Round round =
+          new Round(
+              SERVICES,
+              new Round.Execution(
+                  EXEC, Journal.empty(), responses("{}"), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+              true);
+      catchThrowable(() -> round.step("work", Integer.class, key -> 1));
+
+      assertThat(round.stopped()).isTrue();
+    }
+  }
 }

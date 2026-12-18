@@ -93,6 +93,11 @@ public final class HandlerContext implements ClewContext {
     this.round = Objects.requireNonNull(round, "round");
   }
 
+  /** The round this context's steps and elicits run in. */
+  public Round round() {
+    return round;
+  }
+
   @Override
   public void progress(Progress progress) {
     Objects.requireNonNull(progress, "progress");

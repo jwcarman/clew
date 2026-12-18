@@ -18,6 +18,8 @@ package org.jwcarman.clew.engine.tool;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +31,7 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
+import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
@@ -50,6 +53,17 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
+import org.jwcarman.clew.engine.replay.TaskHandoff;
+import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIds;
+import org.jwcarman.clew.engine.task.TaskRecord;
+import org.jwcarman.clew.engine.task.TaskRequest;
+import org.jwcarman.clew.engine.task.TaskRunner;
+import org.jwcarman.clew.engine.task.TaskSettings;
+import org.jwcarman.clew.engine.task.TaskStore;
+import org.jwcarman.clew.engine.task.TaskWork;
+import org.jwcarman.clew.engine.task.wire.TaskResults;
+import org.jwcarman.clew.engine.task.wire.TasksExtension;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ListToolsResult;
@@ -89,7 +103,28 @@ public final class ToolHandlers {
   private final HandlerFailures failures;
   private final ObjectMapper wire;
   private final Replay replay;
+  private final Tasks tasks;
+  private final TaskResults taskResults;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
+
+  /**
+   * What runs task tools as tasks.
+   *
+   * @param store where tasks live
+   * @param runner runs this node's task executions
+   * @param settings the task ttl, poll interval, lease duration and node ID
+   * @param clock the time a task is created at
+   */
+  public record Tasks(TaskStore store, TaskRunner runner, TaskSettings settings, Clock clock) {
+
+    /** Requires every component. */
+    public Tasks {
+      Objects.requireNonNull(store, "store");
+      Objects.requireNonNull(runner, "runner");
+      Objects.requireNonNull(settings, "settings");
+      Objects.requireNonNull(clock, "clock");
+    }
+  }
 
   /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
@@ -104,12 +139,31 @@ public final class ToolHandlers {
       HandlerFailures failures,
       ObjectMapper wire,
       Replay replay) {
+    this(tools, mapper, translators, failures, wire, replay, null);
+  }
+
+  /**
+   * Creates handlers, as {@link #ToolHandlers(ToolRegistry, ToolResultMapper, ExceptionTranslators,
+   * HandlerFailures, ObjectMapper, Replay)} does, that run task tools as tasks.
+   *
+   * @param tasks what runs task tools as tasks; null when no tool is a task tool
+   */
+  public ToolHandlers(
+      ToolRegistry tools,
+      ToolResultMapper mapper,
+      ExceptionTranslators translators,
+      HandlerFailures failures,
+      ObjectMapper wire,
+      Replay replay,
+      Tasks tasks) {
     this.tools = Objects.requireNonNull(tools, "tools");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.translators = Objects.requireNonNull(translators, "translators");
     this.failures = Objects.requireNonNull(failures, "failures");
     this.wire = Objects.requireNonNull(wire, "wire");
     this.replay = Objects.requireNonNull(replay, "replay");
+    this.tasks = tasks;
+    this.taskResults = new TaskResults(wire);
   }
 
   /**
@@ -126,6 +180,11 @@ public final class ToolHandlers {
       return;
     }
     for (RegisteredTool tool : tools.all()) {
+      if (tasks == null && tool.taskOptions().isPresent()) {
+        throw new IllegalStateException(
+            "Tool '%s' (%s) is a task tool, but no task runner was given"
+                .formatted(tool.signature().name(), tool.signature().subject()));
+      }
       headerArguments.put(tool.signature().name(), headerArguments(tool));
     }
     // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
@@ -212,15 +271,133 @@ public final class ToolHandlers {
         ctx.paramHeaders());
     ReplayRequest request =
         ReplayRequest.of("tools/call", tool.signature().name(), arguments, params);
+    Optional<ClewTask> task = tool.taskOptions();
+    if (task.isPresent()) {
+      // Decided per request, from this request's capabilities; a legacy task param plays no part.
+      if (TasksExtension.declared(clientCapabilities(ctx))) {
+        return callAsTask(tool, task.get(), request, ctx, sink);
+      }
+      if (task.get().required()) {
+        throw TasksExtension.missing();
+      }
+    }
     Round round = replay.begin(request, ctx);
-    HandlerContext context =
-        new HandlerContext(
-            ctx.meta() == null ? null : ctx.meta().progressToken(),
-            sink,
-            "Tool '" + tool.signature().name() + "'",
-            wire,
-            round);
-    return execute(tool, round, request, ctx, context);
+    String label = settleLabel(tool);
+    return execute(
+        tool,
+        round.arguments(),
+        context(tool, round, ctx, sink),
+        thrown -> replay.settle(round, request, ctx, label, thrown == null));
+  }
+
+  /**
+   * Calls a task tool for a client that declared the tasks extension. The call runs synchronously,
+   * its elicits answered in ordinary rounds, until its first step that is not already journaled;
+   * that step hands off to a task, and the call answers with the task. A tool that returns first
+   * gives its result, and one that cannot step hands off before it runs.
+   */
+  private JsonNode callAsTask(
+      RegisteredTool tool,
+      ClewTask options,
+      ReplayRequest request,
+      RequestContext ctx,
+      ResponseSink sink) {
+    Round round = replay.begin(request, ctx, true);
+    TaskHandoff handoff = (handedOff, req, context) -> startTask(tool, options, handedOff, context);
+    if (tool.signature().parameters().stream().noneMatch(HandlerParameter::isContext)) {
+      return handoff.start(round, request, ctx);
+    }
+    String label = settleLabel(tool);
+    return execute(
+        tool,
+        round.arguments(),
+        context(tool, round, ctx, sink),
+        thrown -> replay.settle(round, request, ctx, label, thrown == null, handoff));
+  }
+
+  /**
+   * Creates the task a round handed off to and starts it on this node. The record is stored before
+   * the result is built, so a {@code tasks/get} for it resolves as soon as the client has the ID.
+   * The task keeps the round's execution ID, bound arguments and journal, and takes everything else
+   * it needs (the principal, the client's capabilities) from the request now, since a node that
+   * takes it over has no request.
+   */
+  private JsonNode startTask(
+      RegisteredTool tool, ClewTask options, Round round, RequestContext ctx) {
+    TaskSettings settings = tasks.settings();
+    Instant now = tasks.clock().instant();
+    TaskRequest request =
+        new TaskRequest(
+            tool.signature().name(),
+            round.arguments(),
+            clientCapabilities(ctx),
+            ctx.principal(),
+            options.onTakeover(),
+            now,
+            settings.ttl());
+    TaskRecord created =
+        tasks
+            .store()
+            .create(
+                TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson())
+                    .withLease(new Lease(settings.nodeId(), now.plus(settings.leaseDuration()))));
+    tasks.runner().start(created, taskWork(tool));
+    return taskResults.created(created, settings);
+  }
+
+  /**
+   * The work of the task tool named {@code toolName}, for resuming or taking over one of its tasks;
+   * null if no task tool has that name.
+   */
+  public TaskWork workFor(String toolName) {
+    return tools
+        .find(toolName)
+        .filter(tool -> tool.taskOptions().isPresent())
+        .map(this::taskWork)
+        .orElse(null);
+  }
+
+  /**
+   * A task tool's work: it invokes the tool with the task's own arguments, in the task's context,
+   * and maps the value or the exception as a plain call does. Everything comes from the record and
+   * the context, never from a request, so it runs as well on a node that took the task over. The
+   * round's own stops are left to the runner, which reads them from the round.
+   */
+  private TaskWork taskWork(RegisteredTool tool) {
+    return (record, context) -> {
+      // The runner always gives a handler context, which carries the task's round.
+      Round round = ((HandlerContext) context).round();
+      return execute(
+          tool,
+          record.request().arguments(),
+          context,
+          thrown -> {
+            if (thrown == null) {
+              round.requireFullyReplayed();
+            } else if (round.stopped()) {
+              throw thrown;
+            }
+            return Optional.empty();
+          });
+    };
+  }
+
+  private static ObjectNode clientCapabilities(RequestContext ctx) {
+    return ctx.meta() == null ? null : ctx.meta().clientCapabilities();
+  }
+
+  private HandlerContext context(
+      RegisteredTool tool, Round round, RequestContext ctx, ResponseSink sink) {
+    return new HandlerContext(
+        ctx.meta() == null ? null : ctx.meta().progressToken(),
+        sink,
+        "Tool '" + tool.signature().name() + "'",
+        wire,
+        round);
+  }
+
+  private static String settleLabel(RegisteredTool tool) {
+    return "tool '" + LogSafe.clientString(tool.signature().name()) + "'";
   }
 
   /**
@@ -295,32 +472,43 @@ public final class ToolHandlers {
   }
 
   /**
+   * Settles a round once its tool has returned or thrown, before the value or the exception is
+   * mapped.
+   */
+  @FunctionalInterface
+  private interface Settler {
+
+    /**
+     * Settles the round.
+     *
+     * @param thrown what the tool threw, or null if it returned
+     * @return the result that answers instead of the tool's own, if any
+     */
+    Optional<JsonNode> settle(RuntimeException thrown);
+  }
+
+  /**
    * Runs the tool and settles its round before it maps the value or the exception, so a tool that
    * caught and swallowed the round's signal or failure still gets the right outcome. The tool binds
-   * the round's canonical arguments.
+   * {@code arguments}, its round's canonical arguments.
    */
   private JsonNode execute(
-      RegisteredTool tool,
-      Round round,
-      ReplayRequest request,
-      RequestContext ctx,
-      ClewContext context) {
-    String settleLabel = "tool '" + LogSafe.clientString(tool.signature().name()) + "'";
+      RegisteredTool tool, JsonNode arguments, ClewContext context, Settler settler) {
     Object value;
     String problem;
     try {
-      value = tool.invoker().invoke(round.arguments(), context);
+      value = tool.invoker().invoke(arguments, context);
       // Reading the returned content is still the tool's code: a list that throws is its failure.
       problem = contentProblem(value);
     } catch (RuntimeException e) {
-      Optional<JsonNode> settled = replay.settle(round, request, ctx, settleLabel, false);
+      Optional<JsonNode> settled = settler.settle(e);
       if (settled.isPresent()) {
         return settled.get();
       }
       ToolError failed = failure(tool, e);
       return render(tool, () -> mapper.error(failed));
     }
-    Optional<JsonNode> settled = replay.settle(round, request, ctx, settleLabel, true);
+    Optional<JsonNode> settled = settler.settle(null);
     if (settled.isPresent()) {
       return settled.get();
     }

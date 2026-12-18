@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -38,12 +39,14 @@ import tools.jackson.databind.node.ObjectNode;
  * @param inputSchema the JSON Schema of the tool's arguments
  * @param outputSchema the JSON Schema of the tool's structured result, or null for none
  * @param invoker binds arguments and invokes the tool
+ * @param task the tool's {@code @ClewTask} options, or null for a tool that never becomes a task
  */
 public record RegisteredTool(
     ToolSignature signature,
     ObjectNode inputSchema,
     ObjectNode outputSchema,
-    HandlerInvoker invoker) {
+    HandlerInvoker invoker,
+    ClewTask task) {
 
   /**
    * Keywords whose values are JSON data, not schemas, so an {@code x-mcp-header} key there is data.
@@ -76,7 +79,7 @@ public record RegisteredTool(
   /** Decides which Java types a {@code "string"} header suits: those it converts from a string. */
   private static final DefaultStringConverter STRINGS = new DefaultStringConverter();
 
-  /** Requires everything except the output schema. */
+  /** Requires everything except the output schema and the task options. */
   public RegisteredTool {
     Objects.requireNonNull(signature, "signature");
     Objects.requireNonNull(inputSchema, "inputSchema");
@@ -97,7 +100,31 @@ public record RegisteredTool(
         signature,
         schemas.inputSchema(signature),
         schemas.outputSchema(signature).orElse(null),
-        new HandlerInvoker(signature.handler(), bean, binding));
+        new HandlerInvoker(signature.handler(), bean, binding),
+        null);
+  }
+
+  /** A tool that never becomes a task: every component except the output schema is required. */
+  public RegisteredTool(
+      ToolSignature signature,
+      ObjectNode inputSchema,
+      ObjectNode outputSchema,
+      HandlerInvoker invoker) {
+    this(signature, inputSchema, outputSchema, invoker, null);
+  }
+
+  /**
+   * Returns a copy that is a task tool with the given options: a call from a client that declares
+   * the tasks extension continues as a task from its first step.
+   */
+  public RegisteredTool withTask(ClewTask options) {
+    return new RegisteredTool(
+        signature, inputSchema, outputSchema, invoker, Objects.requireNonNull(options, "options"));
+  }
+
+  /** The tool's {@code @ClewTask} options, if it is a task tool. */
+  public Optional<ClewTask> taskOptions() {
+    return Optional.ofNullable(task);
   }
 
   /**
@@ -147,7 +174,7 @@ public record RegisteredTool(
                 .formatted(subject, property));
       }
     }
-    return new RegisteredTool(signature, schema.deepCopy(), outputSchema, invoker);
+    return new RegisteredTool(signature, schema.deepCopy(), outputSchema, invoker, task);
   }
 
   private static void requireAgreement(
