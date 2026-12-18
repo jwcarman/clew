@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -279,6 +280,49 @@ class SchemaConformanceTest {
       List<Error> errors = validate(sample.getClass().getSimpleName(), json);
 
       assertThat(errors).as(json).isEmpty();
+    }
+  }
+
+  @Nested
+  class Input_required {
+
+    private InputRequiredResult result() {
+      Map<String, Object> schema =
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of("name", Map.of("type", "string")),
+              "required",
+              List.of("name"));
+      ElicitRequest request =
+          ElicitRequest.of(ElicitRequestFormParams.of("What is your name?", schema));
+      return InputRequiredResult.of(Map.of("user_name", request), "abc");
+    }
+
+    @Test
+    void input_required_result_validates_against_InputRequiredResult() {
+      InputRequiredResult result = result();
+
+      assertThat(validate("InputRequiredResult", MAPPER.writeValueAsString(result))).isEmpty();
+    }
+
+    @Test
+    void each_input_request_validates_against_ElicitRequest() {
+      InputRequiredResult result = result();
+
+      for (ElicitRequest request : result.inputRequests().values()) {
+        String json = MAPPER.writeValueAsString(request);
+        assertThat(validate("ElicitRequest", json)).as(json).isEmpty();
+      }
+    }
+
+    @Test
+    void serialized_input_required_result_has_result_type_input_required() {
+      JsonNode json = MAPPER.readTree(MAPPER.writeValueAsString(result()));
+
+      assertThat(json.get("resultType").asString()).isEqualTo("input_required");
+      assertThat(json.has("mode")).isFalse();
     }
   }
 
