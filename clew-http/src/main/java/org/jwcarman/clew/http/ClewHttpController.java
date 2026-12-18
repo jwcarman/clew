@@ -43,6 +43,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Serves MCP's Streamable HTTP transport: {@code POST} of one JSON-RPC message to the endpoint.
@@ -93,9 +94,13 @@ public class ClewHttpController {
     JsonRpcMessage message;
     try {
       message = codec.parse(codec.readTree(bytes));
+    } catch (ClewException e) {
+      return writeError(response, null, e);
+    }
+    try {
       headerValidator.validate(headers, message);
     } catch (ClewException e) {
-      return writeError(response, e);
+      return writeError(response, idOf(message), e);
     }
     RequestContext context =
         new RequestContext(HeaderValidator.bodyProtocolVersion(message), Map.of());
@@ -103,8 +108,14 @@ public class ClewHttpController {
       case JsonRpcRequest r -> startRequest(r, context, response);
       case JsonRpcNotification n -> acceptNotification(n, context, response);
       case JsonRpcResponse _ ->
-          writeError(response, new ClewException.InvalidRequest("Responses are not accepted"));
+          writeError(
+              response, null, new ClewException.InvalidRequest("Responses are not accepted"));
     };
+  }
+
+  /** Returns the id of a request, or null for a notification, which has none. */
+  private static JsonNode idOf(JsonRpcMessage message) {
+    return message instanceof JsonRpcRequest request ? request.id() : null;
   }
 
   /** Reads the body, or returns null if it exceeds the limit (declared or not). */
@@ -186,9 +197,10 @@ public class ClewHttpController {
     return null;
   }
 
-  private ResponseBodyEmitter writeError(HttpServletResponse response, ClewException e)
+  /** Writes an error for a message that never reached the engine; a null id is omitted. */
+  private ResponseBodyEmitter writeError(HttpServletResponse response, JsonNode id, ClewException e)
       throws IOException {
-    JsonRpcError error = new JsonRpcError(null, e.code(), e.getMessage(), e.data());
+    JsonRpcError error = new JsonRpcError(id, e.code(), e.getMessage(), e.data());
     response.setStatus(ErrorStatus.httpStatus(e.code()));
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response

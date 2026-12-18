@@ -18,7 +18,8 @@ package org.jwcarman.clew.engine.jsonrpc;
 import tools.jackson.databind.JsonNode;
 
 /**
- * A JSON-RPC 2.0 error response; {@code id} is null when the request id could not be determined.
+ * A JSON-RPC 2.0 error response; {@code id} is null when the request id could not be determined,
+ * and is then left out of the written response.
  */
 public record JsonRpcError(JsonNode id, int code, String message, JsonNode data)
     implements JsonRpcResponse {}

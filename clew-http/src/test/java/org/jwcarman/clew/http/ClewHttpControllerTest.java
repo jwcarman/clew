@@ -25,6 +25,11 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.networknt.schema.InputFormat;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaLocation;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -55,6 +60,9 @@ class ClewHttpControllerTest {
 
   private static final String META =
       "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"" + ProtocolVersion.CURRENT + "\"}";
+
+  private static final SchemaRegistry SCHEMAS =
+      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
   private final ClewEngine engine = TestEngines.create();
   private final JsonRpcCodec codec = new JsonRpcCodec(TestEngines.JSON);
@@ -149,6 +157,13 @@ class ClewHttpControllerTest {
     return TestEngines.JSON.readTree(response.getContentAsString());
   }
 
+  /** Asserts that {@code node} is valid against the spec schema's {@code $defs/<definition>}. */
+  private static void assertValid(String definition, JsonNode node) {
+    Schema schema =
+        SCHEMAS.getSchema(SchemaLocation.of("classpath:mcp/schema.json#/$defs/" + definition));
+    assertThat(schema.validate(node.toString(), InputFormat.JSON)).as(definition).isEmpty();
+  }
+
   @Nested
   class Responses {
 
@@ -239,14 +254,14 @@ class ClewHttpControllerTest {
   class Rejections {
 
     @Test
-    void malformed_json_is_400_parse_error_with_null_id() throws Exception {
+    void malformed_json_is_400_parse_error_without_an_id() throws Exception {
       MockHttpServletResponse response = exchange(mcp("tools/list", "{not json"));
 
       assertThat(response.getStatus()).isEqualTo(400);
       assertThat(response.getContentType()).startsWith("application/json");
       assertThat(body(response).path("error").path("code").asInt())
           .isEqualTo(ErrorCodes.PARSE_ERROR);
-      assertThat(body(response).path("id").isNull()).isTrue();
+      assertThat(body(response).has("id")).isFalse();
     }
 
     @Test
@@ -313,6 +328,68 @@ class ClewHttpControllerTest {
 
       assertThat(response.getStatus()).isEqualTo(405);
       assertThat(response.getHeader("Allow")).isEqualTo("POST");
+    }
+  }
+
+  @Nested
+  class Error_envelopes_match_the_spec_schema {
+
+    @Test
+    void a_parse_error_omits_the_unknown_id() throws Exception {
+      JsonNode body = body(exchange(mcp("tools/list", "{not json")));
+
+      assertThat(body.has("id")).isFalse();
+      assertValid("JSONRPCErrorResponse", body);
+      assertValid("ParseError", body.path("error"));
+    }
+
+    @Test
+    void an_invalid_request_omits_the_unknown_id() throws Exception {
+      JsonNode body = body(exchange(mcp("tools/list", "[]")));
+
+      assertThat(body.has("id")).isFalse();
+      assertValid("JSONRPCErrorResponse", body);
+      assertValid("InvalidRequestError", body.path("error"));
+    }
+
+    @Test
+    void a_header_mismatch_echoes_the_request_id() throws Exception {
+      JsonNode body = body(exchange(mcp("tools/call", requestBody("tools/list", META))));
+
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+      assertValid("HeaderMismatchError", body);
+    }
+
+    @Test
+    void a_header_mismatch_on_a_notification_has_no_id() throws Exception {
+      String notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
+
+      JsonNode body = body(exchange(mcp("notifications/other", notification)));
+
+      assertThat(body.has("id")).isFalse();
+      assertValid("HeaderMismatchError", body);
+    }
+
+    @Test
+    void an_unsupported_version_echoes_the_request_id() throws Exception {
+      String params = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1999-01-01\"}";
+
+      JsonNode body =
+          body(exchange(mcp("1999-01-01", "tools/list", requestBody("tools/list", params))));
+
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+      assertValid("UnsupportedProtocolVersionError", body);
+    }
+
+    @Test
+    void a_method_not_found_echoes_the_request_id() throws Exception {
+      JsonNode body = body(exchange(call("no/such")));
+
+      assertThat(body.path("id").asInt()).isEqualTo(1);
+      assertValid("JSONRPCErrorResponse", body);
+      assertValid("MethodNotFoundError", body.path("error"));
     }
   }
 

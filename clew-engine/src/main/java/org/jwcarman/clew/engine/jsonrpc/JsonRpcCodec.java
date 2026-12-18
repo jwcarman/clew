@@ -96,7 +96,10 @@ public final class JsonRpcCodec {
     return new JsonRpcRequest(id, method.asString(), params);
   }
 
-  /** Serializes a response; a null error id is written as {@code "id":null}. */
+  /**
+   * Serializes a response. A null id (a request too malformed to have one) is omitted, as the MCP
+   * schema requires: its {@code RequestId} is a string or an integer, never null.
+   */
   public JsonNode write(JsonRpcResponse response) {
     var out = envelope();
     switch (response) {
@@ -133,7 +136,9 @@ public final class JsonRpcCodec {
     return out;
   }
 
-  private void putId(ObjectNode out, JsonNode id) {
-    out.set("id", id == null ? mapper.nullNode() : id);
+  private static void putId(ObjectNode out, JsonNode id) {
+    if (id != null) {
+      out.set("id", id);
+    }
   }
 }

@@ -78,6 +78,11 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
             <scope>test</scope>
@@ -123,4 +128,19 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <!-- The spec's schema.json lives in clew-model's tests; envelope tests here read it. -->
+            <testResource>
+                <directory>${project.basedir}/../clew-model/src/test/resources</directory>
+                <includes>
+                    <include>mcp/schema.json</include>
+                </includes>
+            </testResource>
+        </testResources>
+    </build>
 </project>

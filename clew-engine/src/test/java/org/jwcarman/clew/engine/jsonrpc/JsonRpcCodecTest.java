@@ -233,12 +233,12 @@ class JsonRpcCodecTest {
     }
 
     @Test
-    void writes_error_with_null_id_when_unknown() {
+    void omits_the_error_id_when_unknown() {
       var response = new JsonRpcError(null, -32700, "Parse error", null);
 
       var out = codec.write(response);
 
-      assertThat(out.toString()).contains("\"id\":null");
+      assertThat(out.has("id")).isFalse();
       assertThat(out.get("error").get("code").asInt()).isEqualTo(-32700);
       assertThat(out.get("error").get("message").asString()).isEqualTo("Parse error");
     }
