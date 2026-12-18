@@ -32,6 +32,8 @@ validation:
 
 theme:
   name: material
+  logo: assets/logo/maze-small-dark.svg
+  favicon: assets/logo/favicon.svg
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -71,6 +73,7 @@ markdown_extensions:
 
 extra_css:
   - stylesheets/jwcarman.css
+  - stylesheets/clew.css
 
 nav:
   - Home: index.md

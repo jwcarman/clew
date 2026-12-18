@@ -6,9 +6,14 @@ hide:
 
 <div class="jw-hero" markdown>
 
+<p class="jw-hero__logo">
+  <img src="assets/logo/maze.svg#only-light" alt="" width="112" height="112">
+  <img src="assets/logo/maze-dark.svg#only-dark" alt="" width="112" height="112">
+</p>
+
 # Clew
 
-<p class="jw-hero__tagline">Durable MCP servers for Spring Boot.</p>
+<p class="jw-hero__tagline">Always find your way back.</p>
 
 Java 25 · Spring Boot 4 · MCP 2026-07-28
 

@@ -1,4 +1,9 @@
-# Clew
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo/lockup-dark.svg">
+    <img alt="clew" src="docs/assets/logo/lockup.svg" width="420">
+  </picture>
+</h1>
 
 [![CI](https://github.com/jwcarman/clew/actions/workflows/maven.yml/badge.svg)](https://github.com/jwcarman/clew/actions/workflows/maven.yml)
 [![Conformance](https://github.com/jwcarman/clew/actions/workflows/conformance.yml/badge.svg)](https://github.com/jwcarman/clew/actions/workflows/conformance.yml)
