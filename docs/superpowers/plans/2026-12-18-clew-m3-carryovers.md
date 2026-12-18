@@ -10,3 +10,8 @@ Owner decisions and controller rulings still open after M2. Each one must appear
 6. **Strings from the client** that are echoed in error messages pass through `LogSafe.clientString` (M2 final review).
 7. **Every gate runs in a detached worktree**: the IDE recompiles stale classes into target/ during builds.
 8. **Not M3:** making `conformance` a required check (James's call after a green PR run); the clew-model-tests jar deploying (M8); enabling GitHub Pages for clew, a repository setting for James.
+
+## Carried to milestone 4 (James, 2026-12-18)
+
+- **Task cancellation runs on the heartbeat.** `tasks/cancel` sets `cancelled` in the store. The node holding the lease finds out on its next heartbeat (default 10 s) and interrupts its own execution. There is no cancel pub/sub signal and no per-node map from task to thread. The M4 plan amends design §9.4 to match, and M5 drops the Redis cancel channel.
+- **Plain calls have no in-flight tracking.** Task 5a of M3 removes it.

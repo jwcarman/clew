@@ -681,6 +681,43 @@ README.md, llms.txt, CHANGELOG.md, docs/index.md                                
 - [ ] **Step 5:** Run the gate in a detached worktree. Expected: BUILD SUCCESS.
 - [ ] **Step 6:** Commit `feat(engine): flat elicitation schemas and input response parsing`.
 
+### Task 5a: Remove in-flight request tracking (James, 2026-12-18)
+
+James: "Just not in flights. It's not required and I think it's stupid." The base protocol lets a
+receiver ignore `notifications/cancelled`, and the 2026-07-28 transport cancels a plain call when
+its stream closes. That disconnect path (`RequestLifecycle` in clew-http) is per request and needs
+no registry. Task cancellation (`tasks/cancel`, M4) is unaffected and stays.
+
+**Files:**
+- Delete: `clew-engine/src/main/java/org/jwcarman/clew/engine/internal/InFlightRequests.java` and
+  `InFlightRequestsTest.java`.
+- Modify: `ClewEngine` (no registry, no cancel lookup; `notifications/cancelled` is an accepted
+  notification like any other and does nothing), `HandlerContext` (`isCancelled()` is backed by the
+  request's own cancellation, the disconnect/timeout interrupt, not a registry),
+  `ClewHttpController` and its tests, `ClewEngineTest`, `ClewHttpCancelIT` (keep the disconnect and
+  timeout cases; replace the notification-cancels case with "a `notifications/cancelled` gets 202
+  and the running call completes normally"), `CHANGELOG.md`, `llms.txt`, Javadoc that mentions the
+  registry, principal-scoped cancel or M2 Decision 8.
+
+- [ ] **Step 1:** Write the replacement tests first (red): a `notifications/cancelled` for a running
+  request is answered 202 and changes nothing; disconnect still interrupts the handler and sets
+  `ctx.isCancelled()`; the request timeout still does.
+- [ ] **Step 2:** Remove the registry and every path that feeds or reads it. No dead code, no
+  unused parameters left behind (Sonar S1172).
+- [ ] **Step 3:** CHANGELOG `[Unreleased]` describes the current state only (nothing is released, so
+  nothing "changes"): rewrite the cancellation bullet to say a plain call is cancelled by closing
+  its stream or by `clew.http.request-timeout`, and `notifications/cancelled` is accepted and
+  ignored; delete the lines about principal-scoped cancellation. No "Changed"/"Removed" entries.
+  Also fold the existing `### Changed` section into `### Added` as plain statements of current
+  behaviour (drop "now", "instead of", "no longer"), and drop bullets about internal test setup
+  (the `without-http` surefire run), which are not user-facing. Every later task follows the same
+  rule.
+- [ ] **Step 4:** Gate in a detached worktree: `./mvnw -Pci clean verify` pristine;
+  `clew-conformance/run-conformance.sh` exit 0, 22 passed.
+- [ ] **Step 5:** Commit `refactor: drop in-flight request tracking; cancel plain calls by disconnect`.
+
+---
+
 ### Task 6: `Round`: replay semantics
 
 The core of design §8.2. It needs no token, transport or Spring.
