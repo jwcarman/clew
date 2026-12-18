@@ -152,6 +152,7 @@ class ClewHttpTimeoutIT {
             + "MCP-Protocol-Version: "
             + ProtocolVersion.CURRENT
             + "\r\nMcp-Method: test/block\r\n"
+            + "Connection: close\r\n"
             + "Content-Length: "
             + bytes.length
             + "\r\n\r\n";
@@ -161,16 +162,26 @@ class ClewHttpTimeoutIT {
     out.flush();
   }
 
+  /** Reads the whole response; the request asked the server to close the connection after it. */
+  private static String receive(Socket socket) throws IOException {
+    socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS));
+    return new String(socket.getInputStream().readAllBytes(), StandardCharsets.US_ASCII);
+  }
+
   @Test
-  void request_timeout_interrupts_an_idle_handler() throws Exception {
+  void request_timeout_interrupts_an_idle_handler_and_the_client_gets_503() throws Exception {
+    String response;
     try (Socket socket = new Socket("localhost", port)) {
       send(socket);
       assertThat(PROBE.started.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-      assertThat(PROBE.interrupted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+      response = receive(socket);
     }
+
+    // Spring answers an async request that timed out with 503 Service Unavailable.
+    assertThat(response).startsWith("HTTP/1.1 503 ");
 
     assertThat(PROBE.interrupted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
     assertThat(PROBE.done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-    assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.ERROR));
+    assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN));
   }
 }
