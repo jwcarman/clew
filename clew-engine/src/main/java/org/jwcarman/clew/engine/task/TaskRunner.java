@@ -26,6 +26,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
@@ -336,6 +337,9 @@ public final class TaskRunner implements AutoCloseable {
     Instant now = clock.instant();
     Lease renewed = newLease(now);
     execution.renewing(renewed);
+    // If the store applies the renewal and then throws, renewing stays set, so this execution's
+    // writes still pass; the next beat renews from a lease it cannot match and stops the
+    // execution, conservatively.
     Optional<TaskRecord> after = fenced(execution, current -> current.withLease(renewed));
     if (after.isPresent() && !after.get().expired(now) && renewed.equals(after.get().lease())) {
       execution.renewed(renewed);
@@ -399,7 +403,10 @@ public final class TaskRunner implements AutoCloseable {
     } else {
       // A work that left its thread interrupted must not fail the store call.
       Thread.interrupted();
-      settle(execution, outcome(taskId, tool, round, result, thrown));
+      Round ran = round;
+      JsonNode returned = result;
+      Throwable failure = thrown;
+      settle(execution, () -> outcome(taskId, tool, ran, returned, failure));
     }
     if (thrown instanceof Error error) {
       throw error;
@@ -407,8 +414,10 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /** Settles the task; a store failure is logged, and the lease lapses into a takeover. */
-  private void settle(TaskExecution execution, Settlement settlement) {
+  private void settle(TaskExecution execution, Supplier<Settlement> outcome) {
     try {
+      // Building the outcome writes trees (the pending request, the journal), so it fails here too.
+      Settlement settlement = outcome.get();
       Optional<TaskRecord> after = fenced(execution, settlement.change());
       if (settlement.warning() != null && after.filter(settlement::tookEffect).isPresent()) {
         settlement.warning().run();
@@ -435,8 +444,8 @@ public final class TaskRunner implements AutoCloseable {
   private void record(TaskExecution execution, ArrayNode journal) {
     if (!execution.stopped()) {
       Optional<TaskRecord> after = fenced(execution, current -> current.withJournal(journal));
-      // The fence is the same before and after the change, so a fenced result means it applied.
-      if (after.isPresent() && fencedBy(execution, after.get())) {
+      // The stored journal itself confirms the write; the fence could read differently now.
+      if (after.isPresent() && journal.equals(after.get().journal())) {
         return;
       }
       execution.abandon();

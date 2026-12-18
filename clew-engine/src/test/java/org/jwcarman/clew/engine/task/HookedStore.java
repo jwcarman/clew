@@ -24,6 +24,7 @@ final class HookedStore implements TaskStore {
 
   private final InMemoryTaskStore delegate;
   private volatile Consumer<String> beforeUpdate = taskId -> {};
+  private volatile boolean ignoreMutations;
 
   HookedStore(InMemoryTaskStore delegate) {
     this.delegate = delegate;
@@ -32,6 +33,11 @@ final class HookedStore implements TaskStore {
   /** Runs {@code hook} before every later update, with the task ID. */
   void beforeUpdate(Consumer<String> hook) {
     this.beforeUpdate = hook;
+  }
+
+  /** From now on, updates leave the record as it is, as a store that lost the write would. */
+  void ignoreMutations(boolean ignore) {
+    this.ignoreMutations = ignore;
   }
 
   @Override
@@ -47,6 +53,9 @@ final class HookedStore implements TaskStore {
   @Override
   public Optional<TaskRecord> update(String taskId, UnaryOperator<TaskRecord> mutation) {
     beforeUpdate.accept(taskId);
+    if (ignoreMutations) {
+      return delegate.get(taskId);
+    }
     return delegate.update(taskId, mutation);
   }
 }

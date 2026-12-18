@@ -759,6 +759,41 @@ class TaskRunnerTest {
     }
 
     @Test
+    void a_journal_write_the_store_did_not_apply_stops_the_execution() throws InterruptedException {
+      AtomicInteger stepTwoRuns = new AtomicInteger();
+      startTask(
+          runner,
+          (record, ctx) -> {
+            try {
+              ctx.step(
+                  "one",
+                  String.class,
+                  () -> {
+                    store.ignoreMutations(true);
+                    return "a";
+                  });
+            } catch (IllegalStateException refused) {
+              // The round latches the refused write.
+            }
+            try {
+              ctx.step("two", Integer.class, stepTwoRuns::incrementAndGet);
+            } catch (IllegalStateException refused) {
+              // Still latched.
+            }
+            return RESULT;
+          });
+      threads.joinAll();
+      store.ignoreMutations(false);
+
+      assertThat(stepTwoRuns).hasValue(0);
+      TaskRecord record = stored();
+      assertThat(record.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(record.journal()).isEmpty();
+      assertThat(record.lease().owner()).isEqualTo(NODE_A);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
     void an_error_from_the_work_fails_the_task_and_is_rethrown() throws InterruptedException {
       startTask(
           runner,

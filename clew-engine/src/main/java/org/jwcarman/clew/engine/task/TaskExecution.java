@@ -72,7 +72,12 @@ final class TaskExecution {
 
   /** Whether {@code stored}, the task's lease in the store, is this execution's. */
   boolean holds(Lease stored) {
-    return stored != null && (stored.equals(lease) || stored.equals(renewing));
+    // The order is load-bearing: renewed() writes lease before it clears renewing, so reading
+    // renewing first means a reader that finds it cleared reads the new lease after it. Reading
+    // lease first could see the old lease, then a cleared renewing, and refuse a valid write.
+    Lease next = renewing;
+    Lease current = lease;
+    return stored != null && (stored.equals(next) || stored.equals(current));
   }
 
   /** Accepts {@code next} as well, from just before the store is asked to renew to it. */
