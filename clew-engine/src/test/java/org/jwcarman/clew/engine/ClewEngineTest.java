@@ -729,6 +729,33 @@ class ClewEngineTest {
     }
 
     @Test
+    void a_cancelled_handler_that_swallows_the_interrupt_and_throws_logs_no_warn()
+        throws Exception {
+      registry.register(
+          "swallow",
+          (p, ctx, s) -> {
+            started.countDown();
+            try {
+              release.await(WAIT_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException _) {
+              // Catching it cleared the flag; the handler then fails with an unrelated exception.
+              throw new IllegalStateException("swallowed the interrupt");
+            }
+            throw new IllegalStateException("never cancelled");
+          });
+      Thread thread = start("swallow", as(ALICE));
+
+      engine.handleNotification(cancel(7), notificationAs(ALICE));
+
+      finish(thread);
+      assertThat(sink.events()).containsExactly(RecordingSink.CANCELLED);
+      assertThat(logs.list)
+          .extracting(ILoggingEvent::getLevel)
+          .doesNotContain(Level.WARN, Level.ERROR);
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
     void stray_interrupt_still_sends_no_response_and_no_cancelled() {
       registry.register(
           "stray",

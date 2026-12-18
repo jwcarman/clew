@@ -39,21 +39,58 @@ class GuardedSinkTest {
       new JsonRpcNotification("notifications/progress", null);
 
   @Nested
-  class After_cancelled {
+  class Reserved_for_the_engine {
 
     @Test
-    void nothing_is_accepted_after_cancelled() {
-      sink.cancelled();
+    void a_handler_cannot_report_a_cancellation() {
+      assertThatThrownBy(sink::cancelled)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("only the engine reports a cancellation");
+      assertThat(delegate.cancellations()).isZero();
+    }
 
-      assertThatThrownBy(() -> sink.respond(result)).isInstanceOf(IllegalStateException.class);
-      assertThatThrownBy(() -> sink.notify(progress)).isInstanceOf(IllegalStateException.class);
+    @Test
+    void a_rejected_cancelled_leaves_the_request_open() {
       assertThatThrownBy(sink::cancelled).isInstanceOf(IllegalStateException.class);
+
+      sink.respond(result);
+
+      assertThat(delegate.events()).containsExactly(result);
+    }
+  }
+
+  @Nested
+  class After_try_cancelled {
+
+    @Test
+    void try_cancelled_reports_the_cancellation_once() {
+      assertThat(sink.tryCancelled()).isTrue();
+      assertThat(sink.tryCancelled()).isFalse();
+
       assertThat(delegate.events()).containsExactly(RecordingSink.CANCELLED);
     }
 
     @Test
-    void try_respond_after_cancelled_sends_nothing() {
-      sink.cancelled();
+    void respond_after_a_cancellation_says_the_request_was_cancelled() {
+      sink.tryCancelled();
+
+      assertThatThrownBy(() -> sink.respond(result))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("Request already cancelled");
+    }
+
+    @Test
+    void notify_after_a_cancellation_says_the_request_was_cancelled() {
+      sink.tryCancelled();
+
+      assertThatThrownBy(() -> sink.notify(progress))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("Request already cancelled");
+    }
+
+    @Test
+    void try_respond_after_a_cancellation_sends_nothing() {
+      sink.tryCancelled();
 
       assertThat(sink.tryRespond(result)).isFalse();
       assertThat(delegate.responses()).isEmpty();
@@ -64,19 +101,20 @@ class GuardedSinkTest {
   class After_respond {
 
     @Test
-    void cancelled_after_respond_is_rejected() {
-      sink.respond(result);
-
-      assertThatThrownBy(sink::cancelled).isInstanceOf(IllegalStateException.class);
-      assertThat(delegate.cancellations()).isZero();
-    }
-
-    @Test
     void try_cancelled_after_respond_sends_nothing() {
       sink.respond(result);
 
       assertThat(sink.tryCancelled()).isFalse();
       assertThat(delegate.events()).containsExactly(result);
+    }
+
+    @Test
+    void a_second_response_says_the_response_was_sent() {
+      sink.respond(result);
+
+      assertThatThrownBy(() -> sink.respond(result))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("Response already sent");
     }
   }
 
@@ -84,13 +122,13 @@ class GuardedSinkTest {
   class Thread_binding {
 
     @Test
-    void cancelled_from_another_thread_is_rejected() throws Exception {
+    void try_cancelled_from_another_thread_is_rejected() throws Exception {
       var seen = new IllegalStateException[1];
       Thread other =
           Thread.ofVirtual()
               .start(() -> {
                 try {
-                  sink.cancelled();
+                  sink.tryCancelled();
                 } catch (IllegalStateException e) {
                   seen[0] = e;
                 }

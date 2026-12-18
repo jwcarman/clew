@@ -15,14 +15,16 @@
  */
 package org.jwcarman.clew.engine.internal;
 
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 
 /**
  * Per-request view of a {@link ResponseSink} that enforces "any notifications, then exactly one
- * response or one cancellation": nothing is accepted after {@code respond} or {@code cancelled}.
+ * response or one cancellation": nothing is accepted after a response or a cancellation, and only
+ * the engine can report a cancellation ({@link #tryCancelled()}); {@link #cancelled()} always
+ * throws for a handler.
  *
  * <p>It is bound to the thread that created it, the request thread. Calls from any other thread
  * throw {@link IllegalStateException}. That keeps the delegate single-threaded, so the contract
@@ -31,9 +33,13 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
  */
 public final class GuardedSink implements ResponseSink {
 
+  private static final int OPEN = 0;
+  private static final int RESPONDED = 1;
+  private static final int CANCELLED = 2;
+
   private final ResponseSink delegate;
   private final Thread owner = Thread.currentThread();
-  private final AtomicBoolean ended = new AtomicBoolean();
+  private final AtomicInteger state = new AtomicInteger(OPEN);
 
   /** Wraps the transport's sink for one request; must be created on the request thread. */
   public GuardedSink(ResponseSink delegate) {
@@ -43,8 +49,8 @@ public final class GuardedSink implements ResponseSink {
   @Override
   public void notify(JsonRpcNotification n) {
     requireOwner();
-    if (ended.get()) {
-      throw new IllegalStateException("Response already sent");
+    if (state.get() != OPEN) {
+      throw ended();
     }
     delegate.notify(n);
   }
@@ -53,36 +59,46 @@ public final class GuardedSink implements ResponseSink {
   public void respond(JsonRpcResponse r) {
     requireOwner();
     if (!tryRespond(r)) {
-      throw new IllegalStateException("Response already sent");
+      throw ended();
     }
   }
 
-  /** Sends the response unless one was already sent; returns whether this call sent it. */
+  /** Sends the response unless the request already ended; returns whether this call sent it. */
   public boolean tryRespond(JsonRpcResponse r) {
     requireOwner();
-    if (!ended.compareAndSet(false, true)) {
+    if (!state.compareAndSet(OPEN, RESPONDED)) {
       return false;
     }
     delegate.respond(r);
     return true;
   }
 
+  /**
+   * Always throws: only the engine reports a cancellation, through {@link #tryCancelled()}, and a
+   * handler that calls this leaves the request open.
+   */
   @Override
   public void cancelled() {
     requireOwner();
-    if (!tryCancelled()) {
-      throw new IllegalStateException("Response already sent");
-    }
+    throw new IllegalStateException("only the engine reports a cancellation");
   }
 
-  /** Reports the cancellation unless the request already ended; returns whether this call did. */
+  /**
+   * Reports the client's cancellation unless the request already ended; returns whether this call
+   * did. The engine's own path; handlers cannot reach it through {@link ResponseSink}.
+   */
   public boolean tryCancelled() {
     requireOwner();
-    if (!ended.compareAndSet(false, true)) {
+    if (!state.compareAndSet(OPEN, CANCELLED)) {
       return false;
     }
     delegate.cancelled();
     return true;
+  }
+
+  private IllegalStateException ended() {
+    return new IllegalStateException(
+        state.get() == CANCELLED ? "Request already cancelled" : "Response already sent");
   }
 
   private void requireOwner() {

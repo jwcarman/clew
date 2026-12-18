@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
@@ -177,20 +178,53 @@ class ClewHttpCancelIT {
 
   private final Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private final Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
+  private final IgnoredCancels ignoredCancels = new IgnoredCancels();
+  private Level engineLevel;
+  private boolean engineAdditive;
+
+  /** Counts down when the engine logs that it ignored a {@code notifications/cancelled}. */
+  private static final class IgnoredCancels extends AppenderBase<ILoggingEvent> {
+
+    private final CountDownLatch logged = new CountDownLatch(1);
+
+    @Override
+    protected void append(ILoggingEvent event) {
+      String message = event.getFormattedMessage();
+      if (message.startsWith("Ignoring") && message.contains("notifications/cancelled")) {
+        logged.countDown();
+      }
+    }
+  }
 
   @BeforeEach
   void reset() {
     PROBE.set(new Probe());
     logs.start();
     root.addAppender(logs);
+    engineLevel = engineLogger.getLevel();
+    engineAdditive = engineLogger.isAdditive();
+    engineLogger.setLevel(Level.DEBUG);
+    engineLogger.setAdditive(false);
+    ignoredCancels.start();
+    engineLogger.addAppender(ignoredCancels);
   }
 
   @AfterEach
   void release_and_restore() {
     PROBE.get().release.countDown();
+    engineLogger.detachAppender(ignoredCancels);
+    engineLogger.setLevel(engineLevel);
+    engineLogger.setAdditive(engineAdditive);
+    ignoredCancels.stop();
     root.detachAppender(logs);
     logs.stop();
     client.close();
+  }
+
+  /** Waits until the engine has evaluated and ignored the cancel. */
+  private void awaitIgnoredCancel() throws InterruptedException {
+    assertThat(ignoredCancels.logged.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
   }
 
   private HttpRequest.Builder mcp(String method, String body, String user) {
@@ -279,6 +313,7 @@ class ClewHttpCancelIT {
       CompletableFuture<HttpResponse<String>> pending = start("test/wait", "alice");
 
       assertThat(cancel("mallory")).isEqualTo(202);
+      awaitIgnoredCancel();
       assertThat(engine.inFlightCount()).isOne();
       PROBE.get().release.countDown();
 
@@ -295,6 +330,7 @@ class ClewHttpCancelIT {
       CompletableFuture<HttpResponse<String>> pending = start("test/wait", "alice");
 
       assertThat(cancel(null)).isEqualTo(202);
+      awaitIgnoredCancel();
       PROBE.get().release.countDown();
 
       HttpResponse<String> response = await(pending);

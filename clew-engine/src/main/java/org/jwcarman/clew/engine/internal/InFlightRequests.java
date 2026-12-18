@@ -30,6 +30,10 @@ import tools.jackson.databind.JsonNode;
  * registered, because request ids are small integers any client could guess (Decision 8). Ids
  * compare by their JSON text, so {@code 1} and {@code "1"} are different requests.
  *
+ * <p>The principal is the name the transport reports ({@code Principal.getName()} on HTTP). Callers
+ * whose names are equal share one cancel scope, so a deployment whose principal names are not
+ * unique per user lets those users cancel each other's requests.
+ *
  * <p>No locks: a {@link ConcurrentHashMap} holds the entries and each entry's state moves by
  * compare-and-set. A cancel that wins the race against the request's end interrupts the thread
  * before {@link Registration#close()} returns, so an interrupt never lands after the request has
@@ -121,7 +125,8 @@ public final class InFlightRequests {
         return;
       }
       while (!state.compareAndSet(RUNNING, CLOSED) && state.get() == INTERRUPTING) {
-        Thread.onSpinWait();
+        // Yield rather than spin, so a virtual thread gives up its carrier while it waits.
+        Thread.yield();
       }
       owner.entries.remove(key, this);
     }

@@ -543,6 +543,9 @@ touches only that package. That includes:
   JSON-RPC response: HTTP `204` with an empty body before any output, or
   the end of the stream once it is SSE. A cancel that arrives after the
   response, or names no running request, does nothing.
+  "Principal" means `Principal.getName()`: callers whose names are equal
+  share one cancel scope, so a deployment whose principal names are not
+  unique per user lets those users cancel each other's requests.
 
 ## 11. Slim OAuth2 (`clew-oauth2`)
 

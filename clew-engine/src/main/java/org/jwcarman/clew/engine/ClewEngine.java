@@ -77,7 +77,10 @@ public final class ClewEngine {
     this.registry = Objects.requireNonNull(registry, "registry");
   }
 
-  /** Returns how many requests are registered for cancellation. */
+  /**
+   * Returns how many requests are registered for cancellation: a diagnostics hook, for a gauge or a
+   * test that checks no entry outlives its request.
+   */
   public int inFlightCount() {
     return inFlight.size();
   }
@@ -152,20 +155,25 @@ public final class ClewEngine {
   }
 
   private void handleRequest(JsonRpcRequest request, RequestContext ctx, GuardedSink sink) {
-    JsonRpcResponse response;
+    JsonRpcResponse response = null;
+    RuntimeException failure = null;
     InFlightRequests.Registration registration = inFlight.register(ctx.principal(), request.id());
     try {
       response = dispatch(request, ctx, sink);
     } catch (RuntimeException e) {
-      response = failureResponse(request, e);
+      failure = e;
     } finally {
       registration.close();
     }
     if (registration.cancelRequested()) {
-      // The client cancelled: whatever the handler produced is discarded.
+      // The client cancelled: whatever the handler produced, result or failure, is discarded
+      // unexamined, so a handler that swallowed the interrupt and threw logs no WARN.
       Thread.currentThread().interrupt();
       sink.tryCancelled();
       return;
+    }
+    if (failure != null) {
+      response = failureResponse(request, failure);
     }
     if (response != null && !sink.tryRespond(response) && LOG.isWarnEnabled()) {
       LOG.warn(

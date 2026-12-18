@@ -55,8 +55,12 @@ public interface ResponseSink {
    * instead of {@link #respond}, on the request thread, and only for a cancel it accepted from the
    * request's own principal. The transport ends the exchange without a JSON-RPC response.
    *
+   * <p>Handlers must not call this: it reports the client's decision, not the handler's. The sink a
+   * handler receives throws {@link IllegalStateException} from it; a handler that wants to stop
+   * early returns or throws instead.
+   *
    * @throws IllegalStateException if a response has already been sent or the request was already
-   *     cancelled
+   *     cancelled, or if a handler calls it
    */
   void cancelled();
 }
