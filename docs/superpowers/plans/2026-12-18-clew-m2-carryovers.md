@@ -11,7 +11,7 @@ Binding owner decisions and controller rulings. Each must appear in the M2 plan 
 7. **Draft-suite gaps:** missing `_meta` → suite wants HTTP 400 (today 200/-32602; check the spec text before changing Ruling 10); `_meta` without `clientCapabilities` accepted (validation gap); SEP-2243 `x-mcp-header` custom header validation.
 8. **Notifications:** `notifications/cancelled` handling; version-checking on notifications.
 9. **Conformance in CI** (M12): run `clew-conformance/run-conformance.sh` (or equivalent) in GitHub Actions as a gate.
-10. **HTTP 415** for a wrong `Content-Type` (M9).
+10. **HTTP 415** for a wrong `Content-Type` (M10).
 11. **`@Nested` cleanup** for remaining flat test classes (M13).
 12. **Schema test-jar** (N9): stop reaching into `../clew-model/src/test/resources` from clew-engine and clew-http; dependency:analyze flags a resource-only test-jar, so ship a small `SpecSchema` helper class in the test-jar and use it from the schema tests. No analyzer ignores.
 13. **Origin rule duplication:** ClewProperties and ClewHttpSettings each validate allowed origins; add a shared case table (or one rule) so they cannot drift.

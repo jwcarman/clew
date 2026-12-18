@@ -2,10 +2,10 @@
 
 Items the M6 reviews deferred, each with where it belongs.
 
-## Native (M8 nativization pass)
+## Native (M9 nativization pass)
 
 - `ClewPromptTemplates.load(path)` reads application templates from the classpath, so a native
-  image needs resource hints for them. Clew cannot know the paths, so the M8 pass must choose one
+  image needs resource hints for them. Clew cannot know the paths, so the M9 pass must choose one
   of these: document that applications register the hints themselves (for example
   `RuntimeHintsRegistrar` with `resources().registerPattern("prompts/*")`), or register a
   conventional pattern itself. Then test a `load` in the native build.

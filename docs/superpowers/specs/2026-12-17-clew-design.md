@@ -46,7 +46,7 @@ Protocol (MCP) servers. It succeeds mocapi.
   and tasks. This includes `ctx.step(...)`.
 - Multi-node tasks: leases, heartbeats, takeover after node death, and
   cancellation that stops the running work.
-- The streamable HTTP transport.
+- The streamable HTTP transport and the stdio transport.
 - Slim OAuth2 resource-server support.
 - Micrometer observability.
 - GraalVM native image as a first-class, CI-verified target.
@@ -54,7 +54,6 @@ Protocol (MCP) servers. It succeeds mocapi.
 **Non-goals (1.0)** These are deferred, and the design leaves room for
 each:
 - authorization guards;
-- the stdio transport;
 - MCP Apps;
 - prompt template engines beyond Spring's placeholder syntax (Mustache and
   others);
@@ -87,7 +86,7 @@ every design decision.
   - No locks on the hot path, and one virtual thread per request.
   - Native startup measured in tens of milliseconds.
   - A JMH benchmark of a trivial `tools/call` through the engine, minus
-    the network, is added in milestone 8. Its numbers become a CI
+    the network, is added in milestone 9. Its numbers become a CI
     regression budget, so speed is measured, not assumed.
 - **Stable.**
   - **`clew-api` and `clew-model` are the semver contract.** Tools build
@@ -174,6 +173,7 @@ every design decision.
 | `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types. Public API under semver (§2): tools return its content types, built with its static factories |
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
+| `clew-stdio` | stdio transport (James, 2026-12-18: in 1.0) |
 | `clew-oauth2` | Slim OAuth2 resource-server support |
 | `clew-task-redis` | Redis `TaskStore` |
 | `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL 8.0+ and H2, with the schema scripts |
@@ -776,7 +776,6 @@ separate deliverable from the code.
 
 These are candidates for 1.x, roughly in order:
 - guards (per-tool authorization);
-- the stdio transport (expected to become HTTP over stdio in the spec);
 - push notifications for tasks;
 - MCP Apps;
 - more prompt template engines (Mustache first);

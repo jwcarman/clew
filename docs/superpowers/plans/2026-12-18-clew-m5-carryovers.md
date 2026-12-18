@@ -2,7 +2,7 @@
 
 Items the M5 reviews deferred, each with where it belongs.
 
-## Performance (M8 profiling pass)
+## Performance (M9 profiling pass)
 
 - `TaskJson` deep-copies every tree on every write to normalise floats. A journal write (up to
   1 MiB) therefore allocates twice. Skip the copy when the tree holds no float nodes.
