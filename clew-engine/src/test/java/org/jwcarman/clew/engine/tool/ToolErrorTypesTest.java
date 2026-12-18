@@ -125,10 +125,17 @@ class ToolErrorTypesTest {
     }
 
     @Test
-    void a_blank_message_is_rejected_when_the_error_is_built() {
-      var e = new ClewToolException(" ");
+    void a_blank_message_is_rejected_at_construction() {
+      assertThatThrownBy(() -> new ClewToolException(" "))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
 
-      assertThatThrownBy(e::toolError).isInstanceOf(IllegalArgumentException.class);
+    @Test
+    void a_null_message_is_rejected_at_construction() {
+      String none = null;
+
+      assertThatThrownBy(() -> new ClewToolException("E1", none))
+          .isInstanceOf(NullPointerException.class);
     }
   }
 

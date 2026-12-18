@@ -44,20 +44,14 @@ import tools.jackson.databind.node.ObjectNode;
 /** The {@code tools/list} and {@code tools/call} method handlers. */
 public final class ToolHandlers {
 
+  private static final String GENERIC_FAILURE = "Tool execution failed";
   private static final Logger LOG = LoggerFactory.getLogger(ToolHandlers.class);
   private static final TypeReference<Map<String, Object>> SCHEMA_TYPE = new TypeReference<>() {};
 
   private final ToolRegistry tools;
   private final ToolResultMapper mapper;
-  private static final String GENERIC_FAILURE = "Tool execution failed";
-
   private final ExceptionTranslators translators;
   private final ObjectMapper json;
-
-  /** Creates handlers over the registry with no exception translators. */
-  public ToolHandlers(ToolRegistry tools, ToolResultMapper mapper, ObjectMapper json) {
-    this(tools, mapper, new ExceptionTranslators(List.of()), json);
-  }
 
   /** Creates handlers over the registry that translate tool exceptions with {@code translators}. */
   public ToolHandlers(
@@ -195,14 +189,19 @@ public final class ToolHandlers {
     try {
       result = translators.translate(thrown).orElse(null);
     } catch (RuntimeException translatorFailure) {
+      // Log the tool's real failure; the translator's own failure is attached to it as suppressed.
+      boolean returnedNull =
+          translatorFailure instanceof ExceptionTranslators.TranslatorReturnedNull;
+      if (translatorFailure != thrown) {
+        thrown.addSuppressed(translatorFailure);
+      }
       LOG.warn(
-          "Translator for {} threw {} while handling a failure of tool '{}'; the client was told"
-              + " only \"{}\"",
-          thrown.getClass().getName(),
-          translatorFailure.getClass().getName(),
+          "Tool '{}' failed with {}; its translator {}; the client was told only \"{}\"",
           toolName,
+          thrown.getClass().getName(),
+          returnedNull ? "returned null" : "threw " + translatorFailure.getClass().getName(),
           GENERIC_FAILURE,
-          translatorFailure);
+          thrown);
       return Optional.of(ToolError.of(GENERIC_FAILURE));
     }
     if (result == null) {

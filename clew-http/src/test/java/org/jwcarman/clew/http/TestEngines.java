@@ -17,6 +17,7 @@ package org.jwcarman.clew.http;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
@@ -24,6 +25,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.tool.ExceptionTranslators;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolHandlers;
 import org.jwcarman.clew.engine.tool.ToolInvoker;
@@ -63,7 +65,8 @@ final class TestEngines {
         .filter(m -> m.isAnnotationPresent(ClewTool.class))
         .map(m -> registered(m, bean, schemas))
         .forEach(tools::register);
-    new ToolHandlers(tools, new ToolResultMapper(JSON), JSON).registerWith(methods);
+    new ToolHandlers(tools, new ToolResultMapper(JSON), new ExceptionTranslators(List.of()), JSON)
+        .registerWith(methods);
     methods.register(
         "test/notify",
         (params, ctx, sink) -> {

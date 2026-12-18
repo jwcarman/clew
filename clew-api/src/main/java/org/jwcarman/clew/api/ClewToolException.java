@@ -16,9 +16,11 @@
 package org.jwcarman.clew.api;
 
 import java.io.Serial;
+import java.util.Objects;
 
 /**
- * Thrown by a tool to fail with a message the model will see.
+ * Thrown by a tool to fail with a message the model will see; the message must not be null or
+ * blank.
  *
  * <p>Its message is shown to the model, so never put secrets or internal details in it. Any other
  * exception a tool throws is hidden from the client unless a {@link ClewExceptionTranslator}
@@ -53,9 +55,17 @@ public class ClewToolException extends RuntimeException {
 
   /** Creates an exception with a code, a message, details and the cause. */
   public ClewToolException(String code, String message, Object details, Throwable cause) {
-    super(message, cause);
+    super(requireMessage(message), cause);
     this.code = code;
     this.details = details;
+  }
+
+  private static String requireMessage(String message) {
+    Objects.requireNonNull(message, "message");
+    if (message.isBlank()) {
+      throw new IllegalArgumentException("message must not be blank");
+    }
+    return message;
   }
 
   /** Returns the machine-readable code, or null. */

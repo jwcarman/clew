@@ -187,6 +187,26 @@ class ToolHandlersTest {
     }
 
     @ClewTool
+    public String blankMessage() {
+      throw new ClewToolException(" ");
+    }
+
+    @ClewTool
+    public String wrappedVisible() {
+      throw new RuntimeException("outer", new ClewToolException("inner visible"));
+    }
+
+    @ClewTool
+    public String wrappedTranslated() {
+      throw new RuntimeException("outer", new AccountLocked("account 9 is secret"));
+    }
+
+    @ClewTool
+    public String badDetails() {
+      throw new ClewToolException("E1", "has details", new Unserializable());
+    }
+
+    @ClewTool
     public Unserializable unserializable() {
       return new Unserializable();
     }
@@ -302,7 +322,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(18);
+      assertThat(listed).hasSize(22);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -578,6 +598,7 @@ class ToolHandlersTest {
       assertThat(warnings().get(0).getFormattedMessage())
           .contains("IllegalStateException")
           .contains("Fragile");
+      assertThat(warnings().get(0).getThrowableProxy().getClassName()).contains("Fragile");
     }
 
     @Test
@@ -586,12 +607,57 @@ class ToolHandlersTest {
 
       assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
       assertThat(warnings()).hasSize(1);
-      assertThat(warnings().get(0).getFormattedMessage()).contains("ReturnsNothing");
+      assertThat(warnings().get(0).getFormattedMessage())
+          .contains("ReturnsNothing")
+          .contains("returned null")
+          .doesNotContain("threw");
+      assertThat(warnings().get(0).getThrowableProxy().getClassName()).contains("ReturnsNothing");
+    }
+  }
+
+  @Nested
+  class Failures_with_no_cause_chain_search {
+
+    @Test
+    void a_wrapped_clew_tool_exception_stays_generic() {
+      call("{\"name\":\"wrapped-visible\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.toString()).doesNotContain("inner visible");
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void a_wrapped_translated_type_stays_generic() {
+      call("{\"name\":\"wrapped-translated\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.toString()).doesNotContain("locked");
+      assertThat(warnings()).hasSize(1);
     }
   }
 
   @Nested
   class Failures_that_are_not_tool_errors {
+
+    @Test
+    void a_blank_clew_tool_exception_message_is_a_generic_tool_failure() {
+      call("{\"name\":\"blank-message\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void unserializable_details_are_an_internal_error() {
+      call("{\"name\":\"bad-details\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings()).hasSize(1);
+    }
 
     @Test
     void a_result_mapping_failure_is_an_internal_error() {

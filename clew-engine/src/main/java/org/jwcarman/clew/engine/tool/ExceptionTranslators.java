@@ -16,6 +16,7 @@
 
 package org.jwcarman.clew.engine.tool;
 
+import java.io.Serial;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +52,9 @@ public final class ExceptionTranslators {
   /** Creates the registry from translators in priority order; an empty list is valid. */
   public ExceptionTranslators(List<ClewExceptionTranslator<?>> translators) {
     for (ClewExceptionTranslator<?> translator : Objects.requireNonNull(translators)) {
-      byType.putIfAbsent(translator.exceptionType(), translator);
+      Objects.requireNonNull(translator, "translator");
+      byType.putIfAbsent(
+          Objects.requireNonNull(translator.exceptionType(), "exceptionType"), translator);
     }
   }
 
@@ -64,8 +67,8 @@ public final class ExceptionTranslators {
    * Translates {@code exception} with the translator that handles its class, or returns empty if
    * none does.
    *
-   * @throws RuntimeException whatever the translator throws; a translator that returns null counts
-   *     as a failure and throws {@link NullPointerException}
+   * @throws RuntimeException whatever the translator throws
+   * @throws TranslatorReturnedNull if the translator returned null
    */
   public Optional<TranslatedError> translate(Throwable exception) {
     return find(exception.getClass()).map(translator -> apply(translator, exception));
@@ -74,6 +77,18 @@ public final class ExceptionTranslators {
   private static <E extends Throwable> TranslatedError apply(
       ClewExceptionTranslator<E> translator, Throwable exception) {
     TranslatedError translated = translator.translate(translator.exceptionType().cast(exception));
-    return Objects.requireNonNull(translated, "translator returned null");
+    if (translated == null) {
+      throw new TranslatorReturnedNull();
+    }
+    return translated;
+  }
+
+  /** Signals that a translator returned null instead of an error. */
+  static final class TranslatorReturnedNull extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    TranslatorReturnedNull() {
+      super("translator returned null");
+    }
   }
 }

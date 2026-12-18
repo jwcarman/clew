@@ -17,9 +17,11 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.Serial;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -125,6 +127,38 @@ class ExceptionTranslatorsTest {
       given.clear();
 
       assertThat(translators.find(Parent.class)).isPresent();
+    }
+  }
+
+  @Nested
+  class Construction {
+
+    @Test
+    void a_null_element_is_rejected() {
+      List<ClewExceptionTranslator<?>> given = Arrays.asList(forParent, null);
+
+      assertThatThrownBy(() -> new ExceptionTranslators(given))
+          .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void a_null_exception_type_is_rejected() {
+      ClewExceptionTranslator<RuntimeException> typeless =
+          new ClewExceptionTranslator<>() {
+            @Override
+            public Class<RuntimeException> exceptionType() {
+              return null;
+            }
+
+            @Override
+            public TranslatedError translate(RuntimeException exception) {
+              return ToolError.of("x");
+            }
+          };
+      List<ClewExceptionTranslator<?>> given = List.of(typeless);
+
+      assertThatThrownBy(() -> new ExceptionTranslators(given))
+          .isInstanceOf(NullPointerException.class);
     }
   }
 
