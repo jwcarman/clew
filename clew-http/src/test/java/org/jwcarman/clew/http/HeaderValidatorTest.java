@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -29,6 +30,8 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.springframework.http.HttpHeaders;
 import tools.jackson.databind.JsonNode;
@@ -369,6 +372,44 @@ class HeaderValidatorTest {
       assertThatThrownBy(() -> validator.paramHeaders(headers))
           .isInstanceOf(JsonRpcException.ProtocolError.class)
           .hasMessage("Mcp-Param-Region header must be sent once");
+    }
+  }
+
+  @Nested
+  class Malformed_inputs {
+
+    @Test
+    void a_named_method_without_params_is_header_mismatch() {
+      JsonRpcRequest bare =
+          new JsonRpcRequest(json.getNodeFactory().numberNode(1), "tools/call", null);
+
+      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, "tools/call", "greet"), bare);
+    }
+
+    @Test
+    void a_name_in_the_body_that_is_not_text_is_header_mismatch() {
+      JsonRpcRequest numeric = request("tools/call", "{\"name\":5}");
+
+      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, "tools/call", "5"), numeric);
+    }
+
+    @Test
+    void a_name_header_sent_with_no_value_counts_as_absent() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", null);
+      headers.put("Mcp-Name", List.of());
+
+      assertHeaderMismatch(headers, toolsCall(ProtocolVersion.CURRENT));
+    }
+
+    @Test
+    void a_response_is_refused() {
+      JsonRpcResponse response =
+          new JsonRpcResult(json.getNodeFactory().numberNode(1), json.createObjectNode());
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "tools/call", "greet");
+
+      assertThatThrownBy(() -> validator.validate(headers, response))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("does not accept JSON-RPC responses");
     }
   }
 }

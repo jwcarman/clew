@@ -270,4 +270,18 @@ class TaskRecordTest {
           .containsExactly("working", "input_required", "completed", "failed", "cancelled");
     }
   }
+
+  @Nested
+  class Resuming_without_responses {
+
+    @Test
+    void a_resume_with_no_responses_changes_nothing() {
+      TaskRecord waiting =
+          TaskFixtures.working("t1")
+              .withLease(LEASE)
+              .awaitInput("name", NODES.objectNode(), NODES.arrayNode(), NOW);
+
+      assertThat(waiting.resume(null, LEASE, NOW)).isSameAs(waiting);
+    }
+  }
 }

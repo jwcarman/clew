@@ -286,4 +286,18 @@ class ResourceSignatureTest {
           .hasMessageContaining("ReadResourceResult");
     }
   }
+
+  @Nested
+  class A_method_without_the_annotation {
+
+    @Test
+    void is_not_a_resource() throws Exception {
+      Method method = Object.class.getMethod("toString");
+
+      assertThatThrownBy(() -> ResourceSignature.of(method, Object.class))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("toString")
+          .hasMessageContaining("@ClewResource");
+    }
+  }
 }

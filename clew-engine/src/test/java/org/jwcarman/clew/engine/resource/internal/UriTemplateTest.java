@@ -131,7 +131,11 @@ class UriTemplateTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"%", "%2", "%zz", "a%2", "%C3", "%C3%28", "%FF"})
+    @ValueSource(
+        strings = {
+          "%", "%2", "%zz", "a%2", "%C3", "%C3%28", "%FF", "%/0", "%0/", "%:0", "%@0", "%`0", "%G0",
+          "%0g"
+        })
     void malformed_escape_does_not_match(String value) {
       UriTemplate template = UriTemplate.parse("test://template/{id}/data");
 

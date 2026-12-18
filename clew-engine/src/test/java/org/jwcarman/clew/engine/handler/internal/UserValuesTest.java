@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.model.CallToolResult;
+import org.jwcarman.clew.model.ResourceLink;
 import org.jwcarman.clew.model.TextContent;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
@@ -91,6 +92,29 @@ class UserValuesTest {
     void null_stays_null() {
       assertThat(values.value(null)).isNull();
       assertThat(values.meta(null)).isNull();
+    }
+  }
+
+  @Nested
+  class Absent_and_linked_values {
+
+    @Test
+    void an_absent_content_block_stays_absent() {
+      assertThat(values.content(null)).isNull();
+    }
+
+    @Test
+    void an_absent_resource_contents_stays_absent() {
+      assertThat(values.contents(null)).isNull();
+    }
+
+    @Test
+    void a_resource_links_meta_value_passes_through_unchanged() {
+      ResourceLink link = ResourceLink.of("test://doc", "doc").withMeta(Map.of("k", node));
+
+      assertThat(values.content(link))
+          .isInstanceOfSatisfying(
+              ResourceLink.class, mapped -> assertThat(mapped.meta().get("k")).isSameAs(node));
     }
   }
 }

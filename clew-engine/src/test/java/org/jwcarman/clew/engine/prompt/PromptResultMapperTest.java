@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.prompt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -151,6 +152,26 @@ class PromptResultMapperTest {
       assertThat(wire.at("/messages/0/content/resource/_meta/origin/source_system").asString())
           .isEqualTo("wiki");
       assertThat(wire.has("resultType")).isTrue();
+    }
+  }
+
+  @Nested
+  class A_result_with_absent_parts {
+
+    @Test
+    void keeps_absent_messages_absent_for_the_result_check_to_reject() {
+      GetPromptResult result = new GetPromptResult(null, null, "own", null);
+
+      assertThat(mapper.map(result, DESCRIPTION).messages()).isNull();
+    }
+
+    @Test
+    void keeps_an_absent_message_absent_for_the_result_check_to_reject() {
+      List<PromptMessage> messages =
+          Arrays.asList(PromptMessage.of(Role.USER, TextContent.of("a")), null);
+      GetPromptResult result = new GetPromptResult(null, null, "own", messages);
+
+      assertThat(mapper.map(result, DESCRIPTION).messages()).containsExactlyElementsOf(messages);
     }
   }
 }

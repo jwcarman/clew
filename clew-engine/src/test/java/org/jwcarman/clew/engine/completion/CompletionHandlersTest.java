@@ -75,6 +75,7 @@ import org.jwcarman.clew.engine.resource.ResourceSignature;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
 import org.jwcarman.clew.model.CompleteResult;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.SpecSchema;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -106,7 +107,10 @@ class CompletionHandlersTest {
         String count,
         String uncompleted,
         String exploding,
-        String unwritable) {
+        String unwritable,
+        String noCompletion,
+        String noValues,
+        String nullValue) {
       return empty
           + holey
           + boom
@@ -116,7 +120,10 @@ class CompletionHandlersTest {
           + count
           + uncompleted
           + exploding
-          + unwritable;
+          + unwritable
+          + noCompletion
+          + noValues
+          + nullValue;
     }
 
     @ClewPrompt(name = "asks")
@@ -208,6 +215,25 @@ class CompletionHandlersTest {
     @ClewCompletion(prompt = "many", argument = "exploding")
     public List<String> exploding(String exploding) {
       return new ExplodingList();
+    }
+
+    @ClewCompletion(prompt = "many", argument = "noCompletion")
+    public CompleteResult noCompletion(String noCompletion) {
+      return new CompleteResult(null, ResultType.COMPLETE, null);
+    }
+
+    @ClewCompletion(prompt = "many", argument = "noValues")
+    public CompleteResult noValues(String noValues) {
+      return new CompleteResult(
+          null, ResultType.COMPLETE, new CompleteResult.Completion(null, null, null));
+    }
+
+    @ClewCompletion(prompt = "many", argument = "nullValue")
+    public CompleteResult nullValue(String nullValue) {
+      return new CompleteResult(
+          null,
+          ResultType.COMPLETE,
+          new CompleteResult.Completion(Arrays.asList("a", null), null, null));
     }
 
     @ClewCompletion(prompt = "many", argument = "unwritable")
@@ -778,6 +804,67 @@ class CompletionHandlersTest {
     @Test
     void with_a_completer_the_method_is_registered() {
       assertThat(methods.find("completion/complete")).isPresent();
+    }
+  }
+
+  @Nested
+  class Results_that_are_not_well_formed {
+
+    private void assertCompleterFailure(String argument, String problem) {
+      completePrompt("many", argument, "x");
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("argument '" + argument + "' of prompt 'many'")
+                  .contains(problem));
+    }
+
+    @Test
+    void a_result_without_a_completion_is_the_completers_failure() {
+      assertCompleterFailure("noCompletion", "null completion");
+    }
+
+    @Test
+    void a_result_without_values_is_the_completers_failure() {
+      assertCompleterFailure("noValues", "null values");
+    }
+
+    @Test
+    void a_result_holding_a_null_value_is_the_completers_failure() {
+      assertCompleterFailure("nullValue", "holding a null value");
+    }
+  }
+
+  @Nested
+  class Requests_without_params_or_meta {
+
+    @Test
+    void absent_params_are_invalid_params() {
+      engine.handle(
+          new JsonRpcRequest(json.getNodeFactory().numberNode(7), "completion/complete", null),
+          CTX,
+          sink);
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+    }
+
+    @Test
+    void a_context_without_meta_still_completes() {
+      JsonNode params =
+          json.readTree(
+              "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"greeting\"},"
+                  + "\"argument\":{\"name\":\"name\",\"value\":\"pa\"}}");
+
+      JsonNode result =
+          methods
+              .find("completion/complete")
+              .orElseThrow()
+              .handle(params, RequestContext.of(null), sink);
+
+      assertThat(values(result)).contains("paris");
     }
   }
 }

@@ -105,6 +105,18 @@ class HandlerMethodTest {
       return Arrays.toString(contexts);
     }
 
+    public String contextGenericArray(List<ClewContext>[] contexts) {
+      return Arrays.toString(contexts);
+    }
+
+    public String contextLowerBound(List<? super ClewContext> contexts) {
+      return String.valueOf(contexts);
+    }
+
+    public String stringLowerBound(List<? super String> values) {
+      return String.valueOf(values);
+    }
+
     public String contextMap(Map<String, ClewContext> contexts) {
       return String.valueOf(contexts);
     }
@@ -316,6 +328,13 @@ class HandlerMethodTest {
     }
 
     @Test
+    void a_wildcard_that_does_not_reach_a_context_is_an_ordinary_parameter() {
+      assertThat(handler("stringLowerBound").parameters())
+          .singleElement()
+          .satisfies(parameter -> assertThat(parameter.name()).isEqualTo("values"));
+    }
+
+    @Test
     void clew_param_on_a_context_parameter_fails_startup_naming_its_position() {
       var m = method(Handlers.class, "annotatedContext");
 
@@ -335,6 +354,8 @@ class HandlerMethodTest {
           "optionalContext",
           "contextList",
           "contextArray",
+          "contextGenericArray",
+          "contextLowerBound",
           "contextMap",
           "contextImplementation",
           "genericContextImplementation"

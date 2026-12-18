@@ -174,4 +174,15 @@ class ResourceResultMapperTest {
       assertThat(wire.has("cacheScope")).isTrue();
     }
   }
+
+  @Nested
+  class A_result_with_absent_contents {
+
+    @Test
+    void keeps_them_absent_for_the_result_check_to_reject() {
+      ReadResourceResult result = new ReadResourceResult(null, null, 10L, CacheScope.PUBLIC, null);
+
+      assertThat(mapper.map(result, URI, "text/plain").contents()).isNull();
+    }
+  }
 }

@@ -1093,5 +1093,36 @@ class TaskRunnerTest {
       assertThat(warnings()).hasSize(1);
       assertThat(warnings().getFirst().getThrowableProxy().getMessage()).contains("null");
     }
+
+    @Test
+    void a_stopped_execution_reports_no_status_after_it_was_stopped() throws InterruptedException {
+      Stale stale = new Stale();
+      startTask(runner, stale);
+      stale.started.await();
+      store.update(ID, task -> task.cancel(clock.instant()));
+      heartbeat.beat();
+
+      stale.release.countDown();
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.CANCELLED);
+      assertThat(stored().phase().statusMessage()).isNull();
+      assertThat(stale.lateStepFailed).isTrue();
+    }
+
+    @Test
+    void a_journal_that_cannot_be_read_fails_the_task_with_internal_error_and_a_warn()
+        throws InterruptedException {
+      TaskRecord task =
+          claimed(ID, NODE_A, TakeoverPolicy.RESUME).withJournal(JSON.createArrayNode().add(1));
+      store.create(task);
+
+      runner.start(task, (claimedTask, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, "Internal error"));
+      assertThat(warnings()).hasSize(1);
+    }
   }
 }

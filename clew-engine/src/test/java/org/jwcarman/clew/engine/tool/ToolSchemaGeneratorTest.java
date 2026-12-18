@@ -233,6 +233,16 @@ class ToolSchemaGeneratorTest {
     }
 
     @ClewTool
+    public Pair pairResult() {
+      return null;
+    }
+
+    @ClewTool
+    public String headerOnObject(@ClewParam(header = "Anything") Object anything) {
+      return "";
+    }
+
+    @ClewTool
     public ObjectNode jsonObject() {
       return null;
     }
@@ -947,6 +957,28 @@ class ToolSchemaGeneratorTest {
     void a_write_only_property_is_an_input_but_not_an_output() {
       assertThat(inputNames(mapper, "writeOnly")).containsExactly("name", "secret");
       assertThat(outputNames(mapper, "writeOnly")).containsExactly("name");
+    }
+  }
+
+  @Nested
+  class Corners {
+
+    @Test
+    void a_result_type_used_twice_is_described_once_in_defs() {
+      var schema = output("pairResult");
+
+      assertThat(schema.get("$defs").propertyNames()).isNotEmpty();
+      assertAllRefsResolve(schema);
+    }
+
+    @Test
+    void a_header_on_a_parameter_whose_schema_states_no_type_is_refused_naming_it() {
+      var sig = signature("headerOnObject");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'anything'")
+          .hasMessageContaining("unstated");
     }
   }
 }
