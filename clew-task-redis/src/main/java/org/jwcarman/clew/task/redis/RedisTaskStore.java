@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.UnaryOperator;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskStore;
@@ -39,6 +41,9 @@ public final class RedisTaskStore implements TaskStore {
 
   /** The most compare-and-set rounds {@link #update} tries before giving up. */
   static final int MAX_ROUNDS = 64;
+
+  private static final long BACKOFF_STEP_NANOS = 200_000L;
+  private static final int MAX_BACKOFF_STEPS = 10;
 
   static final String VERSION_FIELD = "version";
 
@@ -127,8 +132,18 @@ public final class RedisTaskStore implements TaskStore {
       if (Long.valueOf(1).equals(changed)) {
         return Optional.of(mutated);
       }
+      backOff(round);
     }
     throw new IllegalStateException("Task " + taskId + " is updated too often to apply a change");
+  }
+
+  /**
+   * Waits a random moment after a lost round, longer after each, so that writers racing for one
+   * task stop colliding in step and each gets a turn well within the round limit.
+   */
+  private static void backOff(int round) {
+    long ceiling = BACKOFF_STEP_NANOS * Math.min(round + 1, MAX_BACKOFF_STEPS);
+    LockSupport.parkNanos(ThreadLocalRandom.current().nextLong(ceiling));
   }
 
   private static Object[] changeArguments(long version, Map<String, String> changes) {
