@@ -9,6 +9,7 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
 - {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
 - {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
+- {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
 - {name: org.jwcarman.clew.api.ClewTool, hash: 19045184, hierarchicalHash: 1229b40}
 - {name: org.jwcarman.clew.api.ClewToolException, hash: 2719183662, hierarchicalHash: a213732e}
 - {name: org.jwcarman.clew.api.ElicitResult, hash: 1358791189, hierarchicalHash: 50fd8215}
@@ -18,6 +19,7 @@ classPath:
 - {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
 - {name: org.jwcarman.clew.api.ProtocolError, hash: 1248172118, hierarchicalHash: 4a659856}
 - {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
+- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3105357096, hierarchicalHash: b917fd28}
 - {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
 - {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
@@ -39,7 +41,7 @@ classPath:
   hierarchicalHash: a1d71ff5}
 - {name: org.jwcarman.clew.engine.completion.RegisteredCompletion, hash: 10222678, hierarchicalHash: 9bfc56}
 - {name: org.jwcarman.clew.engine.completion.package-info, hash: 3197314829, hierarchicalHash: be93270d}
-- {name: org.jwcarman.clew.engine.discover.DiscoverHandler, hash: 1965956726, hierarchicalHash: 752e1e76}
+- {name: org.jwcarman.clew.engine.discover.DiscoverHandler, hash: 3810824176, hierarchicalHash: e3248ff0}
 - {name: org.jwcarman.clew.engine.discover.package-info, hash: 1266624048, hierarchicalHash: 4b7f2630}
 - {name: org.jwcarman.clew.engine.dispatch.MethodHandler, hash: 145130747, hierarchicalHash: 8a684fb}
 - {name: org.jwcarman.clew.engine.dispatch.MethodRegistry, hash: 1584346843, hierarchicalHash: 5e6f36db}
@@ -66,12 +68,12 @@ classPath:
   hierarchicalHash: ae9d736}
 - {name: org.jwcarman.clew.engine.handler.internal.ArgumentResolver$ValueReader, hash: 1321568622,
   hierarchicalHash: 59af60a4}
-- {name: org.jwcarman.clew.engine.handler.internal.BindingIntrospection, hash: 4110126959,
-  hierarchicalHash: f4fb8f6f}
-- {name: org.jwcarman.clew.engine.handler.internal.BindingIntrospection$Unusable, hash: 3907353512,
-  hierarchicalHash: 1dde10b17}
-- {name: org.jwcarman.clew.engine.handler.internal.HandlerContext, hash: 1978073699,
-  hierarchicalHash: '75e70263'}
+- {name: org.jwcarman.clew.engine.handler.internal.BindingIntrospection, hash: 3272987388,
+  hierarchicalHash: c315d2fc}
+- {name: org.jwcarman.clew.engine.handler.internal.BindingIntrospection$Unusable, hash: 2603973831,
+  hierarchicalHash: 15e4b4fc3}
+- {name: org.jwcarman.clew.engine.handler.internal.HandlerContext, hash: 813111892,
+  hierarchicalHash: 30771a54}
 - {name: org.jwcarman.clew.engine.handler.internal.Invocation, hash: 3934435982, hierarchicalHash: ea82ba8e}
 - {name: org.jwcarman.clew.engine.handler.internal.UserValues, hash: 1973824106, hierarchicalHash: 75a62a6a}
 - {name: org.jwcarman.clew.engine.handler.internal.package-info, hash: 4218366275, hierarchicalHash: fb6f2943}
@@ -108,32 +110,39 @@ classPath:
 - {name: org.jwcarman.clew.engine.prompt.PromptSignature, hash: 2133830411, hierarchicalHash: 7f2fab0b}
 - {name: org.jwcarman.clew.engine.prompt.RegisteredPrompt, hash: 4055488338, hierarchicalHash: f1b9d752}
 - {name: org.jwcarman.clew.engine.prompt.package-info, hash: 3852215665, hierarchicalHash: e59c2571}
-- {name: org.jwcarman.clew.engine.replay.ElicitationShape, hash: 4261090545, hierarchicalHash: fdfb14f1}
-- {name: org.jwcarman.clew.engine.replay.ElicitationShape$Component, hash: 742031229,
-  hierarchicalHash: 12a35946e}
-- {name: org.jwcarman.clew.engine.replay.ElicitationShape$Kind, hash: 788032232, hierarchicalHash: 12cf37fd9}
-- {name: org.jwcarman.clew.engine.replay.ElicitationShape$Property, hash: 554955879,
-  hierarchicalHash: 11f0f0958}
+- {name: org.jwcarman.clew.engine.replay.ElicitationShape, hash: 1413856668, hierarchicalHash: 5445bd9c}
+- {name: org.jwcarman.clew.engine.replay.ElicitationShape$Component, hash: 1196129717,
+  hierarchicalHash: 9b913b51}
+- {name: org.jwcarman.clew.engine.replay.ElicitationShape$Kind, hash: 564685522, hierarchicalHash: 75ee286e}
+- {name: org.jwcarman.clew.engine.replay.ElicitationShape$Property, hash: 45741141,
+  hierarchicalHash: 56ffb1f1}
 - {name: org.jwcarman.clew.engine.replay.ElicitationShapes, hash: 3816189628, hierarchicalHash: e3766ebc}
 - {name: org.jwcarman.clew.engine.replay.ExactJson, hash: 1698536302, hierarchicalHash: 653d9b6e}
 - {name: org.jwcarman.clew.engine.replay.ExecutionIds, hash: 1517804085, hierarchicalHash: 5a77da35}
 - {name: org.jwcarman.clew.engine.replay.Fingerprint, hash: 2359168629, hierarchicalHash: 8c9e0e75}
 - {name: org.jwcarman.clew.engine.replay.InputRequiredSignal, hash: 272332519, hierarchicalHash: 103b76e7}
-- {name: org.jwcarman.clew.engine.replay.InputResponses, hash: 369339974, hierarchicalHash: 1603ae46}
-- {name: org.jwcarman.clew.engine.replay.InputResponses$Answer, hash: 950264858, hierarchicalHash: 4ea79260}
+- {name: org.jwcarman.clew.engine.replay.InputResponses, hash: 214939771, hierarchicalHash: ccfb87b}
+- {name: org.jwcarman.clew.engine.replay.InputResponses$Answer, hash: 2568217698, hierarchicalHash: a5e39cdd}
 - {name: org.jwcarman.clew.engine.replay.InvalidRequestState, hash: 2851201527, hierarchicalHash: a9f1e1f7}
-- {name: org.jwcarman.clew.engine.replay.Journal, hash: 2514609560, hierarchicalHash: 95e1e598}
+- {name: org.jwcarman.clew.engine.replay.Journal, hash: 2506216179, hierarchicalHash: 9561d2f3}
+- {name: org.jwcarman.clew.engine.replay.Journal$Sizes, hash: 4251358574, hierarchicalHash: 192c86861}
 - {name: org.jwcarman.clew.engine.replay.JournalEntry, hash: 3325840040, hierarchicalHash: c63c4aa8}
 - {name: org.jwcarman.clew.engine.replay.JournalEntry$Kind, hash: 3216663734, hierarchicalHash: 185f6af5e}
-- {name: org.jwcarman.clew.engine.replay.Replay, hash: 2972365080, hierarchicalHash: b12ab118}
+- {name: org.jwcarman.clew.engine.replay.Replay, hash: 3857128726, hierarchicalHash: e5e71d16}
 - {name: org.jwcarman.clew.engine.replay.ReplayKeys, hash: 387786038, hierarchicalHash: 171d2536}
 - {name: org.jwcarman.clew.engine.replay.ReplayRequest, hash: 3317600340, hierarchicalHash: c5be9054}
 - {name: org.jwcarman.clew.engine.replay.ReplaySettings, hash: 1866145387, hierarchicalHash: 6f3b1e6b}
 - {name: org.jwcarman.clew.engine.replay.RequestStateCodec, hash: 432647071, hierarchicalHash: 19c9ab9f}
-- {name: org.jwcarman.clew.engine.replay.Round, hash: 1003895028, hierarchicalHash: 3bd638f4}
-- {name: org.jwcarman.clew.engine.replay.Round$FailedStep, hash: 1390779650, hierarchicalHash: 8ebbd5f6}
-- {name: org.jwcarman.clew.engine.replay.Round$PendingInput, hash: 3139100623, hierarchicalHash: f6f118c3}
-- {name: org.jwcarman.clew.engine.replay.Round$Services, hash: 1437691005, hierarchicalHash: 9187a571}
+- {name: org.jwcarman.clew.engine.replay.Round, hash: 2757226397, hierarchicalHash: a457ef9d}
+- {name: org.jwcarman.clew.engine.replay.Round$Execution, hash: 1687411560, hierarchicalHash: 108ebcb05}
+- {name: org.jwcarman.clew.engine.replay.Round$FailedStep, hash: 2493487812, hierarchicalHash: 138f78a61}
+- {name: org.jwcarman.clew.engine.replay.Round$Mode, hash: 3977579260, hierarchicalHash: 1916cfa99}
+- {name: org.jwcarman.clew.engine.replay.Round$PendingInput, hash: 951377961, hierarchicalHash: dd0ccfc6}
+- {name: org.jwcarman.clew.engine.replay.Round$Recorder, hash: 3222958048, hierarchicalHash: 164725f7d}
+- {name: org.jwcarman.clew.engine.replay.Round$Services, hash: 1095527675, hierarchicalHash: e5a45c98}
+- {name: org.jwcarman.clew.engine.replay.Round$TaskInputs, hash: 1545074490, hierarchicalHash: 1006fe6d7}
+- {name: org.jwcarman.clew.engine.replay.TaskHandoff, hash: 229148859, hierarchicalHash: da888bb}
+- {name: org.jwcarman.clew.engine.replay.TaskHandoffSignal, hash: 2794681291, hierarchicalHash: a69373cb}
 - {name: org.jwcarman.clew.engine.replay.TokenPayload, hash: 3232984389, hierarchicalHash: c0b36d45}
 - {name: org.jwcarman.clew.engine.replay.package-info, hash: 3719177564, hierarchicalHash: ddae255c}
 - {name: org.jwcarman.clew.engine.resource.RegisteredResource, hash: 2764024114, hierarchicalHash: a4bfa932}
@@ -152,23 +161,46 @@ classPath:
 - {name: org.jwcarman.clew.engine.resource.internal.package-info, hash: 1148135886,
   hierarchicalHash: 446f29ce}
 - {name: org.jwcarman.clew.engine.resource.package-info, hash: 1330587193, hierarchicalHash: 4f4f2639}
-- {name: org.jwcarman.clew.engine.tool.RegisteredTool, hash: 4080449340, hierarchicalHash: f336b73c}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers, hash: 3022173651, hierarchicalHash: b422b5d3}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$1, hash: 1983552179, hierarchicalHash: 223caccbb}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$HeaderArgument, hash: 2109653245,
-  hierarchicalHash: 131e176d0}
+- {name: org.jwcarman.clew.engine.task.InMemoryTaskStore, hash: 1973548606, hierarchicalHash: 75a1f63e}
+- {name: org.jwcarman.clew.engine.task.Lease, hash: 2823271963, hierarchicalHash: a847b61b}
+- {name: org.jwcarman.clew.engine.task.TaskExecution, hash: 957134077, hierarchicalHash: 390cb4fd}
+- {name: org.jwcarman.clew.engine.task.TaskIds, hash: 1184288557, hierarchicalHash: 4696cf2d}
+- {name: org.jwcarman.clew.engine.task.TaskInput, hash: 2481706196, hierarchicalHash: 93ebd4d4}
+- {name: org.jwcarman.clew.engine.task.TaskPhase, hash: 1762133714, hierarchicalHash: 690806d2}
+- {name: org.jwcarman.clew.engine.task.TaskRecord, hash: 1141949281, hierarchicalHash: 4410c361}
+- {name: org.jwcarman.clew.engine.task.TaskRequest, hash: 3508786056, hierarchicalHash: d123d388}
+- {name: org.jwcarman.clew.engine.task.TaskRunner, hash: 4141330824, hierarchicalHash: f6d7b188}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$Settlement, hash: 3508228757, hierarchicalHash: 1c7f3041d}
+- {name: org.jwcarman.clew.engine.task.TaskSettings, hash: 2893983932, hierarchicalHash: ac7eb0bc}
+- {name: org.jwcarman.clew.engine.task.TaskSink, hash: 3795621312, hierarchicalHash: e23c95c0}
+- {name: org.jwcarman.clew.engine.task.TaskState, hash: 851078275, hierarchicalHash: 32ba6c83}
+- {name: org.jwcarman.clew.engine.task.TaskStore, hash: 3568559047, hierarchicalHash: d4b3e3c7}
+- {name: org.jwcarman.clew.engine.task.TaskWork, hash: 2797563454, hierarchicalHash: a6bf6e3e}
+- {name: org.jwcarman.clew.engine.task.package-info, hash: 1854022784, hierarchicalHash: '6e822480'}
+- {name: org.jwcarman.clew.engine.task.wire.TaskHandlers, hash: 2112069822, hierarchicalHash: 7de3a0be}
+- {name: org.jwcarman.clew.engine.task.wire.TaskResults, hash: 3684605396, hierarchicalHash: db9e9dd4}
+- {name: org.jwcarman.clew.engine.task.wire.TaskResults$1, hash: 2021253206, hierarchicalHash: 154187e2a}
+- {name: org.jwcarman.clew.engine.task.wire.TasksExtension, hash: 2420035681, hierarchicalHash: 903ed061}
+- {name: org.jwcarman.clew.engine.task.wire.package-info, hash: 1901667947, hierarchicalHash: 7159266b}
+- {name: org.jwcarman.clew.engine.tool.RegisteredTool, hash: 3824461996, hierarchicalHash: e3f4a8ac}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers, hash: 1261585727, hierarchicalHash: 4b32453f}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$1, hash: 2048694977, hierarchicalHash: 1bebc5c35}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$HeaderArgument, hash: 390185325,
+  hierarchicalHash: 627406ac}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Settler, hash: 1200135367, hierarchicalHash: 92bae206}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Tasks, hash: 3072617671, hierarchicalHash: 10256b206}
 - {name: org.jwcarman.clew.engine.tool.ToolRegistry, hash: 4057666094, hierarchicalHash: f1db122e}
 - {name: org.jwcarman.clew.engine.tool.ToolResultMapper, hash: 1696242299, hierarchicalHash: 651a9a7b}
 - {name: org.jwcarman.clew.engine.tool.ToolSchemaGenerator, hash: 2709450327, hierarchicalHash: a17eee57}
 - {name: org.jwcarman.clew.engine.tool.ToolSignature, hash: 3438291451, hierarchicalHash: ccf029fb}
 - {name: org.jwcarman.clew.engine.tool.package-info, hash: 1923359883, hierarchicalHash: 72a4248b}
-- {name: org.jwcarman.clew.http.ClewHttpCancelIT, hash: 2651909075, hierarchicalHash: 9e10ebd3}
-- {name: org.jwcarman.clew.http.ClewHttpCancelIT$App, hash: 2369519288, hierarchicalHash: 12b4cea8b}
-- {name: org.jwcarman.clew.http.ClewHttpCancelIT$App$1, hash: 1835016673, hierarchicalHash: 149c07e35}
-- {name: org.jwcarman.clew.http.ClewHttpCancelIT$Cancel_notification, hash: 2788341441,
-  hierarchicalHash: 14443a294}
-- {name: org.jwcarman.clew.http.ClewHttpCancelIT$IgnoredCancels, hash: 3539232931, hierarchicalHash: 198c9296a}
-- {name: org.jwcarman.clew.http.ClewHttpCancelIT$Probe, hash: 732601625, hierarchicalHash: c9bb88ec}
+- {name: org.jwcarman.clew.http.ClewHttpCancelIT, hash: 2861626202, hierarchicalHash: aa90f35a}
+- {name: org.jwcarman.clew.http.ClewHttpCancelIT$App, hash: 3622240032, hierarchicalHash: 18277f27a}
+- {name: org.jwcarman.clew.http.ClewHttpCancelIT$App$1, hash: 1894785513, hierarchicalHash: 197fb7ea5}
+- {name: org.jwcarman.clew.http.ClewHttpCancelIT$Cancel_notification, hash: 3228481010,
+  hierarchicalHash: 16affa94c}
+- {name: org.jwcarman.clew.http.ClewHttpCancelIT$IgnoredCancels, hash: 3904661695, hierarchicalHash: 1bb11310d}
+- {name: org.jwcarman.clew.http.ClewHttpCancelIT$Probe, hash: 794467625, hierarchicalHash: d9eb9083}
 - {name: org.jwcarman.clew.http.ClewHttpController, hash: 252026115, hierarchicalHash: f059d03}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest, hash: 1990362321, hierarchicalHash: 76a284d1}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest$CallerRecorder, hash: 1159410957,
@@ -194,35 +226,37 @@ classPath:
   hierarchicalHash: 161aae628}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest$Wire_body, hash: 3076909641,
   hierarchicalHash: 12e086f1a}
-- {name: org.jwcarman.clew.http.ClewHttpDisconnectIT, hash: 4054236432, hierarchicalHash: f1a6bd10}
-- {name: org.jwcarman.clew.http.ClewHttpDisconnectIT$App, hash: 3034640727, hierarchicalHash: 1a687ae67}
-- {name: org.jwcarman.clew.http.ClewHttpDisconnectIT$Client_disconnect, hash: 1798796494,
-  hierarchicalHash: 15cde31de}
-- {name: org.jwcarman.clew.http.ClewHttpDisconnectIT$Probe, hash: 3266172190, hierarchicalHash: 1b454922e}
+- {name: org.jwcarman.clew.http.ClewHttpDisconnectIT, hash: 2748498996, hierarchicalHash: a3d2c434}
+- {name: org.jwcarman.clew.http.ClewHttpDisconnectIT$App, hash: 1315172775, hierarchicalHash: f236b5db}
+- {name: org.jwcarman.clew.http.ClewHttpDisconnectIT$Client_disconnect, hash: 701264622,
+  hierarchicalHash: cd9f3722}
+- {name: org.jwcarman.clew.http.ClewHttpDisconnectIT$Probe, hash: 3365262646, hierarchicalHash: 16c68996a}
 - {name: org.jwcarman.clew.http.ClewHttpSettings, hash: 2569738743, hierarchicalHash: 992b19f7}
 - {name: org.jwcarman.clew.http.ClewHttpSettingsTest, hash: 2122195725, hierarchicalHash: 7e7e230d}
 - {name: org.jwcarman.clew.http.ClewHttpSettingsTest$Body_limit, hash: 780693742, hierarchicalHash: ad0693fb}
 - {name: org.jwcarman.clew.http.ClewHttpSettingsTest$Defaults, hash: 3569225690, hierarchicalHash: 1533c32e7}
 - {name: org.jwcarman.clew.http.ClewHttpSettingsTest$Origins, hash: 3818769045, hierarchicalHash: 1621beda2}
 - {name: org.jwcarman.clew.http.ClewHttpSettingsTest$Timeout, hash: 2903422834, hierarchicalHash: 12b8cda7f}
-- {name: org.jwcarman.clew.http.ClewHttpTimeoutIT, hash: 2588884951, hierarchicalHash: 9a4f3fd7}
-- {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$App, hash: 4073439175, hierarchicalHash: 18d1aff9e}
-- {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$Probe, hash: 1311166604, hierarchicalHash: e8761063}
-- {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$Request_timeout, hash: 2200759930,
-  hierarchicalHash: 11d7c2e51}
+- {name: org.jwcarman.clew.http.ClewHttpTimeoutIT, hash: 3327870752, hierarchicalHash: c65b4720}
+- {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$App, hash: 2589900831, hierarchicalHash: 160ba073f}
+- {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$Probe, hash: 1410257060, hierarchicalHash: 11a6a17c4}
+- {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$Request_timeout, hash: 786230430,
+  hierarchicalHash: f53833be}
 - {name: org.jwcarman.clew.http.ErrorStatus, hash: 2748548655, hierarchicalHash: a3d3862f}
 - {name: org.jwcarman.clew.http.ErrorStatusTest, hash: 3180917392, hierarchicalHash: bd98f290}
 - {name: org.jwcarman.clew.http.ErrorStatusTest$Client_errors, hash: 406691393, hierarchicalHash: d5d690d1}
 - {name: org.jwcarman.clew.http.ErrorStatusTest$Everything_else, hash: 2492901485, hierarchicalHash: 1522f9afd}
-- {name: org.jwcarman.clew.http.HeaderValidator, hash: 1943371238, hierarchicalHash: 73d57de6}
-- {name: org.jwcarman.clew.http.HeaderValidatorTest, hash: 142570229, hierarchicalHash: 87f72f5}
+- {name: org.jwcarman.clew.http.HeaderValidator, hash: 4239110121, hierarchicalHash: fcabafe9}
+- {name: org.jwcarman.clew.http.HeaderValidatorTest, hash: 3495268257, hierarchicalHash: d0558fa1}
 - {name: org.jwcarman.clew.http.HeaderValidatorTest$Method_header, hash: 1623893665,
-  hierarchicalHash: 694a1996}
-- {name: org.jwcarman.clew.http.HeaderValidatorTest$Name_header, hash: 1328975078, hierarchicalHash: 57b5ffdb}
-- {name: org.jwcarman.clew.http.HeaderValidatorTest$Param_headers, hash: 2128874677,
-  hierarchicalHash: 87637faa}
+  hierarchicalHash: '131203642'}
+- {name: org.jwcarman.clew.http.HeaderValidatorTest$Name_header, hash: 1328975078, hierarchicalHash: 11f8c1c87}
+- {name: org.jwcarman.clew.http.HeaderValidatorTest$Param_headers, hash: 1767248109,
+  hierarchicalHash: 139aba08e}
 - {name: org.jwcarman.clew.http.HeaderValidatorTest$Protocol_version, hash: 1380830387,
-  hierarchicalHash: 5acd3fa8}
+  hierarchicalHash: 122a35c54}
+- {name: org.jwcarman.clew.http.HeaderValidatorTest$Task_methods, hash: 1440587790,
+  hierarchicalHash: 126332faf}
 - {name: org.jwcarman.clew.http.HttpResponseSink, hash: 250105418, hierarchicalHash: ee84e4a}
 - {name: org.jwcarman.clew.http.HttpResponseSink$Mode, hash: 3295884443, hierarchicalHash: d35b82e5}
 - {name: org.jwcarman.clew.http.HttpResponseSinkTest, hash: 2432308459, hierarchicalHash: 90fa14eb}
@@ -240,18 +274,18 @@ classPath:
 - {name: org.jwcarman.clew.http.RequestLifecycleTest$Closing, hash: 2216095175, hierarchicalHash: 1126daf01}
 - {name: org.jwcarman.clew.http.RequestLifecycleTest$Initial_state, hash: 2175822489,
   hierarchicalHash: 110072bd3}
-- {name: org.jwcarman.clew.http.ResponseThreadingIT, hash: 2415104382, hierarchicalHash: 8ff3917e}
-- {name: org.jwcarman.clew.http.ResponseThreadingIT$App, hash: 2901716792, hierarchicalHash: 13ce840b6}
-- {name: org.jwcarman.clew.http.ResponseThreadingIT$RecordingResponse, hash: 294866173,
-  hierarchicalHash: 1657a1989}
+- {name: org.jwcarman.clew.http.ResponseThreadingIT, hash: 1772001506, hierarchicalHash: 699e98e2}
+- {name: org.jwcarman.clew.http.ResponseThreadingIT$App, hash: 2665459608, hierarchicalHash: 1087e487a}
+- {name: org.jwcarman.clew.http.ResponseThreadingIT$RecordingResponse, hash: 3804187826,
+  hierarchicalHash: 2105120a2}
 - {name: org.jwcarman.clew.http.ResponseThreadingIT$RecordingResponse$ReleasingStream,
-  hash: 1927629913, hierarchicalHash: 16235eb5e}
+  hash: 3561835673, hierarchicalHash: 294c9eb53}
 - {name: org.jwcarman.clew.http.ResponseThreadingIT$RecordingResponse$ReleasingWriter,
-  hash: 1622217754, hierarchicalHash: '72446117'}
-- {name: org.jwcarman.clew.http.ResponseThreadingIT$Status_and_headers, hash: 284644266,
-  hierarchicalHash: a0eae528}
-- {name: org.jwcarman.clew.http.ResponseThreadingIT$Streaming, hash: 1895757765, hierarchicalHash: 100f28943}
-- {name: org.jwcarman.clew.http.ResponseThreadingIT$Write, hash: 4222732951, hierarchicalHash: 18ba55c15}
+  hash: 2447971398, hierarchicalHash: 174a860f8}
+- {name: org.jwcarman.clew.http.ResponseThreadingIT$Status_and_headers, hash: 970609698,
+  hierarchicalHash: a378ed04}
+- {name: org.jwcarman.clew.http.ResponseThreadingIT$Streaming, hash: 1083308077, hierarchicalHash: aa30910f}
+- {name: org.jwcarman.clew.http.ResponseThreadingIT$Write, hash: 500746931, hierarchicalHash: '87776395'}
 - {name: org.jwcarman.clew.http.TestEngines, hash: 1618886936, hierarchicalHash: '607e4118'}
 - {name: org.jwcarman.clew.http.TestEngines$Name, hash: 1011834805, hierarchicalHash: 9ccda0cd}
 - {name: org.jwcarman.clew.http.TestEngines$Tools, hash: 3162534539, hierarchicalHash: 11cfeb3a3}
@@ -265,11 +299,13 @@ classPath:
 - {name: org.jwcarman.clew.model.CompleteResult, hash: 2823633453, hierarchicalHash: a84d3a2d}
 - {name: org.jwcarman.clew.model.CompleteResult$Completion, hash: 3904794171, hierarchicalHash: 1910ba868}
 - {name: org.jwcarman.clew.model.ContentBlock, hash: 1981594367, hierarchicalHash: 761cbaff}
+- {name: org.jwcarman.clew.model.CreateTaskResult, hash: 189877827, hierarchicalHash: b514e43}
 - {name: org.jwcarman.clew.model.DiscoverResult, hash: 3879561734, hierarchicalHash: e73d6a06}
 - {name: org.jwcarman.clew.model.ElicitRequest, hash: 3775409786, hierarchicalHash: e1082e7a}
 - {name: org.jwcarman.clew.model.ElicitRequestFormParams, hash: 2877834023, hierarchicalHash: ab884327}
 - {name: org.jwcarman.clew.model.EmbeddedResource, hash: 1333881853, hierarchicalHash: 4f816bfd}
 - {name: org.jwcarman.clew.model.GetPromptResult, hash: 1328411752, hierarchicalHash: 4f2df468}
+- {name: org.jwcarman.clew.model.GetTaskResult, hash: 3070815002, hierarchicalHash: b708eb1a}
 - {name: org.jwcarman.clew.model.Icon, hash: 443229781, hierarchicalHash: 1a6b2655}
 - {name: org.jwcarman.clew.model.ImageContent, hash: 1072580260, hierarchicalHash: 3fee46a4}
 - {name: org.jwcarman.clew.model.Implementation, hash: 1091209795, hierarchicalHash: 410a8a43}
@@ -288,13 +324,14 @@ classPath:
 - {name: org.jwcarman.clew.model.ResourceContents, hash: 3112249490, hierarchicalHash: b9812892}
 - {name: org.jwcarman.clew.model.ResourceLink, hash: 641989081, hierarchicalHash: 2643f9d9}
 - {name: org.jwcarman.clew.model.ResourceTemplate, hash: 1820352418, hierarchicalHash: 6c805fa2}
-- {name: org.jwcarman.clew.model.ResultType, hash: 1716871666, hierarchicalHash: 665561f2}
+- {name: org.jwcarman.clew.model.ResultType, hash: 922576237, hierarchicalHash: 36fd656d}
 - {name: org.jwcarman.clew.model.Role, hash: 3269472116, hierarchicalHash: c2e02f74}
 - {name: org.jwcarman.clew.model.ServerCapabilities, hash: 1662474761, hierarchicalHash: 63175a09}
 - {name: org.jwcarman.clew.model.ServerCapabilities$Completions, hash: 1817046638, hierarchicalHash: cf654877}
 - {name: org.jwcarman.clew.model.ServerCapabilities$Prompts, hash: 3625118498, hierarchicalHash: 13b2a452b}
 - {name: org.jwcarman.clew.model.ServerCapabilities$Resources, hash: 2301561362, hierarchicalHash: ec46641b}
 - {name: org.jwcarman.clew.model.ServerCapabilities$Tools, hash: 4200982035, hierarchicalHash: 15d7d401c}
+- {name: org.jwcarman.clew.model.TaskStatus, hash: 1618062430, hierarchicalHash: 6071ac5e}
 - {name: org.jwcarman.clew.model.TextContent, hash: 1506549454, hierarchicalHash: 59cc1ece}
 - {name: org.jwcarman.clew.model.TextResourceContents, hash: 3849727756, hierarchicalHash: e5762f0c}
 - {name: org.jwcarman.clew.model.Tool, hash: 1841063294, hierarchicalHash: 6dbc657e}
@@ -1633,7 +1670,7 @@ files:
   classes:
   - name: org.jwcarman.clew.http.HeaderValidator
     mutants:
-    - line: 68
+    - line: 78
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
@@ -1644,7 +1681,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 80
+    - line: 90
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1655,7 +1692,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 83
+    - line: 93
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1666,7 +1703,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 83
+    - line: 93
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1677,7 +1714,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 87
+    - line: 97
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1688,7 +1725,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 87
+    - line: 97
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1699,7 +1736,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 88
+    - line: 98
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1709,7 +1746,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HeaderValidatorTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 95
+    - line: 105
       method: validateProtocolVersion
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ltools/jackson/databind/JsonNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1718,7 +1755,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 95
+    - line: 105
       method: validateProtocolVersion
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ltools/jackson/databind/JsonNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1729,7 +1766,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 99
+    - line: 109
       method: validateProtocolVersion
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ltools/jackson/databind/JsonNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1740,7 +1777,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 99
+    - line: 109
       method: validateProtocolVersion
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ltools/jackson/databind/JsonNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1751,7 +1788,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 106
+    - line: 116
       method: validateName
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1759,7 +1796,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HeaderValidatorTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 106
+    - line: 116
       method: validateName
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1769,7 +1806,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HeaderValidatorTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 107
+    - line: 117
       method: validateName
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1779,7 +1816,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HeaderValidatorTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 107
+    - line: 117
       method: validateName
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1789,7 +1826,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HeaderValidatorTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 109
+    - line: 119
       method: validateName
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1799,7 +1836,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HeaderValidatorTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 109
+    - line: 119
       method: validateName
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1809,7 +1846,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HeaderValidatorTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 110
+    - line: 120
       method: validateName
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1819,7 +1856,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HeaderValidatorTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 110
+    - line: 120
       method: validateName
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1829,7 +1866,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HeaderValidatorTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 126
+    - line: 136
       method: paramHeaders
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
@@ -1840,7 +1877,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 126
+    - line: 136
       method: paramHeaders
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -1851,7 +1888,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 126
+    - line: 136
       method: paramHeaders
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1862,7 +1899,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 126
+    - line: 136
       method: paramHeaders
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1873,7 +1910,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 132
+    - line: 142
       method: paramHeaders
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1884,7 +1921,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 143
+    - line: 153
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1895,7 +1932,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 143
+    - line: 153
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1904,7 +1941,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 144
+    - line: 154
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1913,7 +1950,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 146
+    - line: 156
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1924,7 +1961,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 146
+    - line: 156
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1935,7 +1972,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 149
+    - line: 159
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1946,7 +1983,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
         org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 153
+    - line: 163
       method: mismatch
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException$ProtocolError;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
