@@ -597,6 +597,36 @@ class TaskRunnerTest {
     }
 
     @Test
+    void a_journal_write_racing_a_lease_renewal_is_recorded_and_the_task_keeps_running()
+        throws InterruptedException {
+      AtomicBoolean once = new AtomicBoolean();
+      // The heartbeat renews between the write's read of its leases and the store call.
+      store.beforeUpdate(id -> {
+        if (once.compareAndSet(false, true)) {
+          clock.advance(Duration.ofSeconds(1));
+          heartbeat.beat();
+        }
+      });
+      AtomicInteger stepTwoRuns = new AtomicInteger();
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.step("one", String.class, () -> "a");
+            ctx.step("two", Integer.class, stepTwoRuns::incrementAndGet);
+            return RESULT;
+          });
+      threads.joinAll();
+      store.beforeUpdate(id -> {});
+
+      assertThat(once).isTrue();
+      assertThat(stored().lease()).isNull();
+      assertThat(stepTwoRuns).hasValue(1);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().journal()).hasSize(2);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
     void the_journal_is_persisted_after_each_step_before_the_next_runs()
         throws InterruptedException {
       List<Integer> sizes = new CopyOnWriteArrayList<>();

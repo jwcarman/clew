@@ -18,8 +18,11 @@ package org.jwcarman.clew.engine.task;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -288,13 +291,24 @@ public final class TaskRunner implements AutoCloseable {
    * Makes a fenced write under each of the execution's leases in turn, until one applies: the store
    * applies it only while the task is working under that lease.
    *
+   * <p>When every lease read is refused, the leases are read again and any new one is tried: a
+   * heartbeat may have renewed the lease between the read and the store call. The renewal names its
+   * lease ({@link TaskExecution#renewing}) before the store applies it, so a second read sees it.
+   * The write is refused only when no lease is left untried.
+   *
    * @return whether the write applied
    */
   private static boolean fenced(TaskExecution execution, Predicate<Lease> write) {
-    for (Lease held : execution.leases()) {
-      if (write.test(held)) {
-        return true;
+    Set<Lease> tried = new HashSet<>();
+    List<Lease> untried = execution.leases();
+    while (!untried.isEmpty()) {
+      for (Lease held : untried) {
+        tried.add(held);
+        if (write.test(held)) {
+          return true;
+        }
       }
+      untried = execution.leases().stream().filter(lease -> !tried.contains(lease)).toList();
     }
     return false;
   }

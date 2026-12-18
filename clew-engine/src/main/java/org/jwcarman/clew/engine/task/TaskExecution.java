@@ -28,8 +28,9 @@ import java.util.function.Consumer;
  * last word.
  *
  * <p>The lease fences the execution's writes: a write applies only while the stored lease is this
- * execution's own. While the heartbeat renews it, the renewed lease is accepted as well, so a write
- * racing the renewal is not refused.
+ * execution's own. While the heartbeat renews it, the renewed lease is accepted as well, and a
+ * write refused under the leases it read reads them again, so a write racing the renewal is not
+ * refused.
  */
 final class TaskExecution {
 
