@@ -141,10 +141,22 @@ public final class HandlerFailures {
    * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
    */
   public ClewException nullResult(String handlerLabel) {
+    return badResult(handlerLabel, "returned null");
+  }
+
+  /**
+   * Returns the JSON-RPC error for a handler whose result is its own fault (it returned null, or a
+   * list holding null): it is logged at WARN and the client gets only an internal error.
+   *
+   * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
+   * @param problem what the handler did, such as {@code "returned null"}
+   */
+  public ClewException badResult(String handlerLabel, String problem) {
     LOG.warn(
-        "{} returned null; the client was told only \"{}\". Return a value, or throw"
+        "{} {}; the client was told only \"{}\". Return a value, or throw"
             + " ClewProtocolException to send a protocol error.",
         LogSafe.clientString(handlerLabel),
+        problem,
         ErrorCodes.INTERNAL_ERROR_MESSAGE);
     return new ClewException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
   }

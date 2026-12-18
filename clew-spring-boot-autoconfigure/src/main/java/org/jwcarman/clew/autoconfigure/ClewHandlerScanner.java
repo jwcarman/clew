@@ -95,12 +95,17 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
   }
 
-  /** The collaborators that describe tools, run them and map their outcomes. */
-  record ToolServices(
+  /**
+   * The collaborators that describe, run and answer for every kind of handler; later primitives add
+   * their registries here.
+   */
+  record HandlerServices(
       ToolRegistry tools,
       ToolSchemaGenerator schemas,
       ToolResultMapper resultMapper,
-      ExceptionTranslators translators) {}
+      ExceptionTranslators translators,
+      PromptRegistry prompts,
+      HandlerFailures failures) {}
 
   private final ConfigurableListableBeanFactory beanFactory;
   private final ToolRegistry tools;
@@ -115,9 +120,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
 
   ClewHandlerScanner(
       ConfigurableListableBeanFactory beanFactory,
-      ToolServices services,
-      PromptRegistry prompts,
-      HandlerFailures failures,
+      HandlerServices services,
       MethodRegistry methods,
       Implementation serverInfo,
       ObjectMapper json) {
@@ -126,8 +129,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.schemas = services.schemas();
     this.resultMapper = services.resultMapper();
     this.translators = services.translators();
-    this.prompts = prompts;
-    this.failures = failures;
+    this.prompts = services.prompts();
+    this.failures = services.failures();
     this.methods = methods;
     this.serverInfo = serverInfo;
     this.json = json;
@@ -227,6 +230,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     boolean proxied = AopUtils.isAopProxy(bean);
     for (Method method : handlerMethods) {
+      requireOnePrimitive(beanName, userClass, method);
       if (proxied && Modifier.isFinal(method.getModifiers())) {
         throw new IllegalStateException(
             ("Bean '%s' is a proxy, but its %s method %s.%s is final, so the proxy cannot"
@@ -239,6 +243,21 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
                     method.getName()));
       }
       found.add(new Found(beanName, userClass, method, bean));
+    }
+  }
+
+  /** A method is one handler: two or more handler annotations on it fail startup. */
+  private static void requireOnePrimitive(String beanName, Class<?> userClass, Method method) {
+    long count = HANDLER_ANNOTATIONS.stream().filter(method::isAnnotationPresent).count();
+    if (count > 1) {
+      throw new IllegalStateException(
+          ("Bean '%s': method %s.%s carries %s, but a method can be only one kind of handler."
+                  + " Keep one annotation and move the other to its own method.")
+              .formatted(
+                  beanName,
+                  userClass.getName(),
+                  method.getName(),
+                  annotationNames(List.of(method))));
     }
   }
 

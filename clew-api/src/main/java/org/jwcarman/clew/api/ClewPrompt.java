@@ -28,7 +28,8 @@ import java.lang.annotation.Target;
  * <p>The method must be a public instance method, and not {@code final} on a proxied bean;
  * otherwise startup fails. Prompts are registered only from singleton beans declared directly, as
  * tools are. The prompt name travels in the {@code Mcp-Name} HTTP header, so it must be printable
- * ASCII.
+ * ASCII. A method carries only one clew handler annotation: a prompt method that is also annotated
+ * as a tool (or any other handler) fails startup.
  *
  * <p><strong>Arguments.</strong> Each parameter is a prompt argument, named and described with
  * {@link ClewParam}; a {@link ClewContext} parameter is not. Prompt arguments arrive as strings, so
@@ -36,13 +37,17 @@ import java.lang.annotation.Target;
  * of one of those; any other type fails startup naming the parameter. An {@code Optional}
  * parameter, or one with {@code @ClewParam(required = false)}, is an optional argument. A missing
  * required argument, or a value that cannot be read into its parameter's type, fails the request
- * with invalid params naming the argument; arguments the method does not declare are ignored.
+ * with invalid params naming the argument. Every argument value the client sends must be a JSON
+ * string, whether the method declares it or not: any other value, {@code null} included, fails the
+ * request with invalid params naming the argument. String arguments the method does not declare are
+ * ignored.
  *
  * <p><strong>Results.</strong> The method returns a {@code String} (one user text message), any
  * content block such as {@code TextContent} or {@code ImageContent} (one user message), a {@code
- * PromptMessage}, a {@code List<PromptMessage>}, or a whole {@code GetPromptResult}, which is sent
- * as it is. Any other return type, {@code void} included, fails startup. Returning {@code null} is
- * a failure: the client gets an internal error and the server logs a warning.
+ * PromptMessage}, a {@code List<PromptMessage>} (or a subtype, or {@code List<? extends
+ * PromptMessage>}), or a whole {@code GetPromptResult}, which is sent as it is. Any other return
+ * type, {@code void} included, fails startup. Returning {@code null}, or a list holding {@code
+ * null}, is a failure: the client gets an internal error and the server logs a warning.
  *
  * <p><strong>Errors.</strong> To fail the request with a JSON-RPC error the client sees, throw
  * {@link ClewProtocolException}, or register a {@link ClewExceptionTranslator} that returns a

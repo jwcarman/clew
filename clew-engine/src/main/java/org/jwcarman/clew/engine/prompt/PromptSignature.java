@@ -72,7 +72,7 @@ public record PromptSignature(
     if (!isPromptResult(handler.resultType())) {
       throw new IllegalStateException(
           ("%s returns %s, which a prompt cannot return; return String, a ContentBlock,"
-                  + " PromptMessage, List<PromptMessage> or GetPromptResult")
+                  + " PromptMessage, a List of PromptMessage or GetPromptResult")
               .formatted(subject, handler.resultType().type().getTypeName()));
     }
     ClewPrompt prompt = method.getAnnotation(ClewPrompt.class);
@@ -87,15 +87,22 @@ public record PromptSignature(
 
   private static boolean isPromptResult(TypeRef<?> type) {
     Class<?> erasure = type.erasure();
-    if (erasure == List.class) {
-      return type.typeArgument(List.class, 0)
-          .filter(element -> element.erasure() == PromptMessage.class)
-          .isPresent();
+    if (List.class.isAssignableFrom(erasure)) {
+      return type.typeArgument(List.class, 0).filter(PromptSignature::isMessageType).isPresent();
     }
     return erasure == String.class
         || ContentBlock.class.isAssignableFrom(erasure)
         || erasure == PromptMessage.class
         || erasure == GetPromptResult.class;
+  }
+
+  /** {@code PromptMessage}, or a wildcard bounded above by it ({@code ? extends PromptMessage}). */
+  private static boolean isMessageType(TypeRef<?> element) {
+    if (element.isWildcard()) {
+      return element.upperBounds().stream()
+          .anyMatch(bound -> bound.erasure() == PromptMessage.class);
+    }
+    return element.erasure() == PromptMessage.class;
   }
 
   private static String emptyToNull(String value) {

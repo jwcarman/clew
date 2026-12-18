@@ -16,7 +16,9 @@
 package org.jwcarman.clew.engine.prompt;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -124,6 +126,7 @@ public final class PromptHandlers {
     } else if (!arguments.isObject()) {
       throw new ClewException.InvalidParams("prompts/get arguments must be an object");
     }
+    requireStringValues(arguments);
     String promptName = prompt.signature().name();
     HandlerContext context =
         new HandlerContext(
@@ -141,7 +144,23 @@ public final class PromptHandlers {
     if (value == null) {
       throw failures.nullResult(label);
     }
+    if (value instanceof List<?> messages && messages.stream().anyMatch(Objects::isNull)) {
+      throw failures.badResult(label, "returned a null message in its list");
+    }
     return render(promptName, value, prompt.signature().description());
+  }
+
+  /**
+   * Prompt arguments are a map of strings (spec {@code GetPromptRequestParams.arguments}), so every
+   * value must be a JSON string, whether or not the prompt declares it.
+   */
+  private static void requireStringValues(JsonNode arguments) {
+    for (Map.Entry<String, JsonNode> argument : arguments.properties()) {
+      if (!argument.getValue().isString()) {
+        throw new ClewException.InvalidParams(
+            "Argument '%s' must be a string".formatted(LogSafe.clientString(argument.getKey())));
+      }
+    }
   }
 
   /**

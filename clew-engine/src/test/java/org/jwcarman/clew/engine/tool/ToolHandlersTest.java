@@ -425,7 +425,7 @@ class ToolHandlersTest {
     }
 
     @Test
-    void tools_capability_and_methods_only_with_tools() {
+    void tools_methods_only_with_tools() {
       MethodRegistry empty = new MethodRegistry();
       ExceptionTranslators none = new ExceptionTranslators(List.of());
 

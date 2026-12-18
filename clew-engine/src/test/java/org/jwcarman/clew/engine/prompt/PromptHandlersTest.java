@@ -318,6 +318,25 @@ class PromptHandlersTest {
       assertThat(text(onlyResult(), 0)).isEqualTo("About tides with a context");
     }
 
+    static Stream<Arguments> non_string_arguments() {
+      return Stream.of(
+          arguments(named("a_number", "{\"name\":\"Ada\",\"times\":3}"), "times"),
+          arguments(named("json_null", "{\"name\":null}"), "name"),
+          arguments(named("an_object", "{\"name\":{\"first\":\"Ada\"}}"), "name"),
+          arguments(named("an_undeclared_extra", "{\"name\":\"Ada\",\"extra\":true}"), "extra"),
+          arguments(named("a_forged_name", "{\"name\":\"Ada\",\"a\\nb\":1}"), "ab"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("non_string_arguments")
+    void a_non_string_argument_is_invalid_params_naming_it(String arguments, String named) {
+      get("{\"name\":\"greeting\",\"arguments\":" + arguments + "}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Argument '" + named + "' must be a string");
+    }
+
     @Test
     void extra_argument_is_ignored() {
       get("{\"name\":\"greeting\",\"arguments\":{\"name\":\"Ada\",\"unknown\":\"x\"}}");
@@ -440,15 +459,17 @@ class PromptHandlersTest {
   class Rendering {
 
     @Test
-    void a_result_that_cannot_be_mapped_is_internal_error_and_a_warning() {
+    void a_null_message_is_the_prompts_failure_and_a_warning() {
       get("{\"name\":\"holey\"}");
 
       assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(warnings())
           .singleElement()
           .satisfies(event -> {
-            assertThat(event.getFormattedMessage()).contains("prompt 'holey'");
-            assertThat(event.getThrowableProxy()).isNotNull();
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
+            assertThat(event.getFormattedMessage())
+                .contains("prompt 'holey'")
+                .contains("null message");
           });
     }
   }

@@ -105,7 +105,7 @@ public class ClewEngineAutoConfiguration {
     return new ExceptionTranslators(ordered);
   }
 
-  /** The one failure policy of every non-tool handler; not an override seam. */
+  /** The one failure policy of every handler; not an override seam. */
   @Bean
   HandlerFailures clewHandlerFailures(ExceptionTranslators translators) {
     return new HandlerFailures(translators, JSON);
@@ -116,29 +116,30 @@ public class ClewEngineAutoConfiguration {
     return new ClewEngine(methods);
   }
 
+  @Bean
+  ClewHandlerScanner.HandlerServices clewHandlerServices(
+      ToolRegistry tools,
+      ToolSchemaGenerator schemas,
+      ToolResultMapper resultMapper,
+      ExceptionTranslators translators,
+      PromptRegistry prompts,
+      HandlerFailures failures) {
+    return new ClewHandlerScanner.HandlerServices(
+        tools, schemas, resultMapper, translators, prompts, failures);
+  }
+
   // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,
   // and no handler would be registered.
   @Bean
   @Lazy(false)
   ClewHandlerScanner clewHandlerScanner(
       ConfigurableListableBeanFactory beanFactory,
-      ToolRegistry tools,
-      ToolSchemaGenerator schemas,
-      ToolResultMapper resultMapper,
-      ExceptionTranslators translators,
-      PromptRegistry prompts,
-      HandlerFailures failures,
+      ClewHandlerScanner.HandlerServices services,
       MethodRegistry methods,
       ClewProperties properties,
       Environment environment) {
     return new ClewHandlerScanner(
-        beanFactory,
-        new ClewHandlerScanner.ToolServices(tools, schemas, resultMapper, translators),
-        prompts,
-        failures,
-        methods,
-        serverInfo(properties.server(), environment),
-        JSON);
+        beanFactory, services, methods, serverInfo(properties.server(), environment), JSON);
   }
 
   private static Implementation serverInfo(ClewProperties.Server server, Environment environment) {

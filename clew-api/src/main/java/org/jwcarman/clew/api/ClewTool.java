@@ -26,9 +26,10 @@ import java.lang.annotation.Target;
  * method alone is not seen, and the scanner warns about it at startup.
  *
  * <p>The method must be a public instance method, and not {@code final} on a proxied bean;
- * otherwise startup fails. Tools are registered only from singleton beans declared directly: a
- * prototype or scoped bean, or a {@code FactoryBean} product, with tool methods gets a startup
- * warning instead. The tool name travels in the {@code Mcp-Name} HTTP header, so it must be
+ * otherwise startup fails, as it does for a method that carries another clew handler annotation
+ * (such as {@link ClewPrompt}) as well. Tools are registered only from singleton beans declared
+ * directly: a prototype or scoped bean, or a {@code FactoryBean} product, with tool methods gets a
+ * startup warning instead. The tool name travels in the {@code Mcp-Name} HTTP header, so it must be
  * printable ASCII.
  *
  * <p>Each parameter is an argument, except a {@link ClewContext} parameter, which receives the

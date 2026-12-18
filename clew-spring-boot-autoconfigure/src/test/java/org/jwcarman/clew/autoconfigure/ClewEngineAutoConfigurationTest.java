@@ -112,6 +112,15 @@ class ClewEngineAutoConfigurationTest {
     }
   }
 
+  /** A method that is both a tool and a prompt, which fails startup. */
+  public static class ToolAndPrompt {
+    @ClewTool
+    @ClewPrompt
+    public String both() {
+      return "both";
+    }
+  }
+
   /** An interface that carries the prompt annotation on its method only. */
   public interface AnnotatedPrompt {
     @ClewPrompt
@@ -517,6 +526,19 @@ class ClewEngineAutoConfigurationTest {
             JsonNode capabilities = call(context, "server/discover", "{}").get("capabilities");
             assertThat(capabilities.has("tools")).isTrue();
             assertThat(capabilities.has("prompts")).isTrue();
+          });
+    }
+
+    @Test
+    void a_method_with_two_handler_annotations_fails_startup_naming_them() {
+      runner
+          .withBean("twoFaced", ToolAndPrompt.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("twoFaced")
+                .contains(ToolAndPrompt.class.getName() + ".both")
+                .contains("@ClewTool, @ClewPrompt");
           });
     }
 

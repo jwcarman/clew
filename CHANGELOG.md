@@ -76,16 +76,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ClewContext` parameter is not one) and must be a `String`, a primitive or its wrapper, an
   enum, or an `Optional` of one of those; any other type fails startup naming the parameter. A
   prompt returns a `String` (one user text message), any content block (one user message), a
-  `PromptMessage`, a `List<PromptMessage>` (sent with the prompt's description) or a whole
+  `PromptMessage`, a `List<PromptMessage>` (or a subtype, or `List<? extends PromptMessage>`;
+  sent with the prompt's description) or a whole
   `GetPromptResult` (sent as it is, a null `resultType` becoming `complete`); any other return
   type fails startup. `prompts/get` answers -32602 for a missing or non-string `name`, an
   unknown prompt (`Unknown prompt: <name>`), non-object `arguments` or a missing required
-  argument (naming it); extra arguments are ignored. A prompt that throws gets -32603
+  argument (naming it). Prompt arguments are a map of strings, so every argument value must be a
+  JSON string, declared or not: any other value, `null` included, gets -32602 naming the
+  argument; extra string arguments are ignored. A prompt that throws gets -32603
   "Internal error" and a WARN unless it throws `ClewProtocolException` (or a translator returns
-  a `ProtocolError`); a prompt that returns `null` gets -32603 and a WARN. The
+  a `ProtocolError`); a prompt that returns `null`, or a list holding `null`, gets -32603 and a
+  WARN. The
   `Mcp-Name` header must equal `params.name` on `prompts/get`, as on `tools/call`. Prompt
   methods follow the startup rules of tool methods, and a duplicate prompt name fails startup
-  naming both beans.
+  naming both beans. A method carrying two clew handler annotations (say `@ClewTool` and
+  `@ClewPrompt`) fails startup naming the bean, the method and the annotations.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema.

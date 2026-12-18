@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -119,11 +120,26 @@ class PromptSignatureTest {
     }
 
     @ClewPrompt
+    public ArrayList<PromptMessage> arrayList() {
+      return new ArrayList<>();
+    }
+
+    @ClewPrompt
+    public List<? extends PromptMessage> wildcardMessages() {
+      return List.of();
+    }
+
+    @ClewPrompt
+    public List<? extends Object> wildcardObjects() {
+      return List.of();
+    }
+
+    @ClewPrompt
     public GetPromptResult result() {
       return null;
     }
 
-    @ClewPrompt(name = "café")
+    @ClewPrompt(name = "caf\u00e9")
     public String nonAsciiName() {
       return "";
     }
@@ -223,13 +239,23 @@ class PromptSignatureTest {
 
     @ParameterizedTest
     @ValueSource(
-        strings = {"codeReview", "text", "image", "block", "message", "messages", "result"})
+        strings = {
+          "codeReview",
+          "text",
+          "image",
+          "block",
+          "message",
+          "messages",
+          "arrayList",
+          "wildcardMessages",
+          "result"
+        })
     void supported_return_types_are_accepted(String method) {
       assertThat(signature(method).handler().method()).isEqualTo(declared(method));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"number", "nothing", "strings"})
+    @ValueSource(strings = {"number", "nothing", "strings", "wildcardObjects"})
     void unsupported_return_type_fails_startup(String method) {
       var m = declared(method);
 

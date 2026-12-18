@@ -423,6 +423,19 @@ class HandlerFailuresTest {
     }
 
     @Test
+    void a_bad_result_is_an_internal_error_with_one_warning_naming_the_problem() {
+      ClewException error = failures.badResult(LABEL, "returned a null message");
+
+      assertInternalError(error, "message");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains(LABEL)
+                  .contains("returned a null message"));
+    }
+
+    @Test
     void the_handler_label_is_made_log_safe() {
       failures.nullResult("completion 'a\nforged'");
 
