@@ -12,6 +12,9 @@ From the repository root (or anywhere: the script finds the root itself):
 clew-conformance/run-conformance.sh
 ```
 
+CI runs the same script on every pull request and on every push to `main`
+(`.github/workflows/conformance.yml`, job `conformance`), uploading the app log when it fails.
+
 You need a JDK, Node.js with `npx`, `curl`, network access the first time (to fetch the suite),
 and port 8081 free. The script:
 
