@@ -1913,9 +1913,8 @@ class ClewEngineAutoConfigurationTest {
 
     @Test
     void a_uri_template_is_not_resolved_and_reads_dollar_brace_as_a_variable() {
-      // In a URI template, ${x} is the literal $ followed by the variable {x}, so the method lacks
-      // a
-      // parameter x, whatever the configuration says.
+      // In a URI template, ${x} is the literal $ followed by the variable {x}, so the method
+      // lacks a parameter x, whatever the configuration says.
       paris
           .withPropertyValues("x=Resolved")
           .withBean(PlaceholderUriTemplate.class)

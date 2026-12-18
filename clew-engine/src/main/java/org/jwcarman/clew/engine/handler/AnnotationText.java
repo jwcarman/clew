@@ -48,7 +48,7 @@ public interface AnnotationText {
    * @param attribute names the attribute, such as {@code "@ClewTool description"}
    * @param raw the attribute's text as written
    * @return the resolved text, or {@code raw} itself when it is empty
-   * @throws IllegalStateException if {@code text} rejects the text
+   * @throws IllegalStateException if the resolver {@code text} rejects {@code raw}
    */
   static String resolve(AnnotationText text, String subject, String attribute, String raw) {
     if (raw.isEmpty()) {

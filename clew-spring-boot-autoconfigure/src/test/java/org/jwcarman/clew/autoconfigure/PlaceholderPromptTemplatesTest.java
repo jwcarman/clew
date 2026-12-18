@@ -107,6 +107,19 @@ class PlaceholderPromptTemplatesTest {
     }
 
     @Test
+    void a_key_mixing_template_text_and_a_value_is_missing() {
+      ClewPromptTemplate template = templates.compile("${pre${v}}");
+      Map<String, Object> values = Map.of("v", "fix", "prefix", "Ada");
+
+      assertThatThrownBy(() -> template.render(values))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("Prompt template value named by another value is missing")
+          .message()
+          .doesNotContain("fix")
+          .doesNotContain("Ada");
+    }
+
+    @Test
     void a_key_built_from_a_value_takes_its_default() {
       assertThat(render("${${key}:none}", Map.of("key", NAME, NAME, "Ada"))).isEqualTo("none");
     }
