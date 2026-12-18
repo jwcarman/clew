@@ -343,8 +343,15 @@ class ToolSignatureTest {
     }
 
     @Test
-    void optional_is_rejected() {
-      assertRejected("optional", "java.util.Optional<java.lang.String>");
+    void optional_is_rejected_without_advising_null() {
+      var m = method(Tools.class, "optional");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("java.util.Optional<java.lang.String>")
+          .hasMessageContaining("nullable field")
+          .hasMessageContaining("ClewToolException")
+          .hasMessageNotContaining("or null");
     }
 
     @Test

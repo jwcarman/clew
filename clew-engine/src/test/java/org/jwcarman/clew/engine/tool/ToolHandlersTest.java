@@ -117,6 +117,16 @@ class ToolHandlersTest {
     }
 
     @ClewTool
+    public Sum missingSum() {
+      return null;
+    }
+
+    @ClewTool
+    public String missingText() {
+      return null;
+    }
+
+    @ClewTool
     public void nothing() {
       // returns nothing
     }
@@ -330,7 +340,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(23);
+      assertThat(listed).hasSize(25);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -373,6 +383,30 @@ class ToolHandlersTest {
       assertThat(result.get("structuredContent").get("total").asInt()).isEqualTo(5);
       assertThat(json.readTree(result.get("content").get(0).get("text").asString()))
           .isEqualTo(result.get("structuredContent"));
+    }
+
+    @Test
+    void null_from_a_tool_with_an_output_schema_is_a_generic_tool_error_and_a_warning() {
+      call("{\"name\":\"missing-sum\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("'missing-sum'")
+                  .contains("returned null")
+                  .contains("structured result"));
+    }
+
+    @Test
+    void null_from_a_text_tool_is_still_empty_content() {
+      call("{\"name\":\"missing-text\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("content")).isEmpty();
+      assertThat(result.has("isError")).isFalse();
+      assertThat(warnings()).isEmpty();
     }
 
     @Test

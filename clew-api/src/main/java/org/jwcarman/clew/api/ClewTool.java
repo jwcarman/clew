@@ -30,6 +30,10 @@ import java.lang.annotation.Target;
  * reach the client as an error result. Any other exception is logged and the model sees only "Tool
  * execution failed". A bad or missing argument is an error result naming the argument.
  *
+ * <p>A tool whose return type is structured (a record, a bean, a collection: anything but text,
+ * content or {@code void}) advertises an output schema, so it must not return {@code null}; a
+ * {@code null} is logged and reported to the model as "Tool execution failed".
+ *
  * <p>Throwing clew-engine's internal {@code ClewException} (or any of its subclasses) from a tool
  * is not supported: it is not part of the API and its handling may change in any version. A
  * user-throwable protocol error is planned for a later milestone.

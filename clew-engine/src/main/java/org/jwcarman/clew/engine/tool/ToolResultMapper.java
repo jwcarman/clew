@@ -36,7 +36,8 @@ import tools.jackson.databind.ObjectMapper;
  * one text block; a {@code ContentBlock} becomes a one-block list; {@code null} (a {@code void}
  * tool included) becomes empty content; anything else becomes {@code structuredContent} plus one
  * text block holding the same JSON. Every result clew builds has {@code resultType} {@code
- * "complete"}.
+ * "complete"}. A {@code null} from a tool that has an output schema never reaches this class: the
+ * tools/call handler reports it as a tool failure.
  */
 public final class ToolResultMapper {
 

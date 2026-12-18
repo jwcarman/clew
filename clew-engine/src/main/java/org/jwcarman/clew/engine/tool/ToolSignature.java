@@ -172,7 +172,9 @@ public record ToolSignature(
     }
     Class<?> erasure = type.erasure();
     if (erasure == Optional.class) {
-      return Optional.of("return the value, or null for no value, instead of an Optional");
+      return Optional.of(
+          "return the value instead of an Optional; for an absent value return a result record"
+              + " with a nullable field, or throw ClewToolException");
     }
     if (Future.class.isAssignableFrom(erasure) || CompletionStage.class.isAssignableFrom(erasure)) {
       return Optional.of(

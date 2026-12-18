@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   details])`, `new ClewToolException(toolError[, cause])`, `ToolError.of(message)` and
   `ToolError.withCode(code, message[, details])`. Throwing clew-engine's internal `ClewException`
   from a tool is not supported.
+- A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
+  reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
+  not match its schema.
 - The Streamable HTTP transport (`clew-http`): one `POST` endpoint answering with JSON, or with
   SSE once a handler sends a notification; MCP routing headers validated against the body.
 - HTTP security defaults: with no configured allowlist only a missing or loopback `Origin` is
