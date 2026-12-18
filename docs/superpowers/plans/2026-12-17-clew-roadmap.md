@@ -7,7 +7,7 @@ is built as a sequence of milestone plans.
 - Each milestone ends with working, tested software.
 - Each gets its own detailed plan, written when the previous milestone
   lands, so it can build on what actually exists.
-- Milestones 1 to 5 have detailed plans so far.
+- Milestones 1 to 6 have detailed plans so far.
 
 | # | Milestone | Ends with | Design § |
 |---|---|---|---|
@@ -16,7 +16,7 @@ is built as a sequence of milestone plans.
 | 3 | **Journaled replay** ([plan](2026-12-18-clew-m3-replay.md)) | Journal model, `ctx.elicit` (`ElicitResult`), `ctx.step`, execution IDs and `StepKey`, the encrypted `requestState` token with key rotation, size cap, identity binding; conformance for elicitation via `input_required` | 8 |
 | 4 | **Tasks, single node** | `@ClewTask` decision rule, `TaskStore` SPI and in-memory store, task runner with leases and heartbeats, takeover (`RESUME`/`FAIL`), cancellation by interrupt, ownership checks, the isolated wire-mapping package; conformance for the tasks scenarios | 9 |
 | 5 | **Durable task stores and multi-node** ([plan](2026-12-18-clew-m5-task-stores.md)) | `clew-task-redis`, `clew-task-jdbc` and the `clew-task-tck` contract kit; Testcontainers multi-node tests over Redis and PostgreSQL (takeover resumes at the first unfinished step, cancel seen by the node holding the lease on its heartbeat, exactly-once resume, foreign-principal isolation across nodes); the M4 carry-overs | 9, 14 |
-| 6 | **Prompt templates** | `ClewPromptTemplate` and `ClewPromptTemplates` in `clew-api`; a default engine on Spring's `PropertyPlaceholderHelper` (`${name}`, `${name:default}`, escaping); `${...}` placeholders in annotation metadata resolved by the scanner; Mustache deferred to after 1.0 | 1, 7 |
+| 6 | **Prompt templates** ([plan](2026-12-18-clew-m6-prompt-templates.md)) | `ClewPromptTemplate` and `ClewPromptTemplates` in `clew-api`; a default engine on Spring's `PropertyPlaceholderHelper` (`${name}`, `${name:default}`, escaping); `${...}` placeholders in annotation metadata resolved by the scanner; Mustache deferred to after 1.0 | 1, 7 |
 | 7 | **Slim OAuth2** | `clew-oauth2`: everything the MCP 2026-07-28 authorization spec requires of a server (the plan maps every server MUST/SHOULD to a task or a reason it is another party's): resource-server token validation, audience binding (RFC 8707), no token passthrough, RFC 9728 metadata, `WWW-Authenticate` on 401 and `insufficient_scope` on 403; identity in `RequestContext` | 11 |
 | 8 | **Native and observability** | Build-time tool schemas and AOT hints; Micrometer observations and MDC; native CI running conformance and a tasks smoke test against the native binary; JMH benchmark of the `tools/call` path with a CI regression budget | 12, 13 |
 | 9 | **1.0 release** | Docs site with the clew brand kit, "coming from mocapi" guide, README, CHANGELOG; release via `cutting-oss-release`; one-line pointer added to mocapi's README | 18, 19 |
