@@ -56,7 +56,8 @@ each:
 - authorization guards;
 - the stdio transport;
 - MCP Apps;
-- prompt template engines;
+- prompt template engines beyond Spring's placeholder syntax (Mustache and
+  others);
 - an actuator endpoint;
 - push notifications for tasks;
 - more than one pending input per task round.
@@ -86,7 +87,7 @@ every design decision.
   - No locks on the hot path, and one virtual thread per request.
   - Native startup measured in tens of milliseconds.
   - A JMH benchmark of a trivial `tools/call` through the engine, minus
-    the network, is added in milestone 7. Its numbers become a CI
+    the network, is added in milestone 8. Its numbers become a CI
     regression budget, so speed is measured, not assumed.
 - **Stable.**
   - **`clew-api` and `clew-model` are the semver contract.** Tools build
@@ -527,7 +528,7 @@ task's status message is its error's message.
   subject**, and it's stored in the `requestState` token and the task
   record. On an unauthenticated server, it's an explicit anonymous
   identity. Access tokens are never stored, and the OAuth2 module never
-  persists bearer tokens. Until M6 adds issuer and subject, the principal
+  persists bearer tokens. Until M7 adds issuer and subject, the principal
   name stands in.
 - **Ownership check.** `tasks/get`, `tasks/update` and `tasks/cancel`
   require the caller's issuer and subject to equal the stored ones. A
@@ -769,7 +770,7 @@ These are candidates for 1.x, roughly in order:
 - the stdio transport (expected to become HTTP over stdio in the spec);
 - push notifications for tasks;
 - MCP Apps;
-- prompt templates;
+- more prompt template engines (Mustache first);
 - an actuator endpoint;
 - the March 2027 spec, if adopted, which is additive under the 12-month
   deprecation policy.

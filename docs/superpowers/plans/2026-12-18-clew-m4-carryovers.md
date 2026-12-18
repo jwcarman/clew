@@ -8,7 +8,7 @@ For milestone 5 (Redis and multi-node):
 - A `failed` task could carry a diagnostic `statusMessage` (SEP-2663 SHOULD).
 - Multi-node tests: takeover at the first unfinished step, cancel seen on the lease holder's heartbeat, exactly-once resume, foreign-principal isolation across nodes.
 
-For milestone 6 (OAuth2): issuer+subject identity replaces the principal name for task ownership; decide whether task handlers get a `ClewIdentity` (design §9.3) — today they see no identity at all.
+For milestone 7 (OAuth2): issuer+subject identity replaces the principal name for task ownership; decide whether task handlers get a `ClewIdentity` (design §9.3) — today they see no identity at all.
 
 Deferred minors (cosmetic or test-only):
 - GetTaskResult copies maps in its compact constructor; TaskModelTest lambda hoists and null/wrong-status payload tests.
