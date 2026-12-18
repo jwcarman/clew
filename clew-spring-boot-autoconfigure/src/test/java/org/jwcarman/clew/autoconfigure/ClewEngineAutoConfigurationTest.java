@@ -41,6 +41,8 @@ import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptTemplate;
+import org.jwcarman.clew.api.ClewPromptTemplates;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -340,6 +342,20 @@ class ClewEngineAutoConfigurationTest {
     @ClewResourceTemplate(uriTemplate = "numbers://{n}")
     public String number(int n) {
       return "n=" + n;
+    }
+  }
+
+  /** A user template engine that upper-cases its text and ignores the values. */
+  static final class UpperCaseTemplates implements ClewPromptTemplates {
+    @Override
+    public ClewPromptTemplate compile(String text) {
+      String upper = text.toUpperCase(Locale.ROOT);
+      return values -> upper;
+    }
+
+    @Override
+    public ClewPromptTemplate load(String path) {
+      return compile(path);
     }
   }
 
@@ -693,6 +709,7 @@ class ClewEngineAutoConfigurationTest {
         assertThat(context).hasSingleBean(ResourceRegistry.class);
         assertThat(context).hasSingleBean(CompletionRegistry.class);
         assertThat(context).hasSingleBean(StringConverter.class);
+        assertThat(context).hasSingleBean(ClewPromptTemplates.class);
         assertThat(context).hasSingleBean(ClewEngine.class);
         MethodRegistry methods = context.getBean(MethodRegistry.class);
         assertThat(methods.find("server/discover")).isPresent();
@@ -1295,6 +1312,26 @@ class ClewEngineAutoConfigurationTest {
             assertThat(context).hasSingleBean(ExceptionTranslators.class);
             assertThat(context.getBean(ExceptionTranslators.class)).isSameAs(translators);
             assertThat(callTool(context, "brew", "{}").toString()).contains("user");
+          });
+    }
+
+    @Test
+    void the_default_prompt_templates_render_spring_placeholders() {
+      runner.run(context -> {
+        ClewPromptTemplate template =
+            context.getBean(ClewPromptTemplates.class).compile("Hello, ${name}!");
+        assertThat(template.render(Map.of("name", "Ada"))).isEqualTo("Hello, Ada!");
+      });
+    }
+
+    @Test
+    void a_user_prompt_templates_bean_replaces_the_default() {
+      ClewPromptTemplates user = new UpperCaseTemplates();
+      runner
+          .withBean(ClewPromptTemplates.class, () -> user)
+          .run(context -> {
+            assertThat(context).hasSingleBean(ClewPromptTemplates.class);
+            assertThat(context.getBean(ClewPromptTemplates.class)).isSameAs(user);
           });
     }
 

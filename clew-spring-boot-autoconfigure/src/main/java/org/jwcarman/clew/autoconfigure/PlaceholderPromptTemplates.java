@@ -1,0 +1,143 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.jwcarman.clew.api.ClewPromptTemplate;
+import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.util.PlaceholderResolutionException;
+import org.springframework.util.PropertyPlaceholderHelper;
+
+/**
+ * The default {@link ClewPromptTemplates}: Spring's placeholder syntax, rendered by one {@link
+ * PropertyPlaceholderHelper} with prefix <code>${</code>, suffix <code>}</code>, separator {@code
+ * :}, escape {@code \} and unresolvable placeholders failing.
+ *
+ * <ul>
+ *   <li>A template sees only the values passed to {@code render}: the resolver looks only in that
+ *       map, so neither the {@code Environment} nor system properties nor environment variables are
+ *       ever consulted.
+ *   <li>The syntax is {@code ${name}}, {@code ${name:default}} (the default may be a placeholder)
+ *       and {@code \${name}} for a literal. A missing value without a default fails with {@code
+ *       Prompt template value 'name' is missing}. An unclosed placeholder is literal.
+ *   <li>A value renders as {@link String#valueOf(Object)}, unformatted and unescaped.
+ * </ul>
+ *
+ * <p><strong>Values are never expanded.</strong> The helper re-parses whatever the resolver
+ * returns, so returning a value itself would expand any {@code ${...}} in it and drop the backslash
+ * of any {@code \${...}}. Instead, the resolver returns a marker, {@code M<index>M}, where {@code
+ * M} is a private-use character that the template text does not contain, and records the value at
+ * that index. A marker holds no <code>${</code>, so the helper passes it through untouched. One
+ * linear scan of the helper's output then swaps each marker for its value. Values never pass
+ * through the helper's parser, and since every other character of the output comes from the
+ * template, which holds no {@code M}, a marker cannot be forged or confused with text. A key built
+ * from a nested placeholder, as in {@code ${${key}}}, has its markers swapped back before the
+ * lookup.
+ */
+final class PlaceholderPromptTemplates implements ClewPromptTemplates {
+
+  private static final char FIRST_PRIVATE_USE = '';
+  private static final char LAST_PRIVATE_USE = '';
+
+  private final PropertyPlaceholderHelper helper =
+      new PropertyPlaceholderHelper("${", "}", ":", '\\', false);
+
+  @Override
+  public ClewPromptTemplate compile(String text) {
+    Objects.requireNonNull(text, "text");
+    return new PlaceholderTemplate(helper, text, markerFor(text));
+  }
+
+  @Override
+  public ClewPromptTemplate load(String path) {
+    Objects.requireNonNull(path, "path");
+    ClassPathResource resource = new ClassPathResource(path);
+    String text;
+    try {
+      text = resource.getContentAsString(StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new IllegalArgumentException(
+          "Prompt template '" + path + "' cannot be read from the classpath", e);
+    }
+    return compile(text);
+  }
+
+  /** The first private-use character that {@code text} does not contain. */
+  private static char markerFor(String text) {
+    for (char candidate = FIRST_PRIVATE_USE; candidate <= LAST_PRIVATE_USE; candidate++) {
+      if (text.indexOf(candidate) < 0) {
+        return candidate;
+      }
+    }
+    throw new IllegalArgumentException(
+        "Prompt template contains every private-use character (U+E000 to U+F8FF), so none is"
+            + " free to mark its values");
+  }
+
+  /** One compiled template; immutable, and each render keeps its own state. */
+  private record PlaceholderTemplate(PropertyPlaceholderHelper helper, String text, char marker)
+      implements ClewPromptTemplate {
+
+    @Override
+    public String render(Map<String, ?> values) {
+      Objects.requireNonNull(values, "values");
+      List<String> inserted = new ArrayList<>();
+      try {
+        String marked =
+            helper.replacePlaceholders(
+                text, key -> mark(values.get(unmark(key, inserted)), inserted));
+        return unmark(marked, inserted);
+      } catch (PlaceholderResolutionException e) {
+        throw new IllegalArgumentException(
+            "Prompt template value '" + unmark(e.getPlaceholder(), inserted) + "' is missing", e);
+      }
+    }
+
+    /** Records {@code value} and returns its marker, or {@code null} when it is missing. */
+    private String mark(Object value, List<String> inserted) {
+      if (value == null) {
+        return null;
+      }
+      inserted.add(String.valueOf(value));
+      return marker + Integer.toString(inserted.size() - 1) + marker;
+    }
+
+    /** Swaps every marker in {@code marked} for the value it stands for. */
+    private String unmark(String marked, List<String> inserted) {
+      int start = marked.indexOf(marker);
+      if (start < 0) {
+        return marked;
+      }
+      StringBuilder result = new StringBuilder(marked.length());
+      int position = 0;
+      while (start >= 0) {
+        int end = marked.indexOf(marker, start + 1);
+        result.append(marked, position, start);
+        result.append(inserted.get(Integer.parseInt(marked, start + 1, end, 10)));
+        position = end + 1;
+        start = marked.indexOf(marker, position);
+      }
+      return result.append(marked, position, marked.length()).toString();
+    }
+  }
+}

@@ -22,6 +22,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.ClewPromptTemplates;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -95,13 +96,13 @@ import tools.jackson.databind.json.JsonMapper;
  * Prompt arguments, resource template variables and completion values are strings, converted by the
  * {@link StringConverter}, not by Jackson.
  *
- * <p>Exactly five beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * <p>Exactly six beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
  * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
- * classes for what users may rely on, since they live in internal packages), as does a {@code
- * ClewHttpSettings} bean for the HTTP transport. Every other bean is internal and is not an
- * extension point: a plain user bean of another clew type fails startup with {@code
- * NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which Spring would silently prefer,
- * is unsupported.
+ * classes for what users may rely on, since they live in internal packages), as does a {@link
+ * ClewPromptTemplates} bean, which swaps the prompt template engine, and a {@code ClewHttpSettings}
+ * bean for the HTTP transport. Every other bean is internal and is not an extension point: a plain
+ * user bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException}, and a
+ * {@code @Primary} one, which Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -185,6 +186,17 @@ public class ClewEngineAutoConfiguration {
     ApplicationConversionService conversions = new ApplicationConversionService();
     ApplicationConversionService.addBeans(conversions, beanFactory);
     return new ConversionServiceStringConverter(conversions);
+  }
+
+  /**
+   * The prompt template engine: Spring placeholders that see only the values passed to {@code
+   * render}, each inserted literally. An application's own {@link ClewPromptTemplates} bean
+   * replaces it.
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  ClewPromptTemplates clewPromptTemplates() {
+    return new PlaceholderPromptTemplates();
   }
 
   /** The one failure policy of every handler; not an override seam. */
