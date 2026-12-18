@@ -17,6 +17,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import java.util.Objects;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -29,7 +30,10 @@ import tools.jackson.databind.node.ObjectNode;
  * @param invoker binds arguments and invokes the tool
  */
 public record RegisteredTool(
-    ToolSignature signature, ObjectNode inputSchema, ObjectNode outputSchema, ToolInvoker invoker) {
+    ToolSignature signature,
+    ObjectNode inputSchema,
+    ObjectNode outputSchema,
+    HandlerInvoker invoker) {
 
   /** Requires everything except the output schema. */
   public RegisteredTool {
@@ -51,6 +55,6 @@ public record RegisteredTool(
         signature,
         schemas.inputSchema(signature),
         schemas.outputSchema(signature).orElse(null),
-        new ToolInvoker(signature, bean, json));
+        new HandlerInvoker(signature.handler(), bean, json));
   }
 }

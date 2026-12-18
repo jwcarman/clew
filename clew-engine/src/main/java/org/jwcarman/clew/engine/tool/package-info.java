@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 /**
- * Tools: the parameter model, schema generation, invocation, result mapping and handlers.
+ * Tools: signatures, schema generation, result mapping and handlers, built on the shared handler
+ * model of {@code engine.handler}.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. Write against {@code clew-api} and {@code clew-model} instead. The

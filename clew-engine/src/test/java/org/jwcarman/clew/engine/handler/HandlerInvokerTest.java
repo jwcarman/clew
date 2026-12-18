@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.tool;
+package org.jwcarman.clew.engine.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,13 +31,12 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.ClewTool;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class ToolInvokerTest {
+class HandlerInvokerTest {
 
   record Item(String sku, int qty) {}
 
@@ -47,62 +46,52 @@ class ToolInvokerTest {
 
   record Weather(@JsonProperty("temp_c") double tempC, @JsonIgnore String secret) {}
 
-  static class Tools {
-    @ClewTool
+  static class Handlers {
     public List<Item> order(List<Item> items) {
       items.forEach(Item.class::cast);
       return items;
     }
 
-    @ClewTool
     public Item unbox(Box<Item> box) {
       return Item.class.cast(box.value());
     }
 
-    @ClewTool
     public int stock(@ClewParam(name = "qty") int quantity) {
       return quantity;
     }
 
-    @ClewTool
     public String greet(Optional<String> name, @ClewParam(required = false) String suffix) {
       return name.orElse("nobody") + (suffix == null ? "" : suffix);
     }
 
-    @ClewTool
     public double temperature(Weather weather) {
       return weather.tempC();
     }
 
-    @ClewTool
     public int count(List<? extends Item> items) {
       return items.stream().mapToInt(Item::qty).sum();
     }
 
-    @ClewTool
     public void nothing() {
       // returns nothing
     }
 
-    @ClewTool
     public String fail() {
       throw new IllegalStateException("boom");
     }
 
-    @ClewTool
     public String failChecked() throws IOException {
       throw new IOException("disk");
     }
   }
 
   abstract static class Base<T> {
-    @ClewTool
     public T echo(T value) {
       return value;
     }
   }
 
-  static class PersonTool extends Base<Person> {}
+  static class PersonHandler extends Base<Person> {}
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
 
@@ -113,9 +102,12 @@ class ToolInvokerTest {
         .orElseThrow();
   }
 
-  private ToolInvoker invoker(String name) {
-    return new ToolInvoker(
-        ToolSignature.of(method(Tools.class, name), Tools.class), new Tools(), mapper);
+  private HandlerInvoker invoker(String name) {
+    return new HandlerInvoker(handler(Handlers.class, name), new Handlers(), mapper);
+  }
+
+  private static HandlerMethod handler(Class<?> type, String name) {
+    return HandlerMethod.of(method(type, name), type, "Handler method");
   }
 
   private JsonNode json(String text) {
@@ -143,8 +135,8 @@ class ToolInvokerTest {
 
     @Test
     void binds_type_variable_from_subclass() {
-      var sig = ToolSignature.of(method(PersonTool.class, "echo"), PersonTool.class);
-      var invoker = new ToolInvoker(sig, new PersonTool(), mapper);
+      var method = handler(PersonHandler.class, "echo");
+      var invoker = new HandlerInvoker(method, new PersonHandler(), mapper);
 
       var result = invoker.invoke(json("{\"value\":{\"name\":\"Grace\",\"age\":85}}"));
 
@@ -196,12 +188,12 @@ class ToolInvokerTest {
   class Argument_errors {
 
     @Test
-    void missing_required_argument_is_a_tool_argument_exception_naming_it() {
+    void missing_required_argument_is_an_argument_exception_naming_it() {
       var invoker = invoker("stock");
       var args = json("{}");
 
       assertThatThrownBy(() -> invoker.invoke(args))
-          .isInstanceOf(ToolArgumentException.class)
+          .isInstanceOf(ArgumentException.class)
           .hasMessage("Missing required argument 'qty'")
           .extracting("parameterName")
           .isEqualTo("qty");
@@ -213,17 +205,17 @@ class ToolInvokerTest {
       var args = json("{\"qty\":null}");
 
       assertThatThrownBy(() -> invoker.invoke(args))
-          .isInstanceOf(ToolArgumentException.class)
+          .isInstanceOf(ArgumentException.class)
           .hasMessage("Missing required argument 'qty'");
     }
 
     @Test
-    void wrong_json_type_is_a_tool_argument_exception_naming_it() {
+    void wrong_json_type_is_an_argument_exception_naming_it() {
       var invoker = invoker("stock");
       var args = json("{\"qty\":\"lots\"}");
 
       assertThatThrownBy(() -> invoker.invoke(args))
-          .isInstanceOf(ToolArgumentException.class)
+          .isInstanceOf(ArgumentException.class)
           .hasMessage("Invalid value for argument 'qty': expected integer")
           .extracting("parameterName")
           .isEqualTo("qty");
@@ -235,7 +227,7 @@ class ToolInvokerTest {
       var args = json("{\"items\":{\"sku\":\"a\"}}");
 
       assertThatThrownBy(() -> invoker.invoke(args))
-          .isInstanceOf(ToolArgumentException.class)
+          .isInstanceOf(ArgumentException.class)
           .hasMessage("Invalid value for argument 'items': expected array");
     }
 
@@ -249,10 +241,10 @@ class ToolInvokerTest {
   }
 
   @Nested
-  class Tool_failures {
+  class Handler_failures {
 
     @Test
-    void runtime_exception_from_the_tool_surfaces_as_itself() {
+    void runtime_exception_from_the_handler_surfaces_as_itself() {
       var invoker = invoker("fail");
       var args = json("{}");
 
@@ -262,7 +254,7 @@ class ToolInvokerTest {
     }
 
     @Test
-    void checked_exception_from_the_tool_is_wrapped_with_its_cause() {
+    void checked_exception_from_the_handler_is_wrapped_with_its_cause() {
       var invoker = invoker("failChecked");
       var args = json("{}");
 
@@ -277,12 +269,12 @@ class ToolInvokerTest {
 
     @Test
     void bean_must_be_an_instance_of_the_bean_class() {
-      var sig = ToolSignature.of(method(Tools.class, "stock"), Tools.class);
-      var bean = new PersonTool();
+      var method = handler(Handlers.class, "stock");
+      var bean = new PersonHandler();
 
-      assertThatThrownBy(() -> new ToolInvoker(sig, bean, mapper))
+      assertThatThrownBy(() -> new HandlerInvoker(method, bean, mapper))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining(Tools.class.getName());
+          .hasMessageContaining(Handlers.class.getName());
     }
   }
 }

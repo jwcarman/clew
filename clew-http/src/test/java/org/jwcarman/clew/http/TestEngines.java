@@ -23,12 +23,12 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.tool.ExceptionTranslators;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolHandlers;
-import org.jwcarman.clew.engine.tool.ToolInvoker;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -121,6 +121,6 @@ final class TestEngines {
         sig,
         schemas.inputSchema(sig),
         schemas.outputSchema(sig).orElse(null),
-        new ToolInvoker(sig, bean, JSON));
+        new HandlerInvoker(sig.handler(), bean, JSON));
   }
 }

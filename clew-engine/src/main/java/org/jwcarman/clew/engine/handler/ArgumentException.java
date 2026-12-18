@@ -13,28 +13,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.tool;
+package org.jwcarman.clew.engine.handler;
 
 import java.io.Serial;
 
 /**
- * A tool argument that is missing or cannot be read into its parameter's type; the message names
- * the argument and is safe to show to the model.
+ * A handler argument that is missing or cannot be read into its parameter's type; the message names
+ * the argument and is safe to show to the client.
  */
-public final class ToolArgumentException extends RuntimeException {
+public final class ArgumentException extends RuntimeException {
 
   @Serial private static final long serialVersionUID = 1L;
 
   private final String parameterName;
 
   /** Creates an exception for {@code parameterName} with a message naming it. */
-  public ToolArgumentException(String parameterName, String message) {
+  public ArgumentException(String parameterName, String message) {
     super(message);
     this.parameterName = parameterName;
   }
 
   /** Creates an exception for {@code parameterName}, keeping the underlying cause for logs. */
-  public ToolArgumentException(String parameterName, String message, Throwable cause) {
+  public ArgumentException(String parameterName, String message, Throwable cause) {
     super(message, cause);
     this.parameterName = parameterName;
   }

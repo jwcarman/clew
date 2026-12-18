@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.tool;
+package org.jwcarman.clew.engine.handler;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -25,8 +25,8 @@ import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
 /**
- * Compiles a small tool class at test time <em>without</em> {@code -parameters}, so its parameter
- * names are absent from the class file, and loads it.
+ * Compiles a small handler class at test time <em>without</em> {@code -parameters}, so its
+ * parameter names are absent from the class file, and loads it.
  */
 final class WithoutParametersFlag {
 

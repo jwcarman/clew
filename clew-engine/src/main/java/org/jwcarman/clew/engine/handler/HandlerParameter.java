@@ -13,12 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.tool;
+package org.jwcarman.clew.engine.handler;
 
 import org.jwcarman.specular.TypeRef;
 
 /**
- * One argument of a tool: its name in the {@code arguments} object, its fully resolved type,
- * whether it must be supplied, and its description (or null).
+ * One argument of a handler: its name in the arguments object, its fully resolved type, whether it
+ * must be supplied, and its description (or null).
  */
-public record ToolParameter(String name, TypeRef<?> type, boolean required, String description) {}
+public record HandlerParameter(
+    String name, TypeRef<?> type, boolean required, String description) {}

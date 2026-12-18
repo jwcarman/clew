@@ -1,0 +1,204 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.handler;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.Parameter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Flow;
+import java.util.concurrent.Future;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.specular.TypeRef;
+
+/**
+ * Everything clew knows about one handler method, whatever the primitive, derived once at startup;
+ * the single source for its parameters, its result type and argument binding.
+ *
+ * <p>Every type is resolved against {@code beanClass}, so type variables bound by a subclass of a
+ * generic base resolve. {@code resultType} is {@link #VOID} for {@code void} and {@code Void}
+ * methods.
+ */
+public record HandlerMethod(
+    Method method, Class<?> beanClass, List<HandlerParameter> parameters, TypeRef<?> resultType) {
+
+  /** The result type of a handler that returns nothing ({@code void} or {@code Void}). */
+  public static final TypeRef<Void> VOID = TypeRef.of(void.class);
+
+  private static final String REACTIVE_STREAMS_PUBLISHER = "org.reactivestreams.Publisher";
+
+  /** Creates a handler method, copying {@code parameters}. */
+  public HandlerMethod {
+    parameters = List.copyOf(parameters);
+  }
+
+  /** Returns whether the handler returns nothing. */
+  public boolean returnsVoid() {
+    return VOID.equals(resultType);
+  }
+
+  /**
+   * Derives the handler model of {@code method} on {@code beanClass}; {@code label} starts every
+   * startup error, such as {@code "Tool method"}.
+   *
+   * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}
+   * @throws IllegalStateException if the method is not public or is static, if a parameter has no
+   *     name or shares one with another, if a parameter or the result has a type clew cannot
+   *     describe, or if the result is an {@code Optional}, a future or a reactive publisher
+   */
+  public static HandlerMethod of(Method method, Class<?> beanClass, String label) {
+    if (!method.getDeclaringClass().isAssignableFrom(beanClass)) {
+      throw new IllegalArgumentException(
+          "Method %s is not a method of %s".formatted(method, beanClass.getName()));
+    }
+    Subject subject = new Subject(label, method, beanClass);
+    requireCallable(subject);
+    Parameter[] declared = method.getParameters();
+    List<HandlerParameter> parameters = new ArrayList<>(declared.length);
+    Map<String, Integer> positions = new HashMap<>();
+    for (int i = 0; i < declared.length; i++) {
+      HandlerParameter parameter = parameter(declared[i], i, subject);
+      Integer previous = positions.putIfAbsent(parameter.name(), i);
+      if (previous != null) {
+        throw new IllegalStateException(
+            "%s has two parameters named '%s', at positions %d and %d"
+                .formatted(subject, parameter.name(), previous, i));
+      }
+      parameters.add(parameter);
+    }
+    return new HandlerMethod(method, beanClass, parameters, resultType(subject));
+  }
+
+  /** Why {@code type} cannot be a handler's result type, or empty if it can. */
+  static Optional<String> resultTypeProblem(TypeRef<?> type) {
+    if (!type.unresolvedVariables().isEmpty()) {
+      return Optional.of(
+          "its type variables " + type.unresolvedVariables() + " cannot be resolved");
+    }
+    if (type.isWildcard()) {
+      return Optional.of("a bare wildcard type cannot be described by an output schema");
+    }
+    Class<?> erasure = type.erasure();
+    if (erasure == Optional.class) {
+      return Optional.of(
+          "return the value instead of an Optional; for an absent value return a type with a"
+              + " nullable field");
+    }
+    if (Future.class.isAssignableFrom(erasure) || CompletionStage.class.isAssignableFrom(erasure)) {
+      return Optional.of(
+          "return the value directly instead of a future; handlers run on their own virtual"
+              + " thread and may block");
+    }
+    if (Flow.Publisher.class.isAssignableFrom(erasure) || isReactiveStreamsPublisher(erasure)) {
+      return Optional.of("reactive publishers are not supported; return the value directly");
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * A handler method must be a public instance method: clew calls it on the bean (through any
+   * proxy, so advice applies), and a proxy only intercepts public instance methods.
+   */
+  private static void requireCallable(Subject subject) {
+    int modifiers = subject.method().getModifiers();
+    if (!Modifier.isPublic(modifiers)) {
+      throw new IllegalStateException("%s must be public".formatted(subject));
+    }
+    if (Modifier.isStatic(modifiers)) {
+      throw new IllegalStateException("%s must not be static".formatted(subject));
+    }
+  }
+
+  /** The one place a parameter's name, type and {@code required} flag are decided. */
+  private static HandlerParameter parameter(Parameter parameter, int position, Subject subject) {
+    TypeRef<?> type = TypeRef.parameterType(parameter, subject.beanClass());
+    if (!type.unresolvedVariables().isEmpty()) {
+      throw new IllegalStateException(
+          "%s has parameter '%s' of type %s, whose type variables %s cannot be resolved against %s"
+              .formatted(
+                  subject,
+                  parameter.getName(),
+                  type.type().getTypeName(),
+                  type.unresolvedVariables(),
+                  subject.beanClass().getName()));
+    }
+    ClewParam clewParam = parameter.getAnnotation(ClewParam.class);
+    boolean optional = type.erasure() == Optional.class;
+    return new HandlerParameter(
+        parameterName(parameter, position, clewParam, subject),
+        type,
+        !optional && (clewParam == null || clewParam.required()),
+        clewParam == null ? null : emptyToNull(clewParam.description()));
+  }
+
+  private static String parameterName(
+      Parameter parameter, int position, ClewParam clewParam, Subject subject) {
+    if (clewParam != null && !clewParam.name().isEmpty()) {
+      return clewParam.name();
+    }
+    if (!parameter.isNamePresent()) {
+      throw new IllegalStateException(
+          "%s: parameter %d has no name; compile with -parameters or set @ClewParam(name = ...)"
+              .formatted(subject, position));
+    }
+    return parameter.getName();
+  }
+
+  private static TypeRef<?> resultType(Subject subject) {
+    TypeRef<?> type = TypeRef.returnType(subject.method(), subject.beanClass());
+    Class<?> erasure = type.erasure();
+    if (erasure == void.class || erasure == Void.class) {
+      return VOID;
+    }
+    resultTypeProblem(type)
+        .ifPresent(problem -> {
+          throw new IllegalStateException(
+              "%s returns %s, which is not supported: %s"
+                  .formatted(subject, type.type().getTypeName(), problem));
+        });
+    return type;
+  }
+
+  /** Matches by name so clew needs no Reactive Streams dependency. */
+  private static boolean isReactiveStreamsPublisher(Class<?> type) {
+    if (type == null) {
+      return false;
+    }
+    if (type.getName().equals(REACTIVE_STREAMS_PUBLISHER)) {
+      return true;
+    }
+    return isReactiveStreamsPublisher(type.getSuperclass())
+        || Arrays.stream(type.getInterfaces()).anyMatch(HandlerMethod::isReactiveStreamsPublisher);
+  }
+
+  private static String emptyToNull(String value) {
+    return value.isEmpty() ? null : value;
+  }
+
+  /** The method a startup error is about, written as {@code "<label> <class>.<method>"}. */
+  private record Subject(String label, Method method, Class<?> beanClass) {
+    @Override
+    public String toString() {
+      return "%s %s.%s".formatted(label, beanClass.getName(), method.getName());
+    }
+  }
+}

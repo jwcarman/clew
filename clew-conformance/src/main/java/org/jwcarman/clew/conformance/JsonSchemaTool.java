@@ -23,8 +23,8 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Optional;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
-import org.jwcarman.clew.engine.tool.ToolInvoker;
 import org.jwcarman.clew.engine.tool.ToolSignature;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -63,7 +63,10 @@ public class JsonSchemaTool {
             .orElseThrow();
     ToolSignature signature = ToolSignature.of(method, JsonSchemaTool.class);
     return new RegisteredTool(
-        signature, inputSchema(json), null, new ToolInvoker(signature, new JsonSchemaTool(), json));
+        signature,
+        inputSchema(json),
+        null,
+        new HandlerInvoker(signature.handler(), new JsonSchemaTool(), json));
   }
 
   private static ObjectNode inputSchema(ObjectMapper json) {

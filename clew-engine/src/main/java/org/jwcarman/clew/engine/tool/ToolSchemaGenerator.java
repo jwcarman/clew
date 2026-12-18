@@ -26,6 +26,7 @@ import java.lang.reflect.Type;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.specular.TypeRef;
@@ -71,8 +72,8 @@ public final class ToolSchemaGenerator {
    */
   public ObjectNode inputSchema(ToolSignature sig) {
     SchemaBuilder builder = generator.buildMultipleSchemaDefinitions();
-    Map<ToolParameter, ObjectNode> references = new LinkedHashMap<>();
-    for (ToolParameter parameter : sig.parameters()) {
+    Map<HandlerParameter, ObjectNode> references = new LinkedHashMap<>();
+    for (HandlerParameter parameter : sig.parameters()) {
       references.put(parameter, builder.createSchemaReference(schemaType(parameter.type())));
     }
     ObjectNode defs = builder.collectDefinitions(DEFS);

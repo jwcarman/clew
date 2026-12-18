@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 /**
- * Helpers of the tool support that no other package uses.
+ * Helpers of the handler model that no other package uses.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. Write against {@code clew-api} and {@code clew-model} instead.
  */
-package org.jwcarman.clew.engine.tool.internal;
+package org.jwcarman.clew.engine.handler.internal;

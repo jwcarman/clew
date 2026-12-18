@@ -32,10 +32,10 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
-import org.jwcarman.clew.engine.tool.ToolInvoker;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
@@ -91,7 +91,7 @@ class DiscoverHandlerTest {
             sig,
             new ToolSchemaGenerator(json).inputSchema(sig),
             null,
-            new ToolInvoker(sig, new Tools(), json)));
+            new HandlerInvoker(sig.handler(), new Tools(), json)));
     return tools;
   }
 

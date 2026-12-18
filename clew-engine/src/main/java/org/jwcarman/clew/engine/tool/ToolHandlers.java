@@ -27,6 +27,7 @@ import org.jwcarman.clew.api.TranslatedError;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -169,7 +170,7 @@ public final class ToolHandlers {
     if (Cancellation.isCancellation(e) || e instanceof ClewException) {
       throw e;
     }
-    if (e instanceof ToolArgumentException argument) {
+    if (e instanceof ArgumentException argument) {
       // The cause's message would quote the client's value, so only its class is logged.
       LOG.debug(
           "Tool '{}': argument '{}' could not be bound ({}); the model was told \"{}\"",

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.tool.internal;
+package org.jwcarman.clew.engine.handler.internal;
 
 import java.lang.reflect.Array;
 import java.math.BigInteger;
@@ -21,8 +21,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.jwcarman.clew.engine.tool.ToolArgumentException;
-import org.jwcarman.clew.engine.tool.ToolParameter;
+import org.jwcarman.clew.engine.handler.ArgumentException;
+import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.methodical.ParameterInfo;
 import org.jwcarman.methodical.ParameterResolver;
 import org.jwcarman.specular.TypeRef;
@@ -32,23 +32,23 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectReader;
 
 /**
- * Binds each tool parameter from the {@code arguments} object by its {@link ToolParameter} name,
+ * Binds each handler parameter from the arguments object by its {@link HandlerParameter} name,
  * reading into the parameter's full generic type with a reader built once per parameter.
  */
-public final class ToolArgumentResolver implements ParameterResolver<JsonNode> {
+public final class ArgumentResolver implements ParameterResolver<JsonNode> {
 
-  private final List<ToolParameter> parameters;
+  private final List<HandlerParameter> parameters;
   private final ObjectMapper mapper;
 
   /** Creates a resolver for {@code parameters}, in method parameter order. */
-  public ToolArgumentResolver(List<ToolParameter> parameters, ObjectMapper mapper) {
+  public ArgumentResolver(List<HandlerParameter> parameters, ObjectMapper mapper) {
     this.parameters = List.copyOf(parameters);
     this.mapper = mapper;
   }
 
   @Override
   public Optional<Binding<JsonNode>> bind(ParameterInfo info) {
-    ToolParameter parameter = parameters.get(info.index());
+    HandlerParameter parameter = parameters.get(info.index());
     ObjectReader reader = mapper.readerFor(mapper.constructType(parameter.type().type()));
     Object absent = absentValue(parameter.type());
     String invalid = invalidMessage(parameter);
@@ -57,14 +57,14 @@ public final class ToolArgumentResolver implements ParameterResolver<JsonNode> {
       JsonNode node = arguments == null ? null : arguments.get(parameter.name());
       if (node == null || node.isNull()) {
         if (parameter.required()) {
-          throw new ToolArgumentException(parameter.name(), missing);
+          throw new ArgumentException(parameter.name(), missing);
         }
         return absent;
       }
       try {
         return reader.readValue(node);
       } catch (JacksonException e) {
-        throw new ToolArgumentException(parameter.name(), invalid, e);
+        throw new ArgumentException(parameter.name(), invalid, e);
       }
     });
   }
@@ -80,7 +80,7 @@ public final class ToolArgumentResolver implements ParameterResolver<JsonNode> {
     return null;
   }
 
-  private static String invalidMessage(ToolParameter parameter) {
+  private static String invalidMessage(HandlerParameter parameter) {
     String message = "Invalid value for argument '%s'".formatted(parameter.name());
     return expectedKind(parameter.type())
         .map(kind -> message + ": expected " + kind)
@@ -91,7 +91,7 @@ public final class ToolArgumentResolver implements ParameterResolver<JsonNode> {
   private static Optional<String> expectedKind(TypeRef<?> type) {
     Class<?> c = type.wrap().erasure();
     if (c == Optional.class) {
-      return type.typeArgument(Optional.class, 0).flatMap(ToolArgumentResolver::expectedKind);
+      return type.typeArgument(Optional.class, 0).flatMap(ArgumentResolver::expectedKind);
     }
     if (c == Boolean.class) {
       return Optional.of("boolean");

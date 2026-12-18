@@ -13,45 +13,44 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.tool;
+package org.jwcarman.clew.engine.handler;
 
-import org.jwcarman.clew.engine.tool.internal.ToolArgumentResolver;
+import org.jwcarman.clew.engine.handler.internal.ArgumentResolver;
 import org.jwcarman.methodical.MethodInvoker;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Invokes one tool method on its bean, binding the {@code arguments} object to parameters by the
- * names and types in its {@link ToolSignature}; built once, then safe to call from any thread.
+ * Invokes one handler method on its bean, binding the arguments object to parameters by the names
+ * and types in its {@link HandlerMethod}; built once, then safe to call from any thread.
  */
-public final class ToolInvoker {
+public final class HandlerInvoker {
 
   private final MethodInvoker<JsonNode> invoker;
 
   /**
    * Builds the invoker; all reflection happens here.
    *
-   * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
-   *     class
+   * @throws IllegalArgumentException if {@code bean} is not an instance of the handler's bean class
    */
-  public ToolInvoker(ToolSignature sig, Object bean, ObjectMapper mapper) {
-    if (!sig.beanClass().isInstance(bean)) {
+  public HandlerInvoker(HandlerMethod handler, Object bean, ObjectMapper mapper) {
+    if (!handler.beanClass().isInstance(bean)) {
       throw new IllegalArgumentException(
           "Bean %s is not an instance of %s"
-              .formatted(bean.getClass().getName(), sig.beanClass().getName()));
+              .formatted(bean.getClass().getName(), handler.beanClass().getName()));
     }
     this.invoker =
-        MethodInvoker.builder(sig.method(), bean, JsonNode.class)
-            .resolver(new ToolArgumentResolver(sig.parameters(), mapper))
+        MethodInvoker.builder(handler.method(), bean, JsonNode.class)
+            .resolver(new ArgumentResolver(handler.parameters(), mapper))
             .build();
   }
 
   /**
-   * Binds {@code arguments} (null means none) and invokes the tool, returning its value as-is, or
-   * null for a {@code void} tool.
+   * Binds {@code arguments} (null means none) and invokes the handler, returning its value as-is,
+   * or null for a {@code void} handler.
    *
-   * @throws ToolArgumentException if an argument is missing or cannot be read into its type
-   * @throws RuntimeException whatever the tool throws; a checked exception arrives wrapped, with
+   * @throws ArgumentException if an argument is missing or cannot be read into its type
+   * @throws RuntimeException whatever the handler throws; a checked exception arrives wrapped, with
    *     the original as its cause
    */
   public Object invoke(JsonNode arguments) {

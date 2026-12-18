@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -55,7 +56,7 @@ class ToolRegistryTest {
         sig,
         new ToolSchemaGenerator(json).inputSchema(sig),
         null,
-        new ToolInvoker(sig, new Tools(), json));
+        new HandlerInvoker(sig.handler(), new Tools(), json));
   }
 
   @Nested
