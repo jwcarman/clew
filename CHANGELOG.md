@@ -67,6 +67,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before dispatch is HTTP 400, whatever its JSON-RPC code. A body whose `Content-Type` is
   missing or not `application/json` (parameters such as `charset` are allowed) gets HTTP 415,
   checked after `Accept` (406) and `Origin` (403) and before the body limit (413).
+- `notifications/cancelled`: a client cancels a running request by its `requestId`. The cancel
+  is honoured only from the authenticated principal (the servlet `Principal`'s name) that issued
+  the request, on the node running it; an anonymous cancel, one from another principal, one for
+  an unknown or finished request, and a repeated one are ignored at DEBUG. An honoured cancel
+  interrupts the handler's thread and the exchange ends with no JSON-RPC response: HTTP 204 with
+  an empty body, or the end of the stream once it is SSE. A non-HTTP engine caller now gets
+  -32022 for an unsupported protocol version even when `clientCapabilities` is also missing.
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
   context (the security context, the current observation, MDC) reaches tool methods.

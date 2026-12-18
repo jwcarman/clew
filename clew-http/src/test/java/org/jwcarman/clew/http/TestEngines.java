@@ -77,7 +77,10 @@ final class TestEngines {
 
   private TestEngines() {}
 
-  /** Returns an engine with the tools, {@code test/notify}, {@code test/fail} and the extras. */
+  /**
+   * Returns an engine with the tools, {@code test/notify}, {@code test/principal} (echoes the
+   * context's principal), {@code test/fail}, {@code test/error} and the extras.
+   */
   static ClewEngine create(Consumer<MethodRegistry> extras) {
     MethodRegistry methods = new MethodRegistry();
     ToolRegistry tools = new ToolRegistry();
@@ -104,6 +107,9 @@ final class TestEngines {
                   JSON.readTree("{\"progress\":1,\"message\":\"half – ½\"}")));
           return JSON.readTree("{\"done\":true}");
         });
+    methods.register(
+        "test/principal",
+        (params, ctx, sink) -> JSON.createObjectNode().put("principal", ctx.principal()));
     methods.register(
         "test/fail",
         (params, ctx, sink) -> {

@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.security.Principal;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Objects;
@@ -67,6 +68,10 @@ import tools.jackson.databind.JsonNode;
  * the emitter's completion, timeout and error callbacks do. Either way they interrupt the handler
  * thread and never write. {@code GET} and {@code DELETE} get Spring's 405 with {@code Allow: POST};
  * session and resumption headers are ignored.
+ *
+ * <p>The servlet request's {@link Principal}, when there is one, is the context's principal for
+ * requests and notifications alike, so a {@code notifications/cancelled} reaches only requests its
+ * own caller issued. A cancelled request ends with an empty 204, or with the end of its stream.
  */
 @Controller
 @RequestMapping("${clew.http.path:/mcp}")
@@ -123,7 +128,7 @@ public class ClewHttpController {
     RequestContext context;
     try {
       headerValidator.validate(headers, message);
-      context = contextOf(message, headers);
+      context = contextOf(message, headers).withPrincipal(principalOf(request));
     } catch (ClewException e) {
       return writeError(response, HttpServletResponse.SC_BAD_REQUEST, idOf(message), e);
     }
@@ -152,6 +157,15 @@ public class ClewHttpController {
       case JsonRpcNotification _ -> RequestContext.of(RequestMeta.notification(version));
       case JsonRpcResponse _ -> throw new IllegalStateException(RESPONSE_NOT_ACCEPTED);
     };
+  }
+
+  /**
+   * Returns the authenticated caller's name, or null when the request is anonymous. A cancel is
+   * honoured only from the principal that issued the request.
+   */
+  private static String principalOf(HttpServletRequest request) {
+    Principal principal = request.getUserPrincipal();
+    return principal == null ? null : principal.getName();
   }
 
   /** Returns the id of a request, or null for a notification, which has none. */
@@ -224,6 +238,9 @@ public class ClewHttpController {
     }
     if (failure != null) {
       sink.abort(request.id());
+    } else if (sink.wasCancelled()) {
+      // The client cancelled: no response is owed, so end the exchange as it stands.
+      sink.complete();
     } else if (!sink.responded() && !lifecycle.isClosed()) {
       // The engine sends nothing for a request it judges cancelled, but only the transport knows
       // whether the client really went away. It is still here, so answer it rather than end the

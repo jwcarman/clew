@@ -677,6 +677,78 @@ class ClewHttpControllerTest {
   }
 
   @Nested
+  class Principal_in_the_context {
+
+    @Test
+    void the_authenticated_principal_reaches_the_engine() throws Exception {
+      MockHttpServletResponse response = exchange(call("test/principal").principal(() -> "alice"));
+
+      assertThat(body(response).path("result").path("principal").asString()).isEqualTo("alice");
+    }
+
+    @Test
+    void an_anonymous_request_has_no_principal() throws Exception {
+      MockHttpServletResponse response = exchange(call("test/principal"));
+
+      assertThat(body(response).path("result").path("principal").isNull()).isTrue();
+    }
+
+    @Test
+    void the_authenticated_principal_reaches_the_engine_for_a_notification() throws Exception {
+      assertThat(cancelLogFor(cancel().principal(() -> "alice"))).contains("no request in flight");
+    }
+
+    @Test
+    void an_anonymous_notification_has_no_principal() throws Exception {
+      assertThat(cancelLogFor(cancel())).contains("anonymous");
+    }
+
+    private MockHttpServletRequestBuilder cancel() {
+      return mcp(
+          "notifications/cancelled",
+          "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\","
+              + "\"params\":{\"requestId\":1}}");
+    }
+
+    /** Sends the cancel and returns the engine's DEBUG line for it. */
+    private String cancelLogFor(MockHttpServletRequestBuilder cancel) throws Exception {
+      Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
+      CancelRecorder recorder = new CancelRecorder();
+      Level level = engineLogger.getLevel();
+      boolean additive = engineLogger.isAdditive();
+      engineLogger.setLevel(Level.DEBUG);
+      engineLogger.setAdditive(false);
+      recorder.start();
+      engineLogger.addAppender(recorder);
+      try {
+        MockHttpServletResponse response = exchange(cancel);
+
+        assertThat(response.getStatus()).isEqualTo(202);
+        assertThat(recorder.handled.await(5, TimeUnit.SECONDS)).isTrue();
+        return recorder.message;
+      } finally {
+        engineLogger.detachAppender(recorder);
+        engineLogger.setLevel(level);
+        engineLogger.setAdditive(additive);
+        recorder.stop();
+      }
+    }
+  }
+
+  /** Records the engine's DEBUG line for a {@code notifications/cancelled}. */
+  private static final class CancelRecorder extends AppenderBase<ILoggingEvent> {
+
+    private final CountDownLatch handled = new CountDownLatch(1);
+    private volatile String message;
+
+    @Override
+    protected void append(ILoggingEvent event) {
+      message = event.getFormattedMessage();
+      handled.countDown();
+    }
+  }
+
+  @Nested
   class Request_limits {
 
     private MockMvc small() {

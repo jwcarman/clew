@@ -73,6 +73,11 @@ class ClewWithoutHttpTest {
     public void respond(JsonRpcResponse r) {
       // nothing is sent in these tests
     }
+
+    @Override
+    public void cancelled() {
+      // nothing is cancelled in these tests
+    }
   }
 
   @Nested

@@ -22,7 +22,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 
 /**
  * Per-request view of a {@link ResponseSink} that enforces "any notifications, then exactly one
- * response".
+ * response or one cancellation": nothing is accepted after {@code respond} or {@code cancelled}.
  *
  * <p>It is bound to the thread that created it, the request thread. Calls from any other thread
  * throw {@link IllegalStateException}. That keeps the delegate single-threaded, so the contract
@@ -33,7 +33,7 @@ public final class GuardedSink implements ResponseSink {
 
   private final ResponseSink delegate;
   private final Thread owner = Thread.currentThread();
-  private final AtomicBoolean responded = new AtomicBoolean();
+  private final AtomicBoolean ended = new AtomicBoolean();
 
   /** Wraps the transport's sink for one request; must be created on the request thread. */
   public GuardedSink(ResponseSink delegate) {
@@ -43,7 +43,7 @@ public final class GuardedSink implements ResponseSink {
   @Override
   public void notify(JsonRpcNotification n) {
     requireOwner();
-    if (responded.get()) {
+    if (ended.get()) {
       throw new IllegalStateException("Response already sent");
     }
     delegate.notify(n);
@@ -60,10 +60,28 @@ public final class GuardedSink implements ResponseSink {
   /** Sends the response unless one was already sent; returns whether this call sent it. */
   public boolean tryRespond(JsonRpcResponse r) {
     requireOwner();
-    if (!responded.compareAndSet(false, true)) {
+    if (!ended.compareAndSet(false, true)) {
       return false;
     }
     delegate.respond(r);
+    return true;
+  }
+
+  @Override
+  public void cancelled() {
+    requireOwner();
+    if (!tryCancelled()) {
+      throw new IllegalStateException("Response already sent");
+    }
+  }
+
+  /** Reports the cancellation unless the request already ended; returns whether this call did. */
+  public boolean tryCancelled() {
+    requireOwner();
+    if (!ended.compareAndSet(false, true)) {
+      return false;
+    }
+    delegate.cancelled();
     return true;
   }
 

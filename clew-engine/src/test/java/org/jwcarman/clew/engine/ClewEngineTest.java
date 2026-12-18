@@ -22,7 +22,12 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -283,6 +288,20 @@ class ClewEngineTest {
     }
 
     @Test
+    void an_unsupported_version_is_reported_before_missing_client_capabilities() {
+      registry.register(
+          "ping",
+          (p, ctx, s) -> {
+            throw new AssertionError("handler must not run");
+          });
+
+      engine.handle(
+          request("ping"), RequestContext.of(RequestMeta.notification("2025-01-01")), sink);
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
+    }
+
+    @Test
     void server_discover_is_not_exempt() {
       engine.handle(request("server/discover"), context("2025-01-01"), sink);
 
@@ -513,6 +532,335 @@ class ClewEngineTest {
       assertThat(logs.list).extracting(ILoggingEvent::getLevel).contains(Level.DEBUG);
       List<String> messages = logs.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
       assertThat(messages).anyMatch(m -> m.contains("cancel"));
+    }
+  }
+
+  @Nested
+  class Cancellation_by_notification {
+
+    private static final String ALICE = "alice";
+    private static final long WAIT_SECONDS = 5;
+
+    private final CountDownLatch started = new CountDownLatch(1);
+    private final CountDownLatch release = new CountDownLatch(1);
+    private final AtomicBoolean interrupted = new AtomicBoolean();
+    private final AtomicInteger inFlightWhileRunning = new AtomicInteger(-1);
+
+    @BeforeEach
+    void register_a_waiting_handler() {
+      registry.register(
+          "wait",
+          (p, ctx, s) -> {
+            inFlightWhileRunning.set(engine.inFlightCount());
+            started.countDown();
+            try {
+              if (!release.await(WAIT_SECONDS, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("never released");
+              }
+            } catch (InterruptedException e) {
+              interrupted.set(true);
+              Thread.currentThread().interrupt();
+              throw new IllegalStateException("cancelled", e);
+            }
+            return NODES.objectNode().put("done", true);
+          });
+    }
+
+    private RequestContext as(String principal) {
+      return CTX.withPrincipal(principal);
+    }
+
+    private RequestContext notificationAs(String principal) {
+      return RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT))
+          .withPrincipal(principal);
+    }
+
+    private JsonRpcNotification cancel(JsonNode requestId) {
+      var params = NODES.objectNode();
+      params.set("requestId", requestId);
+      return new JsonRpcNotification("notifications/cancelled", params);
+    }
+
+    private JsonRpcNotification cancel(long requestId) {
+      return cancel(NODES.numberNode(requestId));
+    }
+
+    private Thread start(String method, RequestContext ctx) throws InterruptedException {
+      Thread thread = Thread.ofVirtual().start(() -> engine.handle(request(method), ctx, sink));
+      assertThat(started.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
+      return thread;
+    }
+
+    private void finish(Thread thread) throws InterruptedException {
+      assertThat(thread.join(Duration.ofSeconds(WAIT_SECONDS))).isTrue();
+    }
+
+    private List<String> debugMessages() {
+      return logs.list.stream()
+          .filter(e -> e.getLevel() == Level.DEBUG)
+          .map(ILoggingEvent::getFormattedMessage)
+          .toList();
+    }
+
+    @Test
+    void cancel_from_the_same_principal_ends_with_cancelled_and_no_response() throws Exception {
+      Thread thread = start("wait", as(ALICE));
+
+      engine.handleNotification(cancel(7), notificationAs(ALICE));
+
+      finish(thread);
+      assertThat(interrupted).isTrue();
+      assertThat(sink.responses()).isEmpty();
+      assertThat(sink.events()).containsExactly(RecordingSink.CANCELLED);
+      assertThat(inFlightWhileRunning).hasValue(1);
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void cancel_from_another_principal_is_ignored() throws Exception {
+      Thread thread = start("wait", as(ALICE));
+
+      engine.handleNotification(cancel(7), notificationAs("mallory"));
+      release.countDown();
+
+      finish(thread);
+      assertThat(interrupted).isFalse();
+      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+      assertThat(sink.cancellations()).isZero();
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void anonymous_cancel_is_ignored() throws Exception {
+      Thread thread = start("wait", as(ALICE));
+
+      engine.handleNotification(cancel(7), notificationAs(null));
+      release.countDown();
+
+      finish(thread);
+      assertThat(interrupted).isFalse();
+      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+      assertThat(debugMessages()).anyMatch(m -> m.contains("anonymous"));
+    }
+
+    @Test
+    void an_anonymous_request_is_never_registered() throws Exception {
+      Thread thread = start("wait", as(null));
+      release.countDown();
+
+      finish(thread);
+      assertThat(inFlightWhileRunning).hasValue(0);
+      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+    }
+
+    @Test
+    void cancel_for_an_unknown_id_is_ignored() throws Exception {
+      Thread thread = start("wait", as(ALICE));
+
+      engine.handleNotification(cancel(99), notificationAs(ALICE));
+      release.countDown();
+
+      finish(thread);
+      assertThat(interrupted).isFalse();
+      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+    }
+
+    @Test
+    void cancel_with_the_id_as_a_string_does_not_match_a_numeric_id() throws Exception {
+      Thread thread = start("wait", as(ALICE));
+
+      engine.handleNotification(cancel(NODES.stringNode("7")), notificationAs(ALICE));
+      release.countDown();
+
+      finish(thread);
+      assertThat(interrupted).isFalse();
+      assertThat(sink.responses()).hasSize(1);
+    }
+
+    @Test
+    void duplicate_cancels_end_the_request_once() throws Exception {
+      Thread thread = start("wait", as(ALICE));
+
+      engine.handleNotification(cancel(7), notificationAs(ALICE));
+      engine.handleNotification(cancel(7), notificationAs(ALICE));
+
+      finish(thread);
+      assertThat(sink.events()).containsExactly(RecordingSink.CANCELLED);
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void cancel_before_the_request_arrives_is_ignored() throws Exception {
+      engine.handleNotification(cancel(7), notificationAs(ALICE));
+      release.countDown();
+
+      finish(start("wait", as(ALICE)));
+      assertThat(interrupted).isFalse();
+      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+    }
+
+    @Test
+    void cancel_before_the_handler_runs_discards_the_result_it_returns() {
+      registry.register(
+          "ignores-interrupt",
+          (p, ctx, s) -> {
+            // The cancel lands after registration but before the handler does any work.
+            engine.handleNotification(cancel(7), notificationAs(ALICE));
+            return NODES.objectNode();
+          });
+
+      engine.handle(request("ignores-interrupt"), as(ALICE), sink);
+
+      assertThat(sink.events()).containsExactly(RecordingSink.CANCELLED);
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void cancel_after_the_response_is_a_no_op() {
+      registry.register("ping", (p, ctx, s) -> NODES.objectNode());
+      engine.handle(request("ping"), as(ALICE), sink);
+
+      engine.handleNotification(cancel(7), notificationAs(ALICE));
+
+      assertThat(sink.responses()).hasSize(1);
+      assertThat(sink.cancellations()).isZero();
+      assertThat(Thread.currentThread().isInterrupted()).isFalse();
+      assertThat(debugMessages()).anyMatch(m -> m.contains("no request in flight"));
+    }
+
+    @Test
+    void stray_interrupt_still_sends_no_response_and_no_cancelled() {
+      registry.register(
+          "stray",
+          (p, ctx, s) -> {
+            throw new IllegalStateException(new InterruptedException("not a cancel"));
+          });
+
+      engine.handle(request("stray"), as(ALICE), sink);
+
+      assertThat(sink.events()).isEmpty();
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void the_reason_is_logged_safely() throws Exception {
+      Thread thread = start("wait", as(ALICE));
+      var params = NODES.objectNode().put("requestId", 7).put("reason", "user\nforged line");
+
+      engine.handleNotification(
+          new JsonRpcNotification("notifications/cancelled", params), notificationAs(ALICE));
+
+      finish(thread);
+      assertThat(debugMessages())
+          .anyMatch(m -> m.contains("userforged line"))
+          .noneMatch(m -> m.contains("\n"));
+    }
+
+    @Test
+    void a_cancel_without_a_request_id_is_ignored() {
+      engine.handleNotification(
+          new JsonRpcNotification("notifications/cancelled", NODES.objectNode()),
+          notificationAs(ALICE));
+
+      assertThat(debugMessages()).singleElement().asString().contains("without a valid requestId");
+    }
+
+    @Test
+    void a_cancel_whose_request_id_is_neither_string_nor_integer_is_ignored() {
+      engine.handleNotification(cancel(NODES.booleanNode(true)), notificationAs(ALICE));
+
+      assertThat(debugMessages()).singleElement().asString().contains("without a valid requestId");
+    }
+
+    @Test
+    void a_cancel_without_params_is_ignored() {
+      engine.handleNotification(
+          new JsonRpcNotification("notifications/cancelled", null), notificationAs(ALICE));
+
+      assertThat(debugMessages()).singleElement().asString().contains("without a valid requestId");
+    }
+  }
+
+  @Nested
+  class In_flight_cleanup {
+
+    private RequestContext alice() {
+      return CTX.withPrincipal("alice");
+    }
+
+    @Test
+    void a_result_leaves_nothing_in_flight() {
+      registry.register("ping", (p, ctx, s) -> NODES.objectNode());
+
+      engine.handle(request("ping"), alice(), sink);
+
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void an_error_response_leaves_nothing_in_flight() {
+      registry.register(
+          "bad",
+          (p, ctx, s) -> {
+            throw new ClewException.InvalidParams("bad");
+          });
+
+      engine.handle(request("bad"), alice(), sink);
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void an_internal_error_leaves_nothing_in_flight() {
+      registry.register(
+          "boom",
+          (p, ctx, s) -> {
+            throw new IllegalStateException("boom");
+          });
+
+      engine.handle(request("boom"), alice(), sink);
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(logs.list).extracting(ILoggingEvent::getLevel).contains(Level.WARN);
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void an_error_escaping_the_engine_leaves_nothing_in_flight() {
+      registry.register(
+          "fatal",
+          (p, ctx, s) -> {
+            throw new AssertionError("an Error");
+          });
+      var fatal = request("fatal");
+      var ctx = alice();
+
+      assertThatThrownBy(() -> engine.handle(fatal, ctx, sink)).isInstanceOf(AssertionError.class);
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void a_rejected_request_leaves_nothing_in_flight() {
+      engine.handle(request("no/such"), alice(), sink);
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.METHOD_NOT_FOUND);
+      assertThat(engine.inFlightCount()).isZero();
+    }
+
+    @Test
+    void a_handler_that_responds_itself_leaves_nothing_in_flight() {
+      registry.register(
+          "self",
+          (p, ctx, s) -> {
+            s.respond(new JsonRpcResult(NODES.numberNode(7), NODES.objectNode()));
+            return NODES.objectNode();
+          });
+
+      engine.handle(request("self"), alice(), sink);
+
+      assertThat(sink.responses()).hasSize(1);
+      assertThat(engine.inFlightCount()).isZero();
     }
   }
 }
