@@ -16,9 +16,9 @@
 package org.jwcarman.clew.api;
 
 /**
- * What a tool failure turns into for the client.
+ * What a handler failure turns into for the client: a {@link ToolError} (a tool's error result) or
+ * a {@link ProtocolError} (a JSON-RPC error).
  *
- * <p>More outcomes (for example a JSON-RPC error) may be added in later versions, so do not switch
- * over this type exhaustively.
+ * <p>More outcomes may be added in later versions, so do not switch over this type exhaustively.
  */
-public sealed interface TranslatedError permits ToolError {}
+public sealed interface TranslatedError permits ToolError, ProtocolError {}

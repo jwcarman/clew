@@ -89,8 +89,11 @@ public final class ExceptionTranslators {
     return translated;
   }
 
-  /** Signals that a translator returned null instead of an error. */
-  static final class TranslatorReturnedNull extends RuntimeException {
+  /**
+   * Signals that a translator returned null instead of an error. Internal, like the lookup methods:
+   * it may change in any minor version.
+   */
+  public static final class TranslatorReturnedNull extends RuntimeException {
     @Serial private static final long serialVersionUID = 1L;
 
     TranslatorReturnedNull() {

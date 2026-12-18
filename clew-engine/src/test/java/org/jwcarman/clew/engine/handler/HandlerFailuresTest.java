@@ -1,0 +1,393 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.handler;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.io.Serial;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.ClewProtocolException;
+import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.tool.ExceptionTranslators;
+import org.jwcarman.methodical.MethodInvocationException;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.json.JsonMapper;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class HandlerFailuresTest {
+
+  private static final String LABEL = "prompt 'greeting'";
+  private static final String HINT = "Throw ClewProtocolException to send a protocol error";
+
+  static class CityMissing extends Exception {
+    @Serial private static final long serialVersionUID = 1L;
+
+    CityMissing(String message) {
+      super(message);
+    }
+  }
+
+  static class Translated extends ClewProtocolException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    Translated() {
+      super(ProtocolError.of(-32000, "own error"));
+    }
+  }
+
+  static class ToolTranslated extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    ToolTranslated() {
+      super("tool secret");
+    }
+  }
+
+  static class Fragile extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    Fragile() {
+      super("fragile secret");
+    }
+  }
+
+  static class ReturnsNothing extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+  }
+
+  public static class Unserializable {
+    public String getValue() {
+      throw new IllegalStateException("cannot serialize");
+    }
+  }
+
+  private final JsonMapper json = JsonMapper.builder().build();
+  private final HandlerFailures failures =
+      new HandlerFailures(
+          new ExceptionTranslators(
+              List.of(
+                  ClewExceptionTranslator.of(
+                      CityMissing.class,
+                      e -> ProtocolError.invalidParams("No such city").withData(Map.of("id", 7))),
+                  ClewExceptionTranslator.of(
+                      Translated.class, e -> ProtocolError.of(-32001, "translated")),
+                  ClewExceptionTranslator.of(ToolTranslated.class, e -> ToolError.of("for tools")),
+                  ClewExceptionTranslator.of(
+                      Fragile.class,
+                      e -> {
+                        throw new IllegalStateException("translator secret");
+                      }),
+                  ClewExceptionTranslator.of(ReturnsNothing.class, e -> null))),
+          json);
+  private final Logger logger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private Level originalLevel;
+  private boolean originalAdditive;
+
+  @BeforeEach
+  void attach_log_appender() {
+    originalLevel = logger.getLevel();
+    originalAdditive = logger.isAdditive();
+    logger.setLevel(Level.DEBUG);
+    logger.setAdditive(false);
+    logs.start();
+    logger.addAppender(logs);
+  }
+
+  @AfterEach
+  void detach_log_appender() {
+    logger.detachAppender(logs);
+    logger.setLevel(originalLevel);
+    logger.setAdditive(originalAdditive);
+    logs.stop();
+    Thread.interrupted();
+  }
+
+  private List<ILoggingEvent> warnings() {
+    return logs.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+  }
+
+  private ClewException failure(RuntimeException thrown) {
+    return failures.toProtocolFailure(LABEL, thrown);
+  }
+
+  private void assertInternalError(ClewException error, String secret) {
+    assertThat(error).isInstanceOf(ClewException.InternalError.class);
+    assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+    assertThat(error).hasMessage("Internal error");
+    assertThat(error.data()).isNull();
+    assertThat(error.getMessage()).doesNotContain(secret);
+  }
+
+  @Nested
+  class From_a_protocol_error {
+
+    @Test
+    void code_message_and_data_are_kept() {
+      ClewException error =
+          failures.fromProtocolError(ProtocolError.of(-32000, "bad").withData(Map.of("id", 7)));
+
+      assertThat(error).isInstanceOf(ClewException.ProtocolError.class);
+      assertThat(error.code()).isEqualTo(-32000);
+      assertThat(error).hasMessage("bad");
+      assertThat(error.data().get("id").asInt()).isEqualTo(7);
+    }
+
+    @Test
+    void no_data_means_no_data_node() {
+      ClewException error = failures.fromProtocolError(ProtocolError.invalidParams("bad"));
+
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.data()).isNull();
+    }
+
+    @Test
+    void resource_not_found_carries_the_uri() {
+      ClewException error =
+          failures.fromProtocolError(ProtocolError.resourceNotFound("test://missing"));
+
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error).hasMessage("Resource not found");
+      assertThat(error.data().get("uri").asString()).isEqualTo("test://missing");
+    }
+
+    @Test
+    void data_that_will_not_serialize_is_an_internal_error_and_a_warning() {
+      ClewException error =
+          failures.fromProtocolError(
+              ProtocolError.of(-32000, "bad").withData(new Unserializable()));
+
+      assertInternalError(error, "cannot serialize");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage()).contains("-32000");
+            assertThat(event.getThrowableProxy()).isNotNull();
+          });
+    }
+  }
+
+  @Nested
+  class An_argument_failure {
+
+    @Test
+    void is_invalid_params_naming_the_argument() {
+      ClewException error =
+          failure(new ArgumentException("city", "Missing required argument: city"));
+
+      assertThat(error).isInstanceOf(ClewException.InvalidParams.class);
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error).hasMessage("Missing required argument: city");
+      assertThat(warnings()).isEmpty();
+    }
+  }
+
+  @Nested
+  class A_clew_protocol_exception {
+
+    @Test
+    void sends_its_code_message_and_data() {
+      ClewException error =
+          failure(
+              new ClewProtocolException(
+                  ProtocolError.of(-32000, "Unknown city").withData(Map.of("city", "Atlantis")),
+                  new IllegalStateException("cause secret")));
+
+      assertThat(error.code()).isEqualTo(-32000);
+      assertThat(error).hasMessage("Unknown city");
+      assertThat(error.data().get("city").asString()).isEqualTo("Atlantis");
+      assertThat(error.data().toString()).doesNotContain("cause secret");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void with_a_translator_is_translated_first() {
+      ClewException error = failure(new Translated());
+
+      assertThat(error.code()).isEqualTo(-32001);
+      assertThat(error).hasMessage("translated");
+    }
+  }
+
+  @Nested
+  class A_translator {
+
+    @Test
+    void protocol_error_is_sent() {
+      ClewException error =
+          failure(new MethodInvocationException("wrapped", new CityMissing("city secret")));
+
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error).hasMessage("No such city");
+      assertThat(error.data().get("id").asInt()).isEqualTo(7);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void tool_error_is_an_internal_error_with_the_hint() {
+      ClewException error = failure(new ToolTranslated());
+
+      assertInternalError(error, "for tools");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage())
+                .contains(LABEL)
+                .contains(ToolTranslated.class.getName())
+                .contains(HINT);
+            assertThat(event.getThrowableProxy()).isNotNull();
+          });
+    }
+
+    @Test
+    void that_throws_is_an_internal_error_logging_both_failures() {
+      ClewException error = failure(new Fragile());
+
+      assertInternalError(error, "secret");
+      assertThat(warnings()).hasSize(2);
+      assertThat(warnings().get(0).getFormattedMessage())
+          .contains(LABEL)
+          .contains(Fragile.class.getName())
+          .contains("IllegalStateException");
+      assertThat(warnings().get(0).getThrowableProxy().getClassName())
+          .isEqualTo(Fragile.class.getName());
+      assertThat(warnings().get(1).getThrowableProxy().getMessage()).isEqualTo("translator secret");
+    }
+
+    @Test
+    void that_returns_null_is_an_internal_error_and_one_warning() {
+      ClewException error = failure(new ReturnsNothing());
+
+      assertInternalError(error, "null");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage())
+                .contains(ReturnsNothing.class.getName())
+                .contains("returned null");
+            assertThat(event.getThrowableProxy().getClassName())
+                .isEqualTo(ReturnsNothing.class.getName());
+          });
+    }
+  }
+
+  @Nested
+  class Any_other_exception {
+
+    @Test
+    void is_an_internal_error_hiding_its_message_with_one_warning() {
+      ClewException error = failure(new RuntimeException("secret"));
+
+      assertInternalError(error, "secret");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage())
+                .contains(LABEL)
+                .contains(RuntimeException.class.getName())
+                .doesNotContain(HINT);
+            assertThat(event.getThrowableProxy().getMessage()).isEqualTo("secret");
+          });
+    }
+
+    @Test
+    void a_clew_tool_exception_is_an_internal_error_with_the_hint() {
+      ClewException error = failure(new ClewToolException("tool secret"));
+
+      assertInternalError(error, "tool secret");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage())
+                .contains(LABEL)
+                .contains(ClewToolException.class.getName())
+                .contains(HINT);
+            assertThat(event.getThrowableProxy()).isNotNull();
+          });
+    }
+
+    @Test
+    void a_wrapped_checked_exception_without_a_translator_is_logged_unwrapped() {
+      ClewException error =
+          failure(new MethodInvocationException("wrapped", new Exception("checked secret")));
+
+      assertInternalError(error, "checked secret");
+      assertThat(warnings().get(0).getThrowableProxy().getClassName())
+          .isEqualTo(Exception.class.getName());
+    }
+
+    @Test
+    void the_handler_label_is_made_log_safe() {
+      failures.toProtocolFailure("resource 'a\nforged'", new RuntimeException("x"));
+
+      assertThat(warnings().get(0).getFormattedMessage()).contains("resource 'aforged'");
+    }
+  }
+
+  @Nested
+  class Failures_that_are_rethrown {
+
+    @Test
+    void an_error_cause_is_rethrown() {
+      var thrown = new MethodInvocationException("wrapped", new AssertionError("an Error"));
+
+      assertThatThrownBy(() -> failure(thrown))
+          .isExactlyInstanceOf(AssertionError.class)
+          .hasMessage("an Error");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void cancellation_is_rethrown() {
+      var thrown = new IllegalStateException(new InterruptedException("cancelled"));
+
+      assertThatThrownBy(() -> failure(thrown)).isSameAs(thrown);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_interrupted_thread_is_rethrown() {
+      var thrown = new RuntimeException("anything");
+      Thread.currentThread().interrupt();
+
+      assertThatThrownBy(() -> failure(thrown)).isSameAs(thrown);
+    }
+
+    @Test
+    void a_clew_exception_is_rethrown() {
+      var thrown = new ClewException.InvalidParams("nope");
+
+      assertThatThrownBy(() -> failure(thrown)).isSameAs(thrown);
+    }
+  }
+}

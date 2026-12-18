@@ -45,13 +45,16 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -103,6 +106,14 @@ class ToolHandlersTest {
 
   static class ReturnsNothing extends RuntimeException {
     @Serial private static final long serialVersionUID = 1L;
+  }
+
+  static class CityMissing extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    CityMissing(String message) {
+      super(message);
+    }
   }
 
   public static class Unserializable {
@@ -209,6 +220,18 @@ class ToolHandlersTest {
     }
 
     @ClewTool
+    public String protocolFailure() {
+      throw new ClewProtocolException(
+          ProtocolError.of(-32000, "Unknown city").withData(Map.of("city", "Atlantis")),
+          new IllegalStateException("cause secret"));
+    }
+
+    @ClewTool
+    public String cityMissing() {
+      throw new CityMissing("city secret");
+    }
+
+    @ClewTool
     public String blankMessage() {
       throw new ClewToolException(" ");
     }
@@ -285,8 +308,16 @@ class ToolHandlersTest {
                 e -> {
                   throw new IllegalStateException("translator secret");
                 }),
-            ClewExceptionTranslator.of(ReturnsNothing.class, e -> null));
-    new ToolHandlers(tools, new ToolResultMapper(json), new ExceptionTranslators(translators), json)
+            ClewExceptionTranslator.of(ReturnsNothing.class, e -> null),
+            ClewExceptionTranslator.of(
+                CityMissing.class, e -> ProtocolError.invalidParams("No such city")));
+    ExceptionTranslators registered = new ExceptionTranslators(translators);
+    new ToolHandlers(
+            tools,
+            new ToolResultMapper(json),
+            registered,
+            new HandlerFailures(registered, json),
+            json)
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
@@ -352,7 +383,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(26);
+      assertThat(listed).hasSize(28);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -528,6 +559,30 @@ class ToolHandlersTest {
           .isExactlyInstanceOf(AssertionError.class)
           .hasMessage("an Error, not an Exception");
       assertThat(sink.responses()).isEmpty();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void protocol_exception_from_a_tool_is_a_json_rpc_error() {
+      call("{\"name\":\"protocol-failure\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(-32000);
+      assertThat(error.message()).isEqualTo("Unknown city");
+      assertThat(error.data().get("city").asString()).isEqualTo("Atlantis");
+      assertThat(error.toString()).doesNotContain("cause secret");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void translator_protocol_error_is_a_json_rpc_error() {
+      call("{\"name\":\"city-missing\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("No such city");
+      assertThat(error.data()).isNull();
+      assertThat(error.toString()).doesNotContain("city secret");
       assertThat(warnings()).isEmpty();
     }
 

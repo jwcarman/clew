@@ -23,6 +23,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -86,7 +87,13 @@ final class TestEngines {
         .filter(m -> m.isAnnotationPresent(ClewTool.class))
         .map(m -> registered(m, bean, schemas))
         .forEach(tools::register);
-    new ToolHandlers(tools, new ToolResultMapper(JSON), new ExceptionTranslators(List.of()), JSON)
+    ExceptionTranslators translators = new ExceptionTranslators(List.of());
+    new ToolHandlers(
+            tools,
+            new ToolResultMapper(JSON),
+            translators,
+            new HandlerFailures(translators, JSON),
+            JSON)
         .registerWith(methods);
     methods.register(
         "test/notify",

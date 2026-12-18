@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -102,8 +103,13 @@ class ToolRegistryTest {
     @Test
     void a_tool_registered_after_the_handlers_are_registered_is_rejected() throws Exception {
       registry.register(tool("first"));
+      var translators = new ExceptionTranslators(List.of());
       new ToolHandlers(
-              registry, new ToolResultMapper(json), new ExceptionTranslators(List.of()), json)
+              registry,
+              new ToolResultMapper(json),
+              translators,
+              new HandlerFailures(translators, json),
+              json)
           .registerWith(new MethodRegistry());
       var late = tool("second");
 

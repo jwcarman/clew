@@ -25,6 +25,7 @@ import java.util.Map;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.discover.DiscoverHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.tool.ExceptionTranslators;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolHandlers;
@@ -111,7 +112,8 @@ final class ClewToolScanner implements SmartInitializingSingleton {
     for (String beanName : beanFactory.getBeanDefinitionNames()) {
       scan(beanName, seen);
     }
-    new ToolHandlers(tools, resultMapper, translators, json).registerWith(methods);
+    new ToolHandlers(tools, resultMapper, translators, new HandlerFailures(translators, json), json)
+        .registerWith(methods);
     // Capabilities are computed after scanning: they depend on whether any tool exists.
     new DiscoverHandler(serverInfo, DiscoverHandler.capabilitiesFor(tools), json)
         .registerWith(methods);

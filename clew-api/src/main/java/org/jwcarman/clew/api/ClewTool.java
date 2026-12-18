@@ -40,9 +40,10 @@ import java.lang.annotation.Target;
  * content or {@code void}) advertises an output schema, so it must not return {@code null}; a
  * {@code null} is logged and reported to the model as "Tool execution failed".
  *
- * <p>Throwing clew-engine's internal {@code ClewException} (or any of its subclasses) from a tool
- * is not supported: it is not part of the API and its handling may change in any version. A
- * user-throwable protocol error is planned for a later milestone.
+ * <p>To fail the request itself with a JSON-RPC error instead of an error result, throw {@link
+ * ClewProtocolException}, or have a translator return a {@link ProtocolError}. Throwing
+ * clew-engine's internal {@code ClewException} (or any of its subclasses) from a tool is not
+ * supported: it is not part of the API and its handling may change in any version.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

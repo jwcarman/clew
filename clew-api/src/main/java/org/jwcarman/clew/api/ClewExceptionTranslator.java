@@ -19,7 +19,12 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Turns an exception a tool throws into an error the model may see.
+ * Turns an exception a handler throws into an error the client may see.
+ *
+ * <p>Return a {@link ToolError} to give a tool an error result the model sees, or a {@link
+ * ProtocolError} to fail the request with that JSON-RPC error. Only a {@code ProtocolError} means
+ * something outside tools (prompts, resources, completions): there a {@code ToolError} is logged
+ * and the client gets only an internal error.
  *
  * <p>Declare the exception type explicitly, because a lambda loses its generic type. The most
  * specific type wins: the translator for the nearest superclass of the thrown exception is used.

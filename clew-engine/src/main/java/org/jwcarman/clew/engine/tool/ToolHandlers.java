@@ -21,13 +21,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.api.TranslatedError;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -54,17 +57,23 @@ public final class ToolHandlers {
   private final ToolRegistry tools;
   private final ToolResultMapper mapper;
   private final ExceptionTranslators translators;
+  private final HandlerFailures failures;
   private final ObjectMapper json;
 
-  /** Creates handlers over the registry that translate tool exceptions with {@code translators}. */
+  /**
+   * Creates handlers over the registry that translate tool exceptions with {@code translators} and
+   * send a protocol error through {@code failures}.
+   */
   public ToolHandlers(
       ToolRegistry tools,
       ToolResultMapper mapper,
       ExceptionTranslators translators,
+      HandlerFailures failures,
       ObjectMapper json) {
     this.tools = Objects.requireNonNull(tools, "tools");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.translators = Objects.requireNonNull(translators, "translators");
+    this.failures = Objects.requireNonNull(failures, "failures");
     this.json = Objects.requireNonNull(json, "json");
   }
 
@@ -204,6 +213,10 @@ public final class ToolHandlers {
       LOG.debug("Tool '{}' failed with a message for the model", name, visible);
       return visible.toolError();
     }
+    if (thrown instanceof ClewProtocolException protocol) {
+      LOG.debug("Tool '{}' failed with a protocol error for the client", name, protocol);
+      throw failures.fromProtocolError(protocol.protocolError());
+    }
     LOG.warn(
         "Tool '{}' failed; the client was told only \"{}\". Throw ClewToolException, or register a"
             + " ClewExceptionTranslator, to send a message the model can see.",
@@ -213,7 +226,10 @@ public final class ToolHandlers {
     return ToolError.of(GENERIC_FAILURE);
   }
 
-  /** Returns the translator's error, or empty if none matches or the translator itself fails. */
+  /**
+   * Returns the translator's error, or empty if none matches or the translator itself fails. A
+   * translator's {@link ProtocolError} is thrown as that JSON-RPC error.
+   */
   private Optional<ToolError> translated(String toolName, Throwable thrown) {
     TranslatedError result;
     try {
@@ -239,12 +255,10 @@ public final class ToolHandlers {
       }
       return Optional.of(ToolError.of(GENERIC_FAILURE));
     }
-    if (result == null) {
-      return Optional.empty();
-    }
-    if (result instanceof ToolError error) {
-      return Optional.of(error);
-    }
-    return Optional.empty();
+    return switch (result) {
+      case null -> Optional.empty();
+      case ToolError error -> Optional.of(error);
+      case ProtocolError error -> throw failures.fromProtocolError(error);
+    };
   }
 }

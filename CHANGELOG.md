@@ -41,6 +41,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   travel only inside a `ToolError`:
   `throw new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND"))`. Throwing
   clew-engine's internal `ClewException` from a tool is not supported.
+- User-throwable protocol errors (`clew-api`): `ProtocolError`, a new `TranslatedError` permit,
+  is a JSON-RPC error with a code, a message and optional data. Create one with
+  `ProtocolError.of(code, message)`, `ProtocolError.invalidParams(message)` (-32602) or
+  `ProtocolError.resourceNotFound(uri)` (-32602 "Resource not found" with `{"uri": uri}`), and
+  add data with `withData(data)`, which returns a copy. The codes clew owns (-32700, -32600,
+  -32601, -32603, -32020, -32021, -32022) are rejected. Throw
+  `new ClewProtocolException(protocolError)` (or `(protocolError, cause)`; the cause is logged,
+  never sent) from a handler, or return a `ProtocolError` from a `ClewExceptionTranslator`, to
+  fail the request with that error. Outside tools (prompts, resources, completions) a
+  `ClewToolException` or a translator's `ToolError` means nothing: the client gets -32603
+  "Internal error" and a WARN says to throw `ClewProtocolException`.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema.
