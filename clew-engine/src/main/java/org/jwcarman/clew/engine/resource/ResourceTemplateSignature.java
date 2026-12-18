@@ -102,9 +102,11 @@ public record ResourceTemplateSignature(
         uriTemplate,
         HandlerNames.nameOrDefault(annotation.name(), method),
         ResourceSignature.emptyToNull(
-            text.resolve(subject, "@ClewResourceTemplate title", annotation.title())),
+            AnnotationText.resolve(
+                text, subject, "@ClewResourceTemplate title", annotation.title())),
         ResourceSignature.emptyToNull(
-            text.resolve(subject, "@ClewResourceTemplate description", annotation.description())),
+            AnnotationText.resolve(
+                text, subject, "@ClewResourceTemplate description", annotation.description())),
         ResourceSignature.emptyToNull(annotation.mimeType()),
         handler,
         template);

@@ -103,10 +103,13 @@ public record ToolSignature(String name, String title, String description, Handl
     requireHeaders(subject, handler.parameters());
     return new ToolSignature(
         name,
-        tool == null ? null : emptyToNull(text.resolve(subject, "@ClewTool title", tool.title())),
         tool == null
             ? null
-            : emptyToNull(text.resolve(subject, "@ClewTool description", tool.description())),
+            : emptyToNull(AnnotationText.resolve(text, subject, "@ClewTool title", tool.title())),
+        tool == null
+            ? null
+            : emptyToNull(
+                AnnotationText.resolve(text, subject, "@ClewTool description", tool.description())),
         handler);
   }
 

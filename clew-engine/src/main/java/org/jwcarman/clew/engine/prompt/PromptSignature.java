@@ -96,10 +96,13 @@ public record PromptSignature(
         name,
         prompt == null
             ? null
-            : emptyToNull(text.resolve(subject, "@ClewPrompt title", prompt.title())),
+            : emptyToNull(
+                AnnotationText.resolve(text, subject, "@ClewPrompt title", prompt.title())),
         prompt == null
             ? null
-            : emptyToNull(text.resolve(subject, "@ClewPrompt description", prompt.description())),
+            : emptyToNull(
+                AnnotationText.resolve(
+                    text, subject, "@ClewPrompt description", prompt.description())),
         handler);
   }
 

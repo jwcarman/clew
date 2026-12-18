@@ -90,8 +90,10 @@ public record ResourceSignature(
     return new ResourceSignature(
         uri,
         HandlerNames.nameOrDefault(resource.name(), method),
-        emptyToNull(text.resolve(subject, "@ClewResource title", resource.title())),
-        emptyToNull(text.resolve(subject, "@ClewResource description", resource.description())),
+        emptyToNull(AnnotationText.resolve(text, subject, "@ClewResource title", resource.title())),
+        emptyToNull(
+            AnnotationText.resolve(
+                text, subject, "@ClewResource description", resource.description())),
         emptyToNull(resource.mimeType()),
         handler);
   }

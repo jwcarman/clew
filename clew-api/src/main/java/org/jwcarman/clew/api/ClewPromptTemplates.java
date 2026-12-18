@@ -21,10 +21,23 @@ package org.jwcarman.clew.api;
  * {@code @ClewPrompt} handler's bean, compile or load each template once, and render it per call.
  * An application may supply its own bean of this type to use another template engine.
  *
- * <p>The default engine uses Spring's placeholder syntax ({@code ${name}}, {@code ${name:default}},
- * and {@code \${name}} for a literal), and a template sees only the values passed to {@link
- * ClewPromptTemplate#render}, each inserted literally: see {@link ClewPromptTemplate} for the full
- * rules.
+ * <p>Every engine keeps the guarantees of {@link ClewPromptTemplate}. The default engine uses
+ * Spring's placeholder syntax:
+ *
+ * <ul>
+ *   <li>{@code ${name}} is replaced by the value of {@code name};
+ *   <li>{@code ${name:default}} uses {@code default} when the value is missing (absent or {@code
+ *       null}), and the default may itself be a placeholder, as in {@code ${name:${fallback}}};
+ *   <li>{@code \${name}} is the literal text {@code ${name}}.
+ * </ul>
+ *
+ * <p>In the default engine, text that is not a well-formed placeholder, such as an unclosed <code>
+ * ${</code>, is literal. A placeholder whose name is built from a value, as in {@code ${${key}}},
+ * counts as missing: values never choose what is looked up. A missing value without a default
+ * throws {@code IllegalArgumentException("Prompt template value 'name' is missing")}, or, for a
+ * name built from a value, {@code "Prompt template value named by another value is missing"}, which
+ * never echoes the value. A value renders as {@link String#valueOf(Object)}, with no formatting and
+ * no escaping, since a prompt is plain text.
  */
 public interface ClewPromptTemplates {
 

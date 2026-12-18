@@ -651,6 +651,22 @@ class ClewEngineAutoConfigurationTest {
     }
   }
 
+  /** A header name that looks like a placeholder. */
+  public static class PlaceholderHeader {
+    @ClewTool
+    public String routed(@ClewParam(header = "${x}") String region) {
+      return region;
+    }
+  }
+
+  /** A resource URI template that looks like a placeholder. */
+  public static class PlaceholderUriTemplate {
+    @ClewResourceTemplate(uriTemplate = "files://${x}/{name}")
+    public String file(String name) {
+      return name;
+    }
+  }
+
   /** A description with a placeholder nothing defines. */
   public static class Unresolvable {
     @ClewTool(description = "Looks up ${clew.test.missing}")
@@ -1878,6 +1894,39 @@ class ClewEngineAutoConfigurationTest {
             assertThat(messages(context.getStartupFailure()))
                 .contains("PlaceholderUri.addressed")
                 .contains("has the URI 'file:///${x}', which is not an absolute URI");
+          });
+    }
+
+    @Test
+    void a_header_is_not_resolved() {
+      paris
+          .withPropertyValues("x=Resolved")
+          .withBean(PlaceholderHeader.class)
+          .run(context -> {
+            // The literal text reaches the header-suffix validation, which rejects '$', '{', '}'.
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("@ClewParam(header = \"${x}\")")
+                .doesNotContain("Resolved");
+          });
+    }
+
+    @Test
+    void a_uri_template_is_not_resolved_and_reads_dollar_brace_as_a_variable() {
+      // In a URI template, ${x} is the literal $ followed by the variable {x}, so the method lacks
+      // a
+      // parameter x, whatever the configuration says.
+      paris
+          .withPropertyValues("x=Resolved")
+          .withBean(PlaceholderUriTemplate.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("PlaceholderUriTemplate.file")
+                .contains(
+                    "has no parameter for the variable 'x' of the URI template"
+                        + " 'files://${x}/{name}'")
+                .doesNotContain("Resolved");
           });
     }
 

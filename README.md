@@ -166,18 +166,17 @@ The syntax is Spring's:
 | `${name}` | the value of `name` |
 | `${name:default}` | the value of `name`, or `default` when it is missing; the default may be a placeholder |
 | `\${name}` | the literal text `${name}` |
-| `${${key}}` | the value whose name is the value of `key`, looked up in the same map |
 
 A placeholder whose value is missing (absent or `null`) and that has no default makes `render`
 throw `IllegalArgumentException("Prompt template value 'name' is missing")`. Text that is not a
-well-formed placeholder, such as an unclosed `${`, is literal. A value renders with
-`String.valueOf`, with no formatting and no escaping.
+well-formed placeholder, such as an unclosed `${`, is literal. A placeholder whose name would be
+built from a value, as in `${${key}}`, counts as missing, and its error names no key, so client
+text is never echoed. A value renders with `String.valueOf`, with no formatting and no escaping.
 
 A template sees only the values you pass to `render`: never the Spring `Environment`, system
 properties or environment variables. Each value is inserted literally, so a value containing
 `${...}` is never expanded. Prompt arguments come from the client, and expanding them would let a
-client read your configuration. The same goes for the nested form: `${${key}}` can reach only the
-keys of the map you pass, so pass a map that holds nothing you would not show the client.
+client read your configuration.
 
 To use another template engine, declare your own `ClewPromptTemplates` bean; clew's default backs
 off.
@@ -205,7 +204,9 @@ Template files are not Java, so they keep the single backslash: `\${name}`.
 
 Nothing else resolves. A name, URI, URI template, `inputSchema` or header is a handler's identity
 and routing, and must not change with configuration: a name containing `${x}` is advertised
-literally, and a URI containing `${x}` is rejected as not absolute.
+literally, a `@ClewResource` URI containing `${x}` is rejected as not absolute, and in a
+`@ClewResourceTemplate` URI template `${x}` is a literal `$` followed by the variable `{x}`, so
+startup fails for want of a parameter `x`.
 
 ## Building
 

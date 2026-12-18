@@ -523,8 +523,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   immutable, thread-safe `ClewPromptTemplate` (`render(values)`). Clew's auto-configuration
   supplies the default engine as a bean; declare your own `ClewPromptTemplates` bean to replace
   it. The syntax is Spring's: `${name}`, `${name:default}` (the default may be a placeholder),
-  `\${name}` for a literal `${name}`, and `${${key}}` to look a value up by another value's text
-  within the values passed to `render`. A value without a default that is absent or `null`
+  and `\${name}` for a literal `${name}`; a placeholder whose name would be built from a value,
+  as in `${${key}}`, counts as missing. A value without a default that is absent or `null`
   throws `IllegalArgumentException` with the message `Prompt template value 'name' is missing`;
   text that is not a well-formed placeholder is literal. A template sees only the values passed
   to `render`, never the `Environment` or system properties, and inserts each value literally:
@@ -534,7 +534,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configuration placeholders in handler metadata: `${...}` in the `title` and `description` of
   `@ClewTool`, `@ClewPrompt`, `@ClewResource` and `@ClewResourceTemplate`, and in the
   `description` of `@ClewParam`, resolves against the Spring `Environment` at startup, with
-  `\${` for a literal (in a Java string literal, write `\\${`). A placeholder that cannot be resolved fails startup, naming the handler
-  and the attribute. Names, URIs, URI templates, `inputSchema` and headers are not resolved: a
-  name containing `${x}` is advertised literally and a URI containing `${x}` is rejected as not
-  absolute.
+  `\${` for a literal (in a Java string literal, write `\\${`). A placeholder that cannot be
+  resolved fails startup, naming the handler and the attribute. Names, URIs, URI templates,
+  `inputSchema` and headers are not resolved: a name containing `${x}` is advertised literally, a
+  `@ClewResource` URI containing `${x}` is rejected as not absolute, and in a
+  `@ClewResourceTemplate` URI template `${x}` is a literal `$` followed by the variable `{x}`, so
+  startup fails for want of a parameter `x`.

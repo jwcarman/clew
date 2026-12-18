@@ -32,24 +32,30 @@ public interface AnnotationText {
   /**
    * Returns {@code text} with its placeholders resolved.
    *
+   * @param text the attribute's text as written
+   * @return the resolved text
    * @throws IllegalArgumentException if a placeholder cannot be resolved
    */
   String resolve(String text);
 
   /**
-   * Resolves one annotation attribute: empty text stays empty, and a placeholder that cannot be
-   * resolved becomes a startup error naming the handler and the attribute.
+   * Resolves one annotation attribute with {@code text}: empty text stays empty, and a placeholder
+   * that cannot be resolved becomes a startup error naming the handler and the attribute. It is
+   * static so no implementation can change that error.
    *
+   * @param text the resolver to use
    * @param subject names the handler method, as {@link HandlerMethod#describe} does
    * @param attribute names the attribute, such as {@code "@ClewTool description"}
-   * @throws IllegalStateException if {@link #resolve} rejects the text
+   * @param raw the attribute's text as written
+   * @return the resolved text, or {@code raw} itself when it is empty
+   * @throws IllegalStateException if {@code text} rejects the text
    */
-  default String resolve(String subject, String attribute, String text) {
-    if (text.isEmpty()) {
-      return text;
+  static String resolve(AnnotationText text, String subject, String attribute, String raw) {
+    if (raw.isEmpty()) {
+      return raw;
     }
     try {
-      return resolve(text);
+      return text.resolve(raw);
     } catch (IllegalArgumentException e) {
       throw new IllegalStateException(
           "%s: its %s has a placeholder that cannot be resolved: %s"

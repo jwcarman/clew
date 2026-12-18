@@ -94,8 +94,21 @@ class PlaceholderPromptTemplatesTest {
     }
 
     @Test
-    void a_nested_key_is_looked_up_in_the_values() {
-      assertThat(render("${${key}}", Map.of("key", NAME, NAME, "Ada"))).isEqualTo("Ada");
+    void a_key_built_from_a_value_is_missing() {
+      ClewPromptTemplate template = templates.compile("${${key}}");
+      Map<String, Object> values = Map.of("key", "target", "target", "Ada");
+
+      assertThatThrownBy(() -> template.render(values))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("Prompt template value named by another value is missing")
+          .message()
+          .doesNotContain("target")
+          .doesNotContain("Ada");
+    }
+
+    @Test
+    void a_key_built_from_a_value_takes_its_default() {
+      assertThat(render("${${key}:none}", Map.of("key", NAME, NAME, "Ada"))).isEqualTo("none");
     }
 
     @Test
@@ -109,13 +122,16 @@ class PlaceholderPromptTemplatesTest {
     }
 
     @Test
-    void a_missing_nested_key_names_the_looked_up_key() {
+    void a_key_built_from_a_value_is_never_echoed() {
       ClewPromptTemplate template = templates.compile("${${key}}");
-      Map<String, Object> values = Map.of("key", "nope");
+      String clientText = "secret.from.the.client";
+      Map<String, Object> values = Map.of("key", clientText);
 
       assertThatThrownBy(() -> template.render(values))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage("Prompt template value 'nope' is missing");
+          .hasMessage("Prompt template value named by another value is missing")
+          .message()
+          .doesNotContain(clientText);
     }
 
     @Test

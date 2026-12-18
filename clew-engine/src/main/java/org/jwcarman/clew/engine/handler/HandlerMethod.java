@@ -193,7 +193,8 @@ public record HandlerMethod(
         clewParam == null
             ? null
             : emptyToNull(
-                text.resolve(
+                AnnotationText.resolve(
+                    text,
                     subject.toString(),
                     "@ClewParam description of parameter '%s'".formatted(name),
                     clewParam.description())),

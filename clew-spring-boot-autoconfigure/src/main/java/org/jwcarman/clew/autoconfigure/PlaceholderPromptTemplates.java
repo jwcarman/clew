@@ -54,12 +54,12 @@ import org.springframework.util.PropertyPlaceholderHelper;
  * linear scan of the helper's output then swaps each marker for its value. Values never pass
  * through the helper's parser, and since every other character of the output comes from the
  * template, which holds no {@code M}, a marker cannot be forged or confused with text. A key built
- * from a nested placeholder, as in {@code ${${key}}}, has its markers swapped back before the
- * lookup, so it names a key by another value's text, still only within the render map.
+ * from a value, as in {@code ${${key}}}, holds a marker; it counts as missing, so a value never
+ * chooses what is looked up, and its error names no key, so client text is never echoed.
  *
  * <p>A missing value is reported without Spring's exception as the cause: that exception's message
  * holds the marked text, private-use markers included, and the key it names is already in the
- * message, unmarked.
+ * message, unmarked (or, for a key built from a value, not named at all).
  *
  * <p>{@link #load} reads through the class loader it is given, which is the application's (Boot's
  * {@code ResourceLoader}'s), and decodes strictly: a resource that is not valid UTF-8 fails rather
@@ -134,15 +134,31 @@ final class PlaceholderPromptTemplates implements ClewPromptTemplates {
       Objects.requireNonNull(values, "values");
       List<String> inserted = new ArrayList<>();
       try {
-        String marked =
-            helper.replacePlaceholders(
-                text, key -> mark(values.get(unmark(key, inserted)), inserted));
+        String marked = helper.replacePlaceholders(text, key -> lookup(key, values, inserted));
         return unmark(marked, inserted);
       } catch (PlaceholderResolutionException e) {
         // Not chained: Spring's message holds the marked text, and the key is reported below.
-        throw new IllegalArgumentException(
-            "Prompt template value '" + unmark(e.getPlaceholder(), inserted) + "' is missing");
+        throw new IllegalArgumentException(missing(e.getPlaceholder()));
       }
+    }
+
+    /**
+     * Looks {@code key} up in {@code values}. A key built from a value holds a marker, and counts
+     * as missing: values never choose what is looked up.
+     */
+    private String lookup(String key, Map<String, ?> values, List<String> inserted) {
+      if (key.indexOf(marker) >= 0) {
+        return null;
+      }
+      return mark(values.get(key), inserted);
+    }
+
+    /** The missing-value message; a key built from a value is not named, so it is never echoed. */
+    private String missing(String key) {
+      if (key.indexOf(marker) >= 0) {
+        return "Prompt template value named by another value is missing";
+      }
+      return "Prompt template value '" + key + "' is missing";
     }
 
     /** Records {@code value} and returns its marker, or {@code null} when it is missing. */
