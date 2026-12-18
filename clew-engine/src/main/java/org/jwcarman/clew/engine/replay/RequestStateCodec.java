@@ -36,8 +36,10 @@ import tools.jackson.databind.node.ObjectNode;
  * tag[16])}. The nonce is fresh from a {@link SecureRandom} for every token, and the header ({@code
  * 0x01 ‖ keyId}) is bound as additional authenticated data. The plaintext is UTF-8 JSON written by
  * clew's wire mapper: {@code {"m":method, "t":target, "a":arguments, "p":principal, "i":issuedAt
- * epoch millis, "x":executionId, "j":journal}}, with {@code "p"} omitted when anonymous. It is not
- * compressed, because compressing attacker-influenced data before encryption leaks its length.
+ * epoch millis, "x":executionId, "j":journal}}, with {@code "p"} omitted when anonymous. It is read
+ * back exactly, every number with a fraction or an exponent as a {@code BigDecimal}, so the
+ * arguments and the journal's values open as the trees that were sealed. It is not compressed,
+ * because compressing attacker-influenced data before encryption leaks its length.
  *
  * <p>Every failure to open a token is the same {@link InvalidRequestState}, so there is no oracle.
  * A token is checked before it is decoded: it must be no longer than any valid token for the
@@ -71,6 +73,7 @@ public final class RequestStateCodec {
 
   private final ReplayKeys keys;
   private final ObjectMapper wire;
+  private final ExactJson exact;
 
   /**
    * Creates a codec.
@@ -81,6 +84,7 @@ public final class RequestStateCodec {
   public RequestStateCodec(ReplayKeys keys, ObjectMapper wire) {
     this.keys = Objects.requireNonNull(keys, "keys");
     this.wire = Objects.requireNonNull(wire, "wire");
+    this.exact = new ExactJson(wire);
   }
 
   /** Seals a payload with the active key. */
@@ -221,7 +225,7 @@ public final class RequestStateCodec {
 
   private TokenPayload payload(byte[] plaintext) {
     try {
-      JsonNode node = wire.readTree(plaintext);
+      JsonNode node = exact.read(plaintext);
       if (node == null || !node.isObject()) {
         throw new InvalidRequestState("payload is not a JSON object");
       }

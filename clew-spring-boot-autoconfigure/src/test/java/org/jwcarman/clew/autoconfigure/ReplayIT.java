@@ -25,6 +25,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -163,6 +164,12 @@ class ReplayIT {
   /** What the user is asked for next. */
   public record Day(String day) {}
 
+  /** A price, quoted once and recorded. */
+  public record Quote(BigDecimal price) {}
+
+  /** Whether the user agrees. */
+  public record Confirm(boolean ok) {}
+
   /** The tools under test. */
   public static class Tools {
 
@@ -202,6 +209,19 @@ class ReplayIT {
       return "Hello, " + who.name();
     }
 
+    @ClewTool(description = "Quotes a price, asks to book at it, and books")
+    public String book(ClewContext ctx) {
+      Quote quote = ctx.step("quote", Quote.class, () -> new Quote(new BigDecimal("12.50")));
+      ctx.elicitOrThrow("confirm", "Book at " + quote.price() + "?", Confirm.class);
+      return "Booked at " + quote.price();
+    }
+
+    @ClewTool(description = "Asks who, then echoes its amount")
+    public String amount(double amount, ClewContext ctx) {
+      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      return who.name() + " sent " + amount;
+    }
+
     @ClewTool(description = "Names its step differently on every execution")
     public String drifty(ClewContext ctx) {
       int run = DRIFT.getAndIncrement();
@@ -224,10 +244,22 @@ class ReplayIT {
     /** One {@code tools/call}; a null state, responses or user is left out. */
     HttpResponse<String> call(
         String tool, String capabilities, String user, String state, String responses) {
+      return call(tool, null, capabilities, user, state, responses);
+    }
+
+    /** One {@code tools/call} with arguments; a null value is left out. */
+    HttpResponse<String> call(
+        String tool,
+        String arguments,
+        String capabilities,
+        String user,
+        String state,
+        String responses) {
       String params =
-          "\"name\":\"%s\"%s%s,\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",\"io.modelcontextprotocol/clientCapabilities\":%s}"
+          "\"name\":\"%s\"%s%s%s,\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"%s\",\"io.modelcontextprotocol/clientCapabilities\":%s}"
               .formatted(
                   tool,
+                  arguments == null ? "" : ",\"arguments\":" + arguments,
                   state == null ? "" : ",\"requestState\":\"" + state + "\"",
                   responses == null ? "" : ",\"inputResponses\":" + responses,
                   ProtocolVersion.CURRENT,
@@ -354,6 +386,33 @@ class ReplayIT {
 
       assertThat(state1).isNotEqualTo(state2);
       assertThat(text(round3)).isEqualTo("ABAdaTue");
+    }
+
+    @Test
+    void a_decimal_step_result_is_the_same_in_every_round() {
+      HttpResponse<String> asked = main().first("book");
+      JsonNode request = result(asked).get("inputRequests").get("confirm");
+
+      HttpResponse<String> booked =
+          main()
+              .retry(
+                  "book",
+                  state(asked),
+                  "{\"confirm\":{\"action\":\"accept\",\"content\":{\"ok\":true}}}");
+
+      assertThat(request.get("params").get("message").asString()).isEqualTo("Book at 12.50?");
+      assertThat(text(booked)).isEqualTo("Booked at 12.50");
+    }
+
+    @Test
+    void a_number_too_large_for_a_double_is_infinity_in_every_round() {
+      String arguments = "{\"amount\":1e400}";
+      String state = state(main().call("amount", arguments, ELICITING, null, null, null));
+
+      HttpResponse<String> answered =
+          main().call("amount", arguments, ELICITING, null, state, WHO_ADA);
+
+      assertThat(text(answered)).isEqualTo("Ada sent Infinity");
     }
 
     @Test

@@ -59,7 +59,8 @@ import org.jwcarman.specular.TypeRef;
  *       its {@link StepKey} for side effects: pass it downstream as an idempotency key.
  *   <li>A step's result must be a JSON-serializable value. The application's {@code JsonMapper}
  *       writes it into the journal and reads it back, and every round, the first included, gets the
- *       copy read back.
+ *       copy read back. Its numbers come back exact: a {@code BigDecimal} keeps its digits and its
+ *       scale.
  *   <li>If a step's work throws, nothing is recorded and the exception propagates. The next round
  *       runs that step again.
  *   <li>Catching a step's failure and then making another journaled call (step or elicit) always

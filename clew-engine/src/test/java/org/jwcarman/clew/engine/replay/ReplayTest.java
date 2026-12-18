@@ -23,6 +23,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.time.Clock;
 import java.time.Duration;
@@ -31,6 +32,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +62,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -87,6 +90,12 @@ class ReplayTest {
   record Name(String name) {}
 
   record Confirm(boolean ok) {}
+
+  record Quote(BigDecimal price) {}
+
+  record Fare(BigDecimal unitPrice, String currencyCode) {}
+
+  record Tip(BigDecimal tipAmount) {}
 
   /**
    * A clock the tests move by hand. A hook set with {@link #onNextRead} runs once, inside the next
@@ -508,7 +517,7 @@ class ReplayTest {
       assertThat(retry.arguments()).isEqualTo(canonical);
     }
 
-    // The limit counts the bytes the canonical tree was read from as the bytes the token writes.
+    // The token seals the canonical tree, and opens it as the same tree: the form is a fixed point.
     @ParameterizedTest
     @ValueSource(
         strings = {
@@ -531,10 +540,44 @@ class ReplayTest {
           "[null,true,{}]"
         })
     void the_canonical_form_is_reached_in_one_trip(String value) {
-      byte[] once = JSON.writeValueAsBytes(JSON.readTree("{\"v\":" + value + "}"));
-      byte[] twice = JSON.writeValueAsBytes(JSON.readTree(once));
+      ExactJson exact = new ExactJson(JSON);
+      JsonNode canonical = exact.canonical(JSON.readTree("{\"v\":" + value + "}"));
+      byte[] once = exact.write(canonical);
+      JsonNode again = exact.read(once);
 
-      assertThat(twice).isEqualTo(once);
+      assertThat(again).isEqualTo(canonical);
+      assertThat(exact.write(again)).isEqualTo(once);
+    }
+
+    @Test
+    void a_float_is_canonically_a_decimal_that_matches_on_retry() {
+      String arguments = "{\"a\":1e10,\"b\":0.1}";
+      Outcome first = handle(call(GREET, arguments, params(null, null)), ANONYMOUS);
+
+      Outcome retry = handle(call(GREET, arguments, params(first.requestState(), ADA)), ANONYMOUS);
+
+      JsonNode canonical = first.round().arguments();
+      assertThat(canonical.get("a").isBigDecimal()).isTrue();
+      assertThat(canonical.get("a").decimalValue()).isEqualTo(new BigDecimal("1.0E+10"));
+      assertThat(canonical.get("b").decimalValue()).isEqualTo(new BigDecimal("0.1"));
+      assertThat(retry.round().arguments()).isEqualTo(canonical);
+      assertThat(retry.value()).isEqualTo("Hello Ada (id-1)");
+    }
+
+    @Test
+    void a_float_argument_with_an_exponent_fits_the_token_length_limit() {
+      // Each 1e10 is written 1.0E+10 in the token, one character longer than the 1.0E10 a double
+      // is written as: twenty of them outgrow the limit's slack for the issued-at time.
+      String arguments = "{\"a\":[" + String.join(",", Collections.nCopies(20, "1e10")) + "]}";
+      ReplayRequest first = call(GREET, arguments, params(null, null));
+      replay = replay(handle(first, ANONYMOUS).round().journal().encodedSize(JSON));
+      String state = handle(first, ANONYMOUS).requestState();
+
+      // No answer: the journal stays exactly at the cap, so the token is as long as it can be.
+      Outcome retry = handle(call(GREET, arguments, params(state, null)), ANONYMOUS);
+
+      assertThat(retry.settled()).isPresent();
+      assertThat(logged(Level.DEBUG)).isEmpty();
     }
 
     @Test
@@ -620,6 +663,106 @@ class ReplayTest {
       String state = firstState(context("alice"));
 
       assertRejected(request(state, ADA), context("mallory"), MISMATCH);
+    }
+  }
+
+  @Nested
+  class Exact_numbers {
+
+    private static final String CONFIRMED =
+        "{\"confirm\":{\"action\":\"accept\",\"content\":{\"ok\":true}}}";
+
+    /** Quotes a price, asks to book at it, and books. */
+    private Function<Round, String> booking(String price) {
+      return round -> {
+        Quote quote = round.step("quote", Quote.class, key -> new Quote(new BigDecimal(price)));
+        round.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class);
+        return "Booked at " + quote.price();
+      };
+    }
+
+    private static String asked(Outcome outcome, String key) {
+      return outcome
+          .settled()
+          .orElseThrow()
+          .get("inputRequests")
+          .get(key)
+          .get("params")
+          .get("message")
+          .stringValue();
+    }
+
+    @Test
+    void a_decimal_step_result_is_the_same_in_every_round() {
+      Outcome first = run(request(null, null), ANONYMOUS, booking("12.50"));
+
+      Outcome second = run(request(first.requestState(), CONFIRMED), ANONYMOUS, booking("99.99"));
+
+      assertThat(asked(first, "confirm")).isEqualTo("Book at 12.50?");
+      assertThat(second.value()).isEqualTo("Booked at 12.50");
+    }
+
+    @Test
+    void a_step_result_beyond_a_doubles_digits_keeps_them() {
+      Outcome first = run(request(null, null), ANONYMOUS, booking("12345678901234567.89"));
+
+      Outcome second = run(request(first.requestState(), CONFIRMED), ANONYMOUS, booking("0"));
+
+      assertThat(asked(first, "confirm")).isEqualTo("Book at 12345678901234567.89?");
+      assertThat(second.value()).isEqualTo("Booked at 12345678901234567.89");
+    }
+
+    @Test
+    void the_first_round_records_what_the_token_opens_byte_for_byte() {
+      Outcome first = run(request(null, null), ANONYMOUS, booking("12.50"));
+
+      Journal opened =
+          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+              .decode(first.requestState(), Integer.MAX_VALUE)
+              .journal();
+
+      assertThat(opened).isEqualTo(first.round().journal());
+      assertThat(JSON.writeValueAsBytes(opened.toJson(JSON)))
+          .isEqualTo(JSON.writeValueAsBytes(first.round().journal().toJson(JSON)));
+    }
+
+    @Test
+    void a_binding_mapper_unlike_the_wire_replays_exactly() {
+      JsonMapper binding =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+      replay =
+          new Replay(
+              new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON),
+              new Round.Services(
+                  new ElicitationShapes(binding), binding, JSON, ReplaySettings.DEFAULTS),
+              clock);
+      Function<Round, String> tipping =
+          round -> {
+            Fare fare =
+                round.step("fare", Fare.class, key -> new Fare(new BigDecimal("12.50"), "USD"));
+            ElicitResult<Tip> tip =
+                round.elicit("tip", "Fare " + fare.unitPrice() + "; tip?", Tip.class);
+            BigDecimal amount = ((Accepted<Tip>) tip).value().tipAmount();
+            round.elicit(
+                "confirm", "Pay " + fare.unitPrice() + " + " + amount + "?", Confirm.class);
+            return "Paid " + fare.unitPrice() + " " + fare.currencyCode() + " + " + amount;
+          };
+      Outcome first = run(request(null, null), ANONYMOUS, tipping);
+      Outcome second =
+          run(
+              request(
+                  first.requestState(),
+                  "{\"tip\":{\"action\":\"accept\",\"content\":{\"tip_amount\":2.25}}}"),
+              ANONYMOUS,
+              tipping);
+
+      Outcome third = run(request(second.requestState(), CONFIRMED), ANONYMOUS, tipping);
+
+      assertThat(first.round().journal().at(0).orElseThrow().value())
+          .hasToString("{\"unit_price\":12.50,\"currency_code\":\"USD\"}");
+      assertThat(asked(first, "tip")).isEqualTo("Fare 12.50; tip?");
+      assertThat(asked(second, "confirm")).isEqualTo("Pay 12.50 + 2.25?");
+      assertThat(third.value()).isEqualTo("Paid 12.50 USD + 2.25");
     }
   }
 

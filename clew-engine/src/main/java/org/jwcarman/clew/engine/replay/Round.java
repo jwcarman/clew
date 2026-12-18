@@ -81,6 +81,7 @@ public final class Round {
   private static final String URL = "url";
 
   private final Services services;
+  private final ExactJson exact;
   private final String executionId;
   private final JsonNode arguments;
   private final InputResponses responses;
@@ -161,6 +162,7 @@ public final class Round {
       JsonNode arguments,
       String ephemeralMethod) {
     this.services = Objects.requireNonNull(services, "services");
+    this.exact = new ExactJson(services.wire());
     this.executionId = Objects.requireNonNull(executionId, "executionId");
     this.arguments = Objects.requireNonNull(arguments, "arguments");
     this.journal = Objects.requireNonNull(recorded, "recorded");
@@ -197,8 +199,8 @@ public final class Round {
    * The arguments the handler binds: the request's arguments in the canonical form that its {@code
    * requestState} token seals and is compared with, so every round of an execution binds the same
    * tree. A number too large for a {@code double}, for one, is the string {@code "Infinity"} here
-   * in every round, the first included. An ephemeral round has an empty object. The tree is shared:
-   * read it, do not change it.
+   * in every round, the first included, and {@code 1e10} is the decimal {@code 1.0E+10}. An
+   * ephemeral round has an empty object. The tree is shared: read it, do not change it.
    */
   public JsonNode arguments() {
     return arguments;
@@ -208,12 +210,13 @@ public final class Round {
    * Runs or replays a step.
    *
    * <p>A recorded step returns its recorded value read back into {@code type}. A fresh step runs
-   * {@code work}, records the result written by the binding mapper, and returns a copy read back
-   * from that record, so every round sees the same value. If {@code work} throws, nothing is
-   * recorded. Catching a step's failure and then making another journaled call (step or elicit)
-   * always diverges on the next round (retrying the same step is fine). To fall back, do it inside
-   * the step's work, or let the failure propagate; a round that catches and continues logs one
-   * WARN.
+   * {@code work}, has the binding mapper write the result, passes that through the wire as a token
+   * carries it, records what reads back and returns a copy read from that record, so every round,
+   * the first included, sees the same value: a {@code BigDecimal} of {@code 12.50} is {@code 12.50}
+   * in each. If {@code work} throws, nothing is recorded. Catching a step's failure and then making
+   * another journaled call (step or elicit) always diverges on the next round (retrying the same
+   * step is fine). To fall back, do it inside the step's work, or let the failure propagate; a
+   * round that catches and continues logs one WARN.
    *
    * @param name the step's name, matching {@code [A-Za-z0-9_.-]{1,64}}
    * @param type the result type
@@ -413,10 +416,14 @@ public final class Round {
     }
   }
 
+  /**
+   * The value as the journal records it: written by the binding mapper, then passed through the
+   * wire as a token carries it, so it is the tree every later round reads.
+   */
   private JsonNode write(String name, Object value) {
     try {
       // A null value is written as JSON null.
-      return services.binding().valueToTree(value);
+      return exact.canonical(services.binding().valueToTree(value));
     } catch (JacksonException e) {
       throw notRoundTripped(name, e);
     }
@@ -477,7 +484,11 @@ public final class Round {
             + reached);
   }
 
-  /** The recorded answer: the action, and for an accept the bound record written back. */
+  /**
+   * The recorded answer: the action, and for an accept the bound record written back by the binding
+   * mapper. It is passed through the wire as a token carries it, so the first round reads the tree
+   * every later round reads.
+   */
   private JsonNode answer(String key, JsonNode response, ElicitationShape shape) {
     InputResponses.Answer answer;
     Object value = null;
@@ -498,6 +509,7 @@ public final class Round {
     if (value != null) {
       try {
         tree.set(CONTENT, services.binding().valueToTree(value));
+        return exact.canonical(tree);
       } catch (JacksonException e) {
         throw answerNotRoundTripped(key, e);
       }

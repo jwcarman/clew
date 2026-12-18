@@ -34,7 +34,6 @@ import org.jwcarman.clew.model.InputRequiredResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * The {@code requestState} carrier: it begins each round of a plain request from the client's token
@@ -52,13 +51,16 @@ import tools.jackson.databind.ObjectMapper;
  * </ul>
  *
  * <p>The arguments are the client's values: the carrier carries and compares them as JSON trees and
- * never binds them. {@link #begin} puts them in one canonical form, as clew's wire mapper writes
- * and reads them back, once per request. That form is compared with the token's, sealed in the next
- * token, and given to the handler class as {@link Round#arguments()}, which is what it binds, so
- * every round of an execution binds the same tree. A value that does not survive the trip
- * unchanged, such as a number too large for a {@code double} (which becomes the string {@code
- * "Infinity"}), therefore still matches on retry. Otherwise the comparison is strict: {@code 1} and
- * {@code 1.0} differ, and so do a {@code null} and a missing property.
+ * never binds them. They arrive as clew's wire mapper parsed the request, every fraction as a
+ * {@code double}. {@link #begin} puts them in one canonical form, once per request: written by the
+ * wire mapper and read back exactly, every fraction as a {@code BigDecimal}, as a token opens them.
+ * That form is compared with the token's, sealed in the next token, and given to the handler class
+ * as {@link Round#arguments()}, which is what it binds, so every round of an execution binds the
+ * same tree. A value that does not survive the trip unchanged therefore still matches on retry: a
+ * number too large for a {@code double} was parsed as an infinite {@code double}, which is written
+ * as the string {@code "Infinity"}, and {@code 1e10} reads back as the decimal {@code 1.0E+10}.
+ * Otherwise the comparison is strict: {@code 1} and {@code 1.0} differ, and so do a {@code null}
+ * and a missing property.
  *
  * <p>A token is not single-use: within its TTL a client can send it again, and the round replays
  * from the same journal. An anonymous token is a bearer capability, since any anonymous caller
@@ -91,6 +93,7 @@ public final class Replay {
   private final RequestStateCodec codec;
   private final Round.Services services;
   private final Clock clock;
+  private final ExactJson exact;
   private final AtomicLong nextUnknownKeyWarning = new AtomicLong(Long.MIN_VALUE);
   private final AtomicLong suppressedUnknownKeys = new AtomicLong();
 
@@ -105,6 +108,7 @@ public final class Replay {
     this.codec = Objects.requireNonNull(codec, "codec");
     this.services = Objects.requireNonNull(services, "services");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.exact = new ExactJson(services.wire());
   }
 
   /**
@@ -120,10 +124,9 @@ public final class Replay {
   public Round begin(ReplayRequest request, RequestContext ctx) {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(ctx, "ctx");
-    // The one canonical form of the arguments, written once: compared, sealed and bound.
-    ObjectMapper wire = services.wire();
-    byte[] written = wire.writeValueAsBytes(request.arguments());
-    JsonNode arguments = wire.readTree(written);
+    // The one canonical form of the arguments, read back exactly as a token opens them: compared,
+    // sealed and bound.
+    JsonNode arguments = exact.canonical(request.arguments());
     JsonNode state = request.params().get(REQUEST_STATE);
     String executionId;
     Journal journal;
@@ -131,7 +134,10 @@ public final class Replay {
       executionId = ExecutionIds.newId();
       journal = Journal.empty();
     } else {
-      TokenPayload payload = open(state, request, arguments, written.length, ctx);
+      // A token holds the canonical tree as written, which can be longer than the client's text:
+      // 1e10, say, is written 1.0E+10.
+      int argumentsBytes = exact.write(arguments).length;
+      TokenPayload payload = open(state, request, arguments, argumentsBytes, ctx);
       executionId = payload.executionId();
       journal = payload.journal();
     }

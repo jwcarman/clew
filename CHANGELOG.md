@@ -287,7 +287,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more than once if a crash lands before its result is recorded, so a side effect passes
   `StepKey.value()` downstream as an idempotency key. A step's result must be JSON-serializable
   (the application's `JsonMapper` writes it into the journal, and every round, the first
-  included, gets the copy read back), and steps cannot nest. If a step's work throws, nothing is
+  included, gets the copy read back, with its numbers exact: a `BigDecimal` keeps its digits and
+  its scale), and steps cannot nest. If a step's work throws, nothing is
   recorded and the next round runs it again. Catching a step's failure and then making another
   step or elicit diverges on the next round, with one WARN; fall back inside the step's work. A
   round that reaches a different call from the one recorded at its position, or returns before
