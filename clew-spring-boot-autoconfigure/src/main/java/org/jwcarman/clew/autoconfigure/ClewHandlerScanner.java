@@ -42,6 +42,7 @@ import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.completion.RegisteredCompletion;
 import org.jwcarman.clew.engine.discover.DiscoverHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.StringConverter;
@@ -77,6 +78,7 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.core.MethodIntrospector;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.util.ClassUtils;
 import tools.jackson.core.JacksonException;
@@ -158,6 +160,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       Replay replay,
       ObjectProvider<ToolHandlers.Tasks> tasks) {}
 
+  /**
+   * The two mappers: {@code wire} is clew's own, which writes the MCP results; {@code binding} is
+   * the application's, which binds tool arguments and reads a user-supplied input schema.
+   */
+  record Mappers(ObjectMapper wire, ObjectMapper binding) {}
+
   private final ConfigurableListableBeanFactory beanFactory;
   private final ToolRegistry tools;
   private final ToolSchemaGenerator schemas;
@@ -175,10 +183,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final Implementation serverInfo;
   private final ObjectMapper wire;
   private final ObjectMapper binding;
+  private final AnnotationText annotationText;
 
   /**
-   * {@code wire} is clew's own mapper, which writes the MCP results; {@code binding} is the
-   * application's, which binds tool arguments and reads a user-supplied input schema.
+   * {@code mappers} holds clew's own mapper, which writes the MCP results, and the application's,
+   * which binds tool arguments and reads a user-supplied input schema. {@code environment} resolves
+   * the placeholders in handler titles and descriptions, and nowhere else.
    */
   ClewHandlerScanner(
       ConfigurableListableBeanFactory beanFactory,
@@ -186,8 +196,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       MethodRegistry methods,
       ReplayKeys replayKeys,
       Implementation serverInfo,
-      ObjectMapper wire,
-      ObjectMapper binding) {
+      Mappers mappers,
+      Environment environment) {
     this.beanFactory = beanFactory;
     this.tools = services.tools().tools();
     this.schemas = services.tools().schemas();
@@ -203,8 +213,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.methods = methods;
     this.replayKeys = replayKeys;
     this.serverInfo = serverInfo;
-    this.wire = wire;
-    this.binding = binding;
+    this.wire = mappers.wire();
+    this.binding = mappers.binding();
+    this.annotationText = environment::resolveRequiredPlaceholders;
   }
 
   @Override
@@ -280,7 +291,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private void registerTools(List<Found> found) {
     Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewTool.class)) {
-      ToolSignature signature = ToolSignature.of(handler.method(), handler.userClass());
+      ToolSignature signature =
+          ToolSignature.of(handler.method(), handler.userClass(), annotationText);
       requireUnique("tool name", signature.name(), handler, seen);
       String inputSchema = handler.method().getAnnotation(ClewTool.class).inputSchema();
       RegisteredTool tool =
@@ -332,7 +344,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewPrompt.class)) {
       PromptSignature signature =
-          PromptSignature.of(handler.method(), handler.userClass(), strings);
+          PromptSignature.of(handler.method(), handler.userClass(), strings, annotationText);
       requireUnique("prompt name", signature.name(), handler, seen);
       prompts.register(RegisteredPrompt.of(signature, handler.bean(), strings));
       logRegistered("prompt", signature.name(), handler);
@@ -342,7 +354,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private void registerResources(List<Found> found) {
     Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewResource.class)) {
-      ResourceSignature signature = ResourceSignature.of(handler.method(), handler.userClass());
+      ResourceSignature signature =
+          ResourceSignature.of(handler.method(), handler.userClass(), annotationText);
       requireUnique("resource URI", signature.uri(), handler, seen);
       resources.register(RegisteredResource.of(signature, handler.bean()));
       logRegistered("resource", signature.name(), handler);
@@ -357,7 +370,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     Map<String, Seen> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewResourceTemplate.class)) {
       ResourceTemplateSignature signature =
-          ResourceTemplateSignature.of(handler.method(), handler.userClass(), strings);
+          ResourceTemplateSignature.of(
+              handler.method(), handler.userClass(), strings, annotationText);
       Seen current = new Seen(signature.uriTemplate(), handler.origin());
       Seen earlier = seen.putIfAbsent(signature.template().skeleton(), current);
       if (earlier != null) {
@@ -384,7 +398,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewCompletion.class)) {
       CompletionSignature signature =
-          CompletionSignature.of(handler.method(), handler.userClass(), strings);
+          CompletionSignature.of(handler.method(), handler.userClass(), strings, annotationText);
       String target =
           "argument '%s' of %s".formatted(signature.argument(), signature.ref().describe());
       Origin earlier = seen.putIfAbsent(target, handler.origin());

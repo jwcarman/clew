@@ -365,8 +365,8 @@ public class ClewEngineAutoConfiguration {
         methods,
         replayKeys,
         serverInfo(properties.server(), environment),
-        WIRE,
-        binding(applicationMapper));
+        new ClewHandlerScanner.Mappers(WIRE, binding(applicationMapper)),
+        environment);
   }
 
   /**

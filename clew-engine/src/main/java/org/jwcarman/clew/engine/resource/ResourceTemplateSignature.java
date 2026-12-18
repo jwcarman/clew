@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -73,24 +74,37 @@ public record ResourceTemplateSignature(
    */
   public static ResourceTemplateSignature of(
       Method method, Class<?> beanClass, StringConverter converter) {
+    return of(method, beanClass, converter, AnnotationText.VERBATIM);
+  }
+
+  /**
+   * As {@link #of(Method, Class, StringConverter)}, resolving the title, the description and each
+   * parameter description with {@code text}; the name and the URI template are never resolved.
+   *
+   * @throws IllegalStateException also if one of them has a placeholder {@code text} cannot resolve
+   */
+  public static ResourceTemplateSignature of(
+      Method method, Class<?> beanClass, StringConverter converter, AnnotationText text) {
     ClewResourceTemplate annotation = method.getAnnotation(ClewResourceTemplate.class);
     if (annotation == null) {
       throw new IllegalArgumentException(
           "Method %s is not annotated with @ClewResourceTemplate".formatted(method));
     }
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL);
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
-    String text = annotation.uriTemplate();
-    HeaderSafe.requireUri(subject, text);
-    UriTemplate template = parse(subject, text);
+    String uriTemplate = annotation.uriTemplate();
+    HeaderSafe.requireUri(subject, uriTemplate);
+    UriTemplate template = parse(subject, uriTemplate);
     requireVariablesAsParameters(subject, template, handler);
     StringSourced.requireConvertible(handler, LABEL, converter);
     ResourceSignature.requireResourceResult(handler, subject);
     return new ResourceTemplateSignature(
-        text,
+        uriTemplate,
         HandlerNames.nameOrDefault(annotation.name(), method),
-        ResourceSignature.emptyToNull(annotation.title()),
-        ResourceSignature.emptyToNull(annotation.description()),
+        ResourceSignature.emptyToNull(
+            text.resolve(subject, "@ClewResourceTemplate title", annotation.title())),
+        ResourceSignature.emptyToNull(
+            text.resolve(subject, "@ClewResourceTemplate description", annotation.description())),
         ResourceSignature.emptyToNull(annotation.mimeType()),
         handler,
         template);
