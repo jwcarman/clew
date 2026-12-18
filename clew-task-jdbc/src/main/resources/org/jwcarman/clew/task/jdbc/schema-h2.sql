@@ -12,16 +12,16 @@ CREATE TABLE clew_task (
   ttl_ms              BIGINT        NOT NULL,
   expires_at          BIGINT        NOT NULL,
   state               VARCHAR(16)   NOT NULL,
-  status_message      CLOB    ,
+  status_message      CLOB,
   last_updated_at     BIGINT        NOT NULL,
   lease_owner         VARCHAR(255),
   lease_expires_at    BIGINT,
   pending_key         VARCHAR(1024),
-  pending_request     CLOB    ,
-  input_responses     CLOB    ,
-  arguments           CLOB    ,
-  client_capabilities CLOB    ,
-  outcome             CLOB    ,
-  journal             CLOB     NOT NULL
+  pending_request     CLOB,
+  input_responses     CLOB,
+  arguments           CLOB,
+  client_capabilities CLOB,
+  outcome             CLOB,
+  journal             CLOB NOT NULL
 );
 CREATE INDEX clew_task_expires_at ON clew_task (expires_at);
