@@ -24,11 +24,13 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ImageContent;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.TextContent;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -167,6 +169,25 @@ class ToolResultMapperTest {
       assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
       assertThat(result.isError()).isTrue();
       assertThat(result.content()).containsExactly(TextContent.of("bad"));
+    }
+
+    @Test
+    void tool_error_details_are_written_by_the_binding_mapper() {
+      var binding =
+          new ToolResultMapper(
+              JsonMapper.builder()
+                  .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                  .build());
+
+      var result =
+          binding.error(
+              ToolError.of("too hot").withCode("HOT").withDetails(new Weather("Oslo", 31)));
+
+      JsonNode error = tree(result).at("/_meta/org.jwcarman.clew~1error");
+      assertThat(error.get("code").asString()).isEqualTo("HOT");
+      assertThat(error.at("/details/temp_c").asInt()).isEqualTo(31);
+      assertThat(result.isError()).isTrue();
+      assertThat(result.content()).containsExactly(TextContent.of("too hot"));
     }
   }
 }

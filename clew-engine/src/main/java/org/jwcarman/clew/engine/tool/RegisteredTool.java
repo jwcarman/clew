@@ -16,11 +16,16 @@
 
 package org.jwcarman.clew.engine.tool;
 
+import java.lang.reflect.Type;
+import java.math.BigInteger;
 import java.util.HashSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
+import org.jwcarman.specular.TypeRef;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -40,6 +45,34 @@ public record RegisteredTool(
     ObjectNode outputSchema,
     HandlerInvoker invoker) {
 
+  /**
+   * Keywords whose values are JSON data, not schemas, so an {@code x-mcp-header} key there is data.
+   */
+  private static final Set<String> DATA_KEYWORDS = Set.of("default", "examples", "const", "enum");
+
+  /** Keywords whose values map names to schemas. */
+  private static final Set<String> SCHEMA_MAPS =
+      Set.of("properties", "patternProperties", "$defs", "definitions", "dependentSchemas");
+
+  /** The Java types an {@code "integer"} header suits. */
+  private static final Set<Class<?>> INTEGRAL =
+      Set.of(
+          byte.class,
+          short.class,
+          int.class,
+          long.class,
+          Byte.class,
+          Short.class,
+          Integer.class,
+          Long.class,
+          BigInteger.class);
+
+  /** The Java types a {@code "boolean"} header suits. */
+  private static final Set<Class<?>> BOOLEAN = Set.of(boolean.class, Boolean.class);
+
+  /** Decides which Java types a {@code "string"} header suits: those it converts from a string. */
+  private static final DefaultStringConverter STRINGS = new DefaultStringConverter();
+
   /** Requires everything except the output schema. */
   public RegisteredTool {
     Objects.requireNonNull(signature, "signature");
@@ -49,18 +82,19 @@ public record RegisteredTool(
 
   /**
    * Builds a tool whose schemas and invoker all derive from {@code signature}, so they cannot
-   * disagree about the method's parameters.
+   * disagree about the method's parameters; {@code binding} reads the arguments, and should be the
+   * mapper {@code schemas} was built from.
    *
    * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
    *     class
    */
   public static RegisteredTool of(
-      ToolSignature signature, ToolSchemaGenerator schemas, Object bean, ObjectMapper json) {
+      ToolSignature signature, ToolSchemaGenerator schemas, Object bean, ObjectMapper binding) {
     return new RegisteredTool(
         signature,
         schemas.inputSchema(signature),
         schemas.outputSchema(signature).orElse(null),
-        new HandlerInvoker(signature.handler(), bean, json));
+        new HandlerInvoker(signature.handler(), bean, binding));
   }
 
   /**
@@ -71,7 +105,11 @@ public record RegisteredTool(
    * its {@code properties} name exactly the tool's arguments, its top-level {@code required} lists
    * every required argument (it may list optional ones too), and a property has {@code
    * x-mcp-header} exactly when its argument has a {@code @ClewParam(header)}, with the same value.
-   * Property types are not cross-checked.
+   * The type of a header property must suit its parameter's Java type (an {@code Optional} is
+   * judged by its element): {@code "string"} a {@code String}, {@code char}, enum or another type
+   * converted from a string ({@code UUID}, {@code URI}, the {@code java.time} values); {@code
+   * "integer"} an integral number ({@code byte} to {@code long}, their wrappers, {@code
+   * BigInteger}); {@code "boolean"} a {@code boolean}. Other property types are not cross-checked.
    *
    * @throws IllegalStateException naming the tool and the disagreement
    */
@@ -97,7 +135,7 @@ public record RegisteredTool(
         requireAgreement(subject, parameter, properties.get(parameter.name()), required);
       }
     }
-    requireTopLevelHeaders(subject, schema, "", true);
+    requireTopLevelHeaders(subject, schema);
     for (String property : properties.propertyNames()) {
       if (!arguments.contains(property)) {
         throw new IllegalStateException(
@@ -142,6 +180,14 @@ public record RegisteredTool(
                   + " state \"type\" as string, integer or boolean (SEP-2243)")
               .formatted(subject, name));
     }
+    if (parameter.header() != null && !suits(type.asString(), parameter.type())) {
+      throw new IllegalStateException(
+          ("%s: the argument '%s' is mirrored into a header, but its input schema property has"
+                  + " \"type\": \"%s\", which does not suit its Java type %s; use \"string\" for a"
+                  + " String, an enum or another string-convertible type, \"integer\" for an integral"
+                  + " number and \"boolean\" for a boolean (or an Optional of one)")
+              .formatted(subject, name, type.asString(), parameter.type().type().getTypeName()));
+    }
     if (parameter.header() == null && header != null) {
       throw new IllegalStateException(
           ("%s: the input schema property '%s' has \"x-mcp-header\", but its parameter has no"
@@ -151,35 +197,45 @@ public record RegisteredTool(
   }
 
   /**
+   * Whether a header property of schema type {@code schemaType} suits a parameter of {@code type},
+   * so the header and the bound value cannot differ.
+   */
+  private static boolean suits(String schemaType, TypeRef<?> type) {
+    Type element =
+        type.erasure() == Optional.class
+            ? type.typeArgument(Optional.class, 0).map(TypeRef::type).orElse(Object.class)
+            : type.type();
+    if (!(element instanceof Class<?> c)) {
+      return false;
+    }
+    return switch (schemaType) {
+      case "integer" -> INTEGRAL.contains(c);
+      case "boolean" -> BOOLEAN.contains(c);
+      case "string" ->
+          !BOOLEAN.contains(c)
+              && (c == char.class || !(c.isPrimitive() || Number.class.isAssignableFrom(c)))
+              && STRINGS.canConvert(c);
+      default -> false;
+    };
+  }
+
+  /**
    * SEP-2243 allows {@code x-mcp-header} only on properties reached from the root by {@code
    * properties} keys alone; clew mirrors top-level arguments only, so any other place fails.
    */
-  private static void requireTopLevelHeaders(
-      String subject, JsonNode node, String pointer, boolean root) {
-    if (node instanceof ArrayNode array) {
-      for (int i = 0; i < array.size(); i++) {
-        requireTopLevelHeaders(subject, array.get(i), pointer + "/" + i, false);
-      }
-      return;
-    }
-    if (!(node instanceof ObjectNode object)) {
-      return;
-    }
-    for (String key : object.propertyNames()) {
-      JsonNode value = object.get(key);
-      String at = pointer + "/" + key;
+  private static void requireTopLevelHeaders(String subject, ObjectNode root) {
+    for (String key : root.propertyNames()) {
+      JsonNode value = root.get(key);
+      String at = "/" + key;
       if (key.equals(ToolSchemaGenerator.X_MCP_HEADER)) {
-        throw new IllegalStateException(
-            ("%s: its input schema has \"x-mcp-header\" at %s; clew mirrors only top-level"
-                    + " arguments, so it belongs directly on a top-level property")
-                .formatted(subject, at.isEmpty() ? "/" : at));
+        throw misplacedHeader(subject, at);
       }
-      if (root && key.equals("properties") && value instanceof ObjectNode arguments) {
+      if (key.equals("properties") && value instanceof ObjectNode arguments) {
         for (String argument : arguments.propertyNames()) {
           requireNestedHeaderFree(subject, arguments.get(argument), at + "/" + argument);
         }
       } else {
-        requireTopLevelHeaders(subject, value, at, false);
+        requireHeaderFreeKeyword(subject, key, value, at);
       }
     }
   }
@@ -189,9 +245,51 @@ public record RegisteredTool(
     if (property instanceof ObjectNode object) {
       for (String key : object.propertyNames()) {
         if (!key.equals(ToolSchemaGenerator.X_MCP_HEADER)) {
-          requireTopLevelHeaders(subject, object.get(key), pointer + "/" + key, false);
+          requireHeaderFreeKeyword(subject, key, object.get(key), pointer + "/" + key);
         }
       }
     }
+  }
+
+  /**
+   * Checks the value of the schema keyword {@code key}: a data keyword's value is JSON data, never
+   * searched; a map of schemas and an array of schemas are searched entry by entry.
+   */
+  private static void requireHeaderFreeKeyword(
+      String subject, String key, JsonNode value, String pointer) {
+    if (DATA_KEYWORDS.contains(key)) {
+      return;
+    }
+    if (SCHEMA_MAPS.contains(key) && value instanceof ObjectNode schemas) {
+      for (String name : schemas.propertyNames()) {
+        requireHeaderFreeSchema(subject, schemas.get(name), pointer + "/" + name);
+      }
+    } else if (value instanceof ArrayNode schemas) {
+      for (int i = 0; i < schemas.size(); i++) {
+        requireHeaderFreeSchema(subject, schemas.get(i), pointer + "/" + i);
+      }
+    } else {
+      requireHeaderFreeSchema(subject, value, pointer);
+    }
+  }
+
+  /** A schema below the top-level properties: it may carry {@code x-mcp-header} nowhere. */
+  private static void requireHeaderFreeSchema(String subject, JsonNode schema, String pointer) {
+    if (schema instanceof ObjectNode object) {
+      for (String key : object.propertyNames()) {
+        String at = pointer + "/" + key;
+        if (key.equals(ToolSchemaGenerator.X_MCP_HEADER)) {
+          throw misplacedHeader(subject, at);
+        }
+        requireHeaderFreeKeyword(subject, key, object.get(key), at);
+      }
+    }
+  }
+
+  private static IllegalStateException misplacedHeader(String subject, String pointer) {
+    return new IllegalStateException(
+        ("%s: its input schema has \"x-mcp-header\" at %s; clew mirrors only top-level"
+                + " arguments, so it belongs directly on a top-level property")
+            .formatted(subject, pointer));
   }
 }

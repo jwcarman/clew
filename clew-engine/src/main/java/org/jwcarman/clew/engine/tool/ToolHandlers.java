@@ -83,24 +83,25 @@ public final class ToolHandlers {
   private final ToolResultMapper mapper;
   private final ExceptionTranslators translators;
   private final HandlerFailures failures;
-  private final ObjectMapper json;
+  private final ObjectMapper wire;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
 
   /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
-   * send a protocol error through {@code failures}.
+   * send a protocol error through {@code failures}. {@code mapper} writes the user's values with
+   * the binding mapper; {@code wire}, clew's own mapper, writes the results around them.
    */
   public ToolHandlers(
       ToolRegistry tools,
       ToolResultMapper mapper,
       ExceptionTranslators translators,
       HandlerFailures failures,
-      ObjectMapper json) {
+      ObjectMapper wire) {
     this.tools = Objects.requireNonNull(tools, "tools");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.translators = Objects.requireNonNull(translators, "translators");
     this.failures = Objects.requireNonNull(failures, "failures");
-    this.json = Objects.requireNonNull(json, "json");
+    this.wire = Objects.requireNonNull(wire, "wire");
   }
 
   /**
@@ -121,7 +122,7 @@ public final class ToolHandlers {
     }
     // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
     // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
-    JsonNode listResult = json.valueToTree(listToolsResult());
+    JsonNode listResult = wire.valueToTree(listToolsResult());
     registry.register(
         "tools/list",
         (params, ctx, sink) -> {
@@ -174,7 +175,7 @@ public final class ToolHandlers {
   }
 
   private Map<String, Object> schema(ObjectNode node) {
-    return node == null ? null : json.convertValue(node, SCHEMA_TYPE);
+    return node == null ? null : wire.convertValue(node, SCHEMA_TYPE);
   }
 
   private JsonNode call(JsonNode params, RequestContext ctx, ResponseSink sink) {
@@ -192,7 +193,7 @@ public final class ToolHandlers {
                 () -> new JsonRpcException.InvalidParams("Unknown tool: " + name.asString()));
     JsonNode arguments = params.get("arguments");
     if (arguments == null) {
-      arguments = json.createObjectNode();
+      arguments = wire.createObjectNode();
     } else if (!arguments.isObject()) {
       throw new JsonRpcException.InvalidParams("tools/call arguments must be an object");
     }
@@ -205,7 +206,7 @@ public final class ToolHandlers {
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             "Tool '" + tool.signature().name() + "'",
-            json);
+            wire);
     return execute(tool, arguments, context);
   }
 
@@ -285,8 +286,8 @@ public final class ToolHandlers {
     try {
       value = tool.invoker().invoke(arguments, context);
     } catch (RuntimeException e) {
-      CallToolResult failed = failure(tool, e);
-      return render(tool, () -> failed);
+      ToolError failed = failure(tool, e);
+      return render(tool, () -> mapper.error(failed));
     }
     if (value == null && tool.outputSchema() != null) {
       // The tool advertises an output schema, so a client expects structuredContent matching it,
@@ -303,19 +304,20 @@ public final class ToolHandlers {
   }
 
   /**
-   * Builds and serializes the result. A failure here is a clew bug, not a tool error, so it is an
-   * internal error and its text never reaches the client.
+   * Builds and serializes the result. A failure here (a value the binding mapper cannot write, or a
+   * clew bug) is not a tool error, so it is an internal error and its text never reaches the
+   * client.
    */
   private JsonNode render(RegisteredTool tool, Supplier<CallToolResult> result) {
     try {
-      return json.valueToTree(result.get());
+      return wire.valueToTree(result.get());
     } catch (RuntimeException e) {
       LOG.warn("Mapping the result of tool '{}' failed", tool.signature().name(), e);
       throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
   }
 
-  private CallToolResult failure(RegisteredTool tool, RuntimeException e) {
+  private ToolError failure(RegisteredTool tool, RuntimeException e) {
     if (Cancellation.isCancellation(e) || e instanceof JsonRpcException) {
       throw e;
     }
@@ -327,7 +329,7 @@ public final class ToolHandlers {
           argument.parameterName(),
           argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
           argument.getMessage());
-      return ToolResultMapper.error(argument.getMessage());
+      return ToolError.of(argument.getMessage());
     }
     // Only clew's own invoker wrapper is unwrapped: a checked exception from the tool body arrives
     // as a MethodInvocationException whose cause is the original. No general cause-chain search.
@@ -340,7 +342,7 @@ public final class ToolHandlers {
       // translate or downgrade: let it reach the transport, which logs it at ERROR.
       throw error;
     }
-    return ToolResultMapper.error(toolError(tool, thrown));
+    return toolError(tool, thrown);
   }
 
   private ToolError toolError(RegisteredTool tool, Throwable thrown) {

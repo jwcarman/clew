@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.tool;
 
+import com.github.victools.jsonschema.generator.FieldScope;
 import com.github.victools.jsonschema.generator.OptionPreset;
 import com.github.victools.jsonschema.generator.SchemaBuilder;
 import com.github.victools.jsonschema.generator.SchemaGenerator;
@@ -23,16 +24,22 @@ import com.github.victools.jsonschema.generator.SchemaVersion;
 import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
 import java.lang.reflect.Type;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.specular.TypeRef;
+import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.introspect.BeanPropertyDefinition;
+import tools.jackson.databind.introspect.ClassIntrospector;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -40,11 +47,16 @@ import tools.jackson.databind.node.ObjectNode;
  * Generates a tool's input and output JSON Schemas (draft 2020-12) from its {@link ToolSignature},
  * with shared and generic types described once under {@code $defs}.
  *
- * <p>Member names follow Jackson's annotations, as binding does: {@code @JsonProperty} names,
- * {@code @JsonIgnore}, {@code @JsonNaming} and enum constants' {@code @JsonProperty} or
- * {@code @JsonValue}. A {@code PropertyNamingStrategy} configured globally on the {@code
- * ObjectMapper}, rather than by {@code @JsonNaming}, is <em>not</em> reflected in the schema, so
- * the schema and binding would disagree; set naming by annotation instead.
+ * <p>The generator is built from the binding mapper, the one that reads the tool's arguments and
+ * writes its structured results, so the schema names what binding accepts: each member's name is
+ * the one that mapper's own bean introspection gives, so a {@code PropertyNamingStrategy}
+ * configured on the mapper, {@code @JsonNaming} and {@code @JsonProperty} all agree with binding;
+ * {@code @JsonIgnore} members are omitted, and enum constants follow their {@code @JsonProperty} or
+ * {@code @JsonValue}.
+ *
+ * <p>A custom serializer or deserializer registered on the mapper is invisible to the generator,
+ * which still describes the Java type's members: annotate the type instead, or supply the schema
+ * with {@code @ClewTool(inputSchema)}.
  */
 public final class ToolSchemaGenerator {
 
@@ -61,13 +73,24 @@ public final class ToolSchemaGenerator {
   private final ObjectMapper mapper;
   private final SchemaGenerator generator;
 
-  /** Creates a generator whose schema nodes are built by {@code mapper}. */
-  public ToolSchemaGenerator(ObjectMapper mapper) {
-    this.mapper = mapper;
+  /** Each class's Jackson property names by field name, as the binding mapper introspects them. */
+  private final Map<Class<?>, Map<String, String>> propertyNames = new ConcurrentHashMap<>();
+
+  /**
+   * Creates a generator driven by {@code binding}, the mapper that binds arguments and writes
+   * structured results: its naming strategy, annotation introspection and modules decide member
+   * names and which members exist, and it builds the schema nodes.
+   */
+  public ToolSchemaGenerator(ObjectMapper binding) {
+    this.mapper = binding;
+    SchemaGeneratorConfigBuilder config =
+        new SchemaGeneratorConfigBuilder(
+            binding, SchemaVersion.DRAFT_2020_12, OptionPreset.PLAIN_JSON);
+    // Registered before the Jackson module so it wins: victools takes the first name it is given.
+    config.forFields().withPropertyNameOverrideResolver(this::bindingName);
     this.generator =
         new SchemaGenerator(
-            new SchemaGeneratorConfigBuilder(
-                    mapper, SchemaVersion.DRAFT_2020_12, OptionPreset.PLAIN_JSON)
+            config
                 .with(
                     new JacksonSchemaModule(
                         JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
@@ -167,6 +190,32 @@ public final class ToolSchemaGenerator {
     }
     property.put(X_MCP_HEADER, parameter.header());
     return property;
+  }
+
+  /**
+   * The name the binding mapper gives {@code field}'s property, or null to keep the declared name.
+   */
+  private String bindingName(FieldScope field) {
+    String declared = field.getDeclaredName();
+    String name =
+        propertyNames
+            .computeIfAbsent(field.getRawMember().getDeclaringClass(), this::introspect)
+            .get(declared);
+    return name == null || name.equals(declared) ? null : name;
+  }
+
+  /** Asks the binding mapper's bean introspection for {@code type}'s property names. */
+  private Map<String, String> introspect(Class<?> type) {
+    ClassIntrospector introspector = mapper.serializationConfig().classIntrospectorInstance();
+    JavaType javaType = mapper.getTypeFactory().constructType(type);
+    BeanDescription description =
+        introspector.introspectForSerialization(
+            javaType, introspector.introspectClassAnnotations(javaType));
+    Map<String, String> names = new HashMap<>();
+    for (BeanPropertyDefinition property : description.findProperties()) {
+      names.put(property.getInternalName(), property.getName());
+    }
+    return names;
   }
 
   private static boolean isStructured(TypeRef<?> type) {

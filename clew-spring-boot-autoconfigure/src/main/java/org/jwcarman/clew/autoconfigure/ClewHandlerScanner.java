@@ -155,14 +155,20 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final StringConverter strings;
   private final MethodRegistry methods;
   private final Implementation serverInfo;
-  private final ObjectMapper json;
+  private final ObjectMapper wire;
+  private final ObjectMapper binding;
 
+  /**
+   * {@code wire} is clew's own mapper, which writes the MCP results; {@code binding} is the
+   * application's, which binds tool arguments and reads a user-supplied input schema.
+   */
   ClewHandlerScanner(
       ConfigurableListableBeanFactory beanFactory,
       HandlerServices services,
       MethodRegistry methods,
       Implementation serverInfo,
-      ObjectMapper json) {
+      ObjectMapper wire,
+      ObjectMapper binding) {
     this.beanFactory = beanFactory;
     this.tools = services.tools().tools();
     this.schemas = services.tools().schemas();
@@ -175,7 +181,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.strings = services.strings();
     this.methods = methods;
     this.serverInfo = serverInfo;
-    this.json = json;
+    this.wire = wire;
+    this.binding = binding;
   }
 
   @Override
@@ -189,17 +196,17 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     registerResources(found);
     registerResourceTemplates(found);
     registerCompletions(found);
-    new ToolHandlers(tools, resultMapper, translators, failures, json).registerWith(methods);
-    new PromptHandlers(prompts, new PromptResultMapper(), failures, json).registerWith(methods);
-    new ResourceHandlers(resources, new ResourceResultMapper(), failures, json)
+    new ToolHandlers(tools, resultMapper, translators, failures, wire).registerWith(methods);
+    new PromptHandlers(prompts, new PromptResultMapper(), failures, wire).registerWith(methods);
+    new ResourceHandlers(resources, new ResourceResultMapper(), failures, wire)
         .registerWith(methods);
-    new CompletionHandlers(completions, new CompletionResultMapper(), failures, json)
+    new CompletionHandlers(completions, new CompletionResultMapper(), failures, wire)
         .registerWith(methods);
     // Capabilities are computed after registration: they depend on which primitives have entries.
     new DiscoverHandler(
             serverInfo,
             DiscoverHandler.capabilitiesFor(tools, prompts, resources, completions),
-            json)
+            wire)
         .registerWith(methods);
     LOG.debug(
         "Registered {} Clew tool(s), {} prompt(s), {} resource(s), {} resource template(s) and {}"
@@ -216,7 +223,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     for (Found handler : annotated(found, ClewTool.class)) {
       ToolSignature signature = ToolSignature.of(handler.method(), handler.userClass());
       requireUnique("tool name", signature.name(), handler, seen);
-      RegisteredTool tool = RegisteredTool.of(signature, schemas, handler.bean(), json);
+      RegisteredTool tool = RegisteredTool.of(signature, schemas, handler.bean(), binding);
       String inputSchema = handler.method().getAnnotation(ClewTool.class).inputSchema();
       tools.register(inputSchema.isEmpty() ? tool : withInputSchema(tool, handler, inputSchema));
     }
@@ -240,7 +247,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     JsonNode schema;
     try {
-      schema = json.readTree(resource.getContentAsByteArray());
+      schema = binding.readTree(resource.getContentAsByteArray());
     } catch (IOException e) {
       throw new UncheckedIOException(subject + " could not be read", e);
     } catch (JacksonException e) {
@@ -272,7 +279,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     for (Found handler : annotated(found, ClewResource.class)) {
       ResourceSignature signature = ResourceSignature.of(handler.method(), handler.userClass());
       requireUnique("resource URI", signature.uri(), handler, seen);
-      resources.register(RegisteredResource.of(signature, handler.bean(), json));
+      resources.register(RegisteredResource.of(signature, handler.bean(), binding));
     }
   }
 

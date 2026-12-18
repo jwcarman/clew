@@ -1171,7 +1171,9 @@ class ToolHandlersTest {
     }
 
     @Test
-    void the_advertised_type_of_a_supplied_schema_decides() throws Exception {
+    void a_supplied_schema_header_is_matched_by_its_advertised_type() throws Exception {
+      // A supplied header type must suit the Java type, so it is the generated type: a number is
+      // no match for a "string" header, even when its digits equal the header's.
       Method method =
           Tools.class.getMethod(
               "route", String.class, Optional.class, Optional.class, String.class);
@@ -1179,7 +1181,7 @@ class ToolHandlersTest {
           json.readValue(
               """
               {"type": "object",
-               "properties": {"region": {"type": "integer", "x-mcp-header": "Region"},
+               "properties": {"region": {"type": "string", "x-mcp-header": "Region"},
                               "priority": {"type": "integer", "x-mcp-header": "Priority"},
                               "verbose": {"type": "boolean", "x-mcp-header": "Verbose"},
                               "query": {"type": "string"}},
@@ -1196,7 +1198,7 @@ class ToolHandlersTest {
           .registerWith(own);
       MethodHandler call = own.find("tools/call").orElseThrow();
       JsonNode params =
-          json.readTree("{\"name\":\"route\",\"arguments\":{\"region\":\"7\",\"query\":\"q\"}}");
+          json.readTree("{\"name\":\"route\",\"arguments\":{\"region\":7,\"query\":\"q\"}}");
       RequestContext headers = CTX.withParamHeaders(Map.of("region", "7"));
 
       assertThatThrownBy(() -> call.handle(params, headers, sink))

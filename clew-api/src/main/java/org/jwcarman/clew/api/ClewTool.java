@@ -77,8 +77,16 @@ public @interface ClewTool {
    * properties} must name exactly the method's arguments (a {@link ClewContext} parameter is not
    * one), its top-level {@code required} must list every required argument, and its {@code
    * x-mcp-header} annotations must be exactly those of {@link ClewParam#header()}; otherwise
-   * startup fails. Property <em>types</em> are not cross-checked: an argument whose value does not
-   * bind to its parameter's type is reported to the model as a bad argument at call time, as usual.
+   * startup fails. A header property's {@code type} must suit its parameter's Java type, or startup
+   * fails naming the parameter: {@code "string"} for a {@code String}, an enum or another type
+   * converted from a string (such as {@code UUID}), {@code "integer"} for an integral number and
+   * {@code "boolean"} for a boolean, or an {@code Optional} of one. Other property <em>types</em>
+   * are not cross-checked: an argument whose value does not bind to its parameter's type is
+   * reported to the model as a bad argument at call time, as usual.
+   *
+   * <p>The resource is read by the application's Jackson mapper, the one that binds the arguments.
+   * Supply a schema here also when a custom serializer or deserializer changes a type's JSON shape:
+   * the generated schema cannot see it.
    */
   String inputSchema() default "";
 }

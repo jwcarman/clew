@@ -54,9 +54,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is not `"type": "object"`. Binding still follows the method signature, and the schema must
   agree with it by name: its `properties` name exactly the method's arguments, its top-level
   `required` lists every required argument, and its `x-mcp-header` annotations are exactly those
-  of `@ClewParam(header)`; otherwise startup fails. Property types are **not** cross-checked, so
-  a schema type that disagrees with the parameter's Java type surfaces only at call time, as a
-  bad-argument error result.
+  of `@ClewParam(header)`; otherwise startup fails. A header property's type must suit its
+  parameter's Java type (`string` for a `String`, `char`, enum or another type converted from a
+  string such as `UUID` or a `java.time` value; `integer` for `byte` to `long`, their wrappers or
+  `BigInteger`; `boolean` for a boolean; an `Optional` judged by its element), or startup fails
+  naming the parameter. Other property types are **not** cross-checked, so a schema type that
+  disagrees with the parameter's Java type surfaces only at call time, as a bad-argument error
+  result. The resource is read by the binding mapper.
 - SEP-2243 parameter headers (`clew-api`): `@ClewParam(header = "Region")` on a tool parameter
   adds `"x-mcp-header": "Region"` to its schema property, so HTTP clients mirror the argument
   into an `Mcp-Param-Region` header. The suffix must be letters, digits and `-`, unique within the
@@ -74,7 +78,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only, valid UTF-8); any other value is literal and must be printable ASCII. An `Mcp-Param-*`
   header sent more than once is -32020 on any request or notification, stricter than the spec.
   In a supplied input schema, a header property must state its type as `string`, `integer` or
-  `boolean`, and `x-mcp-header` anywhere but directly on a top-level property fails startup.
+  `boolean`, suited to its parameter's Java type, and `x-mcp-header` anywhere but directly on a
+  top-level property fails startup; an `x-mcp-header` key inside a data keyword (`default`,
+  `examples`, `const`, `enum`) is data, not a header, and is allowed.
+- The application's Jackson `JsonMapper` binds and generates schemas. Everything user-typed
+  uses the application's `JsonMapper` bean (Boot's auto-configured one), or a plain default
+  `JsonMapper` when there is none: tool argument binding, structured results, `ToolError`
+  details, `ProtocolError` data, reading a `@ClewTool(inputSchema)` resource, and the tool schema
+  generator, which asks that mapper's own bean introspection for every property name, so a
+  global `PropertyNamingStrategy` (for example `spring.jackson.property-naming-strategy`),
+  `@JsonNaming` and `@JsonProperty` appear in the advertised schemas exactly as binding reads
+  and writes them. clew's own mapper writes only the MCP wire (the JSON-RPC envelope and the
+  `clew-model` records), so an application Jackson setting never changes the protocol's field
+  names. There is no property for this and no new override seam: configure Jackson as usual.
+  Prompt arguments, template variables and completion values are still converted from strings
+  by the `StringConverter`, not by Jackson. Known gap: a custom serializer or deserializer is
+  invisible to the schema generator, which still describes the Java type's members; annotate
+  the type or supply `@ClewTool(inputSchema)`.
 - Startup messages for tool, prompt and resource names or URIs that are not header-safe now say
   that clew requires printable-ASCII names and URIs so `Mcp-Name` values need no encoding.
 - `Mcp-Name` values in the `=?base64?...?=` form are decoded before they are compared with

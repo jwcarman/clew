@@ -38,17 +38,21 @@ import tools.jackson.databind.ObjectMapper;
  * text block holding the same JSON. Every result clew builds has {@code resultType} {@code
  * "complete"}. A {@code null} from a tool that has an output schema never reaches this class: the
  * tools/call handler reports it as a tool failure.
+ *
+ * <p>The user's values (a structured result and a {@link ToolError}'s details) are written to JSON
+ * here, by the binding mapper, so the application's Jackson configuration applies to them; the
+ * {@code CallToolResult} around them is written later by clew's own wire mapper.
  */
 public final class ToolResultMapper {
 
   /** The {@code _meta} key under which an error's code and details are sent. */
   static final String ERROR_META_KEY = "org.jwcarman.clew/error";
 
-  private final ObjectMapper json;
+  private final ObjectMapper binding;
 
-  /** Creates a mapper that serializes structured results with {@code json}. */
-  public ToolResultMapper(ObjectMapper json) {
-    this.json = Objects.requireNonNull(json, "json");
+  /** Creates a mapper that writes structured results and error details with {@code binding}. */
+  public ToolResultMapper(ObjectMapper binding) {
+    this.binding = Objects.requireNonNull(binding, "binding");
   }
 
   /** Maps the value a tool returned (null for none). */
@@ -70,10 +74,12 @@ public final class ToolResultMapper {
   /**
    * Builds an {@code isError} result from a {@link ToolError}: one text block with the message and,
    * when the error has a code or details, {@code {"code": ..., "details": ...}} (nulls omitted)
-   * under {@code _meta}. It never uses {@code structuredContent}, which must match the tool's
-   * output schema.
+   * under {@code _meta}, the details written by the binding mapper. It never uses {@code
+   * structuredContent}, which must match the tool's output schema.
+   *
+   * @throws RuntimeException if the binding mapper cannot write the details
    */
-  public static CallToolResult error(ToolError error) {
+  public CallToolResult error(ToolError error) {
     Map<String, Object> meta = null;
     if (error.code() != null || error.details() != null) {
       Map<String, Object> body = new LinkedHashMap<>();
@@ -81,7 +87,7 @@ public final class ToolResultMapper {
         body.put("code", error.code());
       }
       if (error.details() != null) {
-        body.put("details", error.details());
+        body.put("details", binding.valueToTree(error.details()));
       }
       meta = Map.of(ERROR_META_KEY, body);
     }
@@ -102,11 +108,11 @@ public final class ToolResultMapper {
   }
 
   private CallToolResult structured(Object value) {
-    JsonNode tree = json.valueToTree(value);
+    JsonNode tree = binding.valueToTree(value);
     return new CallToolResult(
         null,
         ResultType.COMPLETE,
-        List.of(TextContent.of(json.writeValueAsString(tree))),
+        List.of(TextContent.of(binding.writeValueAsString(tree))),
         tree,
         null);
   }

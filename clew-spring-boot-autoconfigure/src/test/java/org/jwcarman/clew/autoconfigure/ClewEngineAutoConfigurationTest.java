@@ -41,9 +41,12 @@ import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
@@ -59,6 +62,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
@@ -92,6 +96,7 @@ class ClewEngineAutoConfigurationTest {
       RequestContext.of(
           new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
   private static final AtomicInteger ADVISED_CALLS = new AtomicInteger();
+  private static final String ERROR_DETAILS = "/_meta/org.jwcarman.clew~1error/details";
 
   private final ApplicationContextRunner runner =
       new ApplicationContextRunner()
@@ -530,6 +535,31 @@ class ClewEngineAutoConfigurationTest {
     }
   }
 
+  /** A parcel with a camelCase component, so a naming strategy shows in every use of it. */
+  public record Parcel(String trackingNumber) {}
+
+  /** Error details or data with a camelCase component. */
+  public record Problem(String errorCode) {}
+
+  /** Tools that bind and return user values, and fail with user values. */
+  public static class Shipper {
+    @ClewTool
+    public Parcel send(Parcel parcel) {
+      return parcel;
+    }
+
+    @ClewTool
+    public String refuse() {
+      throw new ClewToolException(ToolError.of("refused").withDetails(new Problem("too_heavy")));
+    }
+
+    @ClewTool
+    public String reject() {
+      throw new ClewProtocolException(
+          ProtocolError.invalidParams("rejected").withData(new Problem("no_route")));
+    }
+  }
+
   /** An interface that carries the annotation on its method only. */
   public interface Annotated {
     @ClewTool
@@ -602,6 +632,16 @@ class ClewEngineAutoConfigurationTest {
       AssertableApplicationContext context, String name, String arguments) {
     return call(
         context, "tools/call", "{\"name\":\"" + name + "\",\"arguments\":" + arguments + "}");
+  }
+
+  /** The {@code tools/list} entry of the tool {@code name}. */
+  private static JsonNode tool(AssertableApplicationContext context, String name) {
+    for (JsonNode tool : call(context, "tools/list", "{}").get("tools")) {
+      if (tool.get("name").asString().equals(name)) {
+        return tool;
+      }
+    }
+    throw new AssertionError("No tool " + name);
   }
 
   private static JsonNode serverInfo(AssertableApplicationContext context) {
@@ -1273,26 +1313,94 @@ class ClewEngineAutoConfigurationTest {
                 .isInstanceOf(NoUniqueBeanDefinitionException.class);
           });
     }
+  }
+
+  @Nested
+  class Application_mapper {
+
+    private final JsonMapper snakeCase =
+        JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
 
     @Test
-    void the_application_object_mapper_is_not_used_and_not_replaced() {
-      JsonMapper applicationMapper =
-          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+    void the_application_mapper_binds_arguments_results_and_schema() {
       runner
-          .withBean(JsonMapper.class, () -> applicationMapper)
-          .withBean(People.class)
+          .withBean(JsonMapper.class, () -> snakeCase)
+          .withBean(Shipper.class)
           .run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).getBeans(JsonMapper.class).hasSize(1);
-            assertThat(context.getBean(JsonMapper.class)).isSameAs(applicationMapper);
+            assertThat(context.getBean(JsonMapper.class)).isSameAs(snakeCase);
+            JsonNode send = tool(context, "send");
+            assertThat(send.at("/inputSchema/properties/parcel/properties").propertyNames())
+                .containsExactly("tracking_number");
+            assertThat(send.at("/outputSchema/properties").propertyNames())
+                .containsExactly("tracking_number");
 
-            // Arguments bind by the camelCase parameter name, and the result keeps its names.
-            JsonNode result = callTool(context, "find", "{\"firstName\":\"Ada\"}");
-            assertThat(result.get("structuredContent").get("fullName").asString())
-                .isEqualTo("Ada Lovelace");
-            assertThat(result.has("resultType")).isTrue();
-            assertThat(result.has("result_type")).isFalse();
-            assertThat(call(context, "server/discover", "{}").has("supportedVersions")).isTrue();
+            JsonNode result =
+                callTool(context, "send", "{\"parcel\":{\"tracking_number\":\"1Z999\"}}");
+
+            assertThat(result.at("/structuredContent/tracking_number").asString())
+                .isEqualTo("1Z999");
+            assertThat(callTool(context, "refuse", "{}").at(ERROR_DETAILS).has("error_code"))
+                .isTrue();
+            assertThatThrownBy(() -> callTool(context, "reject", "{}"))
+                .isInstanceOfSatisfying(
+                    JsonRpcException.ProtocolError.class,
+                    e -> assertThat(e.data().has("error_code")).isTrue());
+          });
+    }
+
+    @Test
+    void wire_format_ignores_the_application_mapper() {
+      runner
+          .withBean(JsonMapper.class, () -> snakeCase)
+          .withBean(Shipper.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonRpcCodec codec = context.getBean(JsonRpcCodec.class);
+            JsonNode id = JsonNodeFactory.instance.numberNode(1);
+
+            JsonNode list = codec.write(new JsonRpcResult(id, call(context, "tools/list", "{}")));
+            JsonNode discover =
+                codec.write(new JsonRpcResult(id, call(context, "server/discover", "{}")));
+
+            JsonNode send =
+                list.at("/result/tools")
+                    .valueStream()
+                    .filter(tool -> tool.get("name").asString().equals("send"))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(list.get("jsonrpc").asString()).isEqualTo("2.0");
+            assertThat(send.has("inputSchema")).isTrue();
+            assertThat(send.has("outputSchema")).isTrue();
+            assertThat(list.at("/result").has("resultType")).isTrue();
+            assertThat(list.at("/result").has("result_type")).isFalse();
+            assertThat(discover.at("/result").has("supportedVersions")).isTrue();
+            assertThat(discover.at("/result").has("supported_versions")).isFalse();
+            assertThat(callTool(context, "refuse", "{}").has("isError")).isTrue();
+          });
+    }
+
+    @Test
+    void without_an_application_mapper_a_default_mapper_binds() {
+      runner
+          .withBean(Shipper.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(JsonMapper.class);
+            assertThat(
+                    tool(context, "send")
+                        .at("/inputSchema/properties/parcel/properties")
+                        .propertyNames())
+                .containsExactly("trackingNumber");
+
+            JsonNode result =
+                callTool(context, "send", "{\"parcel\":{\"trackingNumber\":\"1Z999\"}}");
+
+            assertThat(result.at("/structuredContent/trackingNumber").asString())
+                .isEqualTo("1Z999");
+            assertThat(callTool(context, "refuse", "{}").at(ERROR_DETAILS).has("errorCode"))
+                .isTrue();
           });
     }
   }

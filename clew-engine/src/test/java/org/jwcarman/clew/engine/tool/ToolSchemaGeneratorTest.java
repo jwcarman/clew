@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.TextContent;
@@ -58,6 +59,9 @@ class ToolSchemaGeneratorTest {
 
   @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
   record Forecast(int daysAhead, String summaryText) {}
+
+  /** No naming annotation: only a mapper-wide naming strategy renames its members. */
+  record Shipment(String trackingNumber, int itemCount) {}
 
   enum Sky {
     @JsonProperty("clear-sky")
@@ -223,6 +227,11 @@ class ToolSchemaGeneratorTest {
     @ClewTool
     public ObjectNode jsonObject() {
       return null;
+    }
+
+    @ClewTool
+    public Shipment ship(Shipment shipment) {
+      return shipment;
     }
   }
 
@@ -563,6 +572,47 @@ class ToolSchemaGeneratorTest {
       assertThat(generator.outputSchema(signature("object"))).isEmpty();
       assertThat(generator.outputSchema(signature("json"))).isEmpty();
       assertThat(generator.outputSchema(signature("jsonObject"))).isEmpty();
+    }
+  }
+
+  @Nested
+  class Global_naming_strategy {
+
+    private final ObjectMapper snakeCase =
+        JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+    private final ToolSchemaGenerator snakeCaseGenerator = new ToolSchemaGenerator(snakeCase);
+
+    @Test
+    void global_snake_case_strategy_names_schema_properties() {
+      var input = snakeCaseGenerator.inputSchema(signature("ship"));
+      var output = snakeCaseGenerator.outputSchema(signature("ship")).orElseThrow();
+
+      assertThat(deref(input, input.at("/properties/shipment")).get("properties").propertyNames())
+          .containsExactlyInAnyOrder("tracking_number", "item_count");
+      assertThat(deref(output, output).get("properties").propertyNames())
+          .containsExactlyInAnyOrder("tracking_number", "item_count");
+    }
+
+    @Test
+    void binding_reads_the_advertised_snake_case_name() {
+      var input = snakeCaseGenerator.inputSchema(signature("ship"));
+      ObjectNode shipment = snakeCase.createObjectNode();
+      for (String name :
+          deref(input, input.at("/properties/shipment")).get("properties").propertyNames()) {
+        if (name.startsWith("tracking")) {
+          shipment.put(name, "1Z999");
+        } else {
+          shipment.put(name, 3);
+        }
+      }
+      ObjectNode arguments = snakeCase.createObjectNode();
+      arguments.set("shipment", shipment);
+      HandlerInvoker invoker =
+          new HandlerInvoker(signature("ship").handler(), new Tools(), snakeCase);
+
+      Object bound = invoker.invoke(arguments, null);
+
+      assertThat(bound).isEqualTo(new Shipment("1Z999", 3));
     }
   }
 }

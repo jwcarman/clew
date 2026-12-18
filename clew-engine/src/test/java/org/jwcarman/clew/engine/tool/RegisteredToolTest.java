@@ -20,7 +20,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Method;
+import java.math.BigInteger;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -30,8 +35,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -51,7 +58,43 @@ class RegisteredToolTest {
         ClewContext ctx) {
       return name + email + region + ctx;
     }
+
+    @ClewTool
+    public String typed(
+        @ClewParam(header = "Region") String region,
+        @ClewParam(header = "Sky") Sky sky,
+        @ClewParam(header = "Id") UUID id,
+        @ClewParam(header = "Count") long count,
+        @ClewParam(header = "Limit") Optional<Integer> limit,
+        @ClewParam(header = "Big") BigInteger big,
+        @ClewParam(header = "Flag") Boolean flag,
+        @ClewParam(header = "Quiet") Optional<Boolean> quiet) {
+      return region + sky + id + count + limit + big + flag + quiet;
+    }
+
+    @ClewTool
+    public String ratio(@ClewParam(header = "Ratio") double ratio) {
+      return String.valueOf(ratio);
+    }
   }
+
+  enum Sky {
+    CLEAR,
+    CLOUDY
+  }
+
+  /** Each argument of {@code typed} with the schema type that suits its Java type. */
+  private static final Map<String, String> SUITED =
+      new LinkedHashMap<>(
+          Map.of(
+              "region", "string",
+              "sky", "string",
+              "id", "string",
+              "count", "integer",
+              "limit", "integer",
+              "big", "integer",
+              "flag", "boolean",
+              "quiet", "boolean"));
 
   /** A schema that agrees with {@code register}, with {@code extra} spliced into its root. */
   private static final String AGREEING =
@@ -113,9 +156,14 @@ class RegisteredToolTest {
     }
 
     @Test
-    void property_types_are_not_cross_checked() throws Exception {
+    void the_types_of_properties_without_a_header_are_not_cross_checked() throws Exception {
       RegisteredTool tool = register();
-      ObjectNode supplied = schema(AGREEING.formatted("").replace("\"string\"", "\"integer\""));
+      ObjectNode supplied =
+          schema(
+              AGREEING
+                  .formatted("")
+                  .replace(
+                      "\"name\": {\"type\": \"string\"}", "\"name\": {\"type\": \"integer\"}"));
 
       assertThat(tool.withInputSchema(supplied).inputSchema()).isEqualTo(supplied);
     }
@@ -275,6 +323,102 @@ class RegisteredToolTest {
       assertThatThrownBy(() -> tool.withInputSchema(supplied))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("/properties/email/properties/domain");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "\"examples\": [{\"x-mcp-header\": \"X\"}]",
+          "\"default\": {\"x-mcp-header\": \"X\"}",
+          "\"const\": {\"x-mcp-header\": \"X\"}",
+          "\"enum\": [{\"x-mcp-header\": \"X\"}]",
+        })
+    void an_x_mcp_header_key_inside_a_data_keyword_is_a_value_not_a_header(String keyword)
+        throws Exception {
+      RegisteredTool tool = register();
+      ObjectNode supplied = schema(AGREEING.formatted(", " + keyword));
+      supplied.withObject("/properties/email").setAll(schema("{" + keyword + "}"));
+
+      assertThat(tool.withInputSchema(supplied).inputSchema()).isEqualTo(supplied);
+    }
+  }
+
+  @Nested
+  class Header_property_types {
+
+    private RegisteredTool tool(String name) {
+      Method method =
+          Arrays.stream(Tools.class.getMethods())
+              .filter(m -> m.getName().equals(name))
+              .findFirst()
+              .orElseThrow();
+      ToolSignature sig = ToolSignature.of(method, Tools.class);
+      return new RegisteredTool(
+          sig,
+          json.createObjectNode().put("type", "object"),
+          null,
+          new HandlerInvoker(sig.handler(), new Tools(), json));
+    }
+
+    /** A schema for {@code typed} whose header properties have the types in {@code types}. */
+    private ObjectNode schema(Map<String, String> types) {
+      ObjectNode schema = json.createObjectNode().put("type", "object");
+      ObjectNode properties = schema.putObject("properties");
+      ArrayNode required = schema.putArray("required");
+      types.forEach((name, type) -> {
+        String header = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        properties.putObject(name).put("type", type).put("x-mcp-header", header);
+        if (!name.equals("limit") && !name.equals("quiet")) {
+          required.add(name);
+        }
+      });
+      return schema;
+    }
+
+    @Test
+    void a_header_property_whose_type_suits_its_parameter_is_accepted() {
+      RegisteredTool tool = tool("typed");
+      ObjectNode supplied = schema(SUITED);
+
+      assertThat(tool.withInputSchema(supplied).inputSchema()).isEqualTo(supplied);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "region=integer",
+          "sky=boolean",
+          "id=integer",
+          "count=string",
+          "limit=boolean",
+          "big=string",
+          "flag=string",
+          "quiet=integer",
+        })
+    void a_header_property_whose_type_does_not_suit_its_parameter_fails_naming_it(String change) {
+      String name = change.substring(0, change.indexOf('='));
+      Map<String, String> types = new LinkedHashMap<>(SUITED);
+      types.put(name, change.substring(change.indexOf('=') + 1));
+      RegisteredTool tool = tool("typed");
+      ObjectNode supplied = schema(types);
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'typed'")
+          .hasMessageContaining("'" + name + "'")
+          .hasMessageContaining("\"" + types.get(name) + "\"");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"string", "integer", "boolean"})
+    void no_header_property_type_suits_a_fractional_number(String type) {
+      RegisteredTool tool = tool("ratio");
+      ObjectNode supplied = schema(Map.of("ratio", type));
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'ratio'")
+          .hasMessageContaining("'ratio'");
     }
   }
 }
