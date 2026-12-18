@@ -24,7 +24,8 @@ import java.util.Objects;
  *
  * <p>Its message is shown to the model, so never put secrets or internal details in it. Any other
  * exception a tool throws is hidden from the client unless a {@link ClewExceptionTranslator}
- * handles it.
+ * handles it. The message always comes first; a code and details come through {@link
+ * #withCode(String, String)} or a {@link ToolError}, so no overload can mistake one for the other.
  */
 public class ClewToolException extends RuntimeException {
 
@@ -35,37 +36,36 @@ public class ClewToolException extends RuntimeException {
 
   /** Creates an exception with a message and no code or details. */
   public ClewToolException(String message) {
-    this(null, message, null, null);
+    this(ToolError.of(message), null);
   }
 
   /** Creates an exception with a message and the cause, which is logged but never shown. */
   public ClewToolException(String message, Throwable cause) {
-    this(null, message, null, cause);
+    this(ToolError.of(message), cause);
   }
 
-  /** Creates an exception with a machine-readable code and a message. */
-  public ClewToolException(String code, String message) {
-    this(code, message, null, null);
+  /** Creates an exception that sends {@code error}: its message, code and details. */
+  public ClewToolException(ToolError error) {
+    this(error, null);
   }
 
-  /** Creates an exception with a code, a message and details. */
-  public ClewToolException(String code, String message, Object details) {
-    this(code, message, details, null);
+  /**
+   * Creates an exception that sends {@code error}, with the cause, which is logged but never shown.
+   */
+  public ClewToolException(ToolError error, Throwable cause) {
+    super(Objects.requireNonNull(error, "error").message(), cause);
+    this.code = error.code();
+    this.details = error.details();
   }
 
-  /** Creates an exception with a code, a message, details and the cause. */
-  public ClewToolException(String code, String message, Object details, Throwable cause) {
-    super(requireMessage(message), cause);
-    this.code = code;
-    this.details = details;
+  /** Returns an exception with a machine-readable code and a message. */
+  public static ClewToolException withCode(String code, String message) {
+    return new ClewToolException(ToolError.withCode(code, message));
   }
 
-  private static String requireMessage(String message) {
-    Objects.requireNonNull(message, "message");
-    if (message.isBlank()) {
-      throw new IllegalArgumentException("message must not be blank");
-    }
-    return message;
+  /** Returns an exception with a machine-readable code, a message and details. */
+  public static ClewToolException withCode(String code, String message, Object details) {
+    return new ClewToolException(ToolError.withCode(code, message, details));
   }
 
   /** Returns the machine-readable code, or null. */
@@ -80,6 +80,6 @@ public class ClewToolException extends RuntimeException {
 
   /** Returns the equivalent {@link ToolError}. */
   public ToolError toolError() {
-    return ToolError.of(code, getMessage(), details);
+    return new ToolError(getMessage(), code, details);
   }
 }

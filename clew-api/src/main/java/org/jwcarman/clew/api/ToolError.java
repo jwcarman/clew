@@ -21,11 +21,14 @@ import java.util.Objects;
  * A tool failure the model is allowed to see: a required message, an optional machine-readable
  * code, and optional details (any Jackson-serializable value).
  *
- * @param code a short machine-readable code, or null
+ * <p>Create one with {@link #of(String)} or {@link #withCode(String, String)}: the factory's name
+ * says which argument is the code, so adding one never silently turns the message into a code.
+ *
  * @param message the text shown to the model; never null or blank
+ * @param code a short machine-readable code, or null
  * @param details extra structured information, or null
  */
-public record ToolError(String code, String message, Object details) implements TranslatedError {
+public record ToolError(String message, String code, Object details) implements TranslatedError {
 
   /** Validates that the message is present. */
   public ToolError {
@@ -37,16 +40,16 @@ public record ToolError(String code, String message, Object details) implements 
 
   /** Returns an error with only a message. */
   public static ToolError of(String message) {
-    return new ToolError(null, message, null);
+    return new ToolError(message, null, null);
   }
 
-  /** Returns an error with a code and a message. */
-  public static ToolError of(String code, String message) {
-    return new ToolError(code, message, null);
+  /** Returns an error with a machine-readable code and a message. */
+  public static ToolError withCode(String code, String message) {
+    return new ToolError(message, code, null);
   }
 
-  /** Returns an error with a code, a message and details. */
-  public static ToolError of(String code, String message, Object details) {
-    return new ToolError(code, message, details);
+  /** Returns an error with a machine-readable code, a message and details. */
+  public static ToolError withCode(String code, String message, Object details) {
+    return new ToolError(message, code, details);
   }
 }

@@ -44,8 +44,8 @@ class ToolErrorTypesTest {
     }
 
     @Test
-    void of_code_and_message_has_no_details() {
-      ToolError error = ToolError.of("E1", "bad");
+    void with_code_takes_the_code_then_the_message() {
+      ToolError error = ToolError.withCode("E1", "bad");
 
       assertThat(error.code()).isEqualTo("E1");
       assertThat(error.message()).isEqualTo("bad");
@@ -53,12 +53,21 @@ class ToolErrorTypesTest {
     }
 
     @Test
-    void of_code_message_and_details_keeps_all_three() {
+    void with_code_and_details_keeps_all_three() {
       Map<String, Object> details = Map.of("id", 7);
 
-      ToolError error = ToolError.of("E1", "bad", details);
+      ToolError error = ToolError.withCode("E1", "bad", details);
 
+      assertThat(error.code()).isEqualTo("E1");
+      assertThat(error.message()).isEqualTo("bad");
       assertThat(error.details()).isSameAs(details);
+    }
+
+    @Test
+    void the_canonical_constructor_puts_the_message_first() {
+      ToolError error = new ToolError("bad", "E1", null);
+
+      assertThat(error).isEqualTo(ToolError.withCode("E1", "bad"));
     }
 
     @Test
@@ -71,6 +80,12 @@ class ToolErrorTypesTest {
     @Test
     void a_blank_message_is_rejected() {
       assertThatThrownBy(() -> ToolError.of("  ")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void a_blank_message_with_a_code_is_rejected() {
+      assertThatThrownBy(() -> ToolError.withCode("E1", " "))
+          .isInstanceOf(IllegalArgumentException.class);
     }
   }
 
@@ -98,30 +113,48 @@ class ToolErrorTypesTest {
     }
 
     @Test
-    void code_and_message_carry_the_code() {
-      var e = new ClewToolException("E1", "visible");
+    void message_and_a_null_cause_compiles_and_has_no_cause() {
+      var e = new ClewToolException("visible", null);
 
-      assertThat(e.code()).isEqualTo("E1");
-      assertThat(e.toolError()).isEqualTo(ToolError.of("E1", "visible"));
+      assertThat(e).hasNoCause();
     }
 
     @Test
-    void code_message_and_details_carry_all_three() {
-      var e = new ClewToolException("E1", "visible", Map.of("id", 7));
+    void with_code_carries_the_code() {
+      var e = ClewToolException.withCode("E1", "visible");
+
+      assertThat(e).hasMessage("visible");
+      assertThat(e.code()).isEqualTo("E1");
+      assertThat(e.toolError()).isEqualTo(ToolError.withCode("E1", "visible"));
+    }
+
+    @Test
+    void with_code_and_details_carries_all_three() {
+      var e = ClewToolException.withCode("E1", "visible", Map.of("id", 7));
 
       assertThat(e.details()).isEqualTo(Map.of("id", 7));
-      assertThat(e.toolError()).isEqualTo(ToolError.of("E1", "visible", Map.of("id", 7)));
+      assertThat(e.toolError()).isEqualTo(ToolError.withCode("E1", "visible", Map.of("id", 7)));
     }
 
     @Test
-    void code_message_details_and_cause_carry_all_four() {
+    void a_tool_error_and_cause_carry_all_four() {
       var cause = new IllegalStateException("inner");
+      var error = ToolError.withCode("E1", "visible", Map.of("id", 7));
 
-      var e = new ClewToolException("E1", "visible", Map.of("id", 7), cause);
+      var e = new ClewToolException(error, cause);
 
-      assertThat(e).hasCause(cause);
+      assertThat(e).hasMessage("visible").hasCause(cause);
       assertThat(e.code()).isEqualTo("E1");
       assertThat(e.details()).isEqualTo(Map.of("id", 7));
+      assertThat(e.toolError()).isEqualTo(error);
+    }
+
+    @Test
+    void a_tool_error_alone_has_no_cause() {
+      var e = new ClewToolException(ToolError.withCode("E1", "visible"));
+
+      assertThat(e).hasNoCause();
+      assertThat(e.code()).isEqualTo("E1");
     }
 
     @Test
@@ -134,7 +167,15 @@ class ToolErrorTypesTest {
     void a_null_message_is_rejected_at_construction() {
       String none = null;
 
-      assertThatThrownBy(() -> new ClewToolException("E1", none))
+      assertThatThrownBy(() -> ClewToolException.withCode("E1", none))
+          .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void a_null_tool_error_is_rejected_at_construction() {
+      ToolError none = null;
+
+      assertThatThrownBy(() -> new ClewToolException(none))
           .isInstanceOf(NullPointerException.class);
     }
   }

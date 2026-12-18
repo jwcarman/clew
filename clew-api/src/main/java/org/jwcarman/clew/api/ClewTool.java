@@ -29,6 +29,10 @@ import java.lang.annotation.Target;
  * does an exception a registered {@link ClewExceptionTranslator} maps to a {@link ToolError}; both
  * reach the client as an error result. Any other exception is logged and the model sees only "Tool
  * execution failed". A bad or missing argument is an error result naming the argument.
+ *
+ * <p>Throwing clew-engine's internal {@code ClewException} (or any of its subclasses) from a tool
+ * is not supported: it is not part of the API and its handling may change in any version. A
+ * user-throwable protocol error is planned for a later milestone.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

@@ -25,7 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Safe-by-default tool errors: a tool's exception becomes an `isError` result reading "Tool
   execution failed", so internal details never reach the client, unless the tool throws
   `ClewToolException` (message, and optional code and details, sent as written) or a
-  `ClewExceptionTranslator` bean maps the exception to a `ToolError`.
+  `ClewExceptionTranslator` bean maps the exception to a `ToolError`. The message always comes
+  first: `new ClewToolException(message[, cause])`, `ClewToolException.withCode(code, message[,
+  details])`, `new ClewToolException(toolError[, cause])`, `ToolError.of(message)` and
+  `ToolError.withCode(code, message[, details])`. Throwing clew-engine's internal `ClewException`
+  from a tool is not supported.
 - The Streamable HTTP transport (`clew-http`): one `POST` endpoint answering with JSON, or with
   SSE once a handler sends a notification; MCP routing headers validated against the body.
 - HTTP security defaults: with no configured allowlist only a missing or loopback `Origin` is
