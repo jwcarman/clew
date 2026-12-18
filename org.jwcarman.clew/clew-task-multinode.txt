@@ -41,22 +41,22 @@ classPath:
   hierarchicalHash: 1381a7198}
 - {name: org.jwcarman.clew.autoconfigure.ClewHttpAutoConfiguration, hash: 2329678989,
   hierarchicalHash: 8adc148d}
-- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration, hash: 3903659340,
-  hierarchicalHash: e8ad1d4c}
-- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration$Store, hash: 1235753476,
-  hierarchicalHash: '132553750'}
-- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties, hash: 117043189,
-  hierarchicalHash: 6f9eff5}
+- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration, hash: 3931250000,
+  hierarchicalHash: ea521d50}
+- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration$Store, hash: 1313610250,
+  hierarchicalHash: 1389e375a}
+- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties, hash: 3990481445,
+  hierarchicalHash: edd9ea25}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties, hash: 2928908437, hierarchicalHash: ae939895}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Banner, hash: 551527925, hierarchicalHash: cf733e8a}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Http, hash: 2160081017, hierarchicalHash: 12f53d10e}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Replay, hash: 1015395644, hierarchicalHash: eb194dd1}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Server, hash: 243783725, hierarchicalHash: bd1b70c2}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Tasks, hash: 3387500842, hierarchicalHash: 1787cc1bf}
-- {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration, hash: 944972353,
-  hierarchicalHash: '38532241'}
+- {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration, hash: 972563013,
+  hierarchicalHash: 39f82245}
 - {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration$Store,
-  hash: 965243034, hierarchicalHash: 71db92db}
+  hash: 1043886240, hierarchicalHash: '783092e5'}
 - {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties, hash: 608231042,
   hierarchicalHash: 2440de82}
 - {name: org.jwcarman.clew.autoconfigure.ClewStartupBanner, hash: 483175170, hierarchicalHash: 1cccab02}
@@ -313,8 +313,8 @@ classPath:
 - {name: org.jwcarman.clew.multinode.Probe, hash: 347094013, hierarchicalHash: 14b03bfd}
 - {name: org.jwcarman.clew.multinode.Probe$Gate, hash: 3185807404, hierarchicalHash: d293cc29}
 - {name: org.jwcarman.clew.task.jdbc.JdbcTaskColumns, hash: 1542599058, hierarchicalHash: 5bf23192}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 1475823799, hierarchicalHash: 57f748b7}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 2964082691, hierarchicalHash: b0ac5003}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 2288665315, hierarchicalHash: 886a42e3}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 669473342, hierarchicalHash: 27e75a3e}
 - {name: org.jwcarman.clew.task.jdbc.package-info, hash: 4253295515, hierarchicalHash: fd84239b}
 - {name: org.jwcarman.clew.task.redis.RedisTaskFields, hash: 3636809613, hierarchicalHash: d8c54f8d}
 - {name: org.jwcarman.clew.task.redis.RedisTaskStore, hash: 452179585, hierarchicalHash: 1af3b681}

@@ -245,18 +245,18 @@ classPath:
   hierarchicalHash: 110fac0da}
 - {name: org.jwcarman.clew.autoconfigure.ClewHttpAutoConfigurationTest$Settings, hash: 1174314106,
   hierarchicalHash: d00dfff4}
-- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration, hash: 3903659340,
-  hierarchicalHash: e8ad1d4c}
-- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration$Store, hash: 1235753476,
-  hierarchicalHash: '132553750'}
+- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration, hash: 3931250000,
+  hierarchicalHash: ea521d50}
+- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration$Store, hash: 1313610250,
+  hierarchicalHash: 1389e375a}
 - {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfigurationTest, hash: 3396990786,
   hierarchicalHash: ca79f742}
 - {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfigurationTest$With_a_data_source,
   hash: 3395787713, hierarchicalHash: '194e19303'}
 - {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfigurationTest$Without_a_data_source,
   hash: 2374357562, hierarchicalHash: 157ffc97c}
-- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties, hash: 117043189,
-  hierarchicalHash: 6f9eff5}
+- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties, hash: 3990481445,
+  hierarchicalHash: edd9ea25}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties, hash: 2928908437, hierarchicalHash: ae939895}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Banner, hash: 551527925, hierarchicalHash: cf733e8a}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Http, hash: 2160081017, hierarchicalHash: 12f53d10e}
@@ -272,10 +272,10 @@ classPath:
   hash: 1858287593, hierarchicalHash: 8cd3f748}
 - {name: org.jwcarman.clew.autoconfigure.ClewPropertiesTest$Replay_text, hash: 560172281,
   hierarchicalHash: 3f744c58}
-- {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration, hash: 944972353,
-  hierarchicalHash: '38532241'}
+- {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration, hash: 972563013,
+  hierarchicalHash: 39f82245}
 - {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration$Store,
-  hash: 965243034, hierarchicalHash: 71db92db}
+  hash: 1043886240, hierarchicalHash: '783092e5'}
 - {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfigurationTest, hash: 2879403689,
   hierarchicalHash: aba036a9}
 - {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfigurationTest$With_a_connection_factory,
@@ -618,8 +618,8 @@ classPath:
 - {name: org.jwcarman.clew.model.ToolAnnotations, hash: 1876174895, hierarchicalHash: 6fd4282f}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
 - {name: org.jwcarman.clew.task.jdbc.JdbcTaskColumns, hash: 1542599058, hierarchicalHash: 5bf23192}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 1475823799, hierarchicalHash: 57f748b7}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 2964082691, hierarchicalHash: b0ac5003}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 2288665315, hierarchicalHash: 886a42e3}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 669473342, hierarchicalHash: 27e75a3e}
 - {name: org.jwcarman.clew.task.jdbc.package-info, hash: 4253295515, hierarchicalHash: fd84239b}
 - {name: org.jwcarman.clew.task.redis.RedisTaskFields, hash: 3636809613, hierarchicalHash: d8c54f8d}
 - {name: org.jwcarman.clew.task.redis.RedisTaskStore, hash: 452179585, hierarchicalHash: 1af3b681}
@@ -3235,7 +3235,7 @@ files:
   classes:
   - name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration$Store
     mutants:
-    - line: 54
+    - line: 57
       method: clewTaskStore
       methodDesc: (Ljavax/sql/DataSource;Lorg/jwcarman/clew/autoconfigure/ClewJdbcTaskStoreProperties;)Lorg/jwcarman/clew/task/jdbc/JdbcTaskStore;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -3248,7 +3248,7 @@ files:
   classes:
   - name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties
     mutants:
-    - line: 40
+    - line: 39
       method: <init>
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -3257,7 +3257,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfigurationTest]/[nested-class:With_a_data_source]/[method:an_application_store_replaces_the_jdbc_one()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfigurationTest]
-    - line: 40
+    - line: 39
       method: <init>
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -3647,7 +3647,7 @@ files:
   classes:
   - name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration$Store
     mutants:
-    - line: 55
+    - line: 58
       method: clewTaskStore
       methodDesc: (Lorg/springframework/data/redis/connection/RedisConnectionFactory;Lorg/jwcarman/clew/autoconfigure/ClewRedisTaskStoreProperties;)Lorg/jwcarman/clew/task/redis/RedisTaskStore;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator

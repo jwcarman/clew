@@ -260,7 +260,7 @@ classPath:
 - {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Stored_records, hash: 3527902149,
   hierarchicalHash: 119c56265}
 - {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Writing_only_what_changed,
-  hash: 693234700, hierarchicalHash: 70cfcaac}
+  hash: 756073061, hierarchicalHash: 748ea105}
 - {name: org.jwcarman.clew.task.redis.package-info, hash: 1018176544, hierarchicalHash: 3cb02420}
 - {name: org.jwcarman.clew.task.tck.TaskStoreContract, hash: 3680350055, hierarchicalHash: db5daf67}
 - {name: org.jwcarman.clew.task.tck.TaskStoreContract$Await_input, hash: 3891474683,
