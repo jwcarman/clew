@@ -91,7 +91,7 @@ public record ClewHttpSettings(
     String problem = originProblem(origin);
     if (problem != null) {
       throw new IllegalArgumentException(
-          "allowedOrigins entries must %s, but one is '%s'".formatted(problem, origin));
+          "an allowed origin must %s, but is '%s'".formatted(problem, origin));
     }
   }
 
@@ -106,7 +106,8 @@ public record ClewHttpSettings(
                 + "://"
                 + uri.getHost()
                 + (uri.getPort() == -1 ? "" : ":" + uri.getPort()))) {
-      return "be scheme://host with an optional :port and nothing else";
+      return "be scheme://host with an optional :port and nothing else (no path, trailing slash or"
+          + " wildcard)";
     }
     if (!origin.equals(origin.toLowerCase(Locale.ROOT))) {
       return "be lower case, as browsers send them";

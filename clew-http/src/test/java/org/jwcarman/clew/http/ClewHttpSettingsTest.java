@@ -72,13 +72,15 @@ class ClewHttpSettingsTest {
   class Origins {
 
     static Stream<Arguments> rejected() {
-      String shape = "scheme://host with an optional :port and nothing else";
+      String shape =
+          "scheme://host with an optional :port and nothing else (no path, trailing slash or wildcard)";
       return Stream.of(
           arguments("https://app.example/", shape),
           arguments("https://app.example/path", shape),
           arguments("*", shape),
           arguments("HTTPS://app.example", "lower case"),
           arguments("https://App.Example", "lower case"),
+          arguments("http://[::A]:3000", "lower case"),
           arguments("http://app.example:80", "default port"),
           arguments("https://app.example:443", "default port"),
           arguments("https://user@app.example", shape),
@@ -96,7 +98,7 @@ class ClewHttpSettingsTest {
 
       assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, null))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("allowedOrigins")
+          .hasMessageContaining("allowed origin")
           .hasMessageContaining(fragment)
           .hasMessageContaining(origin);
     }
@@ -122,7 +124,7 @@ class ClewHttpSettingsTest {
 
       assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, null))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("allowedOrigins");
+          .hasMessageContaining("allowed origin");
     }
   }
 

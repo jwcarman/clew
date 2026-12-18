@@ -15,7 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `cursor` on `tools/list`, `prompts/list`, `resources/list` or `resources/templates/list`
   gets -32602 "Invalid cursor":
   clew never issues one.
-
 - One rule for an allowed origin: `ClewHttpSettings` owns it and `clew.http.allowed-origins` startup
   failures now start `clew.http.allowed-origins: `. A host with a trailing dot is rejected too.
   An unset `clew.http.request-timeout` or `clew.http.max-request-bytes` means the default

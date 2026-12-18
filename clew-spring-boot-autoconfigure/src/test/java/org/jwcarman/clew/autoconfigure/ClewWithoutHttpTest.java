@@ -48,6 +48,18 @@ class ClewWithoutHttpTest {
   }
 
   @Test
+  void servlet_classes_are_absent() {
+    assertThatThrownBy(() -> Class.forName("jakarta.servlet.Servlet"))
+        .isInstanceOf(ClassNotFoundException.class);
+  }
+
+  @Test
+  void tomcat_classes_are_absent() {
+    assertThatThrownBy(() -> Class.forName("org.apache.catalina.startup.Tomcat"))
+        .isInstanceOf(ClassNotFoundException.class);
+  }
+
+  @Test
   void the_engine_context_starts() {
     new ApplicationContextRunner()
         .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))

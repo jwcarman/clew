@@ -176,6 +176,9 @@
                                 <classpathDependencyExclude>org.springframework.boot:spring-boot-tomcat</classpathDependencyExclude>
                                 <classpathDependencyExclude>org.springframework.boot:spring-boot-web-server</classpathDependencyExclude>
                                 <classpathDependencyExclude>jakarta.servlet:jakarta.servlet-api</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.apache.tomcat.embed:tomcat-embed-core</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.springframework.boot:spring-boot-servlet</classpathDependencyExclude>
+                                <classpathDependencyExclude>org.springframework.boot:spring-boot-http-converter</classpathDependencyExclude>
                             </classpathDependencyExcludes>
                         </configuration>
                     </execution>

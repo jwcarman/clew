@@ -155,7 +155,7 @@ class ClewHttpAutoConfigurationTest {
       web.withPropertyValues("clew.http.allowed-origins=" + origin)
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
+            assertThat(originFailure(context.getStartupFailure()))
                 .startsWith("clew.http.allowed-origins: ")
                 .contains(fragment)
                 .contains(origin);
@@ -198,6 +198,15 @@ class ClewHttpAutoConfigurationTest {
             assertThat(rootCause(context.getStartupFailure()).getMessage())
                 .contains("clew.http.request-timeout");
           });
+    }
+
+    private static String originFailure(Throwable failure) {
+      Throwable current = failure;
+      while (!String.valueOf(current.getMessage()).startsWith("clew.http.allowed-origins: ")) {
+        current = current.getCause();
+        assertThat(current).as("a cause naming the property").isNotNull();
+      }
+      return current.getMessage();
     }
 
     private static Throwable rootCause(Throwable failure) {

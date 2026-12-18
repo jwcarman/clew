@@ -97,12 +97,13 @@ public class ClewHttpAutoConfiguration {
    */
   private static void requireAllowedOrigins(List<String> allowedOrigins) {
     try {
+      // a throwaway instance: the constructor is the one rule for origins
       new ClewHttpSettings(
           allowedOrigins,
           ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES,
           ClewHttpSettings.DEFAULT_REQUEST_TIMEOUT);
     } catch (IllegalArgumentException e) {
-      throw new IllegalArgumentException("clew.http.allowed-origins: " + e.getMessage());
+      throw new IllegalArgumentException("clew.http.allowed-origins: " + e.getMessage(), e);
     }
   }
 }
