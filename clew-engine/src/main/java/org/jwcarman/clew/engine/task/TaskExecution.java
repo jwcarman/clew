@@ -20,26 +20,45 @@ import java.util.concurrent.ThreadFactory;
 import java.util.function.Consumer;
 
 /**
- * One task running on this node: its thread, and whether it has been told to stop. A stopped
- * execution settles nothing; another node, or the task's terminal state, has the last word.
+ * One task running on this node: its thread, the lease it runs under, and whether it has been told
+ * to stop. A stopped execution settles nothing; another node, or the task's terminal state, has the
+ * last word.
+ *
+ * <p>The lease fences the execution's writes: a write applies only while the stored lease is this
+ * execution's own. While the heartbeat renews it, the renewed lease is accepted as well, so a write
+ * racing the renewal is not refused.
  */
 final class TaskExecution {
 
   private final String taskId;
   private final Thread thread;
+  private volatile Lease lease;
+  private volatile Lease renewing;
   private volatile boolean stopped;
 
   /**
    * Makes the execution's thread, which runs {@code body} once started.
    *
+   * @param taskId the task
+   * @param lease the lease the execution starts under
+   * @param threads makes the thread
+   * @param body what the thread runs
+   * @param uncaught receives what escapes the thread
    * @throws IllegalStateException if the factory makes no thread
    */
-  TaskExecution(String taskId, ThreadFactory threads, Consumer<TaskExecution> body) {
+  TaskExecution(
+      String taskId,
+      Lease lease,
+      ThreadFactory threads,
+      Consumer<TaskExecution> body,
+      Thread.UncaughtExceptionHandler uncaught) {
     this.taskId = Objects.requireNonNull(taskId, "taskId");
+    this.lease = Objects.requireNonNull(lease, "lease");
     Thread made = threads.newThread(() -> body.accept(this));
     if (made == null) {
       throw new IllegalStateException("The task thread factory made no thread");
     }
+    made.setUncaughtExceptionHandler(uncaught);
     this.thread = made;
   }
 
@@ -49,6 +68,22 @@ final class TaskExecution {
 
   void start() {
     thread.start();
+  }
+
+  /** Whether {@code stored}, the task's lease in the store, is this execution's. */
+  boolean holds(Lease stored) {
+    return stored != null && (stored.equals(lease) || stored.equals(renewing));
+  }
+
+  /** Accepts {@code next} as well, from just before the store is asked to renew to it. */
+  void renewing(Lease next) {
+    renewing = next;
+  }
+
+  /** The store renewed the lease to {@code next}. */
+  void renewed(Lease next) {
+    lease = next;
+    renewing = null;
   }
 
   /** Whether the execution was told to stop: cancelled, its lease lost, or the node closing. */

@@ -42,6 +42,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.api.TakeoverPolicy;
@@ -107,152 +108,165 @@ class TaskTakeoverTest {
     };
   }
 
-  @Test
-  void takeover_replays_recorded_steps_and_reruns_the_unfinished_one() throws InterruptedException {
-    AtomicInteger one = new AtomicInteger();
-    AtomicInteger two = new AtomicInteger();
-    AtomicInteger threeOnB = new AtomicInteger();
-    List<StepKey> threeKeys = new CopyOnWriteArrayList<>();
-    AtomicBoolean onA = new AtomicBoolean(true);
-    CountDownLatch inThree = new CountDownLatch(1);
-    CountDownLatch never = new CountDownLatch(1);
-    TaskWork work =
-        (record, ctx) -> {
-          ctx.step("one", Integer.class, one::incrementAndGet);
-          ctx.step("two", Integer.class, two::incrementAndGet);
-          String three =
-              ctx.step(
-                  "three",
-                  String.class,
-                  key -> {
-                    threeKeys.add(key);
-                    if (onA.getAndSet(false)) {
-                      inThree.countDown();
-                      try {
-                        never.await();
-                      } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        throw new IllegalStateException("node A went away", e);
+  @Nested
+  class Resume_policy {
+
+    @Test
+    void takeover_replays_recorded_steps_and_reruns_the_unfinished_one()
+        throws InterruptedException {
+      AtomicInteger one = new AtomicInteger();
+      AtomicInteger two = new AtomicInteger();
+      AtomicInteger threeOnB = new AtomicInteger();
+      List<StepKey> threeKeys = new CopyOnWriteArrayList<>();
+      AtomicBoolean onA = new AtomicBoolean(true);
+      CountDownLatch inThree = new CountDownLatch(1);
+      CountDownLatch never = new CountDownLatch(1);
+      TaskWork work =
+          (record, ctx) -> {
+            ctx.step("one", Integer.class, one::incrementAndGet);
+            ctx.step("two", Integer.class, two::incrementAndGet);
+            String three =
+                ctx.step(
+                    "three",
+                    String.class,
+                    key -> {
+                      threeKeys.add(key);
+                      if (onA.getAndSet(false)) {
+                        inThree.countDown();
+                        try {
+                          never.await();
+                        } catch (InterruptedException e) {
+                          Thread.currentThread().interrupt();
+                          throw new IllegalStateException("node A went away", e);
+                        }
                       }
-                    }
-                    threeOnB.incrementAndGet();
-                    return "three";
-                  });
-          ObjectNode result = RESULT.deepCopy();
-          result.put("three", three);
-          return result;
-        };
-    TaskRecord record = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
-    store.create(record);
-    nodeA.start(record, work);
-    inThree.await();
-    nodeA.close();
-    threads.joinAll();
-    assertThat(stored().journal()).hasSize(2);
+                      threeOnB.incrementAndGet();
+                      return "three";
+                    });
+            ObjectNode result = RESULT.deepCopy();
+            result.put("three", three);
+            return result;
+          };
+      TaskRecord record = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      store.create(record);
+      nodeA.start(record, work);
+      inThree.await();
+      nodeA.close();
+      threads.joinAll();
+      assertThat(stored().journal()).hasSize(2);
 
-    clock.advance(LEASE);
-    Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> work);
-    threads.joinAll();
+      clock.advance(LEASE);
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> work);
+      threads.joinAll();
 
-    assertThat(taken).isPresent();
-    assertThat(taken.get().lease().owner()).isEqualTo(NODE_B);
-    assertThat(one).hasValue(1);
-    assertThat(two).hasValue(1);
-    assertThat(threeOnB).hasValue(1);
-    assertThat(threeKeys).hasSize(2);
-    assertThat(threeKeys.get(1)).isEqualTo(threeKeys.get(0));
-    assertThat(threeKeys.get(0)).isEqualTo(new StepKey("exec-" + ID, "three", 2));
-    assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
-    assertThat(stored().phase().outcome().get("three").asString()).isEqualTo("three");
-    assertThat(warnings()).isEmpty();
+      assertThat(taken).isPresent();
+      assertThat(taken.get().lease().owner()).isEqualTo(NODE_B);
+      assertThat(one).hasValue(1);
+      assertThat(two).hasValue(1);
+      assertThat(threeOnB).hasValue(1);
+      assertThat(threeKeys).hasSize(2);
+      assertThat(threeKeys.get(1)).isEqualTo(threeKeys.get(0));
+      assertThat(threeKeys.get(0)).isEqualTo(new StepKey("exec-" + ID, "three", 2));
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().phase().outcome().get("three").asString()).isEqualTo("three");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void only_one_node_takes_over() throws InterruptedException {
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.RESUME));
+      clock.advance(LEASE);
+      TaskRecord read = stored();
+      AtomicInteger runs = new AtomicInteger();
+      Function<String, TaskWork> counting =
+          tool ->
+              (record, ctx) -> {
+                runs.incrementAndGet();
+                return RESULT;
+              };
+
+      Optional<TaskRecord> first = nodeB.takeOverIfAbandoned(read, counting);
+      Optional<TaskRecord> second = nodeA.takeOverIfAbandoned(read, counting);
+      threads.joinAll();
+
+      assertThat(first).isPresent();
+      assertThat(second).isEmpty();
+      assertThat(runs).hasValue(1);
+    }
+
+    @Test
+    void a_task_whose_tool_is_gone_fails_as_lost() throws InterruptedException {
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.RESUME));
+      clock.advance(LEASE);
+
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> null);
+      threads.joinAll();
+
+      assertThat(taken).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome().get("message").asString())
+          .isEqualTo("Task execution was lost");
+      assertThat(warnings())
+          .singleElement()
+          .asString()
+          .contains(ID)
+          .contains("'job'")
+          .contains("node-b");
+    }
   }
 
-  @Test
-  void fail_policy_marks_the_task_failed_with_execution_lost() {
-    store.create(claimed(ID, NODE_A, TakeoverPolicy.FAIL));
-    AtomicBoolean asked = new AtomicBoolean();
-    clock.advance(LEASE);
+  @Nested
+  class Fail_policy {
 
-    Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), never(asked));
+    @Test
+    void fail_policy_marks_the_task_failed_with_execution_lost() {
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.FAIL));
+      AtomicBoolean asked = new AtomicBoolean();
+      clock.advance(LEASE);
 
-    ObjectNode lost = JSON.createObjectNode();
-    lost.put("code", -32603);
-    lost.put("message", "Task execution was lost");
-    assertThat(taken).isPresent();
-    assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-    assertThat(stored().phase().outcome()).isEqualTo(lost);
-    assertThat(stored().lease()).isNull();
-    assertThat(asked).isFalse();
-    assertThat(threads.threads()).isEmpty();
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), never(asked));
+
+      ObjectNode lost = JSON.createObjectNode();
+      lost.put("code", -32603);
+      lost.put("message", "Task execution was lost");
+      assertThat(taken).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(lost);
+      assertThat(stored().lease()).isNull();
+      assertThat(asked).isFalse();
+      assertThat(threads.threads()).isEmpty();
+    }
   }
 
-  @Test
-  void a_live_lease_is_not_taken_over() {
-    store.create(claimed(ID, NODE_A, TakeoverPolicy.RESUME));
-    TaskRecord before = stored();
-    AtomicBoolean asked = new AtomicBoolean();
-    clock.advance(LEASE.minus(Duration.ofSeconds(1)));
+  @Nested
+  class Left_alone {
 
-    Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(before, never(asked));
+    @Test
+    void a_live_lease_is_not_taken_over() {
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.RESUME));
+      TaskRecord before = stored();
+      AtomicBoolean asked = new AtomicBoolean();
+      clock.advance(LEASE.minus(Duration.ofSeconds(1)));
 
-    assertThat(taken).isEmpty();
-    assertThat(stored()).isEqualTo(before);
-    assertThat(asked).isFalse();
-  }
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(before, never(asked));
 
-  @Test
-  void a_task_waiting_for_input_is_not_taken_over() {
-    TaskRecord parked =
-        claimed(ID, NODE_A, TakeoverPolicy.RESUME)
-            .awaitInput("name", JSON.createObjectNode(), JSON.createArrayNode(), T0);
-    store.create(parked);
-    AtomicBoolean asked = new AtomicBoolean();
-    clock.advance(LEASE);
+      assertThat(taken).isEmpty();
+      assertThat(stored()).isEqualTo(before);
+      assertThat(asked).isFalse();
+    }
 
-    assertThat(nodeB.takeOverIfAbandoned(parked, never(asked))).isEmpty();
-    assertThat(stored()).isEqualTo(parked);
-    assertThat(asked).isFalse();
-  }
+    @Test
+    void a_task_waiting_for_input_is_not_taken_over() {
+      TaskRecord parked =
+          claimed(ID, NODE_A, TakeoverPolicy.RESUME)
+              .awaitInput("name", JSON.createObjectNode(), JSON.createArrayNode(), T0);
+      store.create(parked);
+      AtomicBoolean asked = new AtomicBoolean();
+      clock.advance(LEASE);
 
-  @Test
-  void only_one_node_takes_over() throws InterruptedException {
-    store.create(claimed(ID, NODE_A, TakeoverPolicy.RESUME));
-    clock.advance(LEASE);
-    TaskRecord read = stored();
-    AtomicInteger runs = new AtomicInteger();
-    Function<String, TaskWork> counting =
-        tool ->
-            (record, ctx) -> {
-              runs.incrementAndGet();
-              return RESULT;
-            };
-
-    Optional<TaskRecord> first = nodeB.takeOverIfAbandoned(read, counting);
-    Optional<TaskRecord> second = nodeA.takeOverIfAbandoned(read, counting);
-    threads.joinAll();
-
-    assertThat(first).isPresent();
-    assertThat(second).isEmpty();
-    assertThat(runs).hasValue(1);
-  }
-
-  @Test
-  void a_task_whose_tool_is_gone_fails_as_lost() throws InterruptedException {
-    store.create(claimed(ID, NODE_A, TakeoverPolicy.RESUME));
-    clock.advance(LEASE);
-
-    Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> null);
-    threads.joinAll();
-
-    assertThat(taken).isPresent();
-    assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-    assertThat(stored().phase().outcome().get("message").asString())
-        .isEqualTo("Task execution was lost");
-    assertThat(warnings())
-        .singleElement()
-        .asString()
-        .contains(ID)
-        .contains("'job'")
-        .contains("node-b");
+      assertThat(nodeB.takeOverIfAbandoned(parked, never(asked))).isEmpty();
+      assertThat(stored()).isEqualTo(parked);
+      assertThat(asked).isFalse();
+    }
   }
 }

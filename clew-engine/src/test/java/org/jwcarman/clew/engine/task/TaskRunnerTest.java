@@ -24,7 +24,6 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -66,7 +65,7 @@ class TaskRunnerTest {
   record Name(String name) {}
 
   private final ManualClock clock = new ManualClock(T0);
-  private final InMemoryTaskStore store = new InMemoryTaskStore(clock);
+  private final HookedStore store = new HookedStore(new InMemoryTaskStore(clock));
   private final ManualHeartbeat heartbeat = new ManualHeartbeat();
   private final TrackedThreads threads = new TrackedThreads();
   private final TaskRunner runner = runner(NODE_A, 1_048_576);
@@ -137,6 +136,64 @@ class TaskRunnerTest {
     error.put("code", code);
     error.put("message", message);
     return error;
+  }
+
+  static void awaitQuietly(CountDownLatch latch) {
+    try {
+      latch.await();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AssertionError("interrupted", e);
+    }
+  }
+
+  private List<ILoggingEvent> errors() {
+    return logs.list.stream().filter(e -> e.getLevel() == Level.ERROR).toList();
+  }
+
+  /** An error a work throws. */
+  static final class Boom extends Error {
+    private static final long serialVersionUID = 1L;
+
+    Boom(String message) {
+      super(message);
+    }
+  }
+
+  /**
+   * A work that waits, ignoring interrupts, until the test releases it, then reports progress and
+   * tries one more step.
+   */
+  private static final class Stale implements TaskWork {
+
+    final CountDownLatch started = new CountDownLatch(1);
+    final CountDownLatch release = new CountDownLatch(1);
+    final AtomicBoolean lateStepFailed = new AtomicBoolean();
+    final AtomicInteger lateStepRuns = new AtomicInteger();
+
+    @Override
+    public JsonNode run(TaskRecord record, ClewContext ctx) {
+      started.countDown();
+      boolean interrupted = false;
+      while (true) {
+        try {
+          release.await();
+          break;
+        } catch (InterruptedException e) {
+          interrupted = true;
+        }
+      }
+      ctx.progress(Progress.of(1).withMessage("late"));
+      try {
+        ctx.step("late", Integer.class, lateStepRuns::incrementAndGet);
+      } catch (IllegalStateException refused) {
+        lateStepFailed.set(true);
+      }
+      if (interrupted) {
+        Thread.currentThread().interrupt();
+      }
+      return RESULT;
+    }
   }
 
   /** A work that blocks until interrupted, notes what it saw, and then returns a result anyway. */
@@ -260,7 +317,8 @@ class TaskRunnerTest {
       startTask(runner, parkAfterOneStep());
       threads.joinAll();
 
-      Optional<TaskRecord> resumed = runner.resume(ID, ANSWER, tool -> (record, ctx) -> RESULT);
+      Optional<TaskRecord> resumed =
+          runner.resume(ID, "alice", ANSWER, tool -> (record, ctx) -> RESULT);
       threads.joinAll();
 
       assertThat(resumed).isPresent();
@@ -277,6 +335,7 @@ class TaskRunnerTest {
 
       runner.resume(
           ID,
+          "alice",
           object("{\"name\":{\"action\":\"maybe\"}}"),
           tool ->
               (record, ctx) -> {
@@ -349,7 +408,7 @@ class TaskRunnerTest {
       threads.joinAll();
 
       Optional<TaskRecord> resumed =
-          runner.resume(ID, ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
+          runner.resume(ID, "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
       threads.joinAll();
 
       assertThat(resumed).isPresent();
@@ -366,7 +425,19 @@ class TaskRunnerTest {
       TaskRecord parked = stored();
 
       Optional<TaskRecord> resumed =
-          runner.resume(ID, object("{\"other\":{\"action\":\"decline\"}}"), tool -> null);
+          runner.resume(ID, "alice", object("{\"other\":{\"action\":\"decline\"}}"), tool -> null);
+
+      assertThat(resumed).isEmpty();
+      assertThat(stored()).isEqualTo(parked);
+    }
+
+    @Test
+    void a_resume_by_another_principal_changes_nothing() throws InterruptedException {
+      startTask(runner, parkAfterOneStep());
+      threads.joinAll();
+      TaskRecord parked = stored();
+
+      Optional<TaskRecord> resumed = runner.resume(ID, "mallory", ANSWER, tool -> null);
 
       assertThat(resumed).isEmpty();
       assertThat(stored()).isEqualTo(parked);
@@ -379,26 +450,33 @@ class TaskRunnerTest {
       startTask(runner, parkAfterOneStep(stepTwoRuns));
       threads.joinAll();
 
-      CountDownLatch go = new CountDownLatch(1);
+      CountDownLatch firstIn = new CountDownLatch(1);
+      CountDownLatch secondIn = new CountDownLatch(1);
+      AtomicInteger calls = new AtomicInteger();
+      store.beforeUpdate(id -> {
+        int call = calls.getAndIncrement();
+        if (call == 0) {
+          firstIn.countDown();
+          awaitQuietly(secondIn);
+        } else if (call == 1) {
+          secondIn.countDown();
+        }
+      });
       List<Optional<TaskRecord>> outcomes = new CopyOnWriteArrayList<>();
-      List<Thread> updaters = new ArrayList<>();
-      for (TaskRunner node : List.of(runner, nodeB)) {
-        updaters.add(
-            Thread.ofVirtual()
-                .start(() -> {
-                  try {
-                    go.await();
-                  } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                  }
-                  outcomes.add(node.resume(ID, ANSWER, tool -> parkAfterOneStep(stepTwoRuns)));
-                }));
-      }
-      go.countDown();
-      for (Thread updater : updaters) {
-        updater.join();
-      }
+      Thread first =
+          Thread.ofVirtual()
+              .start(() ->
+                  outcomes.add(
+                      runner.resume(ID, "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns))));
+      firstIn.await();
+      Thread second =
+          Thread.ofVirtual()
+              .start(() ->
+                  outcomes.add(
+                      nodeB.resume(ID, "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns))));
+      first.join();
+      second.join();
+      store.beforeUpdate(id -> {});
       threads.joinAll();
       nodeB.close();
 
@@ -627,6 +705,136 @@ class TaskRunnerTest {
 
       assertThatThrownBy(() -> runner.start(record, work))
           .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Nested
+  class Fencing_and_failures {
+
+    @Test
+    void a_same_node_resume_is_refused_while_a_stale_execution_lives() throws Exception {
+      Stale stale = new Stale();
+      startTask(runner, stale);
+      stale.started.await();
+      clock.advance(LEASE);
+      TaskRunner nodeB = runner(NODE_B, 1_048_576);
+
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> parkAfterOneStep());
+      threads.threads().get(1).join();
+      TaskRecord parked = stored();
+      Optional<TaskRecord> resumed = runner.resume(ID, "alice", ANSWER, tool -> parkAfterOneStep());
+
+      assertThat(taken).isPresent();
+      assertThat(parked.phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+      assertThat(resumed).isEmpty();
+      assertThat(stored()).isEqualTo(parked);
+
+      stale.release.countDown();
+      threads.joinAll();
+      nodeB.close();
+
+      assertThat(stale.lateStepFailed).isTrue();
+      assertThat(stored()).isEqualTo(parked);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_stale_execution_write_is_rejected_even_from_the_same_node() throws Exception {
+      Stale stale = new Stale();
+      startTask(runner, stale);
+      stale.started.await();
+      Lease newer = new Lease(NODE_A, T0.plus(Duration.ofMinutes(5)));
+      store.update(ID, record -> record.withLease(newer));
+
+      stale.release.countDown();
+      threads.joinAll();
+
+      assertThat(stale.lateStepFailed).isTrue();
+      TaskRecord record = stored();
+      assertThat(record.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(record.phase().statusMessage()).isNull();
+      assertThat(record.lease()).isEqualTo(newer);
+      assertThat(record.journal()).isEmpty();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_error_from_the_work_fails_the_task_and_is_rethrown() throws InterruptedException {
+      startTask(
+          runner,
+          (record, ctx) -> {
+            throw new Boom("bad");
+          });
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, "Internal error"));
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID).contains("'job'");
+      assertThat(errors()).hasSize(1);
+      assertThat(errors().getFirst().getThrowableProxy().getClassName())
+          .isEqualTo(Boom.class.getName());
+    }
+
+    @Test
+    void a_store_that_fails_on_settle_is_logged_and_nothing_escapes() throws InterruptedException {
+      AtomicBoolean failing = new AtomicBoolean();
+      store.beforeUpdate(id -> {
+        if (failing.get()) {
+          throw new IllegalStateException("store down");
+        }
+      });
+      startTask(
+          runner,
+          (record, ctx) -> {
+            failing.set(true);
+            return RESULT;
+          });
+      threads.joinAll();
+      store.beforeUpdate(id -> {});
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo("store down");
+      assertThat(errors()).isEmpty();
+    }
+
+    @Test
+    void a_work_that_leaves_its_thread_interrupted_still_settles() throws InterruptedException {
+      store.beforeUpdate(id -> {
+        if (Thread.currentThread().isInterrupted()) {
+          throw new IllegalStateException("interrupted store call");
+        }
+      });
+      startTask(
+          runner,
+          (record, ctx) -> {
+            Thread.currentThread().interrupt();
+            return RESULT;
+          });
+      threads.joinAll();
+      store.beforeUpdate(id -> {});
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_unexpected_exception_after_the_lease_moved_settles_nothing_and_warns_nothing()
+        throws InterruptedException {
+      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+      startTask(
+          runner,
+          (record, ctx) -> {
+            store.update(ID, current -> current.withLease(other));
+            throw new IllegalStateException("boom");
+          });
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(other);
+      assertThat(warnings()).isEmpty();
     }
   }
 }

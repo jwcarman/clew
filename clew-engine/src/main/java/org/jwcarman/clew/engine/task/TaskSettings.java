@@ -29,7 +29,8 @@ import java.util.Objects;
  * @param heartbeatInterval how often this node renews its leases ({@code heartbeat-interval}); less
  *     than the lease duration
  * @param maxJournalBytes the largest a task's journal may grow, in bytes ({@code max-journal-size})
- * @param nodeId this node's name in the leases it holds ({@code node-id})
+ * @param nodeId this node's name in the leases it holds ({@code node-id}); it must be unique across
+ *     the cluster, since a lease is fenced by it
  */
 public record TaskSettings(
     Duration ttl,
@@ -41,20 +42,7 @@ public record TaskSettings(
 
   private static final String PREFIX = "clew.tasks.";
   private static final SecureRandom RANDOM = new SecureRandom();
-  private static final int NODE_ID_BYTES = 4;
-
-  /**
-   * The defaults: a one-hour ttl, a one-second poll interval, 30-second leases renewed every 10
-   * seconds, a 1 MiB journal, and a random node ID chosen when this class loads.
-   */
-  public static final TaskSettings DEFAULTS =
-      new TaskSettings(
-          Duration.ofHours(1),
-          Duration.ofSeconds(1),
-          Duration.ofSeconds(30),
-          Duration.ofSeconds(10),
-          1_048_576,
-          randomNodeId());
+  private static final int NODE_ID_BYTES = 8;
 
   /**
    * Checks the settings.
@@ -96,7 +84,22 @@ public record TaskSettings(
     }
   }
 
-  /** Returns a new random node ID: 8 lowercase hex characters. */
+  /**
+   * Returns the defaults: a one-hour ttl, a one-second poll interval, 30-second leases renewed
+   * every 10 seconds, a 1 MiB journal, and a new random node ID on each call, so no two runners
+   * share one.
+   */
+  public static TaskSettings defaults() {
+    return new TaskSettings(
+        Duration.ofHours(1),
+        Duration.ofSeconds(1),
+        Duration.ofSeconds(30),
+        Duration.ofSeconds(10),
+        1_048_576,
+        randomNodeId());
+  }
+
+  /** Returns a new random node ID: 64 random bits as 16 lowercase hex characters. */
   public static String randomNodeId() {
     byte[] bytes = new byte[NODE_ID_BYTES];
     RANDOM.nextBytes(bytes);

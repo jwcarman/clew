@@ -37,21 +37,26 @@ class TaskSettingsTest {
 
     @Test
     void match_the_documented_values() {
-      TaskSettings defaults = TaskSettings.DEFAULTS;
+      TaskSettings defaults = TaskSettings.defaults();
 
       assertThat(defaults.ttl()).isEqualTo(HOUR);
       assertThat(defaults.pollInterval()).isEqualTo(SECOND);
       assertThat(defaults.leaseDuration()).isEqualTo(LEASE);
       assertThat(defaults.heartbeatInterval()).isEqualTo(BEAT);
       assertThat(defaults.maxJournalBytes()).isEqualTo(1_048_576);
-      assertThat(defaults.nodeId()).matches("[0-9a-f]{8}");
+      assertThat(defaults.nodeId()).matches("[0-9a-f]{16}");
     }
 
     @Test
     void node_ids_are_random() {
       assertThat(TaskSettings.randomNodeId())
-          .matches("[0-9a-f]{8}")
+          .matches("[0-9a-f]{16}")
           .isNotEqualTo(TaskSettings.randomNodeId());
+    }
+
+    @Test
+    void each_call_gets_its_own_node_id() {
+      assertThat(TaskSettings.defaults().nodeId()).isNotEqualTo(TaskSettings.defaults().nodeId());
     }
   }
 
