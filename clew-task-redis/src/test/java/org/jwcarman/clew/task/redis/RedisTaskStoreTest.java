@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskState;
@@ -169,7 +170,7 @@ class RedisTaskStoreTest {
 
       assertThatThrownBy(() -> store.create(second))
           .isExactlyInstanceOf(IllegalStateException.class)
-          .hasMessage("Task already exists: " + TASK_ID);
+          .hasMessage("Task already exists: " + TaskIds.shortId(TASK_ID));
       assertThat(store.get(TASK_ID).orElseThrow().journal()).isEmpty();
     }
   }

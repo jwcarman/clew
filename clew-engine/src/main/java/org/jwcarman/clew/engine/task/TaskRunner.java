@@ -75,10 +75,12 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>A task whose lease expired is taken over lazily, when a read finds it ({@link
  * #takeOverIfAbandoned}); the takeover is logged at INFO, and a task its policy fails instead at
- * WARN. A node whose registry lacks the task's tool leaves the task alone: it claims, resumes and
- * fails nothing it could not run, so a node of an older version in a rolling deploy does not end a
- * task a newer node can run. Closing the runner stops every local execution without settling it;
- * its lease expires, and the next read on any node takes it over.
+ * WARN. A node whose registry lacks the task's tool runs nothing of it: it stores an answer to the
+ * task with no lease, as a full node does, and claims nothing, so a node of an older version in a
+ * rolling deploy neither ends nor loses a task a newer node can run. A task whose lease expired
+ * under the FAIL policy is failed by any node, with the tool or without it: its execution is lost
+ * whichever node notices. Closing the runner stops every local execution without settling it; its
+ * lease expires, and the next read on any node takes it over.
  *
  * <p>Logs name a task by its {@linkplain TaskIds#shortId short ID}, never its whole ID, which is
  * the task's bearer capability.
@@ -187,7 +189,7 @@ public final class TaskRunner implements AutoCloseable {
               + MAX_RUNNING
               + " allows");
     }
-    begin(claimed, work);
+    begin(claimed, work, false);
   }
 
   /**
@@ -228,7 +230,7 @@ public final class TaskRunner implements AutoCloseable {
       }
     }
     try {
-      begin(created, work);
+      begin(created, work, false);
       return created;
     } catch (RuntimeException e) {
       return orphaned(created, e);
@@ -238,18 +240,18 @@ public final class TaskRunner implements AutoCloseable {
   /**
    * Resumes a task waiting for input, when the caller owns it and the responses answer its pending
    * key: atomically moves it to working under a new lease of this node and starts it. Of concurrent
-   * resumes, on any nodes, one wins. While an earlier execution of the task still runs on this
-   * node, nothing is resumed; one that was told to stop, but whose thread has not ended yet, does
-   * not hold the task back. On a node at its cap the task resumes with the answer and no lease, and
-   * nothing runs here: the next read on any node with room claims it. On a node without the task's
-   * tool nothing is resumed and the store is not called.
+   * resumes, on any nodes, one wins. An earlier execution of the task still on this node's map does
+   * not hold the resume back: if the store resumes the task, that execution was fenced out (it lost
+   * its lease, or it settled), so it is stopped and the new one replaces it. On a node at its cap,
+   * or without the task's tool, the task resumes with the answer and no lease, and nothing runs
+   * here: the next read on a node with room and the tool claims it.
    *
    * @param read the task as the caller read it, which names its tool
    * @param principal the caller's principal, compared with the task's own inside the atomic resume;
    *     null for anonymous
    * @param inputResponses the client's {@code inputResponses} object
    * @param workFor the work of a tool, by name; null if the tool is not registered here, which
-   *     leaves the task alone
+   *     stores the answer and runs nothing here
    * @return the resumed task, if this call resumed it, running here or waiting for a takeover
    * @throws IllegalArgumentException if the responses are not an object
    * @throws IllegalStateException if the runner is closed
@@ -267,14 +269,11 @@ public final class TaskRunner implements AutoCloseable {
     }
     requireOpen();
     String taskId = read.taskId();
-    if (runsHere(taskId)) {
-      return Optional.empty();
-    }
     TaskWork work = workOf(read, workFor);
-    if (work == null) {
-      return Optional.empty();
-    }
     Instant now = clock.instant();
+    if (work == null) {
+      return store.resume(taskId, principal, inputResponses, null, now);
+    }
     if (!reserve()) {
       LOG.debug(
           "Node {} is at {}; task {} waits for a takeover",
@@ -416,8 +415,8 @@ public final class TaskRunner implements AutoCloseable {
     TaskWork work = workFor.apply(tool);
     if (work == null) {
       LOG.debug(
-          "Task {} runs tool '{}', which is not registered on node {}; the task is left to a node"
-              + " that has it",
+          "Task {} runs tool '{}', which is not registered on node {}; nothing of it runs here,"
+              + " and a node that has the tool claims it",
           TaskIds.shortId(read.taskId()),
           tool,
           settings.nodeId());
@@ -466,7 +465,9 @@ public final class TaskRunner implements AutoCloseable {
       }
       onAcquired.run();
       handed = true;
-      begin(task, work);
+      // The store applied a lease minted just now, so an execution of the task still mapped here
+      // is fenced out: it is replaced.
+      begin(task, work, true);
       return Optional.of(task);
     } finally {
       if (!handed) {
@@ -511,11 +512,13 @@ public final class TaskRunner implements AutoCloseable {
    * ends, and a start that fails frees it at once.
    *
    * <p>An execution of the task that was told to stop, but whose thread has not ended yet, is
-   * replaced on the map; it writes nothing, and its end leaves the new one mapped.
+   * replaced on the map; it writes nothing, and its end leaves the new one mapped. With {@code
+   * supersede}, set when the store has just applied this execution's fresh lease, any execution of
+   * the task on the map is fenced out: it is stopped and replaced.
    *
    * @throws IllegalStateException if the runner is closed or the task is already running here
    */
-  private void begin(TaskRecord claimed, TaskWork work) {
+  private void begin(TaskRecord claimed, TaskWork work, boolean supersede) {
     String taskId = claimed.taskId();
     TaskExecution mapped = null;
     boolean started = false;
@@ -528,14 +531,23 @@ public final class TaskRunner implements AutoCloseable {
               threads,
               body -> run(body, claimed, work),
               this::uncaught);
+      AtomicReference<TaskExecution> replaced = new AtomicReference<>();
       TaskExecution current =
           executions.compute(
-              taskId, (id, earlier) -> earlier == null || earlier.stopped() ? execution : earlier);
+              taskId,
+              (id, earlier) -> {
+                if (earlier == null || earlier.stopped() || supersede) {
+                  replaced.set(earlier);
+                  return execution;
+                }
+                return earlier;
+              });
       if (current != execution) {
         throw new IllegalStateException(
             "Task " + TaskIds.shortId(taskId) + " is already running on this node");
       }
       mapped = execution;
+      stopReplaced(replaced.get());
       requireOpen();
       execution.start();
       started = true;
@@ -546,6 +558,17 @@ public final class TaskRunner implements AutoCloseable {
         }
         release(taskId);
       }
+    }
+  }
+
+  /** Stops an execution of a task that a new one replaced on the map, unless it already stopped. */
+  private void stopReplaced(TaskExecution earlier) {
+    if (earlier != null && !earlier.stopped()) {
+      LOG.debug(
+          "Task {} moved on under a new lease; its earlier execution on node {} stops",
+          TaskIds.shortId(earlier.taskId()),
+          settings.nodeId());
+      earlier.stop();
     }
   }
 
@@ -583,6 +606,15 @@ public final class TaskRunner implements AutoCloseable {
    */
   private void release(String taskId) {
     running.decrementAndGet();
+    forgetIdleLeaseEnd(taskId);
+  }
+
+  /**
+   * Forgets the task's last lease end unless an execution of it is on the map. Called after each
+   * change that can leave it idle (a slot freed, a renewal minted), so whichever of a racing
+   * release and renewal runs last finds the execution gone and drops the entry.
+   */
+  private void forgetIdleLeaseEnd(String taskId) {
     lastLeaseEnds.computeIfPresent(taskId, (id, end) -> executions.containsKey(id) ? end : null);
   }
 
@@ -724,6 +756,8 @@ public final class TaskRunner implements AutoCloseable {
   private void renew(TaskExecution execution) {
     Instant now = clock.instant();
     Lease renewed = newLease(execution.taskId(), now);
+    // The execution may have ended, and released its entry, since the heartbeat read it.
+    forgetIdleLeaseEnd(execution.taskId());
     execution.renewing(renewed, now);
     if (renewFromAny(execution, renewed) && !execution.expired(now)) {
       execution.renewed(renewed);

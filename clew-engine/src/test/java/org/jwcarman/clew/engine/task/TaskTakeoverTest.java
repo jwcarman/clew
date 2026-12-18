@@ -239,6 +239,21 @@ class TaskTakeoverTest {
       assertThat(asked).isFalse();
       assertThat(threads.threads()).isEmpty();
     }
+
+    @Test
+    void a_node_without_the_tool_still_fails_a_lost_fail_policy_task() {
+      // The execution is lost whichever node notices, so failing it needs no tool.
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.FAIL));
+      clock.advance(LEASE);
+
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> null);
+
+      assertThat(taken).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome().get("message").asString())
+          .isEqualTo("Task execution was lost");
+      assertThat(threads.threads()).isEmpty();
+    }
   }
 
   @Nested

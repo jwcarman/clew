@@ -24,6 +24,7 @@ import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
 import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskJson;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskState;
@@ -265,7 +266,7 @@ public final class RedisTaskStore implements TaskStore {
           arguments.add(value);
         });
     if (!run(CREATE, initial.taskId(), arguments)) {
-      throw new IllegalStateException("Task already exists: " + initial.taskId());
+      throw new IllegalStateException("Task already exists: " + TaskIds.shortId(initial.taskId()));
     }
     return initial;
   }

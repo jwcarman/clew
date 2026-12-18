@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
@@ -108,7 +109,7 @@ public final class JdbcTaskStore implements TaskStore {
     try {
       inTransaction(() -> jdbc.update(sql.insert, values));
     } catch (DuplicateKeyException _) {
-      throw new IllegalStateException("Task already exists: " + initial.taskId());
+      throw new IllegalStateException("Task already exists: " + TaskIds.shortId(initial.taskId()));
     }
     sweepIfDue();
     return initial;

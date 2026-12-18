@@ -47,7 +47,9 @@ public interface TaskStore {
    *
    * @param initial the task
    * @return the task as given
-   * @throws IllegalStateException {@code "Task already exists: <id>"} if a task with that ID exists
+   * @throws IllegalStateException {@code "Task already exists: <short id>"} if a task with that ID
+   *     exists; the message names the task by its {@linkplain TaskIds#shortId short ID} only, since
+   *     the whole ID is the task's bearer capability
    */
   TaskRecord create(TaskRecord initial);
 

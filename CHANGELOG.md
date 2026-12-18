@@ -428,11 +428,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not be replayed after the node running it is lost; it applies only to a task whose lease
   expired. A takeover is logged at INFO and a failure by `FAIL` at WARN, naming the task's short
   ID, its tool, the previous lease's owner and how long ago that lease expired. A node that does
-  not have the task's tool (a rolling deploy that adds a tool) neither claims, resumes nor fails
-  the task: `tasks/get` answers with the task as stored and `tasks/update` acknowledges without
-  storing the answer, and a node that has the tool runs it. A `tasks/update` reaching a node
-  whose earlier execution of the task lost its lease, but has not yet ended, still resumes the
-  task. Steps are what a takeover skips, so put side effects in
+  not have the task's tool (a rolling deploy that adds a tool) runs nothing of it: `tasks/get`
+  answers with the task as stored and claims nothing, and `tasks/update` stores the answer with
+  no lease, as a full node does, so the next read on a node that has the tool claims and runs
+  it. A `FAIL` task whose lease expired is failed by any node, with the tool or without it. A
+  `tasks/update` reaching a node where an earlier execution of the task is still alive, but has
+  lost its lease, resumes the task there and stops the earlier execution, whether or not that
+  node's heartbeat has noticed the loss. Steps are what a takeover skips, so put side effects in
   steps and pass `StepKey.value()` downstream as an idempotency key; a step can still run twice if
   the node is lost before its result is recorded.
 - Task request context. After the handoff a task runs on a background virtual thread with no
@@ -463,7 +465,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are lost on restart and not shared between nodes. Declare a `TaskStore` bean to replace it
   (`@ConditionalOnMissingBean`). Expiry is judged on every read against an absolute deadline.
   Task IDs are 128-bit random values. A task ID is the task's bearer capability, so logs name a
-  task by its first 8 characters only.
+  task by its first 8 characters only; so does the `"Task already exists: <short id>"` that
+  `create` throws for an ID that exists.
 - Task configuration, nine properties:
   - `clew.tasks.ttl`: how long a task lives, from creation (default `1h`, positive, at most 365
     days);

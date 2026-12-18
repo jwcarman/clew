@@ -501,7 +501,7 @@ class TaskHandlersTest {
             asked.incrementAndGet();
             return null;
           });
-      TaskRecord waiting = waitingForName();
+      waitingForName();
       TaskRecord abandoned =
           store.create(
               taskRecord(OTHER, "alice")
@@ -519,20 +519,34 @@ class TaskHandlersTest {
                   + "\",\"inputResponses\":{\"name\":{\"action\":\"accept\","
                   + "\"content\":{\"name\":\"Ada\"}}}}",
               ctx(DECLARED, "alice"));
+      TaskRecord answered = stored();
+      JsonRpcResponse getAnswered = send(without, "tasks/get", params(ID), ctx(DECLARED, "alice"));
       JsonRpcResponse getAbandoned =
           send(without, "tasks/get", params(OTHER), ctx(DECLARED, "alice"));
       JsonRpcResponse getParked = send(without, "tasks/get", params(THIRD), ctx(DECLARED, "alice"));
 
+      // The answer is kept, with no lease, as a full node keeps it; nothing else is written.
       assertThat(resultOf(update)).isEqualTo(JSON.readTree(ACK));
+      assertThat(answered.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(answered.lease()).isNull();
+      assertThat(answered.input().inputResponses().has("name")).isTrue();
+      assertThat(store.writes()).isEqualTo(writes + 1);
+      assertThat(resultOf(getAnswered).get("status").asString()).isEqualTo("working");
       assertThat(resultOf(getAbandoned).get("status").asString()).isEqualTo("working");
       assertThat(resultOf(getParked).get("status").asString()).isEqualTo("working");
-      assertThat(asked).hasValue(3);
-      assertThat(store.writes()).isEqualTo(writes);
-      assertThat(stored()).isEqualTo(waiting);
+      assertThat(asked).hasValue(4);
+      assertThat(stored()).isEqualTo(answered);
       assertThat(store.get(OTHER)).contains(abandoned);
       assertThat(store.get(THIRD)).contains(parked);
       assertThat(threads).isEmpty();
       assertThat(warnings()).isEmpty();
+
+      // A node that has the tool claims the answered task on its next read.
+      asAlice("tasks/get", params(ID));
+
+      assertThat(stored().lease().owner()).isEqualTo("node-a");
+      assertThat(stored().input().inputResponses().has("name")).isTrue();
+      assertThat(threads).hasSize(1);
     }
 
     @Test

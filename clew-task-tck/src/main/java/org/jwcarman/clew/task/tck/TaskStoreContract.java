@@ -303,16 +303,17 @@ public abstract class TaskStoreContract {
       assertStored(task);
     }
 
-    /** Creating an ID that exists fails and names the ID. */
+    /** Creating an ID that exists fails and names the task by its short ID, never the whole ID. */
     @Test
     void creating_an_existing_id_fails() {
       TaskStore store = store();
-      store.create(working(TASK_ID));
-      TaskRecord again = working(TASK_ID);
+      String taskId = "abcdefgh_IJKLMNOP-0123";
+      store.create(working(taskId));
+      TaskRecord again = working(taskId);
 
       assertThatThrownBy(() -> store.create(again))
           .isExactlyInstanceOf(IllegalStateException.class)
-          .hasMessage(TASK_ID_MESSAGE_PREFIX + TASK_ID);
+          .hasMessage(TASK_ID_MESSAGE_PREFIX + "abcdefgh");
     }
 
     /** A failed create leaves the first task in place. */

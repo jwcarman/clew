@@ -206,6 +206,15 @@ class TaskRunnerTest {
     }
   }
 
+  /** Blocks until the thread is interrupted. */
+  static void awaitInterrupt() {
+    try {
+      new CountDownLatch(1).await();
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
   static void awaitEnd(Thread thread) {
     try {
       thread.join();
@@ -278,6 +287,7 @@ class TaskRunnerTest {
     final CountDownLatch release = new CountDownLatch(1);
     final AtomicBoolean lateStepFailed = new AtomicBoolean();
     final AtomicInteger lateStepRuns = new AtomicInteger();
+    final AtomicBoolean cancelledSeen = new AtomicBoolean();
 
     @Override
     public JsonNode run(TaskRecord task, ClewContext ctx) {
@@ -291,6 +301,7 @@ class TaskRunnerTest {
           interrupted = true;
         }
       }
+      cancelledSeen.set(ctx.isCancelled());
       ctx.progress(Progress.of(1).withMessage("late"));
       try {
         ctx.step("late", Integer.class, lateStepRuns::incrementAndGet);
@@ -698,6 +709,59 @@ class TaskRunnerTest {
     }
 
     @Test
+    void progress_replayed_after_a_takeover_does_not_rewrite_the_status()
+        throws InterruptedException {
+      AtomicBoolean onA = new AtomicBoolean(true);
+      CountDownLatch inThree = new CountDownLatch(1);
+      List<String> seenInThree = new CopyOnWriteArrayList<>();
+      TaskWork work =
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("one"));
+            ctx.step("one", String.class, () -> "a");
+            if (onA.get()) {
+              clock.advance(STATUS_INTERVAL);
+            }
+            ctx.progress(Progress.of(2).withMessage("two"));
+            ctx.step("two", String.class, () -> "b");
+            if (onA.get()) {
+              clock.advance(STATUS_INTERVAL);
+            }
+            ctx.progress(Progress.of(3).withMessage("three"));
+            ctx.step(
+                "three",
+                String.class,
+                () -> {
+                  if (onA.getAndSet(false)) {
+                    inThree.countDown();
+                    awaitInterrupt();
+                    throw new IllegalStateException("node A went away");
+                  }
+                  seenInThree.add(stored().phase().statusMessage());
+                  return "c";
+                });
+            return RESULT;
+          };
+      startTask(runner, work);
+      inThree.await();
+      runner.close();
+      threads.joinAll();
+      assertThat(stored().phase().statusMessage()).isEqualTo("three");
+      int writesOnA = store.statusWrites();
+      clock.advance(LEASE);
+      TaskRunner nodeB = runner(NODE_B, 1_048_576);
+
+      assertThat(nodeB.takeOverIfAbandoned(stored(), tool -> work)).isPresent();
+      threads.joinAll();
+      nodeB.close();
+
+      // "one" and "two" are replayed and not written; "three" comes after the journal's end.
+      assertThat(seenInThree).containsExactly("three");
+      assertThat(store.statusWrites() - writesOnA).isEqualTo(1);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().phase().statusMessage()).isEqualTo("three");
+    }
+
+    @Test
     void progress_updates_the_status_message_and_sends_nothing() throws InterruptedException {
       List<String> seen = new CopyOnWriteArrayList<>();
       startTask(
@@ -950,30 +1014,37 @@ class TaskRunnerTest {
   class Fencing_and_failures {
 
     @Test
-    void a_same_node_resume_is_refused_while_a_stale_execution_lives() throws Exception {
+    void a_same_node_resume_while_a_stale_execution_lives_stops_it_and_runs() throws Exception {
       Stale stale = new Stale();
       startTask(runner, stale);
       stale.started.await();
       clock.advance(LEASE);
       TaskRunner nodeB = runner(NODE_B, 1_048_576);
+      AtomicInteger stepTwoRuns = new AtomicInteger();
 
-      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> parkAfterOneStep());
+      Optional<TaskRecord> taken =
+          nodeB.takeOverIfAbandoned(stored(), tool -> parkAfterOneStep(stepTwoRuns));
       threads.threads().get(1).join();
       TaskRecord parked = stored();
+      // No heartbeat has run on A, so its stale execution was never told to stop.
       Optional<TaskRecord> resumed =
-          runner.resume(stored(), "alice", ANSWER, tool -> parkAfterOneStep());
+          runner.resume(parked, "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
+      threads.threads().get(2).join();
 
       assertThat(taken).isPresent();
       assertThat(parked.phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
-      assertThat(resumed).isEmpty();
-      assertThat(stored()).isEqualTo(parked);
+      assertThat(resumed).isPresent();
+      TaskRecord done = stored();
+      assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stepTwoRuns).hasValue(1);
 
       stale.release.countDown();
       threads.joinAll();
       nodeB.close();
 
+      assertThat(stale.cancelledSeen).isTrue();
       assertThat(stale.lateStepFailed).isTrue();
-      assertThat(stored()).isEqualTo(parked);
+      assertThat(stored()).isEqualTo(done);
       assertThat(warnings()).isEmpty();
     }
 
@@ -1432,16 +1503,21 @@ class TaskRunnerTest {
     }
 
     @Test
-    void a_gone_tool_is_looked_up_before_any_resume() throws InterruptedException {
+    void a_resume_without_the_tool_stores_the_answer_and_runs_nothing()
+        throws InterruptedException {
       startTask(runner, parkAfterOneStep());
       threads.joinAll();
       TaskRecord parked = stored();
 
       Optional<TaskRecord> resumed = runner.resume(parked, "alice", ANSWER, tool -> null);
 
-      assertThat(resumed).isEmpty();
-      assertThat(store.attempts(Write.RESUME)).isZero();
-      assertThat(stored()).isEqualTo(parked);
+      assertThat(resumed).isPresent();
+      assertThat(stored()).isEqualTo(resumed.get());
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isNull();
+      assertThat(stored().input().inputResponses()).isEqualTo(ANSWER);
+      assertThat(threads.threads()).hasSize(1);
+      assertThat(runner.trackedLeaseEnds()).isZero();
       assertThat(warnings()).isEmpty();
     }
 

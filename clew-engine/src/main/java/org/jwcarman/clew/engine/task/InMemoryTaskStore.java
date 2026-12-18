@@ -49,7 +49,7 @@ public final class InMemoryTaskStore implements TaskStore {
   public TaskRecord create(TaskRecord initial) {
     sweepIfDue();
     if (tasks.putIfAbsent(initial.taskId(), initial) != null) {
-      throw new IllegalStateException("Task already exists: " + initial.taskId());
+      throw new IllegalStateException("Task already exists: " + TaskIds.shortId(initial.taskId()));
     }
     return initial;
   }

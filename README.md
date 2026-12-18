@@ -163,7 +163,8 @@ one is generated when it is unset, so only a fixed ID needs care). If a node is 
 resumes its tasks from the journal when a client next reads them; a task whose tool sets
 `@ClewTask(onTakeover = FAIL)` is failed instead of resumed. A takeover is logged at INFO and a
 failure by `FAIL` at WARN. A node that does not have a task's tool, as during a rolling deploy that
-adds one, leaves the task to a node that does. Keep the store client's command
+adds one, runs nothing of the task: it keeps an answer from `tasks/update`, and a node that has
+the tool claims and runs the task on its next read. Keep the store client's command
 timeout shorter than `clew.tasks.lease-duration`, so that a hung store call ends before the lease
 it renews runs out.
 
