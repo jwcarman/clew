@@ -25,10 +25,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.completion.CompletionHandlers;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
+import org.jwcarman.clew.engine.completion.CompletionResultMapper;
+import org.jwcarman.clew.engine.completion.CompletionSignature;
+import org.jwcarman.clew.engine.completion.RegisteredCompletion;
 import org.jwcarman.clew.engine.discover.DiscoverHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -66,9 +72,10 @@ import org.springframework.util.ClassUtils;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Finds the clew handler methods ({@code @ClewTool}, {@code @ClewPrompt}, {@code @ClewResource} and
- * {@code @ClewResourceTemplate}) of every singleton bean in one pass once all singletons exist,
- * then registers, in order: the tools, the prompts, the resources, the resource templates, their
+ * Finds the clew handler methods ({@code @ClewTool}, {@code @ClewPrompt}, {@code @ClewResource},
+ * {@code @ClewResourceTemplate} and {@code @ClewCompletion}) of every singleton bean in one pass
+ * once all singletons exist, then registers, in order: the tools, the prompts, the resources, the
+ * resource templates, the completers (which are checked against the prompts and templates), their
  * JSON-RPC handlers, and {@code server/discover}. A primitive with no entry registers no method and
  * is not advertised.
  *
@@ -88,7 +95,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
 
   /** Every clew handler annotation the scanner looks for. */
   private static final List<Class<? extends Annotation>> HANDLER_ANNOTATIONS =
-      List.of(ClewTool.class, ClewPrompt.class, ClewResource.class, ClewResourceTemplate.class);
+      List.of(
+          ClewTool.class,
+          ClewPrompt.class,
+          ClewResource.class,
+          ClewResourceTemplate.class,
+          ClewCompletion.class);
 
   /** Where a handler name or URI was first declared, for the duplicate message. */
   private record Origin(String beanName, Method method) {
@@ -121,6 +133,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ToolServices tools,
       PromptRegistry prompts,
       ResourceRegistry resources,
+      CompletionRegistry completions,
       HandlerFailures failures,
       StringConverter strings) {}
 
@@ -131,6 +144,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final ExceptionTranslators translators;
   private final PromptRegistry prompts;
   private final ResourceRegistry resources;
+  private final CompletionRegistry completions;
   private final HandlerFailures failures;
   private final StringConverter strings;
   private final MethodRegistry methods;
@@ -150,6 +164,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.translators = services.tools().translators();
     this.prompts = services.prompts();
     this.resources = services.resources();
+    this.completions = services.completions();
     this.failures = services.failures();
     this.strings = services.strings();
     this.methods = methods;
@@ -167,13 +182,18 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     registerPrompts(found);
     registerResources(found);
     registerResourceTemplates(found);
+    registerCompletions(found);
     new ToolHandlers(tools, resultMapper, translators, failures, json).registerWith(methods);
     new PromptHandlers(prompts, new PromptResultMapper(), failures, json).registerWith(methods);
     new ResourceHandlers(resources, new ResourceResultMapper(), failures, json)
         .registerWith(methods);
+    new CompletionHandlers(completions, new CompletionResultMapper(), failures, json)
+        .registerWith(methods);
     // Capabilities are computed after registration: they depend on which primitives have entries.
     new DiscoverHandler(
-            serverInfo, DiscoverHandler.capabilitiesFor(tools, prompts, resources), json)
+            serverInfo,
+            DiscoverHandler.capabilitiesFor(tools, prompts, resources, completions),
+            json)
         .registerWith(methods);
     LOG.debug(
         "Registered {} Clew tool(s), {} prompt(s), {} resource(s) and {} resource template(s)",
@@ -234,6 +254,27 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
                     current.origin()));
       }
       resources.register(RegisteredResourceTemplate.of(signature, handler.bean(), strings));
+    }
+  }
+
+  /**
+   * Two completers of the same argument fail startup naming both beans; the registry rejects them
+   * too, as the engine's own backstop, and checks each against its prompt or template.
+   */
+  private void registerCompletions(List<Found> found) {
+    Map<String, Origin> seen = new HashMap<>();
+    for (Found handler : annotated(found, ClewCompletion.class)) {
+      CompletionSignature signature =
+          CompletionSignature.of(handler.method(), handler.userClass(), strings);
+      String target =
+          "argument '%s' of %s".formatted(signature.argument(), signature.ref().describe());
+      Origin earlier = seen.putIfAbsent(target, handler.origin());
+      if (earlier != null) {
+        throw new IllegalStateException(
+            "Duplicate completer of %s: declared by %s and by %s"
+                .formatted(target, earlier, handler.origin()));
+      }
+      completions.register(RegisteredCompletion.of(signature, handler.bean(), strings));
     }
   }
 

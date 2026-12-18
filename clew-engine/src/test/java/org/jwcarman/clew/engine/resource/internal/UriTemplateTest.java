@@ -261,6 +261,23 @@ class UriTemplateTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"test://{a}%2D{b}", "test://{a}%20", "test://x/{a}%/y"})
+    void rejects_a_percent_right_after_a_simple_variable(String text) {
+      assertThatThrownBy(() -> UriTemplate.parse(text))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(text)
+          .hasMessageContaining("'%'");
+    }
+
+    @Test
+    void allows_a_percent_after_a_reserved_variable_or_later_in_a_literal() {
+      assertThat(UriTemplate.parse("test://{+a}%20x").match("test://p/q%20x"))
+          .contains(Map.of("a", "p/q"));
+      assertThat(UriTemplate.parse("test://{a}-%20").match("test://p-%20"))
+          .contains(Map.of("a", "p"));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"#", ".", "/", ";", "?", "&", "=", ",", "!", "@", "|"})
     void rejects_each_operator(String operator) {
       String text = "test://{" + operator + "id}";

@@ -23,7 +23,8 @@ import java.lang.annotation.Target;
 
 /**
  * Describes one argument of a {@link ClewTool} or {@link ClewPrompt} method, or names the variable
- * a {@link ClewResourceTemplate} method parameter binds.
+ * a {@link ClewResourceTemplate} method parameter binds, or the prompt argument or template
+ * variable a {@link ClewCompletion} method parameter receives.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

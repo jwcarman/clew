@@ -52,6 +52,7 @@ public final class ResourceRegistry {
   private final Map<String, RegisteredResource> byUri = new ConcurrentHashMap<>();
   private final List<RegisteredResource> ordered = new CopyOnWriteArrayList<>();
   private final Map<String, RegisteredResourceTemplate> bySkeleton = new ConcurrentHashMap<>();
+  private final Map<String, RegisteredResourceTemplate> byTemplate = new ConcurrentHashMap<>();
   private volatile List<RegisteredResourceTemplate> templates = List.of();
   private volatile boolean frozen;
 
@@ -92,6 +93,7 @@ public final class ResourceRegistry {
                   signature.uriTemplate(),
                   describe(signature)));
     }
+    byTemplate.put(signature.uriTemplate(), template);
     List<RegisteredResourceTemplate> next = new ArrayList<>(templates);
     next.add(template);
     // A stable sort, so registration order breaks a tie.
@@ -115,6 +117,14 @@ public final class ResourceRegistry {
   /** Returns the resource at exactly that URI, or empty if there is none. */
   public Optional<RegisteredResource> find(String uri) {
     return Optional.ofNullable(byUri.get(uri));
+  }
+
+  /**
+   * Returns the template written exactly as {@code uriTemplate}, or empty if there is none; this is
+   * how a completion reference names a template, not how a URI is matched (see {@link #resolve}).
+   */
+  public Optional<RegisteredResourceTemplate> findTemplate(String uriTemplate) {
+    return Optional.ofNullable(byTemplate.get(uriTemplate));
   }
 
   /**

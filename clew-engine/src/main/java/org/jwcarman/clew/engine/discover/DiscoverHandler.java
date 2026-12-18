@@ -19,6 +19,7 @@ package org.jwcarman.clew.engine.discover;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
@@ -55,18 +56,24 @@ public final class DiscoverHandler {
    * and every other capability is absent.
    *
    * <p>No list changes after startup, so {@code listChanged} is false. Resource subscriptions are
-   * not implemented, so {@code resources.subscribe} is absent.
+   * not implemented, so {@code resources.subscribe} is absent. The {@code completions} capability,
+   * present when there is a completer, is an empty object.
    */
   public static ServerCapabilities capabilitiesFor(
-      ToolRegistry tools, PromptRegistry prompts, ResourceRegistry resources) {
+      ToolRegistry tools,
+      PromptRegistry prompts,
+      ResourceRegistry resources,
+      CompletionRegistry completions) {
     ServerCapabilities.Tools toolsCapability =
         tools.all().isEmpty() ? null : new ServerCapabilities.Tools(false);
     ServerCapabilities.Prompts promptsCapability =
         prompts.all().isEmpty() ? null : new ServerCapabilities.Prompts(false);
     ServerCapabilities.Resources resourcesCapability =
         resources.isEmpty() ? null : new ServerCapabilities.Resources(null, false);
+    // The spec's completions capability is an empty object: it has no settings.
+    Map<String, Object> completionsCapability = completions.isEmpty() ? null : Map.of();
     return new ServerCapabilities(
-        null, null, promptsCapability, resourcesCapability, toolsCapability, null);
+        null, completionsCapability, promptsCapability, resourcesCapability, toolsCapability, null);
   }
 
   /**

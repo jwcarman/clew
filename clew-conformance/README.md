@@ -67,10 +67,14 @@ scenario texts give.
 and the `@ClewResourceTemplate` `test://template/{id}/data` (`application/json`, the scenario's
 JSON with the `id` substituted).
 
+`ConformanceCompletions` holds the one `@ClewCompletion` the `completion-complete` scenario
+asks for: argument `arg1` of `test_prompt_with_arguments`, answering with those of the scenario
+text's values (`paris`, `park`, `party`) that start with the partial value.
+
 ## Expected failures
 
 `expected-failures.yaml` lists the scenarios that fail today because clew does not implement
-them yet. Each entry names the roadmap milestone that will
+them yet; with milestone 2's completions it is empty (`server: []`). Each entry names the roadmap milestone that will
 (`docs/superpowers/plans/2026-12-17-clew-roadmap.md`). The suite then fails only on
 *unexpected* failures, so the run passes while those features are missing, but fails as soon as
 anything that works breaks.

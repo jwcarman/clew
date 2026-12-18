@@ -19,6 +19,7 @@ package org.jwcarman.clew.autoconfigure;
 import java.util.List;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -45,10 +46,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Auto-configures Clew's engine: the registries, the handler scanner (for {@code @ClewTool},
- * {@code @ClewPrompt}, {@code @ClewResource} and {@code @ClewResourceTemplate} methods) and the
- * handlers for {@code server/discover}, {@code tools/list}, {@code tools/call}, {@code
- * prompts/list}, {@code prompts/get}, {@code resources/list}, {@code resources/templates/list} and
- * {@code resources/read}. A primitive's methods are registered only when it has at least one entry.
+ * {@code @ClewPrompt}, {@code @ClewResource}, {@code @ClewResourceTemplate} and
+ * {@code @ClewCompletion} methods) and the handlers for {@code server/discover}, {@code
+ * tools/list}, {@code tools/call}, {@code prompts/list}, {@code prompts/get}, {@code
+ * resources/list}, {@code resources/templates/list}, {@code resources/read} and {@code
+ * completion/complete}. A primitive's methods are registered only when it has at least one entry.
  * It needs no web server.
  *
  * <p>Clew uses its own {@link JsonMapper}, never the application's, for both the JSON-RPC wire and
@@ -98,6 +100,11 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
+  CompletionRegistry clewCompletionRegistry(PromptRegistry prompts, ResourceRegistry resources) {
+    return new CompletionRegistry(prompts, resources);
+  }
+
+  @Bean
   ToolSchemaGenerator clewToolSchemaGenerator() {
     return new ToolSchemaGenerator(JSON);
   }
@@ -117,9 +124,9 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
-   * Converts prompt arguments and resource template variables with Spring's conversion: Boot's
-   * {@link ApplicationConversionService} plus every {@code Converter}, {@code GenericConverter} and
-   * {@code Formatter} bean, as Spring MVC converts a {@code @PathVariable}.
+   * Converts prompt arguments, resource template variables and completer arguments with Spring's
+   * conversion: Boot's {@link ApplicationConversionService} plus every {@code Converter}, {@code
+   * GenericConverter} and {@code Formatter} bean, as Spring MVC converts a {@code @PathVariable}.
    */
   @Bean
   @ConditionalOnMissingBean
@@ -154,9 +161,11 @@ public class ClewEngineAutoConfiguration {
       ClewHandlerScanner.ToolServices tools,
       PromptRegistry prompts,
       ResourceRegistry resources,
+      CompletionRegistry completions,
       HandlerFailures failures,
       StringConverter strings) {
-    return new ClewHandlerScanner.HandlerServices(tools, prompts, resources, failures, strings);
+    return new ClewHandlerScanner.HandlerServices(
+        tools, prompts, resources, completions, failures, strings);
   }
 
   // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,

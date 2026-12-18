@@ -35,6 +35,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
@@ -45,6 +46,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -128,6 +130,44 @@ class ClewEngineAutoConfigurationTest {
     @ClewPrompt
     public String both() {
       return "both";
+    }
+  }
+
+  /** Completes the {@code code} argument of {@link Reviewer}'s prompt, as a Duration under Boot. */
+  public static class ReviewCompleter {
+    @ClewCompletion(prompt = "review", argument = "code")
+    public List<String> codes(String code) {
+      return List.of("alpha", "beta", "gamma").stream().filter(c -> c.startsWith(code)).toList();
+    }
+
+    @ClewCompletion(resourceTemplate = "docs://{+path}", argument = "path")
+    public List<String> paths(Duration path) {
+      return List.of(path.toString());
+    }
+  }
+
+  /** Another completer of the argument {@link ReviewCompleter} completes. */
+  public static class OtherReviewCompleter {
+    @ClewCompletion(prompt = "review", argument = "code")
+    public List<String> moreCodes(String code) {
+      return List.of(code);
+    }
+  }
+
+  /** A completer of a prompt nothing declares. */
+  public static class OrphanCompleter {
+    @ClewCompletion(prompt = "missing", argument = "code")
+    public List<String> codes(String code) {
+      return List.of(code);
+    }
+  }
+
+  /** A method that is both a prompt and a completer, which fails startup. */
+  public static class PromptAndCompleter {
+    @ClewPrompt(name = "self")
+    @ClewCompletion(prompt = "self", argument = "code")
+    public List<String> both(String code) {
+      return List.of(code);
     }
   }
 
@@ -540,6 +580,7 @@ class ClewEngineAutoConfigurationTest {
         assertThat(context).hasSingleBean(HandlerFailures.class);
         assertThat(context).hasSingleBean(PromptRegistry.class);
         assertThat(context).hasSingleBean(ResourceRegistry.class);
+        assertThat(context).hasSingleBean(CompletionRegistry.class);
         assertThat(context).hasSingleBean(StringConverter.class);
         assertThat(context).hasSingleBean(ClewEngine.class);
         MethodRegistry methods = context.getBean(MethodRegistry.class);
@@ -552,6 +593,9 @@ class ClewEngineAutoConfigurationTest {
         assertThat(methods.find("resources/list")).isEmpty();
         assertThat(methods.find("resources/read")).isEmpty();
         assertThat(methods.find("resources/templates/list")).isEmpty();
+        assertThat(methods.find("completion/complete")).isEmpty();
+        assertThat(call(context, "server/discover", "{}").get("capabilities").has("completions"))
+            .isFalse();
       });
     }
 
@@ -814,6 +858,81 @@ class ClewEngineAutoConfigurationTest {
             assertThat(rootCause(context.getStartupFailure()).getMessage())
                 .contains(RelativeResource.class.getName() + ".readme")
                 .contains("absolute URI");
+          });
+    }
+
+    @Test
+    void discovers_clew_completion_beans_after_their_prompts_and_templates() {
+      runner
+          .withBean(ReviewCompleter.class)
+          .withBean(Reviewer.class)
+          .withBean(Docs.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(CompletionRegistry.class).isEmpty()).isFalse();
+
+            JsonNode completion =
+                call(
+                        context,
+                        "completion/complete",
+                        "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"review\"},"
+                            + "\"argument\":{\"name\":\"code\",\"value\":\"al\"}}")
+                    .get("completion");
+            assertThat(completion.get("values").toString()).isEqualTo("[\"alpha\"]");
+            // Spring's conversion reaches a completer's argument: "10s" is a Boot-only format.
+            JsonNode paths =
+                call(
+                        context,
+                        "completion/complete",
+                        "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"docs://{+path}\"},"
+                            + "\"argument\":{\"name\":\"path\",\"value\":\"10s\"}}")
+                    .get("completion");
+            assertThat(paths.get("values").toString()).isEqualTo("[\"PT10S\"]");
+            assertThat(
+                    call(context, "server/discover", "{}").get("capabilities").get("completions"))
+                .isEmpty();
+          });
+    }
+
+    @Test
+    void duplicate_completers_fail_startup_naming_both_beans() {
+      runner
+          .withBean(Reviewer.class)
+          .withBean("first", ReviewCompleter.class)
+          .withBean("second", OtherReviewCompleter.class)
+          .withBean(Docs.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("Duplicate completer of argument 'code' of prompt 'review'")
+                .contains("bean 'first'")
+                .contains("bean 'second'")
+                .contains("ReviewCompleter.codes")
+                .contains("OtherReviewCompleter.moreCodes");
+          });
+    }
+
+    @Test
+    void a_completer_of_an_unknown_prompt_fails_startup() {
+      runner
+          .withBean(OrphanCompleter.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains(OrphanCompleter.class.getName() + ".codes")
+                .contains("prompt 'missing', which does not exist");
+          });
+    }
+
+    @Test
+    void a_method_that_is_a_prompt_and_a_completer_fails_startup_naming_them() {
+      runner
+          .withBean("twoFaced", PromptAndCompleter.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("twoFaced")
+                .contains("@ClewPrompt, @ClewCompletion");
           });
     }
 

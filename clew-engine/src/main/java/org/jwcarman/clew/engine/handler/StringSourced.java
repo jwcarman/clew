@@ -16,8 +16,8 @@
 package org.jwcarman.clew.engine.handler;
 
 /**
- * The one startup check of a string-sourced handler (a prompt or a resource template), whose
- * arguments arrive as strings and are converted by the {@link StringConverter} in use.
+ * The one startup check of a string-sourced handler (a prompt, a resource template or a completer),
+ * whose arguments arrive as strings and are converted by the {@link StringConverter} in use.
  */
 public final class StringSourced {
 

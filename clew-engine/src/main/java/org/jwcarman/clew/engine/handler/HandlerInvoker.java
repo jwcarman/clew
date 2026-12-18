@@ -25,8 +25,8 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Invokes one handler method on its bean, binding the arguments object to parameters by the names
  * and types in its {@link HandlerMethod}; built once, then safe to call from any thread. Arguments
- * are JSON read by a mapper (tools) or strings converted by a {@link StringConverter} (prompts and
- * resource templates).
+ * are JSON read by a mapper (tools) or strings converted by a {@link StringConverter} (prompts,
+ * resource templates and completers).
  */
 public final class HandlerInvoker {
 

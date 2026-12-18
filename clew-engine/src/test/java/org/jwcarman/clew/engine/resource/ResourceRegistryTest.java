@@ -222,6 +222,16 @@ class ResourceRegistryTest {
     }
 
     @Test
+    void finds_a_template_only_by_its_text_as_written() {
+      var anyFile = template("anyFile");
+      registry.register(anyFile);
+
+      assertThat(registry.findTemplate("files://{bucket}/{+path}")).containsSame(anyFile);
+      assertThat(registry.findTemplate("files://{b}/{+p}")).isEmpty();
+      assertThat(registry.findTemplate("files://docs/readme")).isEmpty();
+    }
+
+    @Test
     void same_skeleton_fails_naming_both() {
       registry.register(template("anyFile"));
       var same = template("sameShape");

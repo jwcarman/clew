@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The server the official MCP conformance suite runs against: the clew starter plus the tools,
- * prompts and resources the suite's scenarios call. It listens on port 8081 (see {@code
+ * prompts, resources and completer the suite's scenarios call. It listens on port 8081 (see {@code
  * application.properties}).
  */
 @SpringBootApplication
@@ -50,6 +50,11 @@ public class ConformanceApp {
   @Bean
   ConformanceResources conformanceResources() {
     return new ConformanceResources();
+  }
+
+  @Bean
+  ConformanceCompletions conformanceCompletions() {
+    return new ConformanceCompletions();
   }
 
   /**

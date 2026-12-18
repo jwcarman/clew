@@ -43,9 +43,10 @@ import java.util.regex.Pattern;
  * <p>Two expressions must be separated by literal text, and a template has at most one {@code
  * {+name}}. A {@code {name}} value also cannot contain the first character of the literal that
  * follows it (in {@code {key}-end}, {@code key} cannot contain {@code -}); a client percent-encodes
- * that character, as it does {@code /}. These rules keep matching free of catastrophic
- * backtracking: every {@code {name}} group is possessive, and only the one {@code {+name}} group
- * backtracks.
+ * that character, as it does {@code /}. So that a {@code {name}} value can always hold a
+ * percent-escape, the literal after it may not start with {@code %}. These rules keep matching free
+ * of catastrophic backtracking: every {@code {name}} group is possessive, and only the one {@code
+ * {+name}} group backtracks.
  */
 public final class UriTemplate {
 
@@ -82,7 +83,9 @@ public final class UriTemplate {
    *
    * @throws IllegalArgumentException naming the template if an expression is empty, unbalanced or
    *     nested, uses an operator other than {@code +}, a modifier or a list, has an invalid
-   *     variable name, or repeats a variable
+   *     variable name, or repeats a variable; if two expressions are adjacent, with no literal
+   *     between them; if it has more than one {@code {+name}} expression; or if a literal starting
+   *     with {@code %} follows a {@code {name}} expression
    */
   public static UriTemplate parse(String template) {
     Objects.requireNonNull(template, "template");
@@ -226,6 +229,12 @@ public final class UriTemplate {
     private void flushLiteral() {
       if (!literal.isEmpty()) {
         if (simplePending) {
+          if (literal.charAt(0) == '%') {
+            throw invalid(
+                template,
+                "has a '%' right after a {name} expression, so that variable could never hold a"
+                    + " percent-escape; start the literal with another character");
+          }
           regex.append(simpleGroup(literal.substring(0, 1)));
           simplePending = false;
         }

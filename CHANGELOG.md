@@ -113,7 +113,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses RFC 6570 `{name}` (one or more characters other than `/`, `?` and `#`) and `{+name}`
   (which also spans `/`, never `?` or `#`); every other operator, a modifier or a list fails
   startup, as does a repeated variable, two adjacent expressions (`{a}{b}`), more than one
-  `{+name}`, a template with no variable (use `@ClewResource`) or one without a scheme. A
+  `{+name}`, a literal starting with `%` right after a `{name}` (that variable could never hold a
+  percent-escape), a template with no variable (use `@ClewResource`) or one without a scheme. A
   `{name}` value cannot contain the first character of the literal that follows it (in
   `{y}-{m}`, `y` cannot contain `-`; clients percent-encode it, as with `/`), which keeps
   matching free of catastrophic backtracking, and a requested URI over 2048 characters matches
@@ -126,8 +127,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   strings by the `StringConverter`. Contents built from a `String` or `byte[]` carry the
   requested URI. `resources/list`, `resources/templates/list` and `resources/read` are
   registered, and the `resources` capability advertised, when there is any resource or template.
-- `StringConverter` (`clew-engine`, a supported override seam): converts prompt arguments and
-  resource template variables from their strings. The engine's `DefaultStringConverter` handles
+- Completions (`clew-api`): `@ClewCompletion(prompt | resourceTemplate, argument)` on a Spring
+  bean method completes one argument of a `@ClewPrompt` or one variable of a
+  `@ClewResourceTemplate` (named by its URI template exactly as written), with
+  `completion/complete` and the `completions` capability (an empty object) in `server/discover`,
+  both present only when at least one completer exists. Exactly one of `prompt` and
+  `resourceTemplate` must be set; a completer of a prompt or template that does not exist, of an
+  argument it does not have, with a parameter (other than a `ClewContext`) that is not one of its
+  arguments, or of an argument another completer already completes (naming both beans) fails
+  startup. The parameter named `argument` receives the partial value; the others receive
+  `context.arguments`; all are converted by the `StringConverter`. A completer returns a
+  `List<String>` or a `CompleteResult` (sent as it is, a null `resultType` becoming `complete`);
+  more than 100 values are cut to the first 100 with `hasMore: true` and `total` the number there
+  were (or the result's own larger `total`). A known argument without a completer gets an empty
+  list; an unknown reference type, prompt, template or argument gets -32602, as do malformed
+  `ref`, `argument` or `context` params and a non-string context argument. Failures follow the
+  prompt rules: -32603 and a WARN unless the completer throws `ClewProtocolException`; returning
+  `null`, or a list holding `null`, gets -32603 and a WARN. `completion/complete` carries no
+  `Mcp-Name` header.
+- `StringConverter` (`clew-engine`, a supported override seam): converts prompt arguments,
+  resource template variables and completer arguments from their strings. The engine's `DefaultStringConverter` handles
   `String`, primitives and wrappers, enums (by constant name), `UUID`, `URI`, `BigInteger`,
   `BigDecimal`, the `java.time` value types (ISO-8601) and an `Optional` of any of them. Under
   Spring Boot the auto-configured converter is Spring's: Boot's `ApplicationConversionService`

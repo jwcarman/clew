@@ -38,13 +38,14 @@ import java.lang.annotation.Target;
  * files://docs/guides/install.md} with {@code bucket} = {@code docs} and {@code path} = {@code
  * guides/install.md}. Any other operator ({@code {#x}}, {@code {?x}}, ...), a modifier ({@code
  * {x*}}, {@code {x:3}}) or a list ({@code {x,y}}) fails startup, as does a variable used twice, two
- * expressions with no literal text between them ({@code {a}{b}}), more than one {@code {+name}}, or
- * a template with no variable (use {@link ClewResource} for a fixed URI). A {@code {name}} value
- * cannot contain the first character of the literal that follows it: in {@code dates://{y}-{m}},
- * {@code y} cannot contain {@code -}, so a client percent-encodes it ({@code %2D}), as it does
- * {@code /}. A requested URI longer than 2048 characters matches no template. A variable's value is
- * percent-decoded ({@code a%2Fb} is {@code a/b}; {@code +} stays a plus); a URI with a malformed
- * escape matches nothing.
+ * expressions with no literal text between them ({@code {a}{b}}), more than one {@code {+name}}, a
+ * literal starting with {@code %} right after a {@code {name}} (that variable could then never hold
+ * a percent-escape), or a template with no variable (use {@link ClewResource} for a fixed URI). A
+ * {@code {name}} value cannot contain the first character of the literal that follows it: in {@code
+ * dates://{y}-{m}}, {@code y} cannot contain {@code -}, so a client percent-encodes it ({@code
+ * %2D}), as it does {@code /}. A requested URI longer than 2048 characters matches no template. A
+ * variable's value is percent-decoded ({@code a%2Fb} is {@code a/b}; {@code +} stays a plus); a URI
+ * with a malformed escape matches nothing.
  *
  * <p><strong>Which handler reads a URI.</strong> A static {@link ClewResource} at exactly the URI
  * wins. Otherwise the templates are tried by most literal characters (everything outside the
