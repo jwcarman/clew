@@ -266,8 +266,7 @@ public final class JdbcTaskStore implements TaskStore {
    */
   int deleteExpired(Instant now) {
     Objects.requireNonNull(now, "now");
-    Integer deleted = inTransaction(() -> jdbc.update(sql.deleteExpired, millis(now)));
-    return deleted == null ? 0 : deleted;
+    return inTransaction(() -> jdbc.update(sql.deleteExpired, millis(now)));
   }
 
   /**
@@ -276,8 +275,9 @@ public final class JdbcTaskStore implements TaskStore {
    */
   private void sweepIfDue() {
     Instant now = clock.instant();
-    Instant last = lastSweep.get();
-    if (now.isBefore(last.plus(SWEEP_INTERVAL)) || !lastSweep.compareAndSet(last, now)) {
+    // Of concurrent creates, only the one that moves the last sweep forward sweeps.
+    Instant previous = lastSweep.getAndUpdate(last -> due(last, now) ? now : last);
+    if (!due(previous, now)) {
       return;
     }
     try {
@@ -285,6 +285,11 @@ public final class JdbcTaskStore implements TaskStore {
     } catch (DataAccessException | TransactionException e) {
       LOG.warn("Could not delete the expired tasks; the next sweep will try again", e);
     }
+  }
+
+  /** Whether a sweep is due at {@code now}, the last one having run at {@code last}. */
+  private static boolean due(Instant last, Instant now) {
+    return !now.isBefore(last.plus(SWEEP_INTERVAL));
   }
 
   /**
@@ -314,12 +319,15 @@ public final class JdbcTaskStore implements TaskStore {
     return found.stream().findFirst();
   }
 
-  private static boolean applied(Integer count) {
-    return count != null && count == 1;
+  private static boolean applied(int count) {
+    return count == 1;
   }
 
-  /** Runs {@code work} in a new transaction, apart from any the calling thread is in. */
+  /**
+   * Runs {@code work} in a new transaction, apart from any the calling thread is in, and returns
+   * what it returned, which is never null.
+   */
   private <T> T inTransaction(Supplier<T> work) {
-    return transactions.execute(_ -> work.get());
+    return Objects.requireNonNull(transactions.execute(_ -> work.get()), "result");
   }
 }

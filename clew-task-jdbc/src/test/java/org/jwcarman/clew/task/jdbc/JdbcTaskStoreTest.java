@@ -37,8 +37,11 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskPhase;
 import org.jwcarman.clew.engine.task.TaskRecord;
+import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -273,6 +276,15 @@ class JdbcTaskStoreTest {
     }
 
     @Test
+    void a_waiting_row_with_no_pending_key_resumes_nothing() {
+      storeWaiting();
+      jdbc.update(UPDATE + "pending_key = NULL, pending_request = NULL");
+
+      assertThat(store.resume(TASK_ID, ALICE, responses(0), OWN, NOW)).isEmpty();
+      assertThat(column("state", String.class)).isEqualTo("INPUT_REQUIRED");
+    }
+
+    @Test
     void members_that_answer_nothing_resume_nothing() {
       storeWaiting();
       ObjectNode responses = responses(10_000);
@@ -450,6 +462,60 @@ class JdbcTaskStoreTest {
       jdbc.update(UPDATE + "journal = '{}'");
 
       assertThatThrownBy(() -> store.get(TASK_ID)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void a_row_whose_client_capabilities_are_not_an_object_fails_reads_loudly() {
+      store.create(task(TASK_ID));
+      jdbc.update(UPDATE + "client_capabilities = '[]'");
+
+      assertThatThrownBy(() -> store.get(TASK_ID))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("The task's 'client_capabilities' is not an object");
+    }
+
+    @Test
+    void a_waiting_row_with_no_pending_request_fails_reads_loudly() {
+      store.create(
+          task(TASK_ID).awaitInput("name", RESULT, JsonNodeFactory.instance.arrayNode(), NOW));
+      jdbc.update(UPDATE + "pending_request = NULL");
+
+      assertThatThrownBy(() -> store.get(TASK_ID))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("The task's 'pending_request' is null");
+    }
+
+    @Test
+    void a_leased_row_with_no_lease_deadline_fails_reads_loudly() {
+      store.create(task(TASK_ID).withLease(OWN));
+      jdbc.update(UPDATE + "lease_expires_at = NULL");
+
+      assertThatThrownBy(() -> store.get(TASK_ID))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("The task's 'lease_expires_at' is null");
+    }
+
+    @Test
+    void a_task_with_no_client_capabilities_or_arguments_is_read_back_without_them() {
+      TaskRecord bare =
+          new TaskRecord(
+              TASK_ID,
+              "exec-bare",
+              new TaskRequest("slow", null, null, null, TakeoverPolicy.FAIL, NOW, TTL),
+              new TaskPhase(TaskState.WORKING, null, NOW, null),
+              JsonNodeFactory.instance.arrayNode(),
+              null,
+              null);
+      store.create(bare);
+
+      TaskRecord read = store.get(TASK_ID).orElseThrow();
+
+      assertThat(column("client_capabilities", String.class)).isNull();
+      assertThat(column("principal", String.class)).isNull();
+      assertThat(read.request().clientCapabilities()).isNull();
+      assertThat(read.request().arguments()).isNull();
+      assertThat(read.request().principal()).isNull();
+      assertThat(read.request().onTakeover()).isEqualTo(TakeoverPolicy.FAIL);
     }
 
     @Test

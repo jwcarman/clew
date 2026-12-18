@@ -177,37 +177,30 @@ final class JdbcTaskColumns {
    * @throws IllegalArgumentException if a required column is null or a value is not valid
    */
   static TaskRecord task(ResultSet row) throws SQLException {
-    try {
-      String capabilities = row.getString(CLIENT_CAPABILITIES);
-      TaskRequest request =
-          new TaskRequest(
-              required(row, TOOL_NAME),
-              tree(row.getString(ARGUMENTS)),
-              capabilities == null ? null : object(capabilities),
-              row.getString(PRINCIPAL),
-              TakeoverPolicy.valueOf(required(row, ON_TAKEOVER)),
-              instant(row, CREATED_AT),
-              Duration.ofMillis(requiredNumber(row, TTL_MS)));
-      TaskPhase phase =
-          new TaskPhase(
-              TaskState.valueOf(required(row, STATE)),
-              row.getString(STATUS_MESSAGE),
-              instant(row, LAST_UPDATED_AT),
-              tree(row.getString(OUTCOME)));
-      return new TaskRecord(
-          required(row, TASK_ID),
-          required(row, EXECUTION_ID),
-          request,
-          phase,
-          array(required(row, JOURNAL)),
-          inputOf(row),
-          leaseOf(row));
-    } catch (IllegalArgumentException e) {
-      throw e;
-    } catch (RuntimeException e) {
-      throw new IllegalArgumentException(
-          "Cannot rebuild the task from its row: " + e.getMessage(), e);
-    }
+    String capabilities = row.getString(CLIENT_CAPABILITIES);
+    TaskRequest request =
+        new TaskRequest(
+            required(row, TOOL_NAME),
+            tree(row.getString(ARGUMENTS)),
+            capabilities == null ? null : object(capabilities),
+            row.getString(PRINCIPAL),
+            TakeoverPolicy.valueOf(required(row, ON_TAKEOVER)),
+            instant(row, CREATED_AT),
+            Duration.ofMillis(requiredNumber(row, TTL_MS)));
+    TaskPhase phase =
+        new TaskPhase(
+            TaskState.valueOf(required(row, STATE)),
+            row.getString(STATUS_MESSAGE),
+            instant(row, LAST_UPDATED_AT),
+            tree(row.getString(OUTCOME)));
+    return new TaskRecord(
+        required(row, TASK_ID),
+        required(row, EXECUTION_ID),
+        request,
+        phase,
+        array(required(row, JOURNAL)),
+        inputOf(row),
+        leaseOf(row));
   }
 
   private static TaskInput inputOf(ResultSet row) throws SQLException {
