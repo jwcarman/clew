@@ -48,6 +48,7 @@
         <module>clew-model</module>
         <module>clew-api</module>
         <module>clew-engine</module>
+        <module>clew-task-tck</module>
         <module>clew-http</module>
         <module>clew-spring-boot-autoconfigure</module>
         <module>clew-streamable-http-spring-boot-starter</module>
@@ -127,6 +128,11 @@
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-engine</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-task-tck</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
