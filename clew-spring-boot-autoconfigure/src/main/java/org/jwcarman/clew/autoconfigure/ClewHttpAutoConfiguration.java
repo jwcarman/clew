@@ -22,6 +22,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewHttpSettings;
+import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -34,9 +35,10 @@ import org.springframework.web.servlet.DispatcherServlet;
  * Auto-configures the HTTP transport, only for a servlet web application with Spring MVC. The
  * controller maps itself at {@code clew.http.path} (default {@code /mcp}), so Spring MVC picks it
  * up like any other controller bean. A user {@link ClewHttpSettings} bean replaces the settings
- * bound from {@code clew.http.*}; it is one of the three supported overrides listed on {@link
- * ClewEngineAutoConfiguration}. The controller itself is not an extension point: a second one fails
- * startup with an ambiguous mapping, and a {@code @Primary} one is unsupported.
+ * bound from {@code clew.http.*}, and a user {@link ClewIdentityResolver} bean replaces the
+ * default, which reads the servlet request's user principal; both are supported overrides listed on
+ * {@link ClewEngineAutoConfiguration}. The controller itself is not an extension point: a second
+ * one fails startup with an ambiguous mapping, and a {@code @Primary} one is unsupported.
  *
  * <p>{@code clew-http} and Spring MVC are optional dependencies of the auto-configuration: without
  * either one this class backs off and the engine still starts. Only this class refers to {@code
@@ -59,10 +61,20 @@ public class ClewHttpAutoConfiguration {
     return new BannerTransport("Streamable HTTP at " + properties.http().path());
   }
 
+  /** Reads the caller from the servlet request's user principal, unless the user has a resolver. */
+  @Bean
+  @ConditionalOnMissingBean
+  ClewIdentityResolver clewIdentityResolver() {
+    return ClewIdentityResolver.fromUserPrincipal();
+  }
+
   @Bean
   ClewHttpController clewHttpController(
-      ClewEngine engine, JsonRpcCodec codec, ClewHttpSettings settings) {
-    return new ClewHttpController(engine, codec, settings);
+      ClewEngine engine,
+      JsonRpcCodec codec,
+      ClewHttpSettings settings,
+      ClewIdentityResolver identities) {
+    return new ClewHttpController(engine, codec, settings, identities);
   }
 
   /**

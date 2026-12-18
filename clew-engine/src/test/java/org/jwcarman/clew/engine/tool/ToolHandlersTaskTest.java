@@ -31,6 +31,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -44,6 +45,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
@@ -92,6 +94,8 @@ class ToolHandlersTaskTest {
   private static final String ADA =
       "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}";
 
+  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", Map.of());
+
   record Name(String name) {}
 
   /** Task tools and one plain tool, each counting what it ran. */
@@ -114,6 +118,14 @@ class ToolHandlersTaskTest {
       ElicitResult<Name> answer = ctx.elicit("user_name", "What is your name?", Name.class);
       String name = answer instanceof Accepted<Name> accepted ? accepted.value().name() : "nobody";
       return ctx.step("work", String.class, () -> "Hello " + name + " " + work.incrementAndGet());
+    }
+
+    @ClewTool
+    @ClewTask
+    public String whoAmI(ClewContext ctx) {
+      String before = String.valueOf(ctx.identity());
+      ctx.step("work", Integer.class, work::incrementAndGet);
+      return before + " then " + ctx.identity();
     }
 
     @ClewTool
@@ -372,7 +384,7 @@ class ToolHandlersTaskTest {
     return RequestContext.of(
             new RequestMeta(
                 ProtocolVersion.CURRENT, (ObjectNode) json.readTree(capabilities), null))
-        .withPrincipal("alice");
+        .withIdentity(ALICE);
   }
 
   private JsonNode call(String capabilities, String params) {
@@ -406,6 +418,21 @@ class ToolHandlersTaskTest {
 
   private static String text(JsonNode callToolResult) {
     return callToolResult.get("content").get(0).get("text").asString();
+  }
+
+  @Nested
+  class Identity {
+
+    @Test
+    void the_task_handler_sees_the_callers_identity_before_and_after_the_hand_off()
+        throws Exception {
+      JsonNode result = call(DECLARING, "{\"name\":\"who-am-i\"}");
+
+      TaskRecord done = settled(result.get("taskId").asString());
+      assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(text(done.phase().outcome())).isEqualTo(ALICE + " then " + ALICE);
+      assertThat(done.request().principal()).isEqualTo(ALICE.key());
+    }
   }
 
   @Nested

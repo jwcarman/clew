@@ -16,6 +16,7 @@
 package org.jwcarman.clew.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,6 +32,7 @@ import io.micrometer.context.ContextRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -39,6 +41,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
@@ -820,6 +823,73 @@ class ClewHttpControllerTest {
       MockHttpServletResponse response = exchange(call("test/principal"));
 
       assertThat(body(response).path("result").path("principal").isNull()).isTrue();
+    }
+  }
+
+  @Nested
+  class Identity_in_the_handler_context {
+
+    private final ClewIdentity resolved =
+        new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "u1@example.com"));
+
+    private String whoIs(MockMvc mvc, MockHttpServletRequestBuilder request) throws Exception {
+      MockHttpServletResponse response = exchange(mvc, request);
+      return body(response).path("result").path("content").path(0).path("text").asString();
+    }
+
+    @Test
+    void a_tool_sees_the_identity_the_resolver_returned() throws Exception {
+      MockMvc mvc =
+          MockMvcBuilders.standaloneSetup(
+                  new ClewHttpController(
+                      engine, codec, ClewHttpSettings.defaults(), request -> resolved))
+              .build();
+
+      assertThat(whoIs(mvc, tool("who-is"))).isEqualTo(resolved.toString());
+    }
+
+    @Test
+    void the_engine_keys_on_the_resolved_identity() throws Exception {
+      MockMvc mvc =
+          MockMvcBuilders.standaloneSetup(
+                  new ClewHttpController(
+                      engine, codec, ClewHttpSettings.defaults(), request -> resolved))
+              .build();
+
+      MockHttpServletResponse response = exchange(mvc, call("test/principal"));
+
+      assertThat(body(response).path("result").path("principal").asString())
+          .isEqualTo("[\"https://kc/realms/a\",\"u1\"]");
+    }
+
+    @Test
+    void by_default_a_tool_sees_the_servlet_principal_as_its_subject() throws Exception {
+      String text = whoIs(mvc(), tool("who-is").principal(() -> "alice"));
+
+      assertThat(text).isEqualTo(new ClewIdentity(null, "alice", Map.of()).toString());
+    }
+
+    @Test
+    void a_resolver_that_returns_null_fails_the_request_rather_than_run_it_anonymously() {
+      MockHttpServletRequest request = new MockHttpServletRequest("POST", "/mcp");
+      HttpHeaders headers = new HttpHeaders();
+      headers.set("Accept", "application/json, text/event-stream");
+      headers.setContentType(MediaType.APPLICATION_JSON);
+      headers.set("MCP-Protocol-Version", ProtocolVersion.CURRENT);
+      headers.set("Mcp-Method", "tools/list");
+      request.setContent(requestBody("tools/list", META).getBytes(StandardCharsets.UTF_8));
+      MockHttpServletResponse response = new MockHttpServletResponse();
+      ClewHttpController controller =
+          new ClewHttpController(engine, codec, ClewHttpSettings.defaults(), ignored -> null);
+
+      assertThatThrownBy(() -> controller.post(headers, request, response))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage("The ClewIdentityResolver returned null");
+    }
+
+    @Test
+    void by_default_an_anonymous_request_gives_the_anonymous_identity() throws Exception {
+      assertThat(whoIs(mvc(), tool("who-is"))).isEqualTo(ClewIdentity.ANONYMOUS.toString());
     }
   }
 

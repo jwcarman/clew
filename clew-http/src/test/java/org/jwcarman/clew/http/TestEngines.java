@@ -102,6 +102,12 @@ final class TestEngines {
       return CALLER.get() + " on " + Thread.currentThread().getName();
     }
 
+    /** Reports the identity the handler's context carries. */
+    @ClewTool
+    public String whoIs(ClewContext ctx) {
+      return String.valueOf(ctx.identity());
+    }
+
     /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */
     @ClewTool
     public String strayInterrupt() {

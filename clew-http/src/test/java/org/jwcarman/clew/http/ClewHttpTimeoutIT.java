@@ -36,6 +36,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -102,6 +103,7 @@ class ClewHttpTimeoutIT {
     private static JsonNode block(JsonNode params, RequestContext ctx, ResponseSink sink) {
       HandlerContext context =
           new HandlerContext(
+              ClewIdentity.ANONYMOUS,
               null,
               sink,
               "test/block",

@@ -170,6 +170,7 @@ public final class ResourceHandlers {
     Round round = replay.begin(request, ctx);
     HandlerContext context =
         new HandlerContext(
+            ctx.identity(),
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             Character.toUpperCase(label.charAt(0)) + label.substring(1),

@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -35,6 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -604,6 +606,16 @@ public final class TaskRunner implements AutoCloseable {
     }
   }
 
+  /**
+   * The identity a task's handler sees, rebuilt from the ownership key the task keeps: anonymous
+   * without one, otherwise the key as the subject with no issuer or claims. Its {@link
+   * ClewIdentity#key()} is the task's key, so ownership reads the same.
+   */
+  private static ClewIdentity identityOf(TaskRequest request) {
+    String key = request.principal();
+    return key == null ? ClewIdentity.ANONYMOUS : new ClewIdentity(null, key, Map.of());
+  }
+
   private void runAndSettle(TaskExecution execution, TaskRecord claimed, TaskWork work) {
     String taskId = claimed.taskId();
     String tool = claimed.request().toolName();
@@ -626,6 +638,7 @@ public final class TaskRunner implements AutoCloseable {
       // The task ID stands in for a progress token, so every report reaches the sink.
       HandlerContext ctx =
           new HandlerContext(
+              identityOf(claimed.request()),
               JsonNodeFactory.instance.stringNode(taskId),
               sink,
               "Tool '" + tool + "'",

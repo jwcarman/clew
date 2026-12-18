@@ -388,6 +388,7 @@ public final class ToolHandlers {
   private HandlerContext context(
       RegisteredTool tool, Round round, RequestContext ctx, ResponseSink sink) {
     return new HandlerContext(
+        ctx.identity(),
         ctx.meta() == null ? null : ctx.meta().progressToken(),
         sink,
         "Tool '" + tool.signature().name() + "'",

@@ -22,13 +22,13 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
-import java.security.Principal;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ThreadFactory;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ProtocolVersions;
@@ -71,8 +71,8 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>A plain call is cancelled only by its own exchange ending early: the client disconnects, the
  * exchange fails, or {@code clew.http.request-timeout} passes. A {@code notifications/cancelled} is
- * accepted with 202 like any other notification and does not touch the running call. The servlet
- * request's {@link Principal}, when there is one, is the context's principal.
+ * accepted with 202 like any other notification and does not touch the running call. The caller's
+ * identity is what the {@link ClewIdentityResolver} makes of the servlet request.
  */
 @Controller
 @RequestMapping("${clew.http.path:/mcp}")
@@ -87,15 +87,29 @@ public class ClewHttpController {
   private final ClewEngine engine;
   private final JsonRpcCodec codec;
   private final ClewHttpSettings settings;
+  private final ClewIdentityResolver identities;
   private final HeaderValidator headerValidator = new HeaderValidator();
   private final ContextSnapshotFactory snapshots = ContextSnapshotFactory.builder().build();
   private final ThreadFactory threads = Thread.ofVirtual().name("clew-request-", 0).factory();
 
-  /** Creates a controller that serves the engine. */
+  /**
+   * Creates a controller that serves the engine, taking the caller's identity from the servlet
+   * request's user principal ({@link ClewIdentityResolver#fromUserPrincipal()}).
+   */
   public ClewHttpController(ClewEngine engine, JsonRpcCodec codec, ClewHttpSettings settings) {
+    this(engine, codec, settings, ClewIdentityResolver.fromUserPrincipal());
+  }
+
+  /** Creates a controller that serves the engine, resolving each caller with {@code identities}. */
+  public ClewHttpController(
+      ClewEngine engine,
+      JsonRpcCodec codec,
+      ClewHttpSettings settings,
+      ClewIdentityResolver identities) {
     this.engine = Objects.requireNonNull(engine, "engine");
     this.codec = Objects.requireNonNull(codec, "codec");
     this.settings = Objects.requireNonNull(settings, "settings");
+    this.identities = Objects.requireNonNull(identities, "identities");
   }
 
   /**
@@ -131,7 +145,7 @@ public class ClewHttpController {
       headerValidator.validate(headers, message);
       context =
           contextOf(message, headers)
-              .withPrincipal(principalOf(request))
+              .withIdentity(identityOf(request))
               .withParamHeaders(headerValidator.paramHeaders(headers));
     } catch (JsonRpcException e) {
       return writeError(response, HttpServletResponse.SC_BAD_REQUEST, idOf(message), e);
@@ -163,10 +177,17 @@ public class ClewHttpController {
     };
   }
 
-  /** Returns the authenticated caller's name, or null when the request is anonymous. */
-  private static String principalOf(HttpServletRequest request) {
-    Principal principal = request.getUserPrincipal();
-    return principal == null ? null : principal.getName();
+  /**
+   * Returns the caller's identity, as the resolver gives it.
+   *
+   * @throws IllegalStateException if the resolver returned null
+   */
+  private ClewIdentity identityOf(HttpServletRequest request) {
+    ClewIdentity identity = identities.resolve(request);
+    if (identity == null) {
+      throw new IllegalStateException("The ClewIdentityResolver returned null");
+    }
+    return identity;
   }
 
   /** Returns the id of a request, or null for a notification, which has none. */

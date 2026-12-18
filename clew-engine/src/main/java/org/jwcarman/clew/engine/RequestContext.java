@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine;
 
 import java.util.Map;
+import org.jwcarman.clew.api.ClewIdentity;
 
 /**
  * Per-request facts the transport hands to the engine: the request's {@code _meta}, the caller's
@@ -23,7 +24,7 @@ import java.util.Map;
  *
  * @param meta the validated {@code _meta}, or null if the transport did not parse one (the engine
  *     then rejects a request with -32602)
- * @param principal the authenticated caller's name, or null when unauthenticated
+ * @param identity the caller's identity; null is treated as {@link ClewIdentity#ANONYMOUS}
  * @param paramHeaders the raw {@code Mcp-Param-*} header values, still encoded, keyed by the header
  *     name's suffix after {@code Mcp-Param-} in lower case (header names ignore case); null is
  *     treated as empty, and the map is copied defensively
@@ -32,29 +33,38 @@ import java.util.Map;
  */
 public record RequestContext(
     RequestMeta meta,
-    String principal,
+    ClewIdentity identity,
     Map<String, String> paramHeaders,
     Map<String, Object> attributes) {
 
-  /** Defensively copies the maps. */
+  /** Defensively copies the maps, and reads a null identity as anonymous. */
   public RequestContext {
+    identity = identity == null ? ClewIdentity.ANONYMOUS : identity;
     paramHeaders = paramHeaders == null ? Map.of() : Map.copyOf(paramHeaders);
     attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
   }
 
   /** Returns an unauthenticated context with no headers or attributes. */
   public static RequestContext of(RequestMeta meta) {
-    return new RequestContext(meta, null, Map.of(), Map.of());
+    return new RequestContext(meta, ClewIdentity.ANONYMOUS, Map.of(), Map.of());
   }
 
-  /** Returns a copy with the given principal. */
-  public RequestContext withPrincipal(String principal) {
-    return new RequestContext(meta, principal, paramHeaders, attributes);
+  /**
+   * Returns the caller's ownership key, {@link ClewIdentity#key()}: what task ownership and replay
+   * tokens compare. Null when anonymous.
+   */
+  public String principal() {
+    return identity.key();
+  }
+
+  /** Returns a copy with the given identity; null means anonymous. */
+  public RequestContext withIdentity(ClewIdentity identity) {
+    return new RequestContext(meta, identity, paramHeaders, attributes);
   }
 
   /** Returns a copy with the given {@code Mcp-Param-*} header values. */
   public RequestContext withParamHeaders(Map<String, String> paramHeaders) {
-    return new RequestContext(meta, principal, paramHeaders, attributes);
+    return new RequestContext(meta, identity, paramHeaders, attributes);
   }
 
   /** Returns the protocol version declared for this request, or null if there is no meta. */

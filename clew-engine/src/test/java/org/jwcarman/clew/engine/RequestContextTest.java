@@ -23,6 +23,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewIdentity;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -30,6 +31,8 @@ class RequestContextTest {
 
   private static final RequestMeta META =
       new RequestMeta("2026-07-28", JsonNodeFactory.instance.objectNode(), null);
+
+  private static final ClewIdentity ADA = new ClewIdentity(null, "ada", Map.of());
 
   @Nested
   class Construction {
@@ -67,27 +70,54 @@ class RequestContextTest {
   }
 
   @Nested
-  class Withers {
+  class Identity {
 
     @Test
-    void with_principal_returns_a_copy_with_the_principal() {
-      RequestContext ctx = RequestContext.of(META);
+    void of_is_anonymous() {
+      assertThat(RequestContext.of(META).identity()).isSameAs(ClewIdentity.ANONYMOUS);
+    }
 
-      RequestContext named = ctx.withPrincipal("ada");
+    @Test
+    void a_null_identity_becomes_anonymous() {
+      RequestContext ctx = new RequestContext(META, null, null, null);
 
-      assertThat(named.principal()).isEqualTo("ada");
-      assertThat(named.meta()).isSameAs(META);
+      assertThat(ctx.identity()).isSameAs(ClewIdentity.ANONYMOUS);
       assertThat(ctx.principal()).isNull();
     }
 
     @Test
+    void the_principal_is_the_identity_key() {
+      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", Map.of());
+
+      RequestContext ctx = RequestContext.of(META).withIdentity(identity);
+
+      assertThat(ctx.principal()).isEqualTo(identity.key());
+    }
+  }
+
+  @Nested
+  class Withers {
+
+    @Test
+    void with_identity_returns_a_copy_with_the_identity() {
+      RequestContext ctx = RequestContext.of(META);
+
+      RequestContext named = ctx.withIdentity(ADA);
+
+      assertThat(named.identity()).isSameAs(ADA);
+      assertThat(named.principal()).isEqualTo("ada");
+      assertThat(named.meta()).isSameAs(META);
+      assertThat(ctx.identity()).isSameAs(ClewIdentity.ANONYMOUS);
+    }
+
+    @Test
     void with_param_headers_returns_a_copy_with_the_headers() {
-      RequestContext ctx = RequestContext.of(META).withPrincipal("ada");
+      RequestContext ctx = RequestContext.of(META).withIdentity(ADA);
 
       RequestContext withHeaders = ctx.withParamHeaders(Map.of("Region", "us"));
 
       assertThat(withHeaders.paramHeaders()).containsExactly(Map.entry("Region", "us"));
-      assertThat(withHeaders.principal()).isEqualTo("ada");
+      assertThat(withHeaders.identity()).isSameAs(ADA);
       assertThat(ctx.paramHeaders()).isEmpty();
     }
   }
