@@ -138,8 +138,8 @@ class MigratoryH2Test {
       assertThatThrownBy(() -> MigratoryFixture.migrate(hsqldb))
           .rootCause()
           .hasMessageContaining(
-              "clew's task table supports PostgreSQL, MySQL (8.0 or later is required by the"
-                  + " schema) and H2 only (MariaDB is not supported)");
+              "clew's task table supports PostgreSQL, MySQL (8.0 or later), MariaDB (10.6 or later)"
+                  + " and H2 only");
     }
 
     @Test
