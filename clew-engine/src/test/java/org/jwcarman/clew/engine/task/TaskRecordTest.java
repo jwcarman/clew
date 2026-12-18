@@ -1,0 +1,224 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.task;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.jwcarman.clew.engine.task.TaskFixtures.T0;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class TaskRecordTest {
+
+  private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
+  private static final Instant NOW = T0.plusSeconds(5);
+  private static final Lease LEASE = new Lease("node-a", T0.plusSeconds(30));
+
+  private static ObjectNode answers(String key) {
+    ObjectNode responses = NODES.objectNode();
+    responses.set(key, NODES.objectNode());
+    return responses;
+  }
+
+  @Nested
+  class Creation {
+
+    @Test
+    void a_new_record_is_working_at_its_creation_time_with_no_input_or_lease() {
+      TaskRecord record = TaskFixtures.working("t1");
+
+      assertThat(record.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(record.phase().lastUpdatedAt()).isEqualTo(T0);
+      assertThat(record.phase().outcome()).isNull();
+      assertThat(record.input()).isNull();
+      assertThat(record.lease()).isNull();
+    }
+
+    @Test
+    void an_outcome_is_required_when_completed() {
+      assertThatThrownBy(() -> new TaskPhase(TaskState.COMPLETED, null, NOW, null))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void an_outcome_is_rejected_when_working() {
+      assertThatThrownBy(() -> new TaskPhase(TaskState.WORKING, null, NOW, NODES.objectNode()))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Nested
+  class Terminal_states {
+
+    @ParameterizedTest
+    @EnumSource(
+        value = TaskState.class,
+        names = {"COMPLETED", "FAILED", "CANCELLED"})
+    void terminal_states_are_final(TaskState state) {
+      JsonNode outcome = state == TaskState.CANCELLED ? null : NODES.objectNode();
+      TaskRecord record =
+          TaskFixtures.working("t1").withPhase(new TaskPhase(state, null, NOW, outcome));
+      ObjectNode responses = answers("k");
+      assertThat(state.terminal()).isTrue();
+
+      assertThat(record.settle(TaskState.COMPLETED, NODES.objectNode(), NOW)).isSameAs(record);
+      assertThat(record.cancel(NOW)).isSameAs(record);
+      assertThat(record.awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW))
+          .isSameAs(record);
+      assertThat(record.resume(responses, LEASE, NOW)).isSameAs(record);
+      assertThat(record.claim(LEASE, NOW)).isSameAs(record);
+    }
+
+    @Test
+    void settle_completes_with_the_result_and_releases_the_lease() {
+      ObjectNode result = NODES.objectNode();
+
+      TaskRecord settled =
+          TaskFixtures.working("t1").withLease(LEASE).settle(TaskState.COMPLETED, result, NOW);
+
+      assertThat(settled.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(settled.phase().outcome()).isSameAs(result);
+      assertThat(settled.phase().lastUpdatedAt()).isEqualTo(NOW);
+      assertThat(settled.lease()).isNull();
+    }
+
+    @Test
+    void settle_refuses_a_state_that_is_not_an_ending() {
+      TaskRecord record = TaskFixtures.working("t1");
+      ObjectNode result = NODES.objectNode();
+
+      assertThatThrownBy(() -> record.settle(TaskState.WORKING, result, NOW))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void cancel_ends_the_task_without_an_outcome() {
+      TaskRecord cancelled = TaskFixtures.working("t1").withLease(LEASE).cancel(NOW);
+
+      assertThat(cancelled.phase().state()).isEqualTo(TaskState.CANCELLED);
+      assertThat(cancelled.phase().outcome()).isNull();
+      assertThat(cancelled.lease()).isNull();
+    }
+  }
+
+  @Nested
+  class Input {
+
+    private final TaskRecord waiting =
+        TaskFixtures.working("t1")
+            .withLease(LEASE)
+            .awaitInput("name", NODES.objectNode(), NODES.arrayNode().add("entry"), NOW);
+
+    @Test
+    void awaiting_input_records_the_request_and_journal_and_releases_the_lease() {
+      assertThat(waiting.phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+      assertThat(waiting.input().pendingKey()).isEqualTo("name");
+      assertThat(waiting.input().inputResponses()).isNull();
+      assertThat(waiting.journal()).hasSize(1);
+      assertThat(waiting.lease()).isNull();
+    }
+
+    @Test
+    void resume_needs_the_pending_key() {
+      assertThat(waiting.resume(answers("other"), LEASE, NOW)).isSameAs(waiting);
+      assertThat(waiting.resume(NODES.objectNode(), LEASE, NOW)).isSameAs(waiting);
+      assertThat(waiting.resume(null, LEASE, NOW)).isSameAs(waiting);
+    }
+
+    @Test
+    void resume_with_the_pending_key_works_under_the_new_lease() {
+      ObjectNode responses = answers("name");
+
+      TaskRecord resumed = waiting.resume(responses, LEASE, NOW.plusSeconds(1));
+
+      assertThat(resumed.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(resumed.input().inputResponses()).isSameAs(responses);
+      assertThat(resumed.lease()).isEqualTo(LEASE);
+    }
+
+    @Test
+    void resume_only_applies_to_a_task_waiting_for_input() {
+      TaskRecord working = TaskFixtures.working("t1");
+
+      assertThat(working.resume(answers("name"), LEASE, NOW)).isSameAs(working);
+    }
+  }
+
+  @Nested
+  class Claiming {
+
+    @Test
+    void claim_only_takes_a_free_or_expired_lease() {
+      Lease other = new Lease("node-b", NOW.plusSeconds(60));
+      TaskRecord free = TaskFixtures.working("t1");
+      TaskRecord live = free.withLease(LEASE);
+      Lease lapsing = new Lease("node-c", NOW);
+      TaskRecord lapsed = free.withLease(lapsing);
+
+      assertThat(free.claim(other, NOW).lease()).isEqualTo(other);
+      assertThat(live.claim(other, NOW)).isSameAs(live);
+      assertThat(lapsed.claim(other, NOW).lease()).isEqualTo(other);
+    }
+
+    @Test
+    void claim_does_not_apply_to_a_task_waiting_for_input() {
+      TaskRecord waiting =
+          TaskFixtures.working("t1").awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW);
+
+      assertThat(waiting.claim(LEASE, NOW)).isSameAs(waiting);
+    }
+  }
+
+  @Nested
+  class Expiry {
+
+    @Test
+    void expired_at_created_plus_ttl() {
+      TaskRecord record = TaskFixtures.working("t1", Duration.ofMinutes(10));
+
+      assertThat(record.expired(T0.plus(Duration.ofMinutes(10)).minusMillis(1))).isFalse();
+      assertThat(record.expired(T0.plus(Duration.ofMinutes(10)))).isTrue();
+    }
+
+    @Test
+    void a_lease_expires_at_its_deadline() {
+      assertThat(LEASE.expired(T0.plusSeconds(29))).isFalse();
+      assertThat(LEASE.expired(T0.plusSeconds(30))).isTrue();
+    }
+  }
+
+  @Nested
+  class States {
+
+    @Test
+    void wire_names_follow_the_spec() {
+      assertThat(Stream.of(TaskState.values()).map(TaskState::wireName))
+          .containsExactly("working", "input_required", "completed", "failed", "cancelled");
+    }
+  }
+}

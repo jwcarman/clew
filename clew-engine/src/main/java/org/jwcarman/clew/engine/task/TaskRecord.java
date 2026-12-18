@@ -1,0 +1,141 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.task;
+
+import java.time.Instant;
+import java.util.Objects;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+
+/**
+ * The durable state of one task. Immutable: every change returns a copy, and a transition that does
+ * not apply returns the same instance.
+ */
+public record TaskRecord(
+    String taskId,
+    String executionId,
+    TaskRequest request,
+    TaskPhase phase,
+    ArrayNode journal,
+    TaskInput input,
+    Lease lease) {
+
+  /** Creates a record; the IDs, request, phase and journal are required. */
+  public TaskRecord {
+    Objects.requireNonNull(taskId, "taskId");
+    Objects.requireNonNull(executionId, "executionId");
+    Objects.requireNonNull(request, "request");
+    Objects.requireNonNull(phase, "phase");
+    Objects.requireNonNull(journal, "journal");
+  }
+
+  /** Returns a new working record, created at the request's creation time, with no lease. */
+  public static TaskRecord of(
+      String taskId, String executionId, TaskRequest request, ArrayNode journal) {
+    TaskPhase working = new TaskPhase(TaskState.WORKING, null, request.createdAt(), null);
+    return new TaskRecord(taskId, executionId, request, working, journal, null, null);
+  }
+
+  /** Returns a copy with the given phase. */
+  public TaskRecord withPhase(TaskPhase newPhase) {
+    return new TaskRecord(taskId, executionId, request, newPhase, journal, input, lease);
+  }
+
+  /** Returns a copy with the given journal. */
+  public TaskRecord withJournal(ArrayNode newJournal) {
+    return new TaskRecord(taskId, executionId, request, phase, newJournal, input, lease);
+  }
+
+  /** Returns a copy with the given input state, or none. */
+  public TaskRecord withInput(TaskInput newInput) {
+    return new TaskRecord(taskId, executionId, request, phase, journal, newInput, lease);
+  }
+
+  /** Returns a copy with the given lease, or none. */
+  public TaskRecord withLease(Lease newLease) {
+    return new TaskRecord(taskId, executionId, request, phase, journal, input, newLease);
+  }
+
+  /** Returns true once the task's time to live has run out. */
+  public boolean expired(Instant now) {
+    return !now.isBefore(request.createdAt().plus(request.ttl()));
+  }
+
+  /** Settles as completed (a tool result) or failed (a JSON-RPC error) and releases the lease. */
+  public TaskRecord settle(TaskState state, JsonNode resultOrError, Instant now) {
+    if (state != TaskState.COMPLETED && state != TaskState.FAILED) {
+      throw new IllegalArgumentException("Cannot settle as " + state.wireName());
+    }
+    if (phase.state().terminal()) {
+      return this;
+    }
+    return ended(new TaskPhase(state, phase.statusMessage(), now, resultOrError));
+  }
+
+  /** Cancels the task and releases the lease. */
+  public TaskRecord cancel(Instant now) {
+    if (phase.state().terminal()) {
+      return this;
+    }
+    return ended(new TaskPhase(TaskState.CANCELLED, phase.statusMessage(), now, null));
+  }
+
+  /** Stops for input: records the pending request and the journal, and releases the lease. */
+  public TaskRecord awaitInput(
+      String key, JsonNode pendingRequest, ArrayNode newJournal, Instant now) {
+    if (phase.state().terminal()) {
+      return this;
+    }
+    TaskPhase waiting = new TaskPhase(TaskState.INPUT_REQUIRED, phase.statusMessage(), now, null);
+    return new TaskRecord(
+        taskId,
+        executionId,
+        request,
+        waiting,
+        newJournal,
+        new TaskInput(key, pendingRequest, null),
+        null);
+  }
+
+  /**
+   * Resumes from {@code INPUT_REQUIRED} when the responses answer the pending key; any other record
+   * comes back unchanged.
+   */
+  public TaskRecord resume(JsonNode inputResponses, Lease newLease, Instant now) {
+    if (phase.state() != TaskState.INPUT_REQUIRED
+        || input == null
+        || inputResponses == null
+        || !inputResponses.has(input.pendingKey())) {
+      return this;
+    }
+    TaskPhase working = new TaskPhase(TaskState.WORKING, phase.statusMessage(), now, null);
+    TaskInput answered = new TaskInput(input.pendingKey(), input.pendingRequest(), inputResponses);
+    return new TaskRecord(taskId, executionId, request, working, journal, answered, newLease);
+  }
+
+  /** Takes the lease of a working task that has none, or whose lease has expired. */
+  public TaskRecord claim(Lease newLease, Instant now) {
+    if (phase.state() != TaskState.WORKING || (lease != null && !lease.expired(now))) {
+      return this;
+    }
+    TaskPhase touched = new TaskPhase(TaskState.WORKING, phase.statusMessage(), now, null);
+    return new TaskRecord(taskId, executionId, request, touched, journal, input, newLease);
+  }
+
+  private TaskRecord ended(TaskPhase endPhase) {
+    return new TaskRecord(taskId, executionId, request, endPhase, journal, null, null);
+  }
+}
