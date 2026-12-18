@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A stateless MCP 2026-07-28 server. A Spring Boot app adds
-`clew-spring-boot-starter`, annotates a method `@ClewTool`, and passes the
+`clew-streamable-http-spring-boot-starter`, annotates a method `@ClewTool`, and passes the
 official conformance suite's discovery and tools scenarios over streamable
 HTTP on the JVM.
 
@@ -112,7 +112,7 @@ clew/
   clew-spring-boot-autoconfigure/
                    org.jwcarman.clew.autoconfigure          ClewEngineAutoConfiguration, ClewHttpAutoConfiguration,
                                                             ClewProperties
-  clew-spring-boot-starter/pom.xml          engine + http + autoconfigure
+  clew-streamable-http-spring-boot-starter/pom.xml          engine + http + autoconfigure
   clew-conformance/                         runnable app + run script (not deployed)
   spike/native/                             throwaway native spike (not in the reactor)
   docs/notes/native-spike.md
@@ -139,7 +139,7 @@ clew/
 **Interfaces:**
 - Produces: the reactor. Module artifactIds are exactly `clew-bom`,
   `clew-api`, `clew-model`, `clew-engine`, `clew-http`,
-  `clew-spring-boot-autoconfigure`, `clew-spring-boot-starter` and
+  `clew-spring-boot-autoconfigure`, `clew-streamable-http-spring-boot-starter` and
   `clew-conformance`.
 - `clew-conformance` sets `<maven.deploy.skip>true</maven.deploy.skip>` and
   the central-publishing `skipPublishing`.
@@ -641,7 +641,7 @@ for the spike's own types only.
   - `ClewHttpAutoConfiguration`;
   - `ClewToolScanner`.
 - Create: `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
-- Create: `clew-spring-boot-starter/pom.xml`, with no code.
+- Create: `clew-streamable-http-spring-boot-starter/pom.xml`, with no code.
 - Test: `ClewEngineAutoConfigurationTest`, `ClewHttpAutoConfigurationTest`
   (`ApplicationContextRunner`), and `StarterSmokeIT` (a full app on a
   random port).
@@ -677,7 +677,7 @@ for the spike's own types only.
 - [ ] **Step 2:** Write `StarterSmokeIT`. A minimal `@SpringBootApplication`
   with one `@ClewTool` answers `server/discover`, `tools/list` and
   `tools/call` over real HTTP with the right headers.
-- [ ] **Step 3:** Run `./mvnw -pl clew-spring-boot-autoconfigure,clew-spring-boot-starter -am verify`. Expected: FAIL.
+- [ ] **Step 3:** Run `./mvnw -pl clew-spring-boot-autoconfigure,clew-streamable-http-spring-boot-starter -am verify`. Expected: FAIL.
 - [ ] **Step 4:** Implement.
 - [ ] **Step 5:** Run with `-Pci`. Expected: PASS.
 - [ ] **Step 6:** Commit with `feat(autoconfigure): Spring Boot auto-configuration and starter`.

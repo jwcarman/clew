@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- MCP 2026-07-28 model types for discovery and tools (`clew-model`). The content and result
+  types are public API under semver; build them with static factories such as
+  `TextContent.of(text)`, `ImageContent.of(data, mimeType)`, `AudioContent.of(data, mimeType)`,
+  `EmbeddedResource.of(contents)`, `TextResourceContents.of(uri, text)`,
+  `BlobResourceContents.of(uri, blob)`, `CallToolResult.of(blocks...)` and
+  `CallToolResult.error(blocks...)`; the results set `resultType` to `ResultType.COMPLETE`. A
+  factory takes only the required fields; each optional field has a `with` method that returns
+  a copy (`withAnnotations`, `withMeta`, `withMimeType`, `withStructuredContent`). A
+  `CallToolResult` a tool returns without a `resultType` is sent with `"complete"`.
+- A JSON-RPC 2.0 core with strict parsing, method dispatch and the engine/transport contract:
+  each request runs on its own virtual thread and is cancelled by interrupt (`clew-engine`).
+- `server/discover`, reporting the supported version, the `tools` capability and the server's
+  identity under `_meta["io.modelcontextprotocol/serverInfo"]`.
+- Tools: `@ClewTool` and `@ClewParam` on Spring bean methods, with one parameter model driving
+  both the generated JSON Schema (draft 2020-12, with `$defs`) and argument binding;
+  `tools/list` (with an `outputSchema` for structured results) and `tools/call`. An argument's
+  name comes from `@ClewParam(name = ...)` or the `-parameters` compiler name only (methodical's
+  `@Named` is not consulted).
+- Startup checks for tools: a `@ClewTool` method that is not public, is static, or is final on a
+  proxied bean fails startup, as does a tool name with a control or non-ASCII character or
+  with leading or trailing whitespace (it travels in the `Mcp-Name` header). A prototype or scoped bean, or a `FactoryBean` product, with
+  `@ClewTool` methods is skipped with a startup WARN naming the bean.
+- Safe-by-default tool errors: a tool's exception becomes an `isError` result reading "Tool
+  execution failed", so internal details never reach the client, unless the tool throws
+  `ClewToolException` (message, and optional code and details, sent as written) or a
+  `ClewExceptionTranslator` bean maps the exception to a `ToolError`. Create a `ToolError` with
+  `ToolError.of(message)` and add the optional fields with `withCode(code)` and
+  `withDetails(details)`, which return a copy. `ClewToolException` has four constructors:
+  `(message)`, `(message, cause)`, `(toolError)` and `(toolError, cause)`, so a code and details
+  travel only inside a `ToolError`:
+  `throw new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND"))`. Throwing
+  clew-engine's internal `ClewException` from a tool is not supported.
+- A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
+  reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
+  not match its schema.
+- The Streamable HTTP transport (`clew-http`): one `POST` endpoint answering with JSON, or with
+  SSE once a handler sends a notification; MCP routing headers validated against the body.
+  Error responses omit an unknown `id` and echo the request's `id` once the message has parsed.
+- Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
+  Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
+  context (the security context, the current observation, MDC) reaches tool methods.
+- HTTP security defaults: with no configured allowlist only a missing or loopback `Origin` is
+  accepted, request bodies are limited to 4 MiB, and requests time out after 5 minutes.
+- Spring Boot auto-configuration and `clew-streamable-http-spring-boot-starter`, the one
+  dependency to add for a server over Streamable HTTP. In `clew-spring-boot-autoconfigure`,
+  `clew-http` and Spring MVC are optional: without them the engine still starts. A user bean
+  replaces clew's `ToolRegistry`, `ExceptionTranslators` or `ClewHttpSettings` (the first two
+  live in an internal package; their Javadoc says what users may rely on); clew's other beans are
+  internal and not extension points, and a `@Primary` bean of another clew type is unsupported. Every package outside `clew-api` and `clew-model` is documented as
+  internal. The properties:
+  - `clew.server.name`, `clew.server.version`, `clew.server.title`: the server identity;
+  - `clew.http.path`: the endpoint path (default `/mcp`);
+  - `clew.http.allowed-origins`: the exact `Origin` values to accept, each `scheme://host` with
+    an optional `:port` and nothing else, in lower case and without the scheme's default port, as
+    a browser sends it; any other entry fails startup, and `ClewHttpSettings` applies the same
+    check to a user bean (default: loopback only);
+  - `clew.http.max-request-bytes`: the request body limit (default 4 MiB, at most
+    2147483646 bytes);
+  - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none).
+- A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
+  against clew on the JVM. Every scenario of its active suite passes, except those for features
+  later milestones add (prompts, resources, completions and progress notifications).

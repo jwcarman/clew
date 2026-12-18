@@ -1,0 +1,814 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.engine.tool;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Named.named;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.networknt.schema.Error;
+import com.networknt.schema.InputFormat;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaLocation;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
+import java.io.Serial;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.RecordingSink;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ToolHandlersTest {
+
+  record Sum(int total) {}
+
+  static class OrderNotFound extends Exception {
+    @Serial private static final long serialVersionUID = 1L;
+
+    OrderNotFound(String message) {
+      super(message);
+    }
+  }
+
+  static class AccountLocked extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    AccountLocked(String message) {
+      super(message);
+    }
+  }
+
+  static class SpecialToolException extends ClewToolException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    SpecialToolException(String message) {
+      super(message);
+    }
+  }
+
+  static class Fragile extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    Fragile(String message) {
+      super(message);
+    }
+  }
+
+  static class ReturnsNothing extends RuntimeException {
+    @Serial private static final long serialVersionUID = 1L;
+  }
+
+  public static class Unserializable {
+    public String getValue() {
+      throw new IllegalStateException("cannot serialize");
+    }
+  }
+
+  public static class Tools {
+    @ClewTool(name = "greet", title = "Greeter", description = "Says hello")
+    public String greet(@ClewParam(description = "Who to greet") String name) {
+      return "Hello, " + name;
+    }
+
+    @ClewTool
+    public Sum add(int a, int b) {
+      return new Sum(a + b);
+    }
+
+    @ClewTool
+    public String failsAssertion() {
+      throw new AssertionError("an Error, not an Exception");
+    }
+
+    @ClewTool
+    public Sum missingSum() {
+      return null;
+    }
+
+    @ClewTool
+    public String missingText() {
+      return null;
+    }
+
+    @ClewTool
+    public void nothing() {
+      // returns nothing
+    }
+
+    @ClewTool
+    public String boom() {
+      throw new IllegalStateException("kaboom");
+    }
+
+    @ClewTool
+    public String silent() {
+      throw new IllegalStateException();
+    }
+
+    @ClewTool
+    public String reject() {
+      throw new ClewException.InvalidParams("nope");
+    }
+
+    @ClewTool
+    public String npe() {
+      throw new NullPointerException("secret pointer");
+    }
+
+    @ClewTool
+    public String illegalArg() {
+      throw new IllegalArgumentException("secret argument");
+    }
+
+    @ClewTool
+    public String visible() {
+      throw new ClewToolException("shown to the model");
+    }
+
+    @ClewTool
+    public String coded() {
+      throw new ClewToolException(
+          ToolError.of("coded failure").withCode("E42").withDetails(Map.of("id", 7)));
+    }
+
+    @ClewTool
+    public String codeOnly() {
+      throw new ClewToolException(ToolError.of("code only").withCode("E43"));
+    }
+
+    @ClewTool
+    public String orderMissing() throws OrderNotFound {
+      throw new OrderNotFound("order 7 is secret");
+    }
+
+    @ClewTool
+    public String locked() {
+      throw new AccountLocked("account 9 is secret");
+    }
+
+    @ClewTool
+    public String special() {
+      throw new SpecialToolException("original message");
+    }
+
+    @ClewTool
+    public String fragile() {
+      throw new Fragile("fragile input");
+    }
+
+    @ClewTool
+    public String nullish() {
+      throw new ReturnsNothing();
+    }
+
+    @ClewTool
+    public String blankMessage() {
+      throw new ClewToolException(" ");
+    }
+
+    @ClewTool
+    public String wrappedVisible() {
+      throw new RuntimeException("outer", new ClewToolException("inner visible"));
+    }
+
+    @ClewTool
+    public String wrappedTranslated() {
+      throw new RuntimeException("outer", new AccountLocked("account 9 is secret"));
+    }
+
+    @ClewTool
+    public String badDetails() {
+      throw new ClewToolException(
+          ToolError.of("has details").withCode("E1").withDetails(new Unserializable()));
+    }
+
+    @ClewTool
+    public Unserializable unserializable() {
+      return new Unserializable();
+    }
+
+    /** Blocks until its thread is interrupted, as a transport does to cancel a request. */
+    @ClewTool
+    public String cancelled() throws InterruptedException {
+      new CountDownLatch(1).await();
+      return "never";
+    }
+
+    /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */
+    @ClewTool
+    public String strayInterrupt() {
+      throw new IllegalStateException(new InterruptedException("not a cancellation"));
+    }
+  }
+
+  private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
+  private static final SchemaRegistry SCHEMAS =
+      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
+
+  private final JsonMapper json = JsonMapper.builder().build();
+  private final ToolRegistry tools = new ToolRegistry();
+  private final MethodRegistry methods = new MethodRegistry();
+  private final ClewEngine engine = new ClewEngine(methods);
+  private final RecordingSink sink = new RecordingSink();
+  private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(ToolHandlers.class);
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private Level originalLevel;
+  private boolean originalAdditive;
+
+  @BeforeEach
+  void register_tools_and_handlers() {
+    ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
+    Tools bean = new Tools();
+    Arrays.stream(Tools.class.getDeclaredMethods())
+        .filter(m -> m.isAnnotationPresent(ClewTool.class))
+        .sorted((x, y) -> x.getName().compareTo(y.getName()))
+        .map(m -> registered(m, bean, schemas))
+        .forEach(tools::register);
+    List<ClewExceptionTranslator<?>> translators =
+        List.of(
+            ClewExceptionTranslator.of(
+                OrderNotFound.class,
+                e ->
+                    ToolError.of("No such order")
+                        .withCode("ORDER_NOT_FOUND")
+                        .withDetails(Map.of("order", 7))),
+            ClewExceptionTranslator.of(AccountLocked.class, e -> ToolError.of("Account is locked")),
+            ClewExceptionTranslator.of(
+                SpecialToolException.class, e -> ToolError.of("translated first")),
+            ClewExceptionTranslator.of(
+                Fragile.class,
+                e -> {
+                  throw new IllegalStateException("translator secret");
+                }),
+            ClewExceptionTranslator.of(ReturnsNothing.class, e -> null));
+    new ToolHandlers(tools, new ToolResultMapper(json), new ExceptionTranslators(translators), json)
+        .registerWith(methods);
+    originalLevel = handlerLogger.getLevel();
+    originalAdditive = handlerLogger.isAdditive();
+    handlerLogger.setLevel(Level.DEBUG);
+    handlerLogger.setAdditive(false);
+    logs.start();
+    handlerLogger.addAppender(logs);
+  }
+
+  @AfterEach
+  void detach_log_appender() {
+    handlerLogger.detachAppender(logs);
+    handlerLogger.setLevel(originalLevel);
+    handlerLogger.setAdditive(originalAdditive);
+    logs.stop();
+    Thread.interrupted();
+  }
+
+  private RegisteredTool registered(Method m, Tools bean, ToolSchemaGenerator schemas) {
+    ToolSignature sig = ToolSignature.of(m, Tools.class);
+    return new RegisteredTool(
+        sig,
+        schemas.inputSchema(sig),
+        schemas.outputSchema(sig).orElse(null),
+        new ToolInvoker(sig, bean, json));
+  }
+
+  private void send(String method, String params) {
+    engine.handle(
+        new JsonRpcRequest(json.getNodeFactory().numberNode(7), method, json.readTree(params)),
+        CTX,
+        sink);
+  }
+
+  private void call(String params) {
+    send("tools/call", params);
+  }
+
+  private JsonNode onlyResult() {
+    assertThat(sink.responses()).hasSize(1);
+    return ((JsonRpcResult) sink.responses().get(0)).result();
+  }
+
+  private JsonRpcError onlyError() {
+    assertThat(sink.responses()).hasSize(1);
+    return (JsonRpcError) sink.responses().get(0);
+  }
+
+  private static List<Error> validate(String definition, JsonNode node) {
+    Schema schema =
+        SCHEMAS.getSchema(SchemaLocation.of("classpath:mcp/schema.json#/$defs/" + definition));
+    return schema.validate(node.toString(), InputFormat.JSON);
+  }
+
+  @Nested
+  class Listing {
+
+    @Test
+    void list_returns_all_tools_with_schemas() {
+      send("tools/list", "{}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("resultType").asString()).isEqualTo("complete");
+      assertThat(result.get("ttlMs").asInt()).isZero();
+      assertThat(result.get("cacheScope").asString()).isEqualTo("private");
+      assertThat(result.has("nextCursor")).isFalse();
+      JsonNode listed = result.get("tools");
+      assertThat(listed).hasSize(26);
+      JsonNode greet = find(listed, "greet");
+      assertThat(greet.get("title").asString()).isEqualTo("Greeter");
+      assertThat(greet.get("description").asString()).isEqualTo("Says hello");
+      assertThat(
+              greet.get("inputSchema").get("properties").get("name").get("description").asString())
+          .isEqualTo("Who to greet");
+      assertThat(greet.has("outputSchema")).isFalse();
+      assertThat(find(listed, "add").get("outputSchema").get("properties").has("total")).isTrue();
+    }
+
+    private JsonNode find(JsonNode listed, String name) {
+      for (JsonNode tool : listed) {
+        if (tool.get("name").asString().equals(name)) {
+          return tool;
+        }
+      }
+      throw new AssertionError("no tool " + name);
+    }
+  }
+
+  @Nested
+  class Call {
+
+    @Test
+    void call_binds_arguments_and_maps_result() {
+      call("{\"name\":\"greet\",\"arguments\":{\"name\":\"Ada\"}}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("resultType").asString()).isEqualTo("complete");
+      assertThat(result.get("content").get(0).get("type").asString()).isEqualTo("text");
+      assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("Hello, Ada");
+      assertThat(result.has("isError")).isFalse();
+    }
+
+    @Test
+    void call_returns_structured_content_for_an_object_result() {
+      call("{\"name\":\"add\",\"arguments\":{\"a\":2,\"b\":3}}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("structuredContent").get("total").asInt()).isEqualTo(5);
+      assertThat(json.readTree(result.get("content").get(0).get("text").asString()))
+          .isEqualTo(result.get("structuredContent"));
+    }
+
+    @Test
+    void null_from_a_tool_with_an_output_schema_is_a_generic_tool_error_and_a_warning() {
+      call("{\"name\":\"missing-sum\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("'missing-sum'")
+                  .contains("returned null")
+                  .contains("structured result"));
+    }
+
+    @Test
+    void null_from_a_text_tool_is_still_empty_content() {
+      call("{\"name\":\"missing-text\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("content")).isEmpty();
+      assertThat(result.has("isError")).isFalse();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_void_tool_returns_empty_content() {
+      call("{\"name\":\"nothing\"}");
+
+      assertThat(onlyResult().get("content")).isEmpty();
+    }
+
+    @Test
+    void absent_arguments_mean_an_empty_object() {
+      call("{\"name\":\"nothing\"}");
+
+      assertThat(onlyResult().has("isError")).isFalse();
+    }
+
+    static Stream<Arguments> malformed_params() {
+      return Stream.of(
+          arguments(named("null_arguments", "{\"name\":\"nothing\",\"arguments\":null}")),
+          arguments(named("a_missing_name", "{\"arguments\":{}}")),
+          arguments(
+              named(
+                  "arguments_that_are_not_an_object",
+                  "{\"name\":\"greet\",\"arguments\":[\"Ada\"]}")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("malformed_params")
+    void malformed_params_are_invalid_params(String params) {
+      call(params);
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+    }
+
+    @Test
+    void unknown_fields_in_params_are_tolerated() {
+      call("{\"name\":\"nothing\",\"extra\":1,\"_meta\":{}}");
+
+      assertThat(onlyResult().get("content")).isEmpty();
+    }
+
+    @Test
+    void call_unknown_tool_is_invalid_params() {
+      call("{\"name\":\"nope\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).contains("nope");
+    }
+
+    @Test
+    void tool_missing_argument_is_an_error_result_naming_it() {
+      call("{\"name\":\"greet\",\"arguments\":{}}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("isError").asBoolean()).isTrue();
+      assertThat(result.get("content").get(0).get("text").asString()).contains("name");
+    }
+
+    @Test
+    void wrong_argument_type_is_an_error_result_naming_it() {
+      call("{\"name\":\"add\",\"arguments\":{\"a\":\"x\",\"b\":1}}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("isError").asBoolean()).isTrue();
+      assertThat(result.get("content").get(0).get("text").asString()).contains("a");
+    }
+
+    @Test
+    void a_binding_failure_logs_the_cause_class_at_debug_naming_tool_and_parameter() {
+      call("{\"name\":\"add\",\"arguments\":{\"a\":\"x\",\"b\":2}}");
+
+      assertThat(logs.list)
+          .filteredOn(event -> event.getLevel() == Level.DEBUG)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage())
+                .contains("'add'")
+                .contains("'a'")
+                .containsPattern("tools\\.jackson\\.[\\w.]+Exception");
+            assertThat(event.getThrowableProxy()).isNull();
+          });
+    }
+
+    @Test
+    void a_binding_failure_never_logs_the_client_value() {
+      call("{\"name\":\"add\",\"arguments\":{\"a\":\"FORGED\\r\\nINFO fake line\",\"b\":2}}");
+
+      assertThat(logs.list)
+          .filteredOn(event -> event.getLevel() == Level.DEBUG)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage()).doesNotContain("FORGED");
+            assertThat(event.getThrowableProxy()).isNull();
+          });
+    }
+
+    @Test
+    void an_error_thrown_by_a_tool_is_rethrown_not_turned_into_a_tool_failure() {
+      var request =
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7),
+              "tools/call",
+              json.readTree("{\"name\":\"fails-assertion\"}"));
+
+      assertThatThrownBy(() -> engine.handle(request, CTX, sink))
+          .isExactlyInstanceOf(AssertionError.class)
+          .hasMessage("an Error, not an Exception");
+      assertThat(sink.responses()).isEmpty();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void clew_exception_from_tool_is_json_rpc_error() {
+      call("{\"name\":\"reject\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("nope");
+    }
+
+    @Test
+    void a_tool_interrupted_by_its_transport_gets_no_response_and_keeps_the_interrupt() {
+      Thread.currentThread().interrupt();
+
+      call("{\"name\":\"cancelled\"}");
+
+      assertThat(sink.responses()).isEmpty();
+      assertThat(Thread.currentThread().isInterrupted()).isTrue();
+    }
+
+    /**
+     * The engine cannot tell a stray interrupt from a cancellation, so it sends nothing and leaves
+     * the answer to the transport, which knows whether its client is still there (clew-http then
+     * sends an internal error).
+     */
+    @Test
+    void an_interrupt_in_the_cause_chain_leaves_the_answer_to_the_transport() {
+      call("{\"name\":\"stray-interrupt\"}");
+
+      assertThat(sink.responses()).isEmpty();
+    }
+  }
+
+  private String errorText(JsonNode result) {
+    assertThat(result.get("isError").asBoolean()).isTrue();
+    assertThat(result.get("resultType").asString()).isEqualTo("complete");
+    assertThat(result.get("content")).hasSize(1);
+    assertThat(result.get("content").get(0).get("type").asString()).isEqualTo("text");
+    assertThat(result.has("structuredContent")).isFalse();
+    return result.get("content").get(0).get("text").asString();
+  }
+
+  private List<ILoggingEvent> warnings() {
+    return logs.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+  }
+
+  @Nested
+  class Failures_with_no_opt_in {
+
+    private void assertHiddenWithHint(String toolName) {
+      call("{\"name\":\"" + toolName + "\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.has("_meta")).isFalse();
+      assertThat(validate("CallToolResult", result)).isEmpty();
+      assertThat(warnings()).hasSize(1);
+      ILoggingEvent warning = warnings().get(0);
+      assertThat(warning.getFormattedMessage())
+          .isEqualTo(
+              "Tool '"
+                  + toolName
+                  + "' failed; the client was told only \"Tool execution failed\". Throw"
+                  + " ClewToolException, or register a ClewExceptionTranslator, to send a message"
+                  + " the model can see.");
+      assertThat(warning.getThrowableProxy()).isNotNull();
+    }
+
+    @Test
+    void an_illegal_state_exception_message_is_hidden() {
+      assertHiddenWithHint("boom");
+    }
+
+    @Test
+    void an_exception_without_a_message_is_hidden() {
+      assertHiddenWithHint("silent");
+    }
+
+    @Test
+    void a_null_pointer_exception_message_is_hidden() {
+      assertHiddenWithHint("npe");
+    }
+
+    @Test
+    void an_illegal_argument_exception_message_is_hidden() {
+      assertHiddenWithHint("illegal-arg");
+    }
+
+    @Test
+    void the_hidden_message_never_reaches_the_client() {
+      call("{\"name\":\"npe\"}");
+
+      assertThat(onlyResult().toString()).doesNotContain("secret");
+    }
+  }
+
+  @Nested
+  class Failures_with_a_clew_tool_exception {
+
+    @Test
+    void its_message_is_shown_and_logged_at_debug_only() {
+      call("{\"name\":\"visible\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("shown to the model");
+      assertThat(result.has("_meta")).isFalse();
+      assertThat(validate("CallToolResult", result)).isEmpty();
+      assertThat(warnings()).isEmpty();
+      assertThat(logs.list).anyMatch(e -> e.getLevel() == Level.DEBUG);
+    }
+
+    @Test
+    void its_code_and_details_go_in_meta() {
+      call("{\"name\":\"coded\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("coded failure");
+      JsonNode error = result.get("_meta").get("org.jwcarman.clew/error");
+      assertThat(error.get("code").asString()).isEqualTo("E42");
+      assertThat(error.get("details").get("id").asInt()).isEqualTo(7);
+      assertThat(validate("CallToolResult", result)).isEmpty();
+    }
+
+    @Test
+    void a_code_without_details_omits_the_details_key() {
+      call("{\"name\":\"code-only\"}");
+
+      JsonNode error = onlyResult().get("_meta").get("org.jwcarman.clew/error");
+      assertThat(error.get("code").asString()).isEqualTo("E43");
+      assertThat(error.has("details")).isFalse();
+    }
+
+    @Test
+    void a_subclass_with_a_translator_is_translated_first() {
+      call("{\"name\":\"special\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("translated first");
+    }
+  }
+
+  @Nested
+  class Failures_with_a_translator {
+
+    @Test
+    void a_checked_domain_exception_is_translated_with_code_and_details() {
+      call("{\"name\":\"order-missing\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("No such order");
+      JsonNode error = result.get("_meta").get("org.jwcarman.clew/error");
+      assertThat(error.get("code").asString()).isEqualTo("ORDER_NOT_FOUND");
+      assertThat(error.get("details").get("order").asInt()).isEqualTo(7);
+      assertThat(result.toString()).doesNotContain("secret");
+      assertThat(validate("CallToolResult", result)).isEmpty();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_unchecked_domain_exception_is_translated() {
+      call("{\"name\":\"locked\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Account is locked");
+      assertThat(result.has("_meta")).isFalse();
+      assertThat(validate("CallToolResult", result)).isEmpty();
+    }
+
+    @Test
+    void a_translator_that_throws_gives_the_generic_result_and_logs_both_failures_unchanged() {
+      call("{\"name\":\"fragile\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.toString()).doesNotContain("translator secret");
+      assertThat(warnings()).hasSize(2);
+      assertThat(warnings().get(0).getFormattedMessage())
+          .contains("IllegalStateException")
+          .contains("Fragile");
+      assertThat(warnings().get(0).getThrowableProxy().getClassName()).contains("Fragile");
+      assertThat(warnings().get(0).getThrowableProxy().getSuppressed()).isEmpty();
+      assertThat(warnings().get(1).getThrowableProxy().getClassName())
+          .isEqualTo(IllegalStateException.class.getName());
+      assertThat(warnings().get(1).getThrowableProxy().getMessage()).isEqualTo("translator secret");
+    }
+
+    @Test
+    void a_translator_that_returns_null_gives_the_generic_result_and_a_warning() {
+      call("{\"name\":\"nullish\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().get(0).getFormattedMessage())
+          .contains("ReturnsNothing")
+          .contains("returned null")
+          .doesNotContain("threw");
+      assertThat(warnings().get(0).getThrowableProxy().getClassName()).contains("ReturnsNothing");
+    }
+  }
+
+  @Nested
+  class Failures_with_no_cause_chain_search {
+
+    @Test
+    void a_wrapped_clew_tool_exception_stays_generic() {
+      call("{\"name\":\"wrapped-visible\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.toString()).doesNotContain("inner visible");
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void a_wrapped_translated_type_stays_generic() {
+      call("{\"name\":\"wrapped-translated\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.toString()).doesNotContain("locked");
+      assertThat(warnings()).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Failures_that_are_not_tool_errors {
+
+    @Test
+    void a_blank_clew_tool_exception_message_is_a_generic_tool_failure() {
+      call("{\"name\":\"blank-message\"}");
+
+      assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void unserializable_details_are_an_internal_error() {
+      call("{\"name\":\"bad-details\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void a_result_mapping_failure_is_an_internal_error() {
+      call("{\"name\":\"unserializable\"}");
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.message()).doesNotContain("cannot serialize");
+      assertThat(warnings()).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Conformance {
+
+    @Test
+    void list_tools_result_is_valid_against_the_spec_schema() {
+      send("tools/list", "{}");
+
+      assertThat(validate("ListToolsResult", onlyResult())).isEmpty();
+    }
+
+    @Test
+    void call_tool_results_are_valid_against_the_spec_schema() {
+      call("{\"name\":\"add\",\"arguments\":{\"a\":2,\"b\":3}}");
+      call("{\"name\":\"greet\",\"arguments\":{}}");
+
+      assertThat(sink.responses()).hasSize(2);
+      for (var response : sink.responses()) {
+        assertThat(validate("CallToolResult", ((JsonRpcResult) response).result())).isEmpty();
+      }
+    }
+  }
+}

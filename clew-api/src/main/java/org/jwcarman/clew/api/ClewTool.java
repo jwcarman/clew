@@ -1,0 +1,60 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.api;
+
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+/**
+ * Marks a bean method as an MCP tool. Annotate the concrete method: an annotation on an interface
+ * method alone is not seen, and the scanner warns about it at startup.
+ *
+ * <p>The method must be a public instance method, and not {@code final} on a proxied bean;
+ * otherwise startup fails. Tools are registered only from singleton beans declared directly: a
+ * prototype or scoped bean, or a {@code FactoryBean} product, with tool methods gets a startup
+ * warning instead. The tool name travels in the {@code Mcp-Name} HTTP header, so it must be
+ * printable ASCII.
+ *
+ * <p>Failures are safe by default. A {@link ClewToolException} shows its message to the model, as
+ * does an exception a registered {@link ClewExceptionTranslator} maps to a {@link ToolError}; both
+ * reach the client as an error result. Any other exception is logged and the model sees only "Tool
+ * execution failed". A bad or missing argument is an error result naming the argument.
+ *
+ * <p>A tool whose return type is structured (a record, a bean, a collection: anything but text,
+ * content or {@code void}) advertises an output schema, so it must not return {@code null}; a
+ * {@code null} is logged and reported to the model as "Tool execution failed".
+ *
+ * <p>Throwing clew-engine's internal {@code ClewException} (or any of its subclasses) from a tool
+ * is not supported: it is not part of the API and its handling may change in any version. A
+ * user-throwable protocol error is planned for a later milestone.
+ */
+@Documented
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+public @interface ClewTool {
+
+  /** The tool name, printable ASCII only; empty means the method name converted to kebab-case. */
+  String name() default "";
+
+  /** A human-readable title; empty means none. */
+  String title() default "";
+
+  /** A description of what the tool does, for the model; empty means none. */
+  String description() default "";
+}

@@ -89,9 +89,21 @@ every design decision.
     the network, is added in milestone 7. Its numbers become a CI
     regression budget, so speed is measured, not assumed.
 - **Stable.**
-  - **`clew-api` is the only semver contract.** Everything else is
-    internal, may change in any minor version, and lives in
-    `...internal...` packages where practical.
+  - **`clew-api` and `clew-model` are the semver contract.** Tools build
+    content and results from `clew-model`'s wire types (`TextContent`,
+    `ImageContent`, `CallToolResult` and the rest), so those types are
+    public API; users create them through static factories such as
+    `TextContent.of(text)` and `CallToolResult.of(blocks...)`, which survive
+    the spec adding fields, rather than the canonical record constructors.
+    The rule for every public factory: `of(...)` takes the required fields
+    only, and each optional field has a `withX(...)` method that returns a
+    copy (`ToolError.of(message).withCode(code)`,
+    `TextResourceContents.of(uri, text).withMimeType(type)`), so no two
+    adjacent parameters of the same type mix a required and an optional
+    field.
+    Everything else is internal, may change in any minor version, says so
+    in its `package-info.java`, and lives in `...internal...` packages where
+    practical.
   - Behaviour is pinned three ways: by the conformance suite on JVM and
     native, by mutation testing (oss-parent's PIT and Arcmutate), and by
     fuzz-style tests of the JSON-RPC parser and HTTP edge cases.
@@ -158,13 +170,13 @@ every design decision.
 | Module | Contents |
 |---|---|
 | `clew-api` | **Everything a user compiles against, and nothing else.** That's the annotations (`@ClewTool`, `@ClewParam`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`, `@ClewTask`), the handler context (`ClewContext` with `step`, `elicit`, progress and `isCancelled`), `ElicitResult`, `StepKey`, `ClewIdentity` and the exceptions handlers may throw. It depends only on `clew-model`. This is the semver contract (§2) |
-| `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types |
+| `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types. Public API under semver (§2): tools return its content types, built with its static factories |
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
 | `clew-oauth2` | Slim OAuth2 resource-server support |
 | `clew-redis` | Redis `TaskStore` and cancel-signal channel |
-| `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors |
-| `clew-spring-boot-starter` | Dependency bundle: api + engine + http + autoconfigure |
+| `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors. `clew-http` and Spring MVC are optional dependencies: without them the engine still auto-configures and the HTTP transport backs off |
+| `clew-streamable-http-spring-boot-starter` | Dependency bundle for an MCP server over Streamable HTTP: api + engine + http + autoconfigure. A later transport gets its own starter |
 | `clew-bom` | BOM |
 
 Plus `clew-conformance`, a runnable app driven by the official MCP
@@ -468,6 +480,13 @@ Cross-node delivery is deliberately not offered, which keeps the "no
 shared state except tasks" rule. The engine/transport contract therefore
 includes a cancel callback from transport to engine.
 
+Tomcat, like other servlet containers, detects a disconnect only when the
+next write fails. A handler that writes (progress notifications, SSE) is
+interrupted promptly; an idle JSON call is bounded instead by
+`clew.http.request-timeout` (default 5 minutes), which interrupts the
+handler, or ended earlier by a `notifications/cancelled` that reaches the
+same node.
+
 ### 9.5 Progress and status
 
 Inside a task, progress updates the record's `statusMessage` through a
@@ -501,8 +520,10 @@ touches only that package. That includes:
   emits a notification before its result. Then it commits to
   `text/event-stream` for that one POST, with `X-Accel-Buffering: no`, and
   ends the stream after the final response.
-- **Threading.** One virtual thread per request, with Spring's
-  `ContextSnapshot` propagating the security and observation context.
+- **Threading.** One virtual thread per request, named `clew-request-N`,
+  with Micrometer's `ContextSnapshot` (context-propagation, the library
+  Spring uses) propagating every registered thread-local context, such as
+  the security and observation context.
 - **Status mapping.** Unknown method gets `404`. Once a response has
   committed as SSE, errors are delivered in the stream.
 

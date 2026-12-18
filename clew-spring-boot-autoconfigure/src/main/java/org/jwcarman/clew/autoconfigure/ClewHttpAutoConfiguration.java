@@ -1,0 +1,75 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.http.ClewHttpController;
+import org.jwcarman.clew.http.ClewHttpSettings;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
+import org.springframework.context.annotation.Bean;
+import org.springframework.web.servlet.DispatcherServlet;
+
+/**
+ * Auto-configures the HTTP transport, only for a servlet web application with Spring MVC. The
+ * controller maps itself at {@code clew.http.path} (default {@code /mcp}), so Spring MVC picks it
+ * up like any other controller bean. A user {@link ClewHttpSettings} bean replaces the settings
+ * bound from {@code clew.http.*}; it is one of the three supported overrides listed on {@link
+ * ClewEngineAutoConfiguration}. The controller itself is not an extension point: a second one fails
+ * startup with an ambiguous mapping, and a {@code @Primary} one is unsupported.
+ *
+ * <p>{@code clew-http} and Spring MVC are optional dependencies of the auto-configuration: without
+ * either one this class backs off and the engine still starts. Only this class refers to {@code
+ * clew-http} types.
+ */
+@AutoConfiguration(after = ClewEngineAutoConfiguration.class)
+@ConditionalOnWebApplication(type = Type.SERVLET)
+@ConditionalOnClass({DispatcherServlet.class, ClewHttpController.class})
+public class ClewHttpAutoConfiguration {
+
+  @Bean
+  @ConditionalOnMissingBean
+  ClewHttpSettings clewHttpSettings(ClewProperties properties) {
+    return toSettings(properties.http());
+  }
+
+  @Bean
+  ClewHttpController clewHttpController(
+      ClewEngine engine, JsonRpcCodec codec, ClewHttpSettings settings) {
+    return new ClewHttpController(engine, codec, settings);
+  }
+
+  /**
+   * Maps the {@code clew.http.*} properties onto the transport's settings.
+   *
+   * @throws IllegalArgumentException if the body limit exceeds {@link
+   *     ClewHttpSettings#MAX_REQUEST_BYTES_LIMIT}
+   */
+  static ClewHttpSettings toSettings(ClewProperties.Http http) {
+    long bytes = http.maxRequestBytes().toBytes();
+    if (bytes > ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT) {
+      throw new IllegalArgumentException(
+          "clew.http.max-request-bytes must not exceed %d bytes, but is %d"
+              .formatted(ClewHttpSettings.MAX_REQUEST_BYTES_LIMIT, bytes));
+    }
+    return new ClewHttpSettings(http.allowedOrigins(), (int) bytes, http.requestTimeout());
+  }
+}

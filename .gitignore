@@ -1,0 +1,9 @@
+target/
+.superpowers/
+.idea/
+*.iml
+.DS_Store
+.classpath
+.project
+.settings/
+.flattened-pom.xml

@@ -1,0 +1,63 @@
+{
+  "groups": [
+    {
+      "name": "clew.server",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Server",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
+      "name": "clew.http",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Http",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    }
+  ],
+  "properties": [
+    {
+      "name": "clew.server.name",
+      "type": "java.lang.String",
+      "description": "The server name; when unset, spring.application.name, or clew-server if that is unset too.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
+    },
+    {
+      "name": "clew.server.version",
+      "type": "java.lang.String",
+      "description": "The server version.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server",
+      "defaultValue": "0.0.0"
+    },
+    {
+      "name": "clew.server.title",
+      "type": "java.lang.String",
+      "description": "An optional human-readable title.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
+    },
+    {
+      "name": "clew.http.path",
+      "type": "java.lang.String",
+      "description": "The endpoint path; must start with a slash. The controller maps clew.http.path itself.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Http",
+      "defaultValue": "/mcp"
+    },
+    {
+      "name": "clew.http.allowed-origins",
+      "type": "java.util.List<java.lang.String>",
+      "description": "The exact Origin values to accept, each scheme://host with an optional :port and nothing else, in lower case and without the scheme's default port, as a browser sends it; empty means loopback only.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Http"
+    },
+    {
+      "name": "clew.http.max-request-bytes",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "The largest request body accepted; at most 2147483646 bytes.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Http",
+      "defaultValue": "4MB"
+    },
+    {
+      "name": "clew.http.request-timeout",
+      "type": "java.time.Duration",
+      "description": "How long a request may run; zero means no timeout.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Http",
+      "defaultValue": "5m"
+    }
+  ],
+  "hints": []
+}

@@ -1,0 +1,701 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.aopalliance.intercept.MethodInterceptor;
+import org.aopalliance.intercept.MethodInvocation;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.tool.ExceptionTranslators;
+import org.jwcarman.clew.engine.tool.ToolRegistry;
+import org.jwcarman.clew.engine.tool.ToolResultMapper;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.slf4j.LoggerFactory;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.beans.factory.FactoryBean;
+import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
+import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.runner.ContextConsumer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.json.JsonMapper;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ClewEngineAutoConfigurationTest {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final RequestContext CTX = new RequestContext(ProtocolVersion.CURRENT, Map.of());
+  private static final AtomicInteger ADVISED_CALLS = new AtomicInteger();
+
+  private final ApplicationContextRunner runner =
+      new ApplicationContextRunner()
+          .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class));
+
+  /** A tool bean. */
+  public static class Greeter {
+    @ClewTool(description = "Says hello")
+    public String greet(String name) {
+      return "Hello, " + name;
+    }
+  }
+
+  /** Another bean that declares a tool of the same name as {@link Greeter}. */
+  public static class OtherGreeter {
+    @ClewTool(name = "greet")
+    public String hello(String name) {
+      return "Hi, " + name;
+    }
+  }
+
+  /** The exception the translator tests throw. */
+  static class Teapot extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+  }
+
+  /** A tool that throws {@link Teapot}. */
+  public static class Brewer {
+    @ClewTool
+    public String brew() {
+      throw new Teapot();
+    }
+  }
+
+  /** A service whose tool lives only on the implementation, behind an interface. */
+  public interface Service {
+    String run();
+  }
+
+  /** The implementation of {@link Service}. */
+  public static class ServiceImpl implements Service {
+    @Override
+    @ClewTool
+    public String run() {
+      return "ran";
+    }
+  }
+
+  /** A JDK proxy of a bean with no tools. */
+  public interface Plain {
+    String name();
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class TranslatorsInDeclarationOrder {
+    @Bean
+    Brewer brewer() {
+      return new Brewer();
+    }
+
+    @Bean
+    @Order(2)
+    ClewExceptionTranslator<Teapot> lowPriority() {
+      return ClewExceptionTranslator.of(Teapot.class, e -> ToolError.of("low"));
+    }
+
+    @Bean
+    @Order(1)
+    ClewExceptionTranslator<Teapot> highPriority() {
+      return ClewExceptionTranslator.of(Teapot.class, e -> ToolError.of("high"));
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class CglibProxiedGreeter {
+    @Bean
+    Greeter greeter() {
+      ProxyFactory factory = new ProxyFactory(new Greeter());
+      factory.setProxyTargetClass(true);
+      MethodInterceptor counting =
+          invocation -> {
+            ADVISED_CALLS.incrementAndGet();
+            return invocation.proceed();
+          };
+      factory.addAdvice(counting);
+      return (Greeter) factory.getProxy();
+    }
+  }
+
+  /** A tool whose method is final, so a class-based proxy cannot intercept it. */
+  public static class FinalGreeter {
+    @ClewTool
+    public final String hail(String name) {
+      return "Hail, " + name;
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class CglibProxiedFinalGreeter {
+    @Bean
+    FinalGreeter finalGreeter() {
+      ProxyFactory factory = new ProxyFactory(new FinalGreeter());
+      factory.setProxyTargetClass(true);
+      factory.addAdvice((MethodInterceptor) MethodInvocation::proceed);
+      return (FinalGreeter) factory.getProxy();
+    }
+  }
+
+  /** Produces a {@link Greeter}, whose tools a FactoryBean product cannot register. */
+  public static class GreeterFactory implements FactoryBean<Greeter> {
+    @Override
+    public Greeter getObject() {
+      return new Greeter();
+    }
+
+    @Override
+    public Class<?> getObjectType() {
+      return Greeter.class;
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class JdkProxiedService {
+    @Bean
+    Service service() {
+      ProxyFactory factory = new ProxyFactory(new ServiceImpl());
+      factory.setInterfaces(Service.class);
+      return (Service) factory.getProxy();
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class JdkProxiedPlain {
+    @Bean
+    Plain plain() {
+      ProxyFactory factory = new ProxyFactory(new Object());
+      factory.setInterfaces(Plain.class);
+      factory.addAdvice((MethodInterceptor) invocation -> "plain");
+      return (Plain) factory.getProxy();
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class CustomMapper {
+    static final ToolResultMapper MAPPER =
+        new ToolResultMapper(
+            JsonMapper.builder()
+                .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                .build());
+
+    @Bean
+    ToolResultMapper toolResultMapper() {
+      return MAPPER;
+    }
+  }
+
+  /** A structured result with a camelCase component. */
+  public record Person(String fullName) {}
+
+  /** A tool with a camelCase argument and a structured result. */
+  public static class People {
+    @ClewTool
+    public Person find(String firstName) {
+      return new Person(firstName + " Lovelace");
+    }
+  }
+
+  /** An interface that carries the annotation on its method only. */
+  public interface Annotated {
+    @ClewTool
+    String ping();
+  }
+
+  /** Implements {@link Annotated} without repeating the annotation. */
+  public static class UnannotatedImpl implements Annotated {
+    @Override
+    public String ping() {
+      return "pong";
+    }
+  }
+
+  /** Declares an annotated tool for subclasses. */
+  public static class Base {
+    @ClewTool
+    public String inherited() {
+      return "from base";
+    }
+  }
+
+  /** Inherits a tool without declaring one. */
+  public static class Derived extends Base {}
+
+  /** Discards notifications and responses: the handlers under test only return their result. */
+  private static final class NoSink implements ResponseSink {
+    @Override
+    public void notify(JsonRpcNotification n) {
+      // nothing is sent in these tests
+    }
+
+    @Override
+    public void respond(JsonRpcResponse r) {
+      // nothing is sent in these tests
+    }
+  }
+
+  private static Throwable rootCause(Throwable failure) {
+    Throwable current = failure;
+    while (current.getCause() != null) {
+      current = current.getCause();
+    }
+    return current;
+  }
+
+  private static JsonNode call(AssertableApplicationContext context, String method, String params) {
+    return context
+        .getBean(MethodRegistry.class)
+        .find(method)
+        .orElseThrow(() -> new AssertionError("No handler for " + method))
+        .handle(JSON.readTree(params), CTX, new NoSink());
+  }
+
+  private static JsonNode callTool(
+      AssertableApplicationContext context, String name, String arguments) {
+    return call(
+        context, "tools/call", "{\"name\":\"" + name + "\",\"arguments\":" + arguments + "}");
+  }
+
+  private static JsonNode serverInfo(AssertableApplicationContext context) {
+    return call(context, "server/discover", "{}")
+        .get("_meta")
+        .get("io.modelcontextprotocol/serverInfo");
+  }
+
+  /** Runs {@code runner}, which must start, and returns what the scanner logged at WARN. */
+  private static List<ILoggingEvent> scannerWarnings(
+      ApplicationContextRunner runner, ContextConsumer<AssertableApplicationContext> check) {
+    Logger scanner = (Logger) LoggerFactory.getLogger(ClewToolScanner.class);
+    ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    boolean additive = scanner.isAdditive();
+    scanner.setAdditive(false);
+    logs.start();
+    scanner.addAppender(logs);
+    try {
+      runner.run(context -> {
+        assertThat(context).hasNotFailed();
+        check.accept(context);
+      });
+    } finally {
+      scanner.detachAppender(logs);
+      scanner.setAdditive(additive);
+      logs.stop();
+    }
+    return logs.list.stream().filter(event -> event.getLevel() == Level.WARN).toList();
+  }
+
+  @BeforeEach
+  void reset_counters() {
+    ADVISED_CALLS.set(0);
+  }
+
+  @Nested
+  class Defaults {
+
+    @Test
+    void engine_present_with_defaults() {
+      runner.run(context -> {
+        assertThat(context).hasNotFailed();
+        assertThat(context).hasSingleBean(JsonRpcCodec.class);
+        assertThat(context).hasSingleBean(MethodRegistry.class);
+        assertThat(context).hasSingleBean(ToolRegistry.class);
+        assertThat(context).hasSingleBean(ToolSchemaGenerator.class);
+        assertThat(context).hasSingleBean(ToolResultMapper.class);
+        assertThat(context).hasSingleBean(ExceptionTranslators.class);
+        assertThat(context).hasSingleBean(ClewEngine.class);
+        MethodRegistry methods = context.getBean(MethodRegistry.class);
+        assertThat(methods.find("server/discover")).isPresent();
+        assertThat(methods.find("tools/list")).isPresent();
+        assertThat(methods.find("tools/call")).isPresent();
+      });
+    }
+
+    @Test
+    void server_identity_defaults_to_clew_server_and_zero_version() {
+      runner.run(context -> {
+        JsonNode info = serverInfo(context);
+        assertThat(info.get("name").asString()).isEqualTo("clew-server");
+        assertThat(info.get("version").asString()).isEqualTo("0.0.0");
+      });
+    }
+
+    @Test
+    void server_name_falls_back_to_the_spring_application_name() {
+      runner
+          .withPropertyValues("spring.application.name=orders")
+          .run(context ->
+              assertThat(serverInfo(context).get("name").asString()).isEqualTo("orders"));
+    }
+
+    @Test
+    void configured_identity_wins_over_the_application_name() {
+      runner
+          .withPropertyValues(
+              "spring.application.name=orders",
+              "clew.server.name=y",
+              "clew.server.version=2.1.0",
+              "clew.server.title=Why")
+          .run(context -> {
+            JsonNode info = serverInfo(context);
+            assertThat(info.get("name").asString()).isEqualTo("y");
+            assertThat(info.get("version").asString()).isEqualTo("2.1.0");
+            assertThat(info.get("title").asString()).isEqualTo("Why");
+          });
+    }
+
+    @Test
+    void startup_with_a_tool_logs_nothing_at_warn_or_above() {
+      Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+      ListAppender<ILoggingEvent> logs = new ListAppender<>();
+      logs.start();
+      root.addAppender(logs);
+      try {
+        runner.withBean(Greeter.class).run(context -> assertThat(context).hasNotFailed());
+      } finally {
+        root.detachAppender(logs);
+        logs.stop();
+      }
+
+      assertThat(logs.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN));
+    }
+
+    @Test
+    void no_tools_means_no_tools_capability() {
+      runner.run(context ->
+          assertThat(call(context, "server/discover", "{}").get("capabilities").has("tools"))
+              .isFalse());
+    }
+  }
+
+  @Nested
+  class Scanning {
+
+    @Test
+    void discovers_clew_tool_beans() {
+      runner
+          .withBean(Greeter.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ToolRegistry.class).find("greet")).isPresent();
+
+            JsonNode listed = call(context, "tools/list", "{}").get("tools");
+            assertThat(listed).hasSize(1);
+            assertThat(listed.get(0).get("name").asString()).isEqualTo("greet");
+
+            JsonNode result = callTool(context, "greet", "{\"name\":\"Ada\"}");
+            assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("Hello, Ada");
+          });
+    }
+
+    @Test
+    void discover_advertises_the_tools_capability_once_tools_are_scanned() {
+      runner
+          .withBean(Greeter.class)
+          .run(context ->
+              assertThat(call(context, "server/discover", "{}").get("capabilities").has("tools"))
+                  .isTrue());
+    }
+
+    @Test
+    void duplicate_tool_name_fails_startup_naming_both_beans() {
+      runner
+          .withBean("first", Greeter.class)
+          .withBean("second", OtherGreeter.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("greet")
+                .contains("first")
+                .contains("second")
+                .contains("Greeter.greet")
+                .contains("OtherGreeter.hello");
+          });
+    }
+  }
+
+  @Nested
+  class Overriding {
+
+    @Test
+    void a_user_tool_registry_replaces_the_default_and_receives_the_scanned_tools() {
+      ToolRegistry registry = new ToolRegistry();
+      runner
+          .withBean(ToolRegistry.class, () -> registry)
+          .withBean(People.class)
+          .run(context -> {
+            assertThat(context).hasSingleBean(ToolRegistry.class);
+            assertThat(registry.find("find")).isPresent();
+          });
+    }
+
+    @Test
+    void a_user_exception_translators_bean_replaces_the_default() {
+      ExceptionTranslators translators =
+          new ExceptionTranslators(
+              List.of(ClewExceptionTranslator.of(Teapot.class, e -> ToolError.of("user"))));
+      runner
+          .withBean(ExceptionTranslators.class, () -> translators)
+          .withBean(Brewer.class)
+          .run(context -> {
+            assertThat(context).hasSingleBean(ExceptionTranslators.class);
+            assertThat(context.getBean(ExceptionTranslators.class)).isSameAs(translators);
+            assertThat(callTool(context, "brew", "{}").toString()).contains("user");
+          });
+    }
+
+    @Test
+    void an_internal_type_is_not_an_override_seam() {
+      runner
+          .withUserConfiguration(CustomMapper.class)
+          .withBean(People.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                .rootCause()
+                .isInstanceOf(NoUniqueBeanDefinitionException.class);
+          });
+    }
+
+    @Test
+    void the_application_object_mapper_is_not_used_and_not_replaced() {
+      JsonMapper applicationMapper =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+      runner
+          .withBean(JsonMapper.class, () -> applicationMapper)
+          .withBean(People.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).getBeans(JsonMapper.class).hasSize(1);
+            assertThat(context.getBean(JsonMapper.class)).isSameAs(applicationMapper);
+
+            // Arguments bind by the camelCase parameter name, and the result keeps its names.
+            JsonNode result = callTool(context, "find", "{\"firstName\":\"Ada\"}");
+            assertThat(result.get("structuredContent").get("fullName").asString())
+                .isEqualTo("Ada Lovelace");
+            assertThat(result.has("resultType")).isTrue();
+            assertThat(result.has("result_type")).isFalse();
+            assertThat(call(context, "server/discover", "{}").has("supportedVersions")).isTrue();
+          });
+    }
+  }
+
+  @Nested
+  class Laziness {
+
+    @Test
+    void tools_are_discovered_and_callable_under_global_lazy_initialization() {
+      runner
+          .withInitializer(context ->
+              context.addBeanFactoryPostProcessor(new LazyInitializationBeanFactoryPostProcessor()))
+          .withBean(Greeter.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(MethodRegistry.class).find("tools/call")).isPresent();
+            JsonNode result = callTool(context, "greet", "{\"name\":\"Ada\"}");
+            assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("Hello, Ada");
+          });
+    }
+  }
+
+  @Nested
+  class Annotation_lookup {
+
+    @Test
+    void an_annotation_on_an_interface_method_only_is_not_registered_and_is_warned_about() {
+      Logger scanner = (Logger) LoggerFactory.getLogger(ClewToolScanner.class);
+      ListAppender<ILoggingEvent> logs = new ListAppender<>();
+      boolean additive = scanner.isAdditive();
+      scanner.setAdditive(false);
+      logs.start();
+      scanner.addAppender(logs);
+      try {
+        runner
+            .withBean("impl", UnannotatedImpl.class)
+            .run(context -> {
+              assertThat(context).hasNotFailed();
+              assertThat(context.getBean(ToolRegistry.class).find("ping")).isEmpty();
+            });
+      } finally {
+        scanner.detachAppender(logs);
+        scanner.setAdditive(additive);
+        logs.stop();
+      }
+
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                .contains("impl")
+                .contains("Annotated")
+                .contains("ping")
+                .contains("concrete");
+          });
+    }
+
+    @Test
+    void an_annotated_superclass_method_is_registered() {
+      runner
+          .withBean(Derived.class)
+          .run(context -> {
+            assertThat(context.getBean(ToolRegistry.class).find("inherited")).isPresent();
+            assertThat(
+                    callTool(context, "inherited", "{}")
+                        .get("content")
+                        .get(0)
+                        .get("text")
+                        .asString())
+                .isEqualTo("from base");
+          });
+    }
+
+    @Test
+    void a_prototype_scoped_tool_bean_is_skipped_with_a_warning_naming_it() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(
+                  "protoGreeter",
+                  Greeter.class,
+                  Greeter::new,
+                  definition -> definition.setScope("prototype")),
+              context -> assertThat(context.getBean(ToolRegistry.class).find("greet")).isEmpty());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("protoGreeter")
+                  .contains("prototype")
+                  .contains("singleton"));
+    }
+
+    @Test
+    void a_factory_bean_product_with_tools_is_skipped_with_a_warning_naming_it() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean("greeterFactory", GreeterFactory.class),
+              context -> assertThat(context.getBean(ToolRegistry.class).find("greet")).isEmpty());
+
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("greeterFactory")
+                  .contains("FactoryBean"));
+    }
+  }
+
+  @Nested
+  class Translators {
+
+    @Test
+    void the_higher_priority_translator_wins_end_to_end() {
+      runner
+          .withUserConfiguration(TranslatorsInDeclarationOrder.class)
+          .run(context -> {
+            JsonNode result = callTool(context, "brew", "{}");
+            assertThat(result.get("isError").asBoolean()).isTrue();
+            assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("high");
+          });
+    }
+  }
+
+  @Nested
+  class Proxies {
+
+    @Test
+    void a_cglib_proxied_bean_registers_and_runs_through_its_advice() {
+      runner
+          .withUserConfiguration(CglibProxiedGreeter.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode result = callTool(context, "greet", "{\"name\":\"Ada\"}");
+            assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("Hello, Ada");
+            assertThat(ADVISED_CALLS).hasValue(1);
+          });
+    }
+
+    @Test
+    void a_final_tool_method_on_a_proxied_bean_fails_startup() {
+      runner
+          .withUserConfiguration(CglibProxiedFinalGreeter.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("finalGreeter")
+                .contains("hail")
+                .contains("final");
+          });
+    }
+
+    @Test
+    void a_final_tool_method_on_a_plain_bean_is_fine() {
+      runner
+          .withBean(FinalGreeter.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ToolRegistry.class).find("hail")).isPresent();
+          });
+    }
+
+    @Test
+    void a_jdk_proxy_hiding_tool_methods_fails_startup_asking_for_class_based_proxies() {
+      runner
+          .withUserConfiguration(JdkProxiedService.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()).getMessage())
+                .contains("service")
+                .contains("ServiceImpl")
+                .contains("class-based");
+          });
+    }
+
+    @Test
+    void a_jdk_proxy_of_a_bean_without_tools_is_fine() {
+      runner
+          .withUserConfiguration(JdkProxiedPlain.class)
+          .run(context -> assertThat(context).hasNotFailed());
+    }
+  }
+}
