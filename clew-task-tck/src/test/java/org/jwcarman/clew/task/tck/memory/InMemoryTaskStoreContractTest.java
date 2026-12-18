@@ -22,10 +22,16 @@ import org.jwcarman.clew.task.tck.TaskStoreContract;
 
 class InMemoryTaskStoreContractTest extends TaskStoreContract {
 
-  private final TaskStore store = new InMemoryTaskStore(Clock.systemUTC());
+  private final Clock clock = Clock.systemUTC();
+  private final TaskStore store = new InMemoryTaskStore(clock);
 
   @Override
   protected TaskStore store() {
     return store;
+  }
+
+  @Override
+  protected Clock clock() {
+    return clock;
   }
 }

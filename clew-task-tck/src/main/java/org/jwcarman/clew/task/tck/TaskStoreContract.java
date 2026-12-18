@@ -84,6 +84,8 @@ public abstract class TaskStoreContract {
   private static final String ASKED = "asked";
   private static final String TWO = "two";
   private static final String NODE_PREFIX = "node-";
+  private static final String EMPTY = "";
+  private static final String ANONYMOUS_TASK_ID = "task-anonymous";
   private static final Duration TTL = Duration.ofHours(1);
   private static final long EXPIRY_SECONDS = TTL.toSeconds();
   private static final Duration TIMEOUT = Duration.ofSeconds(30);
@@ -96,7 +98,12 @@ public abstract class TaskStoreContract {
    */
   protected abstract TaskStore store();
 
-  /** Returns the clock the contract builds its records from; the system UTC clock by default. */
+  /**
+   * Returns the clock the contract builds its records from; the system UTC clock by default. An
+   * override must return the very clock the store under test uses: a store may judge expiry on
+   * reads by its own clock (the JDBC store does), so tasks built from another clock may read as
+   * expired, or not, when the contract expects otherwise.
+   */
   protected Clock clock() {
     return Clock.systemUTC();
   }
@@ -149,13 +156,26 @@ public abstract class TaskStoreContract {
     return task.withPhase(new TaskPhase(TaskState.WORKING, STATUS, at(1), null));
   }
 
-  /** A task waiting for input under {@link #KEY}, with no lease. */
+  /** A task waiting for input under {@code key}, with no lease. */
+  private TaskRecord waiting(String taskId, String principal, String key) {
+    return working(taskId, principal).awaitInput(key, pendingRequest(), journal(ASKED), at(2));
+  }
+
+  /** A task waiting for input under {@code key}, with no lease. */
   private TaskRecord waiting(String principal, String key) {
-    return working(TASK_ID, principal).awaitInput(key, pendingRequest(), journal(ASKED), at(2));
+    return waiting(TASK_ID, principal, key);
   }
 
   private TaskRecord waiting() {
     return waiting(ALICE, KEY);
+  }
+
+  /**
+   * A task resumed with the answer to its pending key, under {@code lease}, or with none: parked,
+   * waiting for a node with room to claim it.
+   */
+  private TaskRecord resumed(Lease lease) {
+    return waiting().resume(responses(KEY), lease, at(3));
   }
 
   private static ObjectNode pendingRequest() {
@@ -317,6 +337,29 @@ public abstract class TaskStoreContract {
       assertThat(content(created)).isEqualTo(content(task));
     }
 
+    /** An empty principal is a principal, stored as itself and never as anonymous. */
+    @Test
+    void an_empty_principal_is_stored_as_itself() {
+      TaskRecord task = working(TASK_ID, EMPTY);
+
+      store().create(task);
+
+      assertStored(task);
+      assertThat(store().get(TASK_ID)).map(read -> read.request().principal()).contains(EMPTY);
+    }
+
+    /** An empty status message is stored as itself, not as none. */
+    @Test
+    void an_empty_status_message_is_stored_as_itself() {
+      TaskRecord task =
+          working(TASK_ID).withPhase(new TaskPhase(TaskState.WORKING, EMPTY, at(1), null));
+
+      store().create(task);
+
+      assertStored(task);
+      assertThat(store().get(TASK_ID)).map(read -> read.phase().statusMessage()).contains(EMPTY);
+    }
+
     /** Every part of a record survives, the input and the lease included. */
     @Test
     void every_part_of_a_record_is_stored() {
@@ -375,6 +418,30 @@ public abstract class TaskStoreContract {
       assertApplied(after, before.claim(claim, at(30)));
     }
 
+    /** A parked task that was resumed with an answer is claimed, and keeps its answer. */
+    @Test
+    void a_parked_resumed_task_is_claimed_with_its_answer() {
+      TaskRecord before = stored(resumed(null));
+
+      Optional<TaskRecord> after = store().claim(TASK_ID, claim, at(5));
+
+      TaskRecord expected = before.claim(claim, at(5));
+      assertApplied(after, expected);
+      assertThat(expected.input().inputResponses().has(KEY)).isTrue();
+    }
+
+    /** A resumed task whose lease has expired is claimed, and keeps its answer. */
+    @Test
+    void a_resumed_task_whose_lease_has_expired_is_claimed_with_its_answer() {
+      TaskRecord before = stored(resumed(own()));
+
+      Optional<TaskRecord> after = store().claim(TASK_ID, claim, at(30));
+
+      TaskRecord expected = before.claim(claim, at(30));
+      assertApplied(after, expected);
+      assertThat(expected.input().inputResponses().has(KEY)).isTrue();
+    }
+
     /** A live lease keeps the task where it is. */
     @Test
     void a_live_lease_is_not_claimed() {
@@ -429,6 +496,28 @@ public abstract class TaskStoreContract {
 
       assertThat(after).isEmpty();
       assertStored(before);
+    }
+
+    /** A parked task that was resumed with an answer is not failed, and keeps its answer. */
+    @Test
+    void a_parked_resumed_task_is_not_failed_and_keeps_its_answer() {
+      TaskRecord before = stored(resumed(null));
+
+      assertThat(store().failAbandoned(TASK_ID, error(), at(5))).isEmpty();
+
+      assertStored(before);
+    }
+
+    /** A resumed task whose lease has expired fails, and its input is cleared. */
+    @Test
+    void a_resumed_task_whose_lease_has_expired_fails_and_its_input_is_cleared() {
+      TaskRecord before = stored(resumed(own()));
+
+      Optional<TaskRecord> after = store().failAbandoned(TASK_ID, error(), at(30));
+
+      TaskRecord expected = before.settle(TaskState.FAILED, error(), at(30));
+      assertApplied(after, expected);
+      assertThat(expected.input()).isNull();
     }
 
     /** The failed task's status message becomes its error's message. */
@@ -630,6 +719,17 @@ public abstract class TaskStoreContract {
       assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, REPORTED, at(7), null)));
     }
 
+    /** An empty message is stored as an empty message, not as none. */
+    @Test
+    void an_empty_message_is_kept_apart_from_none() {
+      TaskRecord before = stored(leased(own()));
+
+      assertThat(store().reportStatus(TASK_ID, own(), "", at(7))).isTrue();
+
+      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, "", at(7), null)));
+      assertThat(store().get(TASK_ID)).map(task -> task.phase().statusMessage()).contains("");
+    }
+
     /** A null message clears the status message. */
     @Test
     void a_null_message_clears_the_status_message() {
@@ -721,6 +821,31 @@ public abstract class TaskStoreContract {
       assertThat(store().settle(TASK_ID, own(), TaskState.FAILED, error(), at(8))).isTrue();
 
       assertStored(before.settle(TaskState.FAILED, error(), at(8)));
+    }
+
+    /** A task resumed under the held lease completes, and its input is cleared. */
+    @Test
+    void a_resumed_task_completes_and_its_input_is_cleared() {
+      TaskRecord before = stored(resumed(own()));
+
+      assertThat(store().settle(TASK_ID, own(), TaskState.COMPLETED, result(), at(8))).isTrue();
+
+      TaskRecord expected = before.settle(TaskState.COMPLETED, result(), at(8));
+      assertStored(expected);
+      assertThat(expected.input()).isNull();
+    }
+
+    /** A parked resumed task, once claimed, settles under the claim, and its input is cleared. */
+    @Test
+    void a_claimed_parked_task_settles_and_its_input_is_cleared() {
+      TaskRecord claimed = stored(resumed(null)).claim(own(), at(5));
+      assertThat(store().claim(TASK_ID, own(), at(5))).isPresent();
+
+      assertThat(store().settle(TASK_ID, own(), TaskState.COMPLETED, result(), at(8))).isTrue();
+
+      TaskRecord expected = claimed.settle(TaskState.COMPLETED, result(), at(8));
+      assertStored(expected);
+      assertThat(expected.input()).isNull();
     }
 
     /** A failed task's status message becomes its error's message. */
@@ -978,6 +1103,29 @@ public abstract class TaskStoreContract {
       assertApplied(after, before.resume(responses(KEY), lease, at(10)));
     }
 
+    /** A task owned by the empty principal is resumed by that principal. */
+    @Test
+    void an_empty_principal_resumes_its_own_task() {
+      TaskRecord before = stored(waiting(EMPTY, KEY));
+
+      Optional<TaskRecord> after = store().resume(TASK_ID, EMPTY, responses(KEY), lease, at(10));
+
+      assertApplied(after, before.resume(responses(KEY), lease, at(10)));
+    }
+
+    /** The empty principal is not anonymous: neither resumes the other's task. */
+    @Test
+    void the_empty_principal_and_anonymous_resume_nothing_of_each_other() {
+      TaskRecord owned = stored(waiting(EMPTY, KEY));
+      TaskRecord anonymousTask = stored(waiting(ANONYMOUS_TASK_ID, null, KEY));
+
+      assertThat(store().resume(TASK_ID, null, responses(KEY), lease, at(10))).isEmpty();
+      assertThat(store().resume(ANONYMOUS_TASK_ID, EMPTY, responses(KEY), lease, at(10))).isEmpty();
+
+      assertStored(owned);
+      assertStored(anonymousTask);
+    }
+
     /** Responses without the pending key resume nothing. */
     @Test
     void responses_without_the_pending_key_resume_nothing() {
@@ -1079,6 +1227,29 @@ public abstract class TaskStoreContract {
       assertThat(store().cancel(TASK_ID, null, at(11))).isTrue();
 
       assertStored(before.cancel(at(11)));
+    }
+
+    /** A task owned by the empty principal is cancelled by that principal. */
+    @Test
+    void an_empty_principal_cancels_its_own_task() {
+      TaskRecord before = stored(working(TASK_ID, EMPTY));
+
+      assertThat(store().cancel(TASK_ID, EMPTY, at(11))).isTrue();
+
+      assertStored(before.cancel(at(11)));
+    }
+
+    /** The empty principal is not anonymous: neither cancels the other's task. */
+    @Test
+    void the_empty_principal_and_anonymous_cancel_nothing_of_each_other() {
+      TaskRecord owned = stored(working(TASK_ID, EMPTY));
+      TaskRecord anonymousTask = stored(working(ANONYMOUS_TASK_ID, null));
+
+      assertThat(store().cancel(TASK_ID, null, at(11))).isFalse();
+      assertThat(store().cancel(ANONYMOUS_TASK_ID, EMPTY, at(11))).isFalse();
+
+      assertStored(owned);
+      assertStored(anonymousTask);
     }
 
     /** A terminal task stays as it is. */
