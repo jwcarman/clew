@@ -141,6 +141,12 @@ class ClewConfigurationMetadataTest {
     }
 
     @Test
+    void the_jdbc_table_name_default_is_listed() throws Exception {
+      assertThat(properties().get("clew.tasks.jdbc.table-name").get("defaultValue").asString())
+          .isEqualTo("clew_task");
+    }
+
+    @Test
     void the_metadata_lists_exactly_the_record_components() throws Exception {
       Set<String> expected = new TreeSet<>();
       addComponents(expected, "clew.server.", ClewProperties.Server.class);
@@ -148,6 +154,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.replay.", ClewProperties.Replay.class);
       addComponents(expected, "clew.tasks.", ClewProperties.Tasks.class);
       addComponents(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
+      addComponents(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addComponents(expected, "clew.banner.", ClewProperties.Banner.class);
 
       assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
@@ -227,6 +234,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.replay.", ClewProperties.Replay.class);
       addTypes(expected, "clew.tasks.", ClewProperties.Tasks.class);
       addTypes(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
+      addTypes(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addTypes(expected, "clew.banner.", ClewProperties.Banner.class);
 
       Map<String, String> listed = new HashMap<>();

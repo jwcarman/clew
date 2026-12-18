@@ -26,6 +26,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties"
     },
     {
+      "name": "clew.tasks.jdbc",
+      "type": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties"
+    },
+    {
       "name": "clew.banner",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
@@ -171,6 +176,13 @@
       "description": "What every task's Redis key starts with, when clew-task-redis keeps the tasks; the task ID follows it.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
       "defaultValue": "clew:task:"
+    },
+    {
+      "name": "clew.tasks.jdbc.table-name",
+      "type": "java.lang.String",
+      "description": "The table that keeps the tasks, when clew-task-jdbc keeps them: an identifier, optionally schema-qualified. Create it from the schema script for your database; clew never runs DDL.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties",
+      "defaultValue": "clew_task"
     },
     {
       "name": "clew.banner.enabled",

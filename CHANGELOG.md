@@ -482,6 +482,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   classpath and a `RedisConnectionFactory` bean, it is the task store. `clew.tasks.redis.key-prefix`
   sets the key prefix (default `clew:task:`). Without a connection factory, startup fails naming
   the cause unless `clew.tasks.store=memory`.
+- `clew-task-jdbc`: a JDBC `TaskStore` (`org.jwcarman.clew.task.jdbc.JdbcTaskStore`, public API)
+  that shares tasks between nodes and keeps them across restarts. Each task is one row with a
+  column for every part of the task; times are epoch milliseconds and the JSON trees are text.
+  Every operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets
+  only the columns it changes, so a lease renewal does not rewrite the journal. Each call runs in
+  a transaction of its own, so a task created inside an application transaction is kept even if
+  that transaction rolls back. Schemas for PostgreSQL, MySQL and H2 ship as
+  `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; you apply them yourself, as the store never
+  runs DDL. A task whose ttl is up reads as absent, and expired rows are deleted while tasks are
+  created, at most once a minute. With `clew-task-jdbc` on the classpath and a `DataSource` bean,
+  it is the task store. `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an
+  identifier, optionally schema-qualified). Without a `DataSource`, startup fails naming the cause
+  unless `clew.tasks.store=memory`.
 - `TaskJson` (`org.jwcarman.clew.engine.task`, public) writes the JSON trees of a task as text and
   reads them back with their exact numbers, for store implementations. `TaskRequest`,
   `TaskPhase` and `Lease` keep instants and the ttl to the millisecond.

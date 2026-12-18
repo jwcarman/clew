@@ -32,7 +32,10 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
-/** Runs with clew-task-redis on the classpath, which the other tests of this module do without. */
+/**
+ * Runs with clew-task-redis on the classpath and clew-task-jdbc hidden, so that Redis is the only
+ * durable store module.
+ */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewRedisTaskStoreAutoConfigurationTest {
 
@@ -41,6 +44,7 @@ class ClewRedisTaskStoreAutoConfigurationTest {
   /** Redis is configured but never contacted: a connection is made only when a task is stored. */
   private final ApplicationContextRunner withRedis =
       new ApplicationContextRunner()
+          .withClassLoader(new DurableStoreClasses(DurableStoreClasses.REDIS))
           .withConfiguration(
               AutoConfigurations.of(
                   DataRedisAutoConfiguration.class,
@@ -50,6 +54,7 @@ class ClewRedisTaskStoreAutoConfigurationTest {
 
   private final ApplicationContextRunner withoutRedis =
       new ApplicationContextRunner()
+          .withClassLoader(new DurableStoreClasses(DurableStoreClasses.REDIS))
           .withConfiguration(
               AutoConfigurations.of(
                   ClewRedisTaskStoreAutoConfiguration.class, ClewEngineAutoConfiguration.class));
@@ -102,6 +107,7 @@ class ClewRedisTaskStoreAutoConfigurationTest {
     @Test
     void a_connection_factory_alone_is_enough() {
       new ApplicationContextRunner()
+          .withClassLoader(new DurableStoreClasses(DurableStoreClasses.REDIS))
           .withConfiguration(
               AutoConfigurations.of(
                   ClewRedisTaskStoreAutoConfiguration.class, ClewEngineAutoConfiguration.class))
