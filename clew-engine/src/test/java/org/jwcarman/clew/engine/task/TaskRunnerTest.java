@@ -1656,6 +1656,10 @@ class TaskRunnerTest {
       });
 
       assertThat(heartbeat.delaysNanos()).hasSize(3);
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getThrowableProxy().getClassName())
+          .isEqualTo(Boom.class.getName());
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo(STORE_DOWN);
     }
 
     @Test

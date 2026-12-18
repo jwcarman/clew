@@ -24,6 +24,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
@@ -76,7 +78,8 @@ import tools.jackson.databind.node.ObjectNode;
  * dropped, as a later one replaces it.
  *
  * <p>The heartbeat is a one-shot job that schedules the next one when it ends, however it ends, so
- * nothing thrown in one tick stops the ticks after it.
+ * nothing thrown in one tick stops the ticks after it; what ends a tick abruptly, an {@link Error}
+ * included, is logged once at WARN.
  */
 public final class TaskRunner implements AutoCloseable {
 
@@ -469,7 +472,7 @@ public final class TaskRunner implements AutoCloseable {
       return;
     }
     long delay = settings.heartbeatInterval().toNanos();
-    ScheduledFuture<?> next = scheduler.schedule(this::tick, delay, TimeUnit.NANOSECONDS);
+    ScheduledFuture<?> next = scheduler.schedule(new Tick(), delay, TimeUnit.NANOSECONDS);
     heartbeat.set(next);
     // A close between the check above and the set cancelled the previous tick, not this one.
     if (closed) {
@@ -483,6 +486,36 @@ public final class TaskRunner implements AutoCloseable {
       beat();
     } finally {
       armHeartbeat();
+    }
+  }
+
+  /**
+   * One heartbeat as a task of its own, so that whatever ends it abruptly, an {@link Error}
+   * included, is logged once at WARN rather than kept unseen in the scheduler's future.
+   */
+  private final class Tick extends FutureTask<Void> {
+
+    Tick() {
+      super(TaskRunner.this::tick, null);
+    }
+
+    @Override
+    protected void done() {
+      if (isCancelled()) {
+        return;
+      }
+      try {
+        get();
+      } catch (ExecutionException e) {
+        Throwable cause = e.getCause();
+        LOG.warn(
+            "A heartbeat on node {} ended with {}; the next heartbeat runs as scheduled",
+            settings.nodeId(),
+            cause.getClass().getName(),
+            cause);
+      } catch (InterruptedException _) {
+        Thread.currentThread().interrupt();
+      }
     }
   }
 
