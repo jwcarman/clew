@@ -1,0 +1,132 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.engine.tool;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.internal.Cancellation;
+import org.jwcarman.clew.engine.jsonrpc.ClewException;
+import org.jwcarman.clew.model.CacheScope;
+import org.jwcarman.clew.model.CallToolResult;
+import org.jwcarman.clew.model.ListToolsResult;
+import org.jwcarman.clew.model.Tool;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/** The {@code tools/list} and {@code tools/call} method handlers. */
+public final class ToolHandlers {
+
+  private static final Logger LOG = LoggerFactory.getLogger(ToolHandlers.class);
+  private static final TypeReference<Map<String, Object>> SCHEMA_TYPE = new TypeReference<>() {};
+
+  private final ToolRegistry tools;
+  private final ToolResultMapper mapper;
+  private final ObjectMapper json;
+
+  /** Creates handlers over the registry. */
+  public ToolHandlers(ToolRegistry tools, ToolResultMapper mapper, ObjectMapper json) {
+    this.tools = Objects.requireNonNull(tools, "tools");
+    this.mapper = Objects.requireNonNull(mapper, "mapper");
+    this.json = Objects.requireNonNull(json, "json");
+  }
+
+  /**
+   * Registers {@code tools/list} and {@code tools/call}.
+   *
+   * <p>The {@code tools/list} result is built here, once, from the tools registered so far: tools
+   * do not change after startup, so no request does reflection or schema conversion. Register every
+   * tool before calling this.
+   */
+  public void registerWith(MethodRegistry registry) {
+    JsonNode listResult = json.valueToTree(listToolsResult());
+    registry.register("tools/list", (params, ctx, sink) -> listResult);
+    registry.register("tools/call", this::call);
+  }
+
+  private ListToolsResult listToolsResult() {
+    List<Tool> descriptors = tools.all().stream().map(this::descriptor).toList();
+    // Spec CacheScope: "private" is reusable only within one authorization context, the least
+    // sharing; "public" lets any client or intermediary serve it across contexts. Since clew does
+    // not yet know whether the tools differ per caller, it picks "private".
+    return new ListToolsResult(null, "complete", 0L, CacheScope.PRIVATE, descriptors, null);
+  }
+
+  private Tool descriptor(RegisteredTool tool) {
+    ToolSignature sig = tool.signature();
+    return new Tool(
+        sig.name(),
+        sig.title(),
+        sig.description(),
+        schema(tool.inputSchema()),
+        schema(tool.outputSchema()),
+        null,
+        null,
+        null);
+  }
+
+  private Map<String, Object> schema(ObjectNode node) {
+    return node == null ? null : json.convertValue(node, SCHEMA_TYPE);
+  }
+
+  private JsonNode call(JsonNode params, RequestContext ctx, ResponseSink sink) {
+    if (params == null || !params.isObject()) {
+      throw new ClewException.InvalidParams("tools/call params must be an object");
+    }
+    JsonNode name = params.get("name");
+    if (name == null || !name.isString() || name.asString().isEmpty()) {
+      throw new ClewException.InvalidParams("tools/call requires a tool name");
+    }
+    RegisteredTool tool =
+        tools
+            .find(name.asString())
+            .orElseThrow(() -> new ClewException.InvalidParams("Unknown tool: " + name.asString()));
+    JsonNode arguments = params.get("arguments");
+    if (arguments == null || arguments.isNull()) {
+      arguments = json.createObjectNode();
+    } else if (!arguments.isObject()) {
+      throw new ClewException.InvalidParams("tools/call arguments must be an object");
+    }
+    return json.valueToTree(invoke(tool, arguments));
+  }
+
+  private CallToolResult invoke(RegisteredTool tool, JsonNode arguments) {
+    try {
+      return mapper.map(tool.invoker().invoke(arguments));
+    } catch (RuntimeException e) {
+      if (Cancellation.isCancellation(e) || e instanceof ClewException) {
+        throw e;
+      }
+      if (e instanceof ToolArgumentException) {
+        return ToolResultMapper.error(e.getMessage());
+      }
+      LOG.debug("Tool {} failed", tool.signature().name(), e);
+      return ToolResultMapper.error(e.getMessage() != null ? e.getMessage() : simpleName(e));
+    }
+  }
+
+  private static String simpleName(Exception e) {
+    return e.getClass().getSimpleName();
+  }
+}

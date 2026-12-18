@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine;
 import java.util.Objects;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.internal.GuardedSink;
 import org.jwcarman.clew.engine.jsonrpc.ClewException;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -119,7 +120,7 @@ public final class ClewEngine {
 
   /** Returns the response for a failed request, or null if the request was cancelled. */
   private JsonRpcResponse failureResponse(JsonRpcRequest request, RuntimeException e) {
-    if (isCancellation(e)) {
+    if (Cancellation.isCancellation(e)) {
       LOG.debug("Request {} cancelled; no response sent", request.method());
       Thread.currentThread().interrupt();
       return null;
@@ -129,18 +130,6 @@ public final class ClewEngine {
     }
     LOG.warn("Unhandled exception in handler for {}", request.method(), e);
     return new JsonRpcError(request.id(), ErrorCodes.INTERNAL_ERROR, GENERIC_INTERNAL_ERROR, null);
-  }
-
-  private static boolean isCancellation(Throwable e) {
-    if (Thread.currentThread().isInterrupted()) {
-      return true;
-    }
-    for (Throwable t = e; t != null; t = t.getCause()) {
-      if (t instanceof InterruptedException) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /**

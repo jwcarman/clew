@@ -1,0 +1,58 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.engine.tool;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * The tools a server offers, in registration order.
+ *
+ * <p>Registration happens at startup, before requests are served. Lookups never lock: they read a
+ * concurrent map and a copy-on-write list.
+ */
+public final class ToolRegistry {
+
+  private final Map<String, RegisteredTool> byName = new ConcurrentHashMap<>();
+  private final List<RegisteredTool> ordered = new CopyOnWriteArrayList<>();
+
+  /**
+   * Registers a tool.
+   *
+   * @throws IllegalStateException if a tool of the same name is already registered
+   */
+  public void register(RegisteredTool tool) {
+    String name = tool.signature().name();
+    if (byName.putIfAbsent(name, tool) != null) {
+      throw new IllegalStateException("Tool already registered: " + name);
+    }
+    ordered.add(tool);
+  }
+
+  /** Returns every tool, in registration order. */
+  public List<RegisteredTool> all() {
+    return List.copyOf(ordered);
+  }
+
+  /** Returns the tool of that name, or empty if there is none. */
+  public Optional<RegisteredTool> find(String name) {
+    return Optional.ofNullable(byName.get(name));
+  }
+}

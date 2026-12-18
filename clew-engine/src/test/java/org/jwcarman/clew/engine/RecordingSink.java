@@ -21,7 +21,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 
 /** Test fake that records every notification and response in arrival order. */
-final class RecordingSink implements ResponseSink {
+public final class RecordingSink implements ResponseSink {
 
   private final List<Object> events = new ArrayList<>();
   private final List<JsonRpcResponse> responses = new ArrayList<>();
@@ -37,11 +37,11 @@ final class RecordingSink implements ResponseSink {
     responses.add(r);
   }
 
-  List<Object> events() {
+  public List<Object> events() {
     return events;
   }
 
-  List<JsonRpcResponse> responses() {
+  public List<JsonRpcResponse> responses() {
     return responses;
   }
 }
