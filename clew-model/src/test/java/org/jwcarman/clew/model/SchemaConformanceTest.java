@@ -87,11 +87,10 @@ class SchemaConformanceTest {
         Arguments.of(
             new Implementation(
                 "clew", "Clew", "0.1.0", "An MCP server", "https://example.com", List.of(icon()))),
-        Arguments.of(new ServerCapabilities(null, null, null, null, null, null, null)),
+        Arguments.of(new ServerCapabilities(null, null, null, null, null, null)),
         Arguments.of(
             new ServerCapabilities(
                 Map.of("x", Map.of()),
-                Map.of(),
                 Map.of(),
                 new ServerCapabilities.Prompts(true),
                 new ServerCapabilities.Resources(true, false),
@@ -105,7 +104,7 @@ class SchemaConformanceTest {
                 CacheScope.PUBLIC,
                 List.of(ProtocolVersion.CURRENT),
                 new ServerCapabilities(
-                    null, null, null, null, null, new ServerCapabilities.Tools(null), null),
+                    null, null, null, null, new ServerCapabilities.Tools(null), null),
                 null)),
         Arguments.of(
             new DiscoverResult(
@@ -116,7 +115,7 @@ class SchemaConformanceTest {
                 CacheScope.PRIVATE,
                 List.of(ProtocolVersion.CURRENT),
                 new ServerCapabilities(
-                    null, null, null, null, null, new ServerCapabilities.Tools(true), null),
+                    null, null, null, null, new ServerCapabilities.Tools(true), null),
                 "Use the tools")),
         Arguments.of(new ToolAnnotations(null, null, null, null, null)),
         Arguments.of(new ToolAnnotations("Weather", true, false, true, false)),
@@ -174,6 +173,14 @@ class SchemaConformanceTest {
         Arguments.of(
             new BlobResourceContents(
                 "file:///a.bin", "application/octet-stream", "aGk=", Map.of("k", "v"))));
+  }
+
+  static Stream<Arguments> contentBlockSamples() {
+    return samples().filter(a -> a.get()[0] instanceof ContentBlock);
+  }
+
+  static Stream<Arguments> resourceContentsSamples() {
+    return samples().filter(a -> a.get()[0] instanceof ResourceContents);
   }
 
   @Nested
@@ -242,6 +249,57 @@ class SchemaConformanceTest {
           MAPPER.readValue("{\"uri\":\"file:///a\",\"blob\":\"aGk=\"}", ResourceContents.class);
 
       assertThat(contents).isEqualTo(new BlobResourceContents("file:///a", null, "aGk=", null));
+    }
+  }
+
+  @Nested
+  class Round_trip {
+
+    @ParameterizedTest
+    @MethodSource("org.jwcarman.clew.model.SchemaConformanceTest#samples")
+    void reads_back_equal_as_its_concrete_class(Object sample) {
+      String json = MAPPER.writeValueAsString(sample);
+
+      Object read = MAPPER.readValue(json, sample.getClass());
+
+      assertThat(read).isEqualTo(sample);
+    }
+
+    @ParameterizedTest
+    @MethodSource("org.jwcarman.clew.model.SchemaConformanceTest#contentBlockSamples")
+    void reads_back_equal_as_content_block(ContentBlock sample) {
+      String json = MAPPER.writeValueAsString(sample);
+
+      ContentBlock read = MAPPER.readValue(json, ContentBlock.class);
+
+      assertThat(read).isEqualTo(sample).isExactlyInstanceOf(sample.getClass());
+    }
+
+    @ParameterizedTest
+    @MethodSource("org.jwcarman.clew.model.SchemaConformanceTest#resourceContentsSamples")
+    void reads_back_equal_as_resource_contents(ResourceContents sample) {
+      String json = MAPPER.writeValueAsString(sample);
+
+      ResourceContents read = MAPPER.readValue(json, ResourceContents.class);
+
+      assertThat(read).isEqualTo(sample).isExactlyInstanceOf(sample.getClass());
+    }
+
+    @Test
+    void reads_call_tool_request_params_from_raw_json() {
+      String json =
+          """
+          {"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+           "io.modelcontextprotocol/clientCapabilities":{}},
+           "name":"get_weather","arguments":{"city":"Paris"}}
+          """;
+
+      CallToolRequestParams params = MAPPER.readValue(json, CallToolRequestParams.class);
+
+      assertThat(params)
+          .isEqualTo(
+              new CallToolRequestParams(
+                  requestMeta(), "get_weather", Map.of("city", "Paris"), null, null));
     }
   }
 }

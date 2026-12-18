@@ -19,11 +19,14 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import java.util.Map;
 
-/** Spec type {@code ServerCapabilities}; only the tools capability is exercised so far. */
+/**
+ * Spec type {@code ServerCapabilities}; only the tools capability is exercised so far.
+ *
+ * <p>The {@code logging} capability is deliberately omitted because it is deprecated in 2026-07-28.
+ */
 @JsonInclude(Include.NON_NULL)
 public record ServerCapabilities(
     Map<String, Map<String, Object>> experimental,
-    Map<String, Object> logging,
     Map<String, Object> completions,
     Prompts prompts,
     Resources resources,
