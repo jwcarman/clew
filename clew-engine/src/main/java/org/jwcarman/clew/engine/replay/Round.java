@@ -156,7 +156,9 @@ public final class Round {
     /**
      * Records the journal.
      *
-     * @param journal the whole journal, a new tree that the recorder may keep but must not change
+     * @param journal the whole journal: a new array that the recorder may keep, but its entry
+     *     objects and their value nodes are shared with the round and the arrays recorded before,
+     *     and must never be changed
      */
     void record(ArrayNode journal);
   }
@@ -219,7 +221,7 @@ public final class Round {
       Objects.requireNonNull(executionId, "executionId");
       Objects.requireNonNull(arguments, "arguments");
       Objects.requireNonNull(sealedArguments, "sealedArguments");
-      Objects.requireNonNull(journal, "recorded");
+      Objects.requireNonNull(journal, "journal");
       Objects.requireNonNull(responses, "responses");
     }
   }
@@ -641,8 +643,10 @@ public final class Round {
   }
 
   private <T> T read(String name, JsonNode tree, JavaType type) {
+    // A tree type is returned as the tree itself, so the handler gets a copy of the journal's.
+    JsonNode source = type.isTypeOrSubTypeOf(JsonNode.class) ? tree.deepCopy() : tree;
     try {
-      return services.binding().treeToValue(tree, type);
+      return services.binding().treeToValue(source, type);
     } catch (JacksonException e) {
       throw notRoundTripped(name, e);
     }
@@ -815,7 +819,13 @@ public final class Round {
   /** Gives the journal to the recorder, if the round has one. */
   private void record() {
     if (mode.recorder() != null) {
-      mode.recorder().record(journalJson());
+      try {
+        mode.recorder().record(journalJson());
+      } catch (RuntimeException e) {
+        // Latched like any other stop, so a handler that swallows it cannot carry on.
+        stop = e;
+        throw e;
+      }
     }
   }
 

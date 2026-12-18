@@ -1461,6 +1461,43 @@ class RoundTest {
     }
 
     @Test
+    void a_task_begun_from_a_handoff_replays_its_elicits_and_runs_the_step_with_the_same_key() {
+      JsonNode arguments = JSON.readTree("{\"greeting\":\"Hi\"}");
+      Round handing =
+          new Round(
+              SERVICES,
+              new Round.Execution(
+                  EXEC, Journal.empty(), responses(ADA), object(FORM), arguments, arguments),
+              true);
+      handing.elicit(KEY, MESSAGE, Name.class);
+      doWork(handing);
+      List<StepKey> keys = new ArrayList<>();
+      Round task =
+          Round.forTask(
+              SERVICES,
+              new Round.TaskInputs(
+                  handing.executionId(), handing.journalJson(), null, null, handing.arguments()),
+              65_536,
+              journal -> {});
+
+      ElicitResult<Name> answer = task.elicit(KEY, MESSAGE, Name.class);
+      int result =
+          task.step(
+              "work",
+              Integer.class,
+              key -> {
+                keys.add(key);
+                return work.incrementAndGet();
+              });
+
+      assertThat(answer).isEqualTo(new Accepted<>(new Name("Ada")));
+      assertThat(result).isOne();
+      assertThat(keys).containsExactly(new StepKey(EXEC, "work", 1));
+      assertThat(task.arguments()).isEqualTo(arguments);
+      assertThat(task.suspended()).isFalse();
+    }
+
+    @Test
     void a_handler_with_no_elicits_hands_off_with_an_empty_journal() {
       Round round = handingOff(Journal.empty(), "{}");
 
@@ -1697,6 +1734,84 @@ class RoundTest {
           .isExactlyInstanceOf(ProtocolError.class)
           .extracting(e -> ((ProtocolError) e).code())
           .isEqualTo(ErrorCodes.MISSING_REQUIRED_CLIENT_CAPABILITY);
+    }
+
+    @Test
+    void a_json_node_step_result_is_the_handlers_own_copy() {
+      Round first = task(Journal.empty(), null);
+      ObjectNode fresh = first.step("node", ObjectNode.class, key -> object("{\"a\":1}"));
+      fresh.put("a", 99);
+      ArrayNode journal = first.journalJson();
+      ArrayNode copy = journal.deepCopy();
+
+      assertThat(recorded.getLast().get(0).get("v")).isEqualTo(object("{\"a\":1}"));
+      assertThat(journal.get(0).get("v")).isEqualTo(object("{\"a\":1}"));
+      assertThat(first.journal().encodedSize(JSON))
+          .isEqualTo(JSON.writeValueAsBytes(journal).length);
+
+      Round second =
+          Round.forTask(
+              SERVICES,
+              new Round.TaskInputs(EXEC, journal, null, object(FORM), NO_ARGUMENTS),
+              65_536,
+              recorded::add);
+      ObjectNode replayed = second.step("node", ObjectNode.class, never());
+      replayed.put("a", 7);
+      JsonNode untyped = second.journalJson().get(0).get("v");
+      Round third =
+          Round.forTask(
+              SERVICES,
+              new Round.TaskInputs(EXEC, journal, null, object(FORM), NO_ARGUMENTS),
+              65_536,
+              recorded::add);
+      ObjectNode again = third.step("node", ObjectNode.class, never());
+      JsonNode untypedFresh = third.step("tree", JsonNode.class, key -> object("{\"b\":2}"));
+      ((ObjectNode) untypedFresh).put("b", 3);
+
+      assertThat(journal).isEqualTo(copy);
+      assertThat(untyped).isEqualTo(object("{\"a\":1}"));
+      assertThat(again).isEqualTo(object("{\"a\":1}")).isNotSameAs(journal.get(0).get("v"));
+      assertThat(recorded.getLast().get(1).get("v")).isEqualTo(object("{\"b\":2}"));
+    }
+
+    @Test
+    void a_recorder_failure_latches() {
+      IllegalStateException lost = new IllegalStateException("lease lost");
+      AtomicInteger runs = new AtomicInteger();
+      Round round =
+          Round.forTask(
+              SERVICES,
+              inputs(Journal.empty(), null),
+              65_536,
+              journal -> {
+                throw lost;
+              });
+
+      Throwable first = catchThrowable(() -> round.step("a", String.class, key -> "A"));
+      Throwable next =
+          catchThrowable(() -> round.step("b", String.class, key -> "B" + runs.incrementAndGet()));
+      Throwable elicit = askName(round);
+
+      assertThat(first).isSameAs(lost);
+      assertThat(next).isSameAs(lost);
+      assertThat(elicit).isSameAs(lost);
+      assertThat(runs).hasValue(0);
+    }
+
+    @Test
+    void arrays_recorded_earlier_stay_unchanged_after_later_appends() {
+      Round round = task(pendingName(), ADA);
+      round.step("a", String.class, never());
+      round.elicit(KEY, MESSAGE, Name.class);
+      ArrayNode answered = recorded.getFirst();
+      ArrayNode snapshot = answered.deepCopy();
+
+      round.step("b", String.class, key -> "B");
+      round.step("c", String.class, key -> "C");
+
+      assertThat(recorded).hasSize(3);
+      assertThat(recorded.getFirst()).isSameAs(answered).isEqualTo(snapshot).hasSize(2);
+      assertThat(recorded.get(1)).hasSize(3);
     }
 
     @Test

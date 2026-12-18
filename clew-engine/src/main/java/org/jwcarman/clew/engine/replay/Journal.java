@@ -23,6 +23,7 @@ import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -36,7 +37,9 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>The encoded size is kept as the journal grows: each entry is written once, the first time a
  * size is asked for after it was added, so sizing a journal after every append costs as much in all
- * as writing it once. Every size must be asked for with the same wire mapper.
+ * as writing it once. Every size must be asked for with the same wire mapper. Each entry's wire
+ * object is built once, when the entry is added, and shared by every {@link #toJson} array: those
+ * objects and the values in them must never be changed.
  */
 final class Journal {
 
@@ -44,15 +47,19 @@ final class Journal {
   private static final String NAME = "n";
   private static final String FINGERPRINT = "f";
   private static final String VALUE = "v";
-  private static final Journal EMPTY = new Journal(List.of(), Sizes.NONE);
+  private static final Journal EMPTY = new Journal(List.of(), List.of(), Sizes.NONE);
 
   private final List<JournalEntry> entries;
+
+  /** Each entry's wire object, by position. */
+  private final List<ObjectNode> nodes;
 
   /** The encoded sizes of the entries known so far; replaced, never changed, as more are known. */
   private Sizes sizes;
 
-  private Journal(List<JournalEntry> entries, Sizes sizes) {
+  private Journal(List<JournalEntry> entries, List<ObjectNode> nodes, Sizes sizes) {
     this.entries = entries;
+    this.nodes = nodes;
     this.sizes = sizes;
   }
 
@@ -94,8 +101,10 @@ final class Journal {
     }
     List<JournalEntry> copy = new ArrayList<>(entries);
     copy.add(entry);
+    List<ObjectNode> nodesCopy = new ArrayList<>(nodes);
+    nodesCopy.add(node(entry));
     // Every entry sized here is still in the copy, unchanged.
-    return new Journal(List.copyOf(copy), sizes);
+    return new Journal(List.copyOf(copy), List.copyOf(nodesCopy), sizes);
   }
 
   /**
@@ -108,13 +117,16 @@ final class Journal {
     JournalEntry last =
         pending().orElseThrow(() -> new IllegalStateException("The journal has no pending entry"));
     List<JournalEntry> copy = new ArrayList<>(entries);
-    copy.set(last.position(), last.withValue(value));
+    JournalEntry answered = last.withValue(value);
+    copy.set(last.position(), answered);
+    List<ObjectNode> nodesCopy = new ArrayList<>(nodes);
+    nodesCopy.set(last.position(), node(answered));
     Sizes known = sizes;
     if (known.count() == entries.size()) {
       // The answered entry was sized while pending: drop it, keep the rest.
       known = new Sizes(known.count() - 1, known.bytes() - known.lastBytes(), Sizes.UNKNOWN);
     }
-    return new Journal(List.copyOf(copy), known);
+    return new Journal(List.copyOf(copy), List.copyOf(nodesCopy), known);
   }
 
   /** The entry at {@code position}, if there is one. */
@@ -141,14 +153,13 @@ final class Journal {
   /** The journal as clew's wire JSON, built with clew's wire mapper. */
   ArrayNode toJson(ObjectMapper wire) {
     ArrayNode array = wire.createArrayNode();
-    for (JournalEntry entry : entries) {
-      array.add(toJson(wire, entry));
-    }
+    nodes.forEach(array::add);
     return array;
   }
 
-  private static ObjectNode toJson(ObjectMapper wire, JournalEntry entry) {
-    ObjectNode node = wire.createObjectNode();
+  /** The entry's wire object: a container clew builds, holding the entry's value tree. */
+  private static ObjectNode node(JournalEntry entry) {
+    ObjectNode node = JsonNodeFactory.instance.objectNode();
     node.put(KIND, entry.kind().wireName());
     node.put(NAME, entry.name());
     node.put(FINGERPRINT, entry.fingerprint());
@@ -169,7 +180,7 @@ final class Journal {
       int bytes = known.bytes();
       int last = known.lastBytes();
       for (int i = count; i < entries.size(); i++) {
-        last = wire.writeValueAsBytes(toJson(wire, entries.get(i))).length;
+        last = wire.writeValueAsBytes(nodes.get(i)).length;
         bytes += last;
       }
       // Sizes is immutable, so a racing reader sees either the old or the new one, both correct.
@@ -191,11 +202,14 @@ final class Journal {
       throw new IllegalArgumentException("A journal must be a JSON array");
     }
     List<JournalEntry> entries = new ArrayList<>(node.size());
+    List<ObjectNode> nodes = new ArrayList<>(node.size());
     int last = node.size() - 1;
     for (int position = 0; position <= last; position++) {
-      entries.add(entry(node.get(position), position, position == last));
+      JournalEntry entry = entry(node.get(position), position, position == last);
+      entries.add(entry);
+      nodes.add(node(entry));
     }
-    return new Journal(List.copyOf(entries), Sizes.NONE);
+    return new Journal(List.copyOf(entries), List.copyOf(nodes), Sizes.NONE);
   }
 
   private static JournalEntry entry(JsonNode node, int position, boolean isLast) {

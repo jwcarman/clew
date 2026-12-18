@@ -1475,6 +1475,22 @@ class ReplayTest {
     }
 
     @Test
+    void over_the_cap_wins_over_a_handoff() {
+      replay = replay(60);
+      ReplayRequest request = request(null, null);
+
+      Throwable thrown = catchThrowable(() -> handOff(request, this::worker));
+
+      assertThat(thrown).isExactlyInstanceOf(InternalError.class).hasMessage("Internal error");
+      assertThat(started).isEmpty();
+      assertThat(work).hasValue(0);
+      assertThat(logged(Level.WARN))
+          .singleElement()
+          .asString()
+          .startsWith("The journal of tool 'greet' is ");
+    }
+
+    @Test
     void a_failure_wins_over_a_handoff() {
       ReplayRequest request = request(null, "{\"user_name\":{\"action\":\"bogus\"}}");
 

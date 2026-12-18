@@ -428,5 +428,20 @@ class JournalTest {
       assertThat(afterFirst).isOne();
       assertThat(writes).hasValue(1);
     }
+
+    @Test
+    void entry_trees_are_built_once_and_answers_get_new_ones() {
+      Journal one = Journal.empty().append(step(0, "a", tree("1")));
+      Journal pending = one.append(elicit(1, "b", null));
+      Journal answered = pending.answer(tree("{\"action\":\"decline\"}"));
+      ArrayNode before = pending.toJson(wire);
+      ArrayNode after = answered.toJson(wire);
+
+      assertThat(one.toJson(wire).get(0)).isSameAs(after.get(0)).isSameAs(before.get(0));
+      assertThat(after.get(1)).isNotSameAs(before.get(1));
+      assertThat(before.get(1).has("v")).isFalse();
+      assertThat(after.get(1).get("v")).isEqualTo(tree("{\"action\":\"decline\"}"));
+      assertThat(before).isNotSameAs(pending.toJson(wire));
+    }
   }
 }
