@@ -231,11 +231,13 @@ public final class TaskRunner implements AutoCloseable {
     Instant now = clock.instant();
     String taskId = initial.taskId();
     if (!reserve()) {
-      LOG.debug(
-          "Node {} is at {}; task {} waits for a takeover",
-          settings.nodeId(),
-          MAX_RUNNING,
-          TaskIds.shortId(taskId));
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "Node {} is at {}; task {} waits for a takeover",
+            settings.nodeId(),
+            MAX_RUNNING,
+            TaskIds.shortId(taskId));
+      }
       return store.create(initial.withLease(null));
     }
     TaskRecord created;
@@ -291,11 +293,13 @@ public final class TaskRunner implements AutoCloseable {
       return store.resume(taskId, owner, inputResponses, null, now);
     }
     if (!reserve()) {
-      LOG.debug(
-          "Node {} is at {}; task {} waits for a takeover",
-          settings.nodeId(),
-          MAX_RUNNING,
-          TaskIds.shortId(taskId));
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "Node {} is at {}; task {} waits for a takeover",
+            settings.nodeId(),
+            MAX_RUNNING,
+            TaskIds.shortId(taskId));
+      }
       return store.resume(taskId, owner, inputResponses, null, now);
     }
     Lease lease = newLease(taskId, now);
@@ -362,11 +366,13 @@ public final class TaskRunner implements AutoCloseable {
       return Optional.empty();
     }
     if (!reserve()) {
-      LOG.debug(
-          "Node {} is at {}; task {} is left to another node",
-          settings.nodeId(),
-          MAX_RUNNING,
-          TaskIds.shortId(taskId));
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "Node {} is at {}; task {} is left to another node",
+            settings.nodeId(),
+            MAX_RUNNING,
+            TaskIds.shortId(taskId));
+      }
       return Optional.empty();
     }
     Lease lease = newLease(taskId, now);
@@ -393,10 +399,12 @@ public final class TaskRunner implements AutoCloseable {
     Objects.requireNonNull(taskId, "taskId");
     TaskExecution execution = executions.get(taskId);
     if (execution != null) {
-      LOG.debug(
-          "Task {} was cancelled; its execution on node {} stops",
-          TaskIds.shortId(taskId),
-          settings.nodeId());
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "Task {} was cancelled; its execution on node {} stops",
+            TaskIds.shortId(taskId),
+            settings.nodeId());
+      }
       execution.stop();
     }
   }
@@ -431,10 +439,12 @@ public final class TaskRunner implements AutoCloseable {
     String taskId = execution.taskId();
     for (Lease held : execution.leases()) {
       if (released(execution, held)) {
-        LOG.debug(
-            "Node {} closed and released the lease of task {}",
-            settings.nodeId(),
-            TaskIds.shortId(taskId));
+        if (LOG.isDebugEnabled()) {
+          LOG.debug(
+              "Node {} closed and released the lease of task {}",
+              settings.nodeId(),
+              TaskIds.shortId(taskId));
+        }
         return;
       }
     }
@@ -492,12 +502,14 @@ public final class TaskRunner implements AutoCloseable {
     String tool = read.request().toolName();
     TaskWork work = workFor.apply(tool);
     if (work == null) {
-      LOG.debug(
-          "Task {} runs tool '{}', which is not registered on node {}; nothing of it runs here,"
-              + " and a node that has the tool claims it",
-          TaskIds.shortId(read.taskId()),
-          tool,
-          settings.nodeId());
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "Task {} runs tool '{}', which is not registered on node {}; nothing of it runs here,"
+                + " and a node that has the tool claims it",
+            TaskIds.shortId(read.taskId()),
+            tool,
+            settings.nodeId());
+      }
     }
     return work;
   }
@@ -672,10 +684,12 @@ public final class TaskRunner implements AutoCloseable {
   /** Stops an execution of a task that a new one replaced on the map, unless it already stopped. */
   private void stopReplaced(TaskExecution earlier) {
     if (earlier != null && !earlier.stopped()) {
-      LOG.debug(
-          "Task {} moved on under a new lease; its earlier execution on node {} stops",
-          TaskIds.shortId(earlier.taskId()),
-          settings.nodeId());
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "Task {} moved on under a new lease; its earlier execution on node {} stops",
+            TaskIds.shortId(earlier.taskId()),
+            settings.nodeId());
+      }
       earlier.stop();
     }
   }
@@ -690,14 +704,16 @@ public final class TaskRunner implements AutoCloseable {
     if (!store.settle(created.taskId(), created.lease(), TaskState.FAILED, error, now)) {
       return store.get(created.taskId()).orElse(created);
     }
-    LOG.warn(
-        "Task {} (tool '{}') was created but could not start on node {}; the task failed with"
-            + " \"{}\"",
-        TaskIds.shortId(created.taskId()),
-        created.request().toolName(),
-        settings.nodeId(),
-        ErrorCodes.INTERNAL_ERROR_MESSAGE,
-        cause);
+    if (LOG.isWarnEnabled()) {
+      LOG.warn(
+          "Task {} (tool '{}') was created but could not start on node {}; the task failed with"
+              + " \"{}\"",
+          TaskIds.shortId(created.taskId()),
+          created.request().toolName(),
+          settings.nodeId(),
+          ErrorCodes.INTERNAL_ERROR_MESSAGE,
+          cause);
+    }
     // Only this lease could have changed the task since it was created, so this is what is stored.
     return created.settle(TaskState.FAILED, error, now);
   }
@@ -919,12 +935,14 @@ public final class TaskRunner implements AutoCloseable {
       }
     }
     if (firstFailure != null) {
-      LOG.warn(
-          "Renewing the lease of task {} failed ({} failed in this heartbeat); the next heartbeat"
-              + " tries again",
-          TaskIds.shortId(firstTask),
-          failures,
-          firstFailure);
+      if (LOG.isWarnEnabled()) {
+        LOG.warn(
+            "Renewing the lease of task {} failed ({} failed in this heartbeat); the next heartbeat"
+                + " tries again",
+            TaskIds.shortId(firstTask),
+            failures,
+            firstFailure);
+      }
     }
   }
 
@@ -943,10 +961,12 @@ public final class TaskRunner implements AutoCloseable {
       execution.renewed(renewed);
       return;
     }
-    LOG.debug(
-        "Task {} is cancelled, expired or under another lease; stopping it on node {}",
-        TaskIds.shortId(execution.taskId()),
-        settings.nodeId());
+    if (LOG.isDebugEnabled()) {
+      LOG.debug(
+          "Task {} is cancelled, expired or under another lease; stopping it on node {}",
+          TaskIds.shortId(execution.taskId()),
+          settings.nodeId());
+    }
     execution.stop();
   }
 
@@ -1044,10 +1064,12 @@ public final class TaskRunner implements AutoCloseable {
     // supersede under its fresh lease.
     executions.remove(taskId, execution);
     if (execution.stopped()) {
-      LOG.debug(
-          "Task {} was stopped on node {}; its outcome was discarded",
-          TaskIds.shortId(taskId),
-          settings.nodeId());
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "Task {} was stopped on node {}; its outcome was discarded",
+            TaskIds.shortId(taskId),
+            settings.nodeId());
+      }
     } else {
       // A work that left its thread interrupted must not fail the store call.
       Thread.interrupted();
@@ -1178,12 +1200,15 @@ public final class TaskRunner implements AutoCloseable {
               "Writing the status of task {} failed; the report was dropped and the task goes on",
               shortId,
               e);
-      case REPEAT ->
+      case REPEAT -> {
+        if (LOG.isWarnEnabled()) {
           LOG.warn(
-              "Writing the status of task {} still fails ({}); reports are dropped and the task goes"
-                  + " on",
+              "Writing the status of task {} still fails ({}); reports are dropped and the task"
+                  + " goes on",
               shortId,
               e.toString());
+        }
+      }
       case QUIET -> LOG.debug("Writing the status of task {} failed", shortId);
     }
   }

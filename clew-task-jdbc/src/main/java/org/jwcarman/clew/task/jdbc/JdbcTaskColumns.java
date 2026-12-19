@@ -50,6 +50,8 @@ import tools.jackson.databind.node.ObjectNode;
  */
 final class JdbcTaskColumns {
 
+  private static final String IS_NULL = "is null";
+
   /** The task's ID, the primary key. */
   static final String TASK_ID = "task_id";
 
@@ -310,7 +312,7 @@ final class JdbcTaskColumns {
   private static String required(ResultSet row, String column) throws SQLException {
     String value = row.getString(column);
     if (value == null) {
-      throw invalid(column, "is null");
+      throw invalid(column, IS_NULL);
     }
     return value;
   }
@@ -318,7 +320,7 @@ final class JdbcTaskColumns {
   private static long requiredNumber(ResultSet row, String column) throws SQLException {
     Long value = row.getObject(column, Long.class);
     if (value == null) {
-      throw invalid(column, "is null");
+      throw invalid(column, IS_NULL);
     }
     return value;
   }
@@ -326,7 +328,7 @@ final class JdbcTaskColumns {
   private static int requiredInt(ResultSet row, String column) throws SQLException {
     Integer value = row.getObject(column, Integer.class);
     if (value == null) {
-      throw invalid(column, "is null");
+      throw invalid(column, IS_NULL);
     }
     return value;
   }

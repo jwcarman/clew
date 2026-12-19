@@ -184,7 +184,7 @@ class RedisTaskStoreTest {
     @Test
     void an_active_task_joins_both_sets_scored_by_its_expiry() {
       new RedisTaskStore(redis, PREFIX, CLOCK).create(task());
-      double expiry = CREATED_AT.plus(TTL).toEpochMilli();
+      double expiry = (double) CREATED_AT.plus(TTL).toEpochMilli();
 
       assertThat(redis.opsForZSet().score(ACTIVE, KEY)).isEqualTo(expiry);
       assertThat(redis.opsForZSet().score(ALICE_SET, KEY)).isEqualTo(expiry);

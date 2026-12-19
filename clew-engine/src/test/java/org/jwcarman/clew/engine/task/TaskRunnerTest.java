@@ -2528,8 +2528,9 @@ class TaskRunnerTest {
         store.create(unleased(ID));
         store.failNext(Write.CLAIM, 1);
         TaskWork work = (t, ctx) -> RESULT;
+        TaskRecord read = stored();
 
-        assertThatThrownBy(() -> single.takeOverIfAbandoned(stored(), tool -> work))
+        assertThatThrownBy(() -> single.takeOverIfAbandoned(read, tool -> work))
             .isInstanceOf(IllegalStateException.class)
             .hasMessage(HookedStore.STORE_DOWN);
         assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
@@ -2870,16 +2871,14 @@ class TaskRunnerTest {
               1_048_576,
               NODE_A,
               new TaskSettings.Limits(256, STATUS_INTERVAL, 1, 10_000, 100));
-      TaskRunner strict = new TaskRunner(store, once, SERVICES, clock, threads, heartbeat, sleeper);
-      try {
+      try (TaskRunner strict =
+          new TaskRunner(store, once, SERVICES, clock, threads, heartbeat, sleeper)) {
         TaskRecord read = abandoned(0);
 
         strict.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT);
 
         assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
         assertThat(stored().attempts()).isOne();
-      } finally {
-        strict.close();
       }
     }
   }
