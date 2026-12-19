@@ -501,15 +501,13 @@ public final class TaskRunner implements AutoCloseable {
   private TaskWork workOf(TaskRecord read, Function<String, TaskWork> workFor) {
     String tool = read.request().toolName();
     TaskWork work = workFor.apply(tool);
-    if (work == null) {
-      if (LOG.isDebugEnabled()) {
-        LOG.debug(
-            "Task {} runs tool '{}', which is not registered on node {}; nothing of it runs here,"
-                + " and a node that has the tool claims it",
-            TaskIds.shortId(read.taskId()),
-            tool,
-            settings.nodeId());
-      }
+    if (work == null && LOG.isDebugEnabled()) {
+      LOG.debug(
+          "Task {} runs tool '{}', which is not registered on node {}; nothing of it runs here,"
+              + " and a node that has the tool claims it",
+          TaskIds.shortId(read.taskId()),
+          tool,
+          settings.nodeId());
     }
     return work;
   }
@@ -934,15 +932,13 @@ public final class TaskRunner implements AutoCloseable {
         }
       }
     }
-    if (firstFailure != null) {
-      if (LOG.isWarnEnabled()) {
-        LOG.warn(
-            "Renewing the lease of task {} failed ({} failed in this heartbeat); the next heartbeat"
-                + " tries again",
-            TaskIds.shortId(firstTask),
-            failures,
-            firstFailure);
-      }
+    if (firstFailure != null && LOG.isWarnEnabled()) {
+      LOG.warn(
+          "Renewing the lease of task {} failed ({} failed in this heartbeat); the next heartbeat"
+              + " tries again",
+          TaskIds.shortId(firstTask),
+          failures,
+          firstFailure);
     }
   }
 
@@ -1195,21 +1191,19 @@ public final class TaskRunner implements AutoCloseable {
    */
   private void statusFailed(TaskExecution execution, Instant now, RuntimeException e) {
     String shortId = TaskIds.shortId(execution.taskId());
+    String cause = e.toString();
     switch (execution.statusFailed(now, settings.leaseDuration())) {
       case FIRST ->
           LOG.warn(
               "Writing the status of task {} failed; the report was dropped and the task goes on",
               shortId,
               e);
-      case REPEAT -> {
-        if (LOG.isWarnEnabled()) {
+      case REPEAT ->
           LOG.warn(
               "Writing the status of task {} still fails ({}); reports are dropped and the task"
                   + " goes on",
               shortId,
-              e.toString());
-        }
-      }
+              cause);
       case QUIET -> LOG.debug("Writing the status of task {} failed", shortId);
     }
   }
