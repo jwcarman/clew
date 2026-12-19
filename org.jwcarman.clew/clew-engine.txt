@@ -977,15 +977,15 @@ classPath:
 - {name: org.jwcarman.clew.engine.task.TaskRequest, hash: 507281986, hierarchicalHash: 1e3c8242}
 - {name: org.jwcarman.clew.engine.task.TaskRequest$Builder, hash: 1560097211, hierarchicalHash: 7b39b3fd}
 - {name: org.jwcarman.clew.engine.task.TaskRequestTest, hash: 2562422799, hierarchicalHash: 98bb780f}
-- {name: org.jwcarman.clew.engine.task.TaskRunner, hash: 1166961430, hierarchicalHash: 458e6b16}
-- {name: org.jwcarman.clew.engine.task.TaskRunner$1, hash: 3849517900, hierarchicalHash: 12b016662}
-- {name: org.jwcarman.clew.engine.task.TaskRunner$Settlement, hash: 2059243282, hierarchicalHash: c04bfa28}
-- {name: org.jwcarman.clew.engine.task.TaskRunner$Tick, hash: 1599579644, hierarchicalHash: a4e61112}
+- {name: org.jwcarman.clew.engine.task.TaskRunner, hash: 1214427759, hierarchicalHash: 4862b26f}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$1, hash: 3954113375, hierarchicalHash: 13411adce}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$Settlement, hash: 798527383, hierarchicalHash: 77fb4206}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$Tick, hash: 175548138, hierarchicalHash: 52d95959}
 - {name: org.jwcarman.clew.engine.task.TaskRunnerTest, hash: 3611156196, hierarchicalHash: d73ddee4}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Attempts, hash: 2104866894, hierarchicalHash: 154b39732}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Attempts, hash: 210993685, hierarchicalHash: e3d160f9}
 - {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Blocking, hash: 2050460985, hierarchicalHash: 151756c1d}
 - {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Boom, hash: 219386112, hierarchicalHash: e4516fe4}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Closing, hash: 1021476016, hierarchicalHash: 114205b94}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Closing, hash: 3722149184, hierarchicalHash: 1b5195c24}
 - {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Failed_status, hash: 3461838933,
   hierarchicalHash: 1a5955739}
 - {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Fencing_and_failures, hash: 2893412687,
@@ -1006,12 +1006,12 @@ classPath:
   hierarchicalHash: f0f6aaa6}
 - {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Running_cap, hash: 66325693, hierarchicalHash: db31eba1}
 - {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Stale, hash: 1655261599, hierarchicalHash: '139e72883'}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Stale_reads, hash: 1777555211,
-  hierarchicalHash: 1413135ef}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Stale_reads, hash: 1599166121,
+  hierarchicalHash: 1368f358d}
 - {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Status_throttle, hash: 2315238662,
   hierarchicalHash: 1613d9bea}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Store_errors, hash: 3767711384,
-  hierarchicalHash: 1b7d0957c}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Store_errors, hash: 285600265,
+  hierarchicalHash: e843c8ed}
 - {name: org.jwcarman.clew.engine.task.TaskSettings, hash: 2839759049, hierarchicalHash: a94348c9}
 - {name: org.jwcarman.clew.engine.task.TaskSettings$Limits, hash: 4126017015, hierarchicalHash: 19f314ec0}
 - {name: org.jwcarman.clew.engine.task.TaskSettingsTest, hash: 3115022712, hierarchicalHash: b9ab7978}
@@ -1044,8 +1044,8 @@ classPath:
 - {name: org.jwcarman.clew.engine.task.wire.CountingTaskStore, hash: 1484845472, hierarchicalHash: 5880f1a0}
 - {name: org.jwcarman.clew.engine.task.wire.TaskHandlers, hash: 561643588, hierarchicalHash: 217a0044}
 - {name: org.jwcarman.clew.engine.task.wire.TaskHandlersTest, hash: 2246037059, hierarchicalHash: 85dfce43}
-- {name: org.jwcarman.clew.engine.task.wire.TaskHandlersTest$Cancel, hash: 853017430,
-  hierarchicalHash: b8b7d199}
+- {name: org.jwcarman.clew.engine.task.wire.TaskHandlersTest$Cancel, hash: 2050622788,
+  hierarchicalHash: 10019d387}
 - {name: org.jwcarman.clew.engine.task.wire.TaskHandlersTest$Finding_the_task, hash: 2317699634,
   hierarchicalHash: '110051875'}
 - {name: org.jwcarman.clew.engine.task.wire.TaskHandlersTest$Get, hash: 645206951, hierarchicalHash: ac54e1ea}
@@ -1053,8 +1053,8 @@ classPath:
   hierarchicalHash: fa31fd45}
 - {name: org.jwcarman.clew.engine.task.wire.TaskHandlersTest$The_extension_gate, hash: 2893717900,
   hierarchicalHash: 1325a6fcf}
-- {name: org.jwcarman.clew.engine.task.wire.TaskHandlersTest$Update, hash: 2439493898,
-  hierarchicalHash: 11747874d}
+- {name: org.jwcarman.clew.engine.task.wire.TaskHandlersTest$Update, hash: 438246947,
+  hierarchicalHash: 9ffeec66}
 - {name: org.jwcarman.clew.engine.task.wire.TaskResults, hash: 3040648454, hierarchicalHash: b53c9d06}
 - {name: org.jwcarman.clew.engine.task.wire.TaskResults$1, hash: 2021253206, hierarchicalHash: 12db67d5c}
 - {name: org.jwcarman.clew.engine.task.wire.TaskResultsTest, hash: 3956183714, hierarchicalHash: ebce92a2}
@@ -1069,10 +1069,10 @@ classPath:
 - {name: org.jwcarman.clew.engine.task.wire.TasksExtensionTest$Missing, hash: 703976501,
   hierarchicalHash: 302c8e30}
 - {name: org.jwcarman.clew.engine.task.wire.package-info, hash: 1901667947, hierarchicalHash: 7159266b}
-- {name: org.jwcarman.clew.engine.tool.InFlightStarts, hash: 4166343847, hierarchicalHash: f8555ca7}
-- {name: org.jwcarman.clew.engine.tool.InFlightStarts$Owner, hash: 1996651038, hierarchicalHash: 16f57d6c5}
-- {name: org.jwcarman.clew.engine.tool.InFlightStarts$Reservation, hash: 403723059,
-  hierarchicalHash: 11065afda}
+- {name: org.jwcarman.clew.engine.tool.InFlightStarts, hash: 1543752622, hierarchicalHash: 5c03cbae}
+- {name: org.jwcarman.clew.engine.tool.InFlightStarts$Owner, hash: 1996651038, hierarchicalHash: d30645cc}
+- {name: org.jwcarman.clew.engine.tool.InFlightStarts$Reservation, hash: 863286534,
+  hierarchicalHash: 8f7880b4}
 - {name: org.jwcarman.clew.engine.tool.InFlightStartsTest, hash: 4235408361, hierarchicalHash: fc7333e9}
 - {name: org.jwcarman.clew.engine.tool.InFlightStartsTest$Release, hash: 3580731069,
   hierarchicalHash: 1d1e0d2a6}
@@ -9910,45 +9910,9 @@ files:
       indexes: [6]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest]
-    - line: 73
-      method: lambda$release$0
-      methodDesc: (Lorg/jwcarman/clew/engine/tool/InFlightStarts$Owner;Ljava/lang/Integer;)Ljava/lang/Integer;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [6]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:closing_releases_the_reservation_and_forgets_an_owner_at_zero()]
-      killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 73
-      method: lambda$release$0
-      methodDesc: (Lorg/jwcarman/clew/engine/tool/InFlightStarts$Owner;Ljava/lang/Integer;)Ljava/lang/Integer;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [6]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:closing_twice_releases_once()]
-      killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 73
-      method: lambda$release$0
-      methodDesc: (Lorg/jwcarman/clew/engine/tool/InFlightStarts$Owner;Ljava/lang/Integer;)Ljava/lang/Integer;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
-      indexes: [14]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:closing_twice_releases_once()]
-      killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 73
-      method: lambda$release$0
-      methodDesc: (Lorg/jwcarman/clew/engine/tool/InFlightStarts$Owner;Ljava/lang/Integer;)Ljava/lang/Integer;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [18]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:closing_twice_releases_once()]
-      killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
   - name: org.jwcarman.clew.engine.tool.InFlightStarts$Reservation
     mutants:
-    - line: 93
+    - line: 88
       method: ownerAhead
       methodDesc: ()I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -9957,7 +9921,7 @@ files:
       killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Reserve]/[method:the_anonymous_owner_is_an_owner_of_its_own()]
       killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
       coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 98
+    - line: 93
       method: totalAhead
       methodDesc: ()I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -9966,7 +9930,7 @@ files:
       killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Reserve]/[method:a_reservation_counts_those_still_held_ahead_of_it()]
       killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
       coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 103
+    - line: 98
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -9975,7 +9939,7 @@ files:
       killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:a_reservation_after_a_release_has_none_ahead()]
       killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
       coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 103
+    - line: 98
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -9984,13 +9948,40 @@ files:
       killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:closing_twice_releases_once()]
       killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
       coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 105
-      method: close
-      methodDesc: ()V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [17]
+    - line: 100
+      method: lambda$close$0
+      methodDesc: (Lorg/jwcarman/clew/engine/tool/InFlightStarts$Owner;Ljava/lang/Integer;)Ljava/lang/Integer;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [6]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:a_reservation_after_a_release_has_none_ahead()]
+      killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:closing_releases_the_reservation_and_forgets_an_owner_at_zero()]
+      killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
+      coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
+    - line: 100
+      method: lambda$close$0
+      methodDesc: (Lorg/jwcarman/clew/engine/tool/InFlightStarts$Owner;Ljava/lang/Integer;)Ljava/lang/Integer;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:closing_twice_releases_once()]
+      killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
+      coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
+    - line: 100
+      method: lambda$close$0
+      methodDesc: (Lorg/jwcarman/clew/engine/tool/InFlightStarts$Owner;Ljava/lang/Integer;)Ljava/lang/Integer;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [14]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:closing_twice_releases_once()]
+      killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
+      coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
+    - line: 100
+      method: lambda$close$0
+      methodDesc: (Lorg/jwcarman/clew/engine/tool/InFlightStarts$Owner;Ljava/lang/Integer;)Ljava/lang/Integer;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [18]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.tool.InFlightStartsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.InFlightStartsTest]/[nested-class:Release]/[method:closing_twice_releases_once()]
       killingTestClass: org.jwcarman.clew.engine.tool.InFlightStartsTest
       coveringTestClasses: [org.jwcarman.clew.engine.tool.InFlightStartsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
 - name: InMemoryTaskStore.java
@@ -22652,64 +22643,64 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Orphans]/[method:a_start_failure_after_create_settles_the_task_failed()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 239
+    - line: 241
       method: handOff
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [69]
+      indexes: [75]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Running_cap]/[method:a_handoff_at_the_cap_creates_the_task_with_no_lease_and_runs_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 247
+    - line: 249
       method: handOff
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [107, 94]
+      indexes: [113, 100]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 247
+    - line: 249
       method: handOff
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [107, 94]
+      indexes: [113, 100]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 248
+    - line: 250
       method: handOff
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [112, 99]
+      indexes: [118, 105]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 252
+    - line: 254
       method: handOff
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [125]
+      indexes: [131]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Orphans]/[method:a_start_failure_after_create_settles_the_task_failed()]
-      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 253
-      method: handOff
-      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)Lorg/jwcarman/clew/engine/task/TaskRecord;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [130]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Running_cap]/[method:a_handoff_with_room_runs_the_task_under_a_live_lease()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
     - line: 255
       method: handOff
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [141]
+      indexes: [136]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Running_cap]/[method:a_handoff_with_room_runs_the_task_under_a_live_lease()]
+      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
+      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
+    - line: 257
+      method: handOff
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [147]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Orphans]/[method:a_start_failure_after_create_settles_the_task_failed()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 283
+    - line: 285
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22718,7 +22709,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:responses_that_are_not_an_object_are_refused()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 283
+    - line: 285
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -22727,7 +22718,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_closed_runner_resumes_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 286
+    - line: 288
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -22736,7 +22727,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_closed_runner_resumes_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 290
+    - line: 292
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22745,7 +22736,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_resume_without_the_tool_stores_the_answer_and_runs_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 290
+    - line: 292
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -22754,7 +22745,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_handler_that_stops_short_of_its_journal_fails_with_invalid_params()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 291
+    - line: 293
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -22763,7 +22754,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_resume_without_the_tool_stores_the_answer_and_runs_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 293
+    - line: 295
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22772,7 +22763,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Running_cap]/[method:a_parked_fail_policy_resume_is_claimed_by_another_node_and_replays_the_answer()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 293
+    - line: 295
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -22781,25 +22772,25 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Running_cap]/[method:a_resume_that_does_not_apply_frees_its_slot()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 299
+    - line: 303
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [113]
+      indexes: [119]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Running_cap]/[method:a_fail_policy_resume_at_the_cap_is_not_failed_by_the_next_get()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 302
+    - line: 306
       method: resume
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [140]
+      indexes: [146]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_handler_that_stops_short_of_its_journal_fails_with_invalid_params()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 304
+    - line: 308
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -22808,7 +22799,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_handler_that_stops_short_of_its_journal_fails_with_invalid_params()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 306
+    - line: 310
       method: lambda$resume$1
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -22817,7 +22808,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Attempts]/[method:a_resume_counts_no_attempt()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 340
+    - line: 344
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22827,7 +22818,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 340
+    - line: 344
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -22837,7 +22828,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 340
+    - line: 344
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22847,7 +22838,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 340
+    - line: 344
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -22857,7 +22848,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskTakeoverTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 340
+    - line: 344
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22867,7 +22858,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 340
+    - line: 344
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -22877,7 +22868,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 347
+    - line: 351
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22887,7 +22878,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 347
+    - line: 351
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22897,7 +22888,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 349
+    - line: 353
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -22906,7 +22897,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:logs_name_tasks_by_short_id()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest]
-    - line: 358
+    - line: 362
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -22915,7 +22906,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Over_a_serializing_store]/[method:a_lost_lease_takeover_through_a_serializing_store_is_seen_as_settled()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest]
-    - line: 361
+    - line: 365
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22925,7 +22916,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 361
+    - line: 365
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -22935,7 +22926,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 364
+    - line: 368
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -22945,7 +22936,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 364
+    - line: 368
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -22955,7 +22946,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 376
+    - line: 382
       method: lambda$takeOverIfAbandoned$1
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
@@ -22965,7 +22956,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 376
+    - line: 382
       method: lambda$takeOverIfAbandoned$1
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -22975,7 +22966,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 376
+    - line: 382
       method: lambda$takeOverIfAbandoned$1
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -22985,17 +22976,17 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 377
+    - line: 383
       method: takeOverIfAbandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [166]
+      indexes: [172]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Stale_reads]/[method:a_fail_task_lost_on_claim_whose_failure_the_store_refuses_is_left_as_stored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 379
+    - line: 385
       method: lambda$takeOverIfAbandoned$2
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -23005,7 +22996,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 383
+    - line: 389
       method: lambda$takeOverIfAbandoned$3
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Predicate;Ljava/time/Instant;Lorg/jwcarman/clew/engine/task/TaskRecord;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23015,7 +23006,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 395
+    - line: 401
       method: cancelled
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23024,7 +23015,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.wire.TaskHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.wire.TaskHandlersTest]/[nested-class:Cancel]/[method:a_cancel_on_the_holding_node_stops_at_once()]
       killingTestClass: org.jwcarman.clew.engine.task.wire.TaskHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 395
+    - line: 401
       method: cancelled
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23033,16 +23024,16 @@ files:
       killingTest: org.jwcarman.clew.engine.task.wire.TaskHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.wire.TaskHandlersTest]/[nested-class:Cancel]/[method:cancel_acks_and_get_shows_cancelled()]
       killingTestClass: org.jwcarman.clew.engine.task.wire.TaskHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 400
+    - line: 408
       method: cancelled
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [38]
+      indexes: [44]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.wire.TaskHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.wire.TaskHandlersTest]/[nested-class:Cancel]/[method:a_cancel_on_the_holding_node_stops_at_once()]
       killingTestClass: org.jwcarman.clew.engine.task.wire.TaskHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 414
+    - line: 422
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23052,7 +23043,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 414
+    - line: 422
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23060,7 +23051,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 418
+    - line: 426
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23068,7 +23059,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 427
+    - line: 435
       method: stopAndRelease
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23076,7 +23067,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 428
+    - line: 436
       method: stopAndRelease
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23086,7 +23077,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 428
+    - line: 436
       method: stopAndRelease
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23096,7 +23087,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 433
+    - line: 441
       method: stopAndRelease
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23104,7 +23095,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 433
+    - line: 441
       method: stopAndRelease
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23114,7 +23105,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 447
+    - line: 457
       method: released
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -23122,7 +23113,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 447
+    - line: 457
       method: released
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -23132,7 +23123,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 448
+    - line: 458
       method: lambda$released$0
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -23140,7 +23131,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 448
+    - line: 458
       method: lambda$released$0
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -23150,7 +23141,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 455
+    - line: 465
       method: released
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -23159,7 +23150,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Closing]/[method:a_lease_whose_release_fails_does_not_stop_the_next_from_being_released()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 461
+    - line: 471
       method: isRunning
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -23168,7 +23159,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:a_stopped_execution_that_ends_after_its_replacement_leaves_the_replacement_running()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 461
+    - line: 471
       method: isRunning
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -23177,7 +23168,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_returned_value_completes_with_the_tool_result()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 466
+    - line: 476
       method: trackedLeaseEnds
       methodDesc: ()I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -23186,14 +23177,14 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:a_stopped_execution_that_ends_after_its_replacement_leaves_the_replacement_running()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 472
+    - line: 482
       method: pendingLeases
       methodDesc: (Ljava/lang/String;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [12]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 472
+    - line: 482
       method: pendingLeases
       methodDesc: (Ljava/lang/String;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23202,7 +23193,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Closing]/[method:close_releases_a_lease_a_renewal_stored_before_its_reply_was_lost()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 472
+    - line: 482
       method: pendingLeases
       methodDesc: (Ljava/lang/String;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -23211,7 +23202,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Closing]/[method:close_releases_a_lease_a_renewal_stored_before_its_reply_was_lost()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 476
+    - line: 486
       method: requireOpen
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23221,7 +23212,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 476
+    - line: 486
       method: requireOpen
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23231,7 +23222,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 487
+    - line: 497
       method: runsHere
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23241,7 +23232,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 487
+    - line: 497
       method: runsHere
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23251,7 +23242,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 487
+    - line: 497
       method: runsHere
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23260,14 +23251,14 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_task_running_here_is_not_taken_over()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 487
+    - line: 497
       method: runsHere
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [15]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 487
+    - line: 497
       method: runsHere
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -23277,35 +23268,17 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 494
-      method: workOf
-      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Lorg/jwcarman/clew/engine/task/TaskWork;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [17]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:logs_name_tasks_by_short_id()]
-      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
-        org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 494
-      method: workOf
-      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Lorg/jwcarman/clew/engine/task/TaskWork;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [17]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
-        org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 502
+    - line: 512
       method: workOf
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Function;)Lorg/jwcarman/clew/engine/task/TaskWork;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [51]
+      indexes: [54]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_task_renewed_before_a_resume_takeover_lands_is_left_to_its_owner()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 513
+    - line: 523
       method: claimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;ZLjava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23315,7 +23288,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskTakeoverTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 513
+    - line: 523
       method: claimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;ZLjava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23325,7 +23298,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 521
+    - line: 531
       method: claimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;ZLjava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23335,7 +23308,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 521
+    - line: 531
       method: claimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;ZLjava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23345,7 +23318,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskTakeoverTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 557
+    - line: 567
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23355,7 +23328,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 557
+    - line: 567
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23365,7 +23338,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 560
+    - line: 570
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23375,7 +23348,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 560
+    - line: 570
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23385,7 +23358,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 562
+    - line: 572
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23395,7 +23368,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 562
+    - line: 572
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23405,7 +23378,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 563
+    - line: 573
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -23414,7 +23387,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Stale_reads]/[method:a_fail_task_lost_on_claim_whose_failure_the_store_refuses_is_left_as_stored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 569
+    - line: 579
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
@@ -23424,7 +23397,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 569
+    - line: 579
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -23434,7 +23407,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 570
+    - line: 580
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -23443,7 +23416,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Attempts]/[method:a_failure_the_store_refuses_leaves_the_task_as_stored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 573
+    - line: 583
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23453,7 +23426,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 577
+    - line: 587
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23463,7 +23436,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 578
+    - line: 588
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -23473,7 +23446,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 580
+    - line: 590
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23483,7 +23456,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 580
+    - line: 590
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23491,7 +23464,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 581
+    - line: 591
       method: launch
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;Ljava/util/function/Predicate;Lorg/jwcarman/clew/engine/task/TaskWork;Ljava/util/function/Consumer;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23501,7 +23474,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 595
+    - line: 605
       method: acquired
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -23511,14 +23484,14 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 601
+    - line: 611
       method: acquired
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [30]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 606
+    - line: 616
       method: lambda$acquired$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23527,14 +23500,14 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_claim_that_applied_then_threw_runs_the_task()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 606
+    - line: 616
       method: lambda$acquired$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [15]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 607
+    - line: 617
       method: lambda$acquired$1
       methodDesc: (Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -23543,7 +23516,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_claim_that_applied_then_threw_runs_the_task()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 607
+    - line: 617
       method: lambda$acquired$1
       methodDesc: (Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -23552,7 +23525,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_claim_that_threw_before_applying_frees_its_slot_and_leaves_the_task()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 608
+    - line: 618
       method: lambda$acquired$2
       methodDesc: (Ljava/lang/RuntimeException;)Ljava/lang/RuntimeException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -23561,7 +23534,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_claim_that_threw_before_applying_frees_its_slot_and_leaves_the_task()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 613
+    - line: 623
       method: acquired
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/task/Lease;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -23570,7 +23543,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_claim_that_applied_then_threw_runs_the_task()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 640
+    - line: 650
       method: lambda$begin$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23578,7 +23551,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 647
+    - line: 657
       method: lambda$begin$1
       methodDesc: (ZLjava/util/concurrent/atomic/AtomicReference;Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/TaskExecution;)Lorg/jwcarman/clew/engine/task/TaskExecution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23588,7 +23561,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 647
+    - line: 657
       method: lambda$begin$1
       methodDesc: (ZLjava/util/concurrent/atomic/AtomicReference;Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/TaskExecution;)Lorg/jwcarman/clew/engine/task/TaskExecution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23598,7 +23571,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 647
+    - line: 657
       method: lambda$begin$1
       methodDesc: (ZLjava/util/concurrent/atomic/AtomicReference;Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/TaskExecution;)Lorg/jwcarman/clew/engine/task/TaskExecution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23607,21 +23580,21 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_task_already_running_here_is_not_started_again()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 647
+    - line: 657
       method: lambda$begin$1
       methodDesc: (ZLjava/util/concurrent/atomic/AtomicReference;Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/TaskExecution;)Lorg/jwcarman/clew/engine/task/TaskExecution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [7]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 647
+    - line: 657
       method: lambda$begin$1
       methodDesc: (ZLjava/util/concurrent/atomic/AtomicReference;Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/TaskExecution;)Lorg/jwcarman/clew/engine/task/TaskExecution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [9]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 647
+    - line: 657
       method: lambda$begin$1
       methodDesc: (ZLjava/util/concurrent/atomic/AtomicReference;Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/TaskExecution;)Lorg/jwcarman/clew/engine/task/TaskExecution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23630,7 +23603,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_task_already_running_here_is_not_started_again()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 648
+    - line: 658
       method: lambda$begin$1
       methodDesc: (ZLjava/util/concurrent/atomic/AtomicReference;Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/TaskExecution;)Lorg/jwcarman/clew/engine/task/TaskExecution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23640,7 +23613,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 649
+    - line: 659
       method: lambda$begin$1
       methodDesc: (ZLjava/util/concurrent/atomic/AtomicReference;Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/TaskExecution;)Lorg/jwcarman/clew/engine/task/TaskExecution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -23650,14 +23623,14 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 651
+    - line: 661
       method: lambda$begin$1
       methodDesc: (ZLjava/util/concurrent/atomic/AtomicReference;Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/TaskExecution;)Lorg/jwcarman/clew/engine/task/TaskExecution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [24]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 653
+    - line: 663
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23667,7 +23640,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 653
+    - line: 663
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23677,7 +23650,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 658
+    - line: 668
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23687,7 +23660,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 659
+    - line: 669
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23697,7 +23670,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 660
+    - line: 670
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23705,7 +23678,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 663
+    - line: 673
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23715,7 +23688,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 663
+    - line: 673
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23723,7 +23696,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 664
+    - line: 674
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23732,21 +23705,21 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Orphans]/[method:a_thread_that_fails_to_start_leaves_the_task_free_to_start_again()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 664
+    - line: 674
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [114, 140]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 667
+    - line: 677
       method: begin
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [128, 154]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 674
+    - line: 684
       method: stopReplaced
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23756,7 +23729,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 674
+    - line: 684
       method: stopReplaced
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23765,23 +23738,23 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:a_same_node_resume_while_a_stale_execution_lives_stops_it_and_runs()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 679
+    - line: 691
       method: stopReplaced
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [28]
+      indexes: [34]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:a_same_node_resume_while_a_stale_execution_lives_stops_it_and_runs()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 690
+    - line: 702
       method: orphaned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [27]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 690
+    - line: 702
       method: orphaned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23790,23 +23763,23 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Orphans]/[method:a_start_failure_after_create_settles_the_task_failed()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 691
+    - line: 703
       method: orphaned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [38]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 702
+    - line: 716
       method: orphaned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/RuntimeException;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [88]
+      indexes: [94]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Orphans]/[method:a_start_failure_after_create_settles_the_task_failed()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 712
+    - line: 726
       method: exhausted
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -23815,7 +23788,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Attempts]/[method:a_failure_the_store_refuses_leaves_the_task_as_stored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 722
+    - line: 736
       method: lambda$exhausted$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -23824,7 +23797,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Attempts]/[method:a_claim_past_max_attempts_fails_the_task()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 735
+    - line: 749
       method: lostOnClaim
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -23833,7 +23806,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Stale_reads]/[method:a_fail_task_lost_on_claim_whose_failure_the_store_refuses_is_left_as_stored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 761
+    - line: 775
       method: failClaimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23842,7 +23815,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Stale_reads]/[method:a_fail_task_lost_on_claim_whose_failure_the_store_refuses_is_left_as_stored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 761
+    - line: 775
       method: failClaimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23851,7 +23824,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Stale_reads]/[method:a_stale_read_cannot_run_a_fail_task_twice()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 762
+    - line: 776
       method: failClaimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -23860,7 +23833,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Stale_reads]/[method:a_fail_task_lost_on_claim_whose_failure_the_store_refuses_is_left_as_stored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 770
+    - line: 784
       method: failClaimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -23869,7 +23842,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Stale_reads]/[method:a_fail_task_lost_on_claim_whose_failure_the_store_throws_on_is_left_to_the_lease()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 772
+    - line: 786
       method: failClaimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23878,7 +23851,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Stale_reads]/[method:a_stale_read_cannot_run_a_fail_task_twice()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 774
+    - line: 788
       method: failClaimed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -23887,7 +23860,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Attempts]/[method:one_attempt_fails_the_first_takeover()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 780
+    - line: 794
       method: lambda$reserve$0
       methodDesc: (II)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
@@ -23897,7 +23870,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 780
+    - line: 794
       method: lambda$reserve$0
       methodDesc: (II)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -23907,7 +23880,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 780
+    - line: 794
       method: lambda$reserve$0
       methodDesc: (II)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -23917,7 +23890,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 780
+    - line: 794
       method: lambda$reserve$0
       methodDesc: (II)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -23927,7 +23900,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 780
+    - line: 794
       method: reserve
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
@@ -23937,7 +23910,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 780
+    - line: 794
       method: reserve
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -23947,7 +23920,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 780
+    - line: 794
       method: reserve
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -23957,7 +23930,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 789
+    - line: 803
       method: release
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -23967,7 +23940,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 798
+    - line: 812
       method: lambda$forgetIdleLeaseEnd$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Ljava/time/Instant;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23977,7 +23950,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 798
+    - line: 812
       method: lambda$forgetIdleLeaseEnd$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Ljava/time/Instant;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -23987,7 +23960,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 804
+    - line: 818
       method: abandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -23997,7 +23970,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 804
+    - line: 818
       method: abandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -24007,7 +23980,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskTakeoverTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 805
+    - line: 819
       method: abandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24017,7 +23990,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 805
+    - line: 819
       method: abandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24027,7 +24000,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskTakeoverTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 806
+    - line: 820
       method: abandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24037,7 +24010,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 806
+    - line: 820
       method: abandoned
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24047,7 +24020,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskTakeoverTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest]
-    - line: 820
+    - line: 834
       method: lambda$newLease$0
       methodDesc: (Ljava/time/Instant;Ljava/time/Instant;)Ljava/time/Instant;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24056,7 +24029,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Resilient_heartbeat]/[method:a_renewal_the_store_applied_before_throwing_is_renewed_from_on_the_next_beat()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 820
+    - line: 834
       method: lambda$newLease$0
       methodDesc: (Ljava/time/Instant;Ljava/time/Instant;)Ljava/time/Instant;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24065,7 +24038,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 820
+    - line: 834
       method: lambda$newLease$0
       methodDesc: (Ljava/time/Instant;Ljava/time/Instant;)Ljava/time/Instant;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -24074,7 +24047,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 821
+    - line: 835
       method: newLease
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/Lease;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -24084,7 +24057,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 838
+    - line: 852
       method: fenced
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Predicate;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24094,7 +24067,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 838
+    - line: 852
       method: fenced
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Predicate;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24102,7 +24075,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 841
+    - line: 855
       method: fenced
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Predicate;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24112,7 +24085,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 841
+    - line: 855
       method: fenced
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Predicate;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24122,7 +24095,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 842
+    - line: 856
       method: fenced
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Predicate;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -24132,7 +24105,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 845
+    - line: 859
       method: lambda$fenced$0
       methodDesc: (Ljava/util/Set;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24141,14 +24114,14 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Progress_and_journal]/[method:a_journal_write_racing_a_lease_renewal_is_recorded_and_the_task_keeps_running()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 845
+    - line: 859
       method: lambda$fenced$0
       methodDesc: (Ljava/util/Set;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [14]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 847
+    - line: 861
       method: fenced
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Predicate;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -24157,7 +24130,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_unexpected_exception_after_the_lease_moved_settles_nothing_and_warns_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 852
+    - line: 866
       method: armHeartbeat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24165,7 +24138,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 852
+    - line: 866
       method: armHeartbeat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24175,7 +24148,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 857
+    - line: 871
       method: armHeartbeat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24185,7 +24158,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 859
+    - line: 873
       method: armHeartbeat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24193,7 +24166,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 859
+    - line: 873
       method: armHeartbeat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24201,14 +24174,14 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 867
+    - line: 881
       method: tick
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [4]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 869
+    - line: 883
       method: tick
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24217,35 +24190,35 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 909
+    - line: 923
       method: beat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [33]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 909
+    - line: 923
       method: beat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [33]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 911
+    - line: 925
       method: beat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [38]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 913
+    - line: 927
       method: beat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.IncrementsMutator
       indexes: [48]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 914
+    - line: 928
       method: beat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24254,39 +24227,21 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_heartbeat_that_fails_to_renew_warns_and_leaves_the_execution_running()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 914
+    - line: 928
       method: beat
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [52]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 921
-      method: beat
-      methodDesc: ()V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [70]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_heartbeat_that_fails_to_renew_warns_and_leaves_the_execution_running()]
-      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 921
-      method: beat
-      methodDesc: ()V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [70]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Heartbeat_and_cancel]/[method:a_result_after_cancel_is_discarded_and_the_status_stays_cancelled()]
-      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 940
+    - line: 954
       method: renew
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [20]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 941
+    - line: 955
       method: renew
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24295,7 +24250,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Closing]/[method:close_releases_a_lease_a_renewal_stored_before_its_reply_was_lost()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 942
+    - line: 956
       method: renew
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24304,7 +24259,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 942
+    - line: 956
       method: renew
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24313,7 +24268,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 943
+    - line: 957
       method: renew
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24322,28 +24277,28 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Resilient_heartbeat]/[method:a_renewal_that_applied_then_threw_survives_a_later_one_that_threw_before_applying()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 950
+    - line: 966
       method: renew
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [67]
+      indexes: [73]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 961
+    - line: 977
       method: renewFromAny
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [26]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 961
+    - line: 977
       method: renewFromAny
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [30]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 962
+    - line: 978
       method: renewFromAny
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24352,7 +24307,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Heartbeat_and_cancel]/[method:the_heartbeat_runs_every_interval_and_renews_the_lease()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 962
+    - line: 978
       method: renewFromAny
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24361,7 +24316,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 963
+    - line: 979
       method: renewFromAny
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -24370,14 +24325,14 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 966
+    - line: 982
       method: renewFromAny
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [63]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 976
+    - line: 992
       method: run
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24385,7 +24340,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 976
+    - line: 992
       method: run
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24393,7 +24348,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 977
+    - line: 993
       method: run
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24401,7 +24356,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 981
+    - line: 997
       method: run
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24411,7 +24366,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1001
+    - line: 1017
       method: lambda$runAndSettle$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ltools/jackson/databind/node/ArrayNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24421,7 +24376,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1006
+    - line: 1022
       method: lambda$runAndSettle$1
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24430,7 +24385,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Progress_and_journal]/[method:progress_updates_the_status_message_and_sends_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1021
+    - line: 1037
       method: runAndSettle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24440,7 +24395,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1021
+    - line: 1037
       method: runAndSettle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24450,7 +24405,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1023
+    - line: 1039
       method: runAndSettle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24459,7 +24414,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_error_from_the_work_fails_the_task_and_is_rethrown()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1028
+    - line: 1044
       method: lambda$runAndSettle$2
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -24468,7 +24423,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_error_from_the_work_fails_the_task_and_is_rethrown()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1036
+    - line: 1052
       method: runAndSettle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Lorg/jwcarman/clew/engine/task/TaskWork;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24478,7 +24433,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1046
+    - line: 1062
       method: conclude
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24488,7 +24443,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1046
+    - line: 1062
       method: conclude
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24498,17 +24453,17 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1054
+    - line: 1072
       method: conclude
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRecord;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [46]
+      indexes: [51]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_journal_that_cannot_be_read_fails_the_task_with_internal_error_and_a_warn()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1077
+    - line: 1095
       method: lambda$settle$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;Ljava/util/concurrent/atomic/AtomicBoolean;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -24518,7 +24473,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1077
+    - line: 1095
       method: lambda$settle$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;Ljava/util/concurrent/atomic/AtomicBoolean;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -24528,7 +24483,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1079
+    - line: 1097
       method: lambda$settle$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;Ljava/util/concurrent/atomic/AtomicBoolean;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24537,7 +24492,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_failing_settle_that_applied_then_threw_still_warns_once()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1083
+    - line: 1101
       method: settle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24547,7 +24502,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1083
+    - line: 1101
       method: settle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24557,7 +24512,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1086
+    - line: 1104
       method: settle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24566,7 +24521,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_failing_settle_that_applied_then_threw_still_warns_once()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1086
+    - line: 1104
       method: settle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24575,7 +24530,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_failing_settle_that_applied_then_threw_still_warns_once()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1089
+    - line: 1107
       method: settle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24584,7 +24539,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_journal_that_cannot_be_read_fails_the_task_with_internal_error_and_a_warn()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1089
+    - line: 1107
       method: settle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24593,7 +24548,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_unexpected_exception_after_the_lease_moved_settles_nothing_and_warns_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1090
+    - line: 1108
       method: settle
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/util/function/Supplier;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24602,7 +24557,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_journal_that_cannot_be_read_fails_the_task_with_internal_error_and_a_warn()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1102
+    - line: 1120
       method: inputs
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/replay/Round$TaskInputs;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -24610,7 +24565,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1105
+    - line: 1123
       method: inputs
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/replay/Round$TaskInputs;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24618,7 +24573,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1105
+    - line: 1123
       method: inputs
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/replay/Round$TaskInputs;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24628,7 +24583,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1118
+    - line: 1136
       method: recordJournal
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ltools/jackson/databind/node/ArrayNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24638,7 +24593,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1118
+    - line: 1136
       method: recordJournal
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ltools/jackson/databind/node/ArrayNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24646,7 +24601,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1124
+    - line: 1142
       method: lambda$recordJournal$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Ltools/jackson/databind/node/ArrayNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -24656,7 +24611,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1124
+    - line: 1142
       method: lambda$recordJournal$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Ltools/jackson/databind/node/ArrayNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -24666,7 +24621,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1124
+    - line: 1142
       method: lambda$recordJournal$1
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/node/ArrayNode;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -24676,7 +24631,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1124
+    - line: 1142
       method: lambda$recordJournal$1
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/node/ArrayNode;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -24686,7 +24641,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1126
+    - line: 1144
       method: recordJournal
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ltools/jackson/databind/node/ArrayNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24695,7 +24650,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_retry_stops_once_the_execution_is_stopped()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1126
+    - line: 1144
       method: recordJournal
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ltools/jackson/databind/node/ArrayNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24704,7 +24659,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_journal_write_that_keeps_failing_abandons_to_takeover()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1130
+    - line: 1148
       method: recordJournal
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ltools/jackson/databind/node/ArrayNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24713,7 +24668,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_journal_write_that_keeps_failing_abandons_to_takeover()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1140
+    - line: 1158
       method: recordJournal
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ltools/jackson/databind/node/ArrayNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24723,7 +24678,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1140
+    - line: 1158
       method: recordJournal
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ltools/jackson/databind/node/ArrayNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24733,21 +24688,21 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1143
+    - line: 1161
       method: recordJournal
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ltools/jackson/databind/node/ArrayNode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [101]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1153
+    - line: 1171
       method: statusMessage
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [5]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1153
+    - line: 1171
       method: statusMessage
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24756,7 +24711,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Progress_and_journal]/[method:progress_updates_the_status_message_and_sends_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1159
+    - line: 1177
       method: statusMessage
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24765,7 +24720,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Progress_and_journal]/[method:a_status_message_is_stored_without_nul()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1159
+    - line: 1177
       method: statusMessage
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24774,7 +24729,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Status_throttle]/[method:progress_writes_at_most_once_per_interval()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1160
+    - line: 1178
       method: statusMessage
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24783,7 +24738,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Status_throttle]/[method:progress_writes_at_most_once_per_interval()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1160
+    - line: 1178
       method: statusMessage
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24792,7 +24747,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Status_throttle]/[method:a_report_the_store_refused_does_not_hold_back_the_next()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1161
+    - line: 1179
       method: lambda$statusMessage$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Ljava/time/Instant;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -24801,7 +24756,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Status_throttle]/[method:progress_writes_at_most_once_per_interval()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1161
+    - line: 1179
       method: lambda$statusMessage$0
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;Ljava/time/Instant;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -24810,7 +24765,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Status_throttle]/[method:a_report_the_store_refused_does_not_hold_back_the_next()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1162
+    - line: 1180
       method: statusMessage
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24819,7 +24774,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Status_throttle]/[method:progress_writes_at_most_once_per_interval()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1165
+    - line: 1183
       method: statusMessage
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24828,16 +24783,16 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_status_write_that_throws_is_logged_and_ignored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1175
+    - line: 1194
       method: statusFailed
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskExecution;Ljava/time/Instant;Ljava/lang/RuntimeException;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
-      indexes: [18]
+      indexes: [23]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_status_write_that_throws_is_logged_and_ignored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1205
+    - line: 1224
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24845,7 +24800,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1205
+    - line: 1224
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24855,7 +24810,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1206
+    - line: 1225
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -24864,7 +24819,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_journal_that_cannot_be_read_fails_the_task_with_internal_error_and_a_warn()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1209
+    - line: 1228
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24874,7 +24829,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1209
+    - line: 1228
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24884,7 +24839,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1210
+    - line: 1229
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -24893,7 +24848,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_journal_over_the_cap_fails_and_warns_naming_the_task_and_tool()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1212
+    - line: 1231
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24903,7 +24858,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1212
+    - line: 1231
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24913,7 +24868,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1213
+    - line: 1232
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -24922,7 +24877,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_protocol_error_fails_with_that_error()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1215
+    - line: 1234
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24932,7 +24887,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1215
+    - line: 1234
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24942,7 +24897,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1216
+    - line: 1235
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -24951,7 +24906,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_unexpected_exception_after_the_lease_moved_settles_nothing_and_warns_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1219
+    - line: 1238
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24961,7 +24916,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1221
+    - line: 1240
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -24970,14 +24925,14 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_handler_that_stops_short_of_its_journal_fails_with_invalid_params()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1223
+    - line: 1242
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [110]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 1225
+    - line: 1244
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24987,7 +24942,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1225
+    - line: 1244
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24997,7 +24952,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1226
+    - line: 1245
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -25006,7 +24961,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_work_that_returns_null_fails_with_internal_error_and_a_warn()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1229
+    - line: 1248
       method: outcome
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ltools/jackson/databind/JsonNode;Ljava/lang/Throwable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -25016,7 +24971,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1230
+    - line: 1249
       method: lambda$outcome$0
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -25024,7 +24979,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1230
+    - line: 1249
       method: lambda$outcome$0
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -25034,7 +24989,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1238
+    - line: 1257
       method: fromRound
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -25042,7 +24997,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1238
+    - line: 1257
       method: fromRound
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -25052,7 +25007,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1242
+    - line: 1261
       method: fromRound
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -25062,7 +25017,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1242
+    - line: 1261
       method: fromRound
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -25072,7 +25027,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1243
+    - line: 1262
       method: fromRound
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -25081,7 +25036,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_error_after_a_latched_failure_keeps_the_failure_and_is_rethrown()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1245
+    - line: 1264
       method: fromRound
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -25091,40 +25046,11 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1245
+    - line: 1264
       method: fromRound
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [40]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:a_store_that_fails_on_settle_is_logged_and_nothing_escapes()]
-      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
-        org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1247
-      method: fromRound
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [70]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_journal_over_the_cap_fails_and_warns_naming_the_task_and_tool()]
-      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1262
-      method: fromRound
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [76]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_error_after_an_unanswered_elicit_parks_the_task_and_is_rethrown()]
-      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
-        org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1262
-      method: fromRound
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [76]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:a_store_that_fails_on_settle_is_logged_and_nothing_escapes()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
@@ -25134,26 +25060,55 @@ files:
       method: fromRound
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [70]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_journal_over_the_cap_fails_and_warns_naming_the_task_and_tool()]
+      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
+      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
+    - line: 1281
+      method: fromRound
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [76]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_error_after_an_unanswered_elicit_parks_the_task_and_is_rethrown()]
+      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
+      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
+        org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
+    - line: 1281
+      method: fromRound
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [76]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:a_store_that_fails_on_settle_is_logged_and_nothing_escapes()]
+      killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
+      coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
+        org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
+    - line: 1285
+      method: fromRound
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round;Ljava/time/Instant;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [113]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_error_after_an_unanswered_elicit_parks_the_task_and_is_rethrown()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1268
+    - line: 1287
       method: lambda$fromRound$1
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round$PendingInput;Ltools/jackson/databind/JsonNode;Ltools/jackson/databind/node/ArrayNode;Ljava/time/Instant;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
       indexes: [13]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1268
+    - line: 1287
       method: lambda$fromRound$1
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/Round$PendingInput;Ltools/jackson/databind/JsonNode;Ltools/jackson/databind/node/ArrayNode;Ljava/time/Instant;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [13]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1276
+    - line: 1295
       method: failed
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -25162,7 +25117,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_journal_that_cannot_be_read_fails_the_task_with_internal_error_and_a_warn()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1277
+    - line: 1296
       method: lambda$failed$0
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -25171,7 +25126,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_journal_that_cannot_be_read_fails_the_task_with_internal_error_and_a_warn()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1277
+    - line: 1296
       method: lambda$failed$0
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -25180,7 +25135,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_unexpected_exception_after_the_lease_moved_settles_nothing_and_warns_nothing()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1279
+    - line: 1298
       method: lambda$failed$1
       methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -25189,14 +25144,14 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_failing_settle_that_applied_then_threw_still_warns_once()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1279
+    - line: 1298
       method: lambda$failed$1
       methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [7]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1279
+    - line: 1298
       method: lambda$failed$1
       methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -25205,14 +25160,14 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_failing_settle_that_applied_then_threw_still_warns_once()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1279
+    - line: 1298
       method: lambda$failed$1
       methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [13]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1279
+    - line: 1298
       method: lambda$failed$1
       methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/TaskRecord;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -25221,7 +25176,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Store_errors]/[method:a_failing_settle_refused_after_a_throw_because_of_a_cancel_does_not_warn()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1283
+    - line: 1302
       method: unexpected
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -25230,7 +25185,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Guards_and_races]/[method:a_journal_that_cannot_be_read_fails_the_task_with_internal_error_and_a_warn()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1302
+    - line: 1321
       method: abnormal
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/TaskRunner$Settlement;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -25239,7 +25194,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Fencing_and_failures]/[method:an_error_from_the_work_fails_the_task_and_is_rethrown()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 1316
+    - line: 1335
       method: lost
       methodDesc: ()Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -25248,7 +25203,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskTakeoverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskTakeoverTest]/[nested-class:Fail_policy]/[method:fail_policy_marks_the_task_failed_with_execution_lost()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskTakeoverTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest]
-    - line: 1320
+    - line: 1339
       method: error
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -25257,7 +25212,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Outcomes]/[method:a_protocol_error_fails_with_that_error()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1328
+    - line: 1347
       method: error
       methodDesc: (ILjava/lang/String;Ltools/jackson/databind/JsonNode;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -25267,7 +25222,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1328
+    - line: 1347
       method: error
       methodDesc: (ILjava/lang/String;Ltools/jackson/databind/JsonNode;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -25277,7 +25232,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 1331
+    - line: 1350
       method: error
       methodDesc: (ILjava/lang/String;Ltools/jackson/databind/JsonNode;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -25309,14 +25264,14 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
   - name: org.jwcarman.clew.engine.task.TaskRunner$Tick
     mutants:
-    - line: 885
+    - line: 899
       method: done
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [5]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 885
+    - line: 899
       method: done
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -25325,7 +25280,7 @@ files:
       killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Resilient_heartbeat]/[method:an_error_in_a_tick_does_not_stop_the_heartbeat()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 898
+    - line: 912
       method: done
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
