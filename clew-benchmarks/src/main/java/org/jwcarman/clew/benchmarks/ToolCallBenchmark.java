@@ -27,6 +27,7 @@ import org.openjdk.jmh.annotations.OutputTimeUnit;
 import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
+import org.openjdk.jmh.annotations.TearDown;
 import org.openjdk.jmh.annotations.Warmup;
 
 /**
@@ -52,6 +53,10 @@ public class ToolCallBenchmark {
 
   private Exchange noArguments;
   private Exchange recordArgument;
+  private Exchange withSecurity;
+  private Exchange withSecurityLive;
+  private SpringSecurityFixtures rebuilding;
+  private SpringSecurityFixtures live;
 
   /** Builds the engine and the requests, and checks each first call's content. */
   @Setup
@@ -62,6 +67,31 @@ public class ToolCallBenchmark {
     recordArgument = new Exchange(engine, Fixtures.toolsCall("place-order", ORDER));
     noArguments.requireText("pong");
     recordArgument.requireStructured("customer", "Ada");
+    rebuilding = SpringSecurityFixtures.rebuilding();
+    live = SpringSecurityFixtures.live();
+    withSecurity = unannotated(rebuilding);
+    withSecurityLive = unannotated(live);
+  }
+
+  /** Closes the application contexts the gates came from. */
+  @TearDown
+  public void tearDown() {
+    rebuilding.close();
+    live.close();
+  }
+
+  /**
+   * The unannotated {@code ping}, as it is registered when Spring Security is on the classpath:
+   * behind the gate that runs each call as its caller.
+   */
+  private static Exchange unannotated(SpringSecurityFixtures security) {
+    Exchange exchange =
+        new Exchange(
+            Fixtures.engine(security.gated(List.of(Fixtures.tool("ping")))),
+            Fixtures.toolsCall("ping", null),
+            SpringSecurityFixtures.CALLER);
+    exchange.requireText("pong");
+    return exchange;
   }
 
   /** Calls a tool that returns a constant string. */
@@ -74,5 +104,23 @@ public class ToolCallBenchmark {
   @Benchmark
   public byte[] toolsCallRecordArgument() {
     return recordArgument.run();
+  }
+
+  /**
+   * Calls the unannotated tool with Spring Security on the classpath and no authentication in the
+   * holder: the call rebuilds its caller twice and swaps a security context in and out.
+   */
+  @Benchmark
+  public byte[] toolsCallNoArgumentsWithSpringSecurity() {
+    return withSecurity.run();
+  }
+
+  /**
+   * As {@link #toolsCallNoArgumentsWithSpringSecurity()}, for a caller already authenticated in the
+   * holder, as on a live HTTP request: the gate runs the call as that authentication.
+   */
+  @Benchmark
+  public byte[] toolsCallNoArgumentsWithSpringSecurityLiveCaller() {
+    return withSecurityLive.run();
   }
 }

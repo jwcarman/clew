@@ -27,6 +27,9 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
  * One node of the multi-node tests: the clew starter, task tools that count their steps' runs in
@@ -102,6 +105,20 @@ public class MultiNodeApp {
       Who who = ctx.elicitOrThrow("name", "What is your name?", Who.class);
       ctx.step("after", String.class, () -> Probe.ran(node, "after"));
       return "Hello, " + who.name() + "!";
+    }
+
+    @ClewTool(description = "Runs one step, which records its caller and waits at its gate")
+    @ClewTask
+    @PreAuthorize("isAuthenticated()")
+    public String secured(ClewContext ctx) {
+      return ctx.step(
+          "secured",
+          String.class,
+          () -> {
+            Authentication caller = SecurityContextHolder.getContext().getAuthentication();
+            Probe.sawOwner(node, "secured", caller == null ? null : caller.getName());
+            return Probe.ranThroughGate(node, "secured");
+          });
     }
 
     @ClewTool(description = "Runs one step at once")

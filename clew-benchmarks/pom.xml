@@ -57,6 +57,24 @@
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-model</artifactId>
         </dependency>
+        <!-- Only for the guarded benchmarks: the gates come from the method-security auto-configuration,
+             built in a bare context as Spring Boot would. -->
+        <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>clew-spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-beans</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+        </dependency>
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>

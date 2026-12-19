@@ -99,6 +99,7 @@ class MultiNodeIT {
 
   private static final String THREE = "three";
   private static final String HOLD = "hold";
+  private static final String SECURED = "secured";
   private static final String QUICK = "quick";
   private static final String NAME = "name";
   private static final String AFTER = "after";
@@ -373,6 +374,32 @@ class MultiNodeIT {
       assertThat(text(task)).isEqualTo(QUICK);
       hold.open();
       assertThat(text(awaitStatus(a, held, COMPLETED))).isEqualTo(HOLD);
+    }
+  }
+
+  @Nested
+  class Method_security {
+
+    @OverEachStore
+    void takeover_runs_with_the_rebuilt_owner(String store) {
+      Node a = start(store, NODE_A);
+      Node b = start(store, NODE_B);
+      Gate secured = Probe.gate(SECURED);
+
+      String taskId = created(call(a, SECURED));
+      assertThat(entered(secured)).isTrue();
+      a.close();
+      assertThat(secured.awaitInterrupted(DEADLINE)).isTrue();
+      secured.open();
+      // Bob's request lands on B while it takes the task over: nothing of it may reach the run.
+      HttpResponse<String> bobs = task(b, BOB, TASKS_GET, taskId);
+      assertThat(JSON.readTree(bobs.body()).get("error").get("code").asInt()).isEqualTo(-32602);
+      JsonNode task = awaitStatus(b, taskId, COMPLETED);
+
+      assertThat(Probe.owner(NODE_A, SECURED)).isEqualTo(ALICE);
+      assertThat(Probe.owner(NODE_B, SECURED)).isEqualTo(ALICE);
+      assertThat(Probe.runs(NODE_B, SECURED)).isEqualTo(1);
+      assertThat(text(task)).isEqualTo(SECURED);
     }
   }
 

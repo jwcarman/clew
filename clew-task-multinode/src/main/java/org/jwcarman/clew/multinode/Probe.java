@@ -31,6 +31,7 @@ public final class Probe {
 
   private static final ConcurrentMap<String, AtomicInteger> RUNS = new ConcurrentHashMap<>();
   private static final ConcurrentMap<String, Gate> GATES = new ConcurrentHashMap<>();
+  private static final ConcurrentMap<String, String> OWNERS = new ConcurrentHashMap<>();
 
   private Probe() {}
 
@@ -38,6 +39,19 @@ public final class Probe {
   public static void reset() {
     RUNS.clear();
     GATES.clear();
+    OWNERS.clear();
+  }
+
+  /**
+   * The name the run of {@code step} on {@code node} saw as its caller, or null if it never ran.
+   */
+  public static String owner(String node, String step) {
+    return OWNERS.get(key(node, step));
+  }
+
+  /** Records the name a run of {@code step} on {@code node} saw as its caller. */
+  static void sawOwner(String node, String step, String name) {
+    OWNERS.put(key(node, step), name);
   }
 
   /** How many times {@code node} ran {@code step}. */
