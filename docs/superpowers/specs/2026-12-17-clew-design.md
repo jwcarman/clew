@@ -333,6 +333,31 @@ never in names, URIs, URI templates, schemas or headers, which are a handler's i
 `CallToolResult` (`content` and `structuredContent`) lives in one place,
 because the roadmap plans a redesign of exactly this.
 
+**JSON Schema validator (6c).** clew validates tool arguments, structured output and elicitation
+answers with networknt `com.networknt:json-schema-validator` 3.0.9 (the latest 3.x; released
+2026-11-03), managed in the root pom. A spike checked each criterion:
+- *Conformance:* Draft 2020-12 is a built-in dialect. `$defs`, `$ref`, `oneOf`, `const`, `format`,
+  `pattern`, `minimum`, `maximum`, `maxLength`, `required` and `additionalProperties` all
+  validated, and every violation was reported (nine errors from one bad document).
+  `formatAssertionsEnabled(true)` is required, because 2020-12 treats `format` as an annotation.
+- *Jackson 3:* it is built on `tools.jackson` and validates a `JsonNode` directly; no conversion.
+- *Licence:* Apache-2.0.
+- *Footprint:* four small runtime artifacts: `com.ethlo.time:itu`, `jackson-dataformat-yaml`
+  with `snakeyaml-engine`, and `slf4j-api`. Joni and GraalJS are optional and absent.
+- *No network:* the default `SchemaLoader` never fetches `http(s)` or `file` refs; a remote ref
+  fails with `SchemaException`, and a local server saw zero requests. Refs resolve lazily, so
+  clew calls `Schema.initializeValidators()` at startup to fail fast. Only
+  `SchemaLoader.builder().fetchRemoteResources()` turns fetching on, and clew never calls it.
+- *Hostile patterns:* the JDK and Joni engines both hang on `(a+)+$` against 4 MiB of `a` plus
+  `!` (over 6 s). clew therefore supplies its own `RegularExpressionFactory`: a JDK `Pattern`
+  over a `CharSequence` that counts `charAt` calls and aborts at a fixed budget (treated as a
+  non-match). The 4 MiB case ends in about 0.2 s at 50 million steps. RE2J is linear and also
+  passed (about 0.1 s) but lacks lookaround and backreferences, and adds a dependency.
+- *Native:* the jar ships `META-INF/native-image` metadata (empty reflection config, resources
+  for `draft/.*`, `ucd/.*` and `jsv-messages*.properties`). With the JDK regex engine nothing
+  else is needed. Verification in a native image is an M9 carry-over.
+- *Maintained:* active 3.0.x releases through November 2026.
+
 ## 8. Journaled replay engine
 
 This is clew's core idea, shared by plain calls and tasks.
