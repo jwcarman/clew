@@ -948,8 +948,7 @@ separate deliverable from the code.
   changes are made in the Callibrity repos.
 - Ledgerless, James's own project and mocapi's known user, migrates to
   clew after 1.0 and serves as its first real-world user.
-- clew's docs include a "coming from mocapi" page mapping old concepts and
-  annotations to new ones.
+- clew's docs have no "coming from mocapi" guide (James, 2026-12-19).
 
 ## 20. After 1.0
 
