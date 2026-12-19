@@ -86,6 +86,7 @@ import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
+import org.jwcarman.clew.engine.task.wire.TaskHandlers;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -1055,6 +1056,28 @@ class ToolHandlersTaskTest {
 
       settled(result.get("taskId").asString());
       assertThat(gate.asked()).hasSize(2);
+    }
+
+    @Test
+    void a_tasks_update_resume_does_not_ask_the_gate_again() throws InterruptedException {
+      RecordingGate gate = new RecordingGate();
+      MethodRegistry registered = new MethodRegistry();
+      ToolHandlers gatedHandlers = gated("workThenAsk", gate, registered);
+      new TaskHandlers(store, runner, settings, gatedHandlers::workFor, json, clock)
+          .registerWith(registered);
+      String taskId = send(registered, "{\"name\":\"work-then-ask\"}").get("taskId").asString();
+      assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+
+      registered
+          .find("tasks/update")
+          .orElseThrow()
+          .handle(
+              json.readTree("{\"taskId\":\"" + taskId + "\",\"inputResponses\":" + ADA + "}"),
+              client(DECLARING),
+              new RecordingSink());
+
+      assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(gate.asked()).containsExactly(ALICE_ID);
     }
 
     @Test

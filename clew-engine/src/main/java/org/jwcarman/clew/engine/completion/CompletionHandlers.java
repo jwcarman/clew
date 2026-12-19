@@ -118,9 +118,9 @@ public final class CompletionHandlers {
       return empty;
     }
     if (!completer.invoker().permits(caller)) {
-      // A completer the caller may not use leaves its prompt or template as unknown as a hidden
-      // one.
-      throw unknownRef(ref);
+      // Looks exactly like an argument nobody completes, so a gated completer does not show.
+      LOG.debug("Completion of {} refused: the caller may not use its completer", ref.describe());
+      return empty;
     }
     ObjectNode arguments = JsonNodeFactory.instance.objectNode();
     if (contextArguments != null) {

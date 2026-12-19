@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -282,6 +283,32 @@ class HandlerGatesTest {
     return json.writeValueAsString(response);
   }
 
+  /** A gate that permits everyone and counts how often it is asked. */
+  private static final class CountingGate implements HandlerGate {
+    private int asked;
+
+    @Override
+    public boolean isOpen() {
+      return false;
+    }
+
+    @Override
+    public boolean argumentDependent() {
+      return false;
+    }
+
+    @Override
+    public boolean permits(ClewIdentity caller) {
+      asked++;
+      return true;
+    }
+
+    @Override
+    public Object invoke(GatedCall call, Supplier<Object> proceed) {
+      return proceed.get();
+    }
+  }
+
   private static final HandlerGate ALICE_ONLY = SubjectGate.allowing("alice");
 
   @Nested
@@ -482,6 +509,18 @@ class HandlerGatesTest {
     }
 
     @Test
+    void a_read_asks_the_gate_of_the_matching_template_only() {
+      CountingGate vault = new CountingGate();
+      CountingGate docs = new CountingGate();
+      Rig rig = new Rig().template("vault", vault).template("anyDoc", docs).started();
+
+      rig.result("resources/read", "{\"uri\":\"vault://1\"}", ALICE);
+
+      assertThat(vault.asked).isEqualTo(1);
+      assertThat(docs.asked).isZero();
+    }
+
+    @Test
     void a_hidden_template_is_not_matched() {
       Rig hidden = new Rig().resource("openDoc", HandlerGate.OPEN).template("vault", ALICE_ONLY);
       Rig absent = new Rig().resource("openDoc", HandlerGate.OPEN);
@@ -529,8 +568,26 @@ class HandlerGatesTest {
           .contains("x-mixed");
       assertThat(((JsonRpcError) rig.send("completion/complete", hiddenRef, BOB)).message())
           .isEqualTo("Unknown prompt: secret-prompt");
-      assertThat(((JsonRpcError) rig.send("completion/complete", hiddenCompleter, BOB)).message())
-          .isEqualTo("Unknown prompt: mixed-prompt");
+      assertThat(rig.result("completion/complete", hiddenCompleter, BOB).toString())
+          .doesNotContain("x-mixed");
+    }
+
+    @Test
+    void a_denied_completer_looks_like_no_completer() {
+      Rig denied =
+          new Rig().prompt("mixedPrompt", HandlerGate.OPEN).completer("mixedWho", ALICE_ONLY);
+      Rig none =
+          new Rig()
+              .prompt("mixedPrompt", HandlerGate.OPEN)
+              .prompt("openPrompt", HandlerGate.OPEN)
+              .completer("openWho", HandlerGate.OPEN);
+      String params = complete("{\"type\":\"ref/prompt\",\"name\":\"mixed-prompt\"}");
+
+      JsonRpcResponse refused = denied.started().send("completion/complete", params, BOB);
+
+      assertThat(refused).isInstanceOf(JsonRpcResult.class);
+      assertThat(wire(refused))
+          .isEqualTo(wire(none.started().send("completion/complete", params, BOB)));
     }
 
     @Test

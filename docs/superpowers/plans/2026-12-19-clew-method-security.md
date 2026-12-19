@@ -146,7 +146,9 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
    - `server/discover` capabilities stay static.
 10. **Edges.**
     - `completion/complete` needs the referenced prompt or template to be visible and the
-      completer's own annotations to grant. Either refusal gives the unknown-ref error.
+      completer's own annotations to grant. A hidden prompt or template gives the unknown-ref error.
+      A visible one whose completer refuses the caller gives the same empty result as an argument
+      with no completer, logged at DEBUG (amended in Task 2 review; for James).
     - A hidden static resource counts as absent, so `resources/read` goes on to match templates.
     - Over stdio (M8) every request is anonymous: only handlers anonymous callers may use are
       listed. This becomes an M8 note.

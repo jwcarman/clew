@@ -160,11 +160,9 @@ public final class ResourceRegistry {
     }
     for (RegisteredResourceTemplate template : templates.get()) {
       ResourceTemplateSignature signature = template.signature();
-      if (!visible.test(template.invoker())) {
-        continue;
-      }
       Optional<Map<String, String>> variables = signature.template().match(uri);
-      if (variables.isPresent()) {
+      // Match first: the gate is asked only of a template that would answer this URI.
+      if (variables.isPresent() && visible.test(template.invoker())) {
         return Optional.of(
             new ResourceMatch(
                 template.invoker(),
