@@ -34,6 +34,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -302,9 +303,10 @@ public final class TaskRunner implements AutoCloseable {
         taskId,
         () -> store.resume(taskId, owner, inputResponses, lease, now),
         lease,
-        false,
+        task -> false,
         work,
-        () -> LOG.debug("Task {} resumes on node {}", TaskIds.shortId(taskId), settings.nodeId()));
+        task ->
+            LOG.debug("Task {} resumes on node {}", TaskIds.shortId(taskId), settings.nodeId()));
   }
 
   /**
@@ -317,6 +319,12 @@ public final class TaskRunner implements AutoCloseable {
    * the task's tool. A takeover is logged at INFO and a failure by policy at WARN, each naming the
    * previous lease's owner and how long ago it expired. A takeover of an expired lease past {@link
    * TaskSettings#maxAttempts()} fails the task instead of running it, logged at WARN.
+   *
+   * <p>The read may be stale: since it, another node may have claimed the task, run it and been
+   * lost. Whether this node's claim took over an expired lease is therefore decided by the store's
+   * answer, the attempts it counted ({@code attempts} above the read's), not by the read's lease. A
+   * claim that took over a FAIL-policy task fails it as lost, under the lease just claimed, instead
+   * of running it a second time; and the attempt limit applies to every claim that took over.
    *
    * @param read the task as the caller read it
    * @param workFor the work of a tool, by name; null if the tool is not registered here, which
@@ -362,13 +370,17 @@ public final class TaskRunner implements AutoCloseable {
       return Optional.empty();
     }
     Lease lease = newLease(taskId, now);
+    // Whether the claim replaced an expired lease is what the store answers, not what the read
+    // showed: another node may have claimed the task, run it and been lost since the read. The
+    // store counts an attempt exactly then.
+    Predicate<TaskRecord> tookOver = task -> task.attempts() > read.attempts();
     return launch(
         taskId,
         () -> store.claim(taskId, lease, now),
         lease,
-        previous != null,
+        tookOver,
         work,
-        () -> claimed(read, now));
+        task -> claimed(read, tookOver.test(task), now));
   }
 
   /**
@@ -490,14 +502,26 @@ public final class TaskRunner implements AutoCloseable {
     return work;
   }
 
-  /** Logs a claim of the task as read: a takeover at INFO, a task waiting for room at DEBUG. */
-  private void claimed(TaskRecord read, Instant now) {
+  /**
+   * Logs a claim of the task: a takeover at INFO, a task waiting for room at DEBUG. A takeover of a
+   * lease taken since the read names no previous owner, since the read did not see it.
+   */
+  private void claimed(TaskRecord read, boolean tookOver, Instant now) {
     String shortId = TaskIds.shortId(read.taskId());
     String tool = read.request().toolName();
     Lease previous = read.lease();
-    if (previous == null) {
+    if (!tookOver) {
       LOG.debug(
           "Task {} (tool '{}') was waiting for room; node {} claimed it",
+          shortId,
+          tool,
+          settings.nodeId());
+      return;
+    }
+    if (previous == null) {
+      LOG.info(
+          "Task {} (tool '{}') is taken over by node {}: a lease taken since it was read had"
+              + " expired",
           shortId,
           tool,
           settings.nodeId());
@@ -514,32 +538,39 @@ public final class TaskRunner implements AutoCloseable {
 
   /**
    * Starts the task a claim or resume made {@code lease} for, on a slot already reserved. {@code
-   * acquire} is that store call; empty if it did not apply. {@code onAcquired} runs once it
-   * applied, before the task starts. A {@code takeover} of an expired lease that leaves the task
-   * past its attempt limit fails it instead of starting it. The slot is freed unless an execution
-   * takes it.
+   * acquire} is that store call; empty if it did not apply. {@code tookOver} tells, from the task
+   * the call left, whether it took over an expired lease. {@code onAcquired} runs once the call
+   * applied, before the task starts. A takeover of a FAIL-policy task fails it as lost, and one
+   * that leaves the task past its attempt limit fails it, instead of starting it. The slot is freed
+   * unless an execution takes it.
    */
   private Optional<TaskRecord> launch(
       String taskId,
       Supplier<Optional<TaskRecord>> acquire,
       Lease lease,
-      boolean takeover,
+      Predicate<TaskRecord> tookOver,
       TaskWork work,
-      Runnable onAcquired) {
+      Consumer<TaskRecord> onAcquired) {
     boolean handed = false;
     try {
       TaskRecord task = acquired(taskId, acquire, lease).orElse(null);
       if (task == null) {
         return Optional.empty();
       }
-      // Only a takeover of an expired (or released) lease counts an attempt, so only one is
-      // checked: a task started without a lease, parked or resumed after input, is never failed by
-      // the limit, even one lowered since. The first execution is a start no claim counts, hence
-      // the >=.
-      if (takeover && task.attempts() >= settings.maxAttempts()) {
-        return Optional.of(exhausted(task));
+      if (tookOver.test(task)) {
+        // An execution existed and was lost: a FAIL-policy task does not run again.
+        if (task.request().onTakeover() == TakeoverPolicy.FAIL) {
+          return Optional.of(lostOnClaim(task));
+        }
+        // Only a takeover of an expired (or released) lease counts an attempt, so only one is
+        // checked: a task started without a lease, parked or resumed after input, is never failed
+        // by the limit, even one lowered since. The first execution is a start no claim counts,
+        // hence the >=.
+        if (task.attempts() >= settings.maxAttempts()) {
+          return Optional.of(exhausted(task));
+        }
       }
-      onAcquired.run();
+      onAcquired.accept(task);
       handed = true;
       // The store applied a lease minted just now, so an execution of the task still mapped here
       // is fenced out: it is replaced.
@@ -678,29 +709,67 @@ public final class TaskRunner implements AutoCloseable {
    * finds it past the limit again.
    */
   private TaskRecord exhausted(TaskRecord claimed) {
+    return failClaimed(
+        claimed,
+        EXHAUSTED,
+        "past " + MAX_ATTEMPTS,
+        () ->
+            LOG.warn(
+                "Task {} (tool '{}') was taken over for start {}, over {} ({}); the task failed"
+                    + " with \"{}\"",
+                TaskIds.shortId(claimed.taskId()),
+                claimed.request().toolName(),
+                claimed.attempts() + 1,
+                MAX_ATTEMPTS,
+                settings.maxAttempts(),
+                EXHAUSTED));
+  }
+
+  /**
+   * Fails a FAIL-policy task whose claim took over an expired lease, one the caller's read did not
+   * show: its execution was lost, so it fails as lost under the claimed lease instead of running a
+   * second time; returns the task as this call left it. A failure that the store refuses or throws
+   * on leaves the task to its lease: once that expires, a read fails it as lost.
+   */
+  private TaskRecord lostOnClaim(TaskRecord claimed) {
+    return failClaimed(
+        claimed,
+        LOST,
+        "lost",
+        () ->
+            LOG.warn(
+                "Task {} (tool '{}') was lost: node {} took over an expired lease, and its takeover"
+                    + " policy is FAIL; the task failed with \"{}\"",
+                TaskIds.shortId(claimed.taskId()),
+                claimed.request().toolName(),
+                settings.nodeId(),
+                LOST));
+  }
+
+  /**
+   * Fails a task under the lease this node has just claimed, with {@code -32603} and {@code
+   * message}, instead of running it; returns the task as this call left it. {@code onFailed} logs a
+   * failure that applied; one the store refuses leaves the task as stored, and one it throws on is
+   * logged at WARN, naming {@code why}, and leaves the task to its lease.
+   */
+  private TaskRecord failClaimed(
+      TaskRecord claimed, String message, String why, Runnable onFailed) {
     Instant now = clock.instant();
     String taskId = claimed.taskId();
-    JsonNode error = error(ErrorCodes.INTERNAL_ERROR, EXHAUSTED, null);
+    JsonNode error = error(ErrorCodes.INTERNAL_ERROR, message, null);
     try {
       if (!store.settle(taskId, claimed.lease(), TaskState.FAILED, error, now)) {
         return store.get(taskId).orElse(claimed);
       }
     } catch (RuntimeException e) {
       LOG.warn(
-          "Failing task {}, past {}, failed; once its lease expires the next claim fails it",
+          "Failing task {}, {}, failed; once its lease expires a read fails it again",
           TaskIds.shortId(taskId),
-          MAX_ATTEMPTS,
+          why,
           e);
       return claimed;
     }
-    LOG.warn(
-        "Task {} (tool '{}') was taken over for start {}, over {} ({}); the task failed with \"{}\"",
-        TaskIds.shortId(taskId),
-        claimed.request().toolName(),
-        claimed.attempts() + 1,
-        MAX_ATTEMPTS,
-        settings.maxAttempts(),
-        EXHAUSTED);
+    onFailed.run();
     // Only this lease could have changed the task since the claim, so this is what is stored.
     return claimed.settle(TaskState.FAILED, error, now);
   }
@@ -970,9 +1039,9 @@ public final class TaskRunner implements AutoCloseable {
   /** Takes the execution off the map, then settles the task unless the execution was stopped. */
   private void conclude(TaskExecution execution, TaskRecord claimed, Supplier<Settlement> outcome) {
     String taskId = claimed.taskId();
-    // Leaving the map before settling: a resume on this node is refused while the execution is
-    // mapped, and only this settle can make the task waiting for input again, so a resume right
-    // after it finds the map free.
+    // Leaving the map before settling: only this settle can make the task waiting for input again,
+    // so a resume right after it finds the map free, rather than this ending execution to
+    // supersede under its fresh lease.
     executions.remove(taskId, execution);
     if (execution.stopped()) {
       LOG.debug(

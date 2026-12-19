@@ -2885,6 +2885,139 @@ class TaskRunnerTest {
   }
 
   @Nested
+  class Stale_reads {
+
+    private static final String LOST = "Task execution was lost";
+
+    /**
+     * Reads the task as parked (working, no lease); then, before this node's claim, node B claims
+     * it, starts it and is lost, its lease expiring.
+     */
+    private TaskRecord readParkedThenLostByNodeB(TaskRecord parked) {
+      store.create(parked);
+      TaskRecord read = stored();
+      Instant now = clock.instant();
+      assertThat(store.claim(ID, new Lease(NODE_B, now.plus(LEASE)), now)).isPresent();
+      clock.advance(LEASE);
+      return read;
+    }
+
+    @Test
+    void a_stale_read_cannot_run_a_fail_task_twice() {
+      TaskRecord read = readParkedThenLostByNodeB(unleased(ID, TakeoverPolicy.FAIL));
+      AtomicBoolean ran = new AtomicBoolean();
+
+      Optional<TaskRecord> after =
+          runner.takeOverIfAbandoned(
+              read,
+              tool ->
+                  (task, ctx) -> {
+                    ran.set(true);
+                    return RESULT;
+                  });
+
+      TaskRecord failed = stored();
+      assertThat(failed.phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(failed.phase().outcome()).isEqualTo(error(-32603, LOST));
+      assertThat(failed.lease()).isNull();
+      assertThat(after).contains(failed);
+      assertThat(ran).isFalse();
+      assertThat(threads.threads()).isEmpty();
+      assertThat(runner.isRunning(ID)).isFalse();
+      assertThat(runner.trackedLeaseEnds()).isZero();
+      assertThat(warnings())
+          .singleElement()
+          .extracting(TaskRunnerTest::rendered)
+          .asString()
+          .contains("Task " + TaskIds.shortId(ID) + " (tool 'job') was lost")
+          .contains("FAIL")
+          .contains(LOST);
+    }
+
+    @Test
+    void a_stale_read_cannot_start_a_task_past_max_attempts() {
+      TaskRecord read = readParkedThenLostByNodeB(unleased(ID).withAttempts(MAX_ATTEMPTS - 1));
+      AtomicBoolean ran = new AtomicBoolean();
+
+      Optional<TaskRecord> after =
+          runner.takeOverIfAbandoned(
+              read,
+              tool ->
+                  (task, ctx) -> {
+                    ran.set(true);
+                    return RESULT;
+                  });
+
+      TaskRecord failed = stored();
+      assertThat(failed.phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(failed.phase().outcome()).isEqualTo(error(-32603, "Task exceeded its attempts"));
+      assertThat(failed.attempts()).isEqualTo(MAX_ATTEMPTS);
+      assertThat(after).contains(failed);
+      assertThat(ran).isFalse();
+      assertThat(threads.threads()).isEmpty();
+    }
+
+    @Test
+    void a_stale_read_of_a_parked_task_logs_the_claim_as_a_takeover() throws InterruptedException {
+      TaskRecord read = readParkedThenLostByNodeB(unleased(ID));
+
+      assertThat(runner.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT)).isPresent();
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().attempts()).isOne();
+      assertThat(logs.list)
+          .filteredOn(e -> e.getLevel() == Level.INFO)
+          .singleElement()
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .asString()
+          .contains("Task " + TaskIds.shortId(ID) + " (tool 'job') is taken over by node node-a");
+    }
+
+    @Test
+    void a_fail_task_lost_on_claim_whose_failure_the_store_refuses_is_left_as_stored() {
+      TaskRecord read = readParkedThenLostByNodeB(unleased(ID, TakeoverPolicy.FAIL));
+      Lease other = new Lease(NODE_B, clock.instant().plus(LEASE.multipliedBy(2)));
+      AtomicInteger writes = new AtomicInteger();
+      store.beforeUpdate(taskId -> {
+        if (writes.incrementAndGet() == 2) {
+          store.moveLease(taskId, other);
+        }
+      });
+
+      Optional<TaskRecord> after = runner.takeOverIfAbandoned(read, tool -> (t, ctx) -> RESULT);
+
+      assertThat(after).map(TaskRecord::lease).contains(other);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(warnings()).isEmpty();
+      assertThat(threads.threads()).isEmpty();
+    }
+
+    @Test
+    void a_fail_task_lost_on_claim_whose_failure_the_store_throws_on_is_left_to_the_lease() {
+      TaskRecord read = readParkedThenLostByNodeB(unleased(ID, TakeoverPolicy.FAIL));
+      store.failNext(Write.SETTLE, 1);
+
+      Optional<TaskRecord> after = runner.takeOverIfAbandoned(read, tool -> (t, ctx) -> RESULT);
+
+      assertThat(after).map(task -> task.phase().state()).contains(TaskState.WORKING);
+      assertThat(stored().lease().owner()).isEqualTo(NODE_A);
+      assertThat(warnings())
+          .singleElement()
+          .extracting(TaskRunnerTest::rendered)
+          .asString()
+          .contains("Failing task " + TaskIds.shortId(ID) + ", lost")
+          .contains(STORE_DOWN);
+      assertThat(threads.threads()).isEmpty();
+
+      clock.advance(LEASE);
+      runner.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().statusMessage()).isEqualTo(LOST);
+    }
+  }
+
+  @Nested
   class Closing {
 
     /** The task's lease, released: node A's, expired now. */
