@@ -172,8 +172,9 @@ public final class JdbcTaskStore implements TaskStore {
   }
 
   @Override
-  public boolean releaseLease(String taskId, Lease held) {
-    return fenced(sql.releaseLease, taskId, held);
+  public boolean releaseLease(String taskId, Lease held, Instant now) {
+    Objects.requireNonNull(now, "now");
+    return fenced(sql.releaseLease, taskId, held, millis(now));
   }
 
   @Override

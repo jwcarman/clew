@@ -84,8 +84,9 @@ public final class InMemoryTaskStore implements TaskStore {
   }
 
   @Override
-  public boolean releaseLease(String taskId, Lease held) {
-    return fenced(taskId, held, current -> current.withLease(null));
+  public boolean releaseLease(String taskId, Lease held, Instant now) {
+    Objects.requireNonNull(now, "now");
+    return fenced(taskId, held, current -> current.withLease(new Lease(held.owner(), now)));
   }
 
   @Override

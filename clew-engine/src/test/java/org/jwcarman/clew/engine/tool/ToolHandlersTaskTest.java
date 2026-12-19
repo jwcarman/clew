@@ -231,8 +231,8 @@ class ToolHandlersTaskTest {
     }
 
     @Override
-    public boolean releaseLease(String taskId, Lease held) {
-      return delegate.releaseLease(taskId, held);
+    public boolean releaseLease(String taskId, Lease held, Instant now) {
+      return delegate.releaseLease(taskId, held, now);
     }
 
     @Override

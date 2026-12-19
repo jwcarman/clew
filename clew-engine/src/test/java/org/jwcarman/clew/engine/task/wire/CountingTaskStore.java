@@ -77,9 +77,9 @@ final class CountingTaskStore implements TaskStore {
   }
 
   @Override
-  public boolean releaseLease(String taskId, Lease held) {
+  public boolean releaseLease(String taskId, Lease held, Instant now) {
     writes.incrementAndGet();
-    return delegate.releaseLease(taskId, held);
+    return delegate.releaseLease(taskId, held, now);
   }
 
   @Override

@@ -421,32 +421,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one made while a resumed or taken-over handler replays its journal, so the status never goes
   back. A failed task's status message is its error's message.
 - Takeover. The node running a task holds a lease that a heartbeat renews. A `tasks/get` or
-  `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there
-  is no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so
-  recorded steps and answers return at once and work continues at the first unfinished step;
-  `onTakeover = FAIL` fails the task with "Task execution was lost", for tools whose work must
-  not be replayed after the node running it is lost; it applies only to a task whose lease
-  expired. A takeover is logged at INFO and a failure by `FAIL` at WARN, naming the task's short
-  ID, its tool, the previous lease's owner and how long ago that lease expired. A node that does
-  not have the task's tool (a rolling deploy that adds a tool) runs nothing of it: `tasks/get`
-  answers with the task as stored and claims nothing, and `tasks/update` stores the answer with
-  no lease, as a full node does, so the next read on a node that has the tool claims and runs
-  it. A `FAIL` task whose lease expired is failed by any node, with the tool or without it. A
-  `tasks/update` reaching a node where an earlier execution of the task is still alive, but has
-  lost its lease, resumes the task there and stops the earlier execution, whether or not that
-  node's heartbeat has noticed the loss. Steps are what a takeover skips, so put side effects in
-  steps and pass `StepKey.value()` downstream as an idempotency key; a step can still run twice if
-  the node is lost before its result is recorded. A runner that closes (a graceful shutdown)
-  releases the leases of its `RESUME` tasks, so the next read on any node takes them over at
-  once; a `FAIL` task keeps its lease until it expires and is then failed, since its work must
-  not be replayed. Under Spring Boot the runner closes as the context stops, after the web server
-  and before the Redis connection factory, so the store can still release the leases.
+  `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there is
+  no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so recorded
+  steps and answers return at once and work continues at the first unfinished step; `onTakeover =
+  FAIL` fails the task with "Task execution was lost", for tools whose work must not be replayed
+  after the node running it is lost; it applies only to a task whose lease expired. A takeover is
+  logged at INFO and a failure by `FAIL` at WARN, naming the task's short ID, its tool, the previous
+  lease's owner and how long ago that lease expired. A node that does not have the task's tool (a
+  rolling deploy that adds a tool) runs nothing of it: `tasks/get` answers with the task as stored
+  and claims nothing, and `tasks/update` stores the answer with no lease, as a full node does, so
+  the next read on a node that has the tool claims and runs it. A `FAIL` task whose lease expired is
+  failed by any node, with the tool or without it. A `tasks/update` reaching a node where an earlier
+  execution of the task is still alive, but has lost its lease, resumes the task there and stops the
+  earlier execution, whether or not that node's heartbeat has noticed the loss. Steps are what a
+  takeover skips, so put side effects in steps and pass `StepKey.value()` downstream as an
+  idempotency key; a step can still run twice if the node is lost before its result is recorded. A
+  runner that closes (a graceful shutdown) releases the leases of its `RESUME` tasks, so the next
+  read on any node takes them over at once, and that takeover counts an attempt; a `FAIL` task keeps
+  its lease until it expires and is then failed, since its work must not be replayed. Under Spring
+  Boot the runner closes as the context stops, after the web server and before the Redis connection
+  factory, so the store can still release the leases.
 - Attempt limit. A task is started at most `clew.tasks.max-attempts` times: its first execution
-  counts, and so does each takeover of an expired lease. A takeover past the limit fails the task
+  counts, and so does every start after it has run, whether its node crashed (the lease expires) or
+  shut down gracefully (the lease is released): both count. A start past the limit fails the task
   with -32603 "Task exceeded its attempts", under the lease it just took, instead of running it,
-  logged at WARN; a step that crashes its node or always outlives its lease is not replayed for the
-  task's whole ttl. Starting a task with no lease (parked on a full node, resumed after input on
-  one, or released by a node shutting down) counts no attempt, since nothing crashed.
+  logged at WARN; a step that crashes its node, ends it gracefully or always outlives its lease is
+  not replayed for the task's whole ttl. Input rounds do not count: a task resumed after the client
+  answers, and a task parked on a full node before it ever ran, start without an attempt.
 - Task request context. After the handoff a task runs on a background virtual thread with no request
   context: no Spring `SecurityContext`, no request attributes and no MDC, on every node, the node
   that created the task included. The handler starts again from the top there, so its code before
@@ -479,12 +480,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for an ID that exists. A task's owner (`TaskRequest.owner`, null for anonymous) is an opaque
   string that `resume` and `cancel` compare exactly. `TaskRequest` carries `attributes`, a JSON
   object (empty when unused, never null) that a store keeps and returns untouched.
-  `TaskRecord.attempts` counts the takeovers of an expired lease: `claim` adds one when it
-  replaces an expired lease, and none when the task has no lease. `releaseLease`
-  clears a running task's lease under the lease that holds it. The names of `TaskState` and
-  `TakeoverPolicy` are stored, so they are frozen, and a test pins them. After 1.0, `TaskStore`
-  gains no abstract method: a new operation arrives as a `default` method that keeps today's
-  behaviour or throws `UnsupportedOperationException`.
+  `TaskRecord.attempts` counts the starts after the first: `claim` adds one when it replaces an
+  expired lease, a crashed one or a released one, and none when the task has no lease.
+  `releaseLease` expires a running task's lease at `now`, under the lease that holds it, so the next
+  claim takes it at once and counts an attempt. The names of `TaskState` and `TakeoverPolicy` are
+  stored, so they are frozen, and a test pins them. After 1.0, `TaskStore` gains no abstract method:
+  a new operation arrives as a `default` method that keeps today's behaviour or throws
+  `UnsupportedOperationException`.
 - Clock bounds for tasks. Each node judges a lease by its own clock, so the nodes' clocks agree
   within `clew.tasks.lease-duration` minus `clew.tasks.heartbeat-interval` (20 seconds at the
   defaults), and startup fails when the heartbeat interval is over half the lease duration.
@@ -511,8 +513,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     least 1);
   - `clew.tasks.status-interval`: the least time between two status message writes of one
     execution (default `1s`, positive);
-  - `clew.tasks.max-attempts`: the most times a task is started, its first execution and each
-    takeover of an expired lease counted (default `5`, at least 1);
+  - `clew.tasks.max-attempts`: the most times a task is started; crashes and graceful restarts
+    count, input rounds do not (default `5`, at least 1);
   - `clew.tasks.store`: `memory`, `redis` or `jdbc` (see the store modules below).
 
   A value that fails these rules fails startup with a message naming the property. An app with no
@@ -544,14 +546,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   transaction of its own, so a task created inside an application transaction is kept even if that
   transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2
   ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; the store never runs DDL. The `owner`
-  column holds the task's owner, `attributes` its attributes as JSON text, and `attempts` its
-  takeovers of an expired lease. Concurrent creates of one ID that deadlock on MySQL or MariaDB
-  (InnoDB, SQLState 40001) are tried again, at most five times in all, so the losers fail as "Task
-  already exists" rather than with a deadlock. A task whose ttl is up reads as absent, and expired
-  rows are deleted after a task is created, at most once a minute; a failed sweep is logged and does
-  not fail the create. With `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the
-  task store. `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier,
-  optionally schema-qualified). Without a `DataSource`, startup fails naming the cause unless
+  column holds the task's owner, `attributes` its attributes as JSON text, and `attempts` its starts
+  after the first. Concurrent creates of one ID that deadlock on MySQL or MariaDB (InnoDB, SQLState
+  40001) are tried again, at most five times in all, so the losers fail as "Task already exists"
+  rather than with a deadlock. A task whose ttl is up reads as absent, and expired rows are deleted
+  after a task is created, at most once a minute; a failed sweep is logged and does not fail the
+  create. With `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the task store.
+  `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier, optionally
+  schema-qualified). Without a `DataSource`, startup fails naming the cause unless
   `clew.tasks.store=memory`.
 - The JDBC task table is created automatically. `clew-task-jdbc` ships the Liquibase changelog
   `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml`, with one change set each for

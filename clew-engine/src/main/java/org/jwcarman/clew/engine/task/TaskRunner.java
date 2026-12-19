@@ -82,18 +82,20 @@ import tools.jackson.databind.node.ObjectNode;
  * whichever node notices.
  *
  * <p>A task is started at most {@link TaskSettings#maxAttempts()} times: its first execution
- * counts, and so does each takeover of an expired lease, which the store counts in {@link
- * TaskRecord#attempts()}. A takeover past the limit fails the task with {@code -32603 "Task
- * exceeded its attempts"}, under the lease it just took, instead of running it, logged at WARN; a
- * step that kills its node or always outlives its lease is not replayed forever. Claiming a task
- * with no lease (parked, resumed on a full node, or released by a node that closed) is no sign of a
- * crash, so it counts no attempt.
+ * counts, and so does each start after it had run, which the store counts in {@link
+ * TaskRecord#attempts()}: a takeover of a lease a crash left to expire, and a takeover of a lease a
+ * node shutting down released, alike. A start past the limit fails the task with {@code -32603
+ * "Task exceeded its attempts"}, under the lease it just took, instead of running it, logged at
+ * WARN; a step that kills its node, ends it gracefully, or always outlives its lease is not
+ * replayed forever. Resuming after an input round, and the first claim of a task parked before it
+ * ever ran, count no attempt.
  *
  * <p>Closing the runner stops every local execution without settling it, and releases the lease of
- * each task its policy lets be replayed, so the next read on any node takes it over at once. A
- * FAIL-policy task keeps its lease: once the lease expires, a read fails it as lost, as its policy
- * asks, rather than claiming it as a task that never ran. A release that fails is logged at WARN,
- * and that lease simply expires.
+ * each task its policy lets be replayed, so the next read on any node takes it over at once; that
+ * takeover counts an attempt, like any other start after the task ran. A FAIL-policy task keeps its
+ * lease: once the lease expires, a read fails it as lost, as its policy asks, rather than claiming
+ * it as a task that never ran. A release that fails is logged at WARN, and that lease simply
+ * expires.
  *
  * <p>Logs name a task by its {@linkplain TaskIds#shortId short ID}, never its whole ID, which is
  * the task's bearer capability.
@@ -389,10 +391,11 @@ public final class TaskRunner implements AutoCloseable {
 
   /**
    * Stops every local execution without settling it, and cancels the heartbeat. The lease of each
-   * task that may be replayed is released, so the next read on any node takes it over at once; a
-   * FAIL-policy task keeps its lease until it expires, and is then failed as lost. A release the
-   * store throws on is retried while the lease lasts; one that still fails is logged at WARN, and
-   * that lease expires instead. Closing a closed runner does nothing.
+   * task that may be replayed is released (it expires now), so the next read on any node takes it
+   * over at once, and that takeover counts an attempt; a FAIL-policy task keeps its lease until it
+   * expires, and is then failed as lost. A release the store throws on is retried while the lease
+   * lasts; one that still fails is logged at WARN, and that lease expires instead. Closing a closed
+   * runner does nothing.
    */
   @Override
   public void close() {
@@ -429,7 +432,8 @@ public final class TaskRunner implements AutoCloseable {
   private boolean released(TaskExecution execution, Lease held) {
     String taskId = execution.taskId();
     try {
-      return retry.writeAfterStop(execution, () -> store.releaseLease(taskId, held));
+      return retry.writeAfterStop(
+          execution, () -> store.releaseLease(taskId, held, clock.instant()));
     } catch (RuntimeException e) {
       LOG.warn(
           "Releasing a lease of task {} as node {} closed failed; that lease expires instead",
@@ -528,9 +532,10 @@ public final class TaskRunner implements AutoCloseable {
       if (task == null) {
         return Optional.empty();
       }
-      // Only a takeover of an expired lease counts an attempt, so only one is checked: a task
-      // started without a lease is never failed by the limit, even one lowered since its takeovers.
-      // The first execution is a start no takeover counts, hence the >=.
+      // Only a takeover of an expired (or released) lease counts an attempt, so only one is
+      // checked: a task started without a lease, parked or resumed after input, is never failed by
+      // the limit, even one lowered since. The first execution is a start no claim counts, hence
+      // the >=.
       if (takeover && task.attempts() >= settings.maxAttempts()) {
         return Optional.of(exhausted(task));
       }

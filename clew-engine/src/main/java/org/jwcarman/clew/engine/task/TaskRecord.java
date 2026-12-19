@@ -36,9 +36,10 @@ import tools.jackson.databind.node.ObjectNode;
  * @param journal the journal of the task's replayable steps
  * @param input the input the task waits on or was resumed with, or null for none
  * @param lease the lease of the node that runs the task, or null for none
- * @param attempts how many times the task was taken over from an expired lease: each {@linkplain
- *     #claim claim} that replaces an expired lease counts, and a claim of a task with no lease (one
- *     never started, released, or parked) does not; never negative
+ * @param attempts how many times the task was started again after it had run: each {@linkplain
+ *     #claim claim} that replaces an expired lease counts, a lease a crash left or one a node
+ *     shutting down {@linkplain TaskStore#releaseLease released}; a claim of a task with no lease
+ *     (parked and never started, or resumed after input with no lease) does not; never negative
  */
 public record TaskRecord(
     String taskId,

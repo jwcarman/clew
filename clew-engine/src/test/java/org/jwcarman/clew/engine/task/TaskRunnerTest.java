@@ -2721,8 +2721,8 @@ class TaskRunnerTest {
     }
 
     @Test
-    void a_released_task_is_taken_over_without_an_attempt() throws InterruptedException {
-      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.RESUME).withAttempts(MAX_ATTEMPTS - 1);
+    void a_released_task_counts_an_attempt_when_taken_over() throws InterruptedException {
+      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.RESUME).withAttempts(1);
       store.create(task);
       Blocking work = new Blocking();
       runner.start(task, work);
@@ -2738,7 +2738,47 @@ class TaskRunnerTest {
       }
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().attempts()).isEqualTo(2);
+    }
+
+    @Test
+    void a_task_released_max_attempts_times_settles_failed() throws InterruptedException {
+      // Every node that runs the task shuts down gracefully, as one a poison task kills would.
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.RESUME));
+      TaskRunner first = runner(NODE_A, 1_048_576);
+      Blocking firstWork = new Blocking();
+      first.start(stored(), firstWork);
+      firstWork.started.await();
+      first.close();
+      threads.joinAll();
+      for (int start = 2; start <= MAX_ATTEMPTS; start++) {
+        TaskRunner node = runner("node-" + start, 1_048_576);
+        Blocking work = new Blocking();
+        assertThat(node.takeOverIfAbandoned(stored(), tool -> work)).isPresent();
+        work.started.await();
+        node.close();
+        threads.joinAll();
+      }
       assertThat(stored().attempts()).isEqualTo(MAX_ATTEMPTS - 1);
+      AtomicBoolean ran = new AtomicBoolean();
+
+      TaskRunner last = runner(NODE_B, 1_048_576);
+      try {
+        last.takeOverIfAbandoned(
+            stored(),
+            tool ->
+                (t, ctx) -> {
+                  ran.set(true);
+                  return RESULT;
+                });
+      } finally {
+        last.close();
+      }
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().statusMessage()).isEqualTo(EXHAUSTED);
+      assertThat(stored().attempts()).isEqualTo(MAX_ATTEMPTS);
+      assertThat(ran).isFalse();
     }
 
     @Test
@@ -2830,6 +2870,12 @@ class TaskRunnerTest {
   @Nested
   class Closing {
 
+    /** The task's lease, released: node A's, expired now. */
+    private void assertReleased() {
+      assertThat(stored().lease()).isEqualTo(new Lease(NODE_A, clock.instant()));
+      assertThat(stored().lease().expired(clock.instant())).isTrue();
+    }
+
     @Test
     void close_releases_held_leases() throws InterruptedException {
       Blocking work = new Blocking();
@@ -2841,7 +2887,7 @@ class TaskRunnerTest {
         threads.joinAll();
 
         assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
-        assertThat(stored().lease()).isNull();
+        assertReleased();
         // Long before the released lease would have expired, another node takes the task over.
         assertThat(nodeB.takeOverIfAbandoned(stored(), tool -> (task, ctx) -> RESULT)).isPresent();
         threads.joinAll();
@@ -2882,7 +2928,7 @@ class TaskRunnerTest {
       runner.close();
       threads.joinAll();
 
-      assertThat(stored().lease()).isNull();
+      assertReleased();
       assertThat(store.attempts(Write.RELEASE_LEASE)).isEqualTo(2);
     }
 
@@ -2914,7 +2960,7 @@ class TaskRunnerTest {
       threads.joinAll();
 
       assertThat(store.attempts(Write.RELEASE_LEASE)).isOne();
-      assertThat(stored().lease()).isNull();
+      assertReleased();
     }
 
     @Test
@@ -2927,7 +2973,7 @@ class TaskRunnerTest {
       runner.close();
       threads.joinAll();
 
-      assertThat(stored().lease()).isNull();
+      assertReleased();
       assertThat(store.attempts(Write.RELEASE_LEASE)).isEqualTo(2);
       assertThat(warnings()).isEmpty();
     }
@@ -2971,7 +3017,7 @@ class TaskRunnerTest {
       runner.close();
       threads.joinAll();
 
-      assertThat(stored().lease()).isNull();
+      assertReleased();
       assertThat(store.attempts(Write.RELEASE_LEASE)).isEqualTo(4);
       assertThat(warnings())
           .extracting(TaskRunnerTest::rendered)

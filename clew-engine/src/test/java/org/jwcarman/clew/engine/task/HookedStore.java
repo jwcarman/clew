@@ -165,9 +165,9 @@ final class HookedStore implements TaskStore {
   }
 
   @Override
-  public boolean releaseLease(String taskId, Lease held) {
+  public boolean releaseLease(String taskId, Lease held, Instant now) {
     return attempt(
-        Write.RELEASE_LEASE, () -> writes(taskId) && delegate.releaseLease(taskId, held));
+        Write.RELEASE_LEASE, () -> writes(taskId) && delegate.releaseLease(taskId, held, now));
   }
 
   @Override

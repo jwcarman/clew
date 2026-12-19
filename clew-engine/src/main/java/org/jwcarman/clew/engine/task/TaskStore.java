@@ -81,8 +81,10 @@ public interface TaskStore {
    * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds no lease or
    * one that has expired at {@code now}. Effect: the lease becomes {@code lease}, the phase's
    * {@code lastUpdatedAt} becomes {@code now}, and {@code attempts} grows by one if the task held
-   * an (expired) lease, and stays as it is if it held none. The status message, journal and input
-   * are kept. This is {@link TaskRecord#claim}.
+   * an expired lease (its execution crashed, outlived its lease, or was {@linkplain #releaseLease
+   * released}), and stays as it is if it held none (it was parked and never started, or resumed
+   * after an input round with no lease). The status message, journal and input are kept. This is
+   * {@link TaskRecord#claim}.
    *
    * @param taskId the task
    * @param lease the new lease
@@ -127,15 +129,19 @@ public interface TaskStore {
    * expire.
    *
    * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked:
-   * neither the lease's deadline nor the task's ttl. Effect: the lease is cleared, so the next
-   * claim counts no attempt. Nothing else changes, not even {@code lastUpdatedAt}; a task past its
-   * ttl is released like any other, if the store still holds it, and its ttl is not extended.
+   * neither the lease's deadline nor the task's ttl. Effect: the lease's deadline becomes {@code
+   * now}, its owner kept, so the lease has expired: any node claims the task at once, and that
+   * claim, a takeover of an expired lease, counts an attempt. A task whose execution ends its node
+   * gracefully, time after time, is therefore capped like one that crashes it. Nothing else
+   * changes, not even {@code lastUpdatedAt}; a task past its ttl is released like any other, if the
+   * store still holds it, and its ttl is not extended.
    *
    * @param taskId the task
    * @param held the lease the caller runs under
+   * @param now when the release happens: the released lease's deadline
    * @return whether the guard held and the lease was released
    */
-  boolean releaseLease(String taskId, Lease held);
+  boolean releaseLease(String taskId, Lease held, Instant now);
 
   /**
    * Records the journal of a running task.

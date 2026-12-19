@@ -134,8 +134,8 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public boolean releaseLease(String taskId, Lease held) {
-      return delegate.releaseLease(taskId, held);
+    public boolean releaseLease(String taskId, Lease held, Instant now) {
+      return delegate.releaseLease(taskId, held, now);
     }
 
     @Override
@@ -214,11 +214,11 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public boolean releaseLease(String taskId, Lease held) {
+    public boolean releaseLease(String taskId, Lease held, Instant now) {
       if (!connection.isRunning()) {
         throw new IllegalStateException("The connection has stopped");
       }
-      return super.releaseLease(taskId, held);
+      return super.releaseLease(taskId, held, now);
     }
   }
 
@@ -253,8 +253,8 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public boolean releaseLease(String taskId, Lease held) {
-      return delegate.releaseLease(taskId, held);
+    public boolean releaseLease(String taskId, Lease held, Instant now) {
+      return delegate.releaseLease(taskId, held, now);
     }
 
     @Override
@@ -670,7 +670,10 @@ class TaskConfigurationTest {
             assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
           });
 
-      assertThat(store.get().get("held")).get().extracting(TaskRecord::lease).isNull();
+      // Released: the lease expired as the runner closed, so another node claims the task at once.
+      assertThat(store.get().get("held"))
+          .map(TaskRecord::lease)
+          .hasValueSatisfying(lease -> assertThat(lease.expired(Instant.now())).isTrue());
     }
 
     @Test

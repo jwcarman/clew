@@ -145,12 +145,12 @@ public final class RedisTaskStore implements TaskStore {
           return 1
           """);
 
-  /** Takes the held lease's owner and deadline. */
+  /** Takes the held lease's owner and deadline, then now: the released lease's deadline. */
   private static final DefaultRedisScript<Long> RELEASE_LEASE =
       script(
           """
           if not held(ARGV[1], ARGV[2]) then return 0 end
-          release()
+          redis.call('HSET', key, 'lease_expires_at', ARGV[3])
           return 1
           """);
 
@@ -324,8 +324,9 @@ public final class RedisTaskStore implements TaskStore {
   }
 
   @Override
-  public boolean releaseLease(String taskId, Lease held) {
-    return run(RELEASE_LEASE, taskId, fenced(held));
+  public boolean releaseLease(String taskId, Lease held, Instant now) {
+    Objects.requireNonNull(now, "now");
+    return run(RELEASE_LEASE, taskId, fenced(held, RedisTaskFields.millis(now)));
   }
 
   @Override

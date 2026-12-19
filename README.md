@@ -136,9 +136,9 @@ it.
 
 **The schema.** Times are epoch milliseconds, and `expires_at` is `created_at + ttl_ms`; the JSON
 columns hold `TaskJson` text. The `owner` column holds the task's owner key and `attributes` its
-free-form JSON; `attempts` counts the takeovers of an expired lease. On MySQL the table uses
-`utf8mb4_0900_bin`, so that IDs, owners and keys compare exactly, as on the other databases, rather
-than ignoring case and accents. One MariaDB schema serves every version from 10.6: it uses
+free-form JSON; `attempts` counts the starts after the first, input rounds aside. On MySQL the table
+uses `utf8mb4_0900_bin`, so that IDs, owners and keys compare exactly, as on the other databases,
+rather than ignoring case and accents. One MariaDB schema serves every version from 10.6: it uses
 `utf8mb4_nopad_bin`, so MariaDB compares exactly like MySQL and PostgreSQL.
 
 **Without Liquibase.** Apply the plain script for your database from the `clew-task-jdbc` jar,
@@ -157,11 +157,14 @@ once. A task created or resumed on a full node is stored without a lease; the ne
 `tasks/update` on a node with room claims and runs it. `clew.tasks.status-interval` (default `1s`)
 is the least time between an execution's progress status messages. A failed task's status message is
 its error's message. `clew.tasks.max-attempts` (default `5`, at least 1) is the most times a task is
-started: its first execution counts, and so does each takeover of an expired lease. Starting a task
-with no lease (parked on a full node, resumed on one, or released by a node shutting down) counts
-nothing, since nothing crashed. A takeover past the limit fails the task with `-32603` "Task
-exceeded its attempts" instead of running it again, so a step that crashes its node or always
-outlives its lease is not replayed for the task's whole ttl.
+started: its first execution counts, and so does every start after it has run, whether its node
+crashed or shut down gracefully: a graceful restart releases the lease and a crash leaves it to
+expire, and either way the next takeover counts. An input round does not count: a task resumed after
+the client answers starts again for free, and so does a task parked on a full node before it ever
+ran. A start past the limit fails the task with `-32603` "Task exceeded its attempts" instead of
+running it again, so a step that crashes its node, ends it gracefully (an out-of-memory exit, a
+killed pod) or always outlives its lease is not replayed for the task's whole ttl. Size the limit
+for the restarts and rolling deploys a task may live through.
 
 **Running several nodes.** All nodes share one store and the same `clew.replay` keys. Every node
 needs its own `clew.tasks.node-id`, unique across the cluster and at most 255 characters (a random
@@ -171,10 +174,10 @@ resumes its tasks from the journal when a client next reads them; a task whose t
 failure by `FAIL` at WARN. A node that does not have a task's tool, as during a rolling deploy that
 adds one, runs nothing of the task: it keeps an answer from `tasks/update`, and a node that has the
 tool claims and runs the task on its next read. A node that shuts down gracefully releases the
-leases of its `RESUME` tasks, so the next read on any node takes them over at once; a `FAIL` task
-keeps its lease until it expires and is then failed, since its work must not be replayed. Keep the
-store client's command timeout shorter than `clew.tasks.lease-duration`, so that a hung store call
-ends before the lease it renews runs out.
+leases of its `RESUME` tasks, so the next read on any node takes them over at once (each such
+takeover counts an attempt); a `FAIL` task keeps its lease until it expires and is then failed,
+since its work must not be replayed. Keep the store client's command timeout shorter than
+`clew.tasks.lease-duration`, so that a hung store call ends before the lease it renews runs out.
 
 **Clocks.** Each node judges a lease by its own clock, so the nodes' clocks must agree within
 `clew.tasks.lease-duration` minus `clew.tasks.heartbeat-interval` (20 seconds at the defaults of
@@ -198,10 +201,10 @@ checks and applies as one atomic step. Declare a `TaskStore` bean to use one, an
 `TaskStoreContract` from `clew-task-tck` against it. A task's owner is an opaque string, compared
 exactly (null is anonymous); its `attributes` are a JSON object the store keeps and returns
 untouched. `claim` counts one more attempt when it replaces an expired lease, and none when the task
-has no lease; `releaseLease` clears a running task's lease. Store the names of `TaskState` and
-`TakeoverPolicy` freely: they are frozen. After 1.0, `TaskStore` gains no abstract method: a new
-operation arrives as a `default` method that keeps today's behaviour or throws
-`UnsupportedOperationException`, so an existing store keeps working.
+has no lease; `releaseLease` expires a running task's lease at `now`, so the next claim counts.
+Store the names of `TaskState` and `TakeoverPolicy` freely: they are frozen. After 1.0, `TaskStore`
+gains no abstract method: a new operation arrives as a `default` method that keeps today's behaviour
+or throws `UnsupportedOperationException`, so an existing store keeps working.
 
 ## Prompt templates
 

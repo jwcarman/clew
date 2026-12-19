@@ -177,7 +177,7 @@ final class JdbcTaskStatements {
             + BY_ID
             + LOST;
     renewLease = update + LEASE_OWNER + SET + COMMA + LEASE_EXPIRES_AT + SET + BY_ID + HELD;
-    releaseLease = update + RELEASE + BY_ID + HELD;
+    releaseLease = update + LEASE_EXPIRES_AT + SET + BY_ID + HELD;
     recordJournal = update + JOURNAL + SET + BY_ID + HELD;
     reportStatus = update + STATUS_MESSAGE + SET + COMMA + LAST_UPDATED_AT + SET + BY_ID + HELD;
     complete =

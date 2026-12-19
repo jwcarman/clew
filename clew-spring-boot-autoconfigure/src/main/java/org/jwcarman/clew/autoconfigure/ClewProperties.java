@@ -175,9 +175,9 @@ public record ClewProperties(
    * @param statusInterval the least time between an execution's progress status messages, one
    *     second by default; must be positive
    * @param maxAttempts the most times a task is started, 5 by default; at least 1. Its first
-   *     execution counts, and so does each takeover of an expired lease; a takeover past the limit
-   *     fails the task with "Task exceeded its attempts" instead of running it. Starting a task
-   *     with no lease (parked, resumed on a full node, or released at shutdown) counts nothing
+   *     execution counts, and so does every start after it ran: crashes and graceful restarts both
+   *     count, input rounds do not. A start past the limit fails the task with "Task exceeded its
+   *     attempts" instead of running it
    */
   public record Tasks(
       @DefaultValue("1h") Duration ttl,
