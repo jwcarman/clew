@@ -21,7 +21,7 @@ classPath:
 - {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
 - {name: org.jwcarman.clew.api.ProtocolError, hash: 1248172118, hierarchicalHash: 4a659856}
 - {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
-- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3105357096, hierarchicalHash: b917fd28}
+- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3415014731, hierarchicalHash: cb8cfd4b}
 - {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
 - {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
@@ -84,7 +84,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.internal.Cancellation, hash: 4159903077, hierarchicalHash: f7f31565}
 - {name: org.jwcarman.clew.engine.internal.GuardedSink, hash: 3364215417, hierarchicalHash: c885da79}
 - {name: org.jwcarman.clew.engine.internal.package-info, hash: 1258694190, hierarchicalHash: 4b06262e}
-- {name: org.jwcarman.clew.engine.jsonrpc.ErrorCodes, hash: 1420209983, hierarchicalHash: 54a6af3f}
+- {name: org.jwcarman.clew.engine.jsonrpc.ErrorCodes, hash: 4209494708, hierarchicalHash: fae7cab4}
 - {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec, hash: 2134787031, hierarchicalHash: 7f3e43d7}
 - {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcError, hash: 2616050120, hierarchicalHash: 9bedc1c8}
 - {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcException, hash: 2003733652, hierarchicalHash: 776e8c94}
@@ -136,14 +136,14 @@ classPath:
 - {name: org.jwcarman.clew.engine.replay.ReplayRequest, hash: 3317600340, hierarchicalHash: c5be9054}
 - {name: org.jwcarman.clew.engine.replay.ReplaySettings, hash: 1866145387, hierarchicalHash: 6f3b1e6b}
 - {name: org.jwcarman.clew.engine.replay.RequestStateCodec, hash: 432647071, hierarchicalHash: 19c9ab9f}
-- {name: org.jwcarman.clew.engine.replay.Round, hash: 981732048, hierarchicalHash: 3a840ad0}
-- {name: org.jwcarman.clew.engine.replay.Round$Execution, hash: 2341723001, hierarchicalHash: c617e649}
-- {name: org.jwcarman.clew.engine.replay.Round$FailedStep, hash: 2924452569, hierarchicalHash: e8d3a5a9}
-- {name: org.jwcarman.clew.engine.replay.Round$Mode, hash: 4211477253, hierarchicalHash: 1358a15d5}
-- {name: org.jwcarman.clew.engine.replay.Round$PendingInput, hash: 1185407027, hierarchicalHash: 812beb03}
-- {name: org.jwcarman.clew.engine.replay.Round$Recorder, hash: 898986690, hierarchicalHash: 70197d92}
-- {name: org.jwcarman.clew.engine.replay.Round$Services, hash: 1534618889, hierarchicalHash: 95fc77d9}
-- {name: org.jwcarman.clew.engine.replay.Round$TaskInputs, hash: 2128279370, hierarchicalHash: b95f021a}
+- {name: org.jwcarman.clew.engine.replay.Round, hash: 415767314, hierarchicalHash: 18c81b12}
+- {name: org.jwcarman.clew.engine.replay.Round$Execution, hash: 2341723001, hierarchicalHash: a45bf68b}
+- {name: org.jwcarman.clew.engine.replay.Round$FailedStep, hash: 4073691921, hierarchicalHash: 10b97b623}
+- {name: org.jwcarman.clew.engine.replay.Round$Mode, hash: 4211477253, hierarchicalHash: 113ce2617}
+- {name: org.jwcarman.clew.engine.replay.Round$PendingInput, hash: 1185407027, hierarchicalHash: 5f6ffb45}
+- {name: org.jwcarman.clew.engine.replay.Round$Recorder, hash: 898986690, hierarchicalHash: 4e5d8dd4}
+- {name: org.jwcarman.clew.engine.replay.Round$Services, hash: 1534618889, hierarchicalHash: 7440881b}
+- {name: org.jwcarman.clew.engine.replay.Round$TaskInputs, hash: 2128279370, hierarchicalHash: 97a3125c}
 - {name: org.jwcarman.clew.engine.replay.TaskHandoff, hash: 229148859, hierarchicalHash: da888bb}
 - {name: org.jwcarman.clew.engine.replay.TaskHandoffSignal, hash: 2794681291, hierarchicalHash: a69373cb}
 - {name: org.jwcarman.clew.engine.replay.TokenPayload, hash: 3232984389, hierarchicalHash: c0b36d45}
@@ -164,37 +164,53 @@ classPath:
 - {name: org.jwcarman.clew.engine.resource.internal.package-info, hash: 1148135886,
   hierarchicalHash: 446f29ce}
 - {name: org.jwcarman.clew.engine.resource.package-info, hash: 1330587193, hierarchicalHash: 4f4f2639}
-- {name: org.jwcarman.clew.engine.task.InMemoryTaskStore, hash: 306310196, hierarchicalHash: 1241ec34}
-- {name: org.jwcarman.clew.engine.task.Lease, hash: 2511597669, hierarchicalHash: 95b3f065}
-- {name: org.jwcarman.clew.engine.task.TaskExecution, hash: 2157676504, hierarchicalHash: 809b87d8}
-- {name: org.jwcarman.clew.engine.task.TaskIds, hash: 1184288557, hierarchicalHash: 4696cf2d}
-- {name: org.jwcarman.clew.engine.task.TaskInput, hash: 2481706196, hierarchicalHash: 93ebd4d4}
+- {name: org.jwcarman.clew.engine.task.ActiveCounts, hash: 2813470151, hierarchicalHash: a7b225c7}
+- {name: org.jwcarman.clew.engine.task.ActiveCounts$Builder, hash: 205369612, hierarchicalHash: b3efd6d3}
+- {name: org.jwcarman.clew.engine.task.InMemoryTaskStore, hash: 1904506387, hierarchicalHash: '71847613'}
+- {name: org.jwcarman.clew.engine.task.Lease, hash: 937370563, hierarchicalHash: 37df23c3}
+- {name: org.jwcarman.clew.engine.task.Lease$Builder, hash: 2249448153, hierarchicalHash: bdf2fe9c}
+- {name: org.jwcarman.clew.engine.task.StoreRetry, hash: 3776483928, hierarchicalHash: e1189258}
+- {name: org.jwcarman.clew.engine.task.StoreRetry$Sleeper, hash: 2764536731, hierarchicalHash: 185e00df3}
+- {name: org.jwcarman.clew.engine.task.TaskExecution, hash: 1628023404, hierarchicalHash: 6109aa6c}
+- {name: org.jwcarman.clew.engine.task.TaskExecution$StatusFailure, hash: 2562939751,
+  hierarchicalHash: f9cd05d3}
+- {name: org.jwcarman.clew.engine.task.TaskIds, hash: 1289651764, hierarchicalHash: 4cde8634}
+- {name: org.jwcarman.clew.engine.task.TaskInput, hash: 3770682066, hierarchicalHash: e0c00ad2}
+- {name: org.jwcarman.clew.engine.task.TaskInput$Builder, hash: 4145615952, hierarchicalHash: 1d7d91f22}
 - {name: org.jwcarman.clew.engine.task.TaskJson, hash: 327839011, hierarchicalHash: 138a6d23}
-- {name: org.jwcarman.clew.engine.task.TaskPhase, hash: 370492699, hierarchicalHash: 1615451b}
-- {name: org.jwcarman.clew.engine.task.TaskRecord, hash: 5970246, hierarchicalHash: 5b1946}
-- {name: org.jwcarman.clew.engine.task.TaskRequest, hash: 272836689, hierarchicalHash: '10432851'}
-- {name: org.jwcarman.clew.engine.task.TaskRunner, hash: 853686658, hierarchicalHash: '32e23982'}
-- {name: org.jwcarman.clew.engine.task.TaskRunner$Settlement, hash: 3721208297, hierarchicalHash: 110af5b6b}
-- {name: org.jwcarman.clew.engine.task.TaskRunner$Tick, hash: 4087259903, hierarchicalHash: 12680dc81}
-- {name: org.jwcarman.clew.engine.task.TaskSettings, hash: 2676864120, hierarchicalHash: 9f8db478}
-- {name: org.jwcarman.clew.engine.task.TaskSettings$Limits, hash: 1336856212, hierarchicalHash: ef3c830c}
-- {name: org.jwcarman.clew.engine.task.TaskSink, hash: 3795621312, hierarchicalHash: e23c95c0}
-- {name: org.jwcarman.clew.engine.task.TaskState, hash: 851078275, hierarchicalHash: 32ba6c83}
-- {name: org.jwcarman.clew.engine.task.TaskStore, hash: 2729113067, hierarchicalHash: a2aaf5eb}
+- {name: org.jwcarman.clew.engine.task.TaskPhase, hash: 1430551937, hierarchicalHash: 55447d81}
+- {name: org.jwcarman.clew.engine.task.TaskPhase$Builder, hash: 541816947, hierarchicalHash: 758ff5f4}
+- {name: org.jwcarman.clew.engine.task.TaskRecord, hash: 2635481801, hierarchicalHash: 9d1642c9}
+- {name: org.jwcarman.clew.engine.task.TaskRecord$Builder, hash: 2981977277, hierarchicalHash: 14ed39f86}
+- {name: org.jwcarman.clew.engine.task.TaskRequest, hash: 507281986, hierarchicalHash: 1e3c8242}
+- {name: org.jwcarman.clew.engine.task.TaskRequest$Builder, hash: 1560097211, hierarchicalHash: 7b39b3fd}
+- {name: org.jwcarman.clew.engine.task.TaskRunner, hash: 1166961430, hierarchicalHash: 458e6b16}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$1, hash: 3849517900, hierarchicalHash: 12b016662}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$Settlement, hash: 2059243282, hierarchicalHash: c04bfa28}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$Tick, hash: 1599579644, hierarchicalHash: a4e61112}
+- {name: org.jwcarman.clew.engine.task.TaskSettings, hash: 2839759049, hierarchicalHash: a94348c9}
+- {name: org.jwcarman.clew.engine.task.TaskSettings$Limits, hash: 4126017015, hierarchicalHash: 19f314ec0}
+- {name: org.jwcarman.clew.engine.task.TaskSink, hash: 3638542737, hierarchicalHash: d8dfc191}
+- {name: org.jwcarman.clew.engine.task.TaskState, hash: 2077584590, hierarchicalHash: 7bd56cce}
+- {name: org.jwcarman.clew.engine.task.TaskStore, hash: 3444652760, hierarchicalHash: cd513ad8}
 - {name: org.jwcarman.clew.engine.task.TaskWork, hash: 2432724336, hierarchicalHash: 91006d70}
 - {name: org.jwcarman.clew.engine.task.package-info, hash: 1854022784, hierarchicalHash: '6e822480'}
-- {name: org.jwcarman.clew.engine.task.wire.TaskHandlers, hash: 1927671771, hierarchicalHash: 72e5efdb}
+- {name: org.jwcarman.clew.engine.task.wire.TaskHandlers, hash: 561643588, hierarchicalHash: 217a0044}
 - {name: org.jwcarman.clew.engine.task.wire.TaskResults, hash: 3040648454, hierarchicalHash: b53c9d06}
 - {name: org.jwcarman.clew.engine.task.wire.TaskResults$1, hash: 2021253206, hierarchicalHash: 12db67d5c}
 - {name: org.jwcarman.clew.engine.task.wire.TasksExtension, hash: 2420035681, hierarchicalHash: 903ed061}
 - {name: org.jwcarman.clew.engine.task.wire.package-info, hash: 1901667947, hierarchicalHash: 7159266b}
+- {name: org.jwcarman.clew.engine.tool.InFlightStarts, hash: 4166343847, hierarchicalHash: f8555ca7}
+- {name: org.jwcarman.clew.engine.tool.InFlightStarts$Owner, hash: 1996651038, hierarchicalHash: 16f57d6c5}
+- {name: org.jwcarman.clew.engine.tool.InFlightStarts$Reservation, hash: 403723059,
+  hierarchicalHash: 11065afda}
 - {name: org.jwcarman.clew.engine.tool.RegisteredTool, hash: 3475632383, hierarchicalHash: cf29f0ff}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers, hash: 4154029339, hierarchicalHash: f799751b}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$1, hash: 2044041920, hierarchicalHash: 26adc8c10}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$HeaderArgument, hash: 206291301,
-  hierarchicalHash: '103e53680'}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Settler, hash: 1200135367, hierarchicalHash: 13f2211e2}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Tasks, hash: 2633526457, hierarchicalHash: 19491e1d4}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers, hash: 3963962495, hierarchicalHash: ec45447f}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$1, hash: 2053348034, hierarchicalHash: 260165b76}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$HeaderArgument, hash: 574079349,
+  hierarchicalHash: 10e7d05f4}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Settler, hash: 1200135367, hierarchicalHash: 133cde146}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Tasks, hash: 534998271, hierarchicalHash: 10c28b17e}
 - {name: org.jwcarman.clew.engine.tool.ToolRegistry, hash: 4057666094, hierarchicalHash: f1db122e}
 - {name: org.jwcarman.clew.engine.tool.ToolResultMapper, hash: 1696242299, hierarchicalHash: 651a9a7b}
 - {name: org.jwcarman.clew.engine.tool.ToolSchemaGenerator, hash: 2709450327, hierarchicalHash: a17eee57}
@@ -247,102 +263,118 @@ classPath:
 - {name: org.jwcarman.clew.model.Tool, hash: 1841063294, hierarchicalHash: 6dbc657e}
 - {name: org.jwcarman.clew.model.ToolAnnotations, hash: 1876174895, hierarchicalHash: 6fd4282f}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
-- {name: org.jwcarman.clew.task.jdbc.ClewTaskChangelogTest, hash: 943116264, hierarchicalHash: 3836cfe8}
-- {name: org.jwcarman.clew.task.jdbc.ClewTaskChangelogTest$Checksums, hash: 4264710151,
-  hierarchicalHash: 136691fef}
-- {name: org.jwcarman.clew.task.jdbc.JdbcFixture, hash: 902772559, hierarchicalHash: 35cf374f}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskColumns, hash: 1542599058, hierarchicalHash: 5bf23192}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 2288665315, hierarchicalHash: 886a42e3}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 1657231814, hierarchicalHash: 62c759c6}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest, hash: 2515277186,
-  hierarchicalHash: 17149c4e9}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, hash: 140331164, hierarchicalHash: 85d489c}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Expiry, hash: 1666639373, hierarchicalHash: 6bb42ea9}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$FailingDeletes, hash: 4031926528,
-  hierarchicalHash: f8af999c}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$MovableClock, hash: 564467602,
-  hierarchicalHash: 2a02602e}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$RationedConnections, hash: 2980690897,
-  hierarchicalHash: ba07046d}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Resume, hash: 563783126, hierarchicalHash: 29f7ee72}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Stored_rows, hash: 1331226513,
-  hierarchicalHash: 57b6302d}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Table_name, hash: 1978855772,
-  hierarchicalHash: 7e5039f8}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Transactions, hash: 2974649191,
-  hierarchicalHash: b9aad403}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Writing_only_what_changed, hash: 682997366,
-  hierarchicalHash: 3112ff12}
-- {name: org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT, hash: 3684418819,
-  hierarchicalHash: db9bc503}
+- {name: org.jwcarman.clew.task.jdbc.ClewTaskChangelogTest, hash: 2876102620, hierarchicalHash: ab6dd7dc}
+- {name: org.jwcarman.clew.task.jdbc.ClewTaskChangelogTest$Checksums, hash: 3423837973,
+  hierarchicalHash: 1778176f1}
+- {name: org.jwcarman.clew.task.jdbc.JdbcFixture, hash: 1783122063, hierarchicalHash: 6a48488f}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskColumns, hash: 3393367637, hierarchicalHash: ca42ae55}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 3141065398, hierarchicalHash: bb38dab6}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 3673148899, hierarchicalHash: daefcde3}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreContract, hash: 1559147115, hierarchicalHash: fe5ca0bc}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest, hash: 1418598213,
+  hierarchicalHash: b17cc9b0}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, hash: 2165481300, hierarchicalHash: 81129f54}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Deadlocks, hash: 418921908, hierarchicalHash: 9a0add08}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Expiry, hash: 1573187557, hierarchicalHash: ded78f39}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$FailingDeletes, hash: 4083175888,
+  hierarchicalHash: 17472f124}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$MovableClock, hash: 2313230586,
+  hierarchicalHash: 10af3b84e}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Owner_hash, hash: 670661053,
+  hierarchicalHash: a90c1911}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$RationedConnections, hash: 1636351033,
+  hierarchicalHash: e29b5b8d}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$RejectedInserts, hash: 1284437074,
+  hierarchicalHash: cda193a6}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Resume, hash: 2656018627, hierarchicalHash: 11f624017}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Stored_rows, hash: 4119679701,
+  hierarchicalHash: 1769ff229}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Table_name, hash: 2051601964,
+  hierarchicalHash: fb5b9580}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Transactions, hash: 4281109799,
+  hierarchicalHash: 1803f2c7b}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest$Writing_only_what_changed, hash: 3649644317,
+  hierarchicalHash: 15a9bc671}
+- {name: org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT, hash: 3658466559,
+  hierarchicalHash: da0fc4ff}
 - {name: org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT$Another_table_name_through_an_included_changelog,
-  hash: 1133081293, hierarchicalHash: 1fa82e737}
+  hash: 891909262, hierarchicalHash: 16c27ebf8}
 - {name: org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT$Migratory_alone,
-  hash: 3008393023, hierarchicalHash: 26a49e3a9}
-- {name: org.jwcarman.clew.task.jdbc.MariadbMigration, hash: 3570879920, hierarchicalHash: d4d74db0}
-- {name: org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, hash: 3225141748, hierarchicalHash: c03bc1f4}
+  hash: 39088382, hierarchicalHash: '13952e868'}
+- {name: org.jwcarman.clew.task.jdbc.MariadbMigration, hash: 221601345, hierarchicalHash: d355e41}
+- {name: org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, hash: 3199189488, hierarchicalHash: beafc1f0}
 - {name: org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT$Another_table_name_through_an_included_changelog,
-  hash: 2761125657, hierarchicalHash: 2402ce074}
-- {name: org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT$Migratory_alone, hash: 3100208005,
-  hierarchicalHash: 25462dce0}
-- {name: org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, hash: 2689731817, hierarchicalHash: 17bafbc50}
-- {name: org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT$Collation, hash: 1260694212,
-  hierarchicalHash: eb76b7ad}
+  hash: 1980854490, hierarchicalHash: 191afe535}
+- {name: org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT$Migratory_alone, hash: 3885788484,
+  hierarchicalHash: 2033ae19f}
+- {name: org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, hash: 513609384, hierarchicalHash: 7b8bc113}
+- {name: org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT$Collation, hash: 2093000383,
+  hierarchicalHash: 9b5db567}
 - {name: org.jwcarman.clew.task.jdbc.MigratoryFixture, hash: 1538327518, hierarchicalHash: 5bb103de}
 - {name: org.jwcarman.clew.task.jdbc.MigratoryFixture$App, hash: 807906412, hierarchicalHash: 8bd8b04a}
 - {name: org.jwcarman.clew.task.jdbc.MigratoryFixture$Database, hash: 847146678, hierarchicalHash: 8e2f7294}
-- {name: org.jwcarman.clew.task.jdbc.MigratoryH2Test, hash: 1762852910, hierarchicalHash: 6913002e}
+- {name: org.jwcarman.clew.task.jdbc.MigratoryH2Test, hash: 1586888740, hierarchicalHash: '5e960024'}
 - {name: org.jwcarman.clew.task.jdbc.MigratoryH2Test$Another_table_name_through_an_included_changelog,
-  hash: 269952512, hierarchicalHash: 15487d595}
-- {name: org.jwcarman.clew.task.jdbc.MigratoryH2Test$Migratory_alone, hash: 3546736956,
-  hierarchicalHash: 217d798d1}
-- {name: org.jwcarman.clew.task.jdbc.MigratoryH2Test$Startup, hash: 4004183166, hierarchicalHash: 157bdfcac}
-- {name: org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, hash: 3515136785, hierarchicalHash: d184bb11}
+  hash: 1989027778, hierarchicalHash: 13212da51}
+- {name: org.jwcarman.clew.task.jdbc.MigratoryH2Test$Migratory_alone, hash: 579070718,
+  hierarchicalHash: de089d8d}
+- {name: org.jwcarman.clew.task.jdbc.MigratoryH2Test$Startup, hash: 1685847120, hierarchicalHash: c311fc74}
+- {name: org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, hash: 3489184525, hierarchicalHash: cff8bb0d}
 - {name: org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT$Another_table_name_through_an_included_changelog,
-  hash: 1097165197, hierarchicalHash: 1ee47d405}
-- {name: org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT$Migratory_alone, hash: 3980009412,
-  hierarchicalHash: 29a1c8a3c}
-- {name: org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, hash: 4173399406, hierarchicalHash: 1d41eb4d5}
-- {name: org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT$Collation, hash: 2155180634,
-  hierarchicalHash: 1793677c8}
-- {name: org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, hash: 404475539, hierarchicalHash: 181bce93}
+  hash: 4071779150, hierarchicalHash: 21f99d8c6}
+- {name: org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT$Migratory_alone, hash: 514138501,
+  hierarchicalHash: 14b8c8efd}
+- {name: org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, hash: 1257309997, hierarchicalHash: a7dfb998}
+- {name: org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT$Collation, hash: 282358047,
+  hierarchicalHash: 5bc5784c}
+- {name: org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, hash: 378523279, hierarchicalHash: 168fce8f}
 - {name: org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT$Another_table_name_through_an_included_changelog,
-  hash: 2103211599, hierarchicalHash: 170d5f449}
-- {name: org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT$Migratory_alone, hash: 310193286,
-  hierarchicalHash: 105f6aa80}
-- {name: org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT, hash: 734184506, hierarchicalHash: 1072073a1}
+  hash: 1712289808, hierarchicalHash: d98df90a}
+- {name: org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT$Migratory_alone, hash: 2066755143,
+  hierarchicalHash: eeaeaf41}
+- {name: org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT, hash: 1954597397,
+  hierarchicalHash: d16f7c80}
 - {name: org.jwcarman.clew.task.jdbc.package-info, hash: 4253295515, hierarchicalHash: fd84239b}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract, hash: 3680350055, hierarchicalHash: db5daf67}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Await_input, hash: 3891474683,
-  hierarchicalHash: 1c350e062}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Cancel, hash: 773852039, hierarchicalHash: 1097dbaee}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Claim, hash: 2378965732, hierarchicalHash: 16929d24b}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Concurrency, hash: 1871953599,
-  hierarchicalHash: 14af16e26}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Create, hash: 3797858405, hierarchicalHash: 1bdbc67cc}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Fail_abandoned, hash: 217881092,
-  hierarchicalHash: e85a496b}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Get, hash: 1166289345, hierarchicalHash: 120e1d928}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Record_journal, hash: 1814679867,
-  hierarchicalHash: 1478780a2}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Renew_lease, hash: 2007414201,
-  hierarchicalHash: '153046520'}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Report_status, hash: 1933462853,
-  hierarchicalHash: 14e9bfcac}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Resume, hash: 3331141907, hierarchicalHash: 1a1eae07a}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Settle, hash: 490333337, hierarchicalHash: f8979400}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Trees, hash: 3542769543, hierarchicalHash: 1ae880eee}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract, hash: 2708336209, hierarchicalHash: a16dee51}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Attributes, hash: 867895482, hierarchicalHash: d528f70b}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Await_input, hash: 683352586,
+  hierarchicalHash: ca29105b}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Cancel, hash: 3054893507, hierarchicalHash: '15783e814'}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Claim, hash: 2255294846, hierarchicalHash: 127daffcf}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Concurrency, hash: 1264161153,
+  hierarchicalHash: ecc77fd2}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Count_active, hash: 3716627812,
+  hierarchicalHash: 17ef52bb5}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Create, hash: 3965321114, hierarchicalHash: 18dc7edeb}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Exact_owners, hash: 183729479,
+  hierarchicalHash: ac616b98}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Expiry, hash: 727850315, hierarchicalHash: ccd00b9c}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Fail_abandoned, hash: 2133568615,
+  hierarchicalHash: 120999ab8}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Get, hash: 47852313, hierarchicalHash: a448196a}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Payloads, hash: 1122454935, hierarchicalHash: e4553be8}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Record_journal, hash: 1233573595,
+  hierarchicalHash: eaf4c52c}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Release_lease, hash: 3199094791,
+  hierarchicalHash: 1601c3e58}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Renew_lease, hash: 2469506995,
+  hierarchicalHash: 1349f9e04}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Report_status, hash: 3382331356,
+  hierarchicalHash: 16b08362d}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Resume, hash: 341325361, hierarchicalHash: b5c62482}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Settle, hash: 3082745449, hierarchicalHash: 1592ce4ba}
+- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Trees, hash: 2503307768, hierarchicalHash: 136a36049}
 - {name: org.jwcarman.clew.task.tck.package-info, hash: 3519423305, hierarchicalHash: d1c62349}
 files:
 - name: JdbcTaskColumns.java
   classes:
   - name: org.jwcarman.clew.task.jdbc.JdbcTaskColumns
     mutants:
-    - line: 147
+    - line: 166
       method: values
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [240]
+      indexes: [269]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -351,11 +383,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 159
+    - line: 180
       method: values
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [131]
+      indexes: [148]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -364,11 +396,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 159
+    - line: 180
       method: values
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [131]
+      indexes: [148]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -377,11 +409,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 160
+    - line: 181
       method: values
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [147]
+      indexes: [164]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -390,11 +422,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 160
+    - line: 181
       method: values
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [147]
+      indexes: [164]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -403,11 +435,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 161
+    - line: 183
       method: values
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [163]
+      indexes: [192]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -416,11 +448,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 161
+    - line: 183
       method: values
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [163]
+      indexes: [192]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -429,11 +461,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 162
+    - line: 184
       method: values
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [179]
+      indexes: [208]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -442,37 +474,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 162
+    - line: 184
       method: values
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [179]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
-      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
-        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
-        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 163
-      method: values
-      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [195]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
-      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
-        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
-        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 163
-      method: values
-      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [195]
+      indexes: [208]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -482,10 +488,10 @@ files:
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
     - line: 185
-      method: task
-      methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      method: values
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [25]
+      indexes: [224]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -495,23 +501,10 @@ files:
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
     - line: 185
-      method: task
-      methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      method: values
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [25]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
-      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
-        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
-        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 196
-      method: task
-      methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/TaskRecord;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [119]
+      indexes: [224]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -521,6 +514,45 @@ files:
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
     - line: 208
+      method: task
+      methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [26]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 208
+      method: task
+      methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [26]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 222
+      method: task
+      methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [160]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 236
       method: inputOf
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/TaskInput;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -533,7 +565,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 208
+    - line: 236
       method: inputOf
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/TaskInput;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -546,11 +578,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 211
+    - line: 239
       method: inputOf
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/TaskInput;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [34]
+      indexes: [42]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -559,7 +591,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 217
+    - line: 248
       method: leaseOf
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/Lease;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -572,7 +604,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 217
+    - line: 248
       method: leaseOf
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/Lease;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -585,11 +617,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 220
+    - line: 251
       method: leaseOf
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/engine/task/Lease;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [25]
+      indexes: [26]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -598,7 +630,59 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 225
+    - line: 261
+      method: ownerHash
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 261
+      method: ownerHash
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 262
+      method: ownerHash
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 266
+      method: ownerHash
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [25]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 275
       method: text
       methodDesc: (Ljava/lang/String;)Lorg/springframework/jdbc/core/SqlParameterValue;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -611,7 +695,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 230
+    - line: 280
       method: json
       methodDesc: (Ltools/jackson/databind/JsonNode;)Lorg/springframework/jdbc/core/SqlParameterValue;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -624,7 +708,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 230
+    - line: 280
       method: json
       methodDesc: (Ltools/jackson/databind/JsonNode;)Lorg/springframework/jdbc/core/SqlParameterValue;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -637,7 +721,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 230
+    - line: 280
       method: json
       methodDesc: (Ltools/jackson/databind/JsonNode;)Lorg/springframework/jdbc/core/SqlParameterValue;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -650,7 +734,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 235
+    - line: 285
       method: millis
       methodDesc: (Ljava/time/Instant;)Lorg/springframework/jdbc/core/SqlParameterValue;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -663,7 +747,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 235
+    - line: 285
       method: millis
       methodDesc: (Ljava/time/Instant;)Lorg/springframework/jdbc/core/SqlParameterValue;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -676,7 +760,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 235
+    - line: 285
       method: millis
       methodDesc: (Ljava/time/Instant;)Lorg/springframework/jdbc/core/SqlParameterValue;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -689,7 +773,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 239
+    - line: 289
       method: number
       methodDesc: (Ljava/lang/Long;)Lorg/springframework/jdbc/core/SqlParameterValue;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -702,7 +786,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 243
+    - line: 293
       method: tree
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -715,7 +799,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 243
+    - line: 293
       method: tree
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -728,7 +812,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 243
+    - line: 293
       method: tree
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -741,9 +825,9 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 247
+    - line: 297
       method: object
-      methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [8]
       status: KILLED
@@ -754,9 +838,9 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 247
+    - line: 297
       method: object
-      methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [8]
       status: KILLED
@@ -767,9 +851,9 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 248
+    - line: 298
       method: object
-      methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [15]
       status: KILLED
@@ -780,7 +864,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 254
+    - line: 304
       method: array
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ArrayNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -793,7 +877,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 254
+    - line: 304
       method: array
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ArrayNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -806,7 +890,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 255
+    - line: 305
       method: array
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ArrayNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -819,7 +903,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 262
+    - line: 312
       method: required
       methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -832,7 +916,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 262
+    - line: 312
       method: required
       methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -845,7 +929,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 265
+    - line: 315
       method: required
       methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -858,7 +942,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 270
+    - line: 320
       method: requiredNumber
       methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -871,7 +955,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 270
+    - line: 320
       method: requiredNumber
       methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -884,7 +968,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 273
+    - line: 323
       method: requiredNumber
       methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -897,7 +981,46 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 277
+    - line: 328
+      method: requiredInt
+      methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)I
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 328
+      method: requiredInt
+      methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)I
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 331
+      method: requiredInt
+      methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)I
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [24]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 335
       method: invalid
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/IllegalArgumentException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -905,7 +1028,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
-    - line: 281
+    - line: 339
       method: instant
       methodDesc: (Ljava/sql/ResultSet;Ljava/lang/String;)Ljava/time/Instant;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -922,7 +1045,7 @@ files:
   classes:
   - name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements
     mutants:
-    - line: 125
+    - line: 131
       method: <init>
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -935,7 +1058,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 125
+    - line: 131
       method: <init>
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -948,7 +1071,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 258
+    - line: 283
       method: phase
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskState;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -961,7 +1084,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 263
+    - line: 288
       method: ended
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskState;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -978,7 +1101,7 @@ files:
   classes:
   - name: org.jwcarman.clew.task.jdbc.JdbcTaskStore
     mutants:
-    - line: 100
+    - line: 111
       method: <init>
       methodDesc: (Ljavax/sql/DataSource;Ljava/lang/String;Ljava/time/Clock;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -991,24 +1114,11 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 109
-      method: lambda$create$0
-      methodDesc: ([Ljava/lang/Object;)Ljava/lang/Integer;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [11]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
-      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
-        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
-        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 113
+    - line: 130
       method: create
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [40]
+      indexes: [18]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -1017,11 +1127,24 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 114
+    - line: 131
+      method: create
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [22]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 132
       method: create
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [44]
+      indexes: [26]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
@@ -1030,7 +1153,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 120
+    - line: 138
       method: get
       methodDesc: (Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1043,7 +1166,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 120
+    - line: 138
       method: lambda$get$0
       methodDesc: (Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1056,19 +1179,20 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 127
+    - line: 145
       method: claim
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [69]
       status: KILLED
-      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest]
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
-        org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
-        org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
-        org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 142
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 160
       method: failAbandoned
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1080,7 +1204,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 156
+    - line: 174
       method: renewLease
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1093,7 +1217,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 156
+    - line: 174
       method: renewLease
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1106,7 +1230,33 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 162
+    - line: 180
+      method: releaseLease
+      methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [23]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 180
+      method: releaseLease
+      methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [23]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 186
       method: recordJournal
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ltools/jackson/databind/node/ArrayNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1118,7 +1268,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 162
+    - line: 186
       method: recordJournal
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ltools/jackson/databind/node/ArrayNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1131,7 +1281,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 168
+    - line: 192
       method: reportStatus
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1144,7 +1294,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 168
+    - line: 192
       method: reportStatus
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1157,7 +1307,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 174
+    - line: 198
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1170,7 +1320,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 174
+    - line: 198
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1182,7 +1332,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 179
+    - line: 203
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1195,7 +1345,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 179
+    - line: 203
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1208,7 +1358,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 180
+    - line: 204
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1221,7 +1371,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 180
+    - line: 204
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1234,7 +1384,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 182
+    - line: 206
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1247,7 +1397,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 182
+    - line: 206
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1259,7 +1409,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 198
+    - line: 222
       method: awaitInput
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ltools/jackson/databind/node/ArrayNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1271,7 +1421,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 198
+    - line: 222
       method: awaitInput
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ltools/jackson/databind/node/ArrayNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1284,7 +1434,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 218
+    - line: 242
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1297,7 +1447,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 218
+    - line: 242
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1310,7 +1460,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 219
+    - line: 243
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1323,7 +1473,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 222
+    - line: 246
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1336,7 +1486,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 222
+    - line: 246
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1349,7 +1499,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 226
+    - line: 250
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1362,7 +1512,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 226
+    - line: 250
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1375,7 +1525,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 237
+    - line: 261
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1388,7 +1538,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 237
+    - line: 261
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1401,7 +1551,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 238
+    - line: 262
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1414,7 +1564,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 238
+    - line: 262
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1427,7 +1577,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 242
+    - line: 266
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1440,7 +1590,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 242
+    - line: 266
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1453,7 +1603,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 245
+    - line: 269
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1466,7 +1616,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 245
+    - line: 269
       method: lambda$resume$0
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1479,7 +1629,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 256
+    - line: 280
       method: cancel
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1491,7 +1641,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 256
+    - line: 280
       method: cancel
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1504,7 +1654,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 259
+    - line: 283
       method: cancel
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1516,7 +1666,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 259
+    - line: 283
       method: cancel
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1529,7 +1679,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 260
+    - line: 284
       method: cancel
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1541,7 +1691,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 260
+    - line: 284
       method: cancel
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1554,7 +1704,7 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 260
+    - line: 284
       method: lambda$cancel$0
       methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/Integer;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1566,23 +1716,225 @@ files:
         org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
         org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
         org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 271
+    - line: 299
+      method: countActive
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/ActiveCounts;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 299
+      method: countActive
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/ActiveCounts;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 301
+      method: countActive
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/ActiveCounts;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [26]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 301
+      method: countActive
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/ActiveCounts;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [26]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 304
+      method: countActive
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/ActiveCounts;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [71]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 307
+      method: lambda$countActive$0
+      methodDesc: (Ljava/time/Instant;Ljava/lang/String;[Ljava/lang/Object;)Lorg/jwcarman/clew/engine/task/ActiveCounts;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [33]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 313
+      method: count
+      methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [15]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 318
+      method: insert
+      methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.IncrementsMutator
+      indexes: [61]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 320
+      method: lambda$insert$0
+      methodDesc: ([Ljava/lang/Object;)Ljava/lang/Integer;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 325
+      method: insert
+      methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [38]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 325
+      method: insert
+      methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [41]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 337
+      method: deadlocked
+      methodDesc: (Ljava/lang/Throwable;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 337
+      method: deadlocked
+      methodDesc: (Ljava/lang/Throwable;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 338
+      method: deadlocked
+      methodDesc: (Ljava/lang/Throwable;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [13]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 338
+      method: deadlocked
+      methodDesc: (Ljava/lang/Throwable;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [13]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 339
+      method: deadlocked
+      methodDesc: (Ljava/lang/Throwable;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [24]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 339
+      method: deadlocked
+      methodDesc: (Ljava/lang/Throwable;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [24]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 340
+      method: deadlocked
+      methodDesc: (Ljava/lang/Throwable;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [28]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 343
+      method: deadlocked
+      methodDesc: (Ljava/lang/Throwable;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [40]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
+    - line: 354
       method: deleteExpired
       methodDesc: (Ljava/time/Instant;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
       indexes: [16]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
-      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
-    - line: 271
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 354
       method: lambda$deleteExpired$0
       methodDesc: (Ljava/time/Instant;)Ljava/lang/Integer;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [17]
       status: KILLED
       killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
-      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
-    - line: 281
+      coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 364
       method: lambda$sweepIfDue$0
       methodDesc: (Ljava/time/Instant;Ljava/time/Instant;)Ljava/time/Instant;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1595,7 +1947,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 281
+    - line: 364
       method: lambda$sweepIfDue$0
       methodDesc: (Ljava/time/Instant;Ljava/time/Instant;)Ljava/time/Instant;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1608,7 +1960,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 281
+    - line: 364
       method: lambda$sweepIfDue$0
       methodDesc: (Ljava/time/Instant;Ljava/time/Instant;)Ljava/time/Instant;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1621,7 +1973,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 282
+    - line: 365
       method: sweepIfDue
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1634,7 +1986,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 282
+    - line: 365
       method: sweepIfDue
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1647,7 +1999,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 294
+    - line: 377
       method: due
       methodDesc: (Ljava/time/Instant;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1660,7 +2012,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 294
+    - line: 377
       method: due
       methodDesc: (Ljava/time/Instant;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1673,7 +2025,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 309
+    - line: 392
       method: fenced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;[Ljava/lang/Object;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1686,7 +2038,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 309
+    - line: 392
       method: fenced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;[Ljava/lang/Object;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1699,7 +2051,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 309
+    - line: 392
       method: lambda$fenced$0
       methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/Integer;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1712,43 +2064,46 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 315
+    - line: 398
       method: updateAndRead
       methodDesc: (Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [17]
       status: KILLED
-      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest]
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
-        org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
-        org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
-        org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 316
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 399
       method: lambda$updateAndRead$0
       methodDesc: (Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [9]
       status: KILLED
-      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest]
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
-        org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
-        org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
-        org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 316
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 399
       method: lambda$updateAndRead$0
       methodDesc: (Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [9]
       status: KILLED
-      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest]
+      killingTest: org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest]
       coveringTestClasses: [org.jwcarman.clew.task.jdbc.JdbcTaskStoreH2ContractTest,
-        org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT,
-        org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT, org.jwcarman.clew.task.jdbc.MigratoryH2Test,
-        org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT, org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT,
-        org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT, org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 320
+        org.jwcarman.clew.task.jdbc.JdbcTaskStoreTest, org.jwcarman.clew.task.jdbc.Mariadb106MigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MariadbMigratoryContractIT, org.jwcarman.clew.task.jdbc.MariadbTaskStoreContractIT,
+        org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
+        org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
+    - line: 403
       method: lambda$read$0
       methodDesc: (Ljava/sql/ResultSet;I)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1761,7 +2116,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 321
+    - line: 404
       method: read
       methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1774,7 +2129,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 325
+    - line: 408
       method: applied
       methodDesc: (I)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1787,7 +2142,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 325
+    - line: 408
       method: applied
       methodDesc: (I)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1800,7 +2155,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 333
+    - line: 416
       method: inTransaction
       methodDesc: (Ljava/util/function/Supplier;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1813,7 +2168,7 @@ files:
         org.jwcarman.clew.task.jdbc.MigratoryH2Test, org.jwcarman.clew.task.jdbc.MysqlMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.MysqlTaskStoreContractIT, org.jwcarman.clew.task.jdbc.PostgresMigratoryContractIT,
         org.jwcarman.clew.task.jdbc.PostgresTaskStoreContractIT]
-    - line: 333
+    - line: 416
       method: lambda$inTransaction$0
       methodDesc: (Ljava/util/function/Supplier;Lorg/springframework/transaction/TransactionStatus;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator

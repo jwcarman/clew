@@ -57,7 +57,7 @@ classPath:
 - {name: org.jwcarman.clew.api.StepKeyTest, hash: 1654381656, hierarchicalHash: 629bdc58}
 - {name: org.jwcarman.clew.api.StepKeyTest$Validation, hash: 3330213123, hierarchicalHash: 1291ae15b}
 - {name: org.jwcarman.clew.api.StepKeyTest$Value, hash: 3251215081, hierarchicalHash: '124657741'}
-- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3105357096, hierarchicalHash: b917fd28}
+- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3415014731, hierarchicalHash: cb8cfd4b}
 - {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
 - {name: org.jwcarman.clew.api.ToolErrorTest, hash: 1097072044, hierarchicalHash: 4163fdac}
 - {name: org.jwcarman.clew.api.ToolErrorTest$Creation, hash: 2075948985, hierarchicalHash: bd207565}

@@ -21,15 +21,15 @@ classPath:
 - {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
 - {name: org.jwcarman.clew.api.ProtocolError, hash: 1248172118, hierarchicalHash: 4a659856}
 - {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
-- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3105357096, hierarchicalHash: b917fd28}
+- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3415014731, hierarchicalHash: cb8cfd4b}
 - {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
 - {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
 - {name: org.jwcarman.clew.autoconfigure.BannerTransport, hash: 2992333642, hierarchicalHash: b25b634a}
-- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration, hash: 4043022222,
-  hierarchicalHash: f0fb9f8e}
+- {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration, hash: 1741531665,
+  hierarchicalHash: 67cdaa11}
 - {name: org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration$TaskHeartbeat,
-  hash: 4249752801, hierarchicalHash: 1ee49b46f}
+  hash: 485561919, hierarchicalHash: 84bec050}
 - {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner, hash: 716780669, hierarchicalHash: 2ab9347d}
 - {name: org.jwcarman.clew.autoconfigure.ClewHandlerScanner$Found, hash: 3981279480,
   hierarchicalHash: 11806b575}
@@ -44,10 +44,10 @@ classPath:
   hierarchicalHash: 2d7ae260}
 - {name: org.jwcarman.clew.autoconfigure.ClewHttpAutoConfiguration, hash: 2329678989,
   hierarchicalHash: 8adc148d}
-- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration, hash: 3931250000,
-  hierarchicalHash: ea521d50}
-- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration$Store, hash: 1313610250,
-  hierarchicalHash: 1389e375a}
+- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration, hash: 3937475921,
+  hierarchicalHash: eab11d51}
+- {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreAutoConfiguration$Store, hash: 2364334468,
+  hierarchicalHash: 1779dfed5}
 - {name: org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties, hash: 3990481445,
   hierarchicalHash: edd9ea25}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties, hash: 2928908437, hierarchicalHash: ae939895}
@@ -55,15 +55,16 @@ classPath:
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Http, hash: 2160081017, hierarchicalHash: 12f53d10e}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Replay, hash: 1015395644, hierarchicalHash: eb194dd1}
 - {name: org.jwcarman.clew.autoconfigure.ClewProperties$Server, hash: 243783725, hierarchicalHash: bd1b70c2}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Tasks, hash: 3387500842, hierarchicalHash: 1787cc1bf}
-- {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration, hash: 972563013,
-  hierarchicalHash: 39f82245}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Tasks, hash: 2239727235, hierarchicalHash: 134131f18}
+- {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration, hash: 985014855,
+  hierarchicalHash: 3ab62247}
 - {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreAutoConfiguration$Store,
-  hash: 1043886240, hierarchicalHash: '783092e5'}
-- {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties, hash: 608231042,
-  hierarchicalHash: 2440de82}
+  hash: 4228801739, hierarchicalHash: 136c48712}
+- {name: org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties, hash: 1012981754,
+  hierarchicalHash: 3c60dffa}
 - {name: org.jwcarman.clew.autoconfigure.ClewStartupBanner, hash: 483175170, hierarchicalHash: 1cccab02}
 - {name: org.jwcarman.clew.autoconfigure.ClewStartupBanner$Row, hash: 178516217, hierarchicalHash: 27709bfb}
+- {name: org.jwcarman.clew.autoconfigure.ClewTaskRunnerLifecycle, hash: 35866705, hierarchicalHash: '2234851'}
 - {name: org.jwcarman.clew.autoconfigure.ClewTaskStores, hash: 2872452030, hierarchicalHash: ab3623be}
 - {name: org.jwcarman.clew.autoconfigure.ConditionalOnClewTaskStore, hash: 480822720,
   hierarchicalHash: 1ca8c5c0}
@@ -135,7 +136,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.internal.Cancellation, hash: 4159903077, hierarchicalHash: f7f31565}
 - {name: org.jwcarman.clew.engine.internal.GuardedSink, hash: 3364215417, hierarchicalHash: c885da79}
 - {name: org.jwcarman.clew.engine.internal.package-info, hash: 1258694190, hierarchicalHash: 4b06262e}
-- {name: org.jwcarman.clew.engine.jsonrpc.ErrorCodes, hash: 1420209983, hierarchicalHash: 54a6af3f}
+- {name: org.jwcarman.clew.engine.jsonrpc.ErrorCodes, hash: 4209494708, hierarchicalHash: fae7cab4}
 - {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec, hash: 2134787031, hierarchicalHash: 7f3e43d7}
 - {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcError, hash: 2616050120, hierarchicalHash: 9bedc1c8}
 - {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcException, hash: 2003733652, hierarchicalHash: 776e8c94}
@@ -187,14 +188,14 @@ classPath:
 - {name: org.jwcarman.clew.engine.replay.ReplayRequest, hash: 3317600340, hierarchicalHash: c5be9054}
 - {name: org.jwcarman.clew.engine.replay.ReplaySettings, hash: 1866145387, hierarchicalHash: 6f3b1e6b}
 - {name: org.jwcarman.clew.engine.replay.RequestStateCodec, hash: 432647071, hierarchicalHash: 19c9ab9f}
-- {name: org.jwcarman.clew.engine.replay.Round, hash: 981732048, hierarchicalHash: 3a840ad0}
-- {name: org.jwcarman.clew.engine.replay.Round$Execution, hash: 2341723001, hierarchicalHash: c617e649}
-- {name: org.jwcarman.clew.engine.replay.Round$FailedStep, hash: 2924452569, hierarchicalHash: e8d3a5a9}
-- {name: org.jwcarman.clew.engine.replay.Round$Mode, hash: 4211477253, hierarchicalHash: 1358a15d5}
-- {name: org.jwcarman.clew.engine.replay.Round$PendingInput, hash: 1185407027, hierarchicalHash: 812beb03}
-- {name: org.jwcarman.clew.engine.replay.Round$Recorder, hash: 898986690, hierarchicalHash: 70197d92}
-- {name: org.jwcarman.clew.engine.replay.Round$Services, hash: 1534618889, hierarchicalHash: 95fc77d9}
-- {name: org.jwcarman.clew.engine.replay.Round$TaskInputs, hash: 2128279370, hierarchicalHash: b95f021a}
+- {name: org.jwcarman.clew.engine.replay.Round, hash: 415767314, hierarchicalHash: 18c81b12}
+- {name: org.jwcarman.clew.engine.replay.Round$Execution, hash: 2341723001, hierarchicalHash: a45bf68b}
+- {name: org.jwcarman.clew.engine.replay.Round$FailedStep, hash: 4073691921, hierarchicalHash: 10b97b623}
+- {name: org.jwcarman.clew.engine.replay.Round$Mode, hash: 4211477253, hierarchicalHash: 113ce2617}
+- {name: org.jwcarman.clew.engine.replay.Round$PendingInput, hash: 1185407027, hierarchicalHash: 5f6ffb45}
+- {name: org.jwcarman.clew.engine.replay.Round$Recorder, hash: 898986690, hierarchicalHash: 4e5d8dd4}
+- {name: org.jwcarman.clew.engine.replay.Round$Services, hash: 1534618889, hierarchicalHash: 7440881b}
+- {name: org.jwcarman.clew.engine.replay.Round$TaskInputs, hash: 2128279370, hierarchicalHash: 97a3125c}
 - {name: org.jwcarman.clew.engine.replay.TaskHandoff, hash: 229148859, hierarchicalHash: da888bb}
 - {name: org.jwcarman.clew.engine.replay.TaskHandoffSignal, hash: 2794681291, hierarchicalHash: a69373cb}
 - {name: org.jwcarman.clew.engine.replay.TokenPayload, hash: 3232984389, hierarchicalHash: c0b36d45}
@@ -215,37 +216,53 @@ classPath:
 - {name: org.jwcarman.clew.engine.resource.internal.package-info, hash: 1148135886,
   hierarchicalHash: 446f29ce}
 - {name: org.jwcarman.clew.engine.resource.package-info, hash: 1330587193, hierarchicalHash: 4f4f2639}
-- {name: org.jwcarman.clew.engine.task.InMemoryTaskStore, hash: 306310196, hierarchicalHash: 1241ec34}
-- {name: org.jwcarman.clew.engine.task.Lease, hash: 2511597669, hierarchicalHash: 95b3f065}
-- {name: org.jwcarman.clew.engine.task.TaskExecution, hash: 2157676504, hierarchicalHash: 809b87d8}
-- {name: org.jwcarman.clew.engine.task.TaskIds, hash: 1184288557, hierarchicalHash: 4696cf2d}
-- {name: org.jwcarman.clew.engine.task.TaskInput, hash: 2481706196, hierarchicalHash: 93ebd4d4}
+- {name: org.jwcarman.clew.engine.task.ActiveCounts, hash: 2813470151, hierarchicalHash: a7b225c7}
+- {name: org.jwcarman.clew.engine.task.ActiveCounts$Builder, hash: 205369612, hierarchicalHash: b3efd6d3}
+- {name: org.jwcarman.clew.engine.task.InMemoryTaskStore, hash: 1904506387, hierarchicalHash: '71847613'}
+- {name: org.jwcarman.clew.engine.task.Lease, hash: 937370563, hierarchicalHash: 37df23c3}
+- {name: org.jwcarman.clew.engine.task.Lease$Builder, hash: 2249448153, hierarchicalHash: bdf2fe9c}
+- {name: org.jwcarman.clew.engine.task.StoreRetry, hash: 3776483928, hierarchicalHash: e1189258}
+- {name: org.jwcarman.clew.engine.task.StoreRetry$Sleeper, hash: 2764536731, hierarchicalHash: 185e00df3}
+- {name: org.jwcarman.clew.engine.task.TaskExecution, hash: 1628023404, hierarchicalHash: 6109aa6c}
+- {name: org.jwcarman.clew.engine.task.TaskExecution$StatusFailure, hash: 2562939751,
+  hierarchicalHash: f9cd05d3}
+- {name: org.jwcarman.clew.engine.task.TaskIds, hash: 1289651764, hierarchicalHash: 4cde8634}
+- {name: org.jwcarman.clew.engine.task.TaskInput, hash: 3770682066, hierarchicalHash: e0c00ad2}
+- {name: org.jwcarman.clew.engine.task.TaskInput$Builder, hash: 4145615952, hierarchicalHash: 1d7d91f22}
 - {name: org.jwcarman.clew.engine.task.TaskJson, hash: 327839011, hierarchicalHash: 138a6d23}
-- {name: org.jwcarman.clew.engine.task.TaskPhase, hash: 370492699, hierarchicalHash: 1615451b}
-- {name: org.jwcarman.clew.engine.task.TaskRecord, hash: 5970246, hierarchicalHash: 5b1946}
-- {name: org.jwcarman.clew.engine.task.TaskRequest, hash: 272836689, hierarchicalHash: '10432851'}
-- {name: org.jwcarman.clew.engine.task.TaskRunner, hash: 853686658, hierarchicalHash: '32e23982'}
-- {name: org.jwcarman.clew.engine.task.TaskRunner$Settlement, hash: 3721208297, hierarchicalHash: 110af5b6b}
-- {name: org.jwcarman.clew.engine.task.TaskRunner$Tick, hash: 4087259903, hierarchicalHash: 12680dc81}
-- {name: org.jwcarman.clew.engine.task.TaskSettings, hash: 2676864120, hierarchicalHash: 9f8db478}
-- {name: org.jwcarman.clew.engine.task.TaskSettings$Limits, hash: 1336856212, hierarchicalHash: ef3c830c}
-- {name: org.jwcarman.clew.engine.task.TaskSink, hash: 3795621312, hierarchicalHash: e23c95c0}
-- {name: org.jwcarman.clew.engine.task.TaskState, hash: 851078275, hierarchicalHash: 32ba6c83}
-- {name: org.jwcarman.clew.engine.task.TaskStore, hash: 2729113067, hierarchicalHash: a2aaf5eb}
+- {name: org.jwcarman.clew.engine.task.TaskPhase, hash: 1430551937, hierarchicalHash: 55447d81}
+- {name: org.jwcarman.clew.engine.task.TaskPhase$Builder, hash: 541816947, hierarchicalHash: 758ff5f4}
+- {name: org.jwcarman.clew.engine.task.TaskRecord, hash: 2635481801, hierarchicalHash: 9d1642c9}
+- {name: org.jwcarman.clew.engine.task.TaskRecord$Builder, hash: 2981977277, hierarchicalHash: 14ed39f86}
+- {name: org.jwcarman.clew.engine.task.TaskRequest, hash: 507281986, hierarchicalHash: 1e3c8242}
+- {name: org.jwcarman.clew.engine.task.TaskRequest$Builder, hash: 1560097211, hierarchicalHash: 7b39b3fd}
+- {name: org.jwcarman.clew.engine.task.TaskRunner, hash: 1166961430, hierarchicalHash: 458e6b16}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$1, hash: 3849517900, hierarchicalHash: 12b016662}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$Settlement, hash: 2059243282, hierarchicalHash: c04bfa28}
+- {name: org.jwcarman.clew.engine.task.TaskRunner$Tick, hash: 1599579644, hierarchicalHash: a4e61112}
+- {name: org.jwcarman.clew.engine.task.TaskSettings, hash: 2839759049, hierarchicalHash: a94348c9}
+- {name: org.jwcarman.clew.engine.task.TaskSettings$Limits, hash: 4126017015, hierarchicalHash: 19f314ec0}
+- {name: org.jwcarman.clew.engine.task.TaskSink, hash: 3638542737, hierarchicalHash: d8dfc191}
+- {name: org.jwcarman.clew.engine.task.TaskState, hash: 2077584590, hierarchicalHash: 7bd56cce}
+- {name: org.jwcarman.clew.engine.task.TaskStore, hash: 3444652760, hierarchicalHash: cd513ad8}
 - {name: org.jwcarman.clew.engine.task.TaskWork, hash: 2432724336, hierarchicalHash: 91006d70}
 - {name: org.jwcarman.clew.engine.task.package-info, hash: 1854022784, hierarchicalHash: '6e822480'}
-- {name: org.jwcarman.clew.engine.task.wire.TaskHandlers, hash: 1927671771, hierarchicalHash: 72e5efdb}
+- {name: org.jwcarman.clew.engine.task.wire.TaskHandlers, hash: 561643588, hierarchicalHash: 217a0044}
 - {name: org.jwcarman.clew.engine.task.wire.TaskResults, hash: 3040648454, hierarchicalHash: b53c9d06}
 - {name: org.jwcarman.clew.engine.task.wire.TaskResults$1, hash: 2021253206, hierarchicalHash: 12db67d5c}
 - {name: org.jwcarman.clew.engine.task.wire.TasksExtension, hash: 2420035681, hierarchicalHash: 903ed061}
 - {name: org.jwcarman.clew.engine.task.wire.package-info, hash: 1901667947, hierarchicalHash: 7159266b}
+- {name: org.jwcarman.clew.engine.tool.InFlightStarts, hash: 4166343847, hierarchicalHash: f8555ca7}
+- {name: org.jwcarman.clew.engine.tool.InFlightStarts$Owner, hash: 1996651038, hierarchicalHash: 16f57d6c5}
+- {name: org.jwcarman.clew.engine.tool.InFlightStarts$Reservation, hash: 403723059,
+  hierarchicalHash: 11065afda}
 - {name: org.jwcarman.clew.engine.tool.RegisteredTool, hash: 3475632383, hierarchicalHash: cf29f0ff}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers, hash: 4154029339, hierarchicalHash: f799751b}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$1, hash: 2044041920, hierarchicalHash: 26adc8c10}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$HeaderArgument, hash: 206291301,
-  hierarchicalHash: '103e53680'}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Settler, hash: 1200135367, hierarchicalHash: 13f2211e2}
-- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Tasks, hash: 2633526457, hierarchicalHash: 19491e1d4}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers, hash: 3963962495, hierarchicalHash: ec45447f}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$1, hash: 2053348034, hierarchicalHash: 260165b76}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$HeaderArgument, hash: 574079349,
+  hierarchicalHash: 10e7d05f4}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Settler, hash: 1200135367, hierarchicalHash: 133cde146}
+- {name: org.jwcarman.clew.engine.tool.ToolHandlers$Tasks, hash: 534998271, hierarchicalHash: 10c28b17e}
 - {name: org.jwcarman.clew.engine.tool.ToolRegistry, hash: 4057666094, hierarchicalHash: f1db122e}
 - {name: org.jwcarman.clew.engine.tool.ToolResultMapper, hash: 1696242299, hierarchicalHash: 651a9a7b}
 - {name: org.jwcarman.clew.engine.tool.ToolSchemaGenerator, hash: 2709450327, hierarchicalHash: a17eee57}
@@ -320,12 +337,12 @@ classPath:
 - {name: org.jwcarman.clew.multinode.MultiNodeIT$Takeover, hash: 3415413497, hierarchicalHash: 129b03f89}
 - {name: org.jwcarman.clew.multinode.Probe, hash: 347094013, hierarchicalHash: 14b03bfd}
 - {name: org.jwcarman.clew.multinode.Probe$Gate, hash: 3185807404, hierarchicalHash: d293cc29}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskColumns, hash: 1542599058, hierarchicalHash: 5bf23192}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 2288665315, hierarchicalHash: 886a42e3}
-- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 1657231814, hierarchicalHash: 62c759c6}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskColumns, hash: 3393367637, hierarchicalHash: ca42ae55}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStatements, hash: 3141065398, hierarchicalHash: bb38dab6}
+- {name: org.jwcarman.clew.task.jdbc.JdbcTaskStore, hash: 3673148899, hierarchicalHash: daefcde3}
 - {name: org.jwcarman.clew.task.jdbc.package-info, hash: 4253295515, hierarchicalHash: fd84239b}
-- {name: org.jwcarman.clew.task.redis.RedisTaskFields, hash: 3636809613, hierarchicalHash: d8c54f8d}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStore, hash: 452179585, hierarchicalHash: 1af3b681}
+- {name: org.jwcarman.clew.task.redis.RedisTaskFields, hash: 466987579, hierarchicalHash: 1bd5aa3b}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStore, hash: 1824645336, hierarchicalHash: 6cc1e0d8}
 - {name: org.jwcarman.clew.task.redis.package-info, hash: 1018176544, hierarchicalHash: 3cb02420}
 files:
 - name: MultiNodeApp.java
