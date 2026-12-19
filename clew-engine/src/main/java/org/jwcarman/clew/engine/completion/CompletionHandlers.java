@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.completion;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -100,16 +101,13 @@ public final class CompletionHandlers {
     }
     JsonNode contextArguments = contextArguments(params.get("context"));
     String name = argument.get("name").asString();
-    if (completions.namesStaticResource(ref)) {
+    ClewIdentity caller = ctx.identity();
+    if (completions.namesStaticResource(ref, caller)) {
       throw new JsonRpcException.InvalidParams(
           "Resource '%s' has no arguments to complete".formatted(LogSafe.clientString(ref.name())));
     }
-    if (!completions.knows(ref)) {
-      throw new JsonRpcException.InvalidParams(
-          "Unknown %s: %s"
-              .formatted(
-                  ref.isPrompt() ? "prompt" : "resource template",
-                  LogSafe.clientString(ref.name())));
+    if (!completions.knows(ref, caller)) {
+      throw unknownRef(ref);
     }
     if (!completions.knows(ref, name)) {
       throw new JsonRpcException.InvalidParams(
@@ -119,6 +117,11 @@ public final class CompletionHandlers {
     if (completer == null) {
       return empty;
     }
+    if (!completer.invoker().permits(caller)) {
+      // A completer the caller may not use leaves its prompt or template as unknown as a hidden
+      // one.
+      throw unknownRef(ref);
+    }
     ObjectNode arguments = JsonNodeFactory.instance.objectNode();
     if (contextArguments != null) {
       contextArguments
@@ -127,6 +130,13 @@ public final class CompletionHandlers {
     }
     arguments.set(name, argument.get("value"));
     return invoke(completer, arguments, ctx, sink);
+  }
+
+  private static JsonRpcException.InvalidParams unknownRef(CompletionRef ref) {
+    return new JsonRpcException.InvalidParams(
+        "Unknown %s: %s"
+            .formatted(
+                ref.isPrompt() ? "prompt" : "resource template", LogSafe.clientString(ref.name())));
   }
 
   private JsonNode invoke(

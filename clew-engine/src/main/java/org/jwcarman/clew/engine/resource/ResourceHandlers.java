@@ -24,7 +24,9 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.Pagination;
+import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -98,17 +100,29 @@ public final class ResourceHandlers {
     // request.
     JsonNode listResult = wire.valueToTree(listResourcesResult());
     JsonNode templatesResult = wire.valueToTree(listResourceTemplatesResult());
+    List<HandlerInvoker> resourceInvokers =
+        resources.resources().stream().map(RegisteredResource::invoker).toList();
+    List<HandlerInvoker> templateInvokers =
+        resources.templates().stream().map(RegisteredResourceTemplate::invoker).toList();
+    // When every gate is open the one prebuilt node is the answer, as it always was.
+    boolean resourcesOpen = VisibleList.allOpen(resourceInvokers);
+    boolean templatesOpen = VisibleList.allOpen(templateInvokers);
     registry.register(
         "resources/list",
         (params, ctx, sink) -> {
           Pagination.requireNoCursor(params);
-          return listResult;
+          return resourcesOpen
+              ? listResult
+              : VisibleList.of(listResult, "resources", resourceInvokers, ctx.identity());
         });
     registry.register(
         "resources/templates/list",
         (params, ctx, sink) -> {
           Pagination.requireNoCursor(params);
-          return templatesResult;
+          return templatesOpen
+              ? templatesResult
+              : VisibleList.of(
+                  templatesResult, "resourceTemplates", templateInvokers, ctx.identity());
         });
     registry.register(READ_METHOD, this::read);
   }
@@ -164,7 +178,13 @@ public final class ResourceHandlers {
       throw new JsonRpcException.InvalidParams("resources/read requires a resource uri");
     }
     String uri = requested.asString();
-    ResourceMatch match = resources.resolve(uri).orElseThrow(() -> notFound(READ_METHOD, uri));
+    // The gate comes first: a resource the caller may not read is as absent as an unknown one, and
+    // a
+    // hidden static resource lets a template that matches its URI answer.
+    ResourceMatch match =
+        resources
+            .resolve(uri, invoker -> invoker.permits(ctx.identity()))
+            .orElseThrow(() -> notFound(READ_METHOD, uri));
     String label = match.label();
     ReplayRequest request = ReplayRequest.of(READ_METHOD, uri, wire.createObjectNode(), params);
     Round round = replay.begin(request, ctx);

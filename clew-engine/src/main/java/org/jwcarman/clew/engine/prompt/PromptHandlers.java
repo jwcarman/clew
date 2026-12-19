@@ -25,7 +25,9 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.Pagination;
+import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -88,11 +90,16 @@ public final class PromptHandlers {
     // One node is handed to every prompts/list request. Nothing downstream mutates a result node
     // (the codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = wire.valueToTree(listPromptsResult());
+    List<HandlerInvoker> invokers = prompts.all().stream().map(RegisteredPrompt::invoker).toList();
+    // When every gate is open the one prebuilt node is the answer, as it always was.
+    boolean allOpen = VisibleList.allOpen(invokers);
     registry.register(
         "prompts/list",
         (params, ctx, sink) -> {
           Pagination.requireNoCursor(params);
-          return listResult;
+          return allOpen
+              ? listResult
+              : VisibleList.of(listResult, "prompts", invokers, ctx.identity());
         });
     registry.register("prompts/get", this::get);
   }
@@ -127,6 +134,7 @@ public final class PromptHandlers {
     RegisteredPrompt prompt =
         prompts
             .find(name.asString())
+            .filter(found -> found.invoker().permits(ctx.identity()))
             .orElseThrow(() ->
                 new JsonRpcException.InvalidParams(
                     "Unknown prompt: " + LogSafe.clientString(name.asString())));

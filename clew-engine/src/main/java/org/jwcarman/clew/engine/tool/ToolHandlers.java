@@ -44,8 +44,10 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Pagination;
+import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
@@ -229,6 +231,14 @@ public final class ToolHandlers {
             "Tool '%s' (%s) is a task tool, but no task runner was given"
                 .formatted(tool.signature().name(), tool.signature().subject()));
       }
+      if (tool.taskOptions().isPresent() && tool.invoker().gate().argumentDependent()) {
+        throw new IllegalStateException(
+            ("Tool '%s' (%s) is a task tool whose access depends on its arguments. A task tool may"
+                    + " hand off to a task before its arguments are bound, so it can only be"
+                    + " checked on its own: use an expression that does not name an argument"
+                    + " (such as hasRole or hasAuthority), or check the argument inside the tool.")
+                .formatted(tool.signature().name(), tool.signature().subject()));
+      }
       String name = tool.signature().name();
       headerArguments.put(name, headerArguments(tool));
       if (validateInput) {
@@ -241,11 +251,16 @@ public final class ToolHandlers {
     // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
     // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = wire.valueToTree(listToolsResult());
+    List<HandlerInvoker> invokers = tools.all().stream().map(RegisteredTool::invoker).toList();
+    // When every gate is open the one prebuilt node is the answer, as it always was.
+    boolean allOpen = VisibleList.allOpen(invokers);
     registry.register(
         "tools/list",
         (params, ctx, sink) -> {
           Pagination.requireNoCursor(params);
-          return listResult;
+          return allOpen
+              ? listResult
+              : VisibleList.of(listResult, "tools", invokers, ctx.identity());
         });
     registry.register("tools/call", this::call);
   }
@@ -304,9 +319,12 @@ public final class ToolHandlers {
     if (name == null || !name.isString() || name.asString().isEmpty()) {
       throw new JsonRpcException.InvalidParams("tools/call requires a tool name");
     }
+    // The gate comes first: a tool the caller may not use is as absent as an unknown one, and so
+    // answers before any header or schema check could tell them apart.
     RegisteredTool tool =
         tools
             .find(name.asString())
+            .filter(found -> found.invoker().permits(ctx.identity()))
             .orElseThrow(() ->
                 new JsonRpcException.InvalidParams(
                     "Unknown tool: " + LogSafe.clientString(name.asString())));

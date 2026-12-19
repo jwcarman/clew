@@ -23,6 +23,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 
 /**
@@ -134,8 +136,18 @@ public final class ResourceRegistry {
    * matches it, with its decoded variables; empty if nothing does.
    */
   public Optional<ResourceMatch> resolve(String uri) {
+    return resolve(uri, invoker -> true);
+  }
+
+  /**
+   * As {@link #resolve(String)}, but a resource or template whose handler {@code visible} refuses
+   * counts as absent: a hidden static resource lets a template that matches its URI answer.
+   *
+   * @param visible whether the caller may use a handler
+   */
+  public Optional<ResourceMatch> resolve(String uri, Predicate<HandlerInvoker> visible) {
     RegisteredResource resource = byUri.get(uri);
-    if (resource != null) {
+    if (resource != null && visible.test(resource.invoker())) {
       return Optional.of(
           new ResourceMatch(
               resource.invoker(),
@@ -148,6 +160,9 @@ public final class ResourceRegistry {
     }
     for (RegisteredResourceTemplate template : templates.get()) {
       ResourceTemplateSignature signature = template.signature();
+      if (!visible.test(template.invoker())) {
+        continue;
+      }
       Optional<Map<String, String>> variables = signature.template().match(uri);
       if (variables.isPresent()) {
         return Optional.of(
