@@ -63,5 +63,15 @@ public final class ErrorCodes {
   /** The message that goes with {@link #TOO_MANY_ACTIVE_TASKS}. */
   public static final String TOO_MANY_ACTIVE_TASKS_MESSAGE = "Too many active tasks";
 
+  /**
+   * clew, in JSON-RPC's implementation-defined server error range: a call was refused after its
+   * handler was chosen, as when an {@code AccessDeniedException} is thrown during it. MCP
+   * 2026-07-28 defines no authorization code.
+   */
+  public static final int FORBIDDEN = -32001;
+
+  /** The only message that goes with {@link #FORBIDDEN}; it carries no data. */
+  public static final String FORBIDDEN_MESSAGE = "Forbidden";
+
   private ErrorCodes() {}
 }

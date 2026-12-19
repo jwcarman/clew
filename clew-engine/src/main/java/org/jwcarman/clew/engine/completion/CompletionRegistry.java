@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
@@ -94,9 +95,15 @@ public final class CompletionRegistry {
     return Optional.ofNullable(byKey.get(new Key(ref, argument)));
   }
 
-  /** Returns whether {@code ref} names a registered prompt or resource template. */
-  public boolean knows(CompletionRef ref) {
-    return argumentsOf(ref).isPresent();
+  /**
+   * Returns whether {@code ref} names a registered prompt or resource template that {@code caller}
+   * may use; to anyone else it is as unknown as a name that was never registered.
+   */
+  public boolean knows(CompletionRef ref, ClewIdentity caller) {
+    if (ref.isPrompt()) {
+      return prompts.find(ref.name()).filter(p -> p.invoker().permits(caller)).isPresent();
+    }
+    return resources.findTemplate(ref.name()).filter(t -> t.invoker().permits(caller)).isPresent();
   }
 
   /**
@@ -127,10 +134,11 @@ public final class CompletionRegistry {
 
   /**
    * Returns whether {@code ref} is a resource reference naming a registered static resource, which
-   * has no arguments to complete.
+   * has no arguments to complete, that {@code caller} may read; to anyone else it is absent.
    */
-  public boolean namesStaticResource(CompletionRef ref) {
-    return !ref.isPrompt() && resources.find(ref.name()).isPresent();
+  public boolean namesStaticResource(CompletionRef ref, ClewIdentity caller) {
+    return !ref.isPrompt()
+        && resources.find(ref.name()).filter(r -> r.invoker().permits(caller)).isPresent();
   }
 
   /** Rejects every later registration; called once the completion handlers are registered. */

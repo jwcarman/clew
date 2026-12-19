@@ -1028,7 +1028,8 @@ public final class TaskRunner implements AutoCloseable {
               sink,
               "Tool '" + tool + "'",
               services.wire(),
-              round);
+              round,
+              true);
       result = work.run(claimed, ctx);
       handled = true;
     } catch (RuntimeException e) {

@@ -4,3 +4,4 @@ org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfiguration
 org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreAutoConfiguration
 org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreAutoConfiguration
 org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2AutoConfiguration
+org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration

@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.resource;
 
 import java.util.Objects;
+import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 
 /**
@@ -41,5 +42,14 @@ public record RegisteredResource(ResourceSignature signature, HandlerInvoker inv
    */
   public static RegisteredResource of(ResourceSignature signature, Object bean) {
     return new RegisteredResource(signature, new HandlerInvoker(signature.handler(), bean));
+  }
+
+  /**
+   * Returns a copy whose invoker is held to {@code gate}; everything else is kept.
+   *
+   * @param gate who may use this handler
+   */
+  public RegisteredResource withGate(HandlerGate gate) {
+    return new RegisteredResource(signature, invoker.withGate(gate));
   }
 }

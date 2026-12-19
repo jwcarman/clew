@@ -17,6 +17,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
@@ -60,6 +61,9 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.access.HandlerGate;
+import org.jwcarman.clew.engine.access.RecordingGate;
+import org.jwcarman.clew.engine.access.SubjectGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -82,6 +86,7 @@ import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
+import org.jwcarman.clew.engine.task.wire.TaskHandlers;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -984,6 +989,134 @@ class ToolHandlersTaskTest {
 
       assertThat(result.get("resultType").asString()).isEqualTo("complete");
       assertThat(store.created).isEmpty();
+    }
+  }
+
+  @Nested
+  class Gates {
+
+    private ToolHandlers gated(String toolName, HandlerGate gate, MethodRegistry registered) {
+      ToolRegistry registry = new ToolRegistry();
+      registry.register(
+          registered(
+                  Arrays.stream(TaskTools.class.getDeclaredMethods())
+                      .filter(m -> m.getName().equals(toolName))
+                      .findFirst()
+                      .orElseThrow(),
+                  new ToolSchemaGenerator(json))
+              .withGate(gate));
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+      ToolHandlers gatedHandlers =
+          new ToolHandlers(
+              registry,
+              new ToolResultMapper(json),
+              none,
+              new HandlerFailures(none, json, json),
+              json,
+              new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
+              new ToolHandlers.Tasks(store, runner, settings, clock));
+      gatedHandlers.registerWith(registered);
+      return gatedHandlers;
+    }
+
+    private JsonNode send(MethodRegistry registered, String params) {
+      return registered
+          .find("tools/call")
+          .orElseThrow()
+          .handle(json.readTree(params), client(DECLARING), new RecordingSink());
+    }
+
+    @Test
+    void task_tool_is_checked_at_acceptance_only() throws InterruptedException {
+      RecordingGate gate = new RecordingGate();
+      MethodRegistry registered = new MethodRegistry();
+      gated("slow", gate, registered);
+
+      JsonNode result = send(registered, SLOW);
+
+      assertThat(result.get("resultType").asString()).isEqualTo("task");
+      TaskRecord done = settled(result.get("taskId").asString());
+      assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(gate.asked()).containsExactly(ALICE_ID);
+    }
+
+    @Test
+    void a_task_resumed_through_a_second_call_is_checked_once_per_call_and_not_on_its_run()
+        throws InterruptedException {
+      RecordingGate gate = new RecordingGate();
+      MethodRegistry registered = new MethodRegistry();
+      gated("askThenWork", gate, registered);
+      String name = "{\"name\":\"ask-then-work\"";
+      String state = send(registered, name + "}").get("requestState").asString();
+
+      JsonNode result =
+          send(
+              registered,
+              name + ",\"requestState\":\"" + state + "\",\"inputResponses\":" + ADA + "}");
+
+      settled(result.get("taskId").asString());
+      assertThat(gate.asked()).hasSize(2);
+    }
+
+    @Test
+    void a_tasks_update_resume_does_not_ask_the_gate_again() throws InterruptedException {
+      RecordingGate gate = new RecordingGate();
+      MethodRegistry registered = new MethodRegistry();
+      ToolHandlers gatedHandlers = gated("workThenAsk", gate, registered);
+      new TaskHandlers(store, runner, settings, gatedHandlers::workFor, json, clock)
+          .registerWith(registered);
+      String taskId = send(registered, "{\"name\":\"work-then-ask\"}").get("taskId").asString();
+      assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
+
+      registered
+          .find("tasks/update")
+          .orElseThrow()
+          .handle(
+              json.readTree("{\"taskId\":\"" + taskId + "\",\"inputResponses\":" + ADA + "}"),
+              client(DECLARING),
+              new RecordingSink());
+
+      assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(gate.asked()).containsExactly(ALICE_ID);
+    }
+
+    @Test
+    void argument_dependent_task_tool_fails_startup() {
+      HandlerGate argumentDependent = SubjectGate.dependingOnArguments();
+      MethodRegistry registered = new MethodRegistry();
+
+      assertThatThrownBy(() -> gated("slow", argumentDependent, registered))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'slow' (")
+          .hasMessageContaining("is a task tool whose access depends on its arguments")
+          .hasMessageContaining("hasRole");
+    }
+
+    @Test
+    void an_argument_dependent_gate_on_a_plain_tool_starts() {
+      ToolRegistry registry = new ToolRegistry();
+      registry.register(
+          registered(
+                  Arrays.stream(TaskTools.class.getDeclaredMethods())
+                      .filter(m -> m.getName().equals("plain"))
+                      .findFirst()
+                      .orElseThrow(),
+                  new ToolSchemaGenerator(json))
+              .withGate(SubjectGate.dependingOnArguments()));
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+
+      assertThatCode(() ->
+              new ToolHandlers(
+                      registry,
+                      new ToolResultMapper(json),
+                      none,
+                      new HandlerFailures(none, json, json),
+                      json,
+                      new Replay(
+                          new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
+                      new ToolHandlers.Tasks(store, runner, settings, clock))
+                  .registerWith(new MethodRegistry()))
+          .doesNotThrowAnyException();
     }
   }
 }

@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.completion;
 
 import java.util.Objects;
+import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.StringConverter;
 
@@ -44,5 +45,14 @@ public record RegisteredCompletion(CompletionSignature signature, HandlerInvoker
       CompletionSignature signature, Object bean, StringConverter converter) {
     return new RegisteredCompletion(
         signature, new HandlerInvoker(signature.handler(), bean, converter));
+  }
+
+  /**
+   * Returns a copy whose invoker is held to {@code gate}; everything else is kept.
+   *
+   * @param gate who may use this handler
+   */
+  public RegisteredCompletion withGate(HandlerGate gate) {
+    return new RegisteredCompletion(signature, invoker.withGate(gate));
   }
 }

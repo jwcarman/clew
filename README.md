@@ -331,7 +331,9 @@ A client's configuration names the command and its arguments, for example:
 
 - **Requests are anonymous.** One process serves the one client that launched it, so there is no
   credential to check: `ctx.identity()` is `ClewIdentity.ANONYMOUS`, and tasks belong to the
-  anonymous owner. `clew-oauth2` does not apply.
+  anonymous owner. `clew-oauth2` does not apply. With Spring Security on the classpath, handlers
+  run as an `AnonymousAuthenticationToken`, so only handlers that anonymous callers may use are
+  listed (see [Method security](#method-security)).
 - **No `Mcp-Param-*` headers.** stdio carries no headers, so a `@ClewParam(header = ...)`
   argument is not checked against one; the same handler still serves HTTP, where it is.
 - **Shutdown.** The client shuts the server down by closing its standard input. Requests still
@@ -476,8 +478,82 @@ SecurityFilterChain security(HttpSecurity http, ClewOAuth2Configurer clew) {
 ### Scopes are your decision
 
 clew advertises scopes; it does not decide which tool needs which. Make that decision in your own
-authorization rules or with method security. The MCP spec's rule to account for scope hierarchies
+authorization rules or with [method security](#method-security). The MCP spec's rule to account for scope hierarchies
 binds whoever makes that decision, which is the application.
+
+### Method security
+
+With Spring Security on the classpath, Spring's own annotations work on handlers. There are no clew
+annotations and no `@EnableMethodSecurity` is needed.
+
+```java
+@ClewTool(description = "Delete an order")
+@PreAuthorize("hasAuthority('SCOPE_orders:write')")
+public String deleteOrder(String id) { ... }
+
+@ClewResource(uri = "orders://all", name = "orders")
+@PostFilter("filterObject.owner == authentication.name")
+public List<Order> orders() { ... }
+```
+
+Supported: `@PreAuthorize`, `@PostAuthorize`, `@PreFilter`, `@PostFilter`, `@Secured` and JSR-250
+(`@RolesAllowed`, `@PermitAll`, `@DenyAll`), on tools, prompts, resources, resource templates and
+completers. clew enforces them itself with Spring's authorization managers and expression handler,
+so no proxy is needed. The call still goes through the bean reference, so `@Transactional` and other
+advice keep working.
+
+| Topic | Behaviour |
+|---|---|
+| Lists | `tools/list`, `prompts/list`, `resources/list` and `resources/templates/list` leave out what the caller may not use |
+| Hidden | Same error as a name that never existed: -32602 `Unknown tool`, `Unknown prompt` or `Resource not found` |
+| Denied during a call | -32001 `Forbidden`, no data. Covers argument-dependent checks, `@PostAuthorize` and downstream secured beans |
+| Completers | A denied completer looks like no completer (an empty result). A hidden prompt or template is unknown |
+| `#variable` in an expression | The handler is listed to everyone and checked at call time, with the bound arguments |
+| No `#variable` | The check also filters lists, and runs when the call starts, before binding and schema checks |
+| Role prefix | `GrantedAuthorityDefaults` is honoured, unless you supply your own `AuthorizationManagerFactory` or expression handler |
+| Denial events | Published through your `AuthorizationEventPublisher` bean, if any. Grants are not published |
+| Your translator | A `ClewExceptionTranslator<AccessDeniedException>` of yours outranks clew's -32001 mapping |
+
+Not supported:
+- `@AuthorizeReturnObject` on a handler, its class or a meta-annotation fails startup, naming the
+  handler: clew writes the result as it is, so the annotations on the result's own methods would
+  not be checked. Return a DTO that holds only what the caller may see, or secure the result's
+  consumers instead.
+- `@HandleAuthorizationDenied` is ignored (a denial always throws).
+- `SecurityContextHolder` `MODE_GLOBAL`, and `MODE_INHERITABLETHREADLOCAL` over stdio, where each
+  request's thread would inherit a context set on the thread that started the transport.
+
+**Double evaluation.** If your app also proxies the handler bean with `@EnableMethodSecurity`, the
+checks run twice. The result is the same, but a `@bean` method with side effects in an expression
+runs twice.
+
+**Tasks.**
+- Access is decided once, when the task is accepted. Revoking a role afterwards does not stop an
+  accepted task. Resumes and takeovers do not check again; ownership still applies.
+- On a `@ClewTask` tool, `@PostAuthorize`, `@PostFilter`, `@PreFilter` and any expression that uses
+  an argument fail startup, naming the handler.
+
+**The `Authentication` a handler sees.** A live request uses Spring's `SecurityContextHolder`. A
+task run (every run, on every node) and a transport with no request principal (stdio) get one
+rebuilt from the `ClewIdentity` by `IdentityAuthentications`, a bean you can replace:
+
+| Identity | Rebuilt as |
+|---|---|
+| `ANONYMOUS` | `AnonymousAuthenticationToken` |
+| With an issuer (`clew-oauth2`) | A synthetic `Jwt` (token value `clew-rebuilt`, header `alg: none`), converted by your `JwtAuthenticationConverter` bean or Spring's default |
+| Otherwise | `UsernamePasswordAuthenticationToken`, no authorities |
+
+- Authorities come only from claims in `clew.oauth2.identity-claims`. List `scope` there to get
+  `SCOPE_` authorities in tasks.
+- A converter set inline on the filter chain is not seen; declare it as a bean.
+- Rebuilt JWT callers carry Spring Security 7's `FACTOR_BEARER` authority.
+- The synthetic `Jwt` is never sent anywhere. Token relay during a task run would send
+  `Bearer clew-rebuilt`, which downstream rejects. Use your own client credentials.
+
+**stdio.** Every request is anonymous, so only handlers that anonymous callers may use are listed.
+
+**Cost.** With Spring Security present a call costs about 0.05 µs more, and each gated entry in a
+list about 0.4 µs.
 
 ### The caller
 

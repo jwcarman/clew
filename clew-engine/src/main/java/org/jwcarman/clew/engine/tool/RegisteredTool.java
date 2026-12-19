@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -184,6 +185,15 @@ public record RegisteredTool(
   public RegisteredTool withTask(ClewTask options) {
     return new RegisteredTool(
         signature, inputSchema, outputSchema, invoker, Objects.requireNonNull(options, "options"));
+  }
+
+  /**
+   * Returns a copy whose invoker is held to {@code gate}; everything else is kept.
+   *
+   * @param gate who may use this handler
+   */
+  public RegisteredTool withGate(HandlerGate gate) {
+    return new RegisteredTool(signature, inputSchema, outputSchema, invoker.withGate(gate), task);
   }
 
   /** The tool's {@code @ClewTask} options, if it is a task tool. */

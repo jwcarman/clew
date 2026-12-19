@@ -23,6 +23,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 
 /**
@@ -131,11 +133,15 @@ public final class ResourceRegistry {
   /**
    * Returns what reads {@code uri}: the static resource at exactly that URI, else (if the URI is no
    * longer than {@link #MAX_TEMPLATE_URI_LENGTH}) the first template in precedence order that
-   * matches it, with its decoded variables; empty if nothing does.
+   * matches it, with its decoded variables; empty if nothing does. A resource or template whose
+   * handler {@code visible} refuses counts as absent: a hidden static resource lets a template that
+   * matches its URI answer.
+   *
+   * @param visible whether the caller may use a handler
    */
-  public Optional<ResourceMatch> resolve(String uri) {
+  public Optional<ResourceMatch> resolve(String uri, Predicate<HandlerInvoker> visible) {
     RegisteredResource resource = byUri.get(uri);
-    if (resource != null) {
+    if (resource != null && visible.test(resource.invoker())) {
       return Optional.of(
           new ResourceMatch(
               resource.invoker(),
@@ -149,7 +155,8 @@ public final class ResourceRegistry {
     for (RegisteredResourceTemplate template : templates.get()) {
       ResourceTemplateSignature signature = template.signature();
       Optional<Map<String, String>> variables = signature.template().match(uri);
-      if (variables.isPresent()) {
+      // Match first: the gate is asked only of a template that would answer this URI.
+      if (variables.isPresent() && visible.test(template.invoker())) {
         return Optional.of(
             new ResourceMatch(
                 template.invoker(),

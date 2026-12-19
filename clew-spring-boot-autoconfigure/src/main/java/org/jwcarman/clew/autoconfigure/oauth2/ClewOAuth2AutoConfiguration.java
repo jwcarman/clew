@@ -21,6 +21,7 @@ import java.util.List;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.security.IdentityAuthentications;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.jwcarman.clew.oauth2.ClewOAuth2Configurer;
@@ -44,6 +45,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -62,6 +64,9 @@ import org.springframework.web.context.WebApplicationContext;
  *       property;
  *   <li>a {@link JwtIdentityResolver} as the {@link ClewIdentityResolver}, replacing the default
  *       that reads the principal's name, unless the application has its own resolver;
+ *   <li>a {@link JwtIdentityAuthentications}, which rebuilds a caller for task runs and method
+ *       security through the application's {@link JwtAuthenticationConverter}, unless the
+ *       application has its own {@link IdentityAuthentications};
  *   <li>a {@link ClewOAuth2Configurer}, built on the application's {@link JwtDecoder} (Spring
  *       Boot's, from {@code spring.security.oauth2.resourceserver.jwt.*}, or its own);
  *   <li>a default {@link SecurityFilterChain}, only while the application has none: the configurer,
@@ -149,6 +154,18 @@ public class ClewOAuth2AutoConfiguration {
   @ConditionalOnMissingBean(ClewIdentityResolver.class)
   JwtIdentityResolver clewOAuth2IdentityResolver(ClewOAuth2Settings settings) {
     return new JwtIdentityResolver(settings.identityClaims());
+  }
+
+  /**
+   * Rebuilds a caller read from a JWT through the application's {@link JwtAuthenticationConverter},
+   * or Spring's default one, for task runs and method security, unless the application has its own
+   * {@link IdentityAuthentications}.
+   */
+  @Bean
+  @ConditionalOnMissingBean(IdentityAuthentications.class)
+  JwtIdentityAuthentications clewIdentityAuthentications(
+      ObjectProvider<JwtAuthenticationConverter> converter) {
+    return new JwtIdentityAuthentications(converter.getIfUnique(JwtAuthenticationConverter::new));
   }
 
   /** The configurer for the default chain or the application's own. */

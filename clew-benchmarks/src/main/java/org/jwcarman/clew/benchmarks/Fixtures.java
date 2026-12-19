@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -49,6 +50,9 @@ final class Fixtures {
 
   /** The application's mapper, standing in for Boot's: it binds and writes every typed value. */
   private static final JsonMapper APP = JsonMapper.builder().build();
+
+  /** The one bean every fixture tool runs on, so a gate's list invocation targets it too. */
+  private static final FixtureTools BEAN = new FixtureTools();
 
   private static final String VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
   private static final String CAPABILITIES_KEY = "io.modelcontextprotocol/clientCapabilities";
@@ -107,6 +111,11 @@ final class Fixtures {
             original.handler()));
   }
 
+  /** Returns {@code tool} behind the gate {@code access} gives its handler. */
+  static RegisteredTool gated(RegisteredTool tool, HandlerAccess access) {
+    return tool.withGate(access.gate(tool.signature().handler(), BEAN));
+  }
+
   /** Returns the codec the transports use. */
   static JsonRpcCodec codec() {
     return new JsonRpcCodec(WIRE);
@@ -160,6 +169,6 @@ final class Fixtures {
   }
 
   private static RegisteredTool registered(ToolSignature signature) {
-    return RegisteredTool.of(signature, new ToolSchemaGenerator(APP), new FixtureTools(), APP);
+    return RegisteredTool.of(signature, new ToolSchemaGenerator(APP), BEAN, APP);
   }
 }

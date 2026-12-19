@@ -20,13 +20,23 @@ import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import java.security.Principal;
+import java.util.List;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.core.context.SecurityContextImpl;
 
 /**
  * One node of the multi-node tests: the clew starter, task tools that count their steps' runs in
@@ -38,14 +48,24 @@ import org.springframework.core.env.Environment;
 public class MultiNodeApp {
 
   /** The test header a filter turns into the request's {@link Principal}. */
+  private static final String SECURED_STEP = "secured";
+
   public static final String USER_HEADER = "X-Test-User";
+
+  /** The property that makes every thread without a context read as signed in as bob. */
+  public static final String STALE_CONTEXT = "multinode.stale-context";
+
+  /** Whose context the stale one is. */
+  public static final String STALE_USER = "bob";
 
   /** The property that names this node; the tools count their runs under it. */
   public static final String NODE_ID = "clew.tasks.node-id";
 
   @Bean
-  Tools tools(Environment environment) {
-    return new Tools(environment.getRequiredProperty(NODE_ID));
+  Tools tools(Environment environment, ObjectProvider<SecurityContextHolderStrategy> holders) {
+    return new Tools(
+        environment.getRequiredProperty(NODE_ID),
+        holders.getIfAvailable(SecurityContextHolder::getContextHolderStrategy));
   }
 
   @Bean
@@ -68,6 +88,50 @@ public class MultiNodeApp {
     };
   }
 
+  /**
+   * Plants a stale context: a thread holding no authentication is read as signed in as {@value
+   * #STALE_USER}, as a pooled thread would be that a previous request left its context on. A run
+   * that took its caller from the holder rather than from the task's owner would see it.
+   */
+  @Bean
+  @ConditionalOnProperty(STALE_CONTEXT)
+  SecurityContextHolderStrategy staleContext() {
+    return new StaleContextStrategy();
+  }
+
+  /** The thread-local strategy, except that an empty context reads as the stale user's. */
+  private static final class StaleContextStrategy implements SecurityContextHolderStrategy {
+
+    private final ThreadLocal<SecurityContext> contexts = new ThreadLocal<>();
+
+    @Override
+    public void clearContext() {
+      contexts.remove();
+    }
+
+    @Override
+    public SecurityContext getContext() {
+      SecurityContext held = contexts.get();
+      if (held != null && held.getAuthentication() != null) {
+        return held;
+      }
+      SecurityContext stale = createEmptyContext();
+      stale.setAuthentication(
+          UsernamePasswordAuthenticationToken.authenticated(STALE_USER, null, List.of()));
+      return stale;
+    }
+
+    @Override
+    public void setContext(SecurityContext context) {
+      contexts.set(context);
+    }
+
+    @Override
+    public SecurityContext createEmptyContext() {
+      return new SecurityContextImpl();
+    }
+  }
+
   /** What the user is asked for. */
   public record Who(String name) {}
 
@@ -76,8 +140,11 @@ public class MultiNodeApp {
 
     private final String node;
 
-    Tools(String node) {
+    private final SecurityContextHolderStrategy holder;
+
+    Tools(String node, SecurityContextHolderStrategy holder) {
       this.node = node;
+      this.holder = holder;
     }
 
     @ClewTool(description = "Runs steps one and two, then step three, which waits at its gate")
@@ -102,6 +169,20 @@ public class MultiNodeApp {
       Who who = ctx.elicitOrThrow("name", "What is your name?", Who.class);
       ctx.step("after", String.class, () -> Probe.ran(node, "after"));
       return "Hello, " + who.name() + "!";
+    }
+
+    @ClewTool(description = "Runs one step, which records its caller and waits at its gate")
+    @ClewTask
+    @PreAuthorize("isAuthenticated()")
+    public String secured(ClewContext ctx) {
+      return ctx.step(
+          SECURED_STEP,
+          String.class,
+          () -> {
+            Authentication caller = holder.getContext().getAuthentication();
+            Probe.sawOwner(node, SECURED_STEP, caller == null ? null : caller.getName());
+            return Probe.ranThroughGate(node, SECURED_STEP);
+          });
     }
 
     @ClewTool(description = "Runs one step at once")
