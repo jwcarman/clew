@@ -40,10 +40,12 @@ import java.util.Map;
  *     principal's name; never blank, and null only when anonymous, which has no issuer and no
  *     claims
  * @param claims a snapshot of selected claims, copied into an immutable map; null is empty. Each
- *     value is held in one kind, as {@link #normalizeClaim} gives it: {@code String}, {@code
- *     Boolean}, {@code Long} ({@code BigInteger} beyond its range), {@code Double} or an immutable
- *     {@code List<String>}. A value of any other kind is rejected, so that a handler sees the same
- *     claims whether it runs on the request or as a task on another node
+ *     value is held in one kind: a {@code String} or {@code Boolean} as it is; a {@code Long},
+ *     {@code Integer}, {@code Short} or {@code Byte} as a {@code Long}, and a {@code BigInteger}
+ *     too when it fits one; a finite {@code Double} or {@code Float} as a {@code Double}; a {@code
+ *     List} of non-null strings as an immutable {@code List<String>}. Any other value, null or a
+ *     non-finite number among them, is rejected, so that a handler sees the same claims whether it
+ *     runs on the request or as a task on another node
  */
 public record ClewIdentity(String issuer, String subject, Map<String, Object> claims) {
 
@@ -53,7 +55,7 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
   public static final ClewIdentity ANONYMOUS = new ClewIdentity(null, null, Map.of());
 
   /**
-   * Checks the subject and copies the claims, each in its kind as {@link #normalizeClaim} gives it,
+   * Checks the subject and copies the claims, each in the kind the {@code claims} component names,
    * into an immutable map.
    *
    * @throws IllegalArgumentException if the subject is blank; if there is an issuer or a claim but
@@ -81,7 +83,7 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
       if (name == null) {
         throw new IllegalArgumentException("A claim's name must not be null");
       }
-      Object kind = normalizeClaim(value);
+      Object kind = kindOf(value);
       if (kind == null) {
         throw new IllegalArgumentException(
             ("The claim '%s' holds %s, which no claim may hold: claims are strings, booleans,"
@@ -95,8 +97,8 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
 
   /**
    * Returns {@code value} in the kind a claim holds, or null when no claim may hold it. This is the
-   * one rule for claim values: the constructor applies it to every claim, and clew's JWT resolver
-   * and its task stores go by it too.
+   * one rule for claim values; clew's JWT resolver and its task stores build identities through the
+   * constructor, so they go by it too.
    *
    * <ul>
    *   <li>a {@code String} or a {@code Boolean} stays as it is;
@@ -112,7 +114,7 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
    * @param value a candidate claim value
    * @return the value in its claim kind; null when it is none
    */
-  public static Object normalizeClaim(Object value) {
+  private static Object kindOf(Object value) {
     return switch (value) {
       case String text -> text;
       case Boolean flag -> flag;

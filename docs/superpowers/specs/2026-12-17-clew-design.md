@@ -768,8 +768,9 @@ Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
      The kinds are `ClewIdentity`'s contract, not the JWT resolver's: its constructor normalizes
      (`Integer`, `Short`, `Byte` to `Long`, `Float` to `Double`, lists copied immutably) and
      rejects anything else, a blank subject, and claims without a subject. The JWT resolver and
-     the task attributes share that one rule (`ClewIdentity.normalizeClaim`), so a custom
-     resolver's handlers see the same claims on a plain call and in a task.
+     the task attributes share that one rule by building identities through that constructor
+     (no public per-value helper), so a custom resolver's handlers see the same claims on a plain
+     call and in a task.
 - The MCP path requires authentication by construction: a filter in the configurer challenges an
   anonymous request to the path or any path below it (`/mcp/`, which a later `UrlHandlerFilter`
   could map onto the endpoint) whatever the chain's rules say. It asks only for an authentication,

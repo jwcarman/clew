@@ -315,19 +315,6 @@ class ClewIdentityTest {
           .hasMessageContaining("odd");
     }
 
-    @ParameterizedTest
-    @MethodSource("org.jwcarman.clew.api.ClewIdentityTest#notClaims")
-    void normalize_claim_answers_null_for_any_other_value(Object value) {
-      assertThat(ClewIdentity.normalizeClaim(value)).isNull();
-    }
-
-    @Test
-    void normalize_claim_gives_the_kind_a_claim_holds() {
-      assertThat(ClewIdentity.normalizeClaim(7)).isEqualTo(7L);
-      assertThat(ClewIdentity.normalizeClaim(1.5f)).isEqualTo(1.5d);
-      assertThat(ClewIdentity.normalizeClaim("s")).isEqualTo("s");
-    }
-
     @Test
     void a_rejection_never_shows_the_value() {
       Map<String, Object> claims = Map.of("odd", Map.of("secret", "hunter2"));

@@ -40,10 +40,10 @@ import tools.jackson.databind.node.ObjectNode;
  * }</pre>
  *
  * <p>{@code issuer} is null when the identity has none; {@code claims} is an object, written in key
- * order. A claim holds one of the kinds {@link ClewIdentity#normalizeClaim} allows, and each kind
- * has one JSON form that every store gives back as the same kind: a {@code String} is a string, a
- * {@code Boolean} a boolean, a {@code Long} or {@code BigInteger} an integral number (read back as
- * a {@code Long}, or a {@code BigInteger} beyond its range), a {@code Double} a fractional number
+ * order. A claim holds one of the kinds {@link ClewIdentity} allows, and each kind has one JSON
+ * form that every store gives back as the same kind: a {@code String} is a string, a {@code
+ * Boolean} a boolean, a {@code Long} or {@code BigInteger} an integral number (read back as a
+ * {@code Long}, or a {@code BigInteger} beyond its range), a {@code Double} a fractional number
  * (read back as a {@code Double}, {@code 2.0} included), and a {@code List<String>} an array of
  * strings. An anonymous task has no {@code identity} attribute. Reading tolerates a missing {@code
  * issuer} or {@code claims}, and drops claims whose value is null; any other shape is malformed.

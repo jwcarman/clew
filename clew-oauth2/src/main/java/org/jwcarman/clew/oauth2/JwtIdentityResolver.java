@@ -39,14 +39,14 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  * iss} is the issuer, its {@code sub} the subject, and the claims are a snapshot of the configured
  * claim names only. The token itself is never copied.
  *
- * <p>A claim is copied only when the token has it with a value that {@link
- * ClewIdentity#normalizeClaim} accepts, in the kind it gives: a {@code String}, a {@code Boolean},
- * a {@code Long} for an integral number ({@code BigInteger} beyond its range), a {@code Double} for
- * a fractional one, or a {@code List<String>}. Before that rule, three of Spring's shapes are put
- * back as the token had them: an instant (Spring turns {@code exp}, {@code iat} and {@code nbf}
- * into instants) becomes its epoch second, a {@code BigDecimal} a {@code Double}, and a collection
- * of strings a list. Any other value, a null one included, is left out. So a handler sees the same
- * claims whether it runs on the request or as a task on another node.
+ * <p>A claim is copied only when the token has it with a value that {@link ClewIdentity} accepts,
+ * in the kind it holds it as: a {@code String}, a {@code Boolean}, a {@code Long} for an integral
+ * number ({@code BigInteger} beyond its range), a {@code Double} for a fractional one, or a {@code
+ * List<String>}. Before that rule, three of Spring's shapes are put back as the token had them: an
+ * instant (Spring turns {@code exp}, {@code iat} and {@code nbf} into instants) becomes its epoch
+ * second, a {@code BigDecimal} a {@code Double}, and a collection of strings a list. Any other
+ * value, a null one included, is left out. So a handler sees the same claims whether it runs on the
+ * request or as a task on another node.
  *
  * <p>The caller is the request's user principal or, when the request has none (a chain that turned
  * off Spring Security's servlet API integration, for one), the authenticated {@code Authentication}
@@ -58,6 +58,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 public final class JwtIdentityResolver implements ClewIdentityResolver {
 
   private static final AuthenticationTrustResolver TRUST = new AuthenticationTrustResolverImpl();
+
+  /** The subject of the throwaway identity that checks one claim value. */
+  private static final String CLAIM_PROBE = "claim";
 
   private final List<String> identityClaims;
 
@@ -83,7 +86,7 @@ public final class JwtIdentityResolver implements ClewIdentityResolver {
     Jwt jwt = authentication.getToken();
     Map<String, Object> claims = new HashMap<>();
     for (String name : identityClaims) {
-      Object value = snapshot(jwt.getClaims().get(name));
+      Object value = snapshot(name, jwt.getClaims().get(name));
       if (value != null) {
         claims.put(name, value);
       }
@@ -106,14 +109,27 @@ public final class JwtIdentityResolver implements ClewIdentityResolver {
     return TRUST.isAuthenticated(authentication) ? authentication : null;
   }
 
-  /** The claim's value in its claim kind; null when it has none. */
-  private static Object snapshot(Object value) {
-    return ClewIdentity.normalizeClaim(
+  /**
+   * The claim's value in the kind {@link ClewIdentity} holds it as; null when it holds none. The
+   * identity's own constructor decides, so that there is one rule for claim values: a value it
+   * rejects is left out.
+   */
+  private static Object snapshot(String name, Object value) {
+    Object converted =
         switch (value) {
+          case null -> null;
           case Instant instant -> instant.getEpochSecond();
           case BigDecimal decimal -> decimal.doubleValue();
           case Collection<?> values when !(values instanceof List) -> new ArrayList<>(values);
-          case null, default -> value;
-        });
+          default -> value;
+        };
+    if (converted == null) {
+      return null;
+    }
+    try {
+      return new ClewIdentity(null, CLAIM_PROBE, Map.of(name, converted)).claims().get(name);
+    } catch (IllegalArgumentException _) {
+      return null;
+    }
   }
 }

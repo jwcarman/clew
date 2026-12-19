@@ -469,8 +469,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`BigInteger` past its range), `Double` or immutable `List<String>`: `Integer`, `Short` and
   `Byte` become `Long`, `Float` becomes `Double`, and any other value, a non-finite number
   included, is an `IllegalArgumentException` naming the claim. It also rejects a blank subject
-  and claims without a subject. `ClewIdentity.normalizeClaim` applies the rule to one value, so a
-  custom `ClewIdentityResolver` gives handlers the same claims on a plain call and in a task.
+  and claims without a subject. Clew's JWT resolver and task stores go by the same constructor, so
+  a custom `ClewIdentityResolver` gives handlers the same claims on a plain call and in a task.
 - `clew-oauth2`, an OAuth2 resource server for the HTTP transport, built on Spring Security's.
   Every request needs a bearer JWT whose `aud` contains `clew.oauth2.resource` exactly (no case
   folding, no trailing-slash matching), with an `exp` and a non-blank string `iss` and `sub`.
@@ -509,7 +509,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   withDefaults())` and exempts `clew.http.path` from CSRF protection, or a request with no token
   gets 403 instead of the 401 challenge. The MCP endpoint requires authentication whatever the
   chain's authorization rules say: an anonymous call to it, or to any path below it such as
-  `/mcp/`, gets the 401 challenge even under `permitAll()` or with no rules. Any other
+  `/mcp/`, gets the 401 challenge even under `permitAll()` or with no rules; the default chain's
+  CSRF exemption covers the same paths. Any other
   authentication on that chain (session login, HTTP Basic, remember-me) passes too, and gives
   an identity with no issuer; prefer a stateless chain for the endpoint. Startup fails, naming
   the fix, when no Spring Security filter chain is registered or when the chain that serves the

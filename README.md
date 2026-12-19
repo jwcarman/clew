@@ -377,8 +377,9 @@ SecurityFilterChain security(HttpSecurity http, ClewOAuth2Configurer clew) {
   `spring.autoconfigure.exclude=org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2AutoConfiguration`.
   The endpoint is then open.
 - **CSRF.** Spring exempts requests that carry a bearer token, but a `POST` with none fails CSRF
-  with a plain 403 before it can get the 401 challenge. Exempt the MCP path in your chain, as above.
-  The default chain does.
+  with a plain 403 before it can get the 401 challenge. Exempt the MCP path in your chain, as above
+  (`/mcp/**` also covers `/mcp/` and the other paths below it that clew guards). The default chain
+  exempts the MCP path and every path below it.
 
 ### Scopes are your decision
 
@@ -409,7 +410,7 @@ These kinds are `ClewIdentity`'s own contract, so a `ClewIdentityResolver` of yo
 claims on a plain call and in a task. Its constructor turns `Integer`, `Short` and `Byte` into
 `Long` and `Float` into `Double`, copies a `List<String>` into an immutable list, and rejects any
 other value with `IllegalArgumentException`. It also rejects a blank subject, and claims or an
-issuer without a subject. `ClewIdentity.normalizeClaim` applies the same rule to one value.
+issuer without a subject.
 
 A task belongs to the caller's issuer and subject, so a second user cannot read, update or cancel
 it. A task's `ctx.identity()` is the snapshot taken when it was created, claims included, on every

@@ -29,9 +29,9 @@ import org.jwcarman.clew.api.ClewIdentity;
  *
  * <p>The claims a resolver puts into the identity are held in the kinds {@link ClewIdentity} allows
  * ({@code String}, {@code Boolean}, {@code Long} or {@code BigInteger}, {@code Double} and {@code
- * List<String>}; see {@link ClewIdentity#normalizeClaim}), which are the kinds a task stores and
- * gives back, so a handler sees the same claims on a plain call and in a task. Any other value is
- * rejected when the identity is built; leave such a claim out, or convert it first.
+ * List<String>}; see {@link ClewIdentity}), which are the kinds a task stores and gives back, so a
+ * handler sees the same claims on a plain call and in a task. Any other value is rejected when the
+ * identity is built; leave such a claim out, or convert it first.
  */
 @FunctionalInterface
 public interface ClewIdentityResolver {

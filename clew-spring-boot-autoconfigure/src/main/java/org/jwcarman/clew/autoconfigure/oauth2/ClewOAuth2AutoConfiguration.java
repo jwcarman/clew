@@ -230,6 +230,14 @@ public class ClewOAuth2AutoConfiguration {
     }
   }
 
+  /**
+   * The paths the configurer guards: the MCP path and everything below it, as a path pattern ending
+   * in {@code /**}, which matches the path itself too.
+   */
+  static String guarded(String mcpPath) {
+    return "/".equals(mcpPath) ? "/**" : mcpPath + "/**";
+  }
+
   /** The default chain, only while the application has no chain of its own. */
   @Configuration(proxyBeanMethods = false)
   @ConditionalOnDefaultServletWebSecurity
@@ -237,8 +245,8 @@ public class ClewOAuth2AutoConfiguration {
 
     /**
      * Applies the configurer, opens the metadata URLs to all and authenticates every other request.
-     * CSRF protection stays on, except on the MCP path, where a request with no token must get the
-     * 401 challenge.
+     * CSRF protection stays on, except on the MCP path and every path below it, the paths the
+     * configurer guards, where a request with no token must get the 401 challenge.
      */
     @Bean
     SecurityFilterChain clewSecurityFilterChain(
@@ -253,7 +261,7 @@ public class ClewOAuth2AutoConfiguration {
       // paths are within the application already.
       PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
       return http.with(configurer, withDefaults())
-          .csrf(csrf -> csrf.ignoringRequestMatchers(paths.matcher(settings.mcpPath())))
+          .csrf(csrf -> csrf.ignoringRequestMatchers(paths.matcher(guarded(settings.mcpPath()))))
           .authorizeHttpRequests(authorize ->
               authorize
                   .requestMatchers(

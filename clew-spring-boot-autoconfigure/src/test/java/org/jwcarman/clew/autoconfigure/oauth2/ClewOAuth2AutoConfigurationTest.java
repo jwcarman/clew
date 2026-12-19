@@ -373,24 +373,31 @@ class ClewOAuth2AutoConfigurationTest {
           configured.withUserConfiguration(NoAuthorizationChain.class), HttpMethod.valueOf(method));
     }
 
+    private void assertTrailingSlashChallenged(WebApplicationContextRunner runner) {
+      runner.run(context -> {
+        assertThat(context).hasNotFailed();
+        MockMvc mvc =
+            MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(
+                    context.getBean("springSecurityFilterChain", Filter.class),
+                    UrlHandlerFilter.trailingSlashHandler("/mcp/**").wrapRequest().build())
+                .build();
+
+        MvcResult result = mvc.perform(post("/mcp/").content("{}")).andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(401);
+        assertThat(result.getResponse().getHeader("WWW-Authenticate")).isEqualTo(CHALLENGE);
+      });
+    }
+
     @Test
     void a_trailing_slash_that_a_later_filter_strips_is_still_challenged() {
-      configured
-          .withUserConfiguration(PermitEverythingChain.class)
-          .run(context -> {
-            assertThat(context).hasNotFailed();
-            MockMvc mvc =
-                MockMvcBuilders.webAppContextSetup(context)
-                    .addFilters(
-                        context.getBean("springSecurityFilterChain", Filter.class),
-                        UrlHandlerFilter.trailingSlashHandler("/mcp/**").wrapRequest().build())
-                    .build();
+      assertTrailingSlashChallenged(configured.withUserConfiguration(PermitEverythingChain.class));
+    }
 
-            MvcResult result = mvc.perform(post("/mcp/").content("{}")).andReturn();
-
-            assertThat(result.getResponse().getStatus()).isEqualTo(401);
-            assertThat(result.getResponse().getHeader("WWW-Authenticate")).isEqualTo(CHALLENGE);
-          });
+    @Test
+    void the_default_chain_challenges_a_trailing_slash_rather_than_failing_csrf() {
+      assertTrailingSlashChallenged(configured);
     }
 
     @Test
