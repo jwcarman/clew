@@ -28,10 +28,12 @@ import java.lang.annotation.Target;
  * annotation ({@link ClewTool}, {@link ClewPrompt}, {@link ClewResource} or {@link
  * ClewResourceTemplate}); on any other method it is ignored.
  *
- * <p>The {@link #src()} must be an {@code https:} URI with a host, or a {@code data:} URI of an
- * image ({@code data:image/<type>[;parameters],<data>}) of at most 64 KiB, because it rides on
- * every list result; anything else, including a plain {@code http:} one, fails startup naming the
- * handler and the reason. The server's own icons are set with {@code clew.server.icons}.
+ * <p>The {@link #src()} must be an {@code https:} URI with a host and neither user information nor
+ * a port above 65535, or a {@code data:} URI of an image ({@code data:image/<type>[;parameters],
+ * <data>}, the data not empty) of at most 64 KiB in UTF-8, because it rides on every list result;
+ * anything else, including a plain {@code http:} one, fails startup naming the handler and the
+ * reason. A handler may have at most 8 icons, or startup fails. The server's own icons are set with
+ * {@code clew.server.icons}.
  *
  * <p>An SVG icon ({@code image/svg+xml}) can carry script. Clients render it, and clew does not
  * sanitise it: embed only images you trust.
@@ -44,7 +46,7 @@ public @interface ClewIcon {
 
   /**
    * The icon's location: an {@code https:} URI with a host, or a {@code data:image/...} URI that
-   * embeds the image, at most 64 KiB.
+   * embeds the image, at most 64 KiB in UTF-8.
    */
   String src();
 
@@ -57,6 +59,6 @@ public @interface ClewIcon {
    */
   String[] sizes() default {};
 
-  /** The theme the icon is meant for, {@code light} or {@code dark}; empty means not stated. */
-  String theme() default "";
+  /** The theme the icon is meant for; {@link Theme#DEFAULT} means not stated. */
+  Theme theme() default Theme.DEFAULT;
 }

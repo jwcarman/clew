@@ -77,7 +77,8 @@ public @interface ClewTool {
 
   /**
    * Whether calling the tool again with the same arguments has no further effect (the {@code
-   * idempotentHint}). {@link Hint#DEFAULT} states nothing.
+   * idempotentHint}); only meaningful when the tool is not read-only. {@link Hint#DEFAULT} states
+   * nothing.
    */
   Hint idempotent() default Hint.DEFAULT;
 

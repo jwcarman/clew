@@ -62,8 +62,8 @@ public record ClewProperties(
    *     _meta["io.modelcontextprotocol/serverInfo"]}; {@code true} by default
    * @param icons the server's icons, sent in the server's identity ({@code serverInfo.icons}); none
    *     by default. They appear in the {@code server/discover} result only, not in the server info
-   *     every response carries. Each {@code src} must be an {@code https:} URI or a {@code data:}
-   *     image URI, or startup fails
+   *     every response carries. At most 8, each with a {@code src} that is an {@code https:} URI or
+   *     a {@code data:} image URI, or startup fails
    */
   public record Server(
       String name,
@@ -76,9 +76,10 @@ public record ClewProperties(
   /**
    * One icon of the server.
    *
-   * @param src the icon's location: an {@code https:} URI with a host, or a {@code data:image/...}
-   *     URI that embeds the image, at most 64 KiB. Clients render an SVG image, which can carry
-   *     script, and clew does not sanitise it
+   * @param src required: the icon's location, an {@code https:} URI with a host and no user
+   *     information, or a non-empty {@code data:image/...} URI that embeds the image, at most 64
+   *     KiB in UTF-8. Clients render an SVG image, which can carry script, and clew does not
+   *     sanitise it
    * @param mimeType the icon's MIME type, such as {@code image/png}; none by default
    * @param sizes the sizes the icon is available in, each {@code <width>x<height>} in positive
    *     whole numbers, such as {@code 48x48}, or {@code any}; none by default

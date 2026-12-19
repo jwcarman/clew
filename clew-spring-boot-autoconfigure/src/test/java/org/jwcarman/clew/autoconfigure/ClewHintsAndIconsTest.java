@@ -29,6 +29,7 @@ import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
+import org.jwcarman.clew.api.Theme;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -84,7 +85,7 @@ class ClewHintsAndIconsTest {
         src = PNG,
         mimeType = "image/png",
         sizes = {"48x48", "any"},
-        theme = "dark")
+        theme = Theme.DARK)
     @ClewIcon(src = "https://example.com/tool.svg")
     public String tool() {
       return "";
@@ -154,11 +155,19 @@ class ClewHintsAndIconsTest {
     }
   }
 
-  /** A tool whose icon theme is neither light nor dark. */
-  public static class SepiaIcon {
+  /** A tool with one icon more than the most allowed. */
+  public static class NineIcons {
     @ClewTool
-    @ClewIcon(src = "https://example.com/a.png", theme = "sepia")
-    public String sepia() {
+    @ClewIcon(src = "https://example.com/1.png")
+    @ClewIcon(src = "https://example.com/2.png")
+    @ClewIcon(src = "https://example.com/3.png")
+    @ClewIcon(src = "https://example.com/4.png")
+    @ClewIcon(src = "https://example.com/5.png")
+    @ClewIcon(src = "https://example.com/6.png")
+    @ClewIcon(src = "https://example.com/7.png")
+    @ClewIcon(src = "https://example.com/8.png")
+    @ClewIcon(src = "https://example.com/9.png")
+    public String crowded() {
       return "";
     }
   }
@@ -375,9 +384,6 @@ class ClewHintsAndIconsTest {
           .contains(FileIcon.class.getName() + ".file");
       assertThat(startupFailure(runner.withBean(FtpIcon.class)))
           .contains(FtpIcon.class.getName() + ".ftp");
-      assertThat(startupFailure(runner.withBean(SepiaIcon.class)))
-          .contains(SepiaIcon.class.getName() + ".sepia")
-          .contains("sepia");
     }
 
     @ParameterizedTest
@@ -402,6 +408,57 @@ class ClewHintsAndIconsTest {
               "clew.server.icons[0].src=" + PNG,
               "clew.server.icons[1].src=HTTPS://example.com/a.png")
           .run(context -> assertThat(context).hasNotFailed());
+    }
+  }
+
+  @Nested
+  class Server_icon_properties {
+
+    @Test
+    void a_server_icon_theme_other_than_light_or_dark_fails_startup() {
+      assertThat(
+              startupFailure(
+                  runner.withPropertyValues(
+                      "clew.server.icons[0].src=" + PNG, "clew.server.icons[0].theme=sepia")))
+          .contains("clew.server.icons[0]")
+          .contains("sepia");
+    }
+
+    @Test
+    void a_server_icon_without_a_src_says_the_src_is_missing() {
+      assertThat(
+              startupFailure(runner.withPropertyValues("clew.server.icons[0].mime-type=image/png")))
+          .contains("clew.server.icons[0].src is missing")
+          .doesNotContain("not an https: or data: URI");
+    }
+  }
+
+  @Nested
+  class Icon_count {
+
+    @Test
+    void more_than_eight_icons_on_a_handler_fail_startup() {
+      assertThat(startupFailure(runner.withBean(NineIcons.class)))
+          .contains(NineIcons.class.getName() + ".crowded")
+          .contains("9 icons")
+          .contains("at most 8");
+    }
+
+    @Test
+    void more_than_eight_server_icons_fail_startup_and_eight_start() {
+      String[] eight = new String[8];
+      for (int i = 0; i < eight.length; i++) {
+        eight[i] = "clew.server.icons[%d].src=https://example.com/%d.png".formatted(i, i);
+      }
+      runner.withPropertyValues(eight).run(context -> assertThat(context).hasNotFailed());
+      assertThat(
+              startupFailure(
+                  runner
+                      .withPropertyValues(eight)
+                      .withPropertyValues("clew.server.icons[8].src=https://example.com/8.png")))
+          .contains("clew.server.icons")
+          .contains("9 icons")
+          .contains("at most 8");
     }
   }
 }

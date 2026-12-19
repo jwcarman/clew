@@ -478,18 +478,21 @@ public class ClewEngineAutoConfiguration {
         name, server.title(), version(server, build), null, null, icons.isEmpty() ? null : icons);
   }
 
-  /** The server's icons, each {@code src} checked and named by its property if it is unsafe. */
+  /**
+   * The server's icons, at most {@link IconSources#MAX_ICONS}, each {@code src} present, checked
+   * and named by its property if it is unsafe.
+   */
   private static List<Icon> icons(ClewProperties.Server server) {
+    IconSources.requireCount("The server's clew.server.icons", server.icons().size());
     List<Icon> icons = new ArrayList<>();
     for (int i = 0; i < server.icons().size(); i++) {
       ClewProperties.Icon icon = server.icons().get(i);
+      String property = "The server icon clew.server.icons[%d].src".formatted(i);
+      if (icon.src() == null) {
+        throw new IllegalStateException(property + " is missing");
+      }
       icons.add(
-          IconSources.icon(
-              "The server icon clew.server.icons[%d].src".formatted(i),
-              String.valueOf(icon.src()),
-              icon.mimeType(),
-              icon.sizes(),
-              icon.theme()));
+          IconSources.icon(property, icon.src(), icon.mimeType(), icon.sizes(), icon.theme()));
     }
     return icons;
   }

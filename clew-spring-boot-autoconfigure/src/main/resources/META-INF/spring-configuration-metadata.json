@@ -76,13 +76,13 @@
     {
       "name": "clew.server.icons",
       "type": "java.util.List<org.jwcarman.clew.autoconfigure.ClewProperties$Icon>",
-      "description": "The server's icons, sent in the server's identity (serverInfo.icons); none by default. They appear in the server/discover result only. Each src must be an https: URI or a data:image/ URI, or startup fails.",
+      "description": "The server's icons, sent in the server's identity (serverInfo.icons); none by default. They appear in the server/discover result only. At most 8, each with a src that is an https: URI or a data:image/ URI, or startup fails.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
     },
     {
       "name": "clew.server.icons[].src",
       "type": "java.lang.String",
-      "description": "The icon's location: an https: URI with a host, or a data:image/... URI that embeds the image, at most 64 KiB. Clients render an SVG image, which can carry script; clew does not sanitise it.",
+      "description": "Required: the icon's location, an https: URI with a host and no user information, or a non-empty data:image/... URI that embeds the image, at most 64 KiB in UTF-8. Clients render an SVG image, which can carry script; clew does not sanitise it.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
     },
     {
