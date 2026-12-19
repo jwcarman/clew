@@ -12,7 +12,7 @@
     "docs/superpowers"
   ],
   "rules": [
-    "Add clew-streamable-http-spring-boot-starter; import clew-bom for version alignment.",
+    "Add clew-streamable-http-spring-boot-starter for HTTP, or clew-stdio-spring-boot-starter for a server a client launches over stdio; import clew-bom for version alignment.",
     "clew-api is the user-facing contract; engine, model and http modules are internal."
   ]
 }

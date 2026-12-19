@@ -172,19 +172,21 @@ every design decision.
 | `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types. Public API under semver (§2): tools return its content types, built with its static factories |
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
-| `clew-stdio` | stdio transport (James, 2026-12-18: in 1.0) |
+| `clew-stdio` | stdio transport (James, 2026-12-18: in 1.0; §10a). Depends on `clew-engine` only, with no Spring dependency |
 | `clew-oauth2` | Slim OAuth2 resource-server support |
 | `clew-task-redis` | Redis `TaskStore` |
 | `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL 8.0+ and H2, with the schema scripts |
 | `clew-task-tck` | Published contract tests that every `TaskStore` must pass |
 | `clew-spring-boot-autoconfigure` | Auto-configuration and AOT processors, including the task store selection and the `clew.tasks.redis.*` and `clew.tasks.jdbc.*` properties. `clew-http`, Spring MVC, `clew-task-redis` and `clew-task-jdbc` are optional dependencies: without them the engine still auto-configures and the HTTP transport backs off |
 | `clew-streamable-http-spring-boot-starter` | Dependency bundle for an MCP server over Streamable HTTP: api + engine + http + autoconfigure. A later transport gets its own starter |
+| `clew-stdio-spring-boot-starter` | Dependency bundle for an MCP server over stdio: api + engine + stdio + autoconfigure, and no web stack (§10a) |
 | `clew-bom` | BOM |
 
 Plus `clew-conformance`, a runnable app driven by the official MCP
 conformance suite, `clew-task-multinode`, the multi-node tests (§14),
-`clew-benchmarks`, the JMH benchmarks of the request path, and
-`clew-examples`. None of them is published.
+`clew-stdio-it`, a server on the stdio starter driven as a subprocess
+over real pipes (§10a, §14), `clew-benchmarks`, the JMH benchmarks of the
+request path, and `clew-examples`. None of them is published.
 
 *My call:* OAuth2 is a separate module so the starter doesn't drag in
 Spring Security. The starter plus `clew-oauth2` gives the secured setup.
@@ -787,6 +789,67 @@ The `Mcp-Name: <taskId>` routing header for task methods sits in
   share one cancel scope, so a deployment whose principal names are not
   unique per user lets those users cancel each other's requests.
 
+## 10a. stdio transport (`clew-stdio`)
+
+The MCP 2026-07-28 stdio transport: newline-delimited JSON-RPC on standard
+input and output, for clients that launch the server as a subprocess.
+Messages contain no embedded newlines, standard output carries only valid
+MCP messages, the server may log to standard error, and the client shuts
+the server down by closing standard input. Decisions (James, 2026-12-18):
+
+1. **Activation.** The transport runs when `clew-stdio` is on the
+   classpath, unless `clew.stdio.enabled=false`; adding the starter is the
+   opt-in. The stdio starter brings no web stack, and the auto-configuration
+   defaults `spring.main.web-application-type` to `none` as a default
+   property, which the application's configuration overrides.
+2. **stdout guard.** An `EnvironmentPostProcessor` (`StdioOutputGuard`, in
+   the auto-configuration module) runs before logging and the banner, and
+   only when the transport is enabled and present. It captures the real
+   standard output once, for the transport, then points `System.out` at
+   standard error. Logback's console appender, the Spring banner and user
+   `println` calls all reach standard error. No logging configuration is
+   shipped or required.
+3. **Concurrency.** The reader loop runs on the `ApplicationRunner`'s
+   thread (the main thread), so there is no extra platform thread. Each
+   message runs on its own virtual thread named `clew-request-N`, as over
+   HTTP, so a slow handler never stalls the reader. Writes are whole lines
+   under one lock, flushed per message. A JSON-RPC response from the client
+   is dropped with a DEBUG log, since there are no server-initiated
+   requests.
+4. **Identity.** Every stdio request is anonymous (`ClewIdentity.ANONYMOUS`):
+   one process serves the one client that launched it, there is no
+   credential to resolve and no HTTP principal, and tasks are owned by the
+   anonymous owner. With Spring method security (7a), only handlers an
+   anonymous caller may use are listed. A stdio identity SPI is left until
+   someone asks for one.
+5. **Cancellation and shutdown.** `notifications/cancelled` is ignored;
+   cancel is tasks-only, as everywhere in clew. At standard input's end the
+   reader stops and in-flight requests may finish and write their
+   responses, which piped use (`echo … | java -jar app`) relies on. After
+   `clew.stdio.shutdown-grace` (10 s) every request still running has its
+   sink report `cancelRequested()`, has its thread interrupted, and writes
+   no response. Then the runner returns and closes the context, so the JVM
+   exits without `System.exit`. The set of running requests is the
+   transport's only state, and it points only at running threads.
+6. **Limits and errors.** `clew.stdio.max-message-bytes` defaults to 4 MiB,
+   as over HTTP. A longer line is skipped without being buffered whole and
+   answered with -32600 and no id. A line that is not JSON gets -32700 with
+   no id (the codec omits a null id, as the MCP schema requires). A blank
+   line is ignored. Parsing failures never end the loop.
+7. **Headers.** `Mcp-Param-*` headers (SEP-2243) are an HTTP-only
+   mechanism. `RequestContext` carries `carriesHeaders`: true for HTTP,
+   false for stdio (`withoutHeaders()`). Header requirements are enforced
+   only when it is true. Startup's header-safe name checks stay, so one
+   handler set serves both transports.
+8. **Conformance.** The official suite drives servers by URL only, so it
+   cannot test stdio. Coverage comes from `clew-stdio-it`, an unpublished
+   module that runs a small app over real pipes. "Conformance over stdio
+   where supported" is recorded as not supported by the suite today.
+
+The startup banner listens for `ApplicationStartedEvent`, which comes
+before the runners: the stdio runner serves until standard input ends and
+then closes the context, so no ready event ever follows it.
+
 ## 11. Slim OAuth2 (`clew-oauth2`)
 
 Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
@@ -880,7 +943,10 @@ Native is a first-class target, not a follow-up.
   standard is set by the team's quality bar: zero SonarCloud issues and
   mutation testing where the project's tooling supports it.
 - **Conformance:** `clew-conformance` is driven by
-  `@modelcontextprotocol/conformance` in CI, on both JVM and native.
+  `@modelcontextprotocol/conformance` in CI, on both JVM and native. The
+  suite drives servers by URL only, so it covers the HTTP transport; the
+  stdio transport is covered by `clew-stdio-it`'s subprocess tests instead
+  (§10a).
 - **Store contract:** `clew-task-tck` runs the same tests against every
   store, and each store module runs them against its real backend in
   Testcontainers. The TCK and the shipped stores build the SPI records

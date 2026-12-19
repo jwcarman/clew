@@ -26,7 +26,8 @@ Clew is a from-scratch Spring Boot framework for building
 [Model Context Protocol](https://modelcontextprotocol.io) servers. It targets MCP
 2026-07-28, Java 25 and Spring Boot 4. It is pre-1.0 and under active development.
 
-**Status:** nothing is released yet. Over Streamable HTTP, clew serves tools, prompts,
+**Status:** nothing is released yet. Over Streamable HTTP or stdio (see
+[Serving over stdio](#serving-over-stdio)), clew serves tools, prompts,
 resources, resource templates and completions, with progress notifications and cancellation. A
 handler can ask the user a question mid-call (elicitation) and run journaled steps that replay
 safely. Long-running tasks (the `io.modelcontextprotocol/tasks` extension) run on one node with
@@ -45,14 +46,17 @@ roadmap are still to come.
 | `clew-model` | Protocol data model; public API: tools return its content types, built with its static factories |
 | `clew-engine` | Protocol engine (internal) |
 | `clew-http` | Streamable HTTP transport (internal) |
+| `clew-stdio` | stdio transport (internal) |
 | `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal) |
-| `clew-streamable-http-spring-boot-starter` | The one dependency to add |
+| `clew-streamable-http-spring-boot-starter` | The one dependency to add for a server over HTTP |
+| `clew-stdio-spring-boot-starter` | The one dependency to add for a server a client launches over stdio |
 | `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |
 | `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL, MariaDB and H2, with a Liquibase changelog that migratory applies at startup and the plain schema scripts; public API: `JdbcTaskStore` |
 | `clew-oauth2` | OAuth2 resource server for the HTTP transport: JWT bearer tokens bound by audience, RFC 9728 metadata, `ClewIdentity` from the token; public API: `ClewOAuth2Configurer`, `ClewOAuth2Settings`, `JwtIdentityResolver` |
 | `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
 | `clew-conformance` | Conformance suite (not published) |
 | `clew-benchmarks` | JMH benchmarks of the request path (not published) |
+| `clew-stdio-it` | Subprocess tests of a server on the stdio starter, over real pipes (not published) |
 
 ## Durable tasks
 
@@ -266,6 +270,64 @@ through their builders, such as `TaskRecord.builder()`, which check what the con
 the builders are the stable construction path, and the canonical constructors may gain components
 after 1.0. A component added then has a builder default (null or zero), so an existing store keeps
 compiling; data a store need not know about can travel in the attributes instead.
+
+## Serving over stdio
+
+A client such as a desktop app or an IDE can launch the server as a subprocess and talk to it
+over standard input and output: newline-delimited JSON-RPC, one message per line. Add the stdio
+starter instead of the HTTP one, with Spring Boot's own starter for logging:
+
+```xml
+<dependency>
+  <groupId>org.jwcarman.clew</groupId>
+  <artifactId>clew-stdio-spring-boot-starter</artifactId>
+</dependency>
+```
+
+The same handlers serve both transports. Adding the starter is the opt-in: the transport runs
+whenever `clew-stdio` is on the classpath, unless `clew.stdio.enabled=false`. It brings no web
+stack and defaults `spring.main.web-application-type` to `none`.
+
+**Standard output is protocol-only, and guarded for you.** Before logging starts, clew captures
+the real standard output for the transport and points `System.out` at standard error. Logs, the
+Spring banner and any `System.out.println` in your code or a library all land on standard error,
+so they can never corrupt the protocol. No logging configuration is needed.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `clew.stdio.enabled` | `true` | Run the transport when `clew-stdio` is on the classpath |
+| `clew.stdio.max-message-bytes` | `4MB` | The longest line accepted; a longer one gets -32600, and the next line is read as usual |
+| `clew.stdio.shutdown-grace` | `10s` | How long requests still running at the end of input may take to answer |
+
+A client's configuration names the command and its arguments, for example:
+
+```json
+{
+  "mcpServers": {
+    "weather": {
+      "command": "java",
+      "args": ["-jar", "/path/to/weather-server.jar"]
+    }
+  }
+}
+```
+
+- **Requests are anonymous.** One process serves the one client that launched it, so there is no
+  credential to check: `ctx.identity()` is `ClewIdentity.ANONYMOUS`, and tasks belong to the
+  anonymous owner. With Spring method security, only handlers an anonymous caller may use are
+  listed and callable. `clew-oauth2` does not apply.
+- **No `Mcp-Param-*` headers.** stdio carries no headers, so a `@ClewParam(header = ...)`
+  argument is not checked against one; the same handler still serves HTTP, where it is.
+- **Shutdown.** The client shuts the server down by closing its standard input. Requests still
+  running then have `clew.stdio.shutdown-grace` to answer, so `echo '<request>' | java -jar app`
+  gets its response. Any request left after that is cancelled (its thread is interrupted and it
+  writes nothing more), the application context closes, and the JVM exits on its own.
+- **Cancellation is tasks-only.** `notifications/cancelled` is accepted and ignored, as over
+  HTTP; cancel a task with `tasks/cancel`.
+- **Errors.** A line that is not JSON gets -32700, and one that is not a valid request -32600,
+  both without an id. A blank line is ignored, and a JSON-RPC response from the client is
+  dropped, since the server sends no requests of its own. Each request runs on its own virtual
+  thread, so a slow tool never holds up the next line, and output lines never interleave.
 
 ## Securing a server
 
