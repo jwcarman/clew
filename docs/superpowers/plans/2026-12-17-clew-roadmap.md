@@ -7,7 +7,7 @@ is built as a sequence of milestone plans.
 - Each milestone ends with working, tested software.
 - Each gets its own detailed plan, written when the previous milestone
   lands, so it can build on what actually exists.
-- Milestones 1 to 8, with 6a to 6c, have detailed plans so far. 6a to 6c run before M7 resumes (James, 2026-12-18).
+- Milestones 1 to 8, with 6a to 6c, have detailed plans so far. Order after 6a: the autoconfigure package split, then M7, then 6b and 6c, then 7a (James, 2026-12-18).
 
 | # | Milestone | Ends with | Design § |
 |---|---|---|---|
