@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.networknt.schema.InputFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.time.LocalDate;
@@ -50,6 +51,9 @@ class ElicitationOptionsTest {
     SMALL,
     LARGE
   }
+
+  record Limited(
+      @Size(max = 3) String code, @Min(2) int number, Set<String> tags, List<String> list) {}
 
   record Trip(String city, int count, List<String> extras) {}
 
@@ -423,6 +427,50 @@ class ElicitationOptionsTest {
           .isExactlyInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(() -> shape.requestedSchema(bad))
           .isExactlyInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Nested
+  class Bounds_and_sets {
+
+    private final ElicitOptions tags =
+        ElicitOptions.create()
+            .choices("tags", List.of(Choice.of("a"), Choice.of("b")))
+            .choices("list", List.of(Choice.of("a"), Choice.of("b")));
+
+    @Test
+    void a_default_violating_a_bound_fails_fast() {
+      assertThat(failure(Limited.class, tags.defaultValue("code", "toolong")))
+          .contains(Limited.class.getName() + ".code")
+          .contains("constraints");
+      assertThat(failure(Limited.class, tags.defaultValue("number", 1)))
+          .contains(Limited.class.getName() + ".number");
+    }
+
+    @Test
+    void a_default_within_its_bounds_is_sent() {
+      ObjectNode schema =
+          shape(Limited.class)
+              .requestedSchema(tags.defaultValue("code", "abc").defaultValue("number", 2));
+
+      assertThat(property(schema, "code").get("default").asString()).isEqualTo("abc");
+    }
+
+    @Test
+    void duplicate_answers_for_a_set_are_rejected() {
+      ElicitationShape shape = shape(Limited.class);
+      String head = "{\"code\":\"a\",\"number\":2,";
+
+      assertThat(rejection(shape, head + "\"tags\":[\"a\",\"a\"],\"list\":[]}", tags))
+          .contains("/tags");
+      assertThat(shape.read(json(head + "\"tags\":[\"a\",\"b\"],\"list\":[\"a\",\"a\"]}"), tags))
+          .isEqualTo(new Limited("a", 2, Set.of("a", "b"), List.of("a", "a")));
+    }
+
+    @Test
+    void the_form_sent_does_not_carry_unique_items() {
+      assertThat(property(shape(Limited.class).requestedSchema(tags), "tags").has("uniqueItems"))
+          .isFalse();
     }
   }
 

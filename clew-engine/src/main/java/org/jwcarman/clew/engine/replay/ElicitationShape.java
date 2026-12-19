@@ -215,6 +215,8 @@ final class ElicitationShape {
    * @param inRange whether a value of the right JSON type fits the component's Java type
    * @param keywords the form keywords besides the type (title, description, bounds, format,
    *     default), already limited to the form's vocabulary
+   * @param unique whether the component is a {@code Set} of strings, whose answer may not repeat a
+   *     value
    */
   private record Property(
       String name,
@@ -225,7 +227,15 @@ final class ElicitationShape {
       boolean required,
       List<String> values,
       Predicate<JsonNode> inRange,
-      ObjectNode keywords) {}
+      ObjectNode keywords,
+      boolean unique) {
+
+    /** This property, for a component that is a {@code Set} and so takes no repeated value. */
+    Property asSet() {
+      return new Property(
+          name, component, declared, choosable, kind, required, values, inRange, keywords, true);
+    }
+  }
 
   private final Class<?> type;
   private final ObjectMapper binding;
@@ -252,7 +262,22 @@ final class ElicitationShape {
     this.schema = schema(properties, ElicitOptions.create());
     // What a tool parameter of this type would be held to: the constraints the form cannot show
     // (a pattern, an exclusive bound, allowed values) are still enforced on the answer.
-    this.full = SchemaValidator.compile(generator.argumentSchema(type));
+    this.full = SchemaValidator.compile(withUniqueSets(generator.argumentSchema(type), properties));
+  }
+
+  /**
+   * The full schema with {@code uniqueItems} on each {@code Set<String>} property: the form cannot
+   * say it, but a set answer with a repeated value is wrong.
+   */
+  private static JsonNode withUniqueSets(JsonNode full, List<Property> properties) {
+    JsonNode copy = full.deepCopy();
+    for (Property property : properties) {
+      if (property.unique()
+          && copy.at("/properties/" + property.name()) instanceof ObjectNode node) {
+        node.put("uniqueItems", true);
+      }
+    }
+    return copy;
   }
 
   /**
@@ -724,7 +749,8 @@ final class ElicitationShape {
           required,
           values,
           inRange,
-          keywords(kind, values, format));
+          keywords(kind, values, format),
+          false);
     }
 
     private Property property(String name, boolean required, Type valueType) {
@@ -738,7 +764,8 @@ final class ElicitationShape {
           return make(name, required, Kind.ENUM_ARRAY, enumValues(element), ANY, null);
         }
         if (element == String.class) {
-          return make(name, required, Kind.STRING_ARRAY, List.of(), ANY, null);
+          Property strings = make(name, required, Kind.STRING_ARRAY, List.of(), ANY, null);
+          return parameterized.getRawType() == Set.class ? strings.asSet() : strings;
         }
       }
       throw new IllegalArgumentException(rejected() + RULE);
@@ -915,7 +942,23 @@ final class ElicitationShape {
     if (choices != null && !withinChoices(node, choices)) {
       throw new IllegalArgumentException(where + "is not one of the choices");
     }
+    requireWithinBounds(property, node, where);
     return node;
+  }
+
+  /** A default must pass the full schema too: the bounds the form cannot show hold for it. */
+  private void requireWithinBounds(Property property, JsonNode node, String where) {
+    ObjectNode alone = NODES.objectNode();
+    alone.set(property.name(), node);
+    String prefix = "/" + property.name();
+    List<SchemaViolation> broken =
+        full.validate(alone).stream()
+            .filter(v -> v.pointer().equals(prefix) || v.pointer().startsWith(prefix + "/"))
+            .toList();
+    if (!broken.isEmpty()) {
+      throw new IllegalArgumentException(
+          where + "breaks the component's constraints: " + SchemaValidator.describe(broken));
+    }
   }
 
   private static boolean withinChoices(JsonNode node, List<Choice> choices) {

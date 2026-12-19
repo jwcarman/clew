@@ -49,6 +49,12 @@ import java.util.Objects;
  * default that does not fit the component fail with an {@link IllegalArgumentException} naming the
  * record and the component.
  *
+ * <p>A default is held by the options as given, so use immutable values (strings, numbers, enum
+ * constants, dates, {@code List.of} and the like): a value changed after it is set changes the
+ * form. Each distinct options value costs one schema compile in the elicit it is passed to, so
+ * options built from per-call data (a different default for every request) are compiled each time;
+ * the engine keeps only the latest few.
+ *
  * <p>Options are not part of the elicit's identity, so they may differ from one round of a request
  * to the next: an answer already recorded stands.
  *
@@ -97,8 +103,9 @@ public record ElicitOptions(Map<String, Object> defaults, Map<String, List<Choic
    * }</pre>
    *
    * @param component the record component's name
-   * @param value the default; it must fit the component's type, and be one of the choices if the
-   *     component has choices; a multi-select takes a collection of strings
+   * @param value the default, which should be an immutable value; it must fit the component's type
+   *     and its constraints (such as {@code @Size}), and be one of the choices if the component has
+   *     choices; a multi-select takes a collection of strings
    * @return the new options
    */
   public ElicitOptions defaultValue(String component, Object value) {

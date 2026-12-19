@@ -15,12 +15,13 @@
  */
 package org.jwcarman.clew.api;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
  * One option a user picks from in an elicitation form: the value the handler receives, and the
  * title the form shows for it. Pass a list of choices to {@link ElicitOptions#choices(String,
- * java.util.List)}.
+ * List)}.
  *
  * <pre>{@code
  * Choice cleveland = Choice.of("cle", "Cleveland");
