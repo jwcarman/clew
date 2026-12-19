@@ -732,14 +732,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   startup fails for want of a parameter `x`.
 - Required fields in tool schemas: every record component or bean property the binding mapper
   reads is `required`, at every depth and under its wire name. A field is optional when it is an
-  `Optional` (`OptionalInt`, `OptionalLong`, `OptionalDouble`), has a `@Nullable` (JSpecify,
-  Jakarta or Spring, matched by simple name) or has `@JsonProperty(isRequired = OptBoolean.FALSE)`,
-  on the field, getter, setter or creator parameter. An `Optional` or non-primitive `@Nullable`
-  field, or top-level parameter not mirrored into a header, also admits `null`; `OptionalInt` and
-  `OptionalLong` are `integer`, `OptionalDouble` is `number`. A handler parameter of any `Optional`
-  kind, or a non-primitive `@Nullable` one, is optional: left out or sent as `null`, it receives
-  the empty `Optional` or `null`. A result's schema lists a property as required only when the
-  mapper always writes it, by Jackson's inclusion rules.
+  `Optional` (`OptionalInt`, `OptionalLong`, `OptionalDouble`), has a known `@Nullable` (JSpecify,
+  Jakarta, JSR-305, Spring, JetBrains, Checker Framework, AndroidX or SpotBugs, matched by type,
+  so another annotation named `Nullable` is ignored) or has
+  `@JsonProperty(isRequired = OptBoolean.FALSE)`, on the field, getter, setter or creator
+  parameter. An `Optional` or non-primitive `@Nullable` field, or top-level parameter not
+  mirrored into a header, also admits `null`; `OptionalInt` and `OptionalLong` are `integer`,
+  `OptionalDouble` is `number`. A handler parameter of any `Optional` kind, or a non-primitive
+  `@Nullable` one, is optional: left out or sent as `null`, it receives the empty `Optional` or
+  `null`. A result's schema lists a property as required only when the mapper always writes it,
+  by Jackson's inclusion rules.
 - `clew.server.instructions`: what `server/discover` tells clients about using the server. None
   by default; a blank value counts as none.
 - `serverInfo` on every response: results and errors, over JSON and SSE, carry the server's name,

@@ -17,6 +17,8 @@ package org.jwcarman.clew.engine.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.annotation.Nullable;
+import java.lang.annotation.Annotation;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.reflect.AnnotatedType;
@@ -26,7 +28,6 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -35,9 +36,9 @@ import org.junit.jupiter.api.Test;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class NullabilityTest {
 
-  /** A declaration annotation named {@code Nullable}, as Jakarta's is. */
-  static final class Declared {
-    private Declared() {}
+  /** An application's own annotation named {@code Nullable}, which is not one clew knows. */
+  static final class Custom {
+    private Custom() {}
 
     @Retention(RetentionPolicy.RUNTIME)
     @interface Nullable {}
@@ -49,17 +50,21 @@ class NullabilityTest {
         OptionalInt optionalInt,
         OptionalLong optionalLong,
         OptionalDouble optionalDouble,
-        @Nullable String typeUse,
-        @Declared.Nullable String declared,
-        @Declared.Nullable int primitive,
+        @Nullable String declared,
+        @Nullable int primitive,
+        @Custom.Nullable String custom,
         String plain) {
       // only its parameters are read
     }
   }
 
   private static Parameter parameter(String name) throws NoSuchMethodException {
+    return parameter(Handlers.class, name);
+  }
+
+  private static Parameter parameter(Class<?> handlers, String name) throws NoSuchMethodException {
     return Arrays.stream(
-            Arrays.stream(Handlers.class.getMethods())
+            Arrays.stream(handlers.getMethods())
                 .filter(m -> m.getName().equals("all"))
                 .findFirst()
                 .orElseThrow()
@@ -82,14 +87,36 @@ class NullabilityTest {
 
     @Test
     void a_type_use_or_declaration_nullable_makes_a_reference_nullable() throws Exception {
-      assertThat(Nullability.isNullable(parameter("typeUse"))).isTrue();
+      assertThat(Nullability.isNullable(parameter(TypeUseHandlers.class, "typeUse"))).isTrue();
       assertThat(Nullability.isNullable(parameter("declared"))).isTrue();
     }
 
     @Test
     void a_primitive_and_an_unannotated_reference_are_not_nullable() throws Exception {
       assertThat(Nullability.isNullable(parameter("primitive"))).isFalse();
+      assertThat(Nullability.isNullable(parameter(TypeUseHandlers.class, "primitive"))).isFalse();
       assertThat(Nullability.isNullable(parameter("plain"))).isFalse();
+    }
+
+    @Test
+    void an_unknown_annotation_named_nullable_is_not_honoured() throws Exception {
+      assertThat(Nullability.isNullable(parameter("custom"))).isFalse();
+    }
+  }
+
+  @Nested
+  class Annotations {
+
+    @Test
+    void the_known_nullables_present_on_the_class_path_match_by_type() throws Exception {
+      Annotation jakarta = parameter("declared").getAnnotations()[0];
+      Annotation jspecify =
+          parameter(TypeUseHandlers.class, "typeUse").getAnnotatedType().getAnnotations()[0];
+      Annotation custom = parameter("custom").getAnnotations()[0];
+
+      assertThat(Nullability.isNullable(jakarta)).isTrue();
+      assertThat(Nullability.isNullable(jspecify)).isTrue();
+      assertThat(Nullability.isNullable(custom)).isFalse();
     }
   }
 

@@ -43,8 +43,9 @@ public @interface ClewParam {
   /**
    * Whether the argument must be supplied. A parameter that is an {@code Optional}, {@code
    * OptionalInt}, {@code OptionalLong} or {@code OptionalDouble}, or that is not a primitive and
-   * carries a {@code @Nullable} (any, matched by simple name), never is: left out or sent as null,
-   * it receives the empty {@code Optional} or null.
+   * carries a known {@code @Nullable} (JSpecify, Jakarta, JSR-305, Spring, JetBrains, Checker
+   * Framework, AndroidX or SpotBugs, matched by type), never is: left out or sent as null, it
+   * receives the empty {@code Optional} or null.
    */
   boolean required() default true;
 

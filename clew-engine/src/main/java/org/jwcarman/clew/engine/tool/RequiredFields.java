@@ -48,11 +48,10 @@ import tools.jackson.databind.introspect.BeanPropertyDefinition;
  *
  * <p>A field is optional when its type is an {@code Optional}, {@code OptionalInt}, {@code
  * OptionalLong} or {@code OptionalDouble}; when any of its members (field, getter, setter or
- * creator parameter) carries a {@code @Nullable}, as a declaration or type-use annotation, matched
- * by simple name so that JSpecify, Jakarta and Spring all work; or when one carries
- * {@code @JsonProperty(isRequired = OptBoolean.FALSE)}. A mixin counts only for declaration
- * annotations: Jackson does not merge a mixin's type-use annotations, so a type-use
- * {@code @Nullable} on a mixin member is not seen.
+ * creator parameter) carries a {@code @Nullable} that {@link Nullability} knows, as a declaration
+ * or type-use annotation; or when one carries {@code @JsonProperty(isRequired = OptBoolean.FALSE)}.
+ * A mixin counts only for declaration annotations: Jackson does not merge a mixin's type-use
+ * annotations, so a type-use {@code @Nullable} on a mixin member is not seen.
  *
  * <p>An {@code Optional} (of any kind) or {@code @Nullable} field that is not a primitive is also
  * nullable: the mapper may read or write it as {@code null}, so its schema admits {@code null}.

@@ -65,26 +65,12 @@ class ToolSchemaRequiredTest {
 
   record Person(String name, Address address, List<Address> previous) {}
 
-  /**
-   * Stands in for Spring's {@code @Nullable}, which is deprecated since Spring 7 and cannot be used
-   * under {@code -Werror}; the generator matches the annotation by its simple name.
-   */
-  static final class Spring {
-    private Spring() {}
+  /** An application's own annotation named {@code Nullable}, which is not one clew knows. */
+  static final class Custom {
+    private Custom() {}
 
     @Retention(RetentionPolicy.RUNTIME)
     @Target({ElementType.FIELD, ElementType.METHOD, ElementType.PARAMETER})
-    @interface Nullable {}
-  }
-
-  /**
-   * Stands in for Jakarta's {@code @Nullable}, a declaration annotation with no target, so as to
-   * leave JSpecify's, a type-use annotation, the one imported.
-   */
-  static final class Jakarta {
-    private Jakarta() {}
-
-    @Retention(RetentionPolicy.RUNTIME)
     @interface Nullable {}
   }
 
@@ -92,8 +78,7 @@ class ToolSchemaRequiredTest {
       String name,
       Optional<String> nickname,
       @Nullable String jspecify,
-      @Jakarta.Nullable String jakarta,
-      @Spring.Nullable String spring,
+      @Custom.Nullable String custom,
       int age) {}
 
   record Renamed(
@@ -119,7 +104,7 @@ class ToolSchemaRequiredTest {
       this.name = name;
     }
 
-    @Spring.Nullable
+    @Nullable
     public String getNick() {
       return nick;
     }
@@ -179,11 +164,10 @@ class ToolSchemaRequiredTest {
   record Maybe(
       Optional<String> nick,
       @Nullable String alert,
-      @Spring.Nullable String spring,
       Optional<Address> home,
       @Nullable Address work,
       @Nullable Integer boxed,
-      @Spring.Nullable int score,
+      @Nullable int score,
       int count) {}
 
   record Outer(Maybe inner) {}
@@ -218,10 +202,6 @@ class ToolSchemaRequiredTest {
     public void setAField(String aField) {
       this.aField = aField;
     }
-  }
-
-  abstract static class AddressMixin {
-    @Spring.Nullable String city;
   }
 
   abstract static class PersonMixin {
@@ -403,7 +383,7 @@ class ToolSchemaRequiredTest {
     public String params(
         Optional<String> nick,
         @Nullable String alert,
-        @Spring.Nullable Address home,
+        @Nullable Address home,
         Optional<Sky> sky,
         OptionalInt limit,
         int count) {
@@ -412,12 +392,16 @@ class ToolSchemaRequiredTest {
   }
 
   private static ToolSignature signature(String name) {
+    return signature(Tools.class, name);
+  }
+
+  private static ToolSignature signature(Class<?> tools, String name) {
     Method method =
-        Arrays.stream(Tools.class.getMethods())
+        Arrays.stream(tools.getMethods())
             .filter(m -> m.getName().equals(name))
             .findFirst()
             .orElseThrow();
-    return ToolSignature.of(method, Tools.class);
+    return ToolSignature.of(method, tools);
   }
 
   private static JsonNode deref(JsonNode root, JsonNode node) {
@@ -490,8 +474,8 @@ class ToolSchemaRequiredTest {
 
       var profile = deref(schema, schema.at("/properties/profile"));
       assertThat(profile.get("properties").propertyNames())
-          .containsExactlyInAnyOrder("name", "nickname", "jspecify", "jakarta", "spring", "age");
-      assertThat(required(profile)).containsExactlyInAnyOrder("name", "age");
+          .containsExactlyInAnyOrder("name", "nickname", "jspecify", "custom", "age");
+      assertThat(required(profile)).containsExactlyInAnyOrder("name", "custom", "age");
     }
 
     @Test
@@ -600,6 +584,37 @@ class ToolSchemaRequiredTest {
   }
 
   @Nested
+  class Known_nullables_match_by_type {
+
+    @Test
+    void a_jakarta_nullable_makes_a_field_optional_and_a_reference_nullable() {
+      var schema = generator.inputSchema(signature(JakartaTools.class, "declared"));
+
+      var declared = deref(schema, schema.at("/properties/declared"));
+      assertThat(required(declared)).containsExactly("plain");
+      assertThat(types(schema, declared.at("/properties/note"))).containsExactly("string", "null");
+      assertThat(types(schema, declared.at("/properties/score"))).containsExactly("integer");
+    }
+
+    @Test
+    void a_jakarta_nullable_parameter_is_optional_and_admits_null() {
+      var schema = generator.inputSchema(signature(JakartaTools.class, "params"));
+
+      assertThat(required(schema)).containsExactly("count");
+      assertThat(types(schema, schema.at("/properties/home"))).containsExactly("object", "null");
+    }
+
+    @Test
+    void an_unknown_annotation_named_nullable_leaves_the_field_required_and_non_null() {
+      var schema = generator.outputSchema(signature("profile")).orElseThrow();
+
+      var profile = deref(schema, schema);
+      assertThat(required(profile)).contains("custom");
+      assertThat(types(schema, profile.at("/properties/custom"))).containsExactly("string");
+    }
+  }
+
+  @Nested
   class Opt_outs_read_through_the_binding_mapper {
 
     @Test
@@ -624,7 +639,7 @@ class ToolSchemaRequiredTest {
     void a_mixin_may_supply_the_nullable_and_the_is_required_false() {
       ObjectMapper mixedIn =
           JsonMapper.builder()
-              .addMixIn(Address.class, AddressMixin.class)
+              .addMixIn(Address.class, JakartaTools.AddressMixin.class)
               .addMixIn(Person.class, PersonMixin.class)
               .build();
       var schema = new ToolSchemaGenerator(mixedIn).inputSchema(signature("people"));
@@ -685,14 +700,14 @@ class ToolSchemaRequiredTest {
   class Nullable_fields_accept_null {
 
     private final Maybe empty =
-        new Maybe(Optional.empty(), null, null, Optional.empty(), null, null, 0, 0);
+        new Maybe(Optional.empty(), null, Optional.empty(), null, null, 0, 0);
 
     @Test
     void an_output_schema_types_optional_and_nullable_fields_as_nullable() {
       var schema = generator.outputSchema(signature("maybe")).orElseThrow();
       var maybe = deref(schema, schema);
 
-      for (String name : List.of("nick", "alert", "spring", "boxed", "home", "work")) {
+      for (String name : List.of("nick", "alert", "boxed", "home", "work")) {
         assertThat(types(schema, maybe.at("/properties/" + name))).as(name).contains("null");
       }
       assertThat(types(schema, maybe.at("/properties/alert"))).containsExactly("string", "null");

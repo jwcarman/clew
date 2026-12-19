@@ -270,8 +270,7 @@ of mocapi's two 1.3.0 bugs.
 **Required fields.** At every depth of an input or output schema, a record component or bean
 property that the binding mapper reads is `required`, under its wire name, as a top-level
 parameter is. A field is optional only when it is an `Optional` (or `OptionalInt`, `OptionalLong`,
-`OptionalDouble`), has a `@Nullable` (JSpecify, Jakarta or Spring, matched by simple name, so
-clew needs none of them as a dependency), or has `@JsonProperty(isRequired = OptBoolean.FALSE)`,
+`OptionalDouble`), has a known `@Nullable`, or has `@JsonProperty(isRequired = OptBoolean.FALSE)`,
 on the field, getter, setter or creator parameter as the mapper introspects them, so mixins
 count (a mixin's `@Nullable` must be a declaration annotation). An `Optional` or non-primitive
 `@Nullable` field also admits `null`, in input and output schemas, so what the mapper writes for
@@ -282,6 +281,13 @@ a property as required only when the mapper always writes it: the effective `@Js
 resolved in Jackson's order (a class's config override beats its annotation), is `ALWAYS`, or it
 is a primitive under `NON_NULL`, `NON_ABSENT` or `NON_EMPTY`. Known gaps (`@JsonUnwrapped`, custom
 serializers) are in the generator's Javadoc; `@ClewTool(inputSchema)` supplies a schema by hand.
+
+The known `@Nullable` annotations are those in `org.jspecify.annotations`, `jakarta.annotation`,
+`javax.annotation` (JSR-305), `org.springframework.lang`, `org.jetbrains.annotations`,
+`org.checkerframework.checker.nullness.qual`, `androidx.annotation` and
+`edu.umd.cs.findbugs.annotations`. Each is loaded by name once, skipped when absent, and matched
+by type (`==`), so clew needs none of them as a dependency and another annotation named
+`Nullable` is ignored.
 
 **Server identity.** `clew.server.name`, `title` and `version` name the server; the version falls
 back to Boot's `BuildProperties`, then `0.0.0`. `clew.server.instructions` (none by default) is

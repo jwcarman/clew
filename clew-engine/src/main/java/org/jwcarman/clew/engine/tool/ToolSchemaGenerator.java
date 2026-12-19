@@ -66,7 +66,7 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Required: at every depth, a record component or bean property the binding mapper reads is
  * {@code required}, by its wire name, as a top-level parameter is. Opt out with an {@code Optional}
  * ({@code OptionalInt}, {@code OptionalLong} and {@code OptionalDouble} too), a {@code @Nullable}
- * (JSpecify, Jakarta or Spring, matched by simple name) or {@code @JsonProperty(isRequired =
+ * (one of those {@link Nullability} knows, matched by type) or {@code @JsonProperty(isRequired =
  * OptBoolean.FALSE)}, on the field, getter, setter or creator parameter as the mapper introspects
  * them, so mixins count; a mixin must use a declaration annotation, since Jackson does not merge a
  * mixin's type-use annotations (a type-use {@code @Nullable} there is not seen). A result's schema

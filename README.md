@@ -447,8 +447,14 @@ mapper reads is `required` at every depth, under its wire name, just as a top-le
 field is optional only when you say so, with any of these:
 
 - an `Optional` (or `OptionalInt`, `OptionalLong`, `OptionalDouble`);
-- a `@Nullable` (JSpecify, Jakarta or Spring; clew matches the simple name `Nullable`);
+- a known `@Nullable` (see below);
 - `@JsonProperty(isRequired = OptBoolean.FALSE)`.
+
+clew knows these `@Nullable` annotations and matches them by type, so another annotation named
+`Nullable` is ignored: `org.jspecify.annotations`, `jakarta.annotation`, `javax.annotation`
+(JSR-305), `org.springframework.lang`, `org.jetbrains.annotations`,
+`org.checkerframework.checker.nullness.qual`, `androidx.annotation` and
+`edu.umd.cs.findbugs.annotations`. clew needs none of them as a dependency.
 
 The annotation may sit on the field, getter, setter or creator parameter, or come from a mixin.
 
