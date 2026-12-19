@@ -266,6 +266,37 @@ the bean class with Specular. That one model drives both:
 They must never derive types independently; that drift was the root cause
 of mocapi's two 1.3.0 bugs.
 
+**Required fields.** At every depth of an input or output schema, a record component or bean
+property that the binding mapper reads is `required`, under its wire name, as a top-level
+parameter is. A field is optional only when it is an `Optional` (or `OptionalInt`, `OptionalLong`,
+`OptionalDouble`), has a `@Nullable` (JSpecify, Jakarta or Spring, matched by simple name, so
+clew needs none of them as a dependency), or has `@JsonProperty(isRequired = OptBoolean.FALSE)`,
+on the field, getter, setter or creator parameter as the mapper introspects them, so mixins
+count. An output schema lists a property as required only when the mapper always writes it: the
+effective `@JsonInclude` is `ALWAYS`, or it is a primitive under a non-null inclusion. Known
+gaps (`@JsonUnwrapped`, custom serializers) are in the generator's Javadoc; `@ClewTool(inputSchema)`
+supplies a schema by hand.
+
+**Server identity.** `clew.server.name`, `title` and `version` name the server; the version falls
+back to Boot's `BuildProperties`, then `0.0.0`. `clew.server.instructions` (none by default) is
+sent in `server/discover`. Every response, result or error, over JSON or SSE, carries the name,
+version and title in `_meta["io.modelcontextprotocol/serverInfo"]`; an error carries it in
+`error.data._meta`, because the JSON-RPC error has no `_meta`. Every JSON-RPC body the HTTP layer
+writes itself is stamped too; bodyless statuses (403, 406, 413, 415) and a non-object result,
+`data` or `_meta` are not.
+`clew.server.include-server-info=false` turns the stamp off. The server's icons
+(`clew.server.icons[n].*`) appear in `server/discover` only, so a `data:` icon is not repeated on
+every response.
+
+**Tool hints and icons.** `@ClewTool` takes `readOnly`, `destructive`, `idempotent` and
+`openWorld`, each a `Hint` (`DEFAULT`, `TRUE`, `FALSE`) so that "not stated" stays distinct from
+`false`. Only stated hints are sent, as the tool's `annotations`; with none stated, `annotations`
+is omitted. A repeatable `@ClewIcon(src, mimeType, sizes, theme)` goes on tool, prompt, resource
+and resource-template methods. A `src` is an `https:` URI with a host, or a
+`data:image/<subtype>[;params],<data>` URI of at most 64 KiB; `theme` is `light` or `dark`; each
+size is `<W>x<H>` or `any`. An invalid icon fails startup, with a message that names the handler
+or property and never echoes the `src`.
+
 **Build-time schemas.** Under Spring AOT, each tool's `ToolSignature` and
 JSON Schema are computed at build time and stored as generated code or
 resources, so the native binary never reflects for schemas. On the JVM,

@@ -52,6 +52,7 @@ roadmap are still to come.
 | `clew-oauth2` | OAuth2 resource server for the HTTP transport: JWT bearer tokens bound by audience, RFC 9728 metadata, `ClewIdentity` from the token; public API: `ClewOAuth2Configurer`, `ClewOAuth2Settings`, `JwtIdentityResolver` |
 | `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
 | `clew-conformance` | Conformance suite (not published) |
+| `clew-benchmarks` | JMH benchmarks of the request path (not published) |
 
 ## Durable tasks
 
@@ -437,6 +438,98 @@ clew is tested against Keycloak 26. Keycloak needs a few settings:
 - **Token type.** Access tokens have header `typ: JWT`, not RFC 9068's `at+jwt`. clew does not
   check `typ`.
 
+## Tool schemas, identity and metadata
+
+### Required fields
+
+In a tool's input and output schemas, every record component or bean property that the binding
+mapper reads is `required` at every depth, under its wire name, just as a top-level parameter is. A
+field is optional only when you say so, with any of these:
+
+- an `Optional` (or `OptionalInt`, `OptionalLong`, `OptionalDouble`);
+- a `@Nullable` (JSpecify, Jakarta or Spring; clew matches the simple name `Nullable`);
+- `@JsonProperty(isRequired = OptBoolean.FALSE)`.
+
+The annotation may sit on the field, getter, setter or creator parameter, or come from a mixin.
+
+```java
+public record Address(String street, String city, @Nullable String line2) {}
+```
+
+A result's schema is stricter about what it promises. A property is `required` there only if the
+mapper always writes it: the effective `@JsonInclude` is `ALWAYS`, or the field is a primitive. A
+field the mapper may leave out is never listed. A bean property with a field initialiser is still
+required on input. `@JsonUnwrapped` is not handled; where the generated schema is wrong for a type,
+supply your own with `@ClewTool(inputSchema = "schemas/my-tool.json")`.
+
+### Server identity and instructions
+
+`server/discover` reports the server's name, version and title. Set them, and the instructions
+that tell a client how to use the server:
+
+```properties
+clew.server.name=orders
+clew.server.title=Order service
+clew.server.version=1.4.0
+clew.server.instructions=Look an order up by id before you change it.
+```
+
+`clew.server.name` falls back to `spring.application.name`, then `clew-server`. The version comes
+from `clew.server.version`, else Spring Boot's `BuildProperties` (add the `build-info` goal of the
+Spring Boot Maven plugin), else `0.0.0`. `clew.server.instructions` has no default; a blank value
+counts as none. It is sent in `server/discover` only.
+
+Every response, a result or an error, over plain JSON or SSE, also carries the server's identity
+(name, version and title) in `_meta["io.modelcontextprotocol/serverInfo"]`. In an error it sits
+in `error.data._meta`. Set `clew.server.include-server-info=false` to turn that off; `server/discover`
+still reports the identity. A result or error that has no JSON object to hold it, and the bodyless
+HTTP statuses (403, 406, 413 and 415), carry nothing.
+
+### Tool hints
+
+`@ClewTool` states what a tool does to its environment, for clients that decide whether to ask the
+user first. Each hint is a `Hint`: `DEFAULT` (not stated), `TRUE` or `FALSE`.
+
+```java
+@ClewTool(name = "delete_order", description = "Deletes an order",
+    readOnly = Hint.FALSE, destructive = Hint.TRUE, idempotent = Hint.TRUE)
+```
+
+The attributes are `readOnly`, `destructive`, `idempotent` and `openWorld`. Only stated hints are
+sent, as `annotations` on the tool in `tools/list`; with none stated, `annotations` is left out.
+Hints are advisory, and clew sends contradictory ones as written. The tool's title still comes from
+`@ClewTool(title)`.
+
+### Icons
+
+Put a repeatable `@ClewIcon` on a tool, prompt, resource or resource-template method:
+
+```java
+@ClewTool(name = "search", description = "Searches the catalog")
+@ClewIcon(src = "https://example.com/search.png", mimeType = "image/png", sizes = "48x48")
+@ClewIcon(src = "https://example.com/search-dark.png", theme = "dark")
+```
+
+Set the server's own icons with `clew.server.icons[n].*`:
+
+```properties
+clew.server.icons[0].src=https://example.com/logo.png
+clew.server.icons[0].mime-type=image/png
+clew.server.icons[0].sizes[0]=48x48
+clew.server.icons[0].theme=light
+```
+
+Startup fails, naming the handler or property, when an icon is invalid:
+
+- `src` must be an `https:` URI with a host, or a `data:image/<subtype>[;params],<data>` URI of at
+  most 64 KiB (it rides on every list result);
+- `theme` is `light` or `dark`;
+- each `sizes` entry is `<width>x<height>` in positive whole numbers, or `any`.
+
+Clients render an SVG image, which can carry script, and clew does not sanitise it. The server's
+icons appear in the `server/discover` result only, so a large `data:` icon is not sent on every
+response.
+
 ## Prompt templates
 
 A prompt that builds a long message is easier to read as a template file. Inject
@@ -532,6 +625,23 @@ startup fails for want of a parameter `x`.
 ```bash
 ./mvnw -Pci verify
 ```
+
+### Benchmarks
+
+`clew-benchmarks` holds JMH benchmarks of the request path: `tools/call` with no arguments,
+`tools/call` with a nested record argument, and `tools/list` with fifty tools. Each call builds the
+request context, runs `ClewEngine.handle` and encodes the response, below the HTTP layer. They
+report the average time per call. No build phase runs them, and the module is never published.
+Build the jar, then run it:
+
+```bash
+./mvnw -pl clew-benchmarks -am -DskipTests -DskipITs package
+java -jar clew-benchmarks/target/clew-benchmarks.jar
+```
+
+Add `-rf json -rff jmh-result.json` to write the results to a file, or `-f 1 -wi 1 -i 2 -w 2s -r 2s`
+for a quick run. Treat the numbers as a baseline on your machine, not as a promise. A workflow runs
+the benchmarks on every push to `main` and flags a slowdown.
 
 ## What's in a name?
 
