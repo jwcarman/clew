@@ -37,6 +37,7 @@
         <module>example-test-support</module>
         <module>http</module>
         <module>tasks</module>
+        <module>stdio</module>
     </modules>
 
     <properties>
@@ -81,10 +82,11 @@
                 <configuration>
                     <licenseSets>
                         <licenseSet>
-                            <!-- The .http request files are plain requests, with no comment style
-                                 for a header. -->
+                            <!-- The .http and .jsonl request files are plain requests, with no
+                                 comment style for a header. -->
                             <excludes combine.children="append">
                                 <exclude>**/*.http</exclude>
+                                <exclude>**/*.jsonl</exclude>
                             </excludes>
                         </licenseSet>
                     </licenseSets>
