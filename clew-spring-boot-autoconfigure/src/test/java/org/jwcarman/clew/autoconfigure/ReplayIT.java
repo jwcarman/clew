@@ -425,14 +425,13 @@ class ReplayIT {
     }
 
     @Test
-    void a_number_too_large_for_a_double_is_infinity_in_every_round() {
-      String arguments = "{\"amount\":1e400}";
-      String state = state(main().call("amount", arguments, ELICITING, null, null, null));
+    void a_number_too_large_for_a_double_is_out_of_range_before_any_round() {
+      HttpResponse<String> response =
+          main().call("amount", "{\"amount\":1e400}", ELICITING, null, null, null);
 
-      HttpResponse<String> answered =
-          main().call("amount", arguments, ELICITING, null, state, WHO_ADA);
-
-      assertThat(text(answered)).isEqualTo("Ada sent Infinity");
+      JsonNode result = result(response);
+      assertThat(result.get("isError").asBoolean()).isTrue();
+      assertThat(text(response)).isEqualTo("/amount: number is out of range");
     }
 
     @Test

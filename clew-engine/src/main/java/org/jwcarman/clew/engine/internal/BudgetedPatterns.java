@@ -19,10 +19,7 @@ import com.networknt.schema.regex.RegularExpression;
 import com.networknt.schema.regex.RegularExpressionFactory;
 import java.io.Serial;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -30,82 +27,117 @@ import java.util.regex.PatternSyntaxException;
  * Compiles a schema's {@code pattern} keywords with the JDK's {@link Pattern}, matched under a step
  * budget so a catastrophically backtracking pattern cannot hang a request.
  *
- * <p>Each match reads its input through a {@link CharSequence} that counts {@code charAt} calls and
- * gives up after {@link #BUDGET}. A match that runs out does not match, so validation fails closed,
- * and the string is noted for the calling thread, so {@link SchemaValidator} can report it as too
- * costly rather than as a plain mismatch. A pattern the JDK cannot compile is collected in {@link
- * #invalid()} instead of thrown, so the schema can be rejected with every bad pattern named.
+ * <p>The budget belongs to one validation ({@link #begin(long)} to {@link #end()}, on the calling
+ * thread), and every match in it draws on it: each match reads its input through a {@link
+ * CharSequence} that counts {@code charAt} calls, so a call holding many costly strings spends one
+ * budget, not one each. A match that runs out, or overflows the stack in the JDK's recursive
+ * matcher, does not match and marks the validation exhausted; once exhausted, every later match
+ * fails at once. {@link SchemaValidator} then reports the call as too costly, whatever keyword the
+ * pattern sat under, so exhaustion never passes silently.
  *
- * <p>One instance serves one schema's compilation; its matchers are thread-safe.
+ * <p>While the schema compiles, a pattern the JDK cannot compile is collected in {@link #invalid()}
+ * instead of thrown, so the schema can be rejected with every bad pattern named. After {@link
+ * #compiled()}, the only patterns compiled are values checked by {@code format: regex}; a bad one
+ * throws, which that format reports as a violation, and nothing is kept.
+ *
+ * <p>One instance serves one schema; its matchers are thread-safe.
  */
 final class BudgetedPatterns implements RegularExpressionFactory {
 
   /**
-   * The most characters one match may read: about a fifth of a second of backtracking, while a
-   * linear pattern can still scan tens of megabytes.
+   * The most characters one validation's matches may read in all: about a fifth of a second of
+   * backtracking, while a linear pattern can still scan tens of megabytes.
    */
   static final long BUDGET = 50_000_000L;
 
-  /** The strings whose match ran out of budget on this thread, during the current validation. */
-  private static final ThreadLocal<Set<String>> EXHAUSTED = new ThreadLocal<>();
+  /** The budget of the validation running on this thread, or none. */
+  private static final ThreadLocal<Budget> CURRENT = new ThreadLocal<>();
 
-  private final long budget;
   private final List<String> invalid = new ArrayList<>();
-
-  BudgetedPatterns() {
-    this(BUDGET);
-  }
-
-  BudgetedPatterns(long budget) {
-    this.budget = budget;
-  }
+  private volatile boolean compiling = true;
 
   @Override
   public RegularExpression getRegularExpression(String regex) {
     Pattern pattern;
     try {
-      pattern = Pattern.compile(regex);
+      pattern = compile(regex);
     } catch (PatternSyntaxException e) {
+      if (!compiling) {
+        // A value checked by format: regex; the format reports the throw as a violation.
+        throw e;
+      }
       invalid.add(regex);
       return value -> false;
     }
-    return value -> matches(pattern, value, budget);
+    return value -> matches(pattern, value);
   }
 
-  /** The patterns that did not compile, in the order they were met. */
+  /** Compiles {@code regex}; one too deeply nested for the JDK's recursive parser is invalid. */
+  private static Pattern compile(String regex) {
+    try {
+      return Pattern.compile(regex);
+    } catch (StackOverflowError e) {
+      throw new PatternSyntaxException("too deeply nested", "", -1);
+    }
+  }
+
+  /** Ends compilation: from now on a pattern that does not compile throws and is not kept. */
+  void compiled() {
+    compiling = false;
+  }
+
+  /** The schema's patterns that did not compile, in the order they were met. */
   List<String> invalid() {
     return List.copyOf(invalid);
   }
 
   /**
-   * Whether {@code value} contains a match of {@code pattern} (JSON Schema patterns are not
-   * anchored), found within {@code budget} character reads; false when the budget runs out.
+   * Starts a validation on this thread, with {@code budget} character reads for all its matches.
    */
-  static boolean matches(Pattern pattern, String value, long budget) {
+  static void begin(long budget) {
+    CURRENT.set(new Budget(budget));
+  }
+
+  /**
+   * Ends this thread's validation and forgets its budget.
+   *
+   * @return whether any match in it ran out of budget or overflowed the stack
+   */
+  static boolean end() {
+    Budget budget = CURRENT.get();
+    CURRENT.remove();
+    return budget != null && budget.exhausted;
+  }
+
+  /**
+   * Whether {@code value} contains a match of {@code pattern} (JSON Schema patterns are not
+   * anchored), found within what is left of this thread's budget (a fresh {@link #BUDGET} outside a
+   * validation); false, marking the budget exhausted, when it runs out.
+   */
+  static boolean matches(Pattern pattern, String value) {
+    Budget budget = CURRENT.get();
+    if (budget == null) {
+      budget = new Budget(BUDGET);
+    }
+    if (budget.exhausted) {
+      return false;
+    }
     try {
-      return pattern.matcher(new Budgeted(value, new long[] {budget})).find();
-    } catch (BudgetExhausted e) {
-      Set<String> exhausted = EXHAUSTED.get();
-      if (exhausted == null) {
-        exhausted = Collections.newSetFromMap(new IdentityHashMap<>());
-        EXHAUSTED.set(exhausted);
-      }
-      exhausted.add(value);
+      return pattern.matcher(new Budgeted(value, budget)).find();
+    } catch (BudgetExhausted | StackOverflowError e) {
+      budget.exhausted = true;
       return false;
     }
   }
 
-  /**
-   * Returns the strings (by identity) whose match ran out of budget on this thread since the last
-   * call, and forgets them; empty when none did.
-   */
-  static Set<String> takeExhausted() {
-    Set<String> exhausted = EXHAUSTED.get();
-    if (exhausted == null) {
-      return Set.of();
+  /** What is left of one validation's reads, and whether it ran out. Confined to one thread. */
+  private static final class Budget {
+    private long left;
+    private boolean exhausted;
+
+    Budget(long left) {
+      this.left = left;
     }
-    EXHAUSTED.remove();
-    return exhausted;
   }
 
   /** Thrown inside a match whose budget is spent; never escapes this class. */
@@ -118,20 +150,20 @@ final class BudgetedPatterns implements RegularExpressionFactory {
     }
   }
 
-  /** A view of a string whose reads draw on a budget shared with its subsequences. */
+  /** A view of a string whose reads draw on a validation's budget. */
   private static final class Budgeted implements CharSequence {
 
     private final CharSequence value;
-    private final long[] left;
+    private final Budget budget;
 
-    Budgeted(CharSequence value, long[] left) {
+    Budgeted(CharSequence value, Budget budget) {
       this.value = value;
-      this.left = left;
+      this.budget = budget;
     }
 
     @Override
     public char charAt(int index) {
-      if (--left[0] < 0) {
+      if (--budget.left < 0) {
         throw new BudgetExhausted();
       }
       return value.charAt(index);
@@ -144,7 +176,7 @@ final class BudgetedPatterns implements RegularExpressionFactory {
 
     @Override
     public CharSequence subSequence(int start, int end) {
-      return new Budgeted(value.subSequence(start, end), left);
+      return new Budgeted(value.subSequence(start, end), budget);
     }
 
     @Override

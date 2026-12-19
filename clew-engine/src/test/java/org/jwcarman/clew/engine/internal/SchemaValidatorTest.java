@@ -25,6 +25,7 @@ import com.networknt.schema.keyword.UnknownKeywordFactory;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class SchemaValidatorTest {
@@ -185,25 +187,30 @@ class SchemaValidatorTest {
     }
 
     @Test
-    void a_number_too_large_for_a_double_is_still_a_number() {
+    void non_finite_numbers_are_rejected() {
       JsonNode huge = tree("1e400");
+      String applicators =
+          "{\"allOf\": [{\"anyOf\": [{\"$ref\": \"#/$defs/n\"}]}],"
+              + " \"$defs\": {\"n\": {\"type\": \"number\"}}}";
 
-      assertThat(compile("{\"type\": \"number\"}").validate(huge)).isEmpty();
-      assertThat(compile("{\"type\": [\"number\", \"null\"]}").validate(huge)).isEmpty();
-      assertThat(compile("{\"type\": \"string\"}").validate(huge)).hasSize(1);
-      assertThat(compile("{\"type\": [\"string\", \"null\"]}").validate(huge)).hasSize(1);
-      assertThat(compile("{\"type\": \"integer\"}").validate(huge)).hasSize(1);
-      assertThat(compile("{\"type\": \"number\", \"maximum\": 5}").validate(huge)).hasSize(1);
-      assertThat(
-              compile("{\"$defs\": {\"n\": {\"type\": \"number\"}}, \"$ref\": \"#/$defs/n\"}")
-                  .validate(huge))
-          .isEmpty();
-      assertThat(
-              compile(
-                      "{\"$defs\": {\"n\": {\"type\": \"number\", \"minimum\": 0}},"
-                          + " \"$ref\": \"#/$defs/n\"}")
-                  .validate(huge))
-          .hasSize(1);
+      for (String schema :
+          List.of(
+              "{\"type\": \"number\"}",
+              "{\"type\": [\"number\", \"null\"]}",
+              "{}",
+              applicators,
+              "{\"if\": {\"type\": \"number\"}, \"then\": true, \"else\": false}")) {
+        assertThat(compile(schema).validate(huge))
+            .as(schema)
+            .contains(new SchemaViolation("", SchemaValidator.OUT_OF_RANGE));
+      }
+      assertThat(compile("{}").validate(tree("{\"a\": [1, -1e400], \"b~/\": 1e999}")))
+          .containsExactlyInAnyOrder(
+              new SchemaViolation("/a/1", SchemaValidator.OUT_OF_RANGE),
+              new SchemaViolation("/b~0~1", SchemaValidator.OUT_OF_RANGE));
+      assertThat(compile("{\"type\": \"string\"}").validate(huge))
+          .containsExactly(new SchemaViolation("", SchemaValidator.OUT_OF_RANGE));
+      assertThat(compile("{\"type\": \"number\"}").validate(tree("1e300"))).isEmpty();
     }
 
     @Test
@@ -226,23 +233,95 @@ class SchemaValidatorTest {
     }
 
     @Test
-    void a_match_that_runs_out_of_budget_is_a_violation_saying_so() {
+    void a_call_that_runs_out_of_budget_has_one_violation_saying_so() {
       SchemaValidator validator =
           SchemaValidator.compile(
               tree(
                   "{\"type\": \"object\", \"properties\": {\"a\": {\"pattern\": \"^x\"},"
-                      + " \"b\": {\"pattern\": \"z$\"}}}"),
+                      + " \"b\": {\"pattern\": \"z$\"}, \"c\": {\"type\": \"integer\"}}}"),
               5);
 
       List<SchemaViolation> violations =
-          validator.validate(tree("{\"a\": \"y\", \"b\": \"" + "q".repeat(50) + "\"}"));
+          validator.validate(
+              tree("{\"a\": \"y\", \"b\": \"" + "q".repeat(50) + "\", \"c\": \"no\"}"));
 
       assertThat(violations)
-          .containsExactlyInAnyOrder(
-              new SchemaViolation("/a", "does not match the regex pattern ^x"),
-              new SchemaViolation("/b", SchemaValidator.TOO_COSTLY));
-      // The budget is per validation: the next one starts clean.
+          .containsExactly(
+              new SchemaViolation("/a", SchemaValidator.TOO_COSTLY),
+              new SchemaViolation("/c", "string found, integer expected"));
+      // The budget is per validation: the next one starts afresh.
       assertThat(validator.validate(tree("{\"a\": \"x\"}"))).isEmpty();
+    }
+
+    @Test
+    void an_array_of_hostile_strings_shares_one_budget() {
+      SchemaValidator validator =
+          compile(
+              "{\"type\": \"array\", \"items\": {\"type\": \"string\", \"pattern\": \"^(.*a){12}$\"}}");
+      ArrayNode hostile = json.createArrayNode();
+      for (int i = 0; i < 200; i++) {
+        hostile.add("a".repeat(28) + "!");
+      }
+
+      long start = System.nanoTime();
+      List<SchemaViolation> violations = validator.validate(hostile);
+      Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+      assertThat(took).isLessThan(Duration.ofSeconds(2));
+      assertThat(violations).containsExactly(new SchemaViolation("/0", SchemaValidator.TOO_COSTLY));
+    }
+
+    @Test
+    void exhausted_budget_under_not_or_pattern_properties_is_a_violation() {
+      String hostile = "\"" + "a".repeat(4 << 10) + "!\"";
+      SchemaValidator negated =
+          SchemaValidator.compile(tree("{\"not\": {\"pattern\": \"(a+)+$\"}}"), 10_000);
+      SchemaValidator keyed =
+          SchemaValidator.compile(
+              tree(
+                  "{\"type\": \"object\", \"patternProperties\": {\"(a+)+$\": {\"type\": \"integer\"}}}"),
+              10_000);
+      SchemaValidator conditional =
+          SchemaValidator.compile(
+              tree("{\"if\": {\"pattern\": \"(a+)+$\"}, \"then\": false}"), 10_000);
+
+      assertThat(negated.validate(tree(hostile)))
+          .containsExactly(new SchemaViolation("", SchemaValidator.TOO_COSTLY));
+      assertThat(keyed.validate(tree("{" + hostile + ": \"not an integer\"}")))
+          .contains(new SchemaViolation("", SchemaValidator.TOO_COSTLY));
+      assertThat(conditional.validate(tree(hostile)))
+          .contains(new SchemaViolation("", SchemaValidator.TOO_COSTLY));
+      // Without exhaustion the same schemas judge normally.
+      assertThat(negated.validate(tree("\"b\""))).isEmpty();
+    }
+
+    @Test
+    void a_regex_stack_overflow_is_a_violation_not_a_crash() {
+      SchemaValidator validator = compile("{\"type\": \"string\", \"pattern\": \"^(a|b)*$\"}");
+
+      List<SchemaViolation> violations =
+          validator.validate(json.getNodeFactory().stringNode("ab".repeat(50_000)));
+
+      assertThat(violations).containsExactly(new SchemaViolation("", SchemaValidator.TOO_COSTLY));
+      assertThat(validator.validate(tree("\"abab\""))).isEmpty();
+    }
+
+    @Test
+    void an_invalid_client_regex_is_a_violation_and_leaves_no_state() {
+      BudgetedPatterns patterns = new BudgetedPatterns();
+      patterns.compiled();
+      SchemaValidator validator = compile("{\"type\": \"string\", \"format\": \"regex\"}");
+
+      assertThat(validator.validate(tree("\"(\"")))
+          .singleElement()
+          .extracting(SchemaViolation::message)
+          .asString()
+          .contains("regex");
+      assertThat(validator.validate(tree("\"" + "(".repeat(100_000) + "\""))).hasSize(1);
+      assertThat(validator.validate(tree("\"^[a-z]+$\""))).isEmpty();
+      assertThatThrownBy(() -> patterns.getRegularExpression("("))
+          .isInstanceOf(PatternSyntaxException.class);
+      assertThat(patterns.invalid()).isEmpty();
     }
 
     @Test

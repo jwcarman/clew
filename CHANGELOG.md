@@ -774,9 +774,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   most 20, then `…and N more`; each cut to 200 characters and made log-safe), and the tool never
   runs. `clew.tools.validate-input=false` turns it off. Each schema is compiled once at startup,
   and one the validator rejects (a bad `pattern`, a `$ref` it cannot resolve) fails startup
-  naming the tool. References are never fetched: a remote or file `$ref` fails startup. Patterns
-  run under a step budget, so a catastrophic one fails the call ("pattern too costly to
-  evaluate") instead of hanging it. `format` is asserted.
+  naming the tool. References are never fetched: a remote or file `$ref` fails startup. All
+  patterns of a call share one step budget; running out (or a regex stack overflow) fails the
+  call with one "pattern too costly to evaluate" line, wherever the pattern sits. `format` is
+  asserted (an invalid `format: regex` value is a violation), and a number too large for a
+  double (`1e400`) is "number is out of range".
 - `clew.tools.validate-output=true` (off by default; meant for tests and CI) checks each
   structured result against the tool's output schema: a mismatch becomes an `isError` result,
   "Tool result does not match its output schema", and a warning names the tool.
