@@ -26,7 +26,7 @@ import org.springframework.util.unit.DataSize;
 /**
  * Clew's configuration properties, bound from the {@code clew.} prefix.
  *
- * @param server what the server reports about itself in {@code server/discover}
+ * @param server what the server reports about itself: its identity and its instructions
  * @param http the HTTP transport
  * @param replay journaled replay: the keys that seal {@code requestState} tokens and the limits on
  *     them
@@ -55,8 +55,11 @@ public record ClewProperties(
    *     clew-server} if that is unset too
    * @param version the server version; {@code 0.0.0} by default
    * @param title an optional human-readable title
+   * @param instructions what {@code server/discover} tells clients about using this server; none by
+   *     default, and a blank value counts as none
    */
-  public record Server(String name, @DefaultValue("0.0.0") String version, String title) {}
+  public record Server(
+      String name, @DefaultValue("0.0.0") String version, String title, String instructions) {}
 
   /**
    * The HTTP transport.

@@ -386,6 +386,16 @@ public class ClewEngineAutoConfiguration {
     }
   }
 
+  /** What {@code server/discover} reports: the identity, built once, and the instructions. */
+  @Bean
+  ClewHandlerScanner.Identity clewServerIdentity(
+      ClewProperties properties, Environment environment) {
+    ClewProperties.Server server = properties.server();
+    return new ClewHandlerScanner.Identity(
+        serverInfo(server, environment),
+        StringUtils.hasText(server.instructions()) ? server.instructions() : null);
+  }
+
   // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,
   // and no handler would be registered.
   @Bean
@@ -394,16 +404,16 @@ public class ClewEngineAutoConfiguration {
       ConfigurableListableBeanFactory beanFactory,
       ClewHandlerScanner.HandlerServices services,
       MethodRegistry methods,
-      ClewProperties properties,
-      Environment environment,
+      ClewHandlerScanner.Identity identity,
       ReplayKeys replayKeys,
+      Environment environment,
       ObjectProvider<JsonMapper> applicationMapper) {
     return new ClewHandlerScanner(
         beanFactory,
         services,
         methods,
         replayKeys,
-        serverInfo(properties.server(), environment),
+        identity,
         new ClewHandlerScanner.Mappers(WIRE, binding(applicationMapper)),
         environment);
   }

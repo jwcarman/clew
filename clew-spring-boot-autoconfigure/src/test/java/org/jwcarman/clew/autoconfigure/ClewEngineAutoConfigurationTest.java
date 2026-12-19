@@ -816,6 +816,21 @@ class ClewEngineAutoConfigurationTest {
     }
 
     @Test
+    void instructions_are_sent_in_discover() {
+      runner
+          .withPropertyValues("clew.server.instructions=Prefer the search tool for lookups.")
+          .run(context ->
+              assertThat(call(context, "server/discover", "{}").get("instructions").asString())
+                  .isEqualTo("Prefer the search tool for lookups."));
+    }
+
+    @Test
+    void no_instructions_by_default() {
+      runner.run(context ->
+          assertThat(call(context, "server/discover", "{}").has("instructions")).isFalse());
+    }
+
+    @Test
     void server_name_falls_back_to_the_spring_application_name() {
       runner
           .withPropertyValues("spring.application.name=orders")

@@ -88,6 +88,7 @@ class ClewConfigurationMetadataTest {
               "clew.server.name",
               "clew.server.version",
               "clew.server.title",
+              "clew.server.instructions",
               "clew.http.path",
               "clew.http.allowed-origins",
               "clew.http.max-request-bytes",

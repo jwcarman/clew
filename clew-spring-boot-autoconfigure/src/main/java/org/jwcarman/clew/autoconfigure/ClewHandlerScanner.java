@@ -166,6 +166,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
    */
   record Mappers(ObjectMapper wire, ObjectMapper binding) {}
 
+  /**
+   * What {@code server/discover} says about the server: its identity and, when there are any, its
+   * instructions (null for none).
+   */
+  record Identity(Implementation serverInfo, String instructions) {}
+
   private final ConfigurableListableBeanFactory beanFactory;
   private final ToolRegistry tools;
   private final ToolSchemaGenerator schemas;
@@ -180,7 +186,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final ObjectProvider<ToolHandlers.Tasks> taskServices;
   private final MethodRegistry methods;
   private final ReplayKeys replayKeys;
-  private final Implementation serverInfo;
+  private final Identity identity;
   private final ObjectMapper wire;
   private final ObjectMapper binding;
   private final AnnotationText annotationText;
@@ -195,7 +201,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       HandlerServices services,
       MethodRegistry methods,
       ReplayKeys replayKeys,
-      Implementation serverInfo,
+      Identity identity,
       Mappers mappers,
       Environment environment) {
     this.beanFactory = beanFactory;
@@ -212,7 +218,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.taskServices = services.tasks();
     this.methods = methods;
     this.replayKeys = replayKeys;
-    this.serverInfo = serverInfo;
+    this.identity = identity;
     this.wire = mappers.wire();
     this.binding = mappers.binding();
     this.annotationText = environment::resolveRequiredPlaceholders;
@@ -253,9 +259,10 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         .registerWith(methods);
     // Capabilities are computed after registration: they depend on which primitives have entries.
     new DiscoverHandler(
-            serverInfo,
+            identity.serverInfo(),
             DiscoverHandler.capabilitiesFor(tools, prompts, resources, completions, anyTasks),
-            wire)
+            wire,
+            identity.instructions())
         .registerWith(methods);
     LOG.debug(
         "Registered {} Clew tool(s), {} prompt(s), {} resource(s), {} resource template(s) and {}"

@@ -62,6 +62,12 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
     },
     {
+      "name": "clew.server.instructions",
+      "type": "java.lang.String",
+      "description": "What server/discover tells clients about using this server; none by default, and a blank value counts as none.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
+    },
+    {
       "name": "clew.http.path",
       "type": "java.lang.String",
       "description": "The endpoint path; must start with a slash. The controller maps clew.http.path itself.",
