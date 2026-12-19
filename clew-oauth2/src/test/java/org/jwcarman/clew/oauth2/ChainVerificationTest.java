@@ -124,7 +124,12 @@ class ChainVerificationTest {
                   // a dry run has no remote address: Spring's probe request refuses the call
                   request -> request.getRemoteAddr() != null));
 
-      assertFails(chains, "does not apply ClewOAuth2Configurer");
+      assertThatThrownBy(() -> configurer.verify(chains, null))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("number 1")
+          .hasMessageContaining("could not be evaluated")
+          .hasMessageContaining("UnsupportedOperationException")
+          .hasMessageContaining("order the chain that applies it ahead");
     }
   }
 }

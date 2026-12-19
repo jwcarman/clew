@@ -32,7 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The application of {@link ClewOAuth2ConfigurerTest}, served under a context path: the challenge
- * must name a metadata URL the application serves.
+ * must name a metadata URL the application serves. Forwarded headers are on, prefix included, as
+ * behind a proxy, and a client's {@code X-Forwarded-Prefix} must not change that URL.
  */
 @SpringBootTest(
     classes = ClewOAuth2ConfigurerTest.App.class,
@@ -41,7 +42,9 @@ import tools.jackson.databind.json.JsonMapper;
       "spring.main.banner-mode=off",
       "spring.main.log-startup-info=false",
       "server.address=127.0.0.1",
-      "server.servlet.context-path=/app"
+      "server.servlet.context-path=/app",
+      "server.request.header.forwarded.strategy=framework",
+      "server.request.header.forwarded.use-prefix=true"
     })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ContextPathTest {
@@ -83,5 +86,22 @@ class ContextPathTest {
     assertThat(metadata.statusCode()).isEqualTo(200);
     assertThat(JsonMapper.builder().build().readTree(metadata.body()).get("resource").asString())
         .isEqualTo(Tokens.RESOURCE);
+  }
+
+  @Test
+  void a_forwarded_prefix_does_not_change_resource_metadata() throws Exception {
+    HttpResponse<String> challenged =
+        client.send(
+            HttpRequest.newBuilder(URI.create(base() + "/app/mcp"))
+                .header("Content-Type", "application/json")
+                .header("X-Forwarded-Prefix", "/x\"y")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+
+    assertThat(challenged.statusCode()).isEqualTo(401);
+    assertThat(challenged.headers().firstValue("WWW-Authenticate"))
+        .hasValue(
+            "Bearer resource_metadata=\"https://mcp.example.com/app/.well-known/oauth-protected-resource/mcp\", scope=\"mcp:tools mcp:read\"");
   }
 }

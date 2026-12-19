@@ -17,6 +17,8 @@ package org.jwcarman.clew.oauth2;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -26,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -34,6 +37,7 @@ import org.springframework.security.oauth2.server.resource.BearerTokenErrors;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.csrf.MissingCsrfTokenException;
+import org.springframework.web.filter.ForwardedHeaderFilter;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ScopeChallengeTest {
@@ -42,7 +46,9 @@ class ScopeChallengeTest {
   private static final String METADATA =
       "resource_metadata=\"https://mcp.example.com/.well-known/oauth-protected-resource/mcp\"";
 
-  private final MockHttpServletRequest request = new MockHttpServletRequest("POST", "/mcp");
+  private final MockServletContext servletContext = new MockServletContext();
+  private final MockHttpServletRequest request =
+      new MockHttpServletRequest(servletContext, "POST", "/mcp");
   private final MockHttpServletResponse response = new MockHttpServletResponse();
 
   private String challenge() {
@@ -99,6 +105,7 @@ class ScopeChallengeTest {
 
     @Test
     void points_under_a_context_path_where_the_app_serves_it() {
+      servletContext.setContextPath("/app");
       request.setContextPath("/app");
       request.setRequestURI("/app/mcp");
       request.setServerName("internal.example");
@@ -108,6 +115,30 @@ class ScopeChallengeTest {
       assertThat(challenge())
           .isEqualTo(
               "Bearer resource_metadata=\"https://mcp.example.com:8443/app/.well-known/oauth-protected-resource/mcp\"");
+    }
+
+    @Test
+    void ignores_a_forwarded_prefix() throws Exception {
+      servletContext.setContextPath("/app");
+      request.setContextPath("/app");
+      request.setRequestURI("/app/mcp");
+      request.addHeader("X-Forwarded-Prefix", "/x\"y");
+      ForwardedHeaderFilter forwarded = new ForwardedHeaderFilter(false);
+      forwarded.setUseForwardedPrefix(true);
+      ScopeChallenge challenge = new ScopeChallenge(List.of(), RESOURCE, "/mcp");
+
+      forwarded.doFilter(
+          request,
+          response,
+          (forwardedRequest, forwardedResponse) ->
+              challenge.commence(
+                  (HttpServletRequest) forwardedRequest,
+                  (HttpServletResponse) forwardedResponse,
+                  new InsufficientAuthenticationException("none")));
+
+      assertThat(challenge())
+          .isEqualTo(
+              "Bearer resource_metadata=\"https://mcp.example.com/app/.well-known/oauth-protected-resource/mcp\"");
     }
 
     @Test
@@ -150,6 +181,7 @@ class ScopeChallengeTest {
 
     @Test
     void under_a_context_path_names_the_served_metadata() throws Exception {
+      servletContext.setContextPath("/app");
       request.setContextPath("/app");
       request.setRequestURI("/app/mcp");
 

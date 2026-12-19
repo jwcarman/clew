@@ -19,15 +19,13 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
-import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.OAuth2ProtectedResourceMetadata;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 /**
  * Makes a Spring Security filter chain an OAuth2 resource server for clew's MCP endpoint, as the
@@ -74,9 +72,13 @@ import org.springframework.security.web.SecurityFilterChain;
  * -> csrf.ignoringRequestMatchers("/mcp"))}. The configurer does not do it itself: configuring CSRF
  * from here would turn it back on in a chain that turned it off.
  *
- * <p>A chain that does not apply the configurer leaves the MCP endpoint open. {@link #verify(List,
- * ServletContext)} checks, once the chains are built, that the chain serving the MCP path is one
- * this configurer was applied to; clew's auto-configuration runs it at startup.
+ * <p>The MCP path requires authentication whatever the chain's own authorization rules say: the
+ * configurer adds a filter, after every authentication filter, that gives an anonymous request to
+ * that path the 401 challenge, so {@code permitAll()} or no rules at all cannot open it. A chain
+ * that does not apply the configurer still leaves the endpoint open; {@link #verify(List,
+ * ServletContext)} checks, once the chains are built, that the chain serving the MCP path holds
+ * that filter, and clew's auto-configuration runs it at startup. Any instance counts, the bean or
+ * one the application builds.
  *
  * <p>Which calls need which scopes is the application's decision, made in its own authorization
  * rules; clew only advertises the scopes. Opaque tokens are not supported.
@@ -87,8 +89,7 @@ public final class ClewOAuth2Configurer
   private final ClewOAuth2Settings settings;
   private final JwtDecoder decoder;
 
-  /** What Spring built for the resource servers this configurer set up, their filters among it. */
-  private final Set<Object> applied = ConcurrentHashMap.newKeySet();
+  private final ScopeChallenge challenge;
 
   /**
    * Creates the configurer.
@@ -100,12 +101,11 @@ public final class ClewOAuth2Configurer
   public ClewOAuth2Configurer(ClewOAuth2Settings settings, JwtDecoder decoder) {
     this.settings = Objects.requireNonNull(settings, "settings");
     this.decoder = Objects.requireNonNull(decoder, "decoder");
+    this.challenge = new ScopeChallenge(settings.scopes(), settings.resource(), settings.mcpPath());
   }
 
   @Override
   public void init(HttpSecurity http) {
-    ScopeChallenge challenge =
-        new ScopeChallenge(settings.scopes(), settings.resource(), settings.mcpPath());
     JwtDecoder checked = new AudienceCheckingJwtDecoder(decoder, settings.resource());
     http.oauth2ResourceServer(resourceServer ->
         resourceServer
@@ -114,35 +114,43 @@ public final class ClewOAuth2Configurer
             .protectedResourceMetadata(
                 metadata -> metadata.protectedResourceMetadataCustomizer(this::describe))
             .authenticationEntryPoint(challenge)
-            .accessDeniedHandler(challenge)
-            .withObjectPostProcessor(new Recorder()));
+            .accessDeniedHandler(challenge));
+  }
+
+  /**
+   * Adds the filter that makes the MCP path require authentication, after every authentication
+   * filter and before the chain's own authorization, whatever that says.
+   */
+  @Override
+  public void configure(HttpSecurity http) {
+    http.addFilterBefore(
+        new McpAuthenticationFilter(settings.mcpPath(), challenge), AuthorizationFilter.class);
   }
 
   /**
    * Checks that the chains protect the MCP endpoint: the first chain that matches a request to
-   * {@link ClewOAuth2Settings#mcpPath()} must be one this configurer was applied to, as Spring
-   * Security's filter chain picks the first match. A chain whose matcher fails on the probe request
-   * counts as matching, so a doubt fails rather than passes.
+   * {@link ClewOAuth2Settings#mcpPath()} must hold the filter a {@code ClewOAuth2Configurer}, this
+   * one or another, adds for that path, as Spring Security's filter chain picks the first match. A
+   * chain whose matcher fails on the probe request counts as matching, so a doubt fails rather than
+   * passes, and the message says so.
    *
    * @param chains the chains in the order Spring Security tries them, as {@code
    *     FilterChainProxy.getFilterChains()} gives them
    * @param servletContext the application's servlet context, for matchers that need it and for the
    *     context path; {@code null} outside a servlet container
    * @throws IllegalStateException naming the fix, when no chain matches the MCP path or the one
-   *     that does was not configured by this configurer
+   *     that does was not configured by a {@code ClewOAuth2Configurer}
    */
   public void verify(List<SecurityFilterChain> chains, ServletContext servletContext) {
     String path = settings.mcpPath();
     HttpServletRequest probe = new ProbeRequest(servletContext, path);
     for (int index = 0; index < chains.size(); index++) {
       SecurityFilterChain chain = chains.get(index);
-      if (matches(chain, probe)) {
-        if (chain.getFilters().stream().noneMatch(applied::contains)) {
-          throw new IllegalStateException(
-              ("The SecurityFilterChain that serves the MCP endpoint at %s (number %d in order)"
-                      + " does not apply ClewOAuth2Configurer, so nothing checks its bearer tokens."
-                      + " Apply it to that chain with %s, or order a chain that does ahead of it.")
-                  .formatted(path, index + 1, FIX));
+      Probe result = probe(chain, probe);
+      if (result.matches()) {
+        if (chain.getFilters().stream()
+            .noneMatch(f -> f instanceof McpAuthenticationFilter mcp && mcp.guards(probe))) {
+          throw new IllegalStateException(notApplied(path, index + 1, result.failure()));
         }
         return;
       }
@@ -153,13 +161,30 @@ public final class ClewOAuth2Configurer
             .formatted(path, FIX));
   }
 
-  private static boolean matches(SecurityFilterChain chain, HttpServletRequest probe) {
+  private static String notApplied(String path, int number, RuntimeException failure) {
+    if (failure != null) {
+      return ("The request matcher of SecurityFilterChain number %d could not be evaluated on a"
+              + " dry-run request to the MCP endpoint at %s (%s: %s), so clew counts it as serving"
+              + " the endpoint, and it does not apply ClewOAuth2Configurer. Narrow that chain's"
+              + " matcher by path, or order the chain that applies it ahead with %s.")
+          .formatted(number, path, failure.getClass().getSimpleName(), failure.getMessage(), FIX);
+    }
+    return ("The SecurityFilterChain that serves the MCP endpoint at %s (number %d in order)"
+            + " does not apply ClewOAuth2Configurer, so nothing checks its bearer tokens."
+            + " Apply it to that chain with %s, or order a chain that does ahead of it.")
+        .formatted(path, number, FIX);
+  }
+
+  private static Probe probe(SecurityFilterChain chain, HttpServletRequest probe) {
     try {
-      return chain.matches(probe);
-    } catch (RuntimeException _) {
-      return true;
+      return new Probe(chain.matches(probe), null);
+    } catch (RuntimeException e) {
+      return new Probe(true, e);
     }
   }
+
+  /** Whether a chain matched the probe request, and what it threw if it could not tell. */
+  private record Probe(boolean matches, RuntimeException failure) {}
 
   /** Fills in the metadata document: Spring's filter has set the defaults it knows. */
   private void describe(OAuth2ProtectedResourceMetadata.Builder metadata) {
@@ -179,18 +204,5 @@ public final class ClewOAuth2Configurer
       list.clear();
       list.addAll(values);
     };
-  }
-
-  /**
-   * Records each object Spring builds for the resource server this configurer sets up, its
-   * bearer-token filter among them, so that {@link #verify} can find that filter in a chain.
-   */
-  private final class Recorder implements ObjectPostProcessor<Object> {
-
-    @Override
-    public <O> O postProcess(O object) {
-      applied.add(object);
-      return object;
-    }
   }
 }

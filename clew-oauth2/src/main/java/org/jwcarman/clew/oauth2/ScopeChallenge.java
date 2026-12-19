@@ -120,10 +120,11 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
 
   /**
    * The metadata URL to name: the §3.1 one with no context path, else the one served below the
-   * context path, which is the application's own setting, not something the client sent.
+   * context path. The context path is the servlet context's, the deployment's own setting: never
+   * the request's, which {@code ForwardedHeaderFilter} takes from {@code X-Forwarded-Prefix}.
    */
   private String resourceMetadata(HttpServletRequest request) {
-    String contextPath = request.getContextPath();
+    String contextPath = request.getServletContext().getContextPath();
     if (contextPath == null || contextPath.isEmpty()) {
       return resourceMetadata;
     }

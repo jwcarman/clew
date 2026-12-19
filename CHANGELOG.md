@@ -478,7 +478,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew.oauth2.resource` as RFC 9728 §3.1 says (`https://host/.well-known/oauth-protected-resource`
   followed by the resource's path), or, under a servlet context path, the URL the application
   serves below it (`https://host/app/.well-known/oauth-protected-resource/mcp`), where clients
-  that build the §3.1 URL themselves need a proxy mapping it; and the scopes in `scope`. A 403 is
+  that build the §3.1 URL themselves need a proxy mapping it (the context path is the servlet
+  context's, never `X-Forwarded-Prefix`); and the scopes in `scope`. A 403 is
   `insufficient_scope`, with both. The caller's `ClewIdentity` is the token's `iss` and `sub`,
   with the claims named in `clew.oauth2.identity-claims` that are strings, numbers, booleans or
   lists of strings; `exp`, `iat` and `nbf` are epoch seconds. Opaque tokens are not supported.
@@ -498,9 +499,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   has no `SecurityFilterChain`, a default one opens the metadata URLs and authenticates everything
   else; an application with its own chain applies `http.with(clewOAuth2Configurer,
   withDefaults())` and exempts `clew.http.path` from CSRF protection, or a request with no token
-  gets 403 instead of the 401 challenge. Startup fails, naming the fix, when no Spring Security
-  filter chain is registered or when the chain that serves `clew.http.path` does not apply the
-  configurer. Excluding the auto-configuration is the only way to run without it.
+  gets 403 instead of the 401 challenge. The MCP endpoint requires authentication whatever the
+  chain's authorization rules say: an anonymous call gets the 401 challenge even under
+  `permitAll()` or with no rules. Startup fails, naming the fix, when no Spring Security filter
+  chain is registered or when the chain that serves the endpoint (`clew.http.path` below
+  `spring.mvc.servlet.path`) does not apply the configurer; a chain whose matcher cannot be
+  evaluated at startup is named as the cause. Excluding the auto-configuration is the only way to
+  run without it.
 - Task limits. A node runs at most `clew.tasks.max-running` task executions at once. A task
   created or resumed on a full node is stored with no lease and does not run there; the next
   `tasks/get` or `tasks/update` on any node with room claims and runs it, whatever its

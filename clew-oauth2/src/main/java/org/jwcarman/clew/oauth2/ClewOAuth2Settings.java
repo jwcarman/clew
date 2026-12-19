@@ -40,10 +40,11 @@ import java.util.regex.Pattern;
  *     challenge names them in {@code scope}; null is empty, which leaves both out
  * @param identityClaims the token claims copied into the caller's identity, {@code
  *     clew.oauth2.identity-claims}; null is empty
- * @param mcpPath the MCP endpoint's path, {@code clew.http.path}, which the chains are checked
- *     against: {@code /} or {@code /}-separated, non-empty segments of RFC 3986 path characters
- *     (letters, digits, {@code -._~!$&'()*+,;=:@} and {@code %} escapes), so no spaces, quotes,
- *     line breaks, query or fragment
+ * @param mcpPath the MCP endpoint's path within the application, as Spring Security's matchers see
+ *     it: {@code clew.http.path} below the DispatcherServlet's path. The chains are checked against
+ *     it and it must be {@code /} or {@code /}-separated, non-empty segments of RFC 3986 path
+ *     characters (letters, digits, {@code -._~!$&'()*+,;=:@} and {@code %} escapes), so no spaces,
+ *     quotes, line breaks, query or fragment
  */
 public record ClewOAuth2Settings(
     String resource,

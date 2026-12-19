@@ -43,6 +43,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -51,8 +52,9 @@ import org.springframework.web.context.WebApplicationContext;
  * clew.oauth2.resource}. It supplies:
  *
  * <ul>
- *   <li>{@link ClewOAuth2Settings}, from {@code clew.oauth2.*} and {@code clew.http.path}; a value
- *       that breaks a rule fails startup, naming its property;
+ *   <li>{@link ClewOAuth2Settings}, from {@code clew.oauth2.*}, and {@code clew.http.path} below
+ *       {@code spring.mvc.servlet.path}; a value that breaks a rule fails startup, naming its
+ *       property;
  *   <li>a {@link JwtIdentityResolver} as the {@link ClewIdentityResolver}, replacing the default
  *       that reads the principal's name, unless the application has its own resolver;
  *   <li>a {@link ClewOAuth2Configurer}, built on the application's {@link JwtDecoder} (Spring
@@ -82,6 +84,7 @@ import org.springframework.web.context.WebApplicationContext;
 public class ClewOAuth2AutoConfiguration {
 
   static final String ISSUER_URI = "spring.security.oauth2.resourceserver.jwt.issuer-uri";
+  static final String SERVLET_PATH = "spring.mvc.servlet.path";
   static final String JWK_SET_URI = "spring.security.oauth2.resourceserver.jwt.jwk-set-uri";
 
   private static final String METADATA_PATH = "/.well-known/oauth-protected-resource";
@@ -91,7 +94,27 @@ public class ClewOAuth2AutoConfiguration {
   @ConditionalOnMissingBean
   ClewOAuth2Settings clewOAuth2Settings(
       ClewOAuth2Properties properties, ClewProperties clew, Environment environment) {
-    return toSettings(properties, clew.http().path(), environment.getProperty(ISSUER_URI));
+    return toSettings(
+        properties,
+        mcpPath(environment.getProperty(SERVLET_PATH, "/"), clew.http().path()),
+        environment.getProperty(ISSUER_URI));
+  }
+
+  /**
+   * The MCP endpoint's path within the application: {@code clew.http.path} below the
+   * DispatcherServlet's path, which Spring Security's matchers see in front of it. A trailing
+   * {@code /} or {@code /*} on the servlet path is dropped, as Spring Boot does.
+   */
+  static String mcpPath(String servletPath, String httpPath) {
+    String prefix = servletPath;
+    int star = prefix.indexOf('*');
+    if (star != -1) {
+      prefix = prefix.substring(0, star);
+    }
+    if (prefix.endsWith("/")) {
+      prefix = prefix.substring(0, prefix.length() - 1);
+    }
+    return prefix + httpPath;
   }
 
   /** Reads the caller from the validated JWT, unless the application has its own resolver. */
@@ -183,11 +206,16 @@ public class ClewOAuth2AutoConfiguration {
       if (http == null) {
         throw noSecurity(settings);
       }
+      // Spring Boot's matcher builder puts the servlet path in front of a string pattern; these
+      // paths are within the application already.
+      PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
       return http.with(configurer, withDefaults())
-          .csrf(csrf -> csrf.ignoringRequestMatchers(settings.mcpPath()))
+          .csrf(csrf -> csrf.ignoringRequestMatchers(paths.matcher(settings.mcpPath())))
           .authorizeHttpRequests(authorize ->
               authorize
-                  .requestMatchers(HttpMethod.GET, METADATA_PATH, METADATA_PATH + "/**")
+                  .requestMatchers(
+                      paths.matcher(HttpMethod.GET, METADATA_PATH),
+                      paths.matcher(HttpMethod.GET, METADATA_PATH + "/**"))
                   .permitAll()
                   .anyRequest()
                   .authenticated())

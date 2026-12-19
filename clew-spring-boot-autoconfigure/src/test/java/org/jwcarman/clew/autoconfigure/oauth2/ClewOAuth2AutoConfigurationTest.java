@@ -29,6 +29,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
@@ -53,6 +55,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -112,6 +115,83 @@ class ClewOAuth2AutoConfigurationTest {
   static class UnprotectedChain {
     @Bean
     SecurityFilterChain ownChain(HttpSecurity http) {
+      return http.authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll()).build();
+    }
+  }
+
+  /** The configurer applied, but the chain lets anyone through to /mcp. */
+  @Configuration(proxyBeanMethods = false)
+  static class PermitAllChain {
+    @Bean
+    SecurityFilterChain ownChain(HttpSecurity http, ClewOAuth2Configurer clew) {
+      return http.with(clew, withDefaults())
+          .csrf(csrf -> csrf.ignoringRequestMatchers("/mcp"))
+          .authorizeHttpRequests(authorize -> authorize.requestMatchers("/mcp").permitAll())
+          .build();
+    }
+  }
+
+  /** The configurer applied, with no authorization rules at all. */
+  @Configuration(proxyBeanMethods = false)
+  static class NoAuthorizationChain {
+    @Bean
+    SecurityFilterChain ownChain(HttpSecurity http, ClewOAuth2Configurer clew) {
+      return http.with(clew, withDefaults())
+          .csrf(csrf -> csrf.ignoringRequestMatchers("/mcp"))
+          .build();
+    }
+  }
+
+  /** A configurer the application builds itself, not the bean. */
+  @Configuration(proxyBeanMethods = false)
+  static class HandBuiltConfigurerChain {
+    @Bean
+    SecurityFilterChain ownChain(
+        HttpSecurity http, ClewOAuth2Settings settings, JwtDecoder decoder) {
+      return http.with(new ClewOAuth2Configurer(settings, decoder), withDefaults())
+          .csrf(csrf -> csrf.ignoringRequestMatchers(settings.mcpPath()))
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+          .build();
+    }
+  }
+
+  /**
+   * The configurer on a chain for a bare /mcp, matched without the servlet path, and an open chain
+   * for everything else.
+   */
+  @Configuration(proxyBeanMethods = false)
+  static class BareMcpChain {
+    @Bean
+    @Order(1)
+    SecurityFilterChain mcpChain(HttpSecurity http, ClewOAuth2Configurer clew) {
+      return http.securityMatcher(PathPatternRequestMatcher.withDefaults().matcher("/mcp"))
+          .with(clew, withDefaults())
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+          .build();
+    }
+
+    @Bean
+    @Order(2)
+    SecurityFilterChain openChain(HttpSecurity http) {
+      return http.authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll()).build();
+    }
+  }
+
+  /** The configurer on a chain for /mcp below the servlet path, as Spring Boot's DSL reads it. */
+  @Configuration(proxyBeanMethods = false)
+  static class ServletPathMcpChain {
+    @Bean
+    @Order(1)
+    SecurityFilterChain mcpChain(HttpSecurity http, ClewOAuth2Configurer clew) {
+      return http.securityMatcher("/mcp")
+          .with(clew, withDefaults())
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+          .build();
+    }
+
+    @Bean
+    @Order(2)
+    SecurityFilterChain openChain(HttpSecurity http) {
       return http.authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll()).build();
     }
   }
@@ -222,6 +302,84 @@ class ClewOAuth2AutoConfigurationTest {
             assertThat(context).hasSingleBean(ClewIdentityResolver.class);
             assertThat(context).hasBean("ownResolver");
           });
+    }
+  }
+
+  @Nested
+  class The_mcp_path_requires_authentication_by_construction {
+
+    private void assertChallenged(WebApplicationContextRunner runner) {
+      runner.run(context -> {
+        assertThat(context).hasNotFailed();
+        MvcResult result = mvc(context).perform(post("/mcp").content("{}")).andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(401);
+        assertThat(result.getResponse().getHeader("WWW-Authenticate"))
+            .isEqualTo(
+                "Bearer resource_metadata=\"https://mcp.example.com/.well-known/oauth-protected-resource/mcp\", scope=\"mcp:tools mcp:read\"");
+      });
+    }
+
+    @Test
+    void a_chain_that_permits_the_mcp_path_still_challenges_an_anonymous_call() {
+      assertChallenged(configured.withUserConfiguration(PermitAllChain.class));
+    }
+
+    @Test
+    void a_chain_with_no_authorization_rules_still_challenges_an_anonymous_call() {
+      assertChallenged(configured.withUserConfiguration(NoAuthorizationChain.class));
+    }
+
+    @Test
+    void a_hand_built_configurer_passes_startup() {
+      assertChallenged(configured.withUserConfiguration(HandBuiltConfigurerChain.class));
+    }
+  }
+
+  @Nested
+  class The_servlet_path {
+
+    @Test
+    void the_probe_asks_about_the_endpoint_below_the_servlet_path() {
+      configured
+          .withUserConfiguration(BareMcpChain.class)
+          .withPropertyValues("spring.mvc.servlet.path=/api")
+          .run(context ->
+              assertThat(NestedExceptionUtils.getMostSpecificCause(context.getStartupFailure()))
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessageContaining("/api/mcp")
+                  .hasMessageContaining("does not apply ClewOAuth2Configurer"));
+    }
+
+    @Test
+    void a_chain_for_mcp_below_the_servlet_path_passes() {
+      configured
+          .withUserConfiguration(ServletPathMcpChain.class)
+          .withPropertyValues("spring.mvc.servlet.path=/api")
+          .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void the_default_chain_protects_the_endpoint_below_the_servlet_path() {
+      configured
+          .withPropertyValues("spring.mvc.servlet.path=/api")
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ClewOAuth2Settings.class).mcpPath()).isEqualTo("/api/mcp");
+            MvcResult result =
+                mvc(context)
+                    .perform(post("/api/mcp").servletPath("/api").content("{}"))
+                    .andReturn();
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(401);
+          });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/, /mcp", "'', /mcp", "/api, /api/mcp", "/api/, /api/mcp", "/api/*, /api/mcp"})
+    void the_endpoint_path_joins_the_servlet_path_and_the_http_path(
+        String servletPath, String mcpPath) {
+      assertThat(ClewOAuth2AutoConfiguration.mcpPath(servletPath, "/mcp")).isEqualTo(mcpPath);
     }
   }
 
