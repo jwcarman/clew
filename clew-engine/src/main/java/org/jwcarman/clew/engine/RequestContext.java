@@ -76,7 +76,11 @@ public record RequestContext(
     return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders);
   }
 
-  /** Returns a copy with the given {@code Mcp-Param-*} header values. */
+  /**
+   * Returns a copy with the given {@code Mcp-Param-*} header values. It keeps {@link
+   * #carriesHeaders()}, so on a copy made by {@link #withoutHeaders()} the values are never
+   * checked.
+   */
   public RequestContext withParamHeaders(Map<String, String> paramHeaders) {
     return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders);
   }

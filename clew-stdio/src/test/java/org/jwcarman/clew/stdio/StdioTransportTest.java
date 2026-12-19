@@ -215,7 +215,7 @@ class StdioTransportTest {
   }
 
   private static void assertNoId(JsonNode response) {
-    assertThat(response.path("id").isMissingNode() || response.path("id").isNull()).isTrue();
+    assertThat(response.path("id").isMissingNode()).isTrue();
   }
 
   private static Thread runInBackground(StdioTransport transport) {
@@ -370,7 +370,7 @@ class StdioTransportTest {
   class Bad_lines {
 
     @Test
-    void a_non_json_line_gets_parse_error_with_null_id() {
+    void a_non_json_line_gets_parse_error_without_an_id() {
       in.line("this is not json").line(request(2, "test/echo")).end();
 
       transport().run();
@@ -409,17 +409,38 @@ class StdioTransportTest {
     }
 
     @Test
-    void an_invalid_request_gets_invalid_request_with_null_id() {
-      in.line("{\"jsonrpc\":\"1.0\",\"id\":1,\"method\":\"test/echo\"}").line("[1,2]").end();
+    void an_invalid_request_without_a_readable_id_gets_invalid_request_without_an_id() {
+      in.line("{\"jsonrpc\":\"1.0\",\"method\":\"test/echo\"}")
+          .line("{\"jsonrpc\":\"1.0\",\"id\":1.5,\"method\":\"test/echo\"}")
+          .line("{\"jsonrpc\":\"1.0\",\"id\":null,\"method\":\"test/echo\"}")
+          .line("[1,2]")
+          .end();
 
       transport().run();
 
       assertThat(outputLines())
-          .hasSize(2)
+          .hasSize(4)
           .allSatisfy(r -> {
             assertThat(r.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_REQUEST);
             assertNoId(r);
           });
+    }
+
+    @Test
+    void an_invalid_request_with_a_readable_id_echoes_it() {
+      in.line("{\"jsonrpc\":\"1.0\",\"id\":3,\"method\":\"test/echo\"}")
+          .line("{\"jsonrpc\":\"2.0\",\"id\":\"four\",\"method\":5}")
+          .end();
+
+      transport().run();
+
+      List<JsonNode> lines = outputLines();
+      assertThat(lines)
+          .extracting(r -> r.path("error").path("code").asInt())
+          .containsOnly(ErrorCodes.INVALID_REQUEST);
+      assertThat(lines.getFirst().path("id").isInt()).isTrue();
+      assertThat(lines.getFirst().path("id").asInt()).isEqualTo(3);
+      assertThat(lines.get(1).path("id").asString()).isEqualTo("four");
     }
 
     @Test
@@ -492,6 +513,7 @@ class StdioTransportTest {
     @Test
     void a_fatal_error_is_answered_then_rethrown_on_its_thread() throws InterruptedException {
       CountDownLatch uncaught = new CountDownLatch(1);
+      // Replaces the JVM-wide handler: safe only while Surefire runs this module's tests serially.
       Thread.UncaughtExceptionHandler original = Thread.getDefaultUncaughtExceptionHandler();
       Thread.setDefaultUncaughtExceptionHandler((thread, e) -> {
         if (e instanceof OutOfMemoryError) {
@@ -626,6 +648,49 @@ class StdioTransportTest {
       awaitQuietly(cancelled);
       assertThat(sawCancelRequested).isTrue();
       assertThat(out.lines()).isEmpty();
+    }
+
+    @Test
+    void a_client_that_stops_reading_blocks_neither_eof_nor_close() throws InterruptedException {
+      CountDownLatch writing = new CountDownLatch(1);
+      CountDownLatch unblock = new CountDownLatch(1);
+      OutputStream full =
+          new OutputStream() {
+            @Override
+            public void write(int b) {
+              write(new byte[] {(byte) b}, 0, 1);
+            }
+
+            @Override
+            public void write(byte[] b, int off, int len) {
+              // A full pipe: the write blocks and, like FileOutputStream, ignores interrupts.
+              writing.countDown();
+              boolean interrupted = false;
+              while (unblock.getCount() > 0) {
+                try {
+                  unblock.await();
+                } catch (InterruptedException _) {
+                  interrupted = true;
+                }
+              }
+              if (interrupted) {
+                Thread.currentThread().interrupt();
+              }
+            }
+          };
+      StdioTransport transport =
+          new StdioTransport(new ClewEngine(registry), WIRE, in, full, SHORT_GRACE);
+      try {
+        Thread reader = runInBackground(transport);
+        in.line(request(1, "test/echo")).line(request(2, "test/echo")).end();
+        awaitQuietly(writing);
+
+        awaitEnd(reader);
+        Thread closer = Thread.ofPlatform().start(transport::close);
+        awaitEnd(closer);
+      } finally {
+        unblock.countDown();
+      }
     }
 
     @Test

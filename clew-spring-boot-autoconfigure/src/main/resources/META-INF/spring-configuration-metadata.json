@@ -138,7 +138,7 @@
     {
       "name": "clew.stdio.enabled",
       "type": "boolean",
-      "description": "Whether the stdio transport runs when clew-stdio is on the classpath; adding the stdio starter is the opt-in.",
+      "description": "Whether the stdio transport runs when clew-stdio is on the classpath and the application is not a web application; adding the stdio starter is the opt-in. When unset, it is off inside a @SpringBootTest context.",
       "sourceType": "org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties",
       "defaultValue": true
     },

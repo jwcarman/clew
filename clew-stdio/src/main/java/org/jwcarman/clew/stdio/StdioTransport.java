@@ -152,6 +152,7 @@ public final class StdioTransport {
         }
         case Oversized _ ->
             writeError(
+                null,
                 new JsonRpcException.InvalidRequest(
                     "Message exceeds the %d-byte limit".formatted(settings.maxMessageBytes())));
         case Message message -> accept(message.bytes());
@@ -163,23 +164,30 @@ public final class StdioTransport {
     if (isBlank(bytes)) {
       return;
     }
-    JsonRpcMessage message;
+    JsonNode body;
     try {
-      JsonNode body = codec.readTree(bytes);
-      if (isResponse(body)) {
-        LOG.debug("Dropped a JSON-RPC response from the client; this server sends no requests");
-        return;
-      }
-      message = codec.parse(body);
+      body = codec.readTree(bytes);
     } catch (JsonRpcException e) {
-      writeError(e);
+      writeError(null, e);
       return;
     }
-    // The codec parses only requests and notifications; a response was dropped above.
-    if (message instanceof JsonRpcRequest request) {
-      start(() -> serve(request));
-    } else if (message instanceof JsonRpcNotification notification) {
-      start(() -> notice(notification));
+    if (isResponse(body)) {
+      LOG.debug("Dropped a JSON-RPC response from the client; this server sends no requests");
+      return;
+    }
+    JsonRpcMessage message;
+    try {
+      message = codec.parse(body);
+    } catch (JsonRpcException e) {
+      // Over stdio the id is the only link between an error and its request, so echo it if valid.
+      writeError(readableId(body), e);
+      return;
+    }
+    switch (message) {
+      case JsonRpcRequest request -> start(() -> serve(request));
+      case JsonRpcNotification notification -> start(() -> notice(notification));
+      case JsonRpcResponse _ ->
+          throw new IllegalStateException("The codec never parses a response");
     }
   }
 
@@ -277,10 +285,19 @@ public final class StdioTransport {
     });
   }
 
-  /** Writes an error for a line that never became a request, so it has no id. */
-  private void writeError(JsonRpcException e) {
+  /**
+   * Writes an error for a line that never became a request. It carries the line's id when one could
+   * be read, and no id otherwise: MCP's request id is a string or an integer, never null.
+   */
+  private void writeError(JsonNode id, JsonRpcException e) {
     LOG.debug("Rejected a line: {}", e.getMessage());
-    writer.write(codec.write(engine.withServerInfo(errorOf(null, e))));
+    writer.write(codec.write(engine.withServerInfo(errorOf(id, e))));
+  }
+
+  /** Returns the message's id if it is a valid request id (a string or an integer), else null. */
+  private static JsonNode readableId(JsonNode body) {
+    JsonNode id = body.path("id");
+    return id.isString() || id.isIntegralNumber() ? id : null;
   }
 
   private static JsonRpcResponse errorOf(JsonNode id, JsonRpcException e) {

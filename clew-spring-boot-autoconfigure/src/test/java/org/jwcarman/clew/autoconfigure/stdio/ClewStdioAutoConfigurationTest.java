@@ -33,6 +33,8 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
+import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
+import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.stdio.StdioSettings;
 import org.jwcarman.clew.stdio.StdioTransport;
@@ -106,6 +108,41 @@ class ClewStdioAutoConfigurationTest {
           .withPropertyValues("clew.stdio.enabled=false")
           .run(context -> {
             assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(StdioTransport.class);
+            assertThat(context).doesNotHaveBean(ApplicationRunner.class);
+          });
+    }
+
+    @Test
+    void it_backs_off_in_a_spring_boot_test_context() {
+      runner("")
+          .withPropertyValues(StdioActivation.TEST_CONTEXT + "=true")
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(StdioTransport.class);
+            assertThat(context).doesNotHaveBean(ApplicationRunner.class);
+          });
+    }
+
+    @Test
+    void an_explicit_enable_wins_in_a_spring_boot_test_context() {
+      runner("")
+          .withPropertyValues(StdioActivation.TEST_CONTEXT + "=true", "clew.stdio.enabled=true")
+          .run(context -> assertThat(context).hasSingleBean(StdioTransport.class));
+    }
+
+    @Test
+    void with_both_starters_a_web_application_serves_http_only() {
+      ClewTestRunners.webApplicationContext()
+          .withConfiguration(
+              AutoConfigurations.of(
+                  ClewEngineAutoConfiguration.class,
+                  ClewHttpAutoConfiguration.class,
+                  ClewStdioAutoConfiguration.class))
+          .withBean(Greeter.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(ClewHttpController.class);
             assertThat(context).doesNotHaveBean(StdioTransport.class);
             assertThat(context).doesNotHaveBean(ApplicationRunner.class);
           });

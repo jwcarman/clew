@@ -24,16 +24,22 @@ import org.jwcarman.clew.stdio.StdioSettings;
 import org.jwcarman.clew.stdio.StdioTransport;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnNotWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 
 /**
- * Auto-configures the stdio transport whenever {@code clew-stdio} is on the classpath, unless
- * {@code clew.stdio.enabled} is {@code false}.
+ * Auto-configures the stdio transport whenever {@code clew-stdio} is on the classpath and the
+ * application is not a web application, unless {@code clew.stdio.enabled} is {@code false}. Inside
+ * a {@code @SpringBootTest} context it stays off unless {@code clew.stdio.enabled} is {@code true},
+ * since standard input and output belong to the test runner there. A web application (for example
+ * one with both clew starters) serves HTTP only; {@link StdioOutputGuard} logs that stdio is off.
  *
  * <p>The transport reads standard input on the thread that runs the application's runners (the main
  * thread), from an {@link ApplicationRunner}, so it starts once the context has refreshed. When
@@ -48,7 +54,8 @@ import org.springframework.context.annotation.Bean;
  */
 @AutoConfiguration(after = ClewEngineAutoConfiguration.class)
 @ConditionalOnClass(StdioTransport.class)
-@ConditionalOnBooleanProperty(name = "clew.stdio.enabled", matchIfMissing = true)
+@ConditionalOnNotWebApplication
+@Conditional(OnStdioWantedCondition.class)
 @EnableConfigurationProperties(ClewStdioProperties.class)
 public class ClewStdioAutoConfiguration {
 
@@ -78,8 +85,12 @@ public class ClewStdioAutoConfiguration {
         engine, JsonRpcCodec.wireMapper(), streams.in(), streams.out(), settings);
   }
 
-  /** Serves standard input until it ends, then closes the application context. */
+  /**
+   * Serves standard input until it ends, then closes the application context. It runs last and
+   * blocks, so runners ordered after it run only once the context has closed.
+   */
   @Bean
+  @Order(Ordered.LOWEST_PRECEDENCE)
   ApplicationRunner clewStdioRunner(
       StdioTransport transport, ConfigurableApplicationContext context) {
     return _ -> {

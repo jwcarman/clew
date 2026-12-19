@@ -17,6 +17,7 @@ package org.jwcarman.clew.stdio;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
@@ -32,7 +33,9 @@ import tools.jackson.databind.json.JsonMapper;
  * its {@code \n} and flushed under one lock, so concurrent requests never interleave.
  *
  * <p>If a write fails, the client has gone: the failure is logged once and every later message is
- * dropped. After {@link #seal()} every message is dropped too.
+ * dropped. After {@link #seal()} every message is dropped too. Sealing never waits for the lock: a
+ * client that stops reading leaves a write blocked inside it for good, since a blocked pipe write
+ * ignores interrupts, and shutdown must not wait behind it.
  */
 final class LineWriter {
 
@@ -41,7 +44,7 @@ final class LineWriter {
   private final OutputStream out;
   private final ObjectWriter writer;
   private final Lock lock = new ReentrantLock();
-  private boolean open = true;
+  private final AtomicBoolean open = new AtomicBoolean(true);
 
   /** Creates a writer of {@code out} that serializes with the clew wire mapper. */
   LineWriter(OutputStream out, JsonMapper wire) {
@@ -51,10 +54,14 @@ final class LineWriter {
 
   /** Writes one message and its line ending, then flushes; drops it once the stream is shut. */
   void write(JsonNode message) {
+    if (!open.get()) {
+      LOG.debug("Protocol stream is shut; message dropped");
+      return;
+    }
     byte[] bytes = writer.writeValueAsBytes(message);
     lock.lock();
     try {
-      if (!open) {
+      if (!open.get()) {
         LOG.debug("Protocol stream is shut; message dropped");
         return;
       }
@@ -62,7 +69,7 @@ final class LineWriter {
       out.write('\n');
       out.flush();
     } catch (IOException e) {
-      open = false;
+      open.set(false);
       LOG.warn(
           "Writing to the protocol stream failed; dropping all further output: {}", e.toString());
     } finally {
@@ -71,14 +78,11 @@ final class LineWriter {
   }
 
   /**
-   * Stops all further output. It waits for a write in progress, so no partial line is left behind.
+   * Stops all further output without waiting. A write already past its check finishes its whole
+   * line (or stays blocked, if the client has stopped reading); every later write is dropped, so no
+   * partial line is ever started after this returns.
    */
   void seal() {
-    lock.lock();
-    try {
-      open = false;
-    } finally {
-      lock.unlock();
-    }
+    open.set(false);
   }
 }

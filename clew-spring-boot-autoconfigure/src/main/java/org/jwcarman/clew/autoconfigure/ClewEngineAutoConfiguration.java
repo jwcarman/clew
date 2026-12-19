@@ -454,14 +454,9 @@ public class ClewEngineAutoConfiguration {
       ReplayKeys replayKeys,
       ObjectProvider<BannerTransport> transport,
       ApplicationContext context) {
-    String described =
-        transport
-            .orderedStream()
-            .map(BannerTransport::description)
-            .reduce((first, second) -> first + " · " + second)
-            .orElse("engine only");
+    BannerTransport described = transport.getIfAvailable(() -> new BannerTransport("engine only"));
     return new ClewStartupBanner(
-        tools, prompts, resources, completions, replayKeys, described, context);
+        tools, prompts, resources, completions, replayKeys, described.description(), context);
   }
 
   /**
