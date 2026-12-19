@@ -88,6 +88,16 @@ class TaskRecordTest {
   @Nested
   class Terminal_states {
 
+    @Test
+    void a_failed_status_is_the_errors_message_without_nul() {
+      ObjectNode error = NODES.objectNode().put("code", -32603).put("message", "a\u0000b\u0000");
+
+      assertThat(TaskRecord.failedStatus(error)).isEqualTo("ab");
+      assertThat(TaskFixtures.working("t1").settle(TaskState.FAILED, error, NOW).phase())
+          .extracting(TaskPhase::statusMessage, TaskPhase::outcome)
+          .containsExactly("ab", error);
+    }
+
     @ParameterizedTest
     @EnumSource(
         value = TaskState.class,

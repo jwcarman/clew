@@ -53,6 +53,12 @@ class ClewTaskChangelogTest {
 
   private static final String TABLE_PARAMETER = "clew_task_table";
 
+  /**
+   * The checksum version the released checksums were computed with. Pinned, not {@code latest()}: a
+   * Liquibase upgrade that adds a version must not fail this test while the schema is unchanged.
+   */
+  static final ChecksumVersion CHECKSUM_VERSION = ChecksumVersion.V9;
+
   /** The checksum of each change set, by id, parsed with {@code parameters}. */
   static Map<String, String> checksums(ChangeLogParameters parameters) throws LiquibaseException {
     // The scope's own class path accessor, which Liquibase owns and closes.
@@ -61,8 +67,7 @@ class ClewTaskChangelogTest {
     Map<String, String> checksums = new LinkedHashMap<>();
     for (ChangeSet changeSet : changeLog.getChangeSets()) {
       assertThat(changeSet.getAuthor()).isEqualTo("clew");
-      checksums.put(
-          changeSet.getId(), changeSet.generateCheckSum(ChecksumVersion.latest()).toString());
+      checksums.put(changeSet.getId(), changeSet.generateCheckSum(CHECKSUM_VERSION).toString());
     }
     return checksums;
   }
@@ -80,6 +85,12 @@ class ClewTaskChangelogTest {
     @Test
     void are_the_released_ones() throws LiquibaseException {
       assertThat(checksums(new ChangeLogParameters())).isEqualTo(CHECKSUMS);
+    }
+
+    @Test
+    void are_computed_with_the_pinned_version() {
+      assertThat(CHECKSUMS.values())
+          .allMatch(checksum -> checksum.startsWith(CHECKSUM_VERSION.getVersion() + ":"));
     }
 
     @Test

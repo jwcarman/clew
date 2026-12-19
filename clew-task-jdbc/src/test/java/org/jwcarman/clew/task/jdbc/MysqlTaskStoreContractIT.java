@@ -25,14 +25,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.task.TaskStore;
-import org.jwcarman.clew.task.tck.TaskStoreContract;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @Testcontainers
-class MysqlTaskStoreContractIT extends TaskStoreContract {
+class MysqlTaskStoreContractIT extends JdbcTaskStoreContract {
 
   @Container
   private static final MySQLContainer MYSQL =

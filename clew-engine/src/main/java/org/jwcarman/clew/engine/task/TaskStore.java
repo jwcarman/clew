@@ -68,7 +68,11 @@ public interface TaskStore {
   TaskRecord create(TaskRecord initial);
 
   /**
-   * Returns the task, or empty if there is none. Expiry is the caller's concern.
+   * Returns the task, or empty if there is none. A task that has expired reads as absent: the store
+   * judges that by the clock it was built with, the application's clock (this is the one read that
+   * is given no {@code now}), so a task past its ttl is gone to every read whether or not it has
+   * been deleted yet. {@link #resume} and {@link #cancel} refuse an expired task by the {@code now}
+   * they are given.
    *
    * @param taskId the task
    * @return the stored task, if any

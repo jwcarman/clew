@@ -140,11 +140,12 @@ class InMemoryTaskStoreTest {
 
     clock.advance(Duration.ofSeconds(30));
     store.create(TaskFixtures.working("b"));
-    assertThat(store.get("old")).as("expired, but the next sweep is not due").isPresent();
+    assertThat(store.get("old")).as("expired, so it reads as absent").isEmpty();
+    assertThat(holds("old")).as("expired, but the next sweep is not due").isTrue();
 
     clock.advance(Duration.ofSeconds(30));
     store.create(TaskFixtures.working("c"));
-    assertThat(store.get("old")).as("the next sweep ran").isEmpty();
+    assertThat(holds("old")).as("the next sweep ran").isFalse();
     assertThat(store.get("a")).isPresent();
   }
 
@@ -154,11 +155,37 @@ class InMemoryTaskStoreTest {
 
     clock.advance(Duration.ofSeconds(59));
     store.create(TaskFixtures.working("a"));
-    assertThat(store.get("short")).isPresent();
+    assertThat(store.get("short")).isEmpty();
+    assertThat(holds("short")).isTrue();
 
     clock.advance(Duration.ofSeconds(1));
     store.create(TaskFixtures.working("b"));
+    assertThat(holds("short")).isFalse();
+  }
+
+  /**
+   * Whether the store still holds the task, swept or not: a read at {@code T0}, before any task
+   * expired, sees every record the store holds. The clock is put back afterwards.
+   */
+  private boolean holds(String taskId) {
+    Duration since = Duration.between(T0, clock.instant());
+    clock.advance(since.negated());
+    try {
+      return store.get(taskId).isPresent();
+    } finally {
+      clock.advance(since);
+    }
+  }
+
+  @Test
+  void an_expired_task_reads_as_absent_before_it_is_swept() {
+    store.create(TaskFixtures.working("short", Duration.ofSeconds(10)));
+
+    clock.advance(Duration.ofSeconds(9));
+    assertThat(store.get("short")).isPresent();
+    clock.advance(Duration.ofSeconds(1));
     assertThat(store.get("short")).isEmpty();
+    assertThat(holds("short")).isTrue();
   }
 
   private Boolean claim(CountDownLatch start, String owner) throws InterruptedException {

@@ -1076,11 +1076,15 @@ public final class TaskRunner implements AutoCloseable {
     throw new IllegalStateException("Task " + shortId + " is no longer held by this execution");
   }
 
-  /** Writes a progress status; a store failure is logged at WARN and the task goes on. */
-  private void statusMessage(TaskExecution execution, String message) {
+  /**
+   * Writes a progress status, without NUL ({@link TaskRecord#storableStatus}); a store failure is
+   * logged at WARN and the task goes on.
+   */
+  private void statusMessage(TaskExecution execution, String progress) {
     if (execution.stopped()) {
       return;
     }
+    String message = TaskRecord.storableStatus(progress);
     Instant now = clock.instant();
     try {
       if (execution.statusDue(now, settings.statusInterval())

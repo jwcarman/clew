@@ -28,8 +28,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 
 /**
- * A {@link TaskStore} in this JVM's memory. Expired records are swept out during {@link #create},
- * at most once a minute.
+ * A {@link TaskStore} in this JVM's memory. A task whose ttl is up by the store's clock reads as
+ * absent; expired records are swept out during {@link #create}, at most once a minute.
  */
 public final class InMemoryTaskStore implements TaskStore {
 
@@ -57,7 +57,8 @@ public final class InMemoryTaskStore implements TaskStore {
   @Override
   public Optional<TaskRecord> get(String taskId) {
     Objects.requireNonNull(taskId, "taskId");
-    return Optional.ofNullable(tasks.get(taskId));
+    Instant now = clock.instant();
+    return Optional.ofNullable(tasks.get(taskId)).filter(task -> !task.expired(now));
   }
 
   @Override

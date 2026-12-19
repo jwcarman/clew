@@ -18,6 +18,7 @@ package org.jwcarman.clew.task.redis;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -46,8 +47,8 @@ import tools.jackson.databind.node.ObjectNode;
  * each part of the task ({@link RedisTaskFields}). Every operation is one Lua script that checks
  * its guard against the stored fields and writes only the fields its effect changes: a lease
  * renewal writes the lease and leaves the journal alone. Nothing is read first and nothing is
- * retried. Redis expires the key when the task's ttl is up, which only collects garbage: the engine
- * decides what counts as expired.
+ * retried. Redis expires the key when the task's ttl is up, by Redis's clock; a read judges expiry
+ * by the store's own clock, so a task whose ttl is up reads as absent even before Redis deletes it.
  *
  * <p>The active tasks are also kept in sorted sets beside them, for {@link #countActive}: {@code
  * <prefix>active} holds every active task's key, and {@code <prefix>active:<SHA-256 hex of the
@@ -292,6 +293,7 @@ public final class RedisTaskStore implements TaskStore {
 
   private final StringRedisTemplate redis;
   private final String keyPrefix;
+  private final Clock clock;
 
   /**
    * The sorted set of every active task's key, {@code <prefix>active}, scored by the task's expiry;
@@ -304,10 +306,12 @@ public final class RedisTaskStore implements TaskStore {
    *
    * @param redis the template whose connection holds the tasks
    * @param keyPrefix what every task's key starts with
+   * @param clock what reads judge a task's expiry by
    */
-  public RedisTaskStore(StringRedisTemplate redis, String keyPrefix) {
+  public RedisTaskStore(StringRedisTemplate redis, String keyPrefix, Clock clock) {
     this.redis = Objects.requireNonNull(redis, "redis");
     this.keyPrefix = Objects.requireNonNull(keyPrefix, "keyPrefix");
+    this.clock = Objects.requireNonNull(clock, "clock");
     this.active = keyPrefix + "active";
   }
 
@@ -351,7 +355,9 @@ public final class RedisTaskStore implements TaskStore {
     }
     Map<String, String> fields = new HashMap<>();
     hash.forEach((field, value) -> fields.put((String) field, (String) value));
-    return Optional.of(RedisTaskFields.fromFields(fields));
+    // Redis deletes the key by its own clock; until it does, the store's clock decides.
+    Instant now = clock.instant();
+    return Optional.of(RedisTaskFields.fromFields(fields)).filter(task -> !task.expired(now));
   }
 
   @Override

@@ -344,7 +344,9 @@ class TaskHandlersTest {
       }
       assertThat(warnings()).isEmpty();
       assertThat(store.get("bobs-00000000000000000")).contains(bobs);
-      assertThat(store.get("expired-00000000000000")).contains(expiredOne);
+      assertThat(store.get("expired-00000000000000")).as("expired, so absent").isEmpty();
+      clock.advance(TTL.negated());
+      assertThat(store.get("expired-00000000000000")).as("unchanged").contains(expiredOne);
       assertThat(bobs.lease()).isNull();
       assertThat(threads).isEmpty();
     }

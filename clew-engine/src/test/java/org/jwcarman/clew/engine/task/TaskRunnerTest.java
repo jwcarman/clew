@@ -694,6 +694,19 @@ class TaskRunnerTest {
   class Progress_and_journal {
 
     @Test
+    void a_status_message_is_stored_without_nul() throws InterruptedException {
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("half\u0000way\u0000"));
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(stored().phase().statusMessage()).isEqualTo("halfway");
+    }
+
+    @Test
     void replayed_progress_does_not_rewrite_the_status() throws InterruptedException {
       TaskWork work =
           (task, ctx) -> {
@@ -944,7 +957,9 @@ class TaskRunnerTest {
       threads.joinAll();
 
       assertThat(work.interrupted).isTrue();
-      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(store.get(ID)).as("expired, so absent").isEmpty();
+      clock.advance(Duration.ofHours(-1));
+      assertThat(stored().phase().state()).as("not settled").isEqualTo(TaskState.WORKING);
     }
 
     @Test
@@ -1428,12 +1443,14 @@ class TaskRunnerTest {
     void a_task_past_its_ttl_is_not_resumed() throws InterruptedException {
       startTask(runner, parkAfterOneStep());
       threads.joinAll();
+      TaskRecord parked = stored();
       clock.advance(Duration.ofHours(2));
 
       Optional<TaskRecord> resumed =
-          runner.resume(stored(), "alice", ANSWER, tool -> (t, ctx) -> RESULT);
+          runner.resume(parked, "alice", ANSWER, tool -> (t, ctx) -> RESULT);
 
       assertThat(resumed).isEmpty();
+      clock.advance(Duration.ofHours(-2));
       assertThat(stored().phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
     }
 

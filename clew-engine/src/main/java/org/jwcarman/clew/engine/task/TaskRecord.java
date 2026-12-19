@@ -126,14 +126,28 @@ public record TaskRecord(
 
   /**
    * Returns the status message of a task that failed with {@code error}: the error's {@code
-   * message} when it is a string, or null for none.
+   * message} when it is a string, without NUL characters ({@link #storableStatus}), or null for
+   * none. The error itself is kept whole.
    *
    * @param error the JSON-RPC error object, or null
    * @return the error's message, or null
    */
   public static String failedStatus(JsonNode error) {
     JsonNode message = error == null ? null : error.get("message");
-    return message != null && message.isString() ? message.asString() : null;
+    return message != null && message.isString() ? storableStatus(message.asString()) : null;
+  }
+
+  /**
+   * Returns a status message as the engine hands it to a store: with every NUL character (U+0000)
+   * stripped, since PostgreSQL text cannot hold one. Every other character is kept.
+   *
+   * @param message the status message, or null
+   * @return the message without NUL, or null
+   */
+  public static String storableStatus(String message) {
+    return message == null || message.indexOf('\u0000') < 0
+        ? message
+        : message.replace("\u0000", "");
   }
 
   /** Cancels the task and releases the lease. */
