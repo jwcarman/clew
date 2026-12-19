@@ -131,9 +131,9 @@ class ToolHandlersTaskTest {
     @ClewTool
     @ClewTask
     public String whoAmI(ClewContext ctx) {
-      String before = String.valueOf(ctx.identity());
+      String before = ctx.identity() + " " + ctx.identity().claims();
       ctx.step("work", Integer.class, work::incrementAndGet);
-      return before + " then " + ctx.identity();
+      return before + " then " + ctx.identity() + " " + ctx.identity().claims();
     }
 
     @ClewTool
@@ -489,8 +489,38 @@ class ToolHandlersTaskTest {
 
       TaskRecord done = settled(result.get("taskId").asString());
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
-      assertThat(text(done.phase().outcome())).isEqualTo(ALICE_ID + " then " + ALICE_ID);
+      assertThat(text(done.phase().outcome())).isEqualTo(ALICE_ID + " {} then " + ALICE_ID + " {}");
       assertThat(done.request().owner()).isEqualTo(ALICE);
+    }
+
+    @Test
+    void a_task_sees_the_callers_issuer_and_claims() throws Exception {
+      ClewIdentity caller =
+          new ClewIdentity("https://kc/realms/a", "alice", Map.of("email", "alice@example.com"));
+
+      JsonNode result = call(client(DECLARING, caller), "{\"name\":\"who-am-i\"}");
+
+      TaskRecord done = settled(result.get("taskId").asString());
+      String seen = caller + " " + caller.claims();
+      assertThat(text(done.phase().outcome())).isEqualTo(seen + " then " + seen);
+      assertThat(done.request().owner()).isEqualTo(caller.key());
+      assertThat(done.request().attributes())
+          .isEqualTo(
+              json.readTree(
+                  "{\"identity\":{\"issuer\":\"https://kc/realms/a\",\"subject\":\"alice\","
+                      + "\"claims\":{\"email\":\"alice@example.com\"}}}"));
+    }
+
+    @Test
+    void an_anonymous_task_has_no_owner_and_no_identity() throws Exception {
+      JsonNode result = call(client(DECLARING, ClewIdentity.ANONYMOUS), "{\"name\":\"who-am-i\"}");
+
+      TaskRecord done = settled(result.get("taskId").asString());
+      assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(text(done.phase().outcome()))
+          .isEqualTo(ClewIdentity.ANONYMOUS + " {} then " + ClewIdentity.ANONYMOUS + " {}");
+      assertThat(done.request().owner()).isNull();
+      assertThat(done.request().attributes()).isEmpty();
     }
   }
 
@@ -513,7 +543,10 @@ class ToolHandlersTaskTest {
       assertThat(text(done.phase().outcome())).isEqualTo("done 1");
       assertThat(bean.work).hasValue(1);
       assertThat(done.request().owner()).isEqualTo("[null,\"alice\"]");
-      assertThat(done.request().attributes()).isEmpty();
+      assertThat(done.request().attributes())
+          .isEqualTo(
+              json.readTree(
+                  "{\"identity\":{\"issuer\":null,\"subject\":\"alice\",\"claims\":{}}}"));
       assertThat(done.request().toolName()).isEqualTo("slow");
       assertThat(done.request().clientCapabilities()).isEqualTo(json.readTree(DECLARING));
     }

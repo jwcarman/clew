@@ -43,8 +43,6 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.Progress;
@@ -67,7 +65,6 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -152,7 +149,7 @@ class TaskRunnerTest {
             JSON.createObjectNode(),
             object(FORM),
             TaskFixtures.ALICE,
-            JsonNodeFactory.instance.objectNode(),
+            TaskFixtures.aliceAttributes(),
             policy,
             T0,
             Duration.ofHours(1));
@@ -270,7 +267,7 @@ class TaskRunnerTest {
                     ProtocolVersion.CURRENT,
                     object("{\"extensions\":{\"io.modelcontextprotocol/tasks\":{}}}"),
                     null))
-            .withIdentity(new ClewIdentity(null, "alice", Map.of()));
+            .withIdentity(TaskFixtures.ALICE_IDENTITY);
     RecordingSink sink = new RecordingSink();
     new ClewEngine(methods)
         .handle(
@@ -2222,58 +2219,72 @@ class TaskRunnerTest {
   @Nested
   class Identity_of_a_task {
 
-    private static TaskRequest owned(String key) {
-      return new TaskRequest(
-          "job",
-          null,
-          null,
-          key,
-          JsonNodeFactory.instance.objectNode(),
-          TakeoverPolicy.RESUME,
-          T0,
-          Duration.ofHours(1));
+    private final AtomicReference<ClewIdentity> seen = new AtomicReference<>();
+
+    /** Stores a task with the given owner and attributes, then runs it as read from the store. */
+    private void runOwned(String owner, ObjectNode attributes) throws InterruptedException {
+      TaskRecord base = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      TaskRequest request = base.request().toBuilder().owner(owner).attributes(attributes).build();
+      store.create(base.toBuilder().request(request).build());
+      runner.start(
+          stored(),
+          (task, ctx) -> {
+            seen.set(ctx.identity());
+            return RESULT;
+          });
+      threads.joinAll();
+    }
+
+    private void runAs(ClewIdentity caller) throws InterruptedException {
+      runOwned(caller.key(), TaskIdentity.attributes(caller, JSON));
+    }
+
+    private void assertFailedUnrun(String message) {
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
+      assertThat(seen).hasNullValue();
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo(message);
     }
 
     @Test
-    void no_key_is_anonymous() {
-      assertThat(TaskRunner.identityOf(owned(null))).isSameAs(ClewIdentity.ANONYMOUS);
+    void a_task_sees_the_callers_issuer_and_claims() throws InterruptedException {
+      ClewIdentity caller =
+          new ClewIdentity(
+              "https://kc/realms/a",
+              "u\"1\",[x]",
+              Map.of("email", "u@x", "level", 3, "admin", true, "groups", List.of("a", "b")));
+
+      runAs(caller);
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(seen.get()).isEqualTo(caller);
+      assertThat(seen.get().claims()).isEqualTo(caller.claims());
     }
 
     @Test
-    void an_issuerless_key_gives_back_its_subject() {
+    void an_anonymous_task_runs_anonymously() throws InterruptedException {
+      runAs(ClewIdentity.ANONYMOUS);
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(seen.get()).isSameAs(ClewIdentity.ANONYMOUS);
+    }
+
+    @Test
+    void a_rebuilt_identity_must_match_the_stored_owner() throws InterruptedException {
       ClewIdentity bob = new ClewIdentity(null, "bob", Map.of());
 
-      assertThat(TaskRunner.identityOf(owned(bob.key()))).isEqualTo(bob);
+      runOwned(TaskFixtures.ALICE, TaskIdentity.attributes(bob, JSON));
+
+      assertFailedUnrun("The task's identity does not match its owner");
     }
 
     @Test
-    void an_issuer_key_gives_back_its_issuer_and_subject_but_no_claims() {
-      ClewIdentity caller =
-          new ClewIdentity("https://kc/realms/a", "u\"1\",[x]", Map.of("email", "u@x"));
+    void malformed_identity_attributes_fail_the_task_without_running_it()
+        throws InterruptedException {
+      runOwned(TaskFixtures.ALICE, object("{\"identity\":{\"subject\":7}}"));
 
-      ClewIdentity rebuilt = TaskRunner.identityOf(owned(caller.key()));
-
-      assertThat(rebuilt).isEqualTo(new ClewIdentity(caller.issuer(), caller.subject(), Map.of()));
-      assertThat(rebuilt.key()).isEqualTo(caller.key());
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {
-          "alice",
-          "{}",
-          "[\"only\"]",
-          "[null,null]",
-          "[1,\"a\"]",
-          "[\"a\",2]",
-          "[\"a\",\"b\",\"c\"]"
-        })
-    void a_key_clew_never_writes_is_refused(String key) {
-      TaskRequest request = owned(key);
-
-      assertThatThrownBy(() -> TaskRunner.identityOf(request))
-          .isExactlyInstanceOf(IllegalStateException.class)
-          .hasMessage("The task's owner is not an identity key");
+      assertFailedUnrun("The task's identity attributes are malformed");
     }
   }
 

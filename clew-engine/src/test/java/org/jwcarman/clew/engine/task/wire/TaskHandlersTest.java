@@ -62,6 +62,7 @@ import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIdentity;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskRunner;
@@ -72,7 +73,6 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -239,7 +239,7 @@ class TaskHandlersTest {
             JSON.createObjectNode(),
             JSON.createObjectNode(),
             identity(principal).key(),
-            JsonNodeFactory.instance.objectNode(),
+            TaskIdentity.attributes(identity(principal), JSON),
             TakeoverPolicy.RESUME,
             T0,
             TTL);

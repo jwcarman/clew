@@ -44,9 +44,11 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIdentity;
 import org.jwcarman.clew.engine.task.TaskInput;
 import org.jwcarman.clew.engine.task.TaskJson;
 import org.jwcarman.clew.engine.task.TaskPhase;
@@ -55,6 +57,7 @@ import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -75,6 +78,7 @@ import tools.jackson.databind.node.ObjectNode;
 public abstract class TaskStoreContract {
 
   private static final String TASK_ID = "task-1";
+  private static final JsonMapper WIRE = JsonMapper.builder().build();
   private static final String UNKNOWN = "nobody";
   private static final String TASK_ID_MESSAGE_PREFIX = "Task already exists: ";
   private static final String ALICE = "alice";
@@ -458,6 +462,38 @@ public abstract class TaskStoreContract {
       assertThat(read.request().attributes().get("identity").get("subject").asString())
           .isEqualTo("Zoë 李 \uD83D\uDE80");
       assertStored(task);
+    }
+
+    /**
+     * A task created by a caller with an issuer and claims gives that caller back, claims and all,
+     * as the runner rebuilds it from the stored owner and attributes; an anonymous task gives back
+     * the anonymous caller.
+     */
+    @Test
+    void a_task_sees_the_callers_issuer_and_claims() {
+      ClewIdentity caller =
+          new ClewIdentity(
+              "https://issuer.example",
+              "Zoë 李 \"1\",[x]",
+              Map.of("email", "z@example.com", "level", 3, "admin", true, "groups", List.of("a")));
+      TaskRecord working = working(TASK_ID, caller.key());
+      TaskRequest request =
+          working.request().toBuilder().attributes(TaskIdentity.attributes(caller, WIRE)).build();
+      TaskRecord anonymous = working(ANONYMOUS_TASK_ID, null);
+      TaskRequest anonymousRequest =
+          anonymous.request().toBuilder()
+              .attributes(TaskIdentity.attributes(ClewIdentity.ANONYMOUS, WIRE))
+              .build();
+
+      store().create(working.toBuilder().request(request).build());
+      store().create(anonymous.toBuilder().request(anonymousRequest).build());
+
+      TaskRequest read = store().get(TASK_ID).orElseThrow().request();
+      assertThat(read.owner()).isEqualTo(caller.key());
+      assertThat(TaskIdentity.of(read, WIRE)).isEqualTo(caller);
+      assertThat(TaskIdentity.of(read, WIRE).claims()).isEqualTo(caller.claims());
+      assertThat(TaskIdentity.of(store().get(ANONYMOUS_TASK_ID).orElseThrow().request(), WIRE))
+          .isSameAs(ClewIdentity.ANONYMOUS);
     }
 
     /** Empty attributes come back empty, never as none. */

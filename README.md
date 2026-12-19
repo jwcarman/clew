@@ -183,6 +183,16 @@ running it again, so a step that crashes its node, ends it gracefully (an out-of
 killed pod) or always outlives its lease is not replayed for the task's whole ttl. Size the limit
 for the restarts and rolling deploys a task may live through.
 
+**Identity.** A task belongs to the caller that created it. Its owner is the caller's
+`ClewIdentity.key()`, the JSON array text `["<issuer>","<subject>"]` (`[null,"<subject>"]` with no
+issuer, null when anonymous), and only that owner may `tasks/get`, `tasks/update` or `tasks/cancel`
+it. Its attributes hold the whole identity, written through clew's wire mapper as
+`{"identity":{"issuer":...,"subject":...,"claims":{...}}}`, with no `identity` for an anonymous
+caller. On every node, takeovers included, the handler's `ctx.identity()` is rebuilt from them,
+claims and all (null claims are dropped); a task whose rebuilt key is not exactly its owner fails
+with `-32603` and its handler never runs. No access token is stored, so a tool that needs the
+caller's credentials is not a task tool.
+
 **Active-task caps.** A task is active until it is completed, failed, cancelled or past its ttl.
 `clew.tasks.max-active-per-owner` (default `100`, at least 1) caps one owner's active tasks, with
 every anonymous caller counted as one owner, and `clew.tasks.max-active` (default `10000`, at

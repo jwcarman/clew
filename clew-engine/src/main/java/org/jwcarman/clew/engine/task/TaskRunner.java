@@ -21,7 +21,6 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -39,7 +38,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -121,7 +119,6 @@ public final class TaskRunner implements AutoCloseable {
   private static final String CAP = "clew.tasks.max-journal-size";
   private static final String OVER_CAP = "The journal is over " + CAP;
   private static final String MAX_RUNNING = "clew.tasks.max-running";
-  private static final String NOT_AN_IDENTITY_KEY = "The task's owner is not an identity key";
   private static final String MAX_ATTEMPTS = "clew.tasks.max-attempts";
   private static final String EXHAUSTED = "Task exceeded its attempts";
 
@@ -1005,35 +1002,6 @@ public final class TaskRunner implements AutoCloseable {
     }
   }
 
-  /**
-   * The identity a task's handler sees, rebuilt from the ownership key the task keeps: anonymous
-   * without one, otherwise the issuer and subject the key's two-element array names, with no
-   * claims. Its {@link ClewIdentity#key()} is the task's key, so ownership reads the same.
-   *
-   * @throws IllegalStateException if the key is not one {@link ClewIdentity#key()} writes, which
-   *     fails the task rather than run it as someone else
-   */
-  static ClewIdentity identityOf(TaskRequest request) {
-    String key = request.owner();
-    if (key == null) {
-      return ClewIdentity.ANONYMOUS;
-    }
-    JsonNode node;
-    try {
-      node = TaskJson.read(key);
-    } catch (IllegalArgumentException e) {
-      throw new IllegalStateException(NOT_AN_IDENTITY_KEY, e);
-    }
-    if (!node.isArray()
-        || node.size() != 2
-        || !(node.get(0).isNull() || node.get(0).isString())
-        || !node.get(1).isString()) {
-      throw new IllegalStateException(NOT_AN_IDENTITY_KEY);
-    }
-    String issuer = node.get(0).isNull() ? null : node.get(0).stringValue();
-    return new ClewIdentity(issuer, node.get(1).stringValue(), Map.of());
-  }
-
   private void runAndSettle(TaskExecution execution, TaskRecord claimed, TaskWork work) {
     String taskId = claimed.taskId();
     String tool = claimed.request().toolName();
@@ -1059,7 +1027,7 @@ public final class TaskRunner implements AutoCloseable {
       // The task ID stands in for a progress token, so every report reaches the sink.
       HandlerContext ctx =
           new HandlerContext(
-              identityOf(claimed.request()),
+              TaskIdentity.of(claimed.request(), services.wire()),
               JsonNodeFactory.instance.stringNode(taskId),
               sink,
               "Tool '" + tool + "'",

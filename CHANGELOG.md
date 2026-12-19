@@ -456,11 +456,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Task request context. After the handoff a task runs on a background virtual thread with no request
   context: no Spring `SecurityContext`, no request attributes and no MDC, on every node, the node
   that created the task included. The handler starts again from the top there, so its code before
-  the first step runs a second time without that context. The task's owner, the caller's principal
-  name, decides only who may `tasks/get`, `tasks/update` and `tasks/cancel` the task; the handler
-  never sees it, and no access token is stored. A tool that needs the caller's identity or
-  credentials is not a task tool. Tool arguments come from the client, so they are never proof of
-  identity, and they are stored with the task until its ttl.
+  the first step runs a second time without that context. No access token is stored, so a tool
+  that needs the caller's credentials is not a task tool. Tool arguments come from the client, so
+  they are never proof of identity, and they are stored with the task until its ttl.
+- Task identity. A task's owner is the caller's `ClewIdentity.key()` (null when anonymous), and
+  only the owner may `tasks/get`, `tasks/update` and `tasks/cancel` it. Its attributes carry the
+  whole identity as `{"identity":{"issuer":...,"subject":...,"claims":{...}}}`, and the handler's
+  `ctx.identity()` is rebuilt from them on every node, claims included (null claims are dropped).
+  A task whose rebuilt key is not exactly its owner fails with -32603 before its handler runs.
 - Task limits. A node runs at most `clew.tasks.max-running` task executions at once. A task
   created or resumed on a full node is stored with no lease and does not run there; the next
   `tasks/get` or `tasks/update` on any node with room claims and runs it, whatever its

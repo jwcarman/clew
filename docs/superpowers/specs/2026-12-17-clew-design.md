@@ -441,7 +441,8 @@ interface TaskStore {
   - the task ID and the execution ID;
   - the request: tool name, arguments, client capabilities, owner (an
     opaque string compared exactly, null for anonymous), attributes (a JSON
-    object the store keeps and returns untouched, for M7's identity),
+    object the store keeps and returns untouched; it carries the caller's
+    identity, below),
     takeover policy, created-at and TTL;
   - the phase: status (`working`, `input_required`, `completed`, `failed`
     or `cancelled`), status message, last-updated-at, and the outcome (the
@@ -577,7 +578,7 @@ store before execution continues.
 - A node that reads a `working` task with an expired lease may claim it,
   atomically.
 - Claiming means replaying the handler from the journal under the
-  persisted principal.
+  persisted identity.
 - Recorded steps and answers return instantly. Real work resumes at the
   first unfinished step.
 - Takeover is triggered lazily, by `tasks/get` or `tasks/update` landing
@@ -613,8 +614,19 @@ task's status message is its error's message.
   subject**, and it's stored in the `requestState` token and the task
   record. On an unauthenticated server, it's an explicit anonymous
   identity. Access tokens are never stored, and the OAuth2 module never
-  persists bearer tokens. Until M7 adds issuer and subject, the principal
-  name stands in.
+  persists bearer tokens. A plain servlet `Principal` gives a subject (its
+  name) and no issuer.
+  - The task's owner is `ClewIdentity.key()`: the JSON array text
+    `["<issuer>","<subject>"]`, `[null,"<subject>"]` without an issuer,
+    null when anonymous.
+  - The task's attributes hold the whole identity under one key, written
+    through the wire mapper: `{"identity":{"issuer":...,"subject":...,
+    "claims":{...}}}` (issuer null when none, claims in key order). An
+    anonymous task has no `identity` attribute.
+  - The runner rebuilds the `ClewIdentity` from the attributes, dropping
+    null claims, and fails the task (-32603) without running the handler
+    if the attribute is malformed or the rebuilt key is not exactly the
+    stored owner.
 - **Ownership check.** `tasks/get`, `tasks/update` and `tasks/cancel`
   require the caller's issuer and subject to equal the stored ones. A
   mismatch returns exactly the same error as an unknown task (-32602), so
