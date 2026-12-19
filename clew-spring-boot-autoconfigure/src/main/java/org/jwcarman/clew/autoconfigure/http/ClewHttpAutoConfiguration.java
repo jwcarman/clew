@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.http;
 
 import java.time.Duration;
 import java.util.List;
+import org.jwcarman.clew.autoconfigure.BannerTransport;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.http.ClewHttpController;

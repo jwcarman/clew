@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task.redis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,6 +22,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.task.DurableStoreClasses;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.redis.RedisTaskStore;
@@ -89,10 +91,10 @@ class ClewRedisTaskStoreAutoConfigurationTest {
     }
 
     @Test
-    void the_key_prefix_defaults_to_clew_task() {
+    void the_key_prefix_defaults_to_a_hash_tagged_clew_tasks() {
       withRedis.run(context ->
           assertThat(context.getBean(ClewRedisTaskStoreProperties.class).keyPrefix())
-              .isEqualTo("clew:task:"));
+              .isEqualTo("{clew:tasks}:"));
     }
 
     @Test

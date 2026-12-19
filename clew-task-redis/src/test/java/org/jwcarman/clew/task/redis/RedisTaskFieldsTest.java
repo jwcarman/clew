@@ -39,6 +39,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.DecimalNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -54,6 +55,7 @@ class RedisTaskFieldsTest {
         arguments,
         JSON.createObjectNode().put("elicitation", true),
         "alice",
+        JSON.createObjectNode().put("tenant", "acme"),
         TakeoverPolicy.FAIL,
         NOW,
         Duration.ofMinutes(90).plusMillis(7));
@@ -72,6 +74,7 @@ class RedisTaskFieldsTest {
     return working()
         .withInput(new TaskInput("ask", pending, responses))
         .withLease(new Lease("node-a", NOW.plusSeconds(30)))
+        .withAttempts(3)
         .withPhase(
             new TaskPhase(
                 TaskState.COMPLETED,
@@ -160,7 +163,15 @@ class RedisTaskFieldsTest {
     @Test
     void a_minimal_record_omits_its_null_parts() {
       TaskRequest bare =
-          new TaskRequest("job", null, null, null, TakeoverPolicy.RESUME, NOW, Duration.ofHours(1));
+          new TaskRequest(
+              "job",
+              null,
+              null,
+              null,
+              JsonNodeFactory.instance.objectNode(),
+              TakeoverPolicy.RESUME,
+              NOW,
+              Duration.ofHours(1));
       TaskRecord task = TaskRecord.of(TASK_ID, "exec-1", bare, JSON.createArrayNode());
 
       Map<String, String> fields = RedisTaskFields.toFields(task);
@@ -171,17 +182,19 @@ class RedisTaskFieldsTest {
               RedisTaskFields.TASK_ID,
               RedisTaskFields.EXECUTION_ID,
               RedisTaskFields.TOOL_NAME,
+              RedisTaskFields.ATTRIBUTES,
               RedisTaskFields.ON_TAKEOVER,
               RedisTaskFields.CREATED_AT,
               RedisTaskFields.TTL_MS,
               RedisTaskFields.STATE,
               RedisTaskFields.LAST_UPDATED_AT,
+              RedisTaskFields.ATTEMPTS,
               RedisTaskFields.JOURNAL);
       assertThat(decoded.lease()).isNull();
       assertThat(decoded.input()).isNull();
       assertThat(decoded.phase().outcome()).isNull();
       assertThat(decoded.phase().statusMessage()).isNull();
-      assertThat(decoded.request().principal()).isNull();
+      assertThat(decoded.request().owner()).isNull();
       assertThat(decoded.request().arguments()).isNull();
       assertThat(RedisTaskFields.toFields(decoded)).isEqualTo(fields);
     }
@@ -232,6 +245,25 @@ class RedisTaskFieldsTest {
     void a_journal_that_is_not_an_array_is_rejected() {
       Map<String, String> fields = new HashMap<>(RedisTaskFields.toFields(full()));
       fields.put(RedisTaskFields.JOURNAL, "{}");
+
+      assertThatThrownBy(() -> RedisTaskFields.fromFields(fields))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void attributes_that_are_not_an_object_are_rejected() {
+      Map<String, String> fields = new HashMap<>(RedisTaskFields.toFields(full()));
+      fields.put(RedisTaskFields.ATTRIBUTES, "[]");
+
+      assertThatThrownBy(() -> RedisTaskFields.fromFields(fields))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("The task's 'attributes' is not an object");
+    }
+
+    @Test
+    void attempts_beyond_an_int_are_rejected() {
+      Map<String, String> fields = new HashMap<>(RedisTaskFields.toFields(full()));
+      fields.put(RedisTaskFields.ATTEMPTS, "4294967296");
 
       assertThatThrownBy(() -> RedisTaskFields.fromFields(fields))
           .isInstanceOf(IllegalArgumentException.class);

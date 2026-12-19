@@ -31,8 +31,8 @@ resources, resource templates and completions, with progress notifications and c
 handler can ask the user a question mid-call (elicitation) and run journaled steps that replay
 safely. Long-running tasks (the `io.modelcontextprotocol/tasks` extension) run on one node with
 the default in-memory store, or on many nodes with a Redis or JDBC store (see
-[Durable tasks](#durable-tasks)). Nothing caps the number of tasks or the concurrent tasks per
-principal, so put task tools behind authentication or rate limiting. The other pieces of the
+[Durable tasks](#durable-tasks)). Caps bound the active tasks per owner and in all, never passed on
+one node; still put task tools behind authentication or rate limiting. The other pieces of the
 roadmap are still to come.
 
 ## Modules
@@ -90,8 +90,21 @@ set the property. If a module is present but its `RedisConnectionFactory` or `Da
 missing, startup fails and names the cause, rather than quietly falling back to memory; set
 `clew.tasks.store=memory` to choose memory on purpose.
 
-**Redis.** Each task is one hash at `<prefix><taskId>`. `clew.tasks.redis.key-prefix` sets the
-prefix (default `clew:task:`).
+**Redis.** Each task is one hash at `<prefix>task:<taskId>`. `clew.tasks.redis.key-prefix` sets the
+prefix (default `{clew:tasks}:`). For the active-task caps the store also keeps sorted sets beside
+the tasks: `<prefix>active` and one per owner, `<prefix>active:<SHA-256 hex of the owner>` (the
+owner's text never appears in a key), so stores with different prefixes on one Redis count apart.
+A count drops the set members that have expired by the counting node's clock, so a node whose clock
+runs ahead drops the tasks within its skew of expiry from every node's counts. Redis must keep
+these keys until they expire: use the `noeviction` policy, or a `volatile-*` one, never
+`allkeys-*`, which may evict tasks and skew the counts.
+
+**Redis Cluster.** The store runs on standalone, replicated and clustered Redis alike. The prefix
+carries a hash tag, so every key of the store hashes to one slot and every script's keys sit on
+one node: a prefix with a non-empty `{...}` is used as it is, and any other is wrapped in braces
+(`app:` becomes `{app:}`). Every script declares every key it touches. One slot means one node
+holds all of a store's tasks; to spread tasks across a cluster, run several applications with
+different prefixes.
 
 **JDBC.** The table appears by itself. `clew-task-jdbc` brings
 [migratory](https://jwcarman.org/migratory/), which runs clew's Liquibase changelog at startup,
@@ -135,10 +148,15 @@ checksums cover the scripts and the table name, so a database migrated with one 
 it.
 
 **The schema.** Times are epoch milliseconds, and `expires_at` is `created_at + ttl_ms`; the JSON
-columns hold `TaskJson` text. On MySQL the table uses `utf8mb4_0900_bin`, so that IDs, principals
-and keys compare exactly, as on the other databases, rather than ignoring case and accents. One
-MariaDB schema serves every version from 10.6: it uses `utf8mb4_nopad_bin`, so MariaDB compares
-exactly like MySQL and PostgreSQL.
+columns hold `TaskJson` text. The `owner` column holds the task's owner key, `owner_hash` the
+lowercase hex SHA-256 of its UTF-8 bytes (null when anonymous), and `attributes` its free-form JSON;
+`attempts` is the count `clew.tasks.max-attempts` is checked against. Three indexes serve the
+queries that scan: `expires_at` for the expiry sweep, `(state, expires_at)` for the active-task
+total, and `(owner_hash, state, expires_at)` for one owner's count, which compares the owner itself
+as well (an owner is too long for an index key on MySQL and MariaDB). On MySQL the
+table uses `utf8mb4_0900_bin`, so that IDs, owners and keys compare exactly, as on the other
+databases, rather than ignoring case and accents. One MariaDB schema serves every version from
+10.6: it uses `utf8mb4_nopad_bin`, so MariaDB compares exactly like MySQL and PostgreSQL.
 
 **Without Liquibase.** Apply the plain script for your database from the `clew-task-jdbc` jar,
 `org/jwcarman/clew/task/jdbc/schema-postgresql.sql`, `schema-mysql.sql`, `schema-mariadb.sql` or
@@ -154,20 +172,82 @@ second connection to a thread that already holds one.
 **Limits.** `clew.tasks.max-running` (default `256`) is the most task executions one node runs at
 once. A task created or resumed on a full node is stored without a lease; the next `tasks/get` or
 `tasks/update` on a node with room claims and runs it. `clew.tasks.status-interval` (default `1s`)
-is the least time between an execution's progress status messages. A failed task's status message
-is its error's message.
+is the least time between an execution's progress status messages. A failed task's status message is
+its error's message. `clew.tasks.max-attempts` (default `5`, at least 1) is the most times a task is
+started: its first execution counts, and so does every start after it has run, whether its node
+crashed or shut down gracefully: a graceful restart releases the lease and a crash leaves it to
+expire, and either way the next takeover counts. An input round does not count: a task resumed after
+the client answers starts again for free, and so does a task parked on a full node before it ever
+ran. A start past the limit fails the task with `-32603` "Task exceeded its attempts" instead of
+running it again, so a step that crashes its node, ends it gracefully (an out-of-memory exit, a
+killed pod) or always outlives its lease is not replayed for the task's whole ttl. Size the limit
+for the restarts and rolling deploys a task may live through.
+
+**Active-task caps.** A task is active until it is completed, failed, cancelled or past its ttl.
+`clew.tasks.max-active-per-owner` (default `100`, at least 1) caps one owner's active tasks, with
+every anonymous caller counted as one owner, and `clew.tasks.max-active` (default `10000`, at
+least 1) caps them across the cluster. Both are checked when a task tool hands off, before the task
+is created: over either, `tools/call` fails with JSON-RPC error `-32000` "Too many active tasks"
+and nothing is stored. A node counts the task starts it has in flight along with the stored
+tasks, so calls on one node never pass a cap, and no call waits on another's store round trip;
+calls racing on other nodes at the same instant can pass a cap, by about one per node. The
+caps bound active tasks only: a finished task is not counted and stays in the store until its ttl,
+journal (up to `clew.tasks.max-journal-size`, 1 MiB by default) and all. They are no substitute
+for authentication or rate limiting.
+
+**Expiry.** A task past its ttl is gone: `tasks/get`, `tasks/update` and `tasks/cancel` treat it as
+unknown on every store, whether or not the store has deleted it yet. Status messages are stored
+without NUL characters (PostgreSQL text cannot hold one); the error a task failed with keeps them.
 
 **Running several nodes.** All nodes share one store and the same `clew.replay` keys. Every node
 needs its own `clew.tasks.node-id`, unique across the cluster and at most 255 characters (a random
 one is generated when it is unset, so only a fixed ID needs care). If a node is lost, another
 resumes its tasks from the journal when a client next reads them; a task whose tool sets
-`@ClewTask(onTakeover = FAIL)` is failed instead of resumed. Keep the store client's command
-timeout shorter than `clew.tasks.lease-duration`, so that a hung store call ends before the lease
-it renews runs out.
+`@ClewTask(onTakeover = FAIL)` is failed instead of resumed. A takeover is logged at INFO and a
+failure by `FAIL` at WARN. A node that does not have a task's tool, as during a rolling deploy that
+adds one, runs nothing of the task: it keeps an answer from `tasks/update`, and a node that has the
+tool claims and runs the task on its next read. A node that shuts down gracefully releases the
+leases of its `RESUME` tasks, so the next read on any node takes them over at once (each such
+takeover counts an attempt); a `FAIL` task keeps its lease until it expires and is then failed,
+since its work must not be replayed. Keep the store client's command timeout shorter than
+`clew.tasks.lease-duration`, so that a hung store call ends before the lease it renews runs out.
+
+**Clocks.** Each node judges a lease by its own clock, so the nodes' clocks must agree within
+`clew.tasks.lease-duration` minus `clew.tasks.heartbeat-interval` (20 seconds at the defaults of
+30 and 10). A node whose clock runs further ahead sees a healthy lease as expired, fails its
+`FAIL` tasks and takes over its `RESUME` tasks. Startup fails unless the heartbeat interval is at
+most half the lease duration. Run NTP (or chrony) on every node. The Redis store
+gives each task key an expiry the node computes from its own clock, and Redis deletes the key
+when its clock passes it, so a Redis clock ahead of the nodes deletes tasks early; lease checks
+use the node's clock. The stores judge a read's expiry, and the JDBC store sweeps expired tasks, by
+the node's clock.
+
+Every time clew reads (replay tokens, leases, task timestamps, and the stores' expiry checks and
+sweeps) comes from the application's `java.time.Clock` bean when exactly one exists, else from the
+system UTC clock; one marked `@Primary` counts as the one. A test can control task timing with a
+fixed or mutable `Clock` (a fixed clock freezes lease expiry and status throttling), and a clock
+that corrects for skew can be supplied the same way. Keep the clock near real time: Redis judges
+the expiry the node computes by its own wall clock, so a clock far behind deletes task keys at
+once and one far ahead keeps them. clew registers no `Clock` bean of its own.
 
 **Your own store.** `TaskStore` is a set of typed operations, each with a guard that the store
 checks and applies as one atomic step. Declare a `TaskStore` bean to use one, and run
-`TaskStoreContract` from `clew-task-tck` against it.
+`TaskStoreContract` from `clew-task-tck` against it; its `sweep()` hook runs the store's deletion
+of expired tasks, or does nothing where the backend expires them itself. A task's owner is an
+opaque string, compared exactly (null is anonymous); its `attributes` are a JSON object the store
+keeps and returns untouched. `get` returns nothing for a task past its ttl, judged by the store's
+clock. `countActive(owner, now)` counts the owner's and all tasks that are neither terminal nor
+expired, for the caps. `claim` counts one more attempt when it replaces an expired lease, and none
+when the task has no lease; `releaseLease` expires a running task's lease at `now`, so the next
+claim counts.
+Store the names of `TaskState` and `TakeoverPolicy` freely: they are frozen. After 1.0, `TaskStore`
+gains no abstract method: a new operation arrives as a `default` method that keeps today's behaviour
+or throws `UnsupportedOperationException`, so an existing store keeps working. Build the records a
+store returns (`TaskRecord`, `TaskRequest`, `TaskPhase`, `TaskInput`, `Lease`, `ActiveCounts`)
+through their builders, such as `TaskRecord.builder()`, which check what the constructors check:
+the builders are the stable construction path, and the canonical constructors may gain components
+after 1.0. A component added then has a builder default (null or zero), so an existing store keeps
+compiling; data a store need not know about can travel in the attributes instead.
 
 ## Prompt templates
 

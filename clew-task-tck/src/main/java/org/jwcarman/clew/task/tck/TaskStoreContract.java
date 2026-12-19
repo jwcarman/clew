@@ -17,14 +17,18 @@ package org.jwcarman.clew.task.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -34,12 +38,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskInput;
 import org.jwcarman.clew.engine.task.TaskJson;
@@ -108,6 +114,14 @@ public abstract class TaskStoreContract {
     return Clock.systemUTC();
   }
 
+  /**
+   * Runs the store's sweep of expired tasks now, as it runs on its own: a store that deletes
+   * expired tasks in the background, or on some later operation, triggers that here; one whose
+   * backend expires them by itself (Redis key expiry) has nothing to do. {@code
+   * the_sweep_keeps_live_tasks} calls it after storing an expired task and live ones.
+   */
+  protected abstract void sweep();
+
   /** When the test's tasks were created, read once from {@link #clock()}. */
   private Instant start() {
     if (start == null) {
@@ -121,29 +135,80 @@ public abstract class TaskStoreContract {
     return start().plusSeconds(seconds);
   }
 
+  /** A lease, built as a store builds one. */
+  private static Lease lease(String owner, Instant expiresAt) {
+    return Lease.builder().owner(owner).expiresAt(expiresAt).build();
+  }
+
+  /** A phase, built as a store builds one. */
+  private static TaskPhase phase(
+      TaskState state, String statusMessage, Instant lastUpdatedAt, JsonNode outcome) {
+    return TaskPhase.builder()
+        .state(state)
+        .statusMessage(statusMessage)
+        .lastUpdatedAt(lastUpdatedAt)
+        .outcome(outcome)
+        .build();
+  }
+
+  /** Active counts, built as a store builds them. */
+  private static ActiveCounts counts(long owner, long total) {
+    return ActiveCounts.builder().owner(owner).total(total).build();
+  }
+
   private Lease own() {
-    return new Lease(NODE_A, at(30));
+    return lease(NODE_A, at(30));
   }
 
   private Lease other() {
-    return new Lease(NODE_B, at(30));
+    return lease(NODE_B, at(30));
   }
 
   private Lease next() {
-    return new Lease(NODE_A, at(40));
+    return lease(NODE_A, at(40));
   }
 
-  private TaskRecord working(String taskId, String principal) {
+  /** A working task with no lease, started once, whose attributes hold {@link #attributes()}. */
+  private TaskRecord working(String taskId, String owner) {
     ObjectNode arguments = JsonNodeFactory.instance.objectNode();
     arguments.putObject("nested").putArray("items").add(1).add(TWO).add(1.10);
     ObjectNode capabilities = JsonNodeFactory.instance.objectNode();
     capabilities.putObject("elicitation");
     TaskRequest request =
-        new TaskRequest(
-            "slow", arguments, capabilities, principal, TakeoverPolicy.RESUME, start(), TTL);
+        TaskRequest.builder()
+            .toolName("slow")
+            .arguments(arguments)
+            .clientCapabilities(capabilities)
+            .owner(owner)
+            .attributes(attributes())
+            .onTakeover(TakeoverPolicy.RESUME)
+            .createdAt(start())
+            .ttl(TTL)
+            .build();
     ArrayNode journal = JsonNodeFactory.instance.arrayNode();
     journal.addObject().put(STEP, "one");
-    return TaskRecord.of(taskId, "exec-" + taskId, request, journal);
+    return TaskRecord.builder()
+        .taskId(taskId)
+        .executionId("exec-" + taskId)
+        .request(request)
+        .phase(phase(TaskState.WORKING, null, request.createdAt(), null))
+        .journal(journal)
+        .attempts(1)
+        .build();
+  }
+
+  /** Attributes with nested objects, arrays, numbers, booleans, null, and text beyond ASCII. */
+  private static ObjectNode attributes() {
+    ObjectNode attributes = JsonNodeFactory.instance.objectNode();
+    ObjectNode identity = attributes.putObject("identity");
+    identity.put("issuer", "https://issuer.example");
+    identity.put("subject", "Zoë 李 \uD83D\uDE80");
+    identity.putArray("scopes").add("tasks:read").add("tasks:write");
+    ObjectNode claims = identity.putObject("claims");
+    claims.put("level", 3).put("ratio", 0.250).putNull("none").put("admin", false);
+    claims.putArray("nested").addArray().add(1).addObject().put("ключ", "значение");
+    attributes.put("", "empty key");
+    return attributes;
   }
 
   private TaskRecord working(String taskId) {
@@ -153,17 +218,17 @@ public abstract class TaskStoreContract {
   /** A working task with a status message and the given lease. */
   private TaskRecord leased(Lease lease) {
     TaskRecord task = working(TASK_ID).withLease(lease);
-    return task.withPhase(new TaskPhase(TaskState.WORKING, STATUS, at(1), null));
+    return task.withPhase(phase(TaskState.WORKING, STATUS, at(1), null));
   }
 
   /** A task waiting for input under {@code key}, with no lease. */
-  private TaskRecord waiting(String taskId, String principal, String key) {
-    return working(taskId, principal).awaitInput(key, pendingRequest(), journal(ASKED), at(2));
+  private TaskRecord waiting(String taskId, String owner, String key) {
+    return working(taskId, owner).awaitInput(key, pendingRequest(), journal(ASKED), at(2));
   }
 
   /** A task waiting for input under {@code key}, with no lease. */
-  private TaskRecord waiting(String principal, String key) {
-    return waiting(TASK_ID, principal, key);
+  private TaskRecord waiting(String owner, String key) {
+    return waiting(TASK_ID, owner, key);
   }
 
   private TaskRecord waiting() {
@@ -223,7 +288,8 @@ public abstract class TaskStoreContract {
     content.add(request.toolName());
     content.add(tree(request.arguments()));
     content.add(tree(request.clientCapabilities()));
-    content.add(request.principal());
+    content.add(request.owner());
+    content.add(tree(request.attributes()));
     content.add(request.onTakeover());
     content.add(request.createdAt());
     content.add(request.ttl());
@@ -236,6 +302,7 @@ public abstract class TaskStoreContract {
     content.add(input == null ? null : tree(input.pendingRequest()));
     content.add(input == null ? null : tree(input.inputResponses()));
     content.add(task.lease());
+    content.add(task.attempts());
     return content;
   }
 
@@ -303,16 +370,17 @@ public abstract class TaskStoreContract {
       assertStored(task);
     }
 
-    /** Creating an ID that exists fails and names the ID. */
+    /** Creating an ID that exists fails and names the task by its short ID, never the whole ID. */
     @Test
     void creating_an_existing_id_fails() {
       TaskStore store = store();
-      store.create(working(TASK_ID));
-      TaskRecord again = working(TASK_ID);
+      String taskId = "abcdefgh_IJKLMNOP-0123";
+      store.create(working(taskId));
+      TaskRecord again = working(taskId);
 
       assertThatThrownBy(() -> store.create(again))
           .isExactlyInstanceOf(IllegalStateException.class)
-          .hasMessage(TASK_ID_MESSAGE_PREFIX + TASK_ID);
+          .hasMessage(TASK_ID_MESSAGE_PREFIX + "abcdefgh");
     }
 
     /** A failed create leaves the first task in place. */
@@ -337,22 +405,21 @@ public abstract class TaskStoreContract {
       assertThat(content(created)).isEqualTo(content(task));
     }
 
-    /** An empty principal is a principal, stored as itself and never as anonymous. */
+    /** An empty owner is an owner, stored as itself and never as anonymous. */
     @Test
-    void an_empty_principal_is_stored_as_itself() {
+    void an_empty_owner_is_stored_as_itself() {
       TaskRecord task = working(TASK_ID, EMPTY);
 
       store().create(task);
 
       assertStored(task);
-      assertThat(store().get(TASK_ID)).map(read -> read.request().principal()).contains(EMPTY);
+      assertThat(store().get(TASK_ID)).map(read -> read.request().owner()).contains(EMPTY);
     }
 
     /** An empty status message is stored as itself, not as none. */
     @Test
     void an_empty_status_message_is_stored_as_itself() {
-      TaskRecord task =
-          working(TASK_ID).withPhase(new TaskPhase(TaskState.WORKING, EMPTY, at(1), null));
+      TaskRecord task = working(TASK_ID).withPhase(phase(TaskState.WORKING, EMPTY, at(1), null));
 
       store().create(task);
 
@@ -363,11 +430,66 @@ public abstract class TaskStoreContract {
     /** Every part of a record survives, the input and the lease included. */
     @Test
     void every_part_of_a_record_is_stored() {
-      TaskRecord task = waiting(null, KEY).resume(responses(KEY), own(), at(3));
+      TaskRecord task = waiting(null, KEY).resume(responses(KEY), own(), at(3)).withAttempts(4);
 
       store().create(task);
 
       assertStored(task);
+    }
+  }
+
+  /** The request's attributes are stored and handed back untouched. */
+  @Nested
+  class Attributes {
+
+    /**
+     * Nested objects, arrays, integers and fractions, booleans, null, an empty key, and text beyond
+     * ASCII (accents, CJK, Cyrillic, an emoji outside the Basic Multilingual Plane) come back as
+     * they went in.
+     */
+    @Test
+    void attributes_round_trip() {
+      TaskRecord task = working(TASK_ID);
+
+      store().create(task);
+
+      TaskRecord read = store().get(TASK_ID).orElseThrow();
+      assertThat(tree(read.request().attributes())).isEqualTo(tree(attributes()));
+      assertThat(read.request().attributes().get("identity").get("subject").asString())
+          .isEqualTo("Zoë 李 \uD83D\uDE80");
+      assertStored(task);
+    }
+
+    /** Empty attributes come back empty, never as none. */
+    @Test
+    void empty_attributes_come_back_empty() {
+      TaskRecord working = working(TASK_ID);
+      TaskRequest request = working.request();
+      TaskRequest bare =
+          request.toBuilder().attributes(JsonNodeFactory.instance.objectNode()).build();
+      TaskRecord task = working.toBuilder().request(bare).attempts(0).build();
+
+      store().create(task);
+
+      assertStored(task);
+      assertThat(store().get(TASK_ID).orElseThrow().request().attributes()).isEmpty();
+    }
+
+    /** Every operation that changes a task leaves its attributes as they were. */
+    @Test
+    void no_operation_changes_the_attributes() {
+      TaskStore store = store();
+      store.create(waiting());
+      store.resume(TASK_ID, ALICE, responses(KEY), own(), at(10));
+      store.recordJournal(TASK_ID, own(), journal(TWO));
+      store.renewLease(TASK_ID, own(), next());
+      store.releaseLease(TASK_ID, next(), at(11));
+      store.claim(TASK_ID, own(), at(11));
+      store.settle(TASK_ID, own(), TaskState.COMPLETED, result(), at(12));
+
+      TaskRecord read = store.get(TASK_ID).orElseThrow();
+      assertThat(read.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(tree(read.request().attributes())).isEqualTo(tree(attributes()));
     }
   }
 
@@ -396,7 +518,7 @@ public abstract class TaskStoreContract {
   @Nested
   class Claim {
 
-    private final Lease claim = new Lease(NODE_B, at(60));
+    private final Lease claim = lease(NODE_B, at(60));
 
     /** A working task with no lease is claimed, and its phase is touched. */
     @Test
@@ -406,6 +528,75 @@ public abstract class TaskStoreContract {
       Optional<TaskRecord> after = store().claim(TASK_ID, claim, at(5));
 
       assertApplied(after, before.claim(claim, at(5)));
+    }
+
+    /**
+     * Each claim that replaces an expired lease counts one more attempt, and the count survives
+     * every other operation.
+     */
+    @Test
+    void claim_increments_attempts() {
+      TaskStore store = store();
+      store.create(working(TASK_ID).withAttempts(0).withLease(other()));
+
+      TaskRecord first = store.claim(TASK_ID, own(), at(30)).orElseThrow();
+      assertThat(first.attempts()).isEqualTo(1);
+      assertThat(store.recordJournal(TASK_ID, own(), journal(TWO))).isTrue();
+      assertThat(store.reportStatus(TASK_ID, own(), STATUS, at(6))).isTrue();
+      TaskRecord second = store.claim(TASK_ID, claim, at(30)).orElseThrow();
+
+      assertThat(second.attempts()).isEqualTo(2);
+      assertThat(store.get(TASK_ID)).map(TaskRecord::attempts).contains(2);
+    }
+
+    /** Taking over a lease that has expired counts one more attempt: its execution was lost. */
+    @Test
+    void taking_over_an_expired_lease_counts_an_attempt() {
+      TaskRecord before = stored(leased(own()));
+
+      TaskRecord after = store().claim(TASK_ID, claim, at(30)).orElseThrow();
+
+      assertThat(after.attempts()).isEqualTo(before.attempts() + 1);
+      assertStored(before.claim(claim, at(30)));
+    }
+
+    /** A task parked on a full node before it ever ran has no lease; claiming it counts nothing. */
+    @Test
+    void a_parked_task_that_never_ran_does_not_count_an_attempt() {
+      TaskRecord parked = stored(working(TASK_ID));
+
+      TaskRecord after = store().claim(TASK_ID, claim, at(5)).orElseThrow();
+
+      assertThat(after.attempts()).isEqualTo(parked.attempts());
+      assertStored(parked.claim(claim, at(5)));
+    }
+
+    /**
+     * A task the client answered after an input round, resumed with no lease on a full node, is
+     * ordinary progress: claiming it counts nothing.
+     */
+    @Test
+    void resuming_after_input_does_not_count_an_attempt() {
+      TaskRecord waiting = stored(waiting());
+      TaskRecord resumed =
+          store().resume(TASK_ID, ALICE, responses(KEY), null, at(3)).orElseThrow();
+
+      TaskRecord after = store().claim(TASK_ID, claim, at(5)).orElseThrow();
+
+      assertThat(resumed.attempts()).isEqualTo(waiting.attempts());
+      assertThat(after.attempts()).isEqualTo(waiting.attempts());
+      assertThat(store().get(TASK_ID)).map(TaskRecord::attempts).contains(waiting.attempts());
+    }
+
+    /** A claim that does not apply counts no attempt. */
+    @Test
+    void a_refused_claim_counts_no_attempt() {
+      TaskRecord before = stored(leased(own()));
+
+      assertThat(store().claim(TASK_ID, claim, at(29))).isEmpty();
+
+      assertStored(before);
+      assertThat(store().get(TASK_ID)).map(TaskRecord::attempts).contains(before.attempts());
     }
 
     /** A lease that ends at {@code now} has expired, so the task is claimed. */
@@ -608,7 +799,7 @@ public abstract class TaskStoreContract {
     void the_owners_lease_with_another_deadline_is_not_renewed() {
       TaskRecord before = stored(leased(next()));
 
-      assertThat(store().renewLease(TASK_ID, own(), new Lease(NODE_A, at(50)))).isFalse();
+      assertThat(store().renewLease(TASK_ID, own(), lease(NODE_A, at(50)))).isFalse();
 
       assertStored(before);
     }
@@ -637,6 +828,130 @@ public abstract class TaskStoreContract {
     @Test
     void an_unknown_task_is_not_renewed() {
       assertThat(store().renewLease(UNKNOWN, own(), next())).isFalse();
+      assertThat(store().get(UNKNOWN)).isEmpty();
+    }
+  }
+
+  /** The behaviour of {@link TaskStore#releaseLease}. */
+  @Nested
+  class Release_lease {
+
+    private final Lease claim = lease(NODE_B, at(60));
+
+    /**
+     * Under the held lease, only the lease's deadline changes, to {@code now}: the lease has
+     * expired, so another node claims the task at once, long before the lease would have ended.
+     */
+    @Test
+    void release_lease_frees_the_task_for_an_immediate_claim() {
+      TaskRecord before = stored(leased(own()));
+
+      assertThat(store().releaseLease(TASK_ID, own(), at(5))).isTrue();
+
+      TaskRecord released = before.withLease(lease(NODE_A, at(5)));
+      assertStored(released);
+      assertApplied(store().claim(TASK_ID, claim, at(5)), released.claim(claim, at(5)));
+    }
+
+    /**
+     * A released task had run, so claiming it counts an attempt, as a takeover after a crash does:
+     * a task that ends its node gracefully, time after time, is capped too.
+     */
+    @Test
+    void a_released_task_counts_an_attempt_when_claimed() {
+      TaskRecord before = stored(leased(own()));
+      assertThat(store().releaseLease(TASK_ID, own(), at(5))).isTrue();
+
+      TaskRecord after = store().claim(TASK_ID, claim, at(5)).orElseThrow();
+
+      assertThat(after.attempts()).isEqualTo(before.attempts() + 1);
+      assertStored(before.withLease(lease(NODE_A, at(5))).claim(claim, at(5)));
+    }
+
+    /** The lease's deadline is not checked: a held lease that has already expired is released. */
+    @Test
+    void a_held_lease_that_has_expired_is_still_released() {
+      Lease expired = lease(NODE_A, start().minusSeconds(1));
+      TaskRecord before = stored(leased(expired));
+
+      assertThat(store().releaseLease(TASK_ID, expired, at(5))).isTrue();
+
+      assertStored(before.withLease(lease(NODE_A, at(5))));
+    }
+
+    /**
+     * The task's ttl is not checked: a task past its ttl that the store still holds is released
+     * like any other, and the release never extends its life. A store may already have dropped it.
+     */
+    @Test
+    void a_release_on_a_task_past_its_ttl_never_extends_it() {
+      TaskRequest request = working(TASK_ID).request();
+      TaskRequest old = request.toBuilder().createdAt(start().minus(TTL).minusSeconds(1)).build();
+      Lease held = lease(NODE_A, start().minusSeconds(1));
+      store()
+          .create(
+              TaskRecord.builder()
+                  .taskId(TASK_ID)
+                  .executionId("exec-old")
+                  .request(old)
+                  .phase(phase(TaskState.WORKING, null, old.createdAt(), null))
+                  .journal(journal(TWO))
+                  .lease(held)
+                  .build());
+
+      store().releaseLease(TASK_ID, held, start());
+
+      Optional<TaskRecord> after = store().get(TASK_ID);
+      assertThat(after.map(TaskRecord::lease))
+          .isIn(Optional.empty(), Optional.of(held), Optional.of(lease(NODE_A, start())));
+      assertThat(after.map(task -> task.request().createdAt()))
+          .isIn(Optional.empty(), Optional.of(old.createdAt()));
+    }
+
+    /** The owner's earlier lease, renewed since, releases nothing. */
+    @Test
+    void release_with_a_stale_lease_is_refused() {
+      TaskRecord before = stored(leased(next()));
+
+      assertThat(store().releaseLease(TASK_ID, own(), at(5))).isFalse();
+
+      assertStored(before);
+    }
+
+    /** Another node's lease releases nothing. */
+    @Test
+    void another_lease_releases_nothing() {
+      TaskRecord before = stored(leased(other()));
+
+      assertThat(store().releaseLease(TASK_ID, own(), at(5))).isFalse();
+
+      assertStored(before);
+    }
+
+    /** A task with no lease has nothing to release. */
+    @Test
+    void a_task_with_no_lease_releases_nothing() {
+      TaskRecord before = stored(working(TASK_ID));
+
+      assertThat(store().releaseLease(TASK_ID, own(), at(5))).isFalse();
+
+      assertStored(before);
+    }
+
+    /** A task that is not working keeps its lease, even under the held lease. */
+    @Test
+    void a_task_that_is_not_working_releases_nothing() {
+      TaskRecord before = stored(waiting().withLease(own()));
+
+      assertThat(store().releaseLease(TASK_ID, own(), at(5))).isFalse();
+
+      assertStored(before);
+    }
+
+    /** Releasing a lease on an unknown task changes nothing. */
+    @Test
+    void an_unknown_task_releases_nothing() {
+      assertThat(store().releaseLease(UNKNOWN, own(), at(5))).isFalse();
       assertThat(store().get(UNKNOWN)).isEmpty();
     }
   }
@@ -716,7 +1031,7 @@ public abstract class TaskStoreContract {
 
       assertThat(store().reportStatus(TASK_ID, own(), REPORTED, at(7))).isTrue();
 
-      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, REPORTED, at(7), null)));
+      assertStored(before.withPhase(phase(TaskState.WORKING, REPORTED, at(7), null)));
     }
 
     /** An empty message is stored as an empty message, not as none. */
@@ -726,7 +1041,7 @@ public abstract class TaskStoreContract {
 
       assertThat(store().reportStatus(TASK_ID, own(), "", at(7))).isTrue();
 
-      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, "", at(7), null)));
+      assertStored(before.withPhase(phase(TaskState.WORKING, "", at(7), null)));
       assertThat(store().get(TASK_ID)).map(task -> task.phase().statusMessage()).contains("");
     }
 
@@ -737,7 +1052,7 @@ public abstract class TaskStoreContract {
 
       assertThat(store().reportStatus(TASK_ID, own(), null, at(7))).isTrue();
 
-      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, null, at(7), null)));
+      assertStored(before.withPhase(phase(TaskState.WORKING, null, at(7), null)));
     }
 
     /** The task's ttl is not checked. */
@@ -748,7 +1063,7 @@ public abstract class TaskStoreContract {
 
       assertThat(store().reportStatus(TASK_ID, own(), REPORTED, late)).isTrue();
 
-      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, REPORTED, late, null)));
+      assertStored(before.withPhase(phase(TaskState.WORKING, REPORTED, late, null)));
     }
 
     /** Under another node's lease, nothing is reported. */
@@ -1054,7 +1369,7 @@ public abstract class TaskStoreContract {
   @Nested
   class Resume {
 
-    private final Lease lease = new Lease(NODE_B, at(60));
+    private final Lease lease = lease(NODE_B, at(60));
 
     /** The answer to the pending key resumes the task; answers to other keys are dropped. */
     @Test
@@ -1103,9 +1418,9 @@ public abstract class TaskStoreContract {
       assertApplied(after, before.resume(responses(KEY), lease, at(10)));
     }
 
-    /** A task owned by the empty principal is resumed by that principal. */
+    /** A task owned by the empty owner is resumed by that owner. */
     @Test
-    void an_empty_principal_resumes_its_own_task() {
+    void an_empty_owner_resumes_its_own_task() {
       TaskRecord before = stored(waiting(EMPTY, KEY));
 
       Optional<TaskRecord> after = store().resume(TASK_ID, EMPTY, responses(KEY), lease, at(10));
@@ -1113,9 +1428,9 @@ public abstract class TaskStoreContract {
       assertApplied(after, before.resume(responses(KEY), lease, at(10)));
     }
 
-    /** The empty principal is not anonymous: neither resumes the other's task. */
+    /** The empty owner is not anonymous: neither resumes the other's task. */
     @Test
-    void the_empty_principal_and_anonymous_resume_nothing_of_each_other() {
+    void the_empty_owner_and_anonymous_resume_nothing_of_each_other() {
       TaskRecord owned = stored(waiting(EMPTY, KEY));
       TaskRecord anonymousTask = stored(waiting(ANONYMOUS_TASK_ID, null, KEY));
 
@@ -1146,9 +1461,9 @@ public abstract class TaskStoreContract {
       assertStored(before);
     }
 
-    /** Another principal's task is not resumed. */
+    /** Another owner's task is not resumed. */
     @Test
-    void another_principal_resumes_nothing() {
+    void another_owner_resumes_nothing() {
       TaskRecord before = stored(waiting());
 
       assertThat(store().resume(TASK_ID, BOB, responses(KEY), lease, at(10))).isEmpty();
@@ -1229,9 +1544,9 @@ public abstract class TaskStoreContract {
       assertStored(before.cancel(at(11)));
     }
 
-    /** A task owned by the empty principal is cancelled by that principal. */
+    /** A task owned by the empty owner is cancelled by that owner. */
     @Test
-    void an_empty_principal_cancels_its_own_task() {
+    void an_empty_owner_cancels_its_own_task() {
       TaskRecord before = stored(working(TASK_ID, EMPTY));
 
       assertThat(store().cancel(TASK_ID, EMPTY, at(11))).isTrue();
@@ -1239,9 +1554,9 @@ public abstract class TaskStoreContract {
       assertStored(before.cancel(at(11)));
     }
 
-    /** The empty principal is not anonymous: neither cancels the other's task. */
+    /** The empty owner is not anonymous: neither cancels the other's task. */
     @Test
-    void the_empty_principal_and_anonymous_cancel_nothing_of_each_other() {
+    void the_empty_owner_and_anonymous_cancel_nothing_of_each_other() {
       TaskRecord owned = stored(working(TASK_ID, EMPTY));
       TaskRecord anonymousTask = stored(working(ANONYMOUS_TASK_ID, null));
 
@@ -1262,9 +1577,9 @@ public abstract class TaskStoreContract {
       assertStored(before);
     }
 
-    /** Another principal's task is not cancelled. */
+    /** Another owner's task is not cancelled. */
     @Test
-    void another_principal_cancels_nothing() {
+    void another_owner_cancels_nothing() {
       TaskRecord before = stored(leased(own()));
 
       assertThat(store().cancel(TASK_ID, BOB, at(11))).isFalse();
@@ -1310,12 +1625,494 @@ public abstract class TaskStoreContract {
     }
   }
 
+  /** The behaviour of {@link TaskStore#countActive}. */
+  @Nested
+  class Count_active {
+
+    private static final String CAROL = "carol";
+
+    /** A working task of {@code owner} whose ttl is a minute: it has expired at {@code at(60)}. */
+    private TaskRecord shortLived(String taskId, String owner) {
+      TaskRecord task = working(taskId, owner);
+      return task.toBuilder()
+          .request(task.request().toBuilder().ttl(Duration.ofMinutes(1)).build())
+          .build();
+    }
+
+    /** An empty store counts nothing. */
+    @Test
+    void an_empty_store_counts_nothing() {
+      assertThat(store().countActive(ALICE, at(10))).isEqualTo(counts(0, 0));
+      assertThat(store().countActive(null, at(10))).isEqualTo(counts(0, 0));
+    }
+
+    /**
+     * Working and waiting tasks count, for their owner and in the total; terminal and expired ones
+     * do not. The anonymous tasks count as one owner, apart from the empty owner.
+     */
+    @Test
+    void count_active_counts_owner_and_total() {
+      stored(working("alice-working"));
+      stored(working("alice-leased").withLease(own()));
+      stored(waiting("alice-waiting", ALICE, KEY));
+      stored(working("alice-completed").settle(TaskState.COMPLETED, result(), at(1)));
+      stored(working("alice-failed").settle(TaskState.FAILED, error(), at(1)));
+      stored(working("alice-cancelled").cancel(at(1)));
+      stored(shortLived("alice-expired", ALICE));
+      stored(working("bob-working", BOB));
+      stored(shortLived("bob-expired", BOB));
+      stored(working(ANONYMOUS_TASK_ID, null));
+      stored(working("empty-working", EMPTY));
+      Instant now = at(120);
+
+      assertThat(store().countActive(ALICE, now)).isEqualTo(counts(3, 6));
+      assertThat(store().countActive(BOB, now)).isEqualTo(counts(1, 6));
+      assertThat(store().countActive(null, now)).isEqualTo(counts(1, 6));
+      assertThat(store().countActive(EMPTY, now)).isEqualTo(counts(1, 6));
+      assertThat(store().countActive(CAROL, now)).isEqualTo(counts(0, 6));
+    }
+
+    /** A task stops counting once it expires: the count is judged at {@code now}. */
+    @Test
+    void a_task_counts_until_it_expires() {
+      stored(shortLived("alice-short", ALICE));
+
+      assertThat(store().countActive(ALICE, at(59))).isEqualTo(counts(1, 1));
+      assertThat(store().countActive(ALICE, at(60))).isEqualTo(counts(0, 0));
+    }
+
+    /**
+     * Settling, failing an abandoned task and cancelling stop a task counting; waiting for input
+     * and resuming do not.
+     */
+    @Test
+    void terminal_transitions_stop_counting_and_others_do_not() {
+      stored(working("settled").withLease(own()));
+      stored(working("abandoned").withLease(lease(NODE_A, at(5))));
+      stored(waiting("cancelled", ALICE, KEY));
+      stored(working("asking").withLease(own()));
+      stored(working("untouched"));
+      assertThat(store().countActive(ALICE, at(10))).isEqualTo(counts(5, 5));
+
+      assertThat(store().settle("settled", own(), TaskState.COMPLETED, result(), at(10))).isTrue();
+      assertThat(store().failAbandoned("abandoned", error(), at(10))).isPresent();
+      assertThat(store().cancel("cancelled", ALICE, at(10))).isTrue();
+      assertThat(store().awaitInput("asking", own(), KEY, pendingRequest(), journal(ASKED), at(10)))
+          .isTrue();
+      assertThat(store().resume("asking", ALICE, responses(KEY), null, at(11))).isPresent();
+
+      assertThat(store().countActive(ALICE, at(12))).isEqualTo(counts(2, 2));
+    }
+
+    /** Counting changes no task. */
+    @Test
+    void counting_changes_nothing() {
+      TaskRecord before = stored(leased(own()));
+
+      store().countActive(ALICE, at(10));
+
+      assertStored(before);
+    }
+  }
+
+  /**
+   * Owners are compared exactly, character for character: an owner that differs only in case, in a
+   * trailing space, or in how an accent is encoded is another owner. A store on a collation that
+   * folds case, pads spaces or normalizes text fails these.
+   */
+  @Nested
+  class Exact_owners {
+
+    /** The owner, with its accent as one precomposed character. */
+    private static final String OWNER = "jos\u00e9";
+
+    private static final String OTHER_CASE = "Jos\u00e9";
+    private static final String TRAILING_SPACE = "jos\u00e9 ";
+
+    /** The same name with the accent as a combining mark after a plain {@code e}. */
+    private static final String DECOMPOSED = "jose\u0301";
+
+    private final Lease lease = lease(NODE_B, at(60));
+
+    /** Every variant of {@link #OWNER} that a folding collation would match to it. */
+    private static final List<String> VARIANTS = List.of(OTHER_CASE, TRAILING_SPACE, DECOMPOSED);
+
+    /** Resume, cancel and the active count each treat a variant of an owner as another owner. */
+    @Test
+    void owners_compare_exactly() {
+      for (String variant : VARIANTS) {
+        String taskId = "exact-" + VARIANTS.indexOf(variant);
+        TaskRecord before = stored(waiting(taskId, OWNER, KEY));
+
+        assertThat(store().countActive(variant, at(10)).owner()).isZero();
+        assertThat(store().resume(taskId, variant, responses(KEY), lease, at(10))).isEmpty();
+        assertThat(store().cancel(taskId, variant, at(10))).isFalse();
+
+        assertStored(before);
+      }
+      assertThat(store().countActive(OWNER, at(10)))
+          .isEqualTo(counts(VARIANTS.size(), VARIANTS.size()));
+    }
+
+    /**
+     * A lease whose owner differs from the held one only in case, a trailing space or accent
+     * encoding fences nothing; a pending key that differs so is not answered.
+     */
+    @Test
+    void lease_owners_and_pending_keys_compare_exactly() {
+      for (String variant : VARIANTS) {
+        int index = VARIANTS.indexOf(variant);
+        String leased = "leased-" + index;
+        Lease held = lease(OWNER, at(30));
+        Lease impostor = lease(variant, at(30));
+        TaskRecord running = stored(working(leased).withLease(held));
+        String asking = "asking-" + index;
+        TaskRecord waiting = stored(waiting(asking, ALICE, OWNER));
+
+        assertThat(store().renewLease(leased, impostor, next())).isFalse();
+        assertThat(store().releaseLease(leased, impostor, at(10))).isFalse();
+        assertThat(store().recordJournal(leased, impostor, journal(TWO))).isFalse();
+        assertThat(store().reportStatus(leased, impostor, STATUS, at(10))).isFalse();
+        assertThat(store().settle(leased, impostor, TaskState.COMPLETED, result(), at(10)))
+            .isFalse();
+        assertThat(store().resume(asking, ALICE, responses(variant), lease, at(10))).isEmpty();
+
+        assertStored(running);
+        assertStored(waiting);
+        assertThat(store().renewLease(leased, held, next())).isTrue();
+        assertThat(store().resume(asking, ALICE, responses(OWNER), lease, at(10))).isPresent();
+      }
+    }
+
+    private void assertResumeRefused(String caller) {
+      TaskRecord before = stored(waiting(OWNER, KEY));
+
+      assertThat(store().resume(TASK_ID, caller, responses(KEY), lease, at(10))).isEmpty();
+
+      assertStored(before);
+      assertThat(store().resume(TASK_ID, OWNER, responses(KEY), lease, at(10))).isPresent();
+    }
+
+    private void assertCancelRefused(String caller) {
+      TaskRecord before = stored(working(TASK_ID, OWNER));
+
+      assertThat(store().cancel(TASK_ID, caller, at(11))).isFalse();
+
+      assertStored(before);
+      assertThat(store().cancel(TASK_ID, OWNER, at(11))).isTrue();
+    }
+
+    @Test
+    void a_resume_by_an_owner_differing_only_in_case_is_refused() {
+      assertResumeRefused(OTHER_CASE);
+    }
+
+    @Test
+    void a_resume_by_an_owner_differing_only_in_a_trailing_space_is_refused() {
+      assertResumeRefused(TRAILING_SPACE);
+    }
+
+    @Test
+    void a_resume_by_an_owner_differing_only_in_accent_composition_is_refused() {
+      assertResumeRefused(DECOMPOSED);
+    }
+
+    @Test
+    void a_cancel_by_an_owner_differing_only_in_case_is_refused() {
+      assertCancelRefused(OTHER_CASE);
+    }
+
+    @Test
+    void a_cancel_by_an_owner_differing_only_in_a_trailing_space_is_refused() {
+      assertCancelRefused(TRAILING_SPACE);
+    }
+
+    @Test
+    void a_cancel_by_an_owner_differing_only_in_accent_composition_is_refused() {
+      assertCancelRefused(DECOMPOSED);
+    }
+
+    /** The owner and the variant each count only their own active tasks, in one total. */
+    private void assertCountedApart(String variant) {
+      stored(working("owner-1", OWNER));
+      stored(waiting("variant-1", variant, KEY));
+      stored(working("variant-2", variant));
+
+      assertThat(store().countActive(OWNER, at(10))).isEqualTo(counts(1, 3));
+      assertThat(store().countActive(variant, at(10))).isEqualTo(counts(2, 3));
+    }
+
+    @Test
+    void the_active_count_of_an_owner_differing_only_in_case_is_its_own() {
+      assertCountedApart(OTHER_CASE);
+    }
+
+    @Test
+    void the_active_count_of_an_owner_differing_only_in_a_trailing_space_is_its_own() {
+      assertCountedApart(TRAILING_SPACE);
+    }
+
+    @Test
+    void the_active_count_of_an_owner_differing_only_in_accent_composition_is_its_own() {
+      assertCountedApart(DECOMPOSED);
+    }
+  }
+
+  /** Expired tasks: absent to every read and every owner's operation, and swept safely. */
+  @Nested
+  class Expiry {
+
+    /** A task created long enough before now, by the store's clock, that its ttl is up. */
+    private TaskRecord expired(String taskId) {
+      TaskRecord task = waiting(taskId, ALICE, KEY);
+      TaskRequest request = task.request();
+      TaskRequest old = request.toBuilder().createdAt(start().minus(TTL).minusSeconds(60)).build();
+      return task.toBuilder().request(old).lease(null).attempts(1).build();
+    }
+
+    /**
+     * A task whose ttl is up, by the store's own clock, is absent: a read finds nothing, and it can
+     * be neither resumed nor cancelled, as if it had never been.
+     */
+    @Test
+    void an_expired_task_is_absent() {
+      stored(expired(TASK_ID));
+      Instant now = clock().instant();
+
+      assertThat(store().get(TASK_ID)).isEmpty();
+      assertThat(store().resume(TASK_ID, ALICE, responses(KEY), own(), now)).isEmpty();
+      assertThat(store().cancel(TASK_ID, ALICE, now)).isFalse();
+      assertThat(store().get(TASK_ID)).isEmpty();
+    }
+
+    /** The store's sweep of expired tasks deletes no live one. */
+    @Test
+    void the_sweep_keeps_live_tasks() {
+      stored(expired("expired"));
+      TaskRecord live = stored(leased(own()));
+      TaskRecord waiting = stored(waiting("waiting", BOB, KEY));
+
+      sweep();
+
+      assertStored(live);
+      assertStored(waiting);
+      assertThat(store().get("expired")).isEmpty();
+    }
+  }
+
+  /** Payloads at the edges of what a store must keep. */
+  @Nested
+  class Payloads {
+
+    /** The journal cap the engine enforces by default: 1 MiB of JSON text. */
+    private static final int JOURNAL_CAP = 1_048_576;
+
+    /**
+     * A status with characters outside the Basic Multilingual Plane, and every kind of control and
+     * separator character but NUL.
+     */
+    private static final String UNUSUAL =
+        "\uD83D\uDE80 \uD834\uDD1E tab\t cr\r lf\n bell\u0007 unit\u001F del\u007F"
+            + " nel\u0085 bom\uFEFF ls\u2028 ps\u2029 \u00e9 \u0301";
+
+    private int bytes(JsonNode tree) {
+      return TaskJson.write(tree).getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    /** A journal whose JSON text is exactly the cap, in UTF-8 bytes. */
+    private ArrayNode journalAtTheCap() {
+      ArrayNode journal = JsonNodeFactory.instance.arrayNode();
+      ObjectNode entry = journal.addObject();
+      entry.put("ascii", "");
+      entry.put("wide", "\u00e9\u6771\uD83D\uDE80");
+      entry.put("ascii", "j".repeat(JOURNAL_CAP - bytes(journal)));
+      assertThat(bytes(journal)).isEqualTo(JOURNAL_CAP);
+      return journal;
+    }
+
+    /** A journal at the cap is created, recorded and read back whole. */
+    @Test
+    void a_journal_at_the_cap_round_trips() {
+      ArrayNode journal = journalAtTheCap();
+      TaskRecord created = stored(working("big").withJournal(journal));
+      TaskRecord before = stored(leased(own()));
+
+      assertThat(store().recordJournal(TASK_ID, own(), journal)).isTrue();
+
+      assertStored(created);
+      assertStored(before.withJournal(journal));
+    }
+
+    /** A status, reported or taken from a failure, keeps every character but NUL exactly. */
+    @Test
+    void status_with_supplementary_and_control_characters_round_trips() {
+      TaskRecord before = stored(leased(own()));
+      JsonNode failure =
+          JsonNodeFactory.instance.objectNode().put("code", -32603).put("message", UNUSUAL);
+      stored(working("failing").withLease(own()));
+
+      assertThat(store().reportStatus(TASK_ID, own(), UNUSUAL, at(5))).isTrue();
+      assertThat(store().settle("failing", own(), TaskState.FAILED, failure, at(5))).isTrue();
+
+      assertStored(before.withPhase(phase(TaskState.WORKING, UNUSUAL, at(5), null)));
+      assertThat(store().get("failing").orElseThrow().phase().statusMessage()).isEqualTo(UNUSUAL);
+    }
+
+    /**
+     * A status holding NUL is kept exactly, or refused with an exception that leaves the task as it
+     * was: never stored altered, nor dropped while reporting success. (PostgreSQL text cannot hold
+     * NUL, so the JDBC store refuses it there; the engine strips NUL from status messages before
+     * they reach any store.)
+     */
+    @Test
+    void a_status_with_nul_is_kept_or_refused_loudly() {
+      TaskRecord before = stored(leased(own()));
+      String nul = "before\u0000after";
+      AtomicBoolean applied = new AtomicBoolean();
+      TaskStore store = store();
+      Lease held = own();
+      Instant now = at(5);
+
+      Throwable refused =
+          catchThrowable(() -> applied.set(store.reportStatus(TASK_ID, held, nul, now)));
+
+      if (refused == null) {
+        assertThat(applied).isTrue();
+        assertStored(before.withPhase(phase(TaskState.WORKING, nul, at(5), null)));
+      } else {
+        assertStored(before);
+      }
+    }
+  }
+
   /** The behaviour of the store under contention. */
   @Nested
   class Concurrency {
 
     private static final int THREADS = 8;
     private static final int RACES = 20;
+    private static final int RUNS = 200;
+
+    /**
+     * Runs {@code first} and {@code second} at once on two threads, and returns whether each
+     * applied: the first answer is {@code first}'s.
+     */
+    private List<Boolean> race(Callable<Boolean> first, Callable<Boolean> second) {
+      AtomicInteger turn = new AtomicInteger();
+      List<Entry<Integer, Boolean>> outcomes =
+          assertTimeoutPreemptively(
+              TIMEOUT,
+              () ->
+                  runConcurrently(
+                      2,
+                      () -> {
+                        int mine = turn.getAndIncrement();
+                        return Map.entry(mine, (mine == 0 ? first : second).call());
+                      }));
+      Boolean[] applied = new Boolean[2];
+      outcomes.forEach(outcome -> applied[outcome.getKey()] = outcome.getValue());
+      return List.of(applied);
+    }
+
+    /**
+     * A cancel racing the holder's settle: exactly one lands, and the task ends in its state, which
+     * the other never overwrites.
+     */
+    @Test
+    void cancel_versus_settle_yields_one_terminal_state() {
+      TaskStore store = store();
+      for (int run = 0; run < RUNS; run++) {
+        String taskId = "cancel-settle-" + run;
+        store.create(working(taskId).withLease(own()));
+
+        List<Boolean> applied =
+            race(
+                () -> store.cancel(taskId, ALICE, at(8)),
+                () -> store.settle(taskId, own(), TaskState.COMPLETED, result(), at(8)));
+
+        assertThat(applied).containsExactlyInAnyOrder(true, false);
+        TaskRecord after = store.get(taskId).orElseThrow();
+        assertThat(after.phase().state())
+            .isEqualTo(applied.getFirst() ? TaskState.CANCELLED : TaskState.COMPLETED);
+        assertThat(after.lease()).isNull();
+      }
+    }
+
+    /**
+     * A cancel racing a resume: the cancel always lands, whichever goes first, since a resumed task
+     * is not terminal; the task ends cancelled, with no lease and no input.
+     */
+    @Test
+    void cancel_versus_resume() {
+      TaskStore store = store();
+      for (int run = 0; run < RUNS; run++) {
+        String taskId = "cancel-resume-" + run;
+        store.create(waiting(taskId, ALICE, KEY));
+
+        List<Boolean> applied =
+            race(
+                () -> store.cancel(taskId, ALICE, at(8)),
+                () -> store.resume(taskId, ALICE, responses(KEY), other(), at(8)).isPresent());
+
+        assertThat(applied.getFirst()).isTrue();
+        TaskRecord after = store.get(taskId).orElseThrow();
+        assertThat(after.phase().state()).isEqualTo(TaskState.CANCELLED);
+        assertThat(after.lease()).isNull();
+        assertThat(after.input()).isNull();
+      }
+    }
+
+    /**
+     * A claim racing a failure of the same lost task: exactly one lands, and the task is either
+     * running under the claim's lease or failed with no lease.
+     */
+    @Test
+    void claim_versus_fail_abandoned() {
+      TaskStore store = store();
+      Lease claimed = lease(NODE_B, at(60));
+      for (int run = 0; run < RUNS; run++) {
+        String taskId = "claim-fail-" + run;
+        store.create(working(taskId).withLease(lease(NODE_A, at(5))));
+
+        List<Boolean> applied =
+            race(
+                () -> store.claim(taskId, claimed, at(10)).isPresent(),
+                () -> store.failAbandoned(taskId, error(), at(10)).isPresent());
+
+        assertThat(applied).containsExactlyInAnyOrder(true, false);
+        TaskRecord after = store.get(taskId).orElseThrow();
+        if (applied.getFirst()) {
+          assertThat(after.phase().state()).isEqualTo(TaskState.WORKING);
+          assertThat(after.lease()).isEqualTo(claimed);
+        } else {
+          assertThat(after.phase().state()).isEqualTo(TaskState.FAILED);
+          assertThat(after.lease()).isNull();
+        }
+      }
+    }
+
+    /**
+     * A claim of an expired lease racing its old holder's late renewal: exactly one applies, and
+     * the task holds that one's lease.
+     */
+    @Test
+    void claim_versus_stale_renew() {
+      TaskStore store = store();
+      Lease claimed = lease(NODE_B, at(90));
+      for (int run = 0; run < RUNS; run++) {
+        String taskId = "claim-renew-" + run;
+        store.create(working(taskId).withLease(own()));
+
+        List<Boolean> applied =
+            race(
+                () -> store.claim(taskId, claimed, at(30)).isPresent(),
+                () -> store.renewLease(taskId, own(), next()));
+
+        assertThat(applied).containsExactlyInAnyOrder(true, false);
+        assertThat(store.get(taskId).orElseThrow().lease())
+            .isEqualTo(applied.getFirst() ? claimed : next());
+      }
+    }
 
     /** When threads create one ID at once, exactly one wins and the rest fail. */
     @Test
@@ -1357,9 +2154,7 @@ public abstract class TaskStoreContract {
                       THREADS,
                       () ->
                           store.claim(
-                              TASK_ID,
-                              new Lease(NODE_PREFIX + nodes.incrementAndGet(), at(90)),
-                              now)));
+                              TASK_ID, lease(NODE_PREFIX + nodes.incrementAndGet(), at(90)), now)));
 
       List<TaskRecord> winners = outcomes.stream().flatMap(Optional::stream).toList();
       assertThat(winners).hasSize(1);
@@ -1386,7 +2181,7 @@ public abstract class TaskStoreContract {
                               TASK_ID,
                               ALICE,
                               responses,
-                              new Lease(NODE_PREFIX + nodes.incrementAndGet(), at(90)),
+                              lease(NODE_PREFIX + nodes.incrementAndGet(), at(90)),
                               now)));
 
       List<TaskRecord> winners = outcomes.stream().flatMap(Optional::stream).toList();
@@ -1443,6 +2238,7 @@ public abstract class TaskStoreContract {
           List.of(
               task.request().arguments(),
               task.request().clientCapabilities(),
+              task.request().attributes(),
               task.journal(),
               task.input().pendingRequest(),
               responses,

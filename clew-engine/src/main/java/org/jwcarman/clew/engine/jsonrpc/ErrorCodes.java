@@ -54,5 +54,14 @@ public final class ErrorCodes {
    */
   public static final int UNSUPPORTED_PROTOCOL_VERSION = -32022;
 
+  /**
+   * clew, in JSON-RPC's implementation-defined server error range: a task tool call is refused
+   * because its caller, or the whole cluster, already has as many active tasks as allowed.
+   */
+  public static final int TOO_MANY_ACTIVE_TASKS = -32000;
+
+  /** The message that goes with {@link #TOO_MANY_ACTIVE_TASKS}. */
+  public static final String TOO_MANY_ACTIVE_TASKS_MESSAGE = "Too many active tasks";
+
   private ErrorCodes() {}
 }

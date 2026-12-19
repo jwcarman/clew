@@ -28,8 +28,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 
 /**
- * A {@link TaskStore} in this JVM's memory. Expired records are swept out during {@link #create},
- * at most once a minute.
+ * A {@link TaskStore} in this JVM's memory. A task whose ttl is up by the store's clock reads as
+ * absent; expired records are swept out during {@link #create}, at most once a minute.
  */
 public final class InMemoryTaskStore implements TaskStore {
 
@@ -49,7 +49,7 @@ public final class InMemoryTaskStore implements TaskStore {
   public TaskRecord create(TaskRecord initial) {
     sweepIfDue();
     if (tasks.putIfAbsent(initial.taskId(), initial) != null) {
-      throw new IllegalStateException("Task already exists: " + initial.taskId());
+      throw new IllegalStateException("Task already exists: " + TaskIds.shortId(initial.taskId()));
     }
     return initial;
   }
@@ -57,7 +57,8 @@ public final class InMemoryTaskStore implements TaskStore {
   @Override
   public Optional<TaskRecord> get(String taskId) {
     Objects.requireNonNull(taskId, "taskId");
-    return Optional.ofNullable(tasks.get(taskId));
+    Instant now = clock.instant();
+    return Optional.ofNullable(tasks.get(taskId)).filter(task -> !task.expired(now));
   }
 
   @Override
@@ -84,6 +85,15 @@ public final class InMemoryTaskStore implements TaskStore {
   }
 
   @Override
+  public boolean releaseLease(String taskId, Lease held, Instant now) {
+    Objects.requireNonNull(now, "now");
+    return fenced(
+        taskId,
+        held,
+        current -> current.withLease(Lease.builder().owner(held.owner()).expiresAt(now).build()));
+  }
+
+  @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
     Objects.requireNonNull(journal, "journal");
     return fenced(taskId, held, current -> current.withJournal(journal));
@@ -91,7 +101,12 @@ public final class InMemoryTaskStore implements TaskStore {
 
   @Override
   public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
-    TaskPhase reported = new TaskPhase(TaskState.WORKING, message, now, null);
+    TaskPhase reported =
+        TaskPhase.builder()
+            .state(TaskState.WORKING)
+            .statusMessage(message)
+            .lastUpdatedAt(now)
+            .build();
     return fenced(taskId, held, current -> current.withPhase(reported));
   }
 
@@ -123,7 +138,7 @@ public final class InMemoryTaskStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> resume(
-      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+      String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
     Objects.requireNonNull(inputResponses, "inputResponses");
     Objects.requireNonNull(now, "now");
     return apply(
@@ -131,23 +146,44 @@ public final class InMemoryTaskStore implements TaskStore {
         current ->
             current.phase().state() == TaskState.INPUT_REQUIRED
                 && current.input() != null
-                && owns(current, principal)
+                && owns(current, owner)
                 && !current.expired(now)
                 && inputResponses.has(current.input().pendingKey()),
         current -> current.resume(inputResponses, lease, now));
   }
 
   @Override
-  public boolean cancel(String taskId, String principal, Instant now) {
+  public boolean cancel(String taskId, String owner, Instant now) {
     Objects.requireNonNull(now, "now");
     return apply(
             taskId,
             current ->
                 !current.phase().state().terminal()
-                    && owns(current, principal)
+                    && owns(current, owner)
                     && !current.expired(now),
             current -> current.cancel(now))
         .isPresent();
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>One scan over every stored task, counting both at once.
+   */
+  @Override
+  public ActiveCounts countActive(String owner, Instant now) {
+    Objects.requireNonNull(now, "now");
+    long owned = 0;
+    long total = 0;
+    for (TaskRecord task : tasks.values()) {
+      if (!task.phase().state().terminal() && !task.expired(now)) {
+        total++;
+        if (owns(task, owner)) {
+          owned++;
+        }
+      }
+    }
+    return ActiveCounts.builder().owner(owned).total(total).build();
   }
 
   /**
@@ -195,8 +231,8 @@ public final class InMemoryTaskStore implements TaskStore {
     return task.lease() != null && abandoned(task, now);
   }
 
-  private static boolean owns(TaskRecord task, String principal) {
-    return Objects.equals(task.request().principal(), principal);
+  private static boolean owns(TaskRecord task, String owner) {
+    return Objects.equals(task.request().owner(), owner);
   }
 
   private void sweepIfDue() {

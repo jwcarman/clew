@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task.redis;
 
+import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -23,7 +24,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * not part of {@link ClewProperties} so that the store's settings stay out of {@link
  * ClewProperties.Tasks}.
  *
- * @param keyPrefix what every task's Redis key starts with; {@code clew:task:} by default
+ * @param keyPrefix what every Redis key of the task store starts with; {@code {clew:tasks}:} by
+ *     default. It carries a Redis Cluster hash tag, so all the store's keys share one slot; a
+ *     prefix without one is wrapped in braces
  */
 @ConfigurationProperties("clew.tasks.redis")
-public record ClewRedisTaskStoreProperties(@DefaultValue("clew:task:") String keyPrefix) {}
+public record ClewRedisTaskStoreProperties(@DefaultValue("{clew:tasks}:") String keyPrefix) {}

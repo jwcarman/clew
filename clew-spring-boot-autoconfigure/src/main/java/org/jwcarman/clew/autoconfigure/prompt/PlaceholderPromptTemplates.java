@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.prompt;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -65,7 +65,7 @@ import org.springframework.util.PropertyPlaceholderHelper;
  * {@code ResourceLoader}'s), and decodes strictly: a resource that is not valid UTF-8 fails rather
  * than rendering replacement characters.
  */
-final class PlaceholderPromptTemplates implements ClewPromptTemplates {
+public final class PlaceholderPromptTemplates implements ClewPromptTemplates {
 
   private static final char FIRST_PRIVATE_USE = '\uE000';
   private static final char LAST_PRIVATE_USE = '\uF8FF';
@@ -81,7 +81,7 @@ final class PlaceholderPromptTemplates implements ClewPromptTemplates {
    * @param classLoader the class loader {@link #load} reads templates through; {@code null} means
    *     Spring's default class loader
    */
-  PlaceholderPromptTemplates(ClassLoader classLoader) {
+  public PlaceholderPromptTemplates(ClassLoader classLoader) {
     this.classLoader = classLoader;
   }
 

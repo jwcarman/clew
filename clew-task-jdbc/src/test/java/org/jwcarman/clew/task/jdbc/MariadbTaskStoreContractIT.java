@@ -25,14 +25,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.task.TaskStore;
-import org.jwcarman.clew.task.tck.TaskStoreContract;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mariadb.MariaDBContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @Testcontainers
-class MariadbTaskStoreContractIT extends TaskStoreContract {
+class MariadbTaskStoreContractIT extends JdbcTaskStoreContract {
 
   @Container
   private static final MariaDBContainer MARIADB =
@@ -68,7 +67,7 @@ class MariadbTaskStoreContractIT extends TaskStoreContract {
     private final Instant now = clock().instant().truncatedTo(ChronoUnit.MILLIS);
 
     @Test
-    void a_principal_differing_only_in_case_or_accent_owns_nothing() {
+    void an_owner_differing_only_in_case_or_accent_owns_nothing() {
       store.create(JdbcFixture.task(TASK_ID, ALICE, now, TTL));
 
       assertThat(store.cancel(TASK_ID, "ALICE", now)).isFalse();
@@ -77,7 +76,7 @@ class MariadbTaskStoreContractIT extends TaskStoreContract {
     }
 
     @Test
-    void a_principal_differing_only_in_trailing_spaces_is_another_principal() {
+    void an_owner_differing_only_in_trailing_spaces_is_another_owner() {
       store.create(JdbcFixture.task(TASK_ID, ALICE, now, TTL));
 
       assertThat(store.cancel(TASK_ID, ALICE + " ", now)).isFalse();

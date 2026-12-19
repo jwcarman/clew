@@ -27,8 +27,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * The sink of a task's handler. Nothing reaches a client through it: a progress report becomes the
  * task's status message, other notifications are dropped, and there is no response, since the
- * outcome is settled into the task. It reports a cancel once the task was cancelled, its lease was
- * lost, or the node is closing.
+ * outcome is settled into the task. A progress report made while the handler replays its journal is
+ * dropped too: the status already moved past it, and a takeover must not set it back. It reports a
+ * cancel once the task was cancelled, its lease was lost, or the node is closing.
  */
 public final class TaskSink implements ResponseSink {
 
@@ -36,25 +37,30 @@ public final class TaskSink implements ResponseSink {
 
   private final Consumer<String> statusMessages;
   private final BooleanSupplier cancelRequested;
+  private final BooleanSupplier replaying;
 
   /**
    * Creates the sink.
    *
    * @param statusMessages receives each progress report as a status message
    * @param cancelRequested whether the task's execution was told to stop
+   * @param replaying whether the handler is still replaying its journal
    */
-  TaskSink(Consumer<String> statusMessages, BooleanSupplier cancelRequested) {
+  TaskSink(
+      Consumer<String> statusMessages, BooleanSupplier cancelRequested, BooleanSupplier replaying) {
     this.statusMessages = Objects.requireNonNull(statusMessages, "statusMessages");
     this.cancelRequested = Objects.requireNonNull(cancelRequested, "cancelRequested");
+    this.replaying = Objects.requireNonNull(replaying, "replaying");
   }
 
   /**
    * Turns {@code notifications/progress} into a status message: the report's message if it has one,
-   * otherwise {@code <progress>/<total>}, or {@code <progress>} with no total.
+   * otherwise {@code <progress>/<total>}, or {@code <progress>} with no total. A report made while
+   * the handler replays is dropped.
    */
   @Override
   public void notify(JsonRpcNotification n) {
-    if (!PROGRESS.equals(n.method()) || n.params() == null) {
+    if (!PROGRESS.equals(n.method()) || n.params() == null || replaying.getAsBoolean()) {
       return;
     }
     statusMessages.accept(statusMessage(n.params()));

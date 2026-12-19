@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task.jdbc;
 
 import java.util.regex.Pattern;
+import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 

@@ -463,7 +463,7 @@ class ReplayIT {
     }
 
     @Test
-    void tampered_token_is_32602_http_200() {
+    void tampered_token_is_32602_http_400() {
       String state = state(main().first("ask"));
       String tampered = tamper(state);
       List<HttpResponse<String>> responses = new ArrayList<>();
@@ -471,7 +471,7 @@ class ReplayIT {
       List<ILoggingEvent> warnings =
           warnings(() -> responses.add(main().retry("ask", tampered, WHO_ADA)));
 
-      assertRpcError(responses.get(0), 200, -32602, "Invalid requestState");
+      assertRpcError(responses.get(0), 400, -32602, "Invalid requestState");
       assertThat(warnings).isEmpty();
     }
 
@@ -510,7 +510,7 @@ class ReplayIT {
       List<ILoggingEvent> warnings =
           warnings(() -> responses.add(other.retry("ask", state, WHO_ADA)));
 
-      assertRpcError(responses.get(0), 200, -32602, "Invalid requestState");
+      assertRpcError(responses.get(0), 400, -32602, "Invalid requestState");
       assertThat(warnings).hasSize(1);
       assertThat(warnings.get(0).getLevel()).isEqualTo(Level.WARN);
       assertThat(warnings.get(0).getFormattedMessage())
@@ -524,7 +524,7 @@ class ReplayIT {
       HttpResponse<String> bob = main().call("ask", ELICITING, "bob", state, WHO_ADA);
       HttpResponse<String> alice = main().call("ask", ELICITING, "alice", state, WHO_ADA);
 
-      assertRpcError(bob, 200, -32602, "requestState does not match this request");
+      assertRpcError(bob, 400, -32602, "requestState does not match this request");
       assertThat(text(alice)).isEqualTo("Hello, Ada");
     }
   }
@@ -551,7 +551,7 @@ class ReplayIT {
 
       HttpResponse<String> response = main().retry("drifty", state, WHO_ADA);
 
-      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.statusCode()).isEqualTo(400);
       JsonNode error = message(response).get("error");
       assertThat(error.get("code").asInt()).isEqualTo(-32602);
       assertThat(error.get("message").asString())

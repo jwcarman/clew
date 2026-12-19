@@ -13,10 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task.redis;
 
+import java.time.Clock;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
+import org.jwcarman.clew.autoconfigure.task.ConditionalOnClewTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.redis.RedisTaskStore;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -54,8 +59,13 @@ public class ClewRedisTaskStoreAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(TaskStore.class)
     RedisTaskStore clewTaskStore(
-        RedisConnectionFactory connectionFactory, ClewRedisTaskStoreProperties properties) {
-      return new RedisTaskStore(new StringRedisTemplate(connectionFactory), properties.keyPrefix());
+        RedisConnectionFactory connectionFactory,
+        ClewRedisTaskStoreProperties properties,
+        ObjectProvider<Clock> applicationClock) {
+      return new RedisTaskStore(
+          new StringRedisTemplate(connectionFactory),
+          properties.keyPrefix(),
+          ClewEngineAutoConfiguration.clock(applicationClock));
     }
   }
 }

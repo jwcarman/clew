@@ -13,12 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task.jdbc;
 
 import java.time.Clock;
 import javax.sql.DataSource;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
+import org.jwcarman.clew.autoconfigure.task.ConditionalOnClewTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -53,8 +57,12 @@ public class ClewJdbcTaskStoreAutoConfiguration {
     /** The JDBC-backed task store, unless the application defines its own. */
     @Bean
     @ConditionalOnMissingBean(TaskStore.class)
-    JdbcTaskStore clewTaskStore(DataSource dataSource, ClewJdbcTaskStoreProperties properties) {
-      return new JdbcTaskStore(dataSource, properties.tableName(), Clock.systemUTC());
+    JdbcTaskStore clewTaskStore(
+        DataSource dataSource,
+        ClewJdbcTaskStoreProperties properties,
+        ObjectProvider<Clock> applicationClock) {
+      return new JdbcTaskStore(
+          dataSource, properties.tableName(), ClewEngineAutoConfiguration.clock(applicationClock));
     }
   }
 }

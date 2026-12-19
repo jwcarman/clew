@@ -52,7 +52,8 @@ import tools.jackson.databind.node.ObjectNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class TaskTakeoverTest {
 
-  private static final String ID = "task-1";
+  private static final String ID = "task-1-000000000000000";
+  private static final String SHORT_ID = "task-1-0";
 
   private final ManualClock clock = new ManualClock(T0);
   private final InMemoryTaskStore store = new InMemoryTaskStore(clock);
@@ -93,6 +94,13 @@ class TaskTakeoverTest {
   private List<String> warnings() {
     return logs.list.stream()
         .filter(e -> e.getLevel() == Level.WARN)
+        .map(ILoggingEvent::getFormattedMessage)
+        .toList();
+  }
+
+  private List<String> infos() {
+    return logs.list.stream()
+        .filter(e -> e.getLevel() == Level.INFO)
         .map(ILoggingEvent::getFormattedMessage)
         .toList();
   }
@@ -195,23 +203,18 @@ class TaskTakeoverTest {
     }
 
     @Test
-    void a_task_whose_tool_is_gone_fails_as_lost() throws InterruptedException {
+    void a_task_whose_tool_is_gone_is_left_alone() throws InterruptedException {
       store.create(claimed(ID, NODE_A, TakeoverPolicy.RESUME));
       clock.advance(LEASE);
+      TaskRecord before = stored();
 
-      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> null);
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(before, tool -> null);
       threads.joinAll();
 
-      assertThat(taken).isPresent();
-      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().outcome().get("message").asString())
-          .isEqualTo("Task execution was lost");
-      assertThat(warnings())
-          .singleElement()
-          .asString()
-          .contains(ID)
-          .contains("'job'")
-          .contains("node-b");
+      assertThat(taken).isEmpty();
+      assertThat(stored()).isEqualTo(before);
+      assertThat(warnings()).isEmpty();
+      assertThat(threads.threads()).isEmpty();
     }
   }
 
@@ -234,6 +237,21 @@ class TaskTakeoverTest {
       assertThat(stored().phase().outcome()).isEqualTo(lost);
       assertThat(stored().lease()).isNull();
       assertThat(asked).isFalse();
+      assertThat(threads.threads()).isEmpty();
+    }
+
+    @Test
+    void a_node_without_the_tool_still_fails_a_lost_fail_policy_task() {
+      // The execution is lost whichever node notices, so failing it needs no tool.
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.FAIL));
+      clock.advance(LEASE);
+
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> null);
+
+      assertThat(taken).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome().get("message").asString())
+          .isEqualTo("Task execution was lost");
       assertThat(threads.threads()).isEmpty();
     }
   }
@@ -267,6 +285,61 @@ class TaskTakeoverTest {
       assertThat(nodeB.takeOverIfAbandoned(parked, never(asked))).isEmpty();
       assertThat(stored()).isEqualTo(parked);
       assertThat(asked).isFalse();
+    }
+  }
+
+  @Nested
+  class Lifecycle_logs {
+
+    @Test
+    void takeover_is_logged_at_info() throws InterruptedException {
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.RESUME));
+      clock.advance(LEASE.plusSeconds(5));
+
+      nodeB.takeOverIfAbandoned(stored(), tool -> (task, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(infos())
+          .singleElement()
+          .asString()
+          .contains(SHORT_ID)
+          .doesNotContain(ID)
+          .contains("'job'")
+          .contains(NODE_A)
+          .contains(NODE_B)
+          .contains("5000 ms");
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_policy_failure_is_logged_at_warn() {
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.FAIL));
+      clock.advance(LEASE.plusSeconds(5));
+
+      nodeB.takeOverIfAbandoned(stored(), tool -> (task, ctx) -> RESULT);
+
+      assertThat(warnings())
+          .singleElement()
+          .asString()
+          .contains(SHORT_ID)
+          .doesNotContain(ID)
+          .contains("'job'")
+          .contains(NODE_A)
+          .contains("5000 ms")
+          .contains("Task execution was lost");
+      assertThat(infos()).isEmpty();
+    }
+
+    @Test
+    void a_claim_of_a_task_that_never_ran_is_not_a_takeover() throws InterruptedException {
+      store.create(claimed(ID, NODE_A, TakeoverPolicy.FAIL).withLease(null));
+
+      nodeB.takeOverIfAbandoned(stored(), tool -> (task, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(infos()).isEmpty();
+      assertThat(warnings()).isEmpty();
     }
   }
 }

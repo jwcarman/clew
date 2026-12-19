@@ -17,8 +17,10 @@ package org.jwcarman.clew.task.jdbc;
 
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.json;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.millis;
+import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.ownerHash;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.text;
 
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,7 +31,9 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
@@ -49,9 +53,10 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A {@link TaskStore} in a relational database. Each task is one row, with a column for each part
- * of the task; the schemas for PostgreSQL, MySQL and H2 ship in this module as {@code
- * org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, applied by the Liquibase changelog beside
- * them. The store never runs DDL itself.
+ * of the task; the schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2 ship in
+ * this module as {@code org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, applied by the
+ * Liquibase changelog beside them, which migratory runs at startup (or the application includes in
+ * its own changelog). The store never runs DDL itself.
  *
  * <p>Every operation is one conditional {@code UPDATE} that checks its guard in its {@code WHERE}
  * clause and sets only the columns its effect changes: a lease renewal writes the lease and leaves
@@ -64,16 +69,22 @@ import tools.jackson.databind.node.ObjectNode;
  * The data source must therefore be able to hand out a second connection to a thread that already
  * holds one.
  *
- * <p>A task whose ttl is up reads as absent. Expired rows are deleted after a successful {@link
- * #create}, at most once a minute, in a transaction of their own; that only collects garbage, since
- * the engine decides what counts as expired. A sweep that fails is logged at WARN and does not fail
- * the create, whose task is already stored.
+ * <p>A task whose ttl is up, by the store's clock, reads as absent. Expired rows are deleted after
+ * a successful {@link #create}, at most once a minute, in a transaction of their own; that only
+ * collects garbage, since reads already treat them as absent. A sweep that fails is logged at WARN
+ * and does not fail the create, whose task is already stored.
  */
 public final class JdbcTaskStore implements TaskStore {
 
   private static final Logger LOG = LoggerFactory.getLogger(JdbcTaskStore.class);
   private static final Duration SWEEP_INTERVAL = Duration.ofMinutes(1);
   private static final String TASK_ID_ARG = "taskId";
+
+  /** How many times a create is made in all, when the database keeps choosing it as a victim. */
+  static final int INSERT_TRIES = 5;
+
+  /** The SQLState of a transaction rolled back as a deadlock or serialization victim. */
+  private static final String DEADLOCK = "40001";
 
   private final JdbcTaskStatements sql;
   private final JdbcTemplate jdbc;
@@ -101,15 +112,22 @@ public final class JdbcTaskStore implements TaskStore {
     this.lastSweep = new AtomicReference<>(clock.instant());
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>The task is one {@code INSERT}; a duplicate key is the existing task, and nothing is read
+   * first. On MySQL and MariaDB (InnoDB), concurrent inserts of one ID can deadlock: each takes a
+   * shared lock on the duplicate index record (a row an earlier delete left delete-marked, until it
+   * is purged), and each then needs an exclusive lock to insert. The database rolls one back with
+   * SQLState {@code 40001} and the other goes on. The rolled-back insert stored nothing, so it is
+   * made again, at most five times in all: it then either stores the task or finds the winner's row
+   * and fails as the task already existing.
+   */
   @Override
   public TaskRecord create(TaskRecord initial) {
     Objects.requireNonNull(initial, "initial");
     Object[] values = JdbcTaskColumns.values(initial);
-    try {
-      inTransaction(() -> jdbc.update(sql.insert, values));
-    } catch (DuplicateKeyException _) {
-      throw new IllegalStateException("Task already exists: " + initial.taskId());
-    }
+    insert(initial.taskId(), values);
     sweepIfDue();
     return initial;
   }
@@ -154,6 +172,12 @@ public final class JdbcTaskStore implements TaskStore {
   public boolean renewLease(String taskId, Lease held, Lease next) {
     Objects.requireNonNull(next, "next");
     return fenced(sql.renewLease, taskId, held, text(next.owner()), millis(next.expiresAt()));
+  }
+
+  @Override
+  public boolean releaseLease(String taskId, Lease held, Instant now) {
+    Objects.requireNonNull(now, "now");
+    return fenced(sql.releaseLease, taskId, held, millis(now));
   }
 
   @Override
@@ -211,11 +235,11 @@ public final class JdbcTaskStore implements TaskStore {
    */
   @Override
   public Optional<TaskRecord> resume(
-      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+      String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
     Objects.requireNonNull(taskId, TASK_ID_ARG);
     Objects.requireNonNull(inputResponses, "inputResponses");
     Objects.requireNonNull(now, "now");
-    String statement = principal == null ? sql.resumeAnonymous : sql.resumeNamed;
+    String statement = owner == null ? sql.resumeAnonymous : sql.resumeNamed;
     return inTransaction(() -> {
       List<String> pending =
           jdbc.queryForList(sql.pendingKey, String.class, text(taskId), millis(now));
@@ -239,8 +263,8 @@ public final class JdbcTaskStore implements TaskStore {
                   text(taskId),
                   text(key),
                   millis(now)));
-      if (principal != null) {
-        values.add(text(principal));
+      if (owner != null) {
+        values.add(text(owner));
       }
       return jdbc.update(statement, values.toArray()) == 1
           ? read(sql.select, text(taskId))
@@ -249,15 +273,74 @@ public final class JdbcTaskStore implements TaskStore {
   }
 
   @Override
-  public boolean cancel(String taskId, String principal, Instant now) {
+  public boolean cancel(String taskId, String owner, Instant now) {
     Objects.requireNonNull(taskId, TASK_ID_ARG);
     Objects.requireNonNull(now, "now");
     Object[] values =
-        principal == null
+        owner == null
             ? new Object[] {millis(now), text(taskId), millis(now)}
-            : new Object[] {millis(now), text(taskId), millis(now), text(principal)};
-    String statement = principal == null ? sql.cancelAnonymous : sql.cancelNamed;
+            : new Object[] {millis(now), text(taskId), millis(now), text(owner)};
+    String statement = owner == null ? sql.cancelAnonymous : sql.cancelNamed;
     return applied(inTransaction(() -> jdbc.update(statement, values)));
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Two {@code SELECT}s in one transaction over the rows that are neither terminal nor expired:
+   * the total, which the schemas' index on {@code (state, expires_at)} serves, and the owner's,
+   * which their index on {@code (owner_hash, state, expires_at)} serves, the owner itself compared
+   * exactly as well. The owner's count is read second, so a create between the two can make it
+   * exceed the total; it is clamped to the total.
+   */
+  @Override
+  public ActiveCounts countActive(String owner, Instant now) {
+    Objects.requireNonNull(now, "now");
+    String ownerStatement = owner == null ? sql.countOwnerAnonymous : sql.countOwnerNamed;
+    Object[] ownerValues =
+        owner == null
+            ? new Object[] {millis(now)}
+            : new Object[] {text(ownerHash(owner)), text(owner), millis(now)};
+    return inTransaction(() -> {
+      long total = count(sql.countActive, millis(now));
+      long owners = count(ownerStatement, ownerValues);
+      return ActiveCounts.builder().owner(Math.min(owners, total)).total(total).build();
+    });
+  }
+
+  /** Runs a {@code COUNT(*)} query. */
+  private long count(String statement, Object... values) {
+    return Objects.requireNonNullElse(jdbc.queryForObject(statement, Long.class, values), 0L);
+  }
+
+  /** Inserts the task's row, again after each deadlock while tries are left. */
+  private void insert(String taskId, Object[] values) {
+    for (int tries = 1; ; tries++) {
+      try {
+        inTransaction(() -> jdbc.update(sql.insert, values));
+        return;
+      } catch (DuplicateKeyException _) {
+        throw new IllegalStateException("Task already exists: " + TaskIds.shortId(taskId));
+      } catch (DataAccessException e) {
+        if (tries == INSERT_TRIES || !deadlocked(e)) {
+          throw e;
+        }
+        LOG.debug(
+            "Creating task {} deadlocked with a concurrent create; trying again",
+            TaskIds.shortId(taskId));
+      }
+    }
+  }
+
+  /** Whether the database rolled the statement back as a deadlock victim (SQLState 40001). */
+  private static boolean deadlocked(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof SQLException sqlException
+          && DEADLOCK.equals(sqlException.getSQLState())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

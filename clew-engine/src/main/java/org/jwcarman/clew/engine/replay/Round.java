@@ -523,6 +523,14 @@ public final class Round {
     return result(key, tree, type);
   }
 
+  /**
+   * Whether the round is still replaying its journal: a recorded entry lies ahead of the handler's
+   * next step or elicit. Call it on the handler's thread.
+   */
+  public boolean replaying() {
+    return journal.at(position).isPresent();
+  }
+
   /** Whether an unanswered elicit suspended this round. */
   public boolean suspended() {
     return suspended;

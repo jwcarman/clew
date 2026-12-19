@@ -36,6 +36,7 @@ final class TaskFixtures {
             JsonNodeFactory.instance.objectNode(),
             JsonNodeFactory.instance.objectNode(),
             ALICE,
+            JsonNodeFactory.instance.objectNode(),
             TakeoverPolicy.RESUME,
             T0,
             ttl);

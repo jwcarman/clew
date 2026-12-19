@@ -18,9 +18,8 @@ package org.jwcarman.clew.task.jdbc;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.jwcarman.clew.engine.task.TaskStore;
-import org.jwcarman.clew.task.tck.TaskStoreContract;
 
-class JdbcTaskStoreH2ContractTest extends TaskStoreContract {
+class JdbcTaskStoreH2ContractTest extends JdbcTaskStoreContract {
 
   private static final DataSource DATA_SOURCE = JdbcFixture.h2("contract");
 

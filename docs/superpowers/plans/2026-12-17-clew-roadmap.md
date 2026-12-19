@@ -7,7 +7,7 @@ is built as a sequence of milestone plans.
 - Each milestone ends with working, tested software.
 - Each gets its own detailed plan, written when the previous milestone
   lands, so it can build on what actually exists.
-- Milestones 1 to 7 have detailed plans so far.
+- Milestones 1 to 8, with 6a to 6c, have detailed plans so far. Order after 6a: the autoconfigure package split, then M7, then 6b and 6c, then 7a (James, 2026-12-18).
 
 | # | Milestone | Ends with | Design § |
 |---|---|---|---|
@@ -17,12 +17,18 @@ is built as a sequence of milestone plans.
 | 4 | **Tasks, single node** | `@ClewTask` decision rule, `TaskStore` SPI and in-memory store, task runner with leases and heartbeats, takeover (`RESUME`/`FAIL`), cancellation by interrupt, ownership checks, the isolated wire-mapping package; conformance for the tasks scenarios | 9 |
 | 5 | **Durable task stores and multi-node** ([plan](2026-12-18-clew-m5-task-stores.md)) | `clew-task-redis`, `clew-task-jdbc` and the `clew-task-tck` contract kit; Testcontainers multi-node tests over Redis and PostgreSQL (takeover resumes at the first unfinished step, cancel seen by the node holding the lease on its heartbeat, exactly-once resume, foreign-principal isolation across nodes); the M4 carry-overs | 9, 14 |
 | 6 | **Prompt templates** ([plan](2026-12-18-clew-m6-prompt-templates.md)) | `ClewPromptTemplate` and `ClewPromptTemplates` in `clew-api`; a default engine on Spring's `PropertyPlaceholderHelper` (`${name}`, `${name:default}`, escaping); `${...}` placeholders in annotation metadata resolved by the scanner; Mustache deferred to after 1.0 | 1, 7 |
+| 6a | **Tasks hardening** ([plan](2026-12-18-clew-tasks-hardening.md)) | The Fable tasks review's fixes: store-write resilience, runner correctness and lifecycle logs, the clock bound and a pluggable `Clock`, the `TaskStore` SPI reshape (owner and attributes, attempts, lease release), active-task caps, a wider TCK | 9 |
+| 6b | **0.1.0 polish** ([plan](2026-12-18-clew-polish.md)) | Required record fields in schemas, server `instructions`, `serverInfo` on every response, tool hints and icons | 7 |
+| 6c | **Schemas and forms** ([plan](2026-12-18-clew-schemas-and-forms.md)) | Jakarta and Swagger annotations as schema keywords, every tool call validated against its advertised schema, opt-in output validation, richer elicitation forms with runtime defaults and choices | 7, 8 |
 | 7 | **Slim OAuth2** ([plan](2026-12-18-clew-m7-oauth2.md)) | `clew-oauth2`: everything the MCP 2026-07-28 authorization spec requires of a server (the plan maps every server MUST/SHOULD to a task or a reason it is another party's): resource-server token validation, audience binding (RFC 8707), no token passthrough, RFC 9728 metadata, `WWW-Authenticate` on 401 and `insufficient_scope` on 403; identity in `RequestContext` | 11 |
-| 8 | **Native and observability** | Build-time tool schemas and AOT hints; Micrometer observations and MDC; native CI running conformance and a tasks smoke test against the native binary; JMH benchmark of the `tools/call` path with a CI regression budget | 12, 13 |
-| 9 | **1.0 release** | Docs site with the clew brand kit, "coming from mocapi" guide, README, CHANGELOG; release via `cutting-oss-release`; one-line pointer added to mocapi's README | 18, 19 |
+| 7a | **Guards and Who** | A guard SPI (per-handler authorization: unpermitted handlers hidden from lists, calls denied before they run) and `clew-who`: Who's stable identity as the `ClewIdentity`, so one user owns the same tasks whatever credential they present, and `@RequiresPermission` on handlers backed by Who's permissions, with Who's security chain on the MCP endpoint alongside clew-oauth2's metadata (James, 2026-12-18) | 11 |
+| — | **MCP Apps and A2UI** (unscheduled) | `clew-apps`: the MCP Apps server half (the `io.modelcontextprotocol/ui` capability, `ui://` resources from inline HTML or a classpath bundle, tool-to-UI links with CSP and sandbox, fail-fast on dangling links). `clew-apps-a2ui`: a built-in, self-contained renderer app on `a2ui-chakra`, tools that return A2UI surfaces as structured content, a Java A2UI builder, actions that round-trip through `@ClewTool` methods, and forms from tool input schemas via `a2ui-schema-form`. Prior art: mocapi `mocapi-apps` (ADRs 0033, 0036), `a2ui-app-spike`, `a2ui-agent`. Wanted on the roadmap; timing undecided (James, 2026-12-18) | — |
+| 8 | **stdio transport** ([plan](2026-12-18-clew-m8-stdio.md)) | `clew-stdio`: the MCP 2026-07-28 stdio transport (newline-delimited JSON-RPC on stdin and stdout, logs only on stderr) on the same engine contract as `clew-http`; its own starter; conformance over stdio where the suite supports it | 5, 10 |
+| 9 | **Native and observability** | Build-time tool schemas and AOT hints; Micrometer observations and MDC; native CI running conformance and a tasks smoke test against the native binary; JMH benchmark of the `tools/call` path with a CI regression budget | 12, 13 |
+| 10 | **0.1.0, then 1.0** | Docs site with the clew brand kit, "coming from mocapi" guide, README, CHANGELOG; 0.1.0 released via `cutting-oss-release`; 0.1.x releases work out the kinks found in real use; 1.0 follows, with the one-line pointer added to mocapi's README | 18, 19 |
 
 **Parallel track:** the brand kit (`oss-brand-kit` skill, design §18) can
-be made at any time before milestone 9. It shares no files with the code.
+be made at any time before milestone 10. It shares no files with the code.
 
 ## After 1.0
 

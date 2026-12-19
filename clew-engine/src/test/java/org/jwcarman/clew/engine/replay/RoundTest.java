@@ -251,6 +251,40 @@ class RoundTest {
   }
 
   @Nested
+  class Replaying {
+
+    @Test
+    void a_fresh_round_is_not_replaying() {
+      Round round = fresh();
+
+      assertThat(round.replaying()).isFalse();
+      round.step("a", String.class, key -> "A");
+      assertThat(round.replaying()).isFalse();
+    }
+
+    @Test
+    void a_round_replays_until_it_reaches_the_end_of_its_journal() {
+      Round round = round(answeredName());
+
+      assertThat(round.replaying()).isTrue();
+      round.step("a", String.class, never());
+      assertThat(round.replaying()).isTrue();
+      round.elicit(KEY, MESSAGE, Name.class);
+      assertThat(round.replaying()).isFalse();
+    }
+
+    @Test
+    void a_pending_elicit_is_still_part_of_the_replay() {
+      Round round = round(pendingName(), ADA);
+
+      round.step("a", String.class, never());
+      assertThat(round.replaying()).isTrue();
+      round.elicit(KEY, MESSAGE, Name.class);
+      assertThat(round.replaying()).isFalse();
+    }
+  }
+
+  @Nested
   class Steps {
 
     @Test

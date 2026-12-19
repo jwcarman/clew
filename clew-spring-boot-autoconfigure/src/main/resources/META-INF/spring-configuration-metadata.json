@@ -22,13 +22,13 @@
     },
     {
       "name": "clew.tasks.redis",
-      "type": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties"
+      "type": "org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties"
     },
     {
       "name": "clew.tasks.jdbc",
-      "type": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties"
+      "type": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties"
     },
     {
       "name": "clew.banner",
@@ -133,7 +133,7 @@
     {
       "name": "clew.tasks.heartbeat-interval",
       "type": "java.time.Duration",
-      "description": "How often a node renews the leases it holds; must be positive and less than clew.tasks.lease-duration.",
+      "description": "How often a node renews the leases it holds; must be positive and at most half of clew.tasks.lease-duration; node clocks must agree within the lease duration minus this.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
       "defaultValue": "10s"
     },
@@ -171,17 +171,38 @@
       "defaultValue": "1s"
     },
     {
+      "name": "clew.tasks.max-attempts",
+      "type": "int",
+      "description": "The most times a task is started; at least 1. Its first execution counts, and so does every start after it ran: crashes and graceful restarts both count, input rounds do not. A start past the limit fails the task with \"Task exceeded its attempts\" instead of running it.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
+      "defaultValue": 5
+    },
+    {
+      "name": "clew.tasks.max-active",
+      "type": "int",
+      "description": "The most active tasks, neither terminal nor expired, across the cluster; at least 1. A task tool call over it fails with JSON-RPC error -32000 \"Too many active tasks\", and no task is stored. A node never passes it; calls racing on other nodes at the same instant can, by about one per node. Finished tasks do not count.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
+      "defaultValue": 10000
+    },
+    {
+      "name": "clew.tasks.max-active-per-owner",
+      "type": "int",
+      "description": "The most active tasks of one owner; at least 1. The anonymous tasks count as one owner. Over it, a call fails as over clew.tasks.max-active.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
+      "defaultValue": 100
+    },
+    {
       "name": "clew.tasks.redis.key-prefix",
       "type": "java.lang.String",
-      "description": "What every task's Redis key starts with, when clew-task-redis keeps the tasks; the task ID follows it.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
-      "defaultValue": "clew:task:"
+      "description": "What every Redis key of the task store starts with, when clew-task-redis keeps the tasks: tasks are at <prefix>task:<id>. It carries a Redis Cluster hash tag, so all the store's keys share one slot; a prefix without a non-empty {...} is wrapped in braces.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties",
+      "defaultValue": "{clew:tasks}:"
     },
     {
       "name": "clew.tasks.jdbc.table-name",
       "type": "java.lang.String",
       "description": "The table that keeps the tasks, when clew-task-jdbc keeps them: an identifier, optionally schema-qualified. Create it from the schema script for your database; clew never runs DDL.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties",
       "defaultValue": "clew_task"
     },
     {

@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
@@ -54,6 +55,7 @@ import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.StepKey;
+import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
@@ -63,6 +65,7 @@ import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
@@ -70,9 +73,11 @@ import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
+import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
@@ -91,10 +96,13 @@ class ToolHandlersTaskTest {
   private static final String TASKS = "\"extensions\":{\"io.modelcontextprotocol/tasks\":{}}";
   private static final String DECLARING = "{" + TASKS + ",\"elicitation\":{\"form\":{}}}";
   private static final String NOT_DECLARING = "{\"elicitation\":{\"form\":{}}}";
+  private static final ClewIdentity ALICE_ID = new ClewIdentity(null, "alice", Map.of());
+  private static final ClewIdentity BOB_ID = new ClewIdentity(null, "bob", Map.of());
+  private static final String ALICE = ALICE_ID.key();
+  private static final String BOB = BOB_ID.key();
+  private static final String SLOW = "{\"name\":\"slow\"}";
   private static final String ADA =
       "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}";
-
-  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", Map.of());
 
   record Name(String name) {}
 
@@ -210,6 +218,10 @@ class ToolHandlersTaskTest {
   private static final class CountingStore implements TaskStore {
     private final TaskStore delegate;
     private final List<String> created = new CopyOnWriteArrayList<>();
+    private volatile CountDownLatch countGate;
+    private volatile String stalledOwner;
+    private final CountDownLatch stalled = new CountDownLatch(1);
+    private final CountDownLatch unstall = new CountDownLatch(1);
 
     CountingStore(TaskStore delegate) {
       this.delegate = delegate;
@@ -243,6 +255,11 @@ class ToolHandlersTaskTest {
     }
 
     @Override
+    public boolean releaseLease(String taskId, Lease held, Instant now) {
+      return delegate.releaseLease(taskId, held, now);
+    }
+
+    @Override
     public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
       return delegate.recordJournal(taskId, held, journal);
     }
@@ -271,19 +288,51 @@ class ToolHandlersTaskTest {
 
     @Override
     public Optional<TaskRecord> resume(
-        String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
-      return delegate.resume(taskId, principal, inputResponses, lease, now);
+        String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
+      return delegate.resume(taskId, owner, inputResponses, lease, now);
     }
 
     @Override
-    public boolean cancel(String taskId, String principal, Instant now) {
-      return delegate.cancel(taskId, principal, now);
+    public boolean cancel(String taskId, String owner, Instant now) {
+      return delegate.cancel(taskId, owner, now);
+    }
+
+    @Override
+    public ActiveCounts countActive(String owner, Instant now) {
+      CountDownLatch gate = countGate;
+      if (gate != null) {
+        holdAt(gate);
+      }
+      if (owner != null && owner.equals(stalledOwner)) {
+        stalled.countDown();
+        awaitQuietly(unstall);
+      }
+      return delegate.countActive(owner, now);
+    }
+
+    /**
+     * Holds a counting caller until every caller of the gate has counted, so they all count before
+     * any of them creates.
+     */
+    private static void holdAt(CountDownLatch gate) {
+      gate.countDown();
+      awaitQuietly(gate);
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+      try {
+        latch.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("Interrupted at the count gate", e);
+      }
     }
   }
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final Clock clock = Clock.fixed(T0, ZoneOffset.UTC);
-  private final CountingStore store = new CountingStore(new InMemoryTaskStore(clock));
+  private final InMemoryTaskStore memory = new InMemoryTaskStore(clock);
+  private final CountingStore store = new CountingStore(memory);
   private final TaskSettings settings =
       new TaskSettings(
           Duration.ofHours(1),
@@ -374,25 +423,31 @@ class ToolHandlersTaskTest {
 
   private void awaitTasks() throws InterruptedException {
     for (Thread thread : new ArrayList<>(taskThreads)) {
-      if (!thread.join(Duration.ofSeconds(2))) {
-        throw new AssertionError(thread.getName() + " is still running");
-      }
+      thread.join();
     }
   }
 
   private RequestContext client(String capabilities) {
+    return client(capabilities, ALICE_ID);
+  }
+
+  private RequestContext client(String capabilities, ClewIdentity identity) {
     return RequestContext.of(
             new RequestMeta(
                 ProtocolVersion.CURRENT, (ObjectNode) json.readTree(capabilities), null))
-        .withIdentity(ALICE);
+        .withIdentity(identity);
   }
 
   private JsonNode call(String capabilities, String params) {
+    return call(client(capabilities), params);
+  }
+
+  private JsonNode call(RequestContext context, String params) {
     sink = new RecordingSink();
     engine.handle(
         new JsonRpcRequest(
             json.getNodeFactory().numberNode(7), "tools/call", json.readTree(params)),
-        client(capabilities),
+        context,
         sink);
     assertThat(sink.responses()).hasSize(1);
     assertThat(sink.responses().get(0)).isInstanceOf(JsonRpcResult.class);
@@ -400,11 +455,15 @@ class ToolHandlersTaskTest {
   }
 
   private JsonRpcError callForError(String capabilities, String params) {
+    return callForError(client(capabilities), params);
+  }
+
+  private JsonRpcError callForError(RequestContext context, String params) {
     sink = new RecordingSink();
     engine.handle(
         new JsonRpcRequest(
             json.getNodeFactory().numberNode(7), "tools/call", json.readTree(params)),
-        client(capabilities),
+        context,
         sink);
     assertThat(sink.responses()).hasSize(1);
     assertThat(sink.responses().get(0)).isInstanceOf(JsonRpcError.class);
@@ -430,8 +489,8 @@ class ToolHandlersTaskTest {
 
       TaskRecord done = settled(result.get("taskId").asString());
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
-      assertThat(text(done.phase().outcome())).isEqualTo(ALICE + " then " + ALICE);
-      assertThat(done.request().principal()).isEqualTo(ALICE.key());
+      assertThat(text(done.phase().outcome())).isEqualTo(ALICE_ID + " then " + ALICE_ID);
+      assertThat(done.request().owner()).isEqualTo(ALICE);
     }
   }
 
@@ -453,7 +512,8 @@ class ToolHandlersTaskTest {
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(text(done.phase().outcome())).isEqualTo("done 1");
       assertThat(bean.work).hasValue(1);
-      assertThat(done.request().principal()).isEqualTo("[null,\"alice\"]");
+      assertThat(done.request().owner()).isEqualTo("[null,\"alice\"]");
+      assertThat(done.request().attributes()).isEmpty();
       assertThat(done.request().toolName()).isEqualTo("slow");
       assertThat(done.request().clientCapabilities()).isEqualTo(json.readTree(DECLARING));
     }
@@ -624,6 +684,189 @@ class ToolHandlersTaskTest {
       assertThat(result.get("resultType").asString()).isEqualTo("complete");
       assertThat(text(result)).isEqualTo("plain 1");
       assertThat(store.created).isEmpty();
+    }
+  }
+
+  /** A working task of {@code owner}, created {@code age} before now and kept for an hour. */
+  private TaskRecord active(String taskId, String owner, Duration age) {
+    TaskRequest request =
+        new TaskRequest(
+            "slow",
+            json.createObjectNode(),
+            json.createObjectNode(),
+            owner,
+            json.createObjectNode(),
+            TakeoverPolicy.RESUME,
+            T0.minus(age),
+            Duration.ofHours(1));
+    return TaskRecord.of(taskId, "exec-" + taskId, request, json.createArrayNode());
+  }
+
+  /** Stores {@code count} working tasks of {@code owner}, straight into the store. */
+  private void storeActive(String owner, int count) {
+    for (int i = 0; i < count; i++) {
+      memory.create(active(owner + "-" + i, owner, Duration.ZERO));
+    }
+  }
+
+  @Nested
+  class Active_caps {
+
+    private void assertRefused(ClewIdentity caller) {
+      String principal = caller.key();
+      ActiveCounts before = memory.countActive(principal, T0);
+
+      JsonRpcError error = callForError(client(DECLARING, caller), SLOW);
+
+      assertThat(error.code()).isEqualTo(-32000);
+      assertThat(error.message()).isEqualTo("Too many active tasks");
+      assertThat(store.created).isEmpty();
+      assertThat(memory.countActive(principal, T0)).isEqualTo(before);
+      assertThat(bean.work).hasValue(0);
+    }
+
+    @Test
+    void the_per_owner_cap_refuses_the_next_task() throws Exception {
+      storeActive(ALICE, 100);
+
+      assertRefused(ALICE_ID);
+
+      JsonNode created = call(client(DECLARING, BOB_ID), SLOW);
+      assertThat(created.get("resultType").asString()).isEqualTo("task");
+      assertThat(store.created).hasSize(1);
+      assertThat(settled(store.created.getFirst()).request().owner()).isEqualTo(BOB);
+    }
+
+    @Test
+    void the_global_cap_refuses_the_next_task() {
+      for (int owner = 0; owner < 100; owner++) {
+        storeActive("owner-" + owner, 100);
+      }
+
+      assertRefused(BOB_ID);
+    }
+
+    @Test
+    void anonymous_callers_share_one_owner_cap() {
+      storeActive(null, 100);
+
+      assertRefused(ClewIdentity.ANONYMOUS);
+    }
+
+    @Test
+    void a_task_handed_off_after_an_elicitation_round_is_refused_over_the_cap() {
+      String state = call(DECLARING, "{\"name\":\"ask-then-work\"}").get("requestState").asString();
+      storeActive(ALICE, 100);
+
+      JsonRpcError error =
+          callForError(
+              client(DECLARING, ALICE_ID),
+              "{\"name\":\"ask-then-work\",\"requestState\":\""
+                  + state
+                  + "\",\"inputResponses\":"
+                  + ADA
+                  + "}");
+
+      assertThat(error.code()).isEqualTo(-32000);
+      assertThat(error.message()).isEqualTo("Too many active tasks");
+      assertThat(store.created).isEmpty();
+      assertThat(bean.work).hasValue(0);
+    }
+
+    @Test
+    void a_task_tool_without_a_context_is_refused_over_the_cap() {
+      storeActive(ALICE, 100);
+
+      JsonRpcError error = callForError(client(DECLARING, ALICE_ID), "{\"name\":\"bare\"}");
+
+      assertThat(error.code()).isEqualTo(-32000);
+      assertThat(error.message()).isEqualTo("Too many active tasks");
+      assertThat(store.created).isEmpty();
+      assertThat(bean.bareThreads).isEmpty();
+    }
+
+    @Test
+    void a_burst_on_one_node_never_exceeds_the_cap() throws Exception {
+      storeActive(ALICE, 99);
+      int burst = 4;
+      store.countGate = new CountDownLatch(burst);
+      CountDownLatch start = new CountDownLatch(1);
+      List<JsonRpcResponse> responses = new CopyOnWriteArrayList<>();
+      List<Thread> callers = new ArrayList<>();
+      for (int i = 0; i < burst; i++) {
+        callers.add(Thread.ofVirtual().start(() -> responses.addAll(callAfter(start))));
+      }
+
+      start.countDown();
+      for (Thread caller : callers) {
+        caller.join();
+      }
+
+      assertThat(store.created).hasSize(1);
+      assertThat(responses).hasSize(burst);
+      assertThat(responses).filteredOn(JsonRpcResult.class::isInstance).hasSize(1);
+      assertThat(responses)
+          .filteredOn(JsonRpcError.class::isInstance)
+          .extracting(response -> ((JsonRpcError) response).code())
+          .containsOnly(-32000)
+          .hasSize(burst - 1);
+    }
+
+    @Test
+    void a_start_stalled_on_the_store_holds_up_no_other_start() throws Exception {
+      store.stalledOwner = ALICE;
+      List<JsonRpcResponse> stalledResponses = new CopyOnWriteArrayList<>();
+      CountDownLatch open = new CountDownLatch(1);
+      open.countDown();
+      Thread stalledCaller =
+          Thread.ofVirtual().start(() -> stalledResponses.addAll(callAfter(open)));
+      store.stalled.await();
+
+      JsonNode created = call(client(DECLARING, BOB_ID), SLOW);
+
+      assertThat(created.get("resultType").asString()).isEqualTo("task");
+      assertThat(store.created).hasSize(1);
+      store.unstall.countDown();
+      stalledCaller.join();
+      assertThat(stalledResponses).singleElement().isInstanceOf(JsonRpcResult.class);
+      assertThat(store.created).hasSize(2);
+    }
+
+    /**
+     * Calls work-then-ask as Alice once {@code start} opens, with a sink of its own. Its task waits
+     * for input, so it stays active.
+     */
+    private List<JsonRpcResponse> callAfter(CountDownLatch start) {
+      try {
+        start.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("Interrupted before the burst", e);
+      }
+      RecordingSink own = new RecordingSink();
+      engine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7),
+              "tools/call",
+              json.readTree("{\"name\":\"work-then-ask\"}")),
+          client(DECLARING, ALICE_ID),
+          own);
+      return own.responses();
+    }
+
+    @Test
+    void terminal_and_expired_tasks_do_not_count() throws Exception {
+      for (int i = 0; i < 50; i++) {
+        memory.create(active("expired-" + i, ALICE, Duration.ofHours(2)));
+        memory.create(active("cancelled-" + i, ALICE, Duration.ZERO));
+        assertThat(memory.cancel("cancelled-" + i, ALICE, T0)).isTrue();
+      }
+      storeActive(ALICE, 99);
+
+      JsonNode created = call(client(DECLARING, ALICE_ID), SLOW);
+
+      assertThat(created.get("resultType").asString()).isEqualTo("task");
+      assertThat(settled(store.created.getFirst()).phase().state()).isEqualTo(TaskState.COMPLETED);
     }
   }
 

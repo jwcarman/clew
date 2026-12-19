@@ -258,10 +258,10 @@ class ClewHttpControllerTest {
     }
 
     @Test
-    void other_json_rpc_errors_are_http_200_with_the_error_body() throws Exception {
+    void invalid_params_is_http_400_with_the_error_body() throws Exception {
       MockHttpServletResponse response = exchange(call("test/fail"));
 
-      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getStatus()).isEqualTo(400);
       assertThat(body(response).path("error").path("code").asInt())
           .isEqualTo(ErrorCodes.INVALID_PARAMS);
     }

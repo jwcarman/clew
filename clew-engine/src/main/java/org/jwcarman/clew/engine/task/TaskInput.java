@@ -21,6 +21,11 @@ import tools.jackson.databind.JsonNode;
 /**
  * The input a task is waiting for, or has just been given. The responses are null while the input
  * is still pending.
+ *
+ * <p>Construction: a store builds this record through {@link #builder()}, the stable construction
+ * path, which checks what the constructor checks. The canonical constructor is not part of the
+ * store contract: it may gain components after 1.0. A component added then has a default in the
+ * builder (null), so a store that never sets it keeps compiling and building.
  */
 public record TaskInput(String pendingKey, JsonNode pendingRequest, JsonNode inputResponses) {
 
@@ -28,5 +33,69 @@ public record TaskInput(String pendingKey, JsonNode pendingRequest, JsonNode inp
   public TaskInput {
     Objects.requireNonNull(pendingKey, "pendingKey");
     Objects.requireNonNull(pendingRequest, "pendingRequest");
+  }
+
+  /**
+   * Returns a builder of a {@code TaskInput}, the stable way for a store to construct one.
+   *
+   * @return a new builder
+   */
+  public static Builder builder() {
+    return new Builder();
+  }
+
+  /**
+   * Builds a {@link TaskInput}. {@link #build()} checks what the constructor checks. A component
+   * left unset is null, or zero for a number.
+   */
+  public static final class Builder {
+
+    private String pendingKey;
+    private JsonNode pendingRequest;
+    private JsonNode inputResponses;
+
+    private Builder() {}
+
+    /**
+     * Sets the key of the input the task waits on; required.
+     *
+     * @param pendingKey the value
+     * @return this builder
+     */
+    public Builder pendingKey(String pendingKey) {
+      this.pendingKey = pendingKey;
+      return this;
+    }
+
+    /**
+     * Sets the input request; required.
+     *
+     * @param pendingRequest the value
+     * @return this builder
+     */
+    public Builder pendingRequest(JsonNode pendingRequest) {
+      this.pendingRequest = pendingRequest;
+      return this;
+    }
+
+    /**
+     * Sets the responses the client gave; null, the default, while pending.
+     *
+     * @param inputResponses the value
+     * @return this builder
+     */
+    public Builder inputResponses(JsonNode inputResponses) {
+      this.inputResponses = inputResponses;
+      return this;
+    }
+
+    /**
+     * Builds the {@code TaskInput}, checking what its constructor checks.
+     *
+     * @return the {@code TaskInput}
+     */
+    public TaskInput build() {
+      return new TaskInput(pendingKey, pendingRequest, inputResponses);
+    }
   }
 }
