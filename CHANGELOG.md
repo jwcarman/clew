@@ -763,49 +763,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `main` and flags a slowdown.
 - Jakarta Validation and Swagger `@Schema` annotations on a tool's parameters and on its argument
   and result types shape its schemas: `@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`,
-  `@Positive`, `@NotBlank`, `@NotEmpty`, `@Email` and `@Pattern` become keywords, and
-  `@Schema` gives title, description, examples, bounds, pattern, allowable values and default.
-  The annotations are metadata only: no Bean Validation provider runs, `@NotNull` leaves
-  `required` to clew, and an application without the annotation jars gets the schemas it got before.
-- Elicitation forms carry titles, descriptions, bounds, formats and defaults: `@ClewParam(title,
-  description)` and the Jakarta and Swagger annotations that shape tool schemas (`@Size`, `@Min`,
-  `@Max`, `@Email`, `@Schema`) become `title`, `description`, `minLength`, `maxLength`,
-  `minimum`, `maximum`, `minItems`, `maxItems`, `format` and `default`. `@ClewParam` text resolves
-  placeholders as tool descriptions do.
-- `ElicitOptions` and `Choice` (`clew-api`) build defaults and choices at run time:
-  `ctx.elicit(name, message, type, options)` and `elicitOrThrow(...)` take
-  `ElicitOptions.create().defaultValue("count", 3).choices("city", List.of(Choice.of("cle",
-  "Cleveland")))`. Choices on a `String` become `oneOf` with `const` and `title`; on a
-  `List<String>` or `Set<String>` they become a multi-select of `anyOf`. An answer outside the
-  choices is rejected. Options may differ between rounds; a record component that does not exist,
-  choices on another type or a default that does not fit fail with the record and component named.
-- Elicited records may hold `URI` (`format: uri`, answer must be absolute), `LocalDate` (`date`)
-  and `OffsetDateTime`, `ZonedDateTime` or `Instant` (`date-time`) components.
-- An elicitation answer is validated against the exact `requestedSchema` sent and against the full
-  tool-style schema of the record, so a pattern or exclusive bound the form cannot show still holds.
-- An elicited record's `OptionalInt`, `OptionalLong`, `OptionalDouble` or `@Nullable` component is
-  left out of `required`, as for tool parameters.
+  `@Positive`, `@NotBlank`, `@NotEmpty`, `@Email` and `@Pattern` become keywords, and `@Schema`
+  gives title, description, examples, bounds, pattern, allowable values and default. The
+  annotations are metadata only: no Bean Validation provider runs, `@NotNull` leaves `required` to
+  clew, and an application without the annotation jars gets the schemas it got before.
+  `@Schema(requiredMode = REQUIRED)` and `nullable = true` add to clew's required and nullable
+  rule; on a result field the mapper may omit, `REQUIRED` makes output validation reject a valid
+  result. `@ClewParam(required = true)` on an `Optional` or `@Nullable` changes nothing: the
+  `Optional` or `@Nullable` wins.
 - `Map<String, V>` schemas describe `V` under `additionalProperties`.
-- Every `tools/call` is checked against the tool's advertised input schema, generated or
-  supplied, after the `Mcp-Param-*` header check and before binding. A call that breaks it gets
-  an `isError` result with one text item, a `<JSON pointer>: <message>` line per violation (at
-  most 20, then `…and N more`; each cut to 200 characters and made log-safe), and the tool never
-  runs. `clew.tools.validate-input=false` turns it off. Each schema is compiled once at startup,
-  and one the validator rejects (a bad `pattern`, a `$ref` it cannot resolve) fails startup
-  naming the tool. References are never fetched: a remote or file `$ref` fails startup. All
-  patterns of a call share one step budget; running out (or a regex stack overflow) fails the
-  call with one "pattern too costly to evaluate" line, wherever the pattern sits. `format` is
-  asserted (an invalid `format: regex` value is a violation), and a number too large for a
-  double (`1e400`) is "number is out of range".
-- `clew.tools.validate-output=true` (off by default; meant for tests and CI) checks each
-  structured result against the tool's output schema: a mismatch becomes an `isError` result,
-  "Tool result does not match its output schema", and a warning names the tool.
+- A known `@Nullable` on a primitive parameter, record component or field fails startup, naming
+  the tool and the member. A result field marked `isRequired = FALSE` follows what the mapper
+  writes: omitted when the mapper may omit it, required but nullable when it always writes it.
 - Tool schemas describe values as the application's `JsonMapper` writes them: an enum by the
   values it writes for its constants (so `@JsonValue`, `@JsonProperty` and `@EnumNaming` count),
   `byte` as an integer, `byte[]` as a base64 string, `char[]`, `Locale`, `YearMonth`, `MonthDay`
   and `ZoneOffset` as strings, `Year` as an integer, `URL` as a `uri` and `URI` as a
   `uri-reference`. `LocalTime`, `Duration` and `Period` carry no `format`, since they may lack
-  an offset or be negative, and a `JsonNode` argument accepts any value.
-- A known `@Nullable` on a primitive parameter, record component or field fails startup, naming
-  the tool and the member. A result field marked `isRequired = FALSE` follows what the mapper
-  writes: omitted when the mapper may omit it, required but nullable when it always writes it.
+  an offset or be negative, and a `JsonNode` argument accepts any value. A mapper that writes
+  `java.time` values as timestamps still gets string schemas for them.
+- Every `tools/call` is checked against the tool's advertised input schema, generated or
+  supplied, after the `Mcp-Param-*` header check and before binding. The check is strict: JSON a
+  lax client relies on Jackson to coerce (`"42"` for an `int`, `null` for a non-nullable) is
+  rejected. A call that breaks it gets an `isError` result with one text item, a
+  `<JSON pointer>: <message>` line per violation (at most 20, then `…and N more`; each cut to 200
+  characters and made log-safe), and the tool never runs. `clew.tools.validate-input=false`
+  turns it off. Each schema is compiled once at startup, and one the validator rejects (a bad
+  `pattern`, a `$ref` it cannot resolve) fails startup naming the tool. References are never
+  fetched: a remote or file `$ref` fails startup. All patterns of a call share one step budget;
+  running out (or a regex stack overflow) fails the call with one "pattern too costly to
+  evaluate" line, wherever the pattern sits. `format` is asserted (an invalid `format: regex`
+  value is a violation), and a number too large for a double (`1e400`) is "number is out of
+  range"; non-finite numbers are rejected.
+- `clew.tools.validate-output=true` (off by default; meant for tests and CI) checks each
+  structured result against the tool's output schema: a mismatch becomes an `isError` result,
+  "Tool result does not match its output schema", and a warning names the tool.
+- Elicitation forms carry titles, descriptions, bounds, formats and defaults: `@ClewParam(title,
+  description)` and the Jakarta and Swagger annotations that shape tool schemas (`@Size`, `@Min`,
+  `@Max`, `@Email`, `@Schema`) become `title`, `description`, `minLength`, `maxLength`,
+  `minimum`, `maximum`, `minItems`, `maxItems`, `format` and `default`. `@ClewParam` text resolves
+  placeholders as tool descriptions do. A form shows only the vocabulary the MCP elicitation form
+  allows, but an answer is also validated against the exact `requestedSchema` sent and against the
+  full tool-style schema of the record, so a pattern or exclusive bound the form cannot show still
+  holds.
+- Elicited records may hold `URI` (`format: uri`, answer must be absolute), `LocalDate` (`date`)
+  and `OffsetDateTime`, `ZonedDateTime` or `Instant` (`date-time`) components. An `OptionalInt`,
+  `OptionalLong`, `OptionalDouble` or `@Nullable` component is left out of `required`, as for tool
+  parameters.
+- `ElicitOptions` and `Choice` (`clew-api`) build defaults and choices at run time:
+  `ctx.elicit(name, message, type, options)` and `elicitOrThrow(...)` take
+  `ElicitOptions.create().defaultValue("count", 3).choices("city", List.of(Choice.of("cle",
+  "Cleveland")))`. Choices on a `String` become `oneOf` with `const` and `title`; on a
+  `List<String>` or `Set<String>` (askable only with choices) they become a multi-select of
+  `anyOf`. An answer outside the choices is rejected, and a `Set` rejects duplicates. Options may
+  differ between rounds. A record component that does not exist, choices on another type, or a
+  default that does not fit its type, bounds or choices fail with the record and component named.
+  Each distinct options value costs one schema compile, so options built from per-call data are
+  compiled on every request.
