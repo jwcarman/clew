@@ -637,7 +637,9 @@ clew.tools.validate-output=false
 - The work of one call is bounded. It stops once one list of errors holds 10,000, with "too many
   violations; checking stopped" first and the violations found until then after it. Each `anyOf`,
   `oneOf`, `not` or `if` branch has its own list, dropped once the branch is decided, so a large
-  valid value is never refused; a value one of whose branches fails 10,000 times is refused. A
+  valid value is not refused for them. It also stops once 1,000,000 errors were built in all,
+  branches thrown away included, which bounds the time; a value one of whose branches fails
+  10,000 times, or whose branches fail 1,000,000 times in all, is refused, valid or not. A
   `format` check that overflows the stack (`hostname` on a huge string) is "value too large to
   check".
 

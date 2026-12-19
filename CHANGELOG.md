@@ -803,7 +803,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   evaluate" line, wherever the pattern sits. `format` is asserted (an invalid `format: regex`
   value, or one over 1,000 characters, is a violation), and a number too large for a double
   (`1e400`) is "number is out of range"; non-finite numbers are rejected. A call stops once one
-  list of errors (its own, or one `anyOf`, `oneOf`, `not` or `if` branch's) holds 10,000, with
+  list of errors (its own, or one `anyOf`, `oneOf`, `not` or `if` branch's) holds 10,000, or
+  once 1,000,000 errors were built in all (discarded branches included), with
   "too many violations; checking stopped" followed by those found, and a `format` check that
   overflows the stack is "value too large to check", so a huge failing argument costs bounded
   memory and time while a large valid one passes.

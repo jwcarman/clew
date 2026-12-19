@@ -38,6 +38,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class SchemaValidatorTest {
@@ -435,6 +436,85 @@ class SchemaValidatorTest {
       }
 
       assertThat(compile(schema).validate(many)).isEmpty();
+    }
+
+    @Test
+    void branches_that_fail_over_and_over_stop_the_call_in_bounded_time() {
+      // 40 alternatives that fail for every item before the last one matches: 39 discarded
+      // errors per item, 1.56M in all, past the total bound although the value is valid.
+      StringBuilder alternatives = new StringBuilder();
+      for (int i = 0; i < 39; i++) {
+        alternatives.append("{\"const\": ").append(-1 - i).append("}, ");
+      }
+      SchemaValidator validator =
+          compile(
+              "{\"type\": \"array\", \"items\": {\"anyOf\": ["
+                  + alternatives
+                  + "{\"type\": \"integer\"}]}}");
+      ArrayNode many = json.createArrayNode();
+      for (int i = 0; i < 40_000; i++) {
+        many.add(i);
+      }
+
+      long start = System.nanoTime();
+      List<SchemaViolation> violations = validator.validate(many);
+      Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+      assertThat(took).isLessThan(Duration.ofSeconds(10));
+      assertThat(violations).containsExactly(new SchemaViolation("", SchemaValidator.TOO_MANY));
+    }
+
+    @Test
+    void failed_alternatives_appended_to_the_call_list_are_bounded() {
+      // Each item fails both branches of a oneOf, which appends their errors to the call's list
+      // without addError; the list is still held to the bound.
+      SchemaValidator validator =
+          compile(
+              "{\"type\": \"array\", \"items\": {\"oneOf\": [{\"type\": \"string\"},"
+                  + " {\"type\": \"boolean\"}]}}");
+      ArrayNode many = json.createArrayNode();
+      for (int i = 0; i < 2_000_000; i++) {
+        many.add(i);
+      }
+
+      long start = System.nanoTime();
+      List<SchemaViolation> violations = validator.validate(many);
+      Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+      assertThat(took).isLessThan(Duration.ofSeconds(10));
+      assertThat(violations)
+          .hasSizeLessThanOrEqualTo(SchemaValidator.MAX_ERRORS + 1)
+          .startsWith(new SchemaViolation("", SchemaValidator.TOO_MANY));
+    }
+
+    @Test
+    void leaving_out_alternative_noise_stays_fast_with_many_alternatives() {
+      // 2,400 properties, each a failed oneOf of three consts: 9,600 errors under 2,400
+      // distinct alternatives.
+      StringBuilder properties = new StringBuilder();
+      ObjectNode value = json.createObjectNode();
+      for (int i = 0; i < 2_400; i++) {
+        if (i > 0) {
+          properties.append(", ");
+        }
+        properties
+            .append("\"p")
+            .append(i)
+            .append(
+                "\": {\"oneOf\": [{\"const\": \"a\"}, {\"const\": \"b\"}, {\"const\": \"c\"}]}");
+        value.put("p" + i, "z");
+      }
+      SchemaValidator validator = compile("{\"properties\": {" + properties + "}}");
+
+      long start = System.nanoTime();
+      List<SchemaViolation> violations = validator.validate(value);
+      Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+      assertThat(took).isLessThan(Duration.ofSeconds(5));
+      assertThat(violations)
+          .hasSize(2_400)
+          .extracting(SchemaViolation::message)
+          .allMatch(message -> !message.contains("constant"));
     }
 
     @Test

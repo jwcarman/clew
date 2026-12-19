@@ -47,8 +47,9 @@ import tools.jackson.databind.JsonNode;
  * pattern} the JDK cannot compile. {@code format} is asserted, not just annotated. All patterns of
  * one validation share one step budget (see {@link BudgetedPatterns}); running out is the violation
  * {@value #TOO_COSTLY}, never a silent pass. The work of one validation is bounded too: it stops
- * once one list of errors reaches {@value #MAX_ERRORS} ({@value #TOO_MANY}), and a check that
- * overflows the stack is {@value #TOO_LARGE}. Messages are in English, whatever the default locale.
+ * once one list of errors reaches {@value #MAX_ERRORS}, or {@value #MAX_WORK} errors were built in
+ * all ({@value #TOO_MANY}), and a check that overflows the stack is {@value #TOO_LARGE}. Messages
+ * are in English, whatever the default locale.
  *
  * <p>A compiled validator is immutable and thread-safe.
  */
@@ -77,6 +78,13 @@ public final class SchemaValidator {
    * of whose branches fails more than this many times is refused, failing closed.
    */
   public static final int MAX_ERRORS = 10_000;
+
+  /**
+   * The most errors one validation builds in all, those of branches thrown away included, before it
+   * stops with {@value #TOO_MANY}: bounds the work on a value whose branches fail over and over. A
+   * valid value that makes discarded branches fail more often than this is refused, failing closed.
+   */
+  public static final int MAX_WORK = 100 * MAX_ERRORS;
 
   /** The most violations {@link #describe(List)} lists. */
   public static final int MAX_LINES = 20;
@@ -173,9 +181,9 @@ public final class SchemaValidator {
    * share one step budget; when it runs out, the call has one {@value #TOO_COSTLY} violation,
    * first, in place of the pattern mismatches it caused, even where the pattern sat under {@code
    * not}, {@code patternProperties} or {@code if}. A call that fills one list of errors (its own or
-   * a branch's) to {@value #MAX_ERRORS} stops: {@value #TOO_MANY} comes first, then what was found
-   * until then. A check that overflows the stack makes the call's only violation {@value
-   * #TOO_LARGE}.
+   * a branch's) to {@value #MAX_ERRORS}, or builds {@value #MAX_WORK} errors in all, stops: {@value
+   * #TOO_MANY} comes first, then what was found until then. A check that overflows the stack makes
+   * the call's only violation {@value #TOO_LARGE}.
    */
   public List<SchemaViolation> validate(JsonNode instance) {
     Bounded context = new Bounded();
@@ -196,6 +204,11 @@ public final class SchemaValidator {
     boolean nonFinite = hasNonFinite(instance);
     if (errors.isEmpty() && !exhausted && !nonFinite && !stopped) {
       return List.of();
+    }
+    if (errors.size() > MAX_ERRORS) {
+      // A failed anyOf or oneOf appends its branches' errors without addError; keep the bound.
+      errors = errors.subList(0, MAX_ERRORS);
+      stopped = true;
     }
     Set<String> alternatives = new HashSet<>();
     for (Error error : errors) {
@@ -297,12 +310,22 @@ public final class SchemaValidator {
     return text.toString();
   }
 
+  /**
+   * Whether {@code error} is a {@code const} mismatch under one of the failed alternatives, each a
+   * path ending in {@code /}: each of the error path's own prefixes is looked up, so the cost grows
+   * with the path's length, not with the number of alternatives.
+   */
   private static boolean underAlternative(Error error, Set<String> alternatives) {
     if (!CONST.equals(error.getKeyword()) || alternatives.isEmpty()) {
       return false;
     }
     String path = error.getEvaluationPath().toString();
-    return alternatives.stream().anyMatch(path::startsWith);
+    for (int slash = path.indexOf('/'); slash >= 0; slash = path.indexOf('/', slash + 1)) {
+      if (alternatives.contains(path.substring(0, slash + 1))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -322,11 +345,16 @@ public final class SchemaValidator {
 
   /**
    * A networknt execution context that stops once the list being filled holds {@value #MAX_ERRORS}
-   * errors. networknt gives each {@code anyOf}, {@code oneOf}, {@code not} and {@code if} branch a
-   * list of its own and drops it when the branch is decided, so bounding each live list bounds
-   * memory (by nesting depth times the cap) without counting errors that were thrown away.
+   * errors, or once {@value #MAX_WORK} errors were built in all. networknt gives each {@code
+   * anyOf}, {@code oneOf}, {@code not} and {@code if} branch a list of its own and drops it when
+   * the branch is decided, so bounding each live list bounds memory without refusing a large valid
+   * value for errors that were thrown away; the total bounds time. A failed {@code anyOf} or {@code
+   * oneOf} appends its branches' errors to the outer list directly, then puts that list back with
+   * {@link #setErrors}, where it is checked too.
    */
   private static final class Bounded extends ExecutionContext {
+
+    private int built;
 
     Bounded() {
       super(EXECUTION);
@@ -334,10 +362,18 @@ public final class SchemaValidator {
 
     @Override
     public void addError(Error error) {
-      if (getErrors().size() >= MAX_ERRORS) {
+      if (++built > MAX_WORK || getErrors().size() >= MAX_ERRORS) {
         throw new TooManyErrors();
       }
       super.addError(error);
+    }
+
+    @Override
+    public void setErrors(List<Error> errors) {
+      super.setErrors(errors);
+      if (errors.size() > MAX_ERRORS) {
+        throw new TooManyErrors();
+      }
     }
   }
 
