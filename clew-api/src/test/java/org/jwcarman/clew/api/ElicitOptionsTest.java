@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -127,6 +128,16 @@ class ElicitOptionsTest {
       assertThatNullPointerException().isThrownBy(() -> options.defaultValue("x", null));
       assertThatNullPointerException().isThrownBy(() -> options.choices(null, List.of(CLE)));
       assertThatNullPointerException().isThrownBy(() -> options.choices(CITY, null));
+    }
+
+    @Test
+    void the_constructor_rejects_a_choice_without_a_component() {
+      Map<String, List<Choice>> choices = new HashMap<>();
+      choices.put(null, List.of(CLE));
+
+      assertThatNullPointerException()
+          .isThrownBy(() -> new ElicitOptions(Map.of(), choices))
+          .withMessage("component");
     }
   }
 }

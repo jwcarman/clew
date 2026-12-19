@@ -15,6 +15,30 @@
  */
 package org.jwcarman.clew.engine.replay;
 
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.ARRAY;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.BOOLEAN;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.CONST;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.DATE_TIME;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.DEFAULT;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.DESCRIPTION;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.ENUM;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.FORMAT;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.INTEGER;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.ITEMS;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.MAXIMUM;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.MAX_ITEMS;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.MAX_LENGTH;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.MINIMUM;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.MIN_ITEMS;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.MIN_LENGTH;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.NUMBER;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.OBJECT;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.PROPERTIES;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.STRING;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.TITLE;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.TYPE;
+import static org.jwcarman.clew.engine.internal.SchemaKeywords.UNIQUE_ITEMS;
+
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -167,24 +191,23 @@ final class ElicitationShape {
       Map.of(
           URI.class, "uri",
           LocalDate.class, "date",
-          OffsetDateTime.class, "date-time",
-          ZonedDateTime.class, "date-time",
-          Instant.class, "date-time");
+          OffsetDateTime.class, DATE_TIME,
+          ZonedDateTime.class, DATE_TIME,
+          Instant.class, DATE_TIME);
 
   /** The formats the MCP elicitation form allows. */
-  private static final Set<String> FORM_FORMATS = Set.of("email", "uri", "date", "date-time");
+  private static final Set<String> FORM_FORMATS = Set.of("email", "uri", "date", DATE_TIME);
 
   /** The keywords each kind of field may carry besides {@code type}, in the order they are sent. */
   private static final Map<Kind, List<String>> VOCABULARY =
       Map.of(
-          Kind.STRING,
-              List.of("title", "description", "minLength", "maxLength", "format", "default"),
-          Kind.BOOLEAN, List.of("title", "description", "default"),
-          Kind.INTEGER, List.of("title", "description", "minimum", "maximum", "default"),
-          Kind.NUMBER, List.of("title", "description", "minimum", "maximum", "default"),
-          Kind.ENUM, List.of("title", "description", "default"),
-          Kind.ENUM_ARRAY, List.of("title", "description", "minItems", "maxItems"),
-          Kind.STRING_ARRAY, List.of("title", "description", "minItems", "maxItems"));
+          Kind.STRING, List.of(TITLE, DESCRIPTION, MIN_LENGTH, MAX_LENGTH, FORMAT, DEFAULT),
+          Kind.BOOLEAN, List.of(TITLE, DESCRIPTION, DEFAULT),
+          Kind.INTEGER, List.of(TITLE, DESCRIPTION, MINIMUM, MAXIMUM, DEFAULT),
+          Kind.NUMBER, List.of(TITLE, DESCRIPTION, MINIMUM, MAXIMUM, DEFAULT),
+          Kind.ENUM, List.of(TITLE, DESCRIPTION, DEFAULT),
+          Kind.ENUM_ARRAY, List.of(TITLE, DESCRIPTION, MIN_ITEMS, MAX_ITEMS),
+          Kind.STRING_ARRAY, List.of(TITLE, DESCRIPTION, MIN_ITEMS, MAX_ITEMS));
 
   private static final Set<Class<?>> BOOLEANS = Set.of(boolean.class, Boolean.class);
 
@@ -274,7 +297,7 @@ final class ElicitationShape {
     for (Property property : properties) {
       if (property.unique()
           && copy.at("/properties/" + property.name()) instanceof ObjectNode node) {
-        node.put("uniqueItems", true);
+        node.put(UNIQUE_ITEMS, true);
       }
     }
     return copy;
@@ -303,7 +326,7 @@ final class ElicitationShape {
    */
   static ElicitationShape of(
       Class<?> type, ObjectMapper binding, AnnotationText text, ToolSchemaGenerator generator) {
-    Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(type, TYPE);
     Objects.requireNonNull(binding, "binding");
     if (!type.isRecord()) {
       throw new IllegalArgumentException(
@@ -661,18 +684,18 @@ final class ElicitationShape {
      */
     private ObjectNode keywords(Kind kind, List<String> values, String format) {
       ObjectNode annotated = NODES.objectNode();
-      annotated.put("type", typeName(kind));
+      annotated.put(TYPE, typeName(kind));
       for (AnnotatedElement carrier : carriers()) {
         AnnotationModules.applyTo(carrier, annotated, binding);
       }
       constructorParameter
           .map(parameter -> parameter.getAnnotation(ClewParam.class))
           .ifPresent(clew -> {
-            putText(annotated, "title", resolved("title", clew.title()));
-            putText(annotated, "description", resolved("description", clew.description()));
+            putText(annotated, TITLE, resolved(TITLE, clew.title()));
+            putText(annotated, DESCRIPTION, resolved(DESCRIPTION, clew.description()));
           });
       if (format != null) {
-        annotated.put("format", format);
+        annotated.put(FORMAT, format);
       }
       ObjectNode kept = NODES.objectNode();
       for (String keyword : VOCABULARY.get(kind)) {
@@ -689,9 +712,9 @@ final class ElicitationShape {
     private void requireSatisfiable(ObjectNode kept) {
       for (List<String> bounds :
           List.of(
-              List.of("minLength", "maxLength"),
-              List.of("minimum", "maximum"),
-              List.of("minItems", "maxItems"))) {
+              List.of(MIN_LENGTH, MAX_LENGTH),
+              List.of(MINIMUM, MAXIMUM),
+              List.of(MIN_ITEMS, MAX_ITEMS))) {
         JsonNode low = kept.get(bounds.get(0));
         JsonNode high = kept.get(bounds.get(1));
         if (low != null && high != null && low.decimalValue().compareTo(high.decimalValue()) > 0) {
@@ -718,18 +741,22 @@ final class ElicitationShape {
 
     private static boolean allowed(Kind kind, String keyword, JsonNode value, List<String> values) {
       return switch (keyword) {
-        case "default" ->
-            switch (kind) {
-              case STRING -> value.isString();
-              case BOOLEAN -> value.isBoolean();
-              case INTEGER -> value.isIntegralNumber();
-              case NUMBER -> value.isNumber();
-              case ENUM -> value.isString() && values.contains(value.stringValue());
-              case ENUM_ARRAY, STRING_ARRAY -> false;
-            };
-        case "format" -> value.isString() && FORM_FORMATS.contains(value.stringValue());
-        case "title", "description" -> value.isString();
+        case DEFAULT -> defaultAllowed(kind, value, values);
+        case FORMAT -> value.isString() && FORM_FORMATS.contains(value.stringValue());
+        case TITLE, DESCRIPTION -> value.isString();
         default -> value.isNumber();
+      };
+    }
+
+    /** Whether {@code value} is a default of the field's kind. */
+    private static boolean defaultAllowed(Kind kind, JsonNode value, List<String> values) {
+      return switch (kind) {
+        case STRING -> value.isString();
+        case BOOLEAN -> value.isBoolean();
+        case INTEGER -> value.isIntegralNumber();
+        case NUMBER -> value.isNumber();
+        case ENUM -> value.isString() && values.contains(value.stringValue());
+        case ENUM_ARRAY, STRING_ARRAY -> false;
       };
     }
 
@@ -830,8 +857,8 @@ final class ElicitationShape {
 
   private ObjectNode schema(List<Property> properties, ElicitOptions options) {
     ObjectNode schema = NODES.objectNode();
-    schema.put("type", "object");
-    ObjectNode members = schema.putObject("properties");
+    schema.put(TYPE, OBJECT);
+    ObjectNode members = schema.putObject(PROPERTIES);
     ArrayNode required = NODES.arrayNode();
     for (Property property : properties) {
       members.set(property.name(), propertySchema(property, options));
@@ -846,7 +873,7 @@ final class ElicitationShape {
   }
 
   /** The keywords that do not go with a list of choices, which fix the values on offer. */
-  private static final List<String> NOT_WITH_CHOICES = List.of("minLength", "maxLength", "format");
+  private static final List<String> NOT_WITH_CHOICES = List.of(MIN_LENGTH, MAX_LENGTH, FORMAT);
 
   /**
    * The property's schema: its type, then its keywords, with the choices and default of {@code
@@ -865,9 +892,9 @@ final class ElicitationShape {
         switch (property.kind()) {
           case ENUM_ARRAY -> array(enumSchema(property.values()));
           case STRING_ARRAY ->
-              choices == null ? typed("array") : array(choiceSchema("anyOf", choices));
+              choices == null ? typed(ARRAY) : array(choiceSchema("anyOf", choices));
           case ENUM -> enumSchema(property.values());
-          case STRING -> choices == null ? typed("string") : choiceSchema("oneOf", choices);
+          case STRING -> choices == null ? typed(STRING) : choiceSchema("oneOf", choices);
           default -> typed(typeName(property.kind()));
         };
     node.setAll(property.keywords());
@@ -876,33 +903,33 @@ final class ElicitationShape {
       keepDefaultIfChoice(node, choices);
     }
     if (given != null) {
-      node.set("default", given);
+      node.set(DEFAULT, given);
     }
     return node;
   }
 
   /** A static default that is not among the choices would make the form offer a wrong answer. */
   private static void keepDefaultIfChoice(ObjectNode node, List<Choice> choices) {
-    JsonNode statik = node.get("default");
+    JsonNode statik = node.get(DEFAULT);
     if (statik != null
         && choices.stream()
             .noneMatch(c -> statik.isString() && c.value().equals(statik.stringValue()))) {
-      node.remove("default");
+      node.remove(DEFAULT);
     }
   }
 
   private static ObjectNode array(ObjectNode items) {
-    ObjectNode array = typed("array");
-    array.set("items", items);
+    ObjectNode array = typed(ARRAY);
+    array.set(ITEMS, items);
     return array;
   }
 
   /** A string schema that lists its alternatives as {@code const} with a {@code title}. */
   private static ObjectNode choiceSchema(String keyword, List<Choice> choices) {
-    ObjectNode node = keyword.equals("oneOf") ? typed("string") : NODES.objectNode();
+    ObjectNode node = keyword.equals("oneOf") ? typed(STRING) : NODES.objectNode();
     ArrayNode alternatives = node.putArray(keyword);
     for (Choice choice : choices) {
-      alternatives.addObject().put("const", choice.value()).put("title", choice.title());
+      alternatives.addObject().put(CONST, choice.value()).put(TITLE, choice.title());
     }
     return node;
   }
@@ -950,7 +977,7 @@ final class ElicitationShape {
   private void requireWithinBounds(Property property, JsonNode node, String where) {
     ObjectNode alone = NODES.objectNode();
     alone.set(property.name(), node);
-    String prefix = "/" + property.name();
+    String prefix = "/" + property.name().replace("~", "~0").replace("/", "~1");
     List<SchemaViolation> broken =
         full.validate(alone).stream()
             .filter(v -> v.pointer().equals(prefix) || v.pointer().startsWith(prefix + "/"))
@@ -973,21 +1000,21 @@ final class ElicitationShape {
 
   private static String typeName(Kind kind) {
     return switch (kind) {
-      case STRING, ENUM -> "string";
-      case BOOLEAN -> "boolean";
-      case INTEGER -> "integer";
-      case NUMBER -> "number";
-      case ENUM_ARRAY, STRING_ARRAY -> "array";
+      case STRING, ENUM -> STRING;
+      case BOOLEAN -> BOOLEAN;
+      case INTEGER -> INTEGER;
+      case NUMBER -> NUMBER;
+      case ENUM_ARRAY, STRING_ARRAY -> ARRAY;
     };
   }
 
   private static ObjectNode typed(String type) {
-    return NODES.objectNode().put("type", type);
+    return NODES.objectNode().put(TYPE, type);
   }
 
   private static ObjectNode enumSchema(List<String> values) {
-    ObjectNode node = typed("string");
-    ArrayNode array = node.putArray("enum");
+    ObjectNode node = typed(STRING);
+    ArrayNode array = node.putArray(ENUM);
     values.forEach(array::add);
     return node;
   }

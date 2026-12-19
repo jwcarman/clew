@@ -72,7 +72,8 @@ public record ElicitOptions(Map<String, Object> defaults, Map<String, List<Choic
   public ElicitOptions {
     defaults = Collections.unmodifiableMap(new LinkedHashMap<>(defaults));
     Map<String, List<Choice>> copy = new LinkedHashMap<>();
-    choices.forEach((component, list) -> copy.put(component, List.copyOf(list)));
+    choices.forEach((component, list) ->
+        copy.put(Objects.requireNonNull(component, "component"), List.copyOf(list)));
     choices = Collections.unmodifiableMap(copy);
     defaults.forEach((component, value) -> {
       Objects.requireNonNull(component, "component");

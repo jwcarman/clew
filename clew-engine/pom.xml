@@ -202,13 +202,14 @@
                 </executions>
             </plugin>
             <plugin>
-                <!-- WithoutAnnotationJarsTest asserts that the annotation jars are absent, which
-                     holds only in the without-annotation-jars execution. -->
+                <!-- The *WithoutAnnotationJarsTest classes (tool and replay) assert that the
+                     annotation jars are absent, which holds only in the without-annotation-jars
+                     execution. -->
                 <groupId>org.pitest</groupId>
                 <artifactId>pitest-maven</artifactId>
                 <configuration>
                     <excludedTestClasses>
-                        <excludedTestClass>org.jwcarman.clew.engine.tool.WithoutAnnotationJarsTest</excludedTestClass>
+                        <excludedTestClass>org.jwcarman.clew.engine.*WithoutAnnotationJarsTest</excludedTestClass>
                     </excludedTestClasses>
                 </configuration>
             </plugin>

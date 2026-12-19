@@ -100,7 +100,10 @@ public final class SchemaValidator {
   private static final ExecutionConfig EXECUTION =
       ExecutionConfig.builder().locale(Locale.ENGLISH).formatAssertionsEnabled(true).build();
 
-  private static final ExecutionContextCustomizer AS_IS = (context, schemaContext) -> {};
+  private static final ExecutionContextCustomizer AS_IS =
+      (context, schemaContext) -> {
+        // The context is configured when it is made.
+      };
 
   private final Schema schema;
   private final long budget;

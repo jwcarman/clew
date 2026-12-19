@@ -81,7 +81,7 @@ jakarta-validation and swagger-2 modules, and networknt json-schema-validator 3.
      `Set<String>` (multi-select). Titled choices use `oneOf` with `const` and `title`.
    - An answer outside the choices is rejected like any other schema violation.
    - Static defaults come from Swagger `@Schema(defaultValue)`.
-   - Options are part of the elicit's identity: changing them between rounds is fine, since
+   - Options are not part of the elicit's identity: changing them between rounds is fine, since
      journaled answers stand.
 6. **The validator library is networknt `json-schema-validator` 3.x.** Its 3.x line targets
    Java 17+ and Jackson 3 (`tools.jackson`), and it validates Jackson trees directly. Task 1
