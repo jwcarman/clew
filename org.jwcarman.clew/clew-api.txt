@@ -1,6 +1,7 @@
 classPath:
+- {name: org.jwcarman.clew.api.Choice, hash: 3495405677, hierarchicalHash: d057a86d}
 - {name: org.jwcarman.clew.api.ClewCompletion, hash: 2780798663, hierarchicalHash: a5bf9ec7}
-- {name: org.jwcarman.clew.api.ClewContext, hash: 2320269936, hierarchicalHash: 8a4c8270}
+- {name: org.jwcarman.clew.api.ClewContext, hash: 4019017843, hierarchicalHash: ef8d5873}
 - {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: 1360993db}
 - {name: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest, hash: 1040428525,
   hierarchicalHash: 3e03aded}
@@ -8,7 +9,17 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslatorTest, hash: 516284122, hierarchicalHash: 1ec5deda}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslatorTest$Of, hash: 3927464502, hierarchicalHash: 108de3910}
-- {name: org.jwcarman.clew.api.ClewParam, hash: 2483723439, hierarchicalHash: 940a9caf}
+- {name: org.jwcarman.clew.api.ClewIcon, hash: 1115541467, hierarchicalHash: 427dcfdb}
+- {name: org.jwcarman.clew.api.ClewIcons, hash: 3477179094, hierarchicalHash: cf418ad6}
+- {name: org.jwcarman.clew.api.ClewIdentity, hash: 2270106343, hierarchicalHash: 874f12e7}
+- {name: org.jwcarman.clew.api.ClewIdentityTest, hash: 805305950, hierarchicalHash: 2ffffe5e}
+- {name: org.jwcarman.clew.api.ClewIdentityTest$Anonymous, hash: 4161910616, hierarchicalHash: 12811b5b6}
+- {name: org.jwcarman.clew.api.ClewIdentityTest$Claim_kinds, hash: 3911965392, hierarchicalHash: 1192bd92e}
+- {name: org.jwcarman.clew.api.ClewIdentityTest$Claims, hash: 4140700877, hierarchicalHash: 126ce132b}
+- {name: org.jwcarman.clew.api.ClewIdentityTest$Keys, hash: 3280873833, hierarchicalHash: f38e27c7}
+- {name: org.jwcarman.clew.api.ClewIdentityTest$Shape, hash: 1335862308, hierarchicalHash: 7f9fa282}
+- {name: org.jwcarman.clew.api.ClewIdentityTest$Text, hash: 2874618742, hierarchicalHash: db5731d4}
+- {name: org.jwcarman.clew.api.ClewParam, hash: 1992073100, hierarchicalHash: 76bc9f8c}
 - {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
 - {name: org.jwcarman.clew.api.ClewPromptTemplate, hash: 797791895, hierarchicalHash: 2f8d5697}
 - {name: org.jwcarman.clew.api.ClewPromptTemplates, hash: 1464946113, hierarchicalHash: 57514dc1}
@@ -27,13 +38,18 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewTaskTest$Defaults, hash: 2992455494, hierarchicalHash: 1158b3208}
 - {name: org.jwcarman.clew.api.ClewTaskTest$Explicit, hash: 4283516738, hierarchicalHash: 1627f3a04}
 - {name: org.jwcarman.clew.api.ClewTaskTest$Fixture, hash: 4026181993, hierarchicalHash: 153289c2b}
-- {name: org.jwcarman.clew.api.ClewTool, hash: 19045184, hierarchicalHash: 1229b40}
+- {name: org.jwcarman.clew.api.ClewTool, hash: 1842595284, hierarchicalHash: 6dd3c5d4}
 - {name: org.jwcarman.clew.api.ClewToolException, hash: 2719183662, hierarchicalHash: a213732e}
 - {name: org.jwcarman.clew.api.ClewToolExceptionTest, hash: 2337610292, hierarchicalHash: 8b551a34}
 - {name: org.jwcarman.clew.api.ClewToolExceptionTest$ErrorConstructors, hash: 4202952463,
   hierarchicalHash: 185d91143}
 - {name: org.jwcarman.clew.api.ClewToolExceptionTest$MessageConstructors, hash: 2504222555,
   hierarchicalHash: 12098818f}
+- {name: org.jwcarman.clew.api.ElicitOptions, hash: 601891241, hierarchicalHash: 23e021a9}
+- {name: org.jwcarman.clew.api.ElicitOptionsTest, hash: 3074638362, hierarchicalHash: b743421a}
+- {name: org.jwcarman.clew.api.ElicitOptionsTest$Building, hash: 4276324871, hierarchicalHash: 1b626cc21}
+- {name: org.jwcarman.clew.api.ElicitOptionsTest$Choices_of_one_value, hash: 1944613691,
+  hierarchicalHash: 12b2bb555}
 - {name: org.jwcarman.clew.api.ElicitResult, hash: 1121467872, hierarchicalHash: 42d83de0}
 - {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 1545852212, hierarchicalHash: 9efc1314}
 - {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 594121887, hierarchicalHash: 6641d27f}
@@ -43,6 +59,7 @@ classPath:
 - {name: org.jwcarman.clew.api.ElicitResultTest$Switching, hash: 10336592, hierarchicalHash: cc49ffb4}
 - {name: org.jwcarman.clew.api.ElicitResultTest$The_accepted_value, hash: 2678268307,
   hierarchicalHash: 16b4f67f7}
+- {name: org.jwcarman.clew.api.Hint, hash: 729999465, hierarchicalHash: 2b82e869}
 - {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
 - {name: org.jwcarman.clew.api.ProgressTest, hash: 2614365633, hierarchicalHash: 9bd40dc1}
 - {name: org.jwcarman.clew.api.ProgressTest$Creation, hash: 2634530507, hierarchicalHash: 138dbcc8c}
@@ -58,6 +75,7 @@ classPath:
 - {name: org.jwcarman.clew.api.StepKeyTest$Validation, hash: 3330213123, hierarchicalHash: 1291ae15b}
 - {name: org.jwcarman.clew.api.StepKeyTest$Value, hash: 3251215081, hierarchicalHash: '124657741'}
 - {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3415014731, hierarchicalHash: cb8cfd4b}
+- {name: org.jwcarman.clew.api.Theme, hash: 2985683711, hierarchicalHash: b1f5eaff}
 - {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
 - {name: org.jwcarman.clew.api.ToolErrorTest, hash: 1097072044, hierarchicalHash: 4163fdac}
 - {name: org.jwcarman.clew.api.ToolErrorTest$Creation, hash: 2075948985, hierarchicalHash: bd207565}
@@ -65,6 +83,26 @@ classPath:
 - {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
 files:
+- name: Choice.java
+  classes:
+  - name: org.jwcarman.clew.api.Choice
+    mutants:
+    - line: 54
+      method: of
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/api/Choice;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [8]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 68
+      method: of
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/api/Choice;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitOptionsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitOptionsTest]/[nested-class:Choices_of_one_value]/[method:a_choice_with_only_a_value_is_titled_with_it()]
+      killingTestClass: org.jwcarman.clew.api.ElicitOptionsTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
 - name: ClewElicitationDeclinedException.java
   classes:
   - name: org.jwcarman.clew.api.ClewElicitationDeclinedException
@@ -138,6 +176,479 @@ files:
       killingTest: org.jwcarman.clew.api.ClewExceptionTranslatorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewExceptionTranslatorTest]/[nested-class:Of]/[method:translate_applies_the_function()]
       killingTestClass: org.jwcarman.clew.api.ClewExceptionTranslatorTest
       coveringTestClasses: [org.jwcarman.clew.api.ClewExceptionTranslatorTest]
+- name: ClewIdentity.java
+  classes:
+  - name: org.jwcarman.clew.api.ClewIdentity
+    mutants:
+    - line: 66
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:anonymous_may_have_null_claims()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 66
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[test-template:a_blank_subject_is_rejected(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 67
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:an_issuer_without_a_subject_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 67
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:anonymous_may_have_null_claims()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 70
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [24]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:claims_without_a_subject_are_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 70
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [27]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:claims_without_a_subject_are_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 73
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [40]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[test-template:a_blank_subject_is_rejected(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 73
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [40]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[test-template:a_blank_issuer_is_rejected(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 76
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [52]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[test-template:a_blank_issuer_is_rejected(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 76
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [55]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[test-template:a_blank_issuer_is_rejected(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 80
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [67]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:anonymous_may_have_null_claims()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 80
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [67]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claims]/[method:a_null_claim_name_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 86
+      method: normalize
+      methodDesc: (Ljava/util/Map;)Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claims]/[method:a_null_claim_name_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 87
+      method: lambda$normalize$0
+      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claims]/[method:a_null_claim_name_is_rejected()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 87
+      method: lambda$normalize$0
+      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[test-template:any_other_value_is_rejected_naming_the_claim(java.lang.Object)]/[test-template-invocation:#12]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 91
+      method: lambda$normalize$0
+      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[test-template:any_other_value_is_rejected_naming_the_claim(java.lang.Object)]/[test-template-invocation:#12]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 91
+      method: lambda$normalize$0
+      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[method:an_integer_beyond_long_stays_a_big_integer()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 95
+      method: lambda$normalize$0
+      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [38]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[test-template:any_other_value_is_rejected_naming_the_claim(java.lang.Object)]/[test-template-invocation:#1]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 95
+      method: lambda$normalize$0
+      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [38]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 99
+      method: normalize
+      methodDesc: (Ljava/util/Map;)Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [17]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[method:strings_and_booleans_stay()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 122
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[test-template:any_other_value_is_rejected_naming_the_claim(java.lang.Object)]/[test-template-invocation:#12]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 122
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [162]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[method:an_integer_beyond_long_stays_a_big_integer()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 129
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [83]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[method:an_integer_beyond_long_stays_a_big_integer()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 129
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [83]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[method:integral_numbers_become_longs()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 130
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [102]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[test-template:any_other_value_is_rejected_naming_the_claim(java.lang.Object)]/[test-template-invocation:#7]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 130
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [102]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[method:fractions_become_doubles()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 131
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [120]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[test-template:any_other_value_is_rejected_naming_the_claim(java.lang.Object)]/[test-template-invocation:#9]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 131
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [120]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[method:fractions_become_doubles()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 132
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [145]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[test-template:any_other_value_is_rejected_naming_the_claim(java.lang.Object)]/[test-template-invocation:#11]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 132
+      method: kindOf
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [145]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Claim_kinds]/[method:a_list_of_strings_is_copied_and_immutable()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 139
+      method: isAnonymous
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:anonymous_has_no_issuer_subject_or_claims()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 139
+      method: isAnonymous
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [13]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:an_identity_with_a_subject_is_not_anonymous()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 149
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:anonymous_has_a_null_key()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 149
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#5]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 150
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [9]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Anonymous]/[method:anonymous_has_a_null_key()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 153
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [19]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[method:a_subject_without_issuer_keys_on_null_and_the_subject()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 153
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [19]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 153
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [28]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 153
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [34]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:an_issuerless_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 153
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [36]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 155
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [49]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[method:a_subject_without_issuer_keys_on_null_and_the_subject()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 155
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [49]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#5]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 158
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [63]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#5]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 161
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [76]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#5]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 162
+      method: key
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [83]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#5]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 168
+      method: toString
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Text]/[method:to_string_shows_the_issuer_and_subject()]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 180
+      method: appendJsonString
+      methodDesc: (Ljava/lang/StringBuilder;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [16]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#5]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 180
+      method: appendJsonString
+      methodDesc: (Ljava/lang/StringBuilder;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [16]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#5]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 182
+      method: appendJsonString
+      methodDesc: (Ljava/lang/StringBuilder;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
+      indexes: [26]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#5]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 191
+      method: appendJsonString
+      methodDesc: (Ljava/lang/StringBuilder;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
+      indexes: [88]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#8]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 191
+      method: appendJsonString
+      methodDesc: (Ljava/lang/StringBuilder;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [88]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#7]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 192
+      method: appendJsonString
+      methodDesc: (Ljava/lang/StringBuilder;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [97]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#7]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
+    - line: 192
+      method: appendJsonString
+      methodDesc: (Ljava/lang/StringBuilder;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [103]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ClewIdentityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ClewIdentityTest]/[nested-class:Keys]/[test-template:the_key_is_exactly_what_the_wire_mapper_writes(java.lang.String)]/[test-template-invocation:#7]
+      killingTestClass: org.jwcarman.clew.api.ClewIdentityTest
+      coveringTestClasses: [org.jwcarman.clew.api.ClewIdentityTest]
 - name: ClewProtocolException.java
   classes:
   - name: org.jwcarman.clew.api.ClewProtocolException
@@ -183,6 +694,94 @@ files:
       killingTestClass: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest
       coveringTestClasses: [org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest,
         org.jwcarman.clew.api.ClewToolExceptionTest]
+- name: ElicitOptions.java
+  classes:
+  - name: org.jwcarman.clew.api.ElicitOptions
+    mutants:
+    - line: 76
+      method: <init>
+      methodDesc: (Ljava/util/Map;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [24]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitOptionsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitOptionsTest]/[nested-class:Building]/[method:the_constructor_rejects_a_choice_without_a_component()]
+      killingTestClass: org.jwcarman.clew.api.ElicitOptionsTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 79
+      method: <init>
+      methodDesc: (Ljava/util/Map;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [34]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 96
+      method: create
+      methodDesc: ()Lorg/jwcarman/clew/api/ElicitOptions;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitOptionsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitOptionsTest]/[nested-class:Building]/[method:create_has_nothing_set()]
+      killingTestClass: org.jwcarman.clew.api.ElicitOptionsTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 118
+      method: defaultValue
+      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Lorg/jwcarman/clew/api/ElicitOptions;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [36]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitOptionsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitOptionsTest]/[nested-class:Building]/[method:options_with_the_same_content_are_equal()]
+      killingTestClass: org.jwcarman.clew.api.ElicitOptionsTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 140
+      method: choices
+      methodDesc: (Ljava/lang/String;Ljava/util/List;)Lorg/jwcarman/clew/api/ElicitOptions;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [36]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitOptionsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitOptionsTest]/[nested-class:Building]/[method:the_lists_given_are_copied()]
+      killingTestClass: org.jwcarman.clew.api.ElicitOptionsTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 153
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitOptionsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitOptionsTest]/[nested-class:Building]/[method:create_has_nothing_set()]
+      killingTestClass: org.jwcarman.clew.api.ElicitOptionsTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 153
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [6]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 153
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitOptionsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitOptionsTest]/[nested-class:Building]/[method:create_has_nothing_set()]
+      killingTestClass: org.jwcarman.clew.api.ElicitOptionsTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 153
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [10]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
+    - line: 153
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [18]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ElicitOptionsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ElicitOptionsTest]/[nested-class:Building]/[method:each_call_returns_a_new_instance_and_leaves_the_old_one_alone()]
+      killingTestClass: org.jwcarman.clew.api.ElicitOptionsTest
+      coveringTestClasses: [org.jwcarman.clew.api.ElicitOptionsTest]
 - name: ElicitResult.java
   classes:
   - name: org.jwcarman.clew.api.ElicitResult
