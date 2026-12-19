@@ -50,8 +50,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.Choice;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.ElicitOptions;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.engine.RequestContext;
@@ -91,6 +93,8 @@ class ReplayTest {
   record Name(String name) {}
 
   record Confirm(boolean ok) {}
+
+  record Trip(String city, int count) {}
 
   record Quote(BigDecimal price) {}
 
@@ -1514,6 +1518,171 @@ class ReplayTest {
       assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, LABEL, true, null))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("handoff");
+    }
+  }
+
+  @Nested
+  class Options {
+
+    private static final List<Choice> CITIES =
+        List.of(Choice.of("cle", "Cleveland"), Choice.of("cin", "Cincinnati"));
+    private static final String CLE =
+        "{\"trip\":{\"action\":\"accept\",\"content\":{\"city\":\"cle\",\"count\":2}}}";
+    private static final String CITY_NAME =
+        "{\"trip\":{\"action\":\"accept\",\"content\":{\"city\":\"Cleveland\",\"count\":2}}}";
+
+    private final List<Trip> seen = new ArrayList<>();
+
+    private String trip(Round round, ElicitOptions options) {
+      ElicitResult<Trip> result = round.elicit("trip", "Where to?", Trip.class, options);
+      if (result instanceof Accepted<Trip> accepted) {
+        seen.add(accepted.value());
+        return accepted.value().city();
+      }
+      return "none";
+    }
+
+    private JsonNode sentSchema(Outcome outcome) {
+      return outcome
+          .settled()
+          .orElseThrow()
+          .get("inputRequests")
+          .get("trip")
+          .get("params")
+          .get("requestedSchema");
+    }
+
+    @Test
+    void the_form_sent_carries_the_choices_and_defaults() {
+      ElicitOptions options =
+          ElicitOptions.create().choices("city", CITIES).defaultValue("count", 3);
+
+      Outcome first = run(request(null, null), ANONYMOUS, round -> trip(round, options));
+
+      assertThat(sentSchema(first).at("/properties/city/oneOf/0"))
+          .isEqualTo(JSON.readTree("{\"const\":\"cle\",\"title\":\"Cleveland\"}"));
+      assertThat(sentSchema(first).at("/properties/count/default").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void an_answer_in_the_choices_reaches_the_handler() {
+      ElicitOptions options = ElicitOptions.create().choices("city", CITIES);
+      Outcome first = run(request(null, null), ANONYMOUS, round -> trip(round, options));
+
+      Outcome second =
+          run(request(first.requestState(), CLE), ANONYMOUS, round -> trip(round, options));
+
+      assertThat(second.value()).isEqualTo("cle");
+      assertThat(seen).containsExactly(new Trip("cle", 2));
+    }
+
+    @Test
+    void answers_outside_the_choices_are_rejected_and_the_handler_never_sees_them() {
+      ElicitOptions options = ElicitOptions.create().choices("city", CITIES);
+      Outcome first = run(request(null, null), ANONYMOUS, round -> trip(round, options));
+
+      Throwable thrown =
+          catchThrowable(() ->
+              run(
+                  request(first.requestState(), CITY_NAME),
+                  ANONYMOUS,
+                  round -> trip(round, options)));
+
+      assertInvalidParams(thrown, "Invalid input response 'trip'");
+      assertThat(seen).isEmpty();
+      assertThat(thrown.getMessage()).doesNotContain("Cleveland");
+    }
+
+    @Test
+    void the_rejection_is_the_same_as_for_any_other_bad_answer() {
+      ElicitOptions options = ElicitOptions.create().choices("city", CITIES);
+      Outcome first = run(request(null, null), ANONYMOUS, round -> trip(round, options));
+      String wrongType =
+          "{\"trip\":{\"action\":\"accept\",\"content\":{\"city\":\"cle\",\"count\":\"x\"}}}";
+
+      Throwable other =
+          catchThrowable(() ->
+              run(
+                  request(first.requestState(), wrongType),
+                  ANONYMOUS,
+                  round -> trip(round, options)));
+
+      assertInvalidParams(other, "Invalid input response 'trip'");
+    }
+
+    @Test
+    void options_may_change_between_rounds() {
+      Function<ElicitOptions, Function<Round, String>> handler =
+          options ->
+              round -> {
+                String city = trip(round, options);
+                round.elicit("sure", "Sure?", Confirm.class);
+                return city;
+              };
+      String sure = "{\"sure\":{\"action\":\"accept\",\"content\":{\"ok\":true}}}";
+      Outcome first =
+          run(
+              request(null, null),
+              ANONYMOUS,
+              handler.apply(ElicitOptions.create().defaultValue("count", 1)));
+      Outcome second =
+          run(
+              request(first.requestState(), null),
+              ANONYMOUS,
+              handler.apply(
+                  ElicitOptions.create().choices("city", CITIES).defaultValue("count", 9)));
+      Outcome third =
+          run(
+              request(second.requestState(), CLE),
+              ANONYMOUS,
+              handler.apply(ElicitOptions.create().choices("city", CITIES)));
+      Outcome fourth =
+          run(
+              request(third.requestState(), sure),
+              ANONYMOUS,
+              handler.apply(ElicitOptions.create().choices("city", List.of(Choice.of("nyc")))));
+
+      assertThat(sentSchema(first).at("/properties/count/default").asInt()).isEqualTo(1);
+      assertThat(sentSchema(second).at("/properties/count/default").asInt()).isEqualTo(9);
+      assertThat(sentSchema(second).at("/properties/city/oneOf")).hasSize(2);
+      // The recorded answer stands under options that would no longer allow it.
+      assertThat(fourth.value()).isEqualTo("cle");
+    }
+
+    @Test
+    void options_that_do_not_fit_fail_the_call() {
+      Throwable thrown =
+          catchThrowable(() ->
+              run(
+                  request(null, null),
+                  ANONYMOUS,
+                  round -> trip(round, ElicitOptions.create().choices("count", CITIES))));
+
+      assertThat(thrown)
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(Trip.class.getName() + ".count");
+    }
+
+    @Test
+    void the_existing_overloads_are_unchanged() {
+      Outcome plain =
+          run(
+              request(null, null),
+              ANONYMOUS,
+              round -> round.elicit("trip", "Where to?", Trip.class).getClass().getSimpleName());
+      Outcome empty =
+          run(
+              request(null, null),
+              ANONYMOUS,
+              round ->
+                  round
+                      .elicit("trip", "Where to?", Trip.class, ElicitOptions.create())
+                      .getClass()
+                      .getSimpleName());
+
+      assertThat(sentSchema(plain)).isEqualTo(sentSchema(empty));
+      assertThat(sentSchema(plain))
+          .isEqualTo(new ElicitationShapes(JSON).shape(Trip.class).requestedSchema());
     }
   }
 }

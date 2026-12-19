@@ -30,16 +30,24 @@ public final class LogSafe {
 
   /** Returns {@code value} stripped of control characters and cut to {@link #MAX_LENGTH}. */
   public static String clientString(String value) {
+    return clientString(value, MAX_LENGTH);
+  }
+
+  /**
+   * Returns {@code value} stripped of control characters and cut to {@code maxLength} characters,
+   * followed by {@code ...} when it was cut.
+   */
+  public static String clientString(String value, int maxLength) {
     if (value == null) {
       return "null";
     }
-    StringBuilder safe = new StringBuilder(Math.min(value.length(), MAX_LENGTH));
+    StringBuilder safe = new StringBuilder(Math.min(value.length(), maxLength));
     for (int i = 0; i < value.length(); i++) {
       char c = value.charAt(i);
       if (Character.isISOControl(c) || c == '\u2028' || c == '\u2029') {
         continue;
       }
-      if (safe.length() == MAX_LENGTH) {
+      if (safe.length() == maxLength) {
         return safe.append(TRUNCATED).toString();
       }
       safe.append(c);

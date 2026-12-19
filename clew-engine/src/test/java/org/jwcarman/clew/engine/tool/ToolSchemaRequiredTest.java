@@ -167,7 +167,6 @@ class ToolSchemaRequiredTest {
       Optional<Address> home,
       @Nullable Address work,
       @Nullable Integer boxed,
-      @Nullable int score,
       int count) {}
 
   record Outer(Maybe inner) {}
@@ -593,7 +592,6 @@ class ToolSchemaRequiredTest {
       var declared = deref(schema, schema.at("/properties/declared"));
       assertThat(required(declared)).containsExactly("plain");
       assertThat(types(schema, declared.at("/properties/note"))).containsExactly("string", "null");
-      assertThat(types(schema, declared.at("/properties/score"))).containsExactly("integer");
     }
 
     @Test
@@ -699,8 +697,7 @@ class ToolSchemaRequiredTest {
   @Nested
   class Nullable_fields_accept_null {
 
-    private final Maybe empty =
-        new Maybe(Optional.empty(), null, Optional.empty(), null, null, 0, 0);
+    private final Maybe empty = new Maybe(Optional.empty(), null, Optional.empty(), null, null, 0);
 
     @Test
     void an_output_schema_types_optional_and_nullable_fields_as_nullable() {
@@ -716,11 +713,10 @@ class ToolSchemaRequiredTest {
     }
 
     @Test
-    void a_primitive_stays_non_null_even_with_a_nullable() {
+    void a_primitive_stays_non_null_and_required() {
       var schema = generator.outputSchema(signature("maybe")).orElseThrow();
       var maybe = deref(schema, schema);
 
-      assertThat(types(schema, maybe.at("/properties/score"))).containsExactly("integer");
       assertThat(types(schema, maybe.at("/properties/count"))).containsExactly("integer");
       assertThat(required(maybe)).containsExactlyInAnyOrder("count");
     }

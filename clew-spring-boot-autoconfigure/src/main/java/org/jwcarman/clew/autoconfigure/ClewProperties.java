@@ -33,6 +33,7 @@ import org.springframework.util.unit.DataSize;
  *     them
  * @param tasks tasks: how long they live, how they are polled and leased, and this node's ID
  * @param banner the startup banner
+ * @param tools tool calls: whether arguments and results are checked against their schemas
  */
 @ConfigurationProperties("clew")
 public record ClewProperties(
@@ -40,7 +41,22 @@ public record ClewProperties(
     @DefaultValue Http http,
     @DefaultValue Replay replay,
     @DefaultValue Tasks tasks,
-    @DefaultValue Banner banner) {
+    @DefaultValue Banner banner,
+    @DefaultValue Tools tools) {
+
+  /**
+   * Tool calls.
+   *
+   * @param validateInput whether each call's arguments are checked against the tool's advertised
+   *     input schema before they are bound; {@code true} by default. A call that breaks it gets an
+   *     {@code isError} result listing the violations, and the tool never runs
+   * @param validateOutput whether each structured result is checked against the tool's output
+   *     schema; {@code false} by default, and meant for tests and CI. A result that breaks it
+   *     becomes an {@code isError} result, "Tool result does not match its output schema", and a
+   *     warning names the tool
+   */
+  public record Tools(
+      @DefaultValue("true") boolean validateInput, @DefaultValue("false") boolean validateOutput) {}
 
   /**
    * The startup banner: one INFO log event when the application is ready.

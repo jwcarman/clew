@@ -557,6 +557,136 @@ Clients render an SVG image, which can carry script, and clew does not sanitise 
 icons appear in the `server/discover` result only, so a large `data:` icon is not sent on every
 response.
 
+## Schemas
+
+A tool's `inputSchema` and `outputSchema` are generated from its Java signature. Jakarta
+Validation and Swagger annotations on a parameter, or on a record component or bean property of an
+argument or result type, add the keywords the signature cannot carry:
+
+```java
+public record Stay(
+    @Size(min = 1, max = 40) String guest,
+    @Pattern(regexp = "[A-Z]{3}") String airport,
+    @Schema(description = "Nights to stay", minimum = "1", maximum = "30") int nights) {}
+
+@ClewTool(name = "book_room", description = "Books a room")
+public Booking book(@ClewParam(description = "Where to send the receipt") @Email String email,
+    @Positive int rooms, Stay stay) {
+  return bookings.create(email, rooms, stay);
+}
+```
+
+`@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Positive`, `@Negative`, `@NotBlank`,
+`@NotEmpty`, `@Email` and `@Pattern` become `minLength`, `maxLength`, `minItems`, `maxItems`,
+`minProperties`, `maxProperties`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`,
+`format` and `pattern`. `@Schema` gives `title`, `description`, `examples`, inclusive and
+exclusive bounds, `multipleOf`, `minLength`, `maxLength`, `format`, `pattern`, allowable values
+and `default`, and `@ArraySchema` gives `minItems`, `maxItems` and `uniqueItems`. A parameter and
+a record component get the same keywords from the same annotations. Neither jar is a dependency
+of clew: add the ones you use, and with neither on the classpath the schemas are what they were.
+
+- `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
+  is written `"pattern": "^(?:[A-Z]{3})$(?![\\s\\S])"`, so `"xxABCxx"` and `"ABC\n"` are
+  rejected: the lookahead ends the input under JDK and ECMA-262 regex alike. `@Email(regexp)` is
+  anchored the same way. The flags `CASE_INSENSITIVE`, `MULTILINE` and `DOTALL` become a modifier
+  group (`^(?i:[a-z]+)$(?![\s\S])`); `UNICODE_CASE` is dropped, leaving case folding ASCII-only;
+  `UNIX_LINES`, `COMMENTS` and `CANON_EQ` fail startup naming the tool. A `@Schema(pattern)` is
+  written as given, unanchored, as OpenAPI means it.
+- A flagged `@Pattern` advertises an ES2025 modifier group such as `(?i:`, which older ECMA
+  engines reject (Node 22 and below, older Safari), so a client that compiles the schema with one,
+  such as ajv in the MCP TypeScript SDK for an `outputSchema`, may fail on it. A pattern without
+  flags uses `(?:`, which every engine reads.
+
+- The annotations are metadata. No Bean Validation provider runs, and `@NotNull` leaves `required`
+  to clew (see [Required fields](#required-fields)). `@Schema(requiredMode = REQUIRED)` and
+  `@Schema(nullable = true)` add to clew's rule rather than replace it, on a parameter as on a
+  component; `nullable` on a primitive parameter changes nothing. On a result field the
+  mapper may leave out, `requiredMode = REQUIRED` makes output validation reject a valid result.
+- `@ClewParam(required = true)` on an `Optional` or a `@Nullable` parameter changes nothing: the
+  `Optional` or `@Nullable` wins.
+- A `URI` argument is `format: uri-reference`, since the mapper reads relative URIs; a `URL` is
+  `uri`.
+- A mapper that writes `java.time` values as timestamps still gets string schemas for them. Supply
+  `@ClewTool(inputSchema)` for such a type.
+
+### Validation
+
+Each `tools/call` is checked against the tool's advertised input schema, generated or supplied,
+after the `Mcp-Param-*` header check and before binding. Validation is strict: JSON that a lax
+client relies on Jackson to coerce (`"42"` for an `int`, `null` for a non-nullable) is not
+accepted. A call that breaks the schema gets an `isError` result with one text item, a
+`<JSON pointer>: <message>` line per violation (at most 20, then `…and N more`), and the tool never
+runs.
+
+```properties
+clew.tools.validate-input=true
+clew.tools.validate-output=false
+```
+
+- `clew.tools.validate-input=false` turns the check off.
+- `clew.tools.validate-output=true` checks each structured result against the output schema; a
+  mismatch becomes an `isError` result, "Tool result does not match its output schema", and a
+  warning names the tool. It is off by default and meant for tests and CI.
+- Each schema is compiled once at startup. One the validator rejects (a bad `pattern`, a `$ref` it
+  cannot resolve) fails startup naming the tool. References are never fetched, so a remote or file
+  `$ref` fails startup.
+- All patterns of one call share a step budget. A pattern that exhausts it (`(a+)+$` against a long
+  input) fails the call with "pattern too costly to evaluate". A `format: regex` value over 1,000
+  characters is a violation without being compiled. A number a double cannot hold (`1e400`) is
+  "number is out of range", and non-finite numbers are rejected.
+- The work of one call is bounded. It stops once one list of errors holds 10,000, with "too many
+  violations; checking stopped" first and the violations found until then after it. Each `anyOf`,
+  `oneOf`, `not` or `if` branch has its own list, dropped once the branch is decided, so a large
+  valid value is not refused for them. It also stops once 1,000,000 errors were built in all,
+  branches thrown away included, which bounds the time; a value one of whose branches fails
+  10,000 times, or whose branches fail 1,000,000 times in all, is refused, valid or not. A
+  `format` check that overflows the stack (`hostname` on a huge string) is "value too large to
+  check".
+
+## Forms
+
+`ctx.elicit` turns a flat record into the form the client shows. The same annotations shape it:
+`@ClewParam(title, description)` gives the field's title and description, and `@Size`, `@Min`,
+`@Max`, `@Email` and `@Schema` give `minLength`, `maxLength`, `minimum`, `maximum`, `minItems`,
+`maxItems`, `format` and `default`. A record holds strings, URIs, dates (`LocalDate`,
+`OffsetDateTime`, `ZonedDateTime`, `Instant`), booleans, numbers, enums, and `Optional` of those.
+`@ClewParam` text resolves `${...}` placeholders as tool descriptions do.
+
+Defaults and choices that are known only when the handler runs go in an `ElicitOptions`:
+
+```java
+public record Trip(
+    @ClewParam(title = "City") String city,
+    @ClewParam(title = "Travellers", description = "Up to nine") @Min(1) @Max(9) int count,
+    @ClewParam(title = "Extras") List<String> extras) {}
+
+@ClewTool(name = "plan_trip", description = "Plans a trip")
+public String plan(ClewContext ctx) {
+  ElicitOptions options = ElicitOptions.create()
+      .defaultValue("count", 3)
+      .choices("city", List.of(Choice.of("cle", "Cleveland"), Choice.of("cin", "Cincinnati")))
+      .choices("extras", List.of(Choice.of("bag"), Choice.of("meal")));
+  Trip trip = ctx.elicitOrThrow("trip", "Plan your trip", Trip.class, options);
+  return "Planned " + trip.city() + " for " + trip.count();
+}
+```
+
+Choices on a `String` become a single choice (`oneOf` with `const` and `title`); on a
+`List<String>` or `Set<String>`, a multi-select (`anyOf`), and such a component can be asked only
+with choices. An answer outside the choices is rejected. A component that does not exist, choices
+on another type, or a default that does not fit fail with the record and component named. A
+default must satisfy the component's bounds too, and be one of its choices. Options are not part of
+the elicit's identity, so they may differ from one round to the next. Each distinct options value
+costs one schema compile in the elicit it is passed to, so options built from per-call data are
+compiled on every request.
+
+- The form carries only the vocabulary the MCP elicitation form allows. A `pattern`, an exclusive
+  bound (`@Positive`) or an example is not shown, but the answer is also validated against the
+  full schema a tool parameter of the type would get, so they are still enforced.
+- Forms use `format: uri` for a `URI` (the answer must be absolute), where a tool argument is
+  `uri-reference`.
+- An `OptionalInt`, `OptionalLong`, `OptionalDouble` or `@Nullable` component is not `required`.
+
 ## Prompt templates
 
 A prompt that builds a long message is easier to read as a template file. Inject

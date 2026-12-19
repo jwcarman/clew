@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewElicitationDeclinedException;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.api.ElicitOptions;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ElicitResult.Cancelled;
@@ -201,6 +202,21 @@ public final class HandlerContext implements ClewContext {
     requireOwner(ELICIT_OR_THROW);
     Objects.requireNonNull(name, "name");
     return valueOf(round.elicit(name, message, type));
+  }
+
+  @Override
+  public <T> ElicitResult<T> elicit(
+      String name, String message, Class<T> type, ElicitOptions options) {
+    requireOwner(ELICIT);
+    Objects.requireNonNull(name, "name");
+    return round.elicit(name, message, type, options);
+  }
+
+  @Override
+  public <T> T elicitOrThrow(String name, String message, Class<T> type, ElicitOptions options) {
+    requireOwner(ELICIT_OR_THROW);
+    Objects.requireNonNull(name, "name");
+    return valueOf(round.elicit(name, message, type, options));
   }
 
   private static <T> T valueOf(ElicitResult<T> result) {

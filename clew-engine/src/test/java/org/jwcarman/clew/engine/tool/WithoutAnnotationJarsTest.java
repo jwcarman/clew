@@ -1,0 +1,104 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.tool;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewTool;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Runs in its own surefire execution with {@code jakarta.validation-api} and {@code
+ * swagger-annotations} off the class path: the annotated types still load (the JVM skips an
+ * annotation it cannot find), and their schemas are exactly what plain types get.
+ */
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class WithoutAnnotationJarsTest {
+
+  record Annotated(
+      @NotBlank @Size(min = 2, max = 9) @Schema(description = "A name", example = "Ann")
+          String name,
+      int age) {}
+
+  static class Tools {
+    @ClewTool
+    public Annotated annotated(Annotated value) {
+      return value;
+    }
+
+    @ClewTool
+    public String direct(
+        @NotBlank @Size(max = 4) @Schema(description = "A name", example = "Ann") String name) {
+      return name;
+    }
+  }
+
+  private final ObjectMapper mapper = JsonMapper.builder().build();
+  private final ToolSchemaGenerator generator = new ToolSchemaGenerator(mapper);
+
+  private static ToolSignature signature() {
+    Method method =
+        Arrays.stream(Tools.class.getMethods())
+            .filter(m -> m.getName().equals("annotated"))
+            .findFirst()
+            .orElseThrow();
+    return ToolSignature.of(method, Tools.class);
+  }
+
+  @Test
+  void the_annotation_jars_are_really_absent() {
+    assertThatThrownBy(() -> Class.forName("jakarta.validation.constraints.NotBlank"))
+        .isInstanceOf(ClassNotFoundException.class);
+    assertThatThrownBy(() -> Class.forName("io.swagger.v3.oas.annotations.media.Schema"))
+        .isInstanceOf(ClassNotFoundException.class);
+  }
+
+  @Test
+  void without_the_annotation_jars_nothing_changes() {
+    ObjectNode input = generator.inputSchema(signature());
+    ObjectNode output = generator.outputSchema(signature()).orElseThrow();
+    JsonNode annotated = input.at("/properties/value");
+
+    assertThat(annotated.get("properties"))
+        .hasToString("{\"age\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"}}");
+    assertThat(annotated.get("required")).hasToString("[\"age\",\"name\"]");
+    assertThat(output.at("/properties/name")).hasToString("{\"type\":\"string\"}");
+  }
+
+  @Test
+  void annotated_tool_parameters_get_no_keywords_either() {
+    Method method =
+        Arrays.stream(Tools.class.getMethods())
+            .filter(m -> m.getName().equals("direct"))
+            .findFirst()
+            .orElseThrow();
+    ObjectNode input = generator.inputSchema(ToolSignature.of(method, Tools.class));
+
+    assertThat(input.at("/properties/name")).hasToString("{\"type\":\"string\"}");
+  }
+}

@@ -100,8 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by the `StringConverter`, not by Jackson. Known gaps: a custom serializer or deserializer is
   invisible to the schema generator, which still describes the Java type's members; names come
   from serialization introspection, so a property named differently for reading than for
-  writing is advertised by its written name; enum constants follow only `@JsonProperty` or
-  `@JsonValue`, not `@EnumNaming` or mapper-wide enum features. Annotate the type or supply
+  writing is advertised by its written name; enum constants are the values the mapper writes,
+  so one that reads them differently disagrees; `java.time` values are described as strings,
+  not the numbers a mapper writing dates as timestamps uses. Annotate the type or supply
   `@ClewTool(inputSchema)`. Two `JsonMapper` beans with neither `@Primary` fail startup.
 - Tool input and output schemas leave out the properties the application's `JsonMapper` ignores:
   `@JsonIgnoreProperties` and `@JsonIncludeProperties` on a class or a mixin, config-override
@@ -307,10 +308,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recorded and the next round runs it again. Catching a step's failure and then making another
   step or elicit diverges on the next round, with one WARN; fall back inside the step's work. A
   round that reaches a different call from the one recorded at its position, or returns before
-  every recorded call, fails with -32602. An elicit's type is a flat record of strings, booleans,
-  numbers, enums, enum lists or sets, or `Optional` of those, and each elicit in an execution needs
-  a distinct name (unnamed ones are keyed by position, so they are fine in loops). Elicitation
-  works in `tools/call`, `prompts/get` and `resources/read` only.
+  every recorded call, fails with -32602. An elicit's type is a flat record of strings, URIs,
+  dates, booleans, numbers, enums, enum lists or sets, or `Optional` of those, and each elicit in an
+  execution needs a distinct name (unnamed ones are keyed by position, so they are fine in loops).
+  Elicitation works in `tools/call`, `prompts/get` and `resources/read` only.
 - `requestState` tokens: the journal travels to the client as an opaque token sealed with
   AES-256-GCM, bound to the request's method, target, arguments and principal, valid for the TTL (10
   minutes by default) and capped at 64 KiB of journal by default. A token is reusable within its TTL
@@ -760,3 +761,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clew-benchmarks`, never published: JMH benchmarks of `tools/call` and `tools/list` through
   `ClewEngine.handle`, reporting average time per call. A workflow runs them on every push to
   `main` and flags a slowdown.
+- Jakarta Validation and Swagger `@Schema` annotations on a tool's parameters and on its argument
+  and result types shape its schemas: `@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`,
+  `@Positive`, `@NotBlank`, `@NotEmpty`, `@Email` and `@Pattern` become keywords. `@Schema` gives
+  title, description, examples, inclusive and exclusive bounds, `multipleOf`, `minLength`,
+  `maxLength`, `format`, pattern, allowable values and default, and `@ArraySchema` gives
+  `minItems`, `maxItems` and `uniqueItems`, alike on a parameter and on a component. `@Pattern`
+  and `@Email(regexp)` keep Jakarta's whole-value meaning: the pattern is written
+  `^(?:<regexp>)$(?![\s\S])`, whose lookahead ends the input under JDK and ECMA-262 regex alike
+  (the JDK's `$` alone also matches before a final newline), with `CASE_INSENSITIVE`, `MULTILINE`
+  and `DOTALL` as `(?i:`, `(?m:` and `(?s:`; `UNIX_LINES`, `COMMENTS` or `CANON_EQ` fail startup
+  naming the tool; a flag's modifier group is ES2025 syntax, which older ECMA engines (Node 22 and
+  below) reject. A `@Schema(pattern)` stays unanchored, as OpenAPI means it. The annotations
+  are metadata only: no Bean Validation provider runs, `@NotNull` leaves `required` to clew, and
+  an application without the annotation jars gets the schemas it got before.
+  `@Schema(requiredMode = REQUIRED)` and `nullable = true` (on a non-primitive) add to clew's
+  required and nullable rule; on a result field the mapper may omit, `REQUIRED` makes output
+  validation reject a valid result. `@ClewParam(required = true)` on an `Optional` or `@Nullable`
+  changes nothing: the `Optional` or `@Nullable` wins.
+- `Map<String, V>` schemas describe `V` under `additionalProperties`.
+- A known `@Nullable` on a primitive parameter, record component or field fails startup, naming
+  the tool and the member. A result field marked `isRequired = FALSE` follows what the mapper
+  writes: omitted when the mapper may omit it, required but nullable when it always writes it.
+- Tool schemas describe values as the application's `JsonMapper` writes them: an enum by the
+  values it writes for its constants (so `@JsonValue`, `@JsonProperty` and `@EnumNaming` count),
+  `byte` as an integer, `byte[]` as a base64 string, `char[]`, `Locale`, `YearMonth`, `MonthDay`
+  and `ZoneOffset` as strings, `Year` as an integer, `URL` as a `uri` and `URI` as a
+  `uri-reference`. `LocalTime`, `Duration` and `Period` carry no `format`, since they may lack
+  an offset or be negative, and a `JsonNode` argument accepts any value. A mapper that writes
+  `java.time` values as timestamps still gets string schemas for them.
+- Every `tools/call` is checked against the tool's advertised input schema, generated or
+  supplied, after the `Mcp-Param-*` header check and before binding. The check is strict: JSON a
+  lax client relies on Jackson to coerce (`"42"` for an `int`, `null` for a non-nullable) is
+  rejected. A call that breaks it gets an `isError` result with one text item, a
+  `<JSON pointer>: <message>` line per violation (at most 20, then `…and N more`; each cut to 200
+  characters and made log-safe), and the tool never runs. `clew.tools.validate-input=false`
+  turns it off. Each schema is compiled once at startup, and one the validator rejects (a bad
+  `pattern`, a `$ref` it cannot resolve) fails startup naming the tool. References are never
+  fetched: a remote or file `$ref` fails startup. All patterns of a call share one step budget;
+  running out (or a regex stack overflow) fails the call with one "pattern too costly to
+  evaluate" line, wherever the pattern sits. `format` is asserted (an invalid `format: regex`
+  value, or one over 1,000 characters, is a violation), and a number too large for a double
+  (`1e400`) is "number is out of range"; non-finite numbers are rejected. A call stops once one
+  list of errors (its own, or one `anyOf`, `oneOf`, `not` or `if` branch's) holds 10,000, or
+  once 1,000,000 errors were built in all (discarded branches included), with
+  "too many violations; checking stopped" followed by those found, and a `format` check that
+  overflows the stack is "value too large to check", so a huge failing argument costs bounded
+  memory and time while a large valid one passes.
+- `clew.tools.validate-output=true` (off by default; meant for tests and CI) checks each
+  structured result against the tool's output schema: a mismatch becomes an `isError` result,
+  "Tool result does not match its output schema", and a warning names the tool.
+- Elicitation forms carry titles, descriptions, bounds, formats and defaults: `@ClewParam(title,
+  description)` and the Jakarta and Swagger annotations that shape tool schemas (`@Size`, `@Min`,
+  `@Max`, `@Email`, `@Schema`) become `title`, `description`, `minLength`, `maxLength`,
+  `minimum`, `maximum`, `minItems`, `maxItems`, `format` and `default`. `@ClewParam` text resolves
+  placeholders as tool descriptions do. A form shows only the vocabulary the MCP elicitation form
+  allows, but an answer is also validated against the exact `requestedSchema` sent and against the
+  full tool-style schema of the record, so a pattern or exclusive bound the form cannot show still
+  holds.
+- Elicited records may hold `URI` (`format: uri`, answer must be absolute), `LocalDate` (`date`)
+  and `OffsetDateTime`, `ZonedDateTime` or `Instant` (`date-time`) components. An `OptionalInt`,
+  `OptionalLong`, `OptionalDouble` or `@Nullable` component is left out of `required`, as for tool
+  parameters.
+- `ElicitOptions` and `Choice` (`clew-api`) build defaults and choices at run time:
+  `ctx.elicit(name, message, type, options)` and `elicitOrThrow(...)` take
+  `ElicitOptions.create().defaultValue("count", 3).choices("city", List.of(Choice.of("cle",
+  "Cleveland")))`. Choices on a `String` become `oneOf` with `const` and `title`; on a
+  `List<String>` or `Set<String>` (askable only with choices) they become a multi-select of
+  `anyOf`. An answer outside the choices is rejected, and a `Set` rejects duplicates. Options may
+  differ between rounds. A record component that does not exist, choices on another type, or a
+  default that does not fit its type, bounds or choices fail with the record and component named.
+  Each distinct options value costs one schema compile, so options built from per-call data are
+  compiled on every request.

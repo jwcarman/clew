@@ -48,6 +48,7 @@ import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.internal.Cancellation;
+import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.replay.Replay;
@@ -105,8 +106,11 @@ public final class ToolHandlers {
   private final ObjectMapper wire;
   private final Replay replay;
   private final Tasks tasks;
+  private final boolean validateInput;
   private final TaskResults taskResults;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
+  private final Map<String, ToolInputValidator> inputValidators = new ConcurrentHashMap<>();
+  private final Map<String, SchemaValidator> outputValidators = new ConcurrentHashMap<>();
   // The task starts in flight on this node, added to the store's counts so this node never passes
   // a cap; nothing is held across a store call.
   private final InFlightStarts inFlight = new InFlightStarts();
@@ -131,6 +135,21 @@ public final class ToolHandlers {
   }
 
   /**
+   * How the handlers run.
+   *
+   * @param tasks what runs task tools as tasks; null when no tool is a task tool
+   * @param validateInput whether each call's arguments are checked against the tool's advertised
+   *     input schema before they are bound
+   */
+  public record Options(Tasks tasks, boolean validateInput) {
+
+    /** Runs task tools with {@code tasks} (null for none) and validates input. */
+    public static Options of(Tasks tasks) {
+      return new Options(tasks, true);
+    }
+  }
+
+  /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
    * send a protocol error through {@code failures}. {@code mapper} writes the user's values with
    * the binding mapper; {@code wire}, clew's own mapper, writes the results around them. {@code
@@ -143,7 +162,7 @@ public final class ToolHandlers {
       HandlerFailures failures,
       ObjectMapper wire,
       Replay replay) {
-    this(tools, mapper, translators, failures, wire, replay, null);
+    this(tools, mapper, translators, failures, wire, replay, Options.of(null));
   }
 
   /**
@@ -160,13 +179,29 @@ public final class ToolHandlers {
       ObjectMapper wire,
       Replay replay,
       Tasks tasks) {
+    this(tools, mapper, translators, failures, wire, replay, Options.of(tasks));
+  }
+
+  /**
+   * Creates handlers, as {@link #ToolHandlers(ToolRegistry, ToolResultMapper, ExceptionTranslators,
+   * HandlerFailures, ObjectMapper, Replay)} does, that run as {@code options} says.
+   */
+  public ToolHandlers(
+      ToolRegistry tools,
+      ToolResultMapper mapper,
+      ExceptionTranslators translators,
+      HandlerFailures failures,
+      ObjectMapper wire,
+      Replay replay,
+      Options options) {
     this.tools = Objects.requireNonNull(tools, "tools");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.translators = Objects.requireNonNull(translators, "translators");
     this.failures = Objects.requireNonNull(failures, "failures");
     this.wire = Objects.requireNonNull(wire, "wire");
     this.replay = Objects.requireNonNull(replay, "replay");
-    this.tasks = tasks;
+    this.tasks = options.tasks();
+    this.validateInput = options.validateInput();
     this.taskResults = new TaskResults(wire);
   }
 
@@ -177,6 +212,11 @@ public final class ToolHandlers {
    * <p>The {@code tools/list} result is built here, once, from the tools registered so far: tools
    * do not change after startup, so no request does reflection or schema conversion. Register every
    * tool before calling this: it freezes the registry, so a later registration throws.
+   *
+   * <p>Each tool's input schema (and, with output validation on, its output schema) is compiled
+   * into a validator here, once.
+   *
+   * @throws IllegalStateException naming the tool, if the validator rejects one of its schemas
    */
   public void registerWith(MethodRegistry registry) {
     tools.freeze();
@@ -189,7 +229,14 @@ public final class ToolHandlers {
             "Tool '%s' (%s) is a task tool, but no task runner was given"
                 .formatted(tool.signature().name(), tool.signature().subject()));
       }
-      headerArguments.put(tool.signature().name(), headerArguments(tool));
+      String name = tool.signature().name();
+      headerArguments.put(name, headerArguments(tool));
+      if (validateInput) {
+        inputValidators.put(name, ToolInputValidator.of(tool));
+      }
+      if (mapper.validatesOutput() && tool.outputSchema() != null) {
+        outputValidators.put(name, ToolInputValidator.compile(tool, "output", tool.outputSchema()));
+      }
     }
     // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
     // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
@@ -273,6 +320,10 @@ public final class ToolHandlers {
         headerArguments.getOrDefault(tool.signature().name(), List.of()),
         arguments,
         ctx.paramHeaders());
+    Optional<String> invalid = invalidArguments(tool, arguments);
+    if (invalid.isPresent()) {
+      return render(tool, () -> ToolResultMapper.error(invalid.get()));
+    }
     ReplayRequest request =
         ReplayRequest.of("tools/call", tool.signature().name(), arguments, params);
     Optional<ClewTask> task = tool.taskOptions();
@@ -435,6 +486,25 @@ public final class ToolHandlers {
         round);
   }
 
+  /**
+   * Decision 2: the arguments as sent must match the advertised input schema before anything binds
+   * them, so the tool never sees a call its schema forbids. A violation answers the model, not the
+   * client, so it is an {@code isError} result listing every violation.
+   */
+  private Optional<String> invalidArguments(RegisteredTool tool, JsonNode arguments) {
+    ToolInputValidator validator = inputValidators.get(tool.signature().name());
+    if (validator == null) {
+      return Optional.empty();
+    }
+    Optional<String> invalid = validator.check(arguments);
+    invalid.ifPresent(text ->
+        LOG.debug(
+            "Tool '{}': the arguments do not match its input schema; the model was told:\n{}",
+            tool.signature().name(),
+            text));
+    return invalid;
+  }
+
   private static String settleLabel(RegisteredTool tool) {
     return "tool '" + LogSafe.clientString(tool.signature().name()) + "'";
   }
@@ -573,7 +643,8 @@ public final class ToolHandlers {
           GENERIC_FAILURE);
       return render(tool, () -> ToolResultMapper.error(GENERIC_FAILURE));
     }
-    return render(tool, () -> mapper.map(value));
+    String name = tool.signature().name();
+    return render(tool, () -> mapper.map(value, name, outputValidators.get(name)));
   }
 
   /** What is wrong with the content of a {@code CallToolResult} a tool returned, or null. */

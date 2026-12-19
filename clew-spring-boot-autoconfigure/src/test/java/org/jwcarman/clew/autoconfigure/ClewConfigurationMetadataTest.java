@@ -110,7 +110,9 @@ class ClewConfigurationMetadataTest {
               "clew.tasks.max-attempts",
               "clew.tasks.max-active",
               "clew.tasks.max-active-per-owner",
-              "clew.banner.enabled");
+              "clew.banner.enabled",
+              "clew.tools.validate-input",
+              "clew.tools.validate-output");
       assertThat(properties.get("clew.tasks.ttl").get("defaultValue").asString()).isEqualTo("1h");
       assertThat(properties.get("clew.tasks.poll-interval").get("defaultValue").asString())
           .isEqualTo("1s");
@@ -132,6 +134,12 @@ class ClewConfigurationMetadataTest {
           .isEqualTo(10_000);
       assertThat(properties.get("clew.tasks.max-active-per-owner").get("defaultValue").asInt())
           .isEqualTo(100);
+    }
+
+    @Test
+    void the_server_http_replay_and_tools_defaults_are_listed() throws Exception {
+      Map<String, JsonNode> properties = properties();
+
       assertThat(properties.get("clew.replay.token-ttl").get("defaultValue").asString())
           .isEqualTo("10m");
       assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())
@@ -144,6 +152,10 @@ class ClewConfigurationMetadataTest {
           .isTrue();
       assertThat(properties.get("clew.http.path").get("defaultValue").asString()).isEqualTo("/mcp");
       assertThat(properties.get("clew.banner.enabled").get("defaultValue").asBoolean()).isTrue();
+      assertThat(properties.get("clew.tools.validate-input").get("defaultValue").asBoolean())
+          .isTrue();
+      assertThat(properties.get("clew.tools.validate-output").get("defaultValue").asBoolean())
+          .isFalse();
       assertThat(properties.get("clew.http.max-request-bytes").get("defaultValue").asString())
           .isEqualTo("4MB");
       assertThat(properties.get("clew.http.request-timeout").get("defaultValue").asString())
@@ -188,6 +200,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
       addComponents(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addComponents(expected, "clew.banner.", ClewProperties.Banner.class);
+      addComponents(expected, "clew.tools.", ClewProperties.Tools.class);
       addComponents(expected, "clew.oauth2.", ClewOAuth2Properties.class);
 
       assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
@@ -276,6 +289,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
       addTypes(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addTypes(expected, "clew.banner.", ClewProperties.Banner.class);
+      addTypes(expected, "clew.tools.", ClewProperties.Tools.class);
       addTypes(expected, "clew.oauth2.", ClewOAuth2Properties.class);
 
       Map<String, String> listed = new HashMap<>();

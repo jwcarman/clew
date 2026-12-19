@@ -25,7 +25,7 @@ import org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest.Address;
  */
 class JakartaTools {
 
-  record Declared(@Nullable String note, @Nullable int score, String plain) {}
+  record Declared(@Nullable String note, String plain) {}
 
   abstract static class AddressMixin {
     @Nullable String city;

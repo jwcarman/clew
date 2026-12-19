@@ -99,6 +99,19 @@ public final class Nullability {
   }
 
   /**
+   * Whether {@code parameter} carries a known {@code @Nullable}, as a declaration or type-use
+   * annotation, whatever its type.
+   */
+  public static boolean carriesNullable(Parameter parameter) {
+    for (Annotation annotation : parameter.getAnnotations()) {
+      if (isNullable(annotation)) {
+        return true;
+      }
+    }
+    return isNullable(parameter.getAnnotatedType());
+  }
+
+  /**
    * Whether a handler parameter may be null or left out: an {@code Optional} of any kind, or a
    * non-primitive parameter with a known {@code @Nullable}.
    */
@@ -110,11 +123,6 @@ public final class Nullability {
     if (type.isPrimitive()) {
       return false;
     }
-    for (Annotation annotation : parameter.getAnnotations()) {
-      if (isNullable(annotation)) {
-        return true;
-      }
-    }
-    return isNullable(parameter.getAnnotatedType());
+    return carriesNullable(parameter);
   }
 }
