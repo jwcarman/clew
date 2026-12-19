@@ -43,6 +43,9 @@
         <!-- The fixture app the multi-node tests start twice: nothing here is shipped, so it does not
              count toward coverage. This leaves out coverage only; Sonar still analyzes its issues. -->
         <sonar.coverage.exclusions>**/*</sonar.coverage.exclusions>
+        <!-- Nothing here ships, so there is nothing to mutate; its Docker-backed tests also fail
+             under PIT's coverage run. -->
+        <skipPitest>true</skipPitest>
     </properties>
 
     <dependencies>
