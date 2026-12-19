@@ -17,7 +17,6 @@ package org.jwcarman.clew.autoconfigure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -26,8 +25,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ArgumentReferencesTest {
-
-  private static final List<String> PARAMETERS = List.of("owner", "id");
 
   @Nested
   class Argument_dependent {
@@ -41,16 +38,19 @@ class ArgumentReferencesTest {
           "@svc.can(#id)",
           "hasRole('X') and #owner.length() > 2",
           "#id",
-          "{#owner}"
+          "{#owner}",
+          "#other == 'x'",
+          "#customName != 'root'",
+          "#pa == 1"
         })
     void argument_references(String expression) {
-      assertThat(ArgumentReferences.references(expression, PARAMETERS)).isTrue();
+      assertThat(ArgumentReferences.references(expression)).isTrue();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"hasRole(", "#owner ==", "hasRole('{role}') and {value"})
     void an_unparseable_expression_is_argument_dependent(String expression) {
-      assertThat(ArgumentReferences.references(expression, PARAMETERS)).isTrue();
+      assertThat(ArgumentReferences.references(expression)).isTrue();
     }
   }
 
@@ -63,20 +63,13 @@ class ArgumentReferencesTest {
           "hasRole('X')",
           "#root",
           "#this",
+          "#root.authentication != null",
           "authentication.name",
-          "#other == 'x'",
-          "#pa == 1",
           "@svc.can(principal)",
           "isAuthenticated()"
         })
     void argument_references(String expression) {
-      assertThat(ArgumentReferences.references(expression, PARAMETERS)).isFalse();
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"#p0", "#a0"})
-    void positional_names_need_a_parameter_at_that_position(String expression) {
-      assertThat(ArgumentReferences.references(expression, List.of())).isFalse();
+      assertThat(ArgumentReferences.references(expression)).isFalse();
     }
   }
 }

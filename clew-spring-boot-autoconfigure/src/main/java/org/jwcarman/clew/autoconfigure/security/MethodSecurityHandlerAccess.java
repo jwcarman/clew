@@ -15,23 +15,21 @@
  */
 package org.jwcarman.clew.autoconfigure.security;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
-import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.List;
 import org.aopalliance.intercept.MethodInvocation;
+import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
-import org.springframework.aop.Advisor;
-import org.springframework.aop.Pointcut;
-import org.springframework.aop.PointcutAdvisor;
-import org.springframework.aop.framework.Advised;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.core.annotation.MergedAnnotations.SearchStrategy;
+import org.springframework.expression.Expression;
 import org.springframework.security.access.PermissionEvaluator;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
@@ -45,51 +43,68 @@ import org.springframework.security.authorization.AuthoritiesAuthorizationManage
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManagerFactory;
 import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
-import org.springframework.security.authorization.method.AuthorizationAdvisor;
+import org.springframework.security.authorization.method.Jsr250AuthorizationManager;
+import org.springframework.security.authorization.method.PostAuthorizeAuthorizationManager;
 import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
 import org.springframework.security.authorization.method.SecuredAuthorizationManager;
+import org.springframework.security.config.core.GrantedAuthorityDefaults;
 import org.springframework.security.core.annotation.AnnotationTemplateExpressionDefaults;
 import org.springframework.security.core.annotation.SecurityAnnotationScanner;
 import org.springframework.security.core.annotation.SecurityAnnotationScanners;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
-import org.springframework.security.core.parameters.P;
 import org.springframework.security.util.SimpleMethodInvocation;
+import org.springframework.util.ClassUtils;
 
 /**
- * Gives each handler a gate that Spring Security's own {@link PreAuthorizeAuthorizationManager} and
- * {@link SecuredAuthorizationManager} decide, configured as {@code @EnableMethodSecurity} would be
- * from the application's beans: its {@link MethodSecurityExpressionHandler}, or else a default one
- * with its {@code AuthorizationManagerFactory} or {@link RoleHierarchy}, and its {@link
- * PermissionEvaluator}; its {@link AnnotationTemplateExpressionDefaults}; and the context, for
- * {@code @bean} references.
+ * Gives each handler a gate that enforces every Spring method-security annotation on it, with
+ * Spring's own authorization managers and expression handler, configured as
+ * {@code @EnableMethodSecurity} would be from the application's beans: its {@link
+ * MethodSecurityExpressionHandler}, or else a default one with its {@code
+ * AuthorizationManagerFactory}, or its {@link RoleHierarchy} and {@code GrantedAuthorityDefaults}
+ * role prefix, and its {@link PermissionEvaluator}; its {@link
+ * AnnotationTemplateExpressionDefaults}; and the context, for {@code @bean} references.
+ *
+ * <p>clew enforces the annotations whether or not a method-security proxy wraps the bean: a proxy
+ * that also enforces them checks the call a second time, to the same outcome.
  *
  * <p>Everything a gate needs is worked out here, once per handler: which annotations apply (found
- * as Spring finds them, on the method, its class, interfaces and meta-annotations), whether the
- * {@code @PreAuthorize} expression reads the arguments, and whether a method-security proxy around
- * the bean checks the method already. A handler with no security annotation gets {@link
- * HandlerGate#OPEN}.
- *
- * <p>{@code @PostAuthorize}, {@code @PreFilter}, {@code @PostFilter} and the Jakarta annotations
- * need the proxy, so a handler carrying one that no proxy covers fails startup.
+ * as Spring finds them, on the method, its class, interfaces and meta-annotations), and whether the
+ * {@code @PreAuthorize} expression may read the arguments. A handler with no method-security
+ * annotation gets {@link HandlerGate#OPEN}.
  */
 final class MethodSecurityHandlerAccess implements HandlerAccess {
 
-  /** The annotations only a method-security proxy enforces, by type name. */
-  private static final List<String> PROXY_ONLY =
+  private static final String GRANTED_AUTHORITY_DEFAULTS =
+      "org.springframework.security.config.core.GrantedAuthorityDefaults";
+
+  private static final String ROLES_ALLOWED = "jakarta.annotation.security.RolesAllowed";
+
+  /** The JSR-250 annotations, by type name: Jakarta Annotations is optional. */
+  private static final List<String> JSR_250 =
       List.of(
-          PostAuthorize.class.getName(),
-          PreFilter.class.getName(),
-          PostFilter.class.getName(),
-          "jakarta.annotation.security.RolesAllowed",
+          ROLES_ALLOWED,
           "jakarta.annotation.security.PermitAll",
           "jakarta.annotation.security.DenyAll");
 
+  private final MethodSecurityExpressionHandler expressions;
+
   private final PreAuthorizeAuthorizationManager preAuthorize;
+
+  private final PostAuthorizeAuthorizationManager postAuthorize;
 
   private final SecuredAuthorizationManager secured;
 
+  /** Null when Jakarta Annotations is absent, so no handler can carry a JSR-250 annotation. */
+  private final AuthorizationManager<MethodInvocation> jsr250;
+
   private final SecurityAnnotationScanner<PreAuthorize> preAuthorizeScanner;
+
+  private final SecurityAnnotationScanner<PostAuthorize> postAuthorizeScanner;
+
+  private final SecurityAnnotationScanner<PreFilter> preFilterScanner;
+
+  private final SecurityAnnotationScanner<PostFilter> postFilterScanner;
 
   private final SecurityAnnotationScanner<Secured> securedScanner =
       SecurityAnnotationScanners.requireUnique(Secured.class);
@@ -112,39 +127,80 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
             .getBeanProvider(SecurityContextHolderStrategy.class)
             .getIfUnique(SecurityContextHolder::getContextHolderStrategy);
     RoleHierarchy roleHierarchy = context.getBeanProvider(RoleHierarchy.class).getIfUnique();
+    String rolePrefix = rolePrefix(context);
     AnnotationTemplateExpressionDefaults templateDefaults =
         context.getBeanProvider(AnnotationTemplateExpressionDefaults.class).getIfUnique();
-    MethodSecurityExpressionHandler expressionHandler =
+    this.expressions =
         context
             .getBeanProvider(MethodSecurityExpressionHandler.class)
-            .getIfUnique(() -> defaultExpressionHandler(context, roleHierarchy));
+            .getIfUnique(() -> defaultExpressionHandler(context, roleHierarchy, rolePrefix));
 
     this.preAuthorize = new PreAuthorizeAuthorizationManager();
-    preAuthorize.setExpressionHandler(expressionHandler);
+    preAuthorize.setExpressionHandler(expressions);
     preAuthorize.setApplicationContext(context);
-    if (templateDefaults == null) {
-      preAuthorizeScanner = SecurityAnnotationScanners.requireUnique(PreAuthorize.class);
-    } else {
+    this.postAuthorize = new PostAuthorizeAuthorizationManager();
+    postAuthorize.setExpressionHandler(expressions);
+    postAuthorize.setApplicationContext(context);
+    if (templateDefaults != null) {
       preAuthorize.setTemplateDefaults(templateDefaults);
-      preAuthorizeScanner =
-          SecurityAnnotationScanners.requireUnique(PreAuthorize.class, templateDefaults);
+      postAuthorize.setTemplateDefaults(templateDefaults);
     }
+    this.preAuthorizeScanner = scanner(PreAuthorize.class, templateDefaults);
+    this.postAuthorizeScanner = scanner(PostAuthorize.class, templateDefaults);
+    this.preFilterScanner = scanner(PreFilter.class, templateDefaults);
+    this.postFilterScanner = scanner(PostFilter.class, templateDefaults);
 
     this.secured = new SecuredAuthorizationManager();
+    secured.setAuthoritiesAuthorizationManager(authorities(roleHierarchy));
+    this.jsr250 =
+        ClassUtils.isPresent(ROLES_ALLOWED, context.getClassLoader())
+            ? jsr250(roleHierarchy, rolePrefix)
+            : null;
+  }
+
+  private static <A extends Annotation> SecurityAnnotationScanner<A> scanner(
+      Class<A> type, AnnotationTemplateExpressionDefaults templateDefaults) {
+    return templateDefaults == null
+        ? SecurityAnnotationScanners.requireUnique(type)
+        : SecurityAnnotationScanners.requireUnique(type, templateDefaults);
+  }
+
+  private static AuthoritiesAuthorizationManager authorities(RoleHierarchy roleHierarchy) {
+    AuthoritiesAuthorizationManager authorities = new AuthoritiesAuthorizationManager();
     if (roleHierarchy != null) {
-      AuthoritiesAuthorizationManager authorities = new AuthoritiesAuthorizationManager();
       authorities.setRoleHierarchy(roleHierarchy);
-      secured.setAuthoritiesAuthorizationManager(authorities);
     }
+    return authorities;
+  }
+
+  private static AuthorizationManager<MethodInvocation> jsr250(
+      RoleHierarchy roleHierarchy, String rolePrefix) {
+    Jsr250AuthorizationManager manager = new Jsr250AuthorizationManager();
+    manager.setAuthoritiesAuthorizationManager(authorities(roleHierarchy));
+    if (rolePrefix != null) {
+      manager.setRolePrefix(rolePrefix);
+    }
+    return manager;
+  }
+
+  /**
+   * The role prefix of the application's {@code GrantedAuthorityDefaults} bean, which lives in
+   * spring-security-config and so is looked for only when that is present; null for none.
+   */
+  private static String rolePrefix(ApplicationContext context) {
+    if (!ClassUtils.isPresent(GRANTED_AUTHORITY_DEFAULTS, context.getClassLoader())) {
+      return null;
+    }
+    return RolePrefix.of(context);
   }
 
   /**
    * The expression handler {@code @EnableMethodSecurity} would build: the application's {@link
-   * AuthorizationManagerFactory}, or a default one with its {@link RoleHierarchy}, and its {@link
-   * PermissionEvaluator}.
+   * AuthorizationManagerFactory}, or a default one with its {@link RoleHierarchy} and role prefix,
+   * and its {@link PermissionEvaluator}.
    */
   private static MethodSecurityExpressionHandler defaultExpressionHandler(
-      ApplicationContext context, RoleHierarchy roleHierarchy) {
+      ApplicationContext context, RoleHierarchy roleHierarchy, String rolePrefix) {
     DefaultMethodSecurityExpressionHandler handler = new DefaultMethodSecurityExpressionHandler();
     handler.setApplicationContext(context);
     ObjectProvider<AuthorizationManagerFactory<MethodInvocation>> factories =
@@ -152,17 +208,20 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
             ResolvableType.forClassWithGenerics(
                 AuthorizationManagerFactory.class, MethodInvocation.class));
     handler.setAuthorizationManagerFactory(
-        factories.getIfUnique(() -> defaultAuthorizationManagerFactory(roleHierarchy)));
+        factories.getIfUnique(() -> defaultAuthorizationManagerFactory(roleHierarchy, rolePrefix)));
     context.getBeanProvider(PermissionEvaluator.class).ifUnique(handler::setPermissionEvaluator);
     return handler;
   }
 
   private static AuthorizationManagerFactory<MethodInvocation> defaultAuthorizationManagerFactory(
-      RoleHierarchy roleHierarchy) {
+      RoleHierarchy roleHierarchy, String rolePrefix) {
     DefaultAuthorizationManagerFactory<MethodInvocation> factory =
         new DefaultAuthorizationManagerFactory<>();
     if (roleHierarchy != null) {
       factory.setRoleHierarchy(roleHierarchy);
+    }
+    if (rolePrefix != null) {
+      factory.setRolePrefix(rolePrefix);
     }
     return factory;
   }
@@ -170,96 +229,85 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   /**
    * Returns the gate of {@code handler}.
    *
-   * @throws IllegalStateException if the handler carries an annotation only a method-security proxy
-   *     enforces and no such proxy covers it
+   * @throws IllegalStateException if a {@code @ClewTask} tool carries {@code @PostAuthorize} or
+   *     {@code @PostFilter}, which cannot be applied to a result that arrives through the task
    */
   @Override
   public HandlerGate gate(HandlerMethod handler, Object bean) {
     Method method = handler.method();
     Class<?> userClass = handler.beanClass();
     PreAuthorize pre = preAuthorizeScanner.scan(method, userClass);
+    PostAuthorize post = postAuthorizeScanner.scan(method, userClass);
+    PreFilter preFilter = preFilterScanner.scan(method, userClass);
+    PostFilter postFilter = postFilterScanner.scan(method, userClass);
     Secured roles = securedScanner.scan(method, userClass);
-    List<String> proxyOnly = proxyOnly(method, userClass);
-    if (pre == null && roles == null && proxyOnly.isEmpty()) {
+    boolean jsr = jsr250 != null && hasJsr250(method, userClass);
+    if (pre == null
+        && post == null
+        && preFilter == null
+        && postFilter == null
+        && roles == null
+        && !jsr) {
       return HandlerGate.OPEN;
     }
     String name = HandlerMethod.describe("Handler", method, userClass);
-    boolean proxied = proxied(bean, method, userClass);
-    if (!proxied && !proxyOnly.isEmpty()) {
+    if ((post != null || postFilter != null) && method.isAnnotationPresent(ClewTask.class)) {
       throw new IllegalStateException(
-          ("%s carries %s, which only Spring's method-security proxy enforces, and no such proxy"
-                  + " covers it. Enable it with @EnableMethodSecurity (jsr250Enabled = true for"
-                  + " the Jakarta annotations), or remove the annotation.")
-              .formatted(name, String.join(", ", proxyOnly)));
+          ("%s is a task tool with @PostAuthorize or @PostFilter, which clew cannot apply: a"
+                  + " task's result reaches the caller later, through the task. Check the result"
+                  + " inside the tool instead.")
+              .formatted(name));
     }
-    boolean argumentDependent =
-        pre != null && ArgumentReferences.references(pre.value(), parameterNames(method));
+    boolean argumentDependent = pre != null && ArgumentReferences.references(pre.value());
 
-    List<AuthorizationManager<MethodInvocation>> argumentFree = new ArrayList<>(2);
+    List<AuthorizationManager<MethodInvocation>> argumentFree = new ArrayList<>(3);
     if (pre != null && !argumentDependent) {
       argumentFree.add(preAuthorize);
     }
     if (roles != null) {
       argumentFree.add(secured);
     }
-    // A proxy around the bean checks the arguments itself, so clew leaves that check to it.
-    AuthorizationManager<MethodInvocation> withArguments =
-        argumentDependent && !proxied ? preAuthorize : null;
+    if (jsr) {
+      argumentFree.add(jsr250);
+    }
+    CallChecks checks =
+        new CallChecks(
+            expressions,
+            preFilter == null ? null : parse(preFilter.value()),
+            preFilter == null ? null : preFilter.filterTarget(),
+            argumentDependent ? preAuthorize : null,
+            postFilter == null ? null : parse(postFilter.value()),
+            post == null ? null : postAuthorize);
     MethodInvocation listInvocation =
         new SimpleMethodInvocation(bean, method, new Object[method.getParameterCount()]);
     return new MethodSecurityGate(
-        name, argumentDependent, listInvocation, argumentFree, withArguments, holder, identities);
+        name, argumentDependent, listInvocation, argumentFree, checks, holder, identities);
   }
 
-  /** The proxy-only annotations on the method or its class, as {@code @Name}. */
-  private static List<String> proxyOnly(Method method, Class<?> userClass) {
+  private Expression parse(String expression) {
+    return expressions.getExpressionParser().parseExpression(expression);
+  }
+
+  private static boolean hasJsr250(Method method, Class<?> userClass) {
     MergedAnnotations onMethod = MergedAnnotations.from(method, SearchStrategy.TYPE_HIERARCHY);
     MergedAnnotations onClass = MergedAnnotations.from(userClass, SearchStrategy.TYPE_HIERARCHY);
-    List<String> found = new ArrayList<>();
-    for (String type : PROXY_ONLY) {
+    for (String type : JSR_250) {
       if (onMethod.isPresent(type) || onClass.isPresent(type)) {
-        found.add("@" + type.substring(type.lastIndexOf('.') + 1));
-      }
-    }
-    return found;
-  }
-
-  /**
-   * Whether {@code bean} is a proxy with a Spring Security {@link AuthorizationAdvisor}, or an
-   * advisor whose advice is one, whose pointcut matches the method: then the proxy checks each call
-   * itself.
-   */
-  private static boolean proxied(Object bean, Method method, Class<?> userClass) {
-    if (!(bean instanceof Advised advised)) {
-      return false;
-    }
-    for (Advisor advisor : advised.getAdvisors()) {
-      // @EnableMethodSecurity registers each of its advisors wrapped, so look at the advice too.
-      if (advisor instanceof PointcutAdvisor pointcutAdvisor
-          && (advisor instanceof AuthorizationAdvisor
-              || advisor.getAdvice() instanceof AuthorizationAdvisor)
-          && matches(pointcutAdvisor.getPointcut(), method, userClass)) {
         return true;
       }
     }
     return false;
   }
 
-  private static boolean matches(Pointcut pointcut, Method method, Class<?> userClass) {
-    return pointcut.getClassFilter().matches(userClass)
-        && pointcut.getMethodMatcher().matches(method, userClass);
-  }
+  /** Reads {@code GrantedAuthorityDefaults}; loaded only once that class is known to be present. */
+  private static final class RolePrefix {
 
-  /**
-   * The names an expression gives the parameters, in order: the name in a parameter's {@link P @P},
-   * as Spring's parameter name discovery prefers, or else its own.
-   */
-  private static List<String> parameterNames(Method method) {
-    List<String> names = new ArrayList<>(method.getParameterCount());
-    for (Parameter parameter : method.getParameters()) {
-      P alias = parameter.getAnnotation(P.class);
-      names.add(alias == null ? parameter.getName() : alias.value());
+    private RolePrefix() {}
+
+    static String of(ApplicationContext context) {
+      GrantedAuthorityDefaults defaults =
+          context.getBeanProvider(GrantedAuthorityDefaults.class).getIfUnique();
+      return defaults == null ? null : defaults.getRolePrefix();
     }
-    return names;
   }
 }

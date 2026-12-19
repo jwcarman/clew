@@ -60,20 +60,34 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
      call.
    - Why: a list cannot know arguments. Hiding a tool the caller might be allowed to use is
      worse than showing one that a call then refuses.
-3. **clew enforces; no proxy is required.**
-   - The argument-free check runs when a call starts, before binding, schema checks or the
-     replay round.
-   - The argument-dependent check runs in a methodical `MethodInterceptor` around the bound
-     invocation. Binding stays methodical's, with no extra reflection.
-   - If the bean is also an `Advised` proxy with a Spring `AuthorizationAdvisor` whose pointcut
-     matches the method (detected once at startup), clew skips its own argument-dependent check
-     and leaves it to the proxy. Then nothing is evaluated twice. The one exception is the
-     argument-free check at the start, which the proxy repeats from Spring's cached expression.
-   - On a handler that no method-security proxy covers, `@PostAuthorize`, `@PreFilter`,
-     `@PostFilter` and `@RolesAllowed` fail startup, naming the handler and the fix
-     (`@EnableMethodSecurity`). Security that is silently not enforced is the worst outcome.
-   - Why: clew calls the bean through a method handle that may have no proxy. Tasks on another
-     node run without one too. Correctness must not depend on `@EnableMethodSecurity`.
+3. **clew enforces every annotation itself; no proxy is required** (revised in Task 3 review; for
+   James).
+   - clew enforces all of Spring's method-security annotations on a handler, whether or not a
+     proxy wraps the bean. It uses Spring's own authorization managers and expression handler,
+     built once per handler and only for the annotations present:
+     - `PreAuthorizeAuthorizationManager`, `SecuredAuthorizationManager` and
+       `Jsr250AuthorizationManager` (the last only when Jakarta Annotations is on the classpath);
+     - `PostAuthorizeAuthorizationManager`;
+     - the expression handler's `filter` for `@PreFilter` and `@PostFilter`, which is what Spring's
+       filter interceptors call.
+   - The argument-free check covers `@Secured`, JSR-250 and an argument-free `@PreAuthorize`. It
+     runs when a call starts (before binding, schema checks or the replay round) and filters lists.
+   - Around the bound invocation, the gate applies only what needs arguments or the result, in
+     Spring's interceptor order: `@PreFilter`, an argument-dependent `@PreAuthorize`, then (after
+     the body) `@PostFilter` and `@PostAuthorize`. It does not repeat the argument-free checks.
+   - The call still goes through the bean reference, which is the proxy if there is one, so
+     `@Transactional` and other advice keep working. If the app also proxies the handler with
+     `@EnableMethodSecurity`, the checks run twice. The outcome is the same, but a `@bean` method
+     with side effects in SpEL runs twice. This is documented.
+   - There is no proxy detection and no startup failure for proxy-only annotations: every
+     annotation is enforced.
+   - On a `@ClewTask` tool, `@PostAuthorize` and `@PostFilter` fail startup, naming the handler.
+     The result reaches the caller later, through the task, so clew cannot apply them.
+   - `@HandleAuthorizationDenied` is not honoured: a denial always throws. This is stricter than
+     Spring's proxy.
+   - Why: correctness must not depend on `@EnableMethodSecurity`, or on which of its features are
+     enabled. Detecting which proxy advisor covers which annotation proved unreliable, and the
+     safe default is to enforce everything.
 4. **Errors.**
    - A call refused by the argument-free check gets exactly the unknown-name error:
      - `tools/call`: -32602 `Unknown tool: <name>`;
@@ -180,16 +194,20 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
 1. **`@PreAuthorize("#owner == authentication.name")` on a tool.** It is listed for everyone.
    A call with another owner gets -32001 and the body never runs. Task 3 has
    `argument_dependent_handler_is_listed_and_checked_with_arguments`.
-2. **A handler bean also proxied by `@EnableMethodSecurity`.** The expression is evaluated once
-   per call, by the proxy, and the outcome is the same as without the proxy. Task 3 has
-   `proxied_handler_is_checked_once`, counting evaluations through a `@bean` method.
+2. **A handler bean also proxied by `@EnableMethodSecurity`** (revised in Task 3 review; for
+   James). Every annotation is enforced by clew whatever the proxy enables. Under a secured-only
+   proxy, an owner `@PreAuthorize` is still checked. The proxy's own checks run as well, to the
+   same outcome. Task 3 has `an_owner_check_is_enforced_under_a_secured_only_proxy`.
 3. **A task taken over by another node, with a stale `SecurityContext` from an unrelated request
    on the runner thread.** The handler sees the rebuilt owner, not the stale one. Task 4 has
    `task_run_replaces_any_inherited_context`.
 4. **A hidden tool called by name.** The caller gets the byte-identical error of a name that
    never existed. Task 2 has `denied_call_is_indistinguishable_from_unknown`.
-5. **`@PostAuthorize` on an unproxied handler.** Startup fails, naming the handler and
-   `@EnableMethodSecurity`. Task 3 has `unsupported_annotation_without_proxy_fails_startup`.
+5. **`@PostAuthorize`, `@PostFilter`, `@PreFilter` and JSR-250 with no proxy** (revised in Task 3
+   review; for James). They are enforced: a refused result throws after the body ran, and the
+   filters change the argument or the result. On a `@ClewTask` tool, `@PostAuthorize` and
+   `@PostFilter` fail startup. Task 3 has `post_authorize_refuses_on_the_returned_value_after_the_body_ran`
+   and `jsr_250_annotations_are_enforced_with_or_without_a_proxy`.
 
 ---
 
