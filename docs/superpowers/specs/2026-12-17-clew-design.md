@@ -855,7 +855,7 @@ separate deliverable from the code.
 
 ## 20. After 1.0
 
-These are candidates for 1.x, roughly in order (guards moved into 1.0 with `clew-who`, James 2026-12-18):
+These are candidates for 1.x, roughly in order (guards moved into 1.0 as milestone 7a, James 2026-12-18; a Who integration stays out of 1.0, James 2026-12-19):
 - push notifications for tasks;
 - MCP Apps and A2UI, unless scheduled before 1.0;
 - more prompt template engines (Mustache first);
