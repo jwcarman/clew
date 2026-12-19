@@ -28,6 +28,8 @@ public final class TestKeys {
   /** The property that names the key clew seals {@code requestState} with. */
   public static final String REPLAY_KEY_PROPERTY = "clew.replay.active-key";
 
+  private static final SecureRandom RANDOM = new SecureRandom();
+
   /** A random 256-bit replay key in base64, as {@code openssl rand -base64 32} prints one. */
   public static final String REPLAY_KEY = randomKey();
 
@@ -35,7 +37,7 @@ public final class TestKeys {
 
   private static String randomKey() {
     byte[] key = new byte[32];
-    new SecureRandom().nextBytes(key);
+    RANDOM.nextBytes(key);
     return Base64.getEncoder().encodeToString(key);
   }
 }

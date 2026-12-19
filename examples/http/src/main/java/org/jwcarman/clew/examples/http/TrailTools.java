@@ -63,7 +63,12 @@ public class TrailTools {
     ctx.progress(Progress.of(1).withTotal(2).withMessage("Forecast ready"));
     String route = ctx.step("route", String.class, () -> route(trail));
     ctx.progress(Progress.of(2).withTotal(2).withMessage("Route ready"));
-    return "%s\nForecast: %s\nRoute: %s".formatted(trail.name(), forecast, route);
+    return """
+    %s
+    Forecast: %s
+    Route: %s\
+    """
+        .formatted(trail.name(), forecast, route);
   }
 
   /**

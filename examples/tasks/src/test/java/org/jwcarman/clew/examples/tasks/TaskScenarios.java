@@ -32,7 +32,7 @@ final class TaskScenarios {
 
   private TaskScenarios() {}
 
-  static void survey_is_accepted_as_a_task(McpTestClient client) {
+  static void assertSurveyIsAcceptedAsATask(McpTestClient client) {
     JsonNode result = survey(client).result();
 
     assertThat(result.path("resultType").asString()).isEqualTo("task");
@@ -40,7 +40,7 @@ final class TaskScenarios {
     assertThat(result.path("status").asString()).isIn(Set.of("working", "completed"));
   }
 
-  static void survey_completes_with_a_report(McpTestClient client) {
+  static void assertSurveyCompletesWithAReport(McpTestClient client) {
     String taskId = survey(client).result().path("taskId").asString();
 
     JsonNode task = client.awaitTask(taskId);
@@ -52,7 +52,7 @@ final class TaskScenarios {
     assertThat(report.path("notes")).hasSize(3);
   }
 
-  static void survey_over_the_limit_is_a_tool_error(McpTestClient client) {
+  static void assertSurveyOverTheLimitIsAToolError(McpTestClient client) {
     McpResponse response =
         client.callTool("survey_trail", Map.of("trailId", "fernhollow-loop", "checkpoints", 11));
 
@@ -62,7 +62,7 @@ final class TaskScenarios {
         .contains("checkpoints");
   }
 
-  static void trail_status_answers_synchronously(McpTestClient client) {
+  static void assertTrailStatusAnswersSynchronously(McpTestClient client) {
     McpResponse response = client.callTool("trail_status", Map.of("trailId", "heron-marsh"));
 
     assertThat(response.result().path("resultType").asString()).isNotEqualTo("task");

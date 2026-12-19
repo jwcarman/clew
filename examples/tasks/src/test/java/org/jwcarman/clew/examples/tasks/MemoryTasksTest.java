@@ -76,22 +76,22 @@ class MemoryTasksTest {
 
     @Test
     void survey_is_accepted_as_a_task() {
-      TaskScenarios.survey_is_accepted_as_a_task(client);
+      TaskScenarios.assertSurveyIsAcceptedAsATask(client);
     }
 
     @Test
     void survey_completes_with_a_report() {
-      TaskScenarios.survey_completes_with_a_report(client);
+      TaskScenarios.assertSurveyCompletesWithAReport(client);
     }
 
     @Test
     void survey_over_the_limit_is_a_tool_error() {
-      TaskScenarios.survey_over_the_limit_is_a_tool_error(client);
+      TaskScenarios.assertSurveyOverTheLimitIsAToolError(client);
     }
 
     @Test
     void trail_status_answers_synchronously() {
-      TaskScenarios.trail_status_answers_synchronously(client);
+      TaskScenarios.assertTrailStatusAnswersSynchronously(client);
     }
   }
 }

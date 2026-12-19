@@ -56,7 +56,13 @@ public class TrailResources {
             .find(id)
             .orElseThrow(
                 () -> new ClewProtocolException(ProtocolError.resourceNotFound("trails://" + id)));
-    return "# %s\n\n- Region: %s\n- Length: %d miles\n- Difficulty: %s\n"
+    return """
+    # %s
+
+    - Region: %s
+    - Length: %d miles
+    - Difficulty: %s
+    """
         .formatted(trail.name(), trail.region(), trail.miles(), trail.difficulty());
   }
 }
