@@ -32,6 +32,8 @@ import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +44,11 @@ import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
+import org.jwcarman.clew.api.Choice;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ElicitOptions;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
@@ -111,13 +117,16 @@ final class ElicitationShape {
   private static final String RULE =
       "; elicit a record whose components are String, URI, LocalDate, OffsetDateTime,"
           + " ZonedDateTime, Instant, boolean, an integer or number type, an enum, a List or Set of"
-          + " an enum, or an Optional of one of these";
+          + " an enum, a List or Set of String given choices, or an Optional of one of these";
 
   /**
    * The most digits an integral decimal may have before it is out of range: the parser's default
    * limit on a number's length, so a decimal with a huge exponent is never expanded.
    */
   private static final int MAX_INTEGER_DIGITS = 1000;
+
+  /** The most forms kept per shape, one for each distinct {@link ElicitOptions} used lately. */
+  private static final int MAX_FORMS = 16;
 
   /** The bits of a double's significand after the implicit leading bit. */
   private static final int SIGNIFICAND_BITS = 52;
@@ -174,7 +183,8 @@ final class ElicitationShape {
           Kind.INTEGER, List.of("title", "description", "minimum", "maximum", "default"),
           Kind.NUMBER, List.of("title", "description", "minimum", "maximum", "default"),
           Kind.ENUM, List.of("title", "description", "default"),
-          Kind.ENUM_ARRAY, List.of("title", "description", "minItems", "maxItems"));
+          Kind.ENUM_ARRAY, List.of("title", "description", "minItems", "maxItems"),
+          Kind.STRING_ARRAY, List.of("title", "description", "minItems", "maxItems"));
 
   private static final Set<Class<?>> BOOLEANS = Set.of(boolean.class, Boolean.class);
 
@@ -186,13 +196,19 @@ final class ElicitationShape {
     INTEGER,
     NUMBER,
     ENUM,
-    ENUM_ARRAY
+    ENUM_ARRAY,
+    /** A {@code List} or {@code Set} of strings: asked for only with choices. */
+    STRING_ARRAY
   }
 
   /**
    * One record component as a schema property.
    *
    * @param name the property name, as the binding mapper names it
+   * @param component the record component's name, which {@link ElicitOptions} use
+   * @param declared the component's declared type, for messages
+   * @param choosable whether {@link ElicitOptions} may give it choices: a plain {@code String}, or
+   *     a {@code List} or {@code Set} of strings
    * @param kind the schema type
    * @param required whether the component is not an {@code Optional}
    * @param values the enum values, as the binding mapper writes them; empty unless an enum kind
@@ -202,6 +218,9 @@ final class ElicitationShape {
    */
   private record Property(
       String name,
+      String component,
+      String declared,
+      boolean choosable,
       Kind kind,
       boolean required,
       List<String> values,
@@ -212,8 +231,15 @@ final class ElicitationShape {
   private final ObjectMapper binding;
   private final List<Property> properties;
   private final ObjectNode schema;
-  private final SchemaValidator validator;
   private final SchemaValidator full;
+  private final Map<ElicitOptions, Form> forms =
+      Collections.synchronizedMap(
+          new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<ElicitOptions, Form> eldest) {
+              return size() > MAX_FORMS;
+            }
+          });
 
   private ElicitationShape(
       Class<?> type,
@@ -223,8 +249,7 @@ final class ElicitationShape {
     this.type = type;
     this.binding = binding;
     this.properties = properties;
-    this.schema = schema(properties);
-    this.validator = SchemaValidator.compile(schema);
+    this.schema = schema(properties, ElicitOptions.create());
     // What a tool parameter of this type would be held to: the constraints the form cannot show
     // (a pattern, an exclusive bound, allowed values) are still enforced on the answer.
     this.full = SchemaValidator.compile(generator.argumentSchema(type));
@@ -305,9 +330,87 @@ final class ElicitationShape {
     return Optional.empty();
   }
 
-  /** A copy of the {@code requestedSchema} for this shape; changing it changes nothing here. */
+  /**
+   * A copy of the {@code requestedSchema} for this shape with no options; changing it changes
+   * nothing here.
+   *
+   * @throws IllegalArgumentException if a component needs choices, as a {@code List<String>} does
+   */
   ObjectNode requestedSchema() {
+    return requestedSchema(ElicitOptions.create());
+  }
+
+  /**
+   * A copy of the {@code requestedSchema} with {@code options} merged in; changing it changes
+   * nothing here.
+   *
+   * @throws IllegalArgumentException naming the record and component, if the options name a
+   *     component the record does not have, put choices on one that cannot have them, give a
+   *     default that does not fit, or leave a {@code List<String>} component without choices
+   */
+  ObjectNode requestedSchema(ElicitOptions options) {
+    return form(options).schema.deepCopy();
+  }
+
+  /**
+   * The schema of the type as it is without options: what identifies an elicit in the journal, so
+   * that options may change between rounds. It is not necessarily askable (a {@code List<String>}
+   * has no items until it has choices).
+   */
+  ObjectNode identitySchema() {
     return schema.deepCopy();
+  }
+
+  /** A schema that is sent, with the validator for exactly that schema. */
+  private record Form(ObjectNode schema, SchemaValidator validator) {}
+
+  /** The form for {@code options}, compiled once per distinct options among the latest few. */
+  private Form form(ElicitOptions options) {
+    Objects.requireNonNull(options, "options");
+    Form cached = forms.get(options);
+    if (cached != null) {
+      return cached;
+    }
+    requireKnownComponents(options);
+    requireChoicesWhereNeeded(options);
+    ObjectNode merged = schema(properties, options);
+    Form form = new Form(merged, SchemaValidator.compile(merged));
+    forms.put(options, form);
+    return form;
+  }
+
+  /** A list of strings has no form without choices to pick from. */
+  private void requireChoicesWhereNeeded(ElicitOptions options) {
+    for (Property property : properties) {
+      if (property.kind() == Kind.STRING_ARRAY
+          && !options.choices().containsKey(property.component())) {
+        throw new IllegalArgumentException(
+            type.getName()
+                + "."
+                + property.component()
+                + ": a "
+                + property.declared()
+                + " is asked for only with choices; pass ElicitOptions.choices(\""
+                + property.component()
+                + "\", ...)");
+      }
+    }
+  }
+
+  private void requireKnownComponents(ElicitOptions options) {
+    Set<String> known = new LinkedHashSet<>();
+    properties.forEach(property -> known.add(property.component()));
+    Stream.concat(options.defaults().keySet().stream(), options.choices().keySet().stream())
+        .filter(component -> !known.contains(component))
+        .findFirst()
+        .ifPresent(component -> {
+          throw new IllegalArgumentException(
+              type.getName()
+                  + "."
+                  + component
+                  + ": the form has no such component; its components are "
+                  + known);
+        });
   }
 
   /**
@@ -319,6 +422,18 @@ final class ElicitationShape {
    *     constructor's own checks included); no message echoes client values
    */
   Object read(JsonNode content) {
+    return read(content, ElicitOptions.create());
+  }
+
+  /**
+   * Reads accepted content as {@link #read(JsonNode)} does, also holding it to the choices of
+   * {@code options}: a value outside them is rejected like any other violation.
+   *
+   * @throws IllegalArgumentException as {@link #read(JsonNode)}, and as {@link
+   *     #requestedSchema(ElicitOptions)} for options that do not fit
+   */
+  Object read(JsonNode content, ElicitOptions options) {
+    Form form = form(options);
     if (content == null || !content.isObject()) {
       throw new IllegalArgumentException("The elicited content must be an object");
     }
@@ -331,7 +446,7 @@ final class ElicitationShape {
         throw new IllegalArgumentException(property.name() + " is required");
       }
     }
-    Set<SchemaViolation> found = new LinkedHashSet<>(validator.validate(filtered));
+    Set<SchemaViolation> found = new LinkedHashSet<>(form.validator().validate(filtered));
     found.addAll(full.validate(filtered));
     List<SchemaViolation> violations = List.copyOf(found);
     if (!violations.isEmpty()) {
@@ -365,6 +480,8 @@ final class ElicitationShape {
       case ENUM_ARRAY ->
           require(
               node, isValueArray(property, node), name + " must be an array of the enum values");
+      case STRING_ARRAY ->
+          require(node, isStringArray(node), name + " must be an array of strings");
     };
   }
 
@@ -405,6 +522,11 @@ final class ElicitationShape {
 
   private static boolean isValue(Property property, JsonNode node) {
     return node.isString() && property.values().contains(node.stringValue());
+  }
+
+  private static boolean isStringArray(JsonNode node) {
+    return node.isArray()
+        && StreamSupport.stream(node.spliterator(), false).allMatch(JsonNode::isString);
   }
 
   private static boolean isValueArray(Property property, JsonNode node) {
@@ -514,7 +636,7 @@ final class ElicitationShape {
      */
     private ObjectNode keywords(Kind kind, List<String> values, String format) {
       ObjectNode annotated = NODES.objectNode();
-      annotated.put("type", kind == Kind.ENUM_ARRAY ? "array" : typeName(kind));
+      annotated.put("type", typeName(kind));
       for (AnnotatedElement carrier : carriers()) {
         AnnotationModules.applyTo(carrier, annotated, binding);
       }
@@ -578,7 +700,7 @@ final class ElicitationShape {
               case INTEGER -> value.isIntegralNumber();
               case NUMBER -> value.isNumber();
               case ENUM -> value.isString() && values.contains(value.stringValue());
-              case ENUM_ARRAY -> false;
+              case ENUM_ARRAY, STRING_ARRAY -> false;
             };
         case "format" -> value.isString() && FORM_FORMATS.contains(value.stringValue());
         case "title", "description" -> value.isString();
@@ -593,7 +715,16 @@ final class ElicitationShape {
         List<String> values,
         Predicate<JsonNode> inRange,
         String format) {
-      return new Property(name, kind, required, values, inRange, keywords(kind, values, format));
+      return new Property(
+          name,
+          component.getName(),
+          component.getGenericType().getTypeName(),
+          kind == Kind.STRING_ARRAY || (kind == Kind.STRING && format == null),
+          kind,
+          required,
+          values,
+          inRange,
+          keywords(kind, values, format));
     }
 
     private Property property(String name, boolean required, Type valueType) {
@@ -602,9 +733,13 @@ final class ElicitationShape {
       }
       if (valueType instanceof ParameterizedType parameterized
           && COLLECTIONS.contains(parameterized.getRawType())
-          && parameterized.getActualTypeArguments()[0] instanceof Class<?> element
-          && element.isEnum()) {
-        return make(name, required, Kind.ENUM_ARRAY, enumValues(element), ANY, null);
+          && parameterized.getActualTypeArguments()[0] instanceof Class<?> element) {
+        if (element.isEnum()) {
+          return make(name, required, Kind.ENUM_ARRAY, enumValues(element), ANY, null);
+        }
+        if (element == String.class) {
+          return make(name, required, Kind.STRING_ARRAY, List.of(), ANY, null);
+        }
       }
       throw new IllegalArgumentException(rejected() + RULE);
     }
@@ -666,13 +801,13 @@ final class ElicitationShape {
     }
   }
 
-  private static ObjectNode schema(List<Property> properties) {
+  private ObjectNode schema(List<Property> properties, ElicitOptions options) {
     ObjectNode schema = NODES.objectNode();
     schema.put("type", "object");
     ObjectNode members = schema.putObject("properties");
     ArrayNode required = NODES.arrayNode();
     for (Property property : properties) {
-      members.set(property.name(), propertySchema(property));
+      members.set(property.name(), propertySchema(property, options));
       if (property.required()) {
         required.add(property.name());
       }
@@ -683,20 +818,114 @@ final class ElicitationShape {
     return schema;
   }
 
-  /** The property's schema: its type, then its keywords; the step Task 5's options extend. */
-  private static ObjectNode propertySchema(Property property) {
+  /** The keywords that do not go with a list of choices, which fix the values on offer. */
+  private static final List<String> NOT_WITH_CHOICES = List.of("minLength", "maxLength", "format");
+
+  /**
+   * The property's schema: its type, then its keywords, with the choices and default of {@code
+   * options} merged in.
+   */
+  private ObjectNode propertySchema(Property property, ElicitOptions options) {
+    List<Choice> choices = options.choices().get(property.component());
+    if (choices != null) {
+      requireChoosable(property, choices);
+    }
+    JsonNode given =
+        options.defaults().containsKey(property.component())
+            ? defaultNode(property, options.defaults().get(property.component()), choices)
+            : null;
     ObjectNode node =
         switch (property.kind()) {
-          case ENUM_ARRAY -> {
-            ObjectNode array = typed("array");
-            array.set("items", enumSchema(property.values()));
-            yield array;
-          }
+          case ENUM_ARRAY -> array(enumSchema(property.values()));
+          case STRING_ARRAY ->
+              choices == null ? typed("array") : array(choiceSchema("anyOf", choices));
           case ENUM -> enumSchema(property.values());
+          case STRING -> choices == null ? typed("string") : choiceSchema("oneOf", choices);
           default -> typed(typeName(property.kind()));
         };
     node.setAll(property.keywords());
+    if (choices != null) {
+      node.remove(NOT_WITH_CHOICES);
+      keepDefaultIfChoice(node, choices);
+    }
+    if (given != null) {
+      node.set("default", given);
+    }
     return node;
+  }
+
+  /** A static default that is not among the choices would make the form offer a wrong answer. */
+  private static void keepDefaultIfChoice(ObjectNode node, List<Choice> choices) {
+    JsonNode statik = node.get("default");
+    if (statik != null
+        && choices.stream()
+            .noneMatch(c -> statik.isString() && c.value().equals(statik.stringValue()))) {
+      node.remove("default");
+    }
+  }
+
+  private static ObjectNode array(ObjectNode items) {
+    ObjectNode array = typed("array");
+    array.set("items", items);
+    return array;
+  }
+
+  /** A string schema that lists its alternatives as {@code const} with a {@code title}. */
+  private static ObjectNode choiceSchema(String keyword, List<Choice> choices) {
+    ObjectNode node = keyword.equals("oneOf") ? typed("string") : NODES.objectNode();
+    ArrayNode alternatives = node.putArray(keyword);
+    for (Choice choice : choices) {
+      alternatives.addObject().put("const", choice.value()).put("title", choice.title());
+    }
+    return node;
+  }
+
+  private void requireChoosable(Property property, List<Choice> choices) {
+    String where = type.getName() + "." + property.component() + ": ";
+    if (!property.choosable()) {
+      throw new IllegalArgumentException(
+          where
+              + "choices need a String, List<String> or Set<String> component, but it is "
+              + property.declared());
+    }
+    if (choices.isEmpty()) {
+      throw new IllegalArgumentException(where + "choices need at least one choice");
+    }
+    if (choices.stream().map(Choice::value).distinct().count() != choices.size()) {
+      throw new IllegalArgumentException(where + "choices need distinct values");
+    }
+  }
+
+  /**
+   * The default as the application's mapper writes it, checked as an answer is: the JSON type, the
+   * range, and the enum values, then the choices.
+   */
+  private JsonNode defaultNode(Property property, Object value, List<Choice> choices) {
+    String where = type.getName() + "." + property.component() + ": the default ";
+    JsonNode node;
+    try {
+      node = binding.valueToTree(value);
+      node = checked(property, node);
+    } catch (JacksonException e) {
+      throw new IllegalArgumentException(where + "cannot be written by the binding mapper", e);
+    } catch (IllegalArgumentException e) {
+      throw new IllegalArgumentException(
+          where + "does not fit " + property.declared() + ": " + e.getMessage(), e);
+    }
+    if (choices != null && !withinChoices(node, choices)) {
+      throw new IllegalArgumentException(where + "is not one of the choices");
+    }
+    return node;
+  }
+
+  private static boolean withinChoices(JsonNode node, List<Choice> choices) {
+    Set<String> values = new LinkedHashSet<>();
+    choices.forEach(choice -> values.add(choice.value()));
+    if (node.isArray()) {
+      return StreamSupport.stream(node.spliterator(), false)
+          .allMatch(element -> values.contains(element.stringValue()));
+    }
+    return values.contains(node.stringValue());
   }
 
   private static String typeName(Kind kind) {
@@ -705,7 +934,7 @@ final class ElicitationShape {
       case BOOLEAN -> "boolean";
       case INTEGER -> "integer";
       case NUMBER -> "number";
-      case ENUM_ARRAY -> "array";
+      case ENUM_ARRAY, STRING_ARRAY -> "array";
     };
   }
 

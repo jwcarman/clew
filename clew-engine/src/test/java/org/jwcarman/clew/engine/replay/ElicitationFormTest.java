@@ -124,6 +124,8 @@ class ElicitationFormTest {
       @Positive int positive,
       @Schema(allowableValues = {"metric", "imperial"}) String units) {}
 
+  record Slugged(@Pattern(regexp = "[a-z]+") Optional<String> slug, @Positive OptionalInt count) {}
+
   record Backwards(@Size(min = 5, max = 2) String name) {}
 
   record Placeheld(
@@ -405,6 +407,16 @@ class ElicitationFormTest {
           .contains("/units");
       assertThat(shape(Hard.class).read(json("{\"slug\":\"abc\",\"positive\":1," + UNITS_OK + "}")))
           .isEqualTo(new Hard("abc", 1, "metric"));
+    }
+
+    @Test
+    void a_present_value_of_an_optional_component_is_held_to_the_full_schema() {
+      assertThat(rejection(Slugged.class, "{\"slug\":\"ABC\"}")).contains("/slug");
+      assertThat(rejection(Slugged.class, "{\"count\":0}")).contains("/count");
+      assertThat(shape(Slugged.class).read(json("{\"slug\":\"abc\",\"count\":2}")))
+          .isEqualTo(new Slugged(Optional.of("abc"), OptionalInt.of(2)));
+      assertThat(shape(Slugged.class).read(json("{}")))
+          .isEqualTo(new Slugged(Optional.empty(), OptionalInt.empty()));
     }
   }
 

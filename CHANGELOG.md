@@ -310,8 +310,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   round that reaches a different call from the one recorded at its position, or returns before
   every recorded call, fails with -32602. An elicit's type is a flat record of strings, URIs,
   dates, booleans, numbers, enums, enum lists or sets, or `Optional` of those, and each elicit in an
-  execution needs a distinct name (unnamed ones are keyed by position, so they are fine in loops). Elicitation
-  works in `tools/call`, `prompts/get` and `resources/read` only.
+  execution needs a distinct name (unnamed ones are keyed by position, so they are fine in loops).
+  Elicitation works in `tools/call`, `prompts/get` and `resources/read` only.
 - `requestState` tokens: the journal travels to the client as an opaque token sealed with
   AES-256-GCM, bound to the request's method, target, arguments and principal, valid for the TTL (10
   minutes by default) and capped at 64 KiB of journal by default. A token is reusable within its TTL
@@ -772,6 +772,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `@Max`, `@Email`, `@Schema`) become `title`, `description`, `minLength`, `maxLength`,
   `minimum`, `maximum`, `minItems`, `maxItems`, `format` and `default`. `@ClewParam` text resolves
   placeholders as tool descriptions do.
+- `ElicitOptions` and `Choice` (`clew-api`) build defaults and choices at run time:
+  `ctx.elicit(name, message, type, options)` and `elicitOrThrow(...)` take
+  `ElicitOptions.create().defaultValue("count", 3).choices("city", List.of(Choice.of("cle",
+  "Cleveland")))`. Choices on a `String` become `oneOf` with `const` and `title`; on a
+  `List<String>` or `Set<String>` they become a multi-select of `anyOf`. An answer outside the
+  choices is rejected. Options may differ between rounds; a record component that does not exist,
+  choices on another type or a default that does not fit fail with the record and component named.
 - Elicited records may hold `URI` (`format: uri`, answer must be absolute), `LocalDate` (`date`)
   and `OffsetDateTime`, `ZonedDateTime` or `Instant` (`date-time`) components.
 - An elicitation answer is validated against the exact `requestedSchema` sent and against the full
