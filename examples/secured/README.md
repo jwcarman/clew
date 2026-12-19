@@ -21,7 +21,8 @@ Keycloak 26 on <http://localhost:8096> with the `trailhead` realm imported from
 `keycloak/trailhead-realm.json`, and waits for its healthcheck before the app starts. The server
 then listens on <http://localhost:8095/mcp>. Stopping the app stops Keycloak too: that is Boot's
 default `spring.docker.compose.lifecycle-management=start-and-stop`. The container is stopped, not
-removed, so the next run starts faster; `docker compose down` removes it.
+removed, so the next run starts faster; `docker compose down` removes it. `--import-realm` skips a
+realm that already exists, so after editing `trailhead-realm.json`, run `docker compose down` first.
 
 The app logs one warning: it has no `clew.replay.active-key`, so it seals request state with a key
 it generates at startup. Set one with `openssl rand -base64 32` for real use.
@@ -30,10 +31,14 @@ it generates at startup. Set one with `openssl rand -base64 32` for real use.
 
 `keycloak/trailhead-realm.json` has two machine clients, both using the client credentials grant:
 
-| Client | Scopes | Secret (local-only) |
-|--------|--------|---------------------|
-| `trailhead-hiker` | `trails:read` | `trailhead-hiker-secret` |
-| `trailhead-ranger` | `trails:read`, `trails:write` | `trailhead-ranger-secret` |
+| Client | Scopes | Secret (local-only) | Service account `sub` |
+|--------|--------|---------------------|-----------------------|
+| `trailhead-hiker` | `trails:read` | `trailhead-hiker-secret` | `7c0a8f3e-5b1d-4a2e-9f60-1d2c3b4a5e01` |
+| `trailhead-ranger` | `trails:read`, `trails:write` | `trailhead-ranger-secret` | `7c0a8f3e-5b1d-4a2e-9f60-1d2c3b4a5e02` |
+
+The secrets are in the clew repo, so they are for this local Keycloak only: never reuse them, or
+import this realm anywhere else. Each client's `description` in the realm file says so too. The
+realm fixes each service account's id, so its tokens' `sub` is known up front.
 
 Each client has an audience mapper that puts `http://localhost:8095/mcp` in the token's `aud`, as
 clew requires (Keycloak ignores the RFC 8707 `resource` parameter). The realm keeps Keycloak's
@@ -67,15 +72,22 @@ server, and the two scopes.
 | Tool | Rule | Hiker | Ranger |
 |------|------|-------|--------|
 | `trail_report` | `hasAuthority('SCOPE_trails:read')` | listed, allowed | listed, allowed |
-| `sign_logbook` | `#signer == principal.claims['azp']` | listed; allowed as `trailhead-hiker`, -32001 `Forbidden` as anyone else | the same, as `trailhead-ranger` |
+| `sign_logbook` | `@Secured("SCOPE_trails:read")` and `#signer == authentication.name` | listed; allowed with the hiker's own `sub`, -32001 `Forbidden` with the ranger's | listed; allowed with the ranger's own `sub`, -32001 `Forbidden` with the hiker's |
 | `close_trail` | `hasAuthority('SCOPE_trails:write')` | hidden: -32602 `Unknown tool: close_trail` | listed, allowed |
 | `survey_trail` (a task) | `hasAuthority('SCOPE_trails:write')` | hidden: -32602 `Unknown tool: survey_trail` | listed, accepted as a task |
 
 - **Hidden** means `tools/list` leaves the tool out, and a call gets exactly the error of a tool
   that never existed (HTTP 400, -32602), so a hiker cannot learn that `close_trail` exists.
 - **Refused at the call.** An expression that uses an argument (`#signer`) cannot be decided for a
-  list, so `sign_logbook` is listed to everyone. The check runs when the call arrives, with the
-  bound arguments, and a refusal is HTTP 200 with JSON-RPC error -32001 `Forbidden` and no data.
+  list, so `sign_logbook` is listed to every caller that passes its argument-free check, here
+  `@Secured("SCOPE_trails:read")`. The `#signer` check runs when the call arrives, with the bound
+  arguments, and a refusal is HTTP 200 with JSON-RPC error -32001 `Forbidden`, whose `data` holds
+  only the server's `_meta`.
+- **Ownership is `sub`.** `authentication.name` is the token's `sub`, which is unique only within
+  its issuer. Never decide who owns something by `azp`: it names the client application (one
+  desktop app, one IDE plugin), and every user of that application shares it. Nor by
+  `preferred_username`, which can change and in some identity providers the user can edit.
+  `trail_report` uses `azp` only to say which client asked.
 - Spring Security turns each scope in the token's `scope` claim into a `SCOPE_` authority. clew
   checks the annotations itself: there is no `@EnableMethodSecurity` and no proxy.
 
@@ -86,13 +98,20 @@ request's own token. The task then runs on a background thread with no request a
 clew rebuilds the caller there from the `ClewIdentity` it saved: a `Jwt` with only the claims named
 in `clew.oauth2.identity-claims`, converted the way Spring converts a real one. With `scope` listed,
 the rebuilt caller holds the same `SCOPE_` authorities, and anything in the run that checks them
-(a downstream bean secured with method security, or `SecurityContextHolder`) sees the ranger. The survey's
-result shows it: `fernhollow-loop surveyed by trailhead-ranger with SCOPE_trails:read,
-SCOPE_trails:write`. Without `scope` in the list, the run would have no `SCOPE_` authorities.
+(a downstream bean secured with method security, or `SecurityContextHolder`) sees the ranger.
+The survey's result shows it: `fernhollow-loop surveyed by trailhead-ranger with SCOPE_trails:read,
+SCOPE_trails:write`, and `SecuredExampleIT` asserts it. Without `scope` in the list, the run's
+caller would have no `SCOPE_` authorities.
 
 `azp` is listed so that `ctx.identity().claims().get("azp")` names the client in `trail_report`
 and in the survey. The claims are kept in the task store until the task expires, so list only the
 ones your tools need.
+
+## Server instructions go to everyone
+
+`clew.server.instructions`, and the description of every listed tool, reach every caller. Never
+name a tool there that some callers may not see, or hiding it is pointless: this app's
+instructions mention only `trail_report` and `sign_logbook`.
 
 ## No filter chain of its own
 
@@ -151,7 +170,7 @@ stay in the repo.
 - `SecuredExampleTest` needs nothing: `../../mvnw test`. It checks the 401 challenge and the
   metadata. Boot's JWT decoder contacts the issuer only when the first token arrives, so no
   Keycloak is needed.
-- `SecuredExampleIT` runs every row of the table above against Keycloak in a Testcontainers
+- `SecuredExampleIT` runs every cell of the table above against Keycloak in a Testcontainers
   container, which the Spring context owns, with Compose off. It needs Docker and is skipped
   unless you pass `-Dexamples.skipITs=false` to `verify`:
 

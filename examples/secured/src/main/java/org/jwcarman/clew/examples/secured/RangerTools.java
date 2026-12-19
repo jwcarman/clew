@@ -22,6 +22,7 @@ import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
+import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -62,15 +63,21 @@ public class RangerTools {
   }
 
   /**
-   * Depends on an argument: a client may sign only as itself. An expression that uses an argument
-   * cannot be decided for a list, so every caller sees this tool, and a call that signs as someone
-   * else is refused with -32001 Forbidden.
+   * Depends on an argument: a caller may sign only as itself. {@code @Secured} has no argument, so
+   * it still hides the tool from a token without {@code trails:read}. The {@code @PreAuthorize}
+   * uses {@code #signer}, which cannot be decided for a list: every caller with the scope sees the
+   * tool, and a call that signs as someone else is refused with -32001 Forbidden.
+   *
+   * <p>The owner is {@code authentication.name}, the token's {@code sub}, which is unique within
+   * its issuer. Never use {@code azp} for ownership: it names the client application, which every
+   * user of that application shares. Nor {@code preferred_username}, which can change.
    */
-  @PreAuthorize("#signer == principal.claims['azp']")
+  @Secured("SCOPE_trails:read")
+  @PreAuthorize("#signer == authentication.name")
   @ClewTool(name = "sign_logbook", description = "Signs a trail's logbook in your own name")
   public String signLogbook(
       @ClewParam(description = "A trail id") String trailId,
-      @ClewParam(description = "Your client id") String signer) {
+      @ClewParam(description = "Your subject (the sub of your token)") String signer) {
     return "%s signed the logbook at %s".formatted(signer, trailId);
   }
 
@@ -85,6 +92,7 @@ public class RangerTools {
   @ClewTool(name = "survey_trail", description = "Surveys a trail, as a task")
   public String surveyTrail(
       @ClewParam(description = "A trail id") String trailId, ClewContext ctx) {
+    // azp names the client application: fine for saying which client, never for ownership.
     Object client = ctx.identity().claims().get("azp");
     return ctx.step(
         "survey",
@@ -92,9 +100,15 @@ public class RangerTools {
         () -> "%s surveyed by %s with %s".formatted(trailId, client, scopes()));
   }
 
-  /** The {@code SCOPE_} authorities of the caller in the current security context. */
+  /**
+   * The {@code SCOPE_} authorities of the caller in the current security context. A gated handler
+   * always has one; anywhere else, check for none.
+   */
   private static String scopes() {
     Authentication caller = SecurityContextHolder.getContext().getAuthentication();
+    if (caller == null) {
+      return "no caller";
+    }
     return caller.getAuthorities().stream()
         .map(GrantedAuthority::getAuthority)
         .filter(authority -> authority.startsWith("SCOPE_"))

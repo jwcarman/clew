@@ -78,7 +78,7 @@ Mcp-Name: trail_report
   }
 }
 
-### sign_logbook as the hiker: allowed with the hiker's token, -32001 Forbidden with the ranger's
+### sign_logbook as the hiker (signer is the hiker's sub): allowed with the hiker's token, -32001 Forbidden with the ranger's
 POST http://localhost:{{port}}/mcp
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -93,7 +93,7 @@ Mcp-Name: sign_logbook
   "method": "tools/call",
   "params": {
     "name": "sign_logbook",
-    "arguments": {"trailId": "fernhollow-loop", "signer": "trailhead-hiker"},
+    "arguments": {"trailId": "fernhollow-loop", "signer": "7c0a8f3e-5b1d-4a2e-9f60-1d2c3b4a5e01"},
     "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
   }
 }

@@ -1,16 +1,13 @@
 {
   "realm": "trailhead",
   "enabled": true,
-  "sslRequired": "none",
-  "accessTokenLifespan": 300,
   "clientScopes": [
     {
       "name": "basic",
-      "description": "Keycloak's own scope that puts sub in every token; clew requires sub",
+      "description": "Keycloak's own scope that puts sub in every token; clew requires sub. Kept out of the scope claim",
       "protocol": "openid-connect",
       "attributes": {
-        "include.in.token.scope": "false",
-        "display.on.consent.screen": "false"
+        "include.in.token.scope": "false"
       },
       "protocolMappers": [
         {
@@ -57,7 +54,10 @@
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "defaultClientScopes": ["basic", "trails:read"],
+      "defaultClientScopes": [
+        "basic",
+        "trails:read"
+      ],
       "optionalClientScopes": [],
       "protocolMappers": [
         {
@@ -72,7 +72,8 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "description": "Local-only example: its secret is public in the clew repo, never reuse it. Service account sub 7c0a8f3e-5b1d-4a2e-9f60-1d2c3b4a5e01."
     },
     {
       "clientId": "trailhead-ranger",
@@ -86,7 +87,11 @@
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "defaultClientScopes": ["basic", "trails:read", "trails:write"],
+      "defaultClientScopes": [
+        "basic",
+        "trails:read",
+        "trails:write"
+      ],
       "optionalClientScopes": [],
       "protocolMappers": [
         {
@@ -101,16 +106,19 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "description": "Local-only example: its secret is public in the clew repo, never reuse it. Service account sub 7c0a8f3e-5b1d-4a2e-9f60-1d2c3b4a5e02."
     }
   ],
   "users": [
     {
+      "id": "7c0a8f3e-5b1d-4a2e-9f60-1d2c3b4a5e01",
       "username": "service-account-trailhead-hiker",
       "enabled": true,
       "serviceAccountClientId": "trailhead-hiker"
     },
     {
+      "id": "7c0a8f3e-5b1d-4a2e-9f60-1d2c3b4a5e02",
       "username": "service-account-trailhead-ranger",
       "enabled": true,
       "serviceAccountClientId": "trailhead-ranger"
