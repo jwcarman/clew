@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.TakeoverPolicy;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class TaskExecutionTest {
@@ -41,7 +42,13 @@ class TaskExecutionTest {
 
   private TaskExecution execution() {
     return new TaskExecution(
-        "task-1", DEADLINE, OWN, threads, running -> {}, (thread, thrown) -> {});
+        "task-1",
+        DEADLINE,
+        OWN,
+        TakeoverPolicy.RESUME,
+        threads,
+        running -> {},
+        (thread, thrown) -> {});
   }
 
   @Nested
@@ -53,7 +60,13 @@ class TaskExecutionTest {
 
       assertThatThrownBy(() ->
               new TaskExecution(
-                  "task-1", DEADLINE, OWN, none, running -> {}, (thread, thrown) -> {}))
+                  "task-1",
+                  DEADLINE,
+                  OWN,
+                  TakeoverPolicy.RESUME,
+                  none,
+                  running -> {},
+                  (thread, thrown) -> {}))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("no thread");
     }

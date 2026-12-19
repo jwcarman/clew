@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.MigratoryFixture.Database;
-import org.jwcarman.clew.task.tck.TaskStoreContract;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mariadb.MariaDBContainer;
@@ -39,7 +38,7 @@ class MariadbMigratoryContractIT {
       new MariaDBContainer(DockerImageName.parse("mariadb:11.4"));
 
   @Nested
-  class Migratory_alone extends TaskStoreContract {
+  class Migratory_alone extends JdbcTaskStoreContract {
 
     private static DataSource dataSource;
 
@@ -64,7 +63,7 @@ class MariadbMigratoryContractIT {
   }
 
   @Nested
-  class Another_table_name_through_an_included_changelog extends TaskStoreContract {
+  class Another_table_name_through_an_included_changelog extends JdbcTaskStoreContract {
 
     private static final String TABLE = "mcp_tasks";
 

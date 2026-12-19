@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.jwcarman.clew.api.TakeoverPolicy;
 
 /**
  * One task running on this node: its thread, the lease it runs under, and whether it has been told
@@ -42,8 +43,10 @@ final class TaskExecution {
   private final Instant deadline;
   private final Thread thread;
   private final AtomicReference<Lease> lease;
+  private final TakeoverPolicy onTakeover;
   private final AtomicReference<List<Lease>> pending = new AtomicReference<>(List.of());
   private final AtomicReference<Instant> lastStatus = new AtomicReference<>();
+  private final AtomicReference<Instant> lastStatusFailureLogged = new AtomicReference<>();
   private volatile boolean stopped;
 
   /**
@@ -52,6 +55,7 @@ final class TaskExecution {
    * @param taskId the task
    * @param deadline when the task's ttl runs out
    * @param lease the lease the execution starts under
+   * @param onTakeover the task's takeover policy
    * @param threads makes the thread
    * @param body what the thread runs
    * @param uncaught receives what escapes the thread
@@ -61,12 +65,14 @@ final class TaskExecution {
       String taskId,
       Instant deadline,
       Lease lease,
+      TakeoverPolicy onTakeover,
       ThreadFactory threads,
       Consumer<TaskExecution> body,
       Thread.UncaughtExceptionHandler uncaught) {
     this.taskId = Objects.requireNonNull(taskId, "taskId");
     this.deadline = Objects.requireNonNull(deadline, "deadline");
     this.lease = new AtomicReference<>(Objects.requireNonNull(lease, "lease"));
+    this.onTakeover = Objects.requireNonNull(onTakeover, "onTakeover");
     Thread made = threads.newThread(() -> body.accept(this));
     if (made == null) {
       throw new IllegalStateException("The task thread factory made no thread");
@@ -77,6 +83,11 @@ final class TaskExecution {
 
   String taskId() {
     return taskId;
+  }
+
+  /** The task's takeover policy. */
+  TakeoverPolicy onTakeover() {
+    return onTakeover;
   }
 
   void start() {
@@ -159,8 +170,35 @@ final class TaskExecution {
     return last == null || !now.isBefore(last.plus(interval));
   }
 
-  /** A status reported at {@code now} was written. */
+  /** How a failed status write is logged. */
+  enum StatusFailure {
+    /** The first failure since a status was last written: logged in full. */
+    FIRST,
+    /** A failure at least the quiet period after the last one logged: logged briefly. */
+    REPEAT,
+    /** A failure within the quiet period of the last one logged: not logged. */
+    QUIET
+  }
+
+  /**
+   * A status write failed at {@code now}: how to log it, so that an outage logs its first failure
+   * and then at most one per {@code quiet}.
+   */
+  StatusFailure statusFailed(Instant now, Duration quiet) {
+    while (true) {
+      Instant last = lastStatusFailureLogged.get();
+      if (last != null && now.isBefore(last.plus(quiet))) {
+        return StatusFailure.QUIET;
+      }
+      if (lastStatusFailureLogged.compareAndSet(last, now)) {
+        return last == null ? StatusFailure.FIRST : StatusFailure.REPEAT;
+      }
+    }
+  }
+
+  /** A status reported at {@code now} was written; the next failure is a first one again. */
   void statusWritten(Instant now) {
+    lastStatusFailureLogged.set(null);
     lastStatus.accumulateAndGet(
         now, (last, next) -> last == null || next.isAfter(last) ? next : last);
   }

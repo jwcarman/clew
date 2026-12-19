@@ -15,7 +15,12 @@
  */
 package org.jwcarman.clew.api;
 
-/** What happens to a {@link ClewTask} whose node is lost while it runs. */
+/**
+ * What happens to a {@link ClewTask} whose node is lost while it runs.
+ *
+ * <p>Task stores persist each policy by its {@link #name()}, so the names are frozen: a constant is
+ * never renamed or removed, or tasks already stored could not be read back.
+ */
 public enum TakeoverPolicy {
 
   /** Replay the task from its journal on another node, so it continues where it stopped. */

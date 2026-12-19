@@ -21,14 +21,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.SQLTransactionRollbackException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
@@ -38,11 +44,13 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskPhase;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskState;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -158,6 +166,43 @@ class JdbcTaskStoreTest {
     }
   }
 
+  /**
+   * A data source whose connections reject the next {@code failures} INSERTs with {@code sqlState},
+   * as a database that chose them as deadlock victims would, and count every INSERT.
+   */
+  private record RejectedInserts(
+      DataSource target, String sqlState, AtomicInteger failures, AtomicInteger inserts) {
+
+    DataSource dataSource() {
+      return (DataSource)
+          Proxy.newProxyInstance(
+              DataSource.class.getClassLoader(),
+              new Class<?>[] {DataSource.class},
+              (_, method, arguments) -> {
+                Object result = FailingDeletes.invoke(target, method, arguments);
+                return result instanceof Connection connection ? rejecting(connection) : result;
+              });
+    }
+
+    private Connection rejecting(Connection connection) {
+      return (Connection)
+          Proxy.newProxyInstance(
+              Connection.class.getClassLoader(),
+              new Class<?>[] {Connection.class},
+              (_, method, arguments) -> {
+                if (method.getName().equals("prepareStatement")
+                    && arguments[0] instanceof String sql
+                    && sql.startsWith("INSERT")) {
+                  inserts.incrementAndGet();
+                  if (failures.getAndDecrement() > 0) {
+                    throw new SQLTransactionRollbackException("Deadlock found", sqlState, 1213);
+                  }
+                }
+                return FailingDeletes.invoke(connection, method, arguments);
+              });
+    }
+  }
+
   /** A clock a test moves forward by hand. */
   private static final class MovableClock extends Clock {
 
@@ -206,6 +251,17 @@ class JdbcTaskStoreTest {
 
       assertThat(column(JOURNAL, String.class)).isEqualTo(PLANTED);
       assertThat(column("lease_expires_at", Long.class)).isEqualTo(NEXT.expiresAt().toEpochMilli());
+    }
+
+    @Test
+    void a_lease_release_leaves_the_journal_untouched_and_expires_the_lease_now() {
+      plantJournal();
+
+      assertThat(store.releaseLease(TASK_ID, OWN, NOW)).isTrue();
+
+      assertThat(column(JOURNAL, String.class)).isEqualTo(PLANTED);
+      assertThat(column("lease_owner", String.class)).isEqualTo(OWN.owner());
+      assertThat(column("lease_expires_at", Long.class)).isEqualTo(NOW.toEpochMilli());
     }
 
     @Test
@@ -501,20 +557,29 @@ class JdbcTaskStoreTest {
           new TaskRecord(
               TASK_ID,
               "exec-bare",
-              new TaskRequest("slow", null, null, null, TakeoverPolicy.FAIL, NOW, TTL),
+              new TaskRequest(
+                  "slow",
+                  null,
+                  null,
+                  null,
+                  JsonNodeFactory.instance.objectNode(),
+                  TakeoverPolicy.FAIL,
+                  NOW,
+                  TTL),
               new TaskPhase(TaskState.WORKING, null, NOW, null),
               JsonNodeFactory.instance.arrayNode(),
               null,
-              null);
+              null,
+              0);
       store.create(bare);
 
       TaskRecord read = store.get(TASK_ID).orElseThrow();
 
       assertThat(column("client_capabilities", String.class)).isNull();
-      assertThat(column("principal", String.class)).isNull();
+      assertThat(column("owner", String.class)).isNull();
       assertThat(read.request().clientCapabilities()).isNull();
       assertThat(read.request().arguments()).isNull();
-      assertThat(read.request().principal()).isNull();
+      assertThat(read.request().owner()).isNull();
       assertThat(read.request().onTakeover()).isEqualTo(TakeoverPolicy.FAIL);
     }
 
@@ -524,12 +589,181 @@ class JdbcTaskStoreTest {
 
       store.create(task);
 
-      assertThat(column("principal", String.class)).isEqualTo(ALICE);
+      assertThat(column("owner", String.class)).isEqualTo(ALICE);
       assertThat(column("state", String.class)).isEqualTo("WORKING");
       assertThat(column("on_takeover", String.class)).isEqualTo("RESUME");
       assertThat(column("created_at", Long.class)).isEqualTo(NOW.toEpochMilli());
       assertThat(column("ttl_ms", Long.class)).isEqualTo(TTL.toMillis());
       assertThat(column("lease_owner", String.class)).isEqualTo(OWN.owner());
+      assertThat(column("attributes", String.class)).isEqualTo("{}");
+      assertThat(column("attempts", Integer.class)).isZero();
+    }
+
+    @Test
+    void a_row_whose_attributes_are_not_an_object_fails_reads_loudly() {
+      store.create(task(TASK_ID));
+      jdbc.update(UPDATE + "attributes = '[]'");
+
+      assertThatThrownBy(() -> store.get(TASK_ID))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("The task's 'attributes' is not an object");
+    }
+
+    @Test
+    void a_claim_counts_its_attempt_in_the_row_only_over_an_expired_lease() {
+      store.create(task(TASK_ID));
+
+      store.claim(TASK_ID, OWN, NOW);
+      assertThat(column("attempts", Integer.class)).isZero();
+      store.claim(TASK_ID, NEXT, OWN.expiresAt());
+
+      assertThat(column("attempts", Integer.class)).isOne();
+      assertThat(column("lease_expires_at", Long.class)).isEqualTo(NEXT.expiresAt().toEpochMilli());
+    }
+  }
+
+  @Nested
+  class Deadlocks {
+
+    private static final String DEADLOCK = "40001";
+
+    private final AtomicInteger failures = new AtomicInteger();
+    private final AtomicInteger inserts = new AtomicInteger();
+
+    private JdbcTaskStore rejecting(String sqlState) {
+      return new JdbcTaskStore(
+          new RejectedInserts(DATA_SOURCE, sqlState, failures, inserts).dataSource(), TABLE, clock);
+    }
+
+    @Test
+    void a_create_chosen_as_a_deadlock_victim_is_made_again() {
+      JdbcTaskStore deadlocking = rejecting(DEADLOCK);
+      failures.set(2);
+
+      deadlocking.create(task(TASK_ID));
+
+      assertThat(inserts).hasValue(3);
+      assertThat(jdbc.queryForList(TASK_IDS, String.class)).containsExactly(TASK_ID);
+    }
+
+    @Test
+    void a_retry_that_finds_the_winners_row_fails_as_already_existing() {
+      store.create(task(TASK_ID));
+      JdbcTaskStore deadlocking = rejecting(DEADLOCK);
+      failures.set(1);
+      TaskRecord again = task(TASK_ID);
+
+      assertThatThrownBy(() -> deadlocking.create(again))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage("Task already exists: task-1");
+      assertThat(inserts).hasValue(2);
+    }
+
+    @Test
+    void a_create_that_keeps_deadlocking_gives_up_after_five_tries() {
+      JdbcTaskStore deadlocking = rejecting(DEADLOCK);
+      failures.set(Integer.MAX_VALUE);
+      TaskRecord task = task(TASK_ID);
+
+      assertThatThrownBy(() -> deadlocking.create(task))
+          .isInstanceOf(DataAccessException.class)
+          .hasRootCauseInstanceOf(SQLTransactionRollbackException.class);
+      assertThat(inserts).hasValue(JdbcTaskStore.INSERT_TRIES).hasValue(5);
+      assertThat(rows(TABLE)).isZero();
+    }
+
+    @Test
+    void another_failure_is_not_retried() {
+      JdbcTaskStore failing = rejecting("HY000");
+      failures.set(1);
+      TaskRecord task = task(TASK_ID);
+
+      assertThatThrownBy(() -> failing.create(task)).isInstanceOf(DataAccessException.class);
+      assertThat(inserts).hasValue(1);
+      assertThat(rows(TABLE)).isZero();
+    }
+  }
+
+  @Nested
+  class Owner_hash {
+
+    /** The lowercase hex SHA-256 of the owner's UTF-8 bytes. */
+    private static String sha256(String owner) {
+      try {
+        return HexFormat.of()
+            .formatHex(
+                MessageDigest.getInstance("SHA-256")
+                    .digest(owner.getBytes(StandardCharsets.UTF_8)));
+      } catch (NoSuchAlgorithmException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+
+    private List<String> indexes(String table) {
+      return jdbc.queryForList(
+          "SELECT INDEX_NAME FROM INFORMATION_SCHEMA.INDEXES WHERE TABLE_NAME = ?",
+          String.class,
+          table.toUpperCase(Locale.ROOT));
+    }
+
+    @Test
+    void a_task_stores_the_sha256_of_its_owner() {
+      store.create(task(TASK_ID));
+
+      assertThat(column("owner_hash", String.class)).isEqualTo(sha256(ALICE)).hasSize(64);
+    }
+
+    @Test
+    void a_task_hashes_its_owner_as_utf8() {
+      String accented = "jos\u00e9";
+      store.create(JdbcFixture.task(TASK_ID, accented, NOW, TTL));
+
+      assertThat(column("owner_hash", String.class))
+          .isEqualTo("d994e1d001886fe5b45b1267bd1fa2b752ac50742579bd3dad7b2a2aa0ed6866");
+    }
+
+    @Test
+    void an_anonymous_task_has_no_owner_hash() {
+      store.create(JdbcFixture.task(TASK_ID, null, NOW, TTL));
+
+      assertThat(column("owner_hash", String.class)).isNull();
+    }
+
+    @Test
+    void the_owners_count_needs_the_hash_to_match_as_well() {
+      store.create(task(TASK_ID));
+      jdbc.update(UPDATE + "owner_hash = ?", sha256("bob"));
+
+      ActiveCounts counts = store.countActive(ALICE, NOW);
+
+      assertThat(counts.owner()).isZero();
+      assertThat(counts.total()).isOne();
+    }
+
+    @Test
+    void the_owners_count_needs_the_owner_to_match_as_well() {
+      store.create(task(TASK_ID));
+      jdbc.update(UPDATE + "owner = 'mallory'");
+
+      assertThat(store.countActive(ALICE, NOW).owner()).isZero();
+      assertThat(store.countActive("mallory", NOW).owner()).isZero();
+    }
+
+    @Test
+    void the_anonymous_count_reads_tasks_with_neither_owner_nor_hash() {
+      store.create(JdbcFixture.task(TASK_ID, null, NOW, TTL));
+      store.create(task("task-2"));
+
+      ActiveCounts counts = store.countActive(null, NOW);
+
+      assertThat(counts.owner()).isOne();
+      assertThat(counts.total()).isEqualTo(2);
+    }
+
+    @Test
+    void the_schema_indexes_the_hash_with_the_state_and_expiry() {
+      assertThat(indexes(TABLE)).contains("CLEW_TASK_OWNER");
+      assertThat(indexes(CUSTOM_TABLE)).contains("CUSTOM_TASK_OWNER");
     }
   }
 }

@@ -22,6 +22,7 @@ import java.util.function.Function;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.engine.task.TaskSettings;
@@ -35,10 +36,12 @@ import tools.jackson.databind.node.ObjectNode;
  * The task methods: {@code tasks/get}, {@code tasks/update} and {@code tasks/cancel}.
  *
  * <p>Each method first requires the client to declare the tasks extension, then finds the task. A
- * task that does not exist, has expired or belongs to another principal gives one and the same
- * -32602 {@code Task not found}, so a caller cannot tell the three apart. Only after that does a
- * method touch the runner or the store. {@code tasks/result} and {@code tasks/list} are not
- * registered, so they are -32601.
+ * task ID that is not 22 base64url characters is refused before the store is asked, and a task that
+ * does not exist, has expired or belongs to another principal gives one and the same -32602 {@code
+ * Task not found}, so a caller cannot tell the four apart. Only after that does a method touch the
+ * runner or the store. A cancel that applies stops the task's execution on this node at once, if it
+ * runs here; on another node the heartbeat notices it. {@code tasks/result} and {@code tasks/list}
+ * are not registered, so they are -32601.
  */
 public final class TaskHandlers {
 
@@ -100,7 +103,7 @@ public final class TaskHandlers {
     if (inputResponses == null || !inputResponses.isObject()) {
       throw new JsonRpcException.InvalidParams("inputResponses must be an object");
     }
-    if (runner.resume(read.taskId(), ctx.principal(), inputResponses, workFor).isEmpty()) {
+    if (runner.resume(read, ctx.principal(), inputResponses, workFor).isEmpty()) {
       runner.takeOverIfAbandoned(read, workFor);
     }
     return ack();
@@ -109,7 +112,9 @@ public final class TaskHandlers {
   private JsonNode cancel(JsonNode params, RequestContext ctx) {
     TaskRecord read = owned(params, ctx);
     // Guarded inside the store's atomic cancel, as resume is, so the owner check cannot be raced.
-    store.cancel(read.taskId(), ctx.principal(), clock.instant());
+    if (store.cancel(read.taskId(), ctx.principal(), clock.instant())) {
+      runner.cancelled(read.taskId());
+    }
     return ack();
   }
 
@@ -122,10 +127,11 @@ public final class TaskHandlers {
       throw TasksExtension.missing();
     }
     String taskId = taskId(params);
-    TaskRecord task = store.get(taskId).orElse(null);
+    // An ID this server could not have made names no task, so the store is not asked.
+    TaskRecord task = TaskIds.wellFormed(taskId) ? store.get(taskId).orElse(null) : null;
     if (task == null
         || task.expired(clock.instant())
-        || !Objects.equals(task.request().principal(), ctx.principal())) {
+        || !Objects.equals(task.request().owner(), ctx.principal())) {
       throw new JsonRpcException.InvalidParams(NOT_FOUND);
     }
     return task;

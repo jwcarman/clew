@@ -91,8 +91,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and writes them. clew's own mapper writes only the MCP wire (the JSON-RPC envelope and the
   `clew-model` records) and the data of errors clew raises itself (the `{"uri": ...}` of
   "Resource not found"), so an application Jackson setting never changes the protocol's field
-  names. A tool's text block repeats its structured content's JSON exactly. There is no property for this and no override seam: configure Jackson as usual.
-  The mapper's settings are the application's own, including ones that change a value's shape:
+  names. A tool's text block repeats its structured content's JSON exactly. There is no property for
+  this and no override seam: configure Jackson as usual. The mapper's settings are the application's
+  own, including ones that change a value's shape:
   with `WRAP_ROOT_VALUE` a structured result is wrapped, so its `structuredContent` does not
   match the generated `outputSchema`.
   Prompt arguments, template variables and completion values are still converted from strings
@@ -116,8 +117,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `params.name` or `params.uri`, as SEP-2243 requires, so a non-ASCII resource URI can be read.
 - Startup checks for tools: a `@ClewTool` method that is not public, is static, or is final on a
   proxied bean fails startup, as does a tool name with a control or non-ASCII character or
-  with leading or trailing whitespace (it travels in the `Mcp-Name` header). A prototype or scoped bean, or a `FactoryBean` product, with
-  `@ClewTool` methods is skipped with a startup WARN naming the bean.
+  with leading or trailing whitespace (it travels in the `Mcp-Name` header). A prototype or scoped
+  bean, or a `FactoryBean` product, with `@ClewTool` methods is skipped with a startup WARN naming
+  the bean.
 - Safe-by-default tool errors: a tool's exception becomes an `isError` result reading "Tool
   execution failed", so internal details never reach the client, unless the tool throws
   `ClewToolException` (message, and optional code and details, sent as written) or a
@@ -217,15 +219,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prompt rules: -32603 and a WARN unless the completer throws `ClewProtocolException`; returning
   `null`, or a list holding `null`, gets -32603 and a WARN. `completion/complete` carries no
   `Mcp-Name` header.
-- `StringConverter` (`clew-engine`, a supported override seam): converts prompt arguments,
-  resource template variables and completer arguments from their strings. The engine's `DefaultStringConverter` handles
-  `String`, primitives and wrappers, enums (by constant name), `UUID`, `URI`, `BigInteger`,
-  `BigDecimal`, the `java.time` value types (ISO-8601) and an `Optional` of any of them. Under
-  Spring Boot the auto-configured converter is Spring's: Boot's `ApplicationConversionService`
-  with every `Converter`, `GenericConverter` and `Formatter` bean added, so an application type
-  with a converter works as for a `@PathVariable`. Spring's conversion is used as it is, so it
-  is looser than the default (`yes`/`on`/`1` booleans, trimming, comma-separated collections). A
-  `StringConverter` bean of your own replaces it.
+- `StringConverter` (`clew-engine`, a supported override seam): converts prompt arguments, resource
+  template variables and completer arguments from their strings. The engine's
+  `DefaultStringConverter` handles `String`, primitives and wrappers, enums (by constant name),
+  `UUID`, `URI`, `BigInteger`, `BigDecimal`, the `java.time` value types (ISO-8601) and an
+  `Optional` of any of them. Under Spring Boot the auto-configured converter is Spring's: Boot's
+  `ApplicationConversionService` with every `Converter`, `GenericConverter` and `Formatter` bean
+  added, so an application type with a converter works as for a `@PathVariable`. Spring's conversion
+  is used as it is, so it is looser than the default (`yes`/`on`/`1` booleans, trimming,
+  comma-separated collections). A `StringConverter` bean of your own replaces it.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema. So is a returned `CallToolResult` whose `content` is `null` or holds a
@@ -310,16 +312,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a distinct name (unnamed ones are keyed by position, so they are fine in loops). Elicitation
   works in `tools/call`, `prompts/get` and `resources/read` only.
 - `requestState` tokens: the journal travels to the client as an opaque token sealed with
-  AES-256-GCM, bound to the request's method, target, arguments and principal, valid for the TTL (10 minutes
-  by default) and capped at 64 KiB of journal by default. A token is reusable within its TTL and
-  is not single-use: a client that sends it again replays the execution again, and a step not yet
-  recorded in it runs again, so the stable `StepKey` is the protection; exactly-once side effects
-  without downstream idempotency keys need a task. Keys rotate through `clew.replay.previous-keys`
-  (a token sealed under a previous key still opens). The arguments are compared as JSON trees,
-  strictly: `1` and `1.0` differ, and so do a `null` and a missing property; a number too large
-  for a `double` is the string `"Infinity"` in every round, so it still matches on retry. A
-  token that is not a string or does not open gets -32602 "Invalid requestState"; one that opened
-  but expired, or belongs to another request, gets -32602 "requestState has expired" or
+  AES-256-GCM, bound to the request's method, target, arguments and principal, valid for the TTL (10
+  minutes by default) and capped at 64 KiB of journal by default. A token is reusable within its TTL
+  and is not single-use: a client that sends it again replays the execution again, and a step not
+  yet recorded in it runs again, so the stable `StepKey` is the protection; exactly-once side
+  effects without downstream idempotency keys need a task. Keys rotate through
+  `clew.replay.previous-keys` (a token sealed under a previous key still opens). The arguments are
+  compared as JSON trees, strictly: `1` and `1.0` differ, and so do a `null` and a missing property;
+  a number too large for a `double` is the string `"Infinity"` in every round, so it still matches
+  on retry. A token that is not a string or does not open gets -32602 "Invalid requestState"; one
+  that opened but expired, or belongs to another request, gets -32602 "requestState has expired" or
   "requestState does not match this request". A token or a key is never logged.
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
@@ -331,9 +333,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew-http` and Spring MVC are optional: without them the engine still starts. A user bean
   replaces clew's `ToolRegistry`, `ExceptionTranslators`, `StringConverter` or `ClewHttpSettings`
   (the first three live in internal packages, `org.jwcarman.clew.engine.tool` and
-  `org.jwcarman.clew.engine.handler`; their Javadoc says what users may rely on); clew's other beans are
-  internal and not extension points, and a `@Primary` bean of another clew type is unsupported. Every package outside `clew-api` and `clew-model` is documented as
-  internal. The properties:
+  `org.jwcarman.clew.engine.handler`; their Javadoc says what users may rely on); clew's other beans
+  are internal and not extension points, and a `@Primary` bean of another clew type is unsupported.
+  Every package outside `clew-api` and `clew-model` is documented as internal. The properties:
   - `clew.server.name`, `clew.server.version`, `clew.server.title`: the server identity;
   - `clew.http.path`: the endpoint path (default `/mcp`);
   - `clew.http.allowed-origins`: the exact `Origin` values to accept, each `scheme://host` with
@@ -400,9 +402,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   error and any other unexpected exception complete the task with a `CallToolResult`. An
   argument error is an `isError` result with the argument's own message (logged at DEBUG), and
   an unexpected exception is an `isError` result whose text is "Tool execution failed" (logged
-  at WARN), the same as for a plain call. A `ClewProtocolException`, a replay divergence (-32602), a journal over
-  `clew.tasks.max-journal-size` (-32603) and a lost node under `FAIL` fail the task with that
-  error.
+  at WARN), the same as for a plain call. A `ClewProtocolException`, a replay divergence
+  (-32602), a journal over `clew.tasks.max-journal-size` (-32603) and a lost node under `FAIL`
+  fail the task with that error. Status messages, a failed task's included, are stored without
+  NUL characters, which PostgreSQL text cannot hold; the error keeps them.
 - `tasks/get`, `tasks/update` and `tasks/cancel`. `tasks/get` returns the task's status and
   status message, with `inputRequests` while it is `input_required`, `result` when `completed`
   and `error` when `failed`. A task is `working`, `input_required`, `completed`, `failed` or
@@ -410,69 +413,138 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the pending prompt resumes the task exactly once however many updates race, an answer to any
   other key is ignored, and the update is acknowledged either way. A task asks for one input at a
   time and keeps only the answer to the pending prompt. `tasks/cancel` sets a `cancelled` status
-  and acknowledges; a final task is acknowledged unchanged. The node running a task sees the
-  cancellation within one heartbeat and interrupts its execution, and `ctx.isCancelled()` turns
-  true; anything the execution produces afterwards is discarded. `tasks/cancel` is the only way
+  and acknowledges; a final task is acknowledged unchanged. When the cancel reaches the node
+  running the task, that node interrupts the execution at once; any other node running it sees
+  the cancellation within one heartbeat. Either way `ctx.isCancelled()` turns true and anything
+  the execution produces afterwards is discarded. `tasks/cancel` is the only way
   to cancel: `notifications/cancelled` is ignored. All three methods require the extension on the
-  request (else -32021), and a task ID that is unknown, expired or owned by another principal
-  gets the same -32602 "Task not found". `tasks/result` and `tasks/list` are not methods (-32601).
+  request (else -32021), and a task ID that is malformed (not the 22 base64url characters clew
+  makes; refused before the store is asked), unknown, expired or owned by another principal gets
+  the same -32602 "Task not found". `tasks/result` and `tasks/list` are not methods (-32601).
   Progress reported inside a task becomes its status message, not a notification, written at
-  most once per `clew.tasks.status-interval`; a report within the interval is dropped. A failed
-  task's status message is its error's message.
+  most once per `clew.tasks.status-interval`; a report within the interval is dropped, and so is
+  one made while a resumed or taken-over handler replays its journal, so the status never goes
+  back. A failed task's status message is its error's message.
 - Takeover. The node running a task holds a lease that a heartbeat renews. A `tasks/get` or
-  `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there
-  is no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so
-  recorded steps and answers return at once and work continues at the first unfinished step;
-  `onTakeover = FAIL` fails the task with "Task execution was lost", for tools whose work must
-  not be replayed after the node running it is lost; it applies only to a task whose lease
-  expired. Steps are what a takeover skips, so put side effects in
-  steps and pass `StepKey.value()` downstream as an idempotency key; a step can still run twice if
-  the node is lost before its result is recorded.
-- Task request context. After the handoff a task runs on a background virtual thread with no
-  request context: no Spring `SecurityContext`, no request attributes and no MDC, on every node,
-  the node that created the task included. The handler starts again from the top there, so its
-  code before the first step runs a second time without that context. The stored principal
-  decides only who may `tasks/get`, `tasks/update` and `tasks/cancel` the task; the handler
+  `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there is
+  no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so recorded
+  steps and answers return at once and work continues at the first unfinished step; `onTakeover =
+  FAIL` fails the task with "Task execution was lost", for tools whose work must not be replayed
+  after the node running it is lost; it applies only to a task whose lease expired. A takeover is
+  logged at INFO and a failure by `FAIL` at WARN, naming the task's short ID, its tool, the previous
+  lease's owner and how long ago that lease expired. A node that does not have the task's tool (a
+  rolling deploy that adds a tool) runs nothing of it: `tasks/get` answers with the task as stored
+  and claims nothing, and `tasks/update` stores the answer with no lease, as a full node does, so
+  the next read on a node that has the tool claims and runs it. A `FAIL` task whose lease expired is
+  failed by any node, with the tool or without it. A `tasks/update` reaching a node where an earlier
+  execution of the task is still alive, but has lost its lease, resumes the task there and stops the
+  earlier execution, whether or not that node's heartbeat has noticed the loss. Steps are what a
+  takeover skips, so put side effects in steps and pass `StepKey.value()` downstream as an
+  idempotency key; a step can still run twice if the node is lost before its result is recorded. A
+  runner that closes (a graceful shutdown) releases the leases of its `RESUME` tasks, so the next
+  read on any node takes them over at once, and that takeover counts an attempt; a `FAIL` task keeps
+  its lease until it expires and is then failed, since its work must not be replayed. Under Spring
+  Boot the runner closes as the context stops, after the web server and before the Redis connection
+  factory, so the store can still release the leases.
+- Attempt limit. A task is started at most `clew.tasks.max-attempts` times: its first execution
+  counts, and so does every start after it has run, whether its node crashed (the lease expires) or
+  shut down gracefully (the lease is released): both count. A start past the limit fails the task
+  with -32603 "Task exceeded its attempts", under the lease it just took, instead of running it,
+  logged at WARN; a step that crashes its node, ends it gracefully or always outlives its lease is
+  not replayed for the task's whole ttl. Input rounds do not count: a task resumed after the client
+  answers, and a task parked on a full node before it ever ran, start without an attempt.
+- Task request context. After the handoff a task runs on a background virtual thread with no request
+  context: no Spring `SecurityContext`, no request attributes and no MDC, on every node, the node
+  that created the task included. The handler starts again from the top there, so its code before
+  the first step runs a second time without that context. The task's owner, the caller's principal
+  name, decides only who may `tasks/get`, `tasks/update` and `tasks/cancel` the task; the handler
   never sees it, and no access token is stored. A tool that needs the caller's identity or
   credentials is not a task tool. Tool arguments come from the client, so they are never proof of
   identity, and they are stored with the task until its ttl.
 - Task limits. A node runs at most `clew.tasks.max-running` task executions at once. A task
   created or resumed on a full node is stored with no lease and does not run there; the next
   `tasks/get` or `tasks/update` on any node with room claims and runs it, whatever its
-  `onTakeover`, since nothing ran that could have been lost. A full node claims nothing. Nothing
-  caps the number of tasks or the concurrent tasks per principal, and the in-memory `TaskStore`
-  keeps every task until its ttl. Put task tools behind authentication or rate limiting.
+  `onTakeover`, since nothing ran that could have been lost. A full node claims nothing.
+- Active-task caps. A task is active until it is completed, failed, cancelled or past its ttl.
+  `clew.tasks.max-active-per-owner` caps one owner's active tasks, every anonymous caller counted
+  as one owner, and `clew.tasks.max-active` caps them across the cluster. Both are checked when a
+  task tool hands off, before the task is created: over either, `tools/call` fails with JSON-RPC
+  error -32000 "Too many active tasks" and nothing is stored. A node adds the task starts it has
+  in flight to the count, with no lock across store calls, so calls on one node never pass a cap;
+  calls racing on other nodes at the same instant can, by about one per node. The caps bound
+  active tasks only: finished tasks are not counted and stay until their ttl, journals (up to
+  1 MiB by default) included, and the in-memory `TaskStore` keeps every task until its ttl. Put
+  task tools behind authentication or rate limiting all the same.
+- Expired tasks are absent. A task past its ttl is unknown to `tasks/get`, `tasks/update` and
+  `tasks/cancel` on every store, whether or not the store has deleted it yet.
 - Task discovery and routing. `server/discover` advertises
   `extensions["io.modelcontextprotocol/tasks"]` when at least one task tool is registered, and
   the three task methods are registered only then. A task method's `Mcp-Name` header is the task
   ID (`clew-http`).
-- `TaskStore` (`org.jwcarman.clew.engine.task`, public SPI): `create`, `get` and one typed,
-  guarded operation per change (`claim`, `failAbandoned`, `renewLease`, `recordJournal`,
-  `reportStatus`, `settle`, `awaitInput`, `resume`, `cancel`). Each checks its guard and applies
-  its effect as one atomic step, or changes nothing, so a backend can implement it as a single
-  conditional write; the Javadoc states every guard and effect. A store never mutates the JSON
-  trees it is given. `create` is visible to the next `get` before the client receives its
-  `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks
-  are lost on restart and not shared between nodes. Declare a `TaskStore` bean to replace it
-  (`@ConditionalOnMissingBean`). Expiry is judged on every read against an absolute deadline.
-  Task IDs are 128-bit random values.
-- Task configuration, nine properties:
+- `TaskStore` (`org.jwcarman.clew.engine.task`, public SPI): `create`, `get` and one typed, guarded
+  operation per change (`claim`, `failAbandoned`, `renewLease`, `releaseLease`, `recordJournal`,
+  `reportStatus`, `settle`, `awaitInput`, `resume`, `cancel`). Each checks its guard and applies its
+  effect as one atomic step, or changes nothing, so a backend can implement it as a single
+  conditional write; the Javadoc states every guard and effect. A store never mutates the JSON trees
+  it is given. `create` is visible to the next `get` before the client receives its
+  `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks are lost on
+  restart and not shared between nodes. Declare a `TaskStore` bean to replace it
+  (`@ConditionalOnMissingBean`). `get` returns nothing for a task past its ttl, judged by the
+  store's clock, and `resume` and `cancel` refuse one by the `now` they are given.
+  `countActive(owner, now)` returns `ActiveCounts`, the owner's and the total count of tasks that
+  are neither terminal nor expired, read together, for the active-task caps. Task
+  IDs are 128-bit random values. A task ID is the task's bearer capability, so logs name a task by
+  its first 8 characters only; so does the `"Task already exists: <short id>"` that `create` throws
+  for an ID that exists. A task's owner (`TaskRequest.owner`, null for anonymous) is an opaque
+  string that `resume` and `cancel` compare exactly. `TaskRequest` carries `attributes`, a JSON
+  object (empty when unused, never null) that a store keeps and returns untouched.
+  `TaskRecord.attempts` is what `clew.tasks.max-attempts` checks: `claim` adds one when it
+  replaces an expired lease, a crashed one or a released one, and none when the task has no lease.
+  `releaseLease` expires a running task's lease at `now`, under the lease that holds it, so the next
+  claim takes it at once and counts an attempt. The names of `TaskState` and `TakeoverPolicy` are
+  stored, so they are frozen, and a test pins them. After 1.0, `TaskStore` gains no abstract method:
+  a new operation arrives as a `default` method that keeps today's behaviour or throws
+  `UnsupportedOperationException`.
+- Builders for the task store records. `TaskRecord`, `TaskRequest`, `TaskPhase`, `TaskInput`,
+  `Lease` and `ActiveCounts` each have a `builder()` (and `TaskRecord` and `TaskRequest` a
+  `toBuilder()`) that checks what the constructor checks. They are the stable way for a store to
+  build the records: the canonical constructors may gain components after 1.0, and a component
+  added then has a builder default (null or zero), so an existing store keeps compiling.
+- Clock bounds for tasks. Each node judges a lease by its own clock, so the nodes' clocks agree
+  within `clew.tasks.lease-duration` minus `clew.tasks.heartbeat-interval` (20 seconds at the
+  defaults), and startup fails when the heartbeat interval is over half the lease duration.
+  Redis deletes a task key when its own clock passes the expiry the node computed; the stores
+  judge a read's expiry, and the JDBC store sweeps expired tasks, by the node's clock.
+- A pluggable clock. Every time clew reads (replay tokens, leases, task timestamps, and the
+  stores' expiry checks and sweeps) comes from the application's `java.time.Clock` bean when
+  exactly one exists (or one is `@Primary`), and from the system UTC clock otherwise. clew
+  registers no `Clock` bean of its own, so a test can fix or advance task time and a
+  skew-correcting clock can be supplied. The clock must track real time: Redis judges a task
+  key's `PEXPIREAT` by its own wall clock, so a clock far behind deletes keys at once and one far
+  ahead keeps them.
+- Task configuration, twelve properties:
   - `clew.tasks.ttl`: how long a task lives, from creation (default `1h`, positive, at most 365
     days);
   - `clew.tasks.poll-interval`: the `pollIntervalMs` clients are told (default `1s`, positive);
   - `clew.tasks.lease-duration`: how long a lease lasts without renewal (default `30s`,
     positive);
   - `clew.tasks.heartbeat-interval`: how often the node renews its leases and notices
-    cancellation (default `10s`, positive, shorter than the lease duration);
+    cancellation (default `10s`, positive, at most half the lease duration);
   - `clew.tasks.max-journal-size`: the largest journal of a task (default `1MB`, positive, at most
     2147483647 bytes);
   - `clew.tasks.node-id`: this node's identity in leases (default: 16 random hex characters
-    chosen at startup, not blank, at most 255 characters). Node IDs must be unique across the cluster, since a lease is
-    told apart from another node's by its owner;
+    chosen at startup, not blank, at most 255 characters). Node IDs must be unique across the
+    cluster, since a lease is told apart from another node's by its owner;
   - `clew.tasks.max-running`: the most task executions the node runs at once (default `256`, at
     least 1);
   - `clew.tasks.status-interval`: the least time between two status message writes of one
     execution (default `1s`, positive);
+  - `clew.tasks.max-attempts`: the most times a task is started; crashes and graceful restarts
+    count, input rounds do not (default `5`, at least 1);
+  - `clew.tasks.max-active`: the most active tasks across the cluster (default `10000`, at least
+    1);
+  - `clew.tasks.max-active-per-owner`: the most active tasks of one owner (default `100`, at
+    least 1);
   - `clew.tasks.store`: `memory`, `redis` or `jdbc` (see the store modules below).
 
   A value that fails these rules fails startup with a message naming the property. An app with no
@@ -489,27 +561,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reason), and `TasksIT` runs the task lifecycle over HTTP.
 - `clew-task-redis`: a Redis `TaskStore` (`org.jwcarman.clew.task.redis.RedisTaskStore`, public
   API) that shares tasks between nodes and keeps them across restarts. Each task is one hash at
-  `<prefix><taskId>` with a field for every part of the task; every operation is one Lua script
+  `<prefix>task:<taskId>` with a field for every part of the task; every operation is one Lua script
   that checks its guard and writes only the fields it changes, so a lease renewal does not
   rewrite the journal. Redis expires a task's key at its creation time plus its ttl, as garbage
-  collection only: the engine still judges expiry on every read. With `clew-task-redis` on the
-  classpath and a `RedisConnectionFactory` bean, it is the task store. `clew.tasks.redis.key-prefix`
-  sets the key prefix (default `clew:task:`). Without a connection factory, startup fails naming
-  the cause unless `clew.tasks.store=memory`.
+  collection only: a read judges expiry by the store's clock, so a task past its ttl is absent
+  before Redis deletes it. The active tasks are kept in sorted sets beside the tasks,
+  `<prefix>active` and one per owner at `<prefix>active:<SHA-256 hex of the owner>`, scored by
+  expiry, joined on create and left on every terminal transition; the owner's text never appears
+  in a key. A count drops the members expired by the counting node's clock, and its counts never
+  go below zero or put the total below the owner's. Redis must not evict the store's keys
+  (`noeviction`, or a `volatile-*` policy). The store runs on standalone, replicated and clustered
+  Redis: the prefix carries a hash tag, so all of a store's keys share one Redis Cluster slot, and
+  every script declares every key it touches. With `clew-task-redis` on the classpath and a
+  `RedisConnectionFactory` bean, it is the task store. `clew.tasks.redis.key-prefix` sets the key
+  prefix (default `{clew:tasks}:`; a prefix without a non-empty `{...}` is wrapped in braces).
+  Without a connection factory, startup fails naming the cause unless `clew.tasks.store=memory`.
 - `clew-task-jdbc`: a JDBC `TaskStore` (`org.jwcarman.clew.task.jdbc.JdbcTaskStore`, public API)
-  that shares tasks between nodes and keeps them across restarts. Each task is one row with a
-  column for every part of the task; times are epoch milliseconds and the JSON trees are text.
-  Every operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets
-  only the columns it changes, so a lease renewal does not rewrite the journal. Each call runs in
-  a transaction of its own, so a task created inside an application transaction is kept even if
-  that transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or
-  later and H2 ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; the store never
-  runs DDL. A task whose ttl is up reads as absent, and expired rows
-  are deleted after a task is created, at most once a minute; a failed sweep is logged and does
-  not fail the create. With `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the
-  task store. `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an
-  identifier, optionally schema-qualified). Without a `DataSource`, startup fails naming the cause
-  unless `clew.tasks.store=memory`.
+  that shares tasks between nodes and keeps them across restarts. Each task is one row with a column
+  for every part of the task; times are epoch milliseconds and the JSON trees are text. Every
+  operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets only the
+  columns it changes, so a lease renewal does not rewrite the journal. Each call runs in a
+  transaction of its own, so a task created inside an application transaction is kept even if that
+  transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2
+  ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; the store never runs DDL. The `owner`
+  column holds the task's owner, `owner_hash` the lowercase hex SHA-256 of its UTF-8 bytes (null
+  when anonymous), `attributes` its attributes as JSON text, and `attempts` the count
+  `clew.tasks.max-attempts` checks. Concurrent creates of one ID that deadlock on MySQL or
+  MariaDB (InnoDB, SQLState 40001) are tried again, at most five times in all, so the losers fail
+  as "Task already exists" rather than with a deadlock. A task whose ttl is up reads as absent,
+  and expired rows are deleted after a task is created, at most once a minute; a failed sweep is
+  logged and does not fail the create. Three indexes serve the queries that scan: one on
+  `expires_at` for the sweep, one on `(state, expires_at)` for the active-task total, and one on
+  `(owner_hash, state, expires_at)` for one owner's count, which compares the owner as well. With
+  `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the task store.
+  `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier, optionally
+  schema-qualified). Without a `DataSource`, startup fails naming the cause unless
+  `clew.tasks.store=memory`.
 - The JDBC task table is created automatically. `clew-task-jdbc` ships the Liquibase changelog
   `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml`, with one change set each for
   PostgreSQL, MySQL, MariaDB and H2 (ids `clew-task-1-<dbms>`, author `clew`) that applies the plain
@@ -538,7 +625,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew-task-redis` with Spring Boot's Redis starter, or `clew-task-jdbc` with its JDBC starter.
   `clew.tasks.store=memory` always means the in-memory store.
 - `clew-task-tck`: `TaskStoreContract`, JUnit 5 tests that every `TaskStore` must pass, for
-  anyone who writes a custom store. A test class extends it and supplies a store.
+  anyone who writes a custom store. A test class extends it, supplies a store and implements
+  `sweep()`, which runs the store's deletion of expired tasks (or nothing, where the backend
+  expires them). Beside every guard, it pins exact comparison of owners, lease owners and pending
+  keys (case, a trailing space, accent encoding), four races run 200 times each (cancel against
+  settle, cancel against resume, claim against `failAbandoned`, claim against a stale renewal),
+  expired tasks being absent, a sweep that keeps live tasks, the active counts, a 1 MiB journal,
+  and status messages with supplementary and control characters; a store that cannot hold NUL
+  must refuse it with an exception, never store it altered.
 - `TaskJson` (`org.jwcarman.clew.engine.task`, public) writes the JSON trees of a task as text and
   reads them back with their exact numbers, for store implementations. `TaskRequest`,
   `TaskPhase` and `Lease` keep instants and the ttl to the millisecond.

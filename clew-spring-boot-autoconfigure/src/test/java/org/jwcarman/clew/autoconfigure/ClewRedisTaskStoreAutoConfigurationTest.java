@@ -89,10 +89,10 @@ class ClewRedisTaskStoreAutoConfigurationTest {
     }
 
     @Test
-    void the_key_prefix_defaults_to_clew_task() {
+    void the_key_prefix_defaults_to_a_hash_tagged_clew_tasks() {
       withRedis.run(context ->
           assertThat(context.getBean(ClewRedisTaskStoreProperties.class).keyPrefix())
-              .isEqualTo("clew:task:"));
+              .isEqualTo("{clew:tasks}:"));
     }
 
     @Test

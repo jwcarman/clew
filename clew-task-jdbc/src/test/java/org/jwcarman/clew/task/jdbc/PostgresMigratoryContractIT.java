@@ -22,7 +22,6 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.MigratoryFixture.Database;
-import org.jwcarman.clew.task.tck.TaskStoreContract;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -38,7 +37,7 @@ class PostgresMigratoryContractIT {
       new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"));
 
   @Nested
-  class Migratory_alone extends TaskStoreContract {
+  class Migratory_alone extends JdbcTaskStoreContract {
 
     private static DataSource dataSource;
 
@@ -58,7 +57,7 @@ class PostgresMigratoryContractIT {
   }
 
   @Nested
-  class Another_table_name_through_an_included_changelog extends TaskStoreContract {
+  class Another_table_name_through_an_included_changelog extends JdbcTaskStoreContract {
 
     private static final String TABLE = "mcp_tasks";
 

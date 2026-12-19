@@ -15,17 +15,28 @@
  */
 package org.jwcarman.clew.task.jdbc;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Duration;
+import java.time.Instant;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskRecord;
+import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskStore;
-import org.jwcarman.clew.task.tck.TaskStoreContract;
+import org.springframework.dao.DataAccessException;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @Testcontainers
-class PostgresTaskStoreContractIT extends TaskStoreContract {
+class PostgresTaskStoreContractIT extends JdbcTaskStoreContract {
 
   @Container
   private static final PostgreSQLContainer POSTGRES =
@@ -44,5 +55,33 @@ class PostgresTaskStoreContractIT extends TaskStoreContract {
   @Override
   protected TaskStore store() {
     return store;
+  }
+
+  /**
+   * PostgreSQL text cannot hold NUL, so the store refuses a status holding one, loudly, and changes
+   * nothing; the engine strips NUL from status messages before they reach the store.
+   */
+  @Test
+  void a_status_with_nul_is_refused_loudly() {
+    Instant now = Instant.now();
+    TaskRequest request =
+        new TaskRequest(
+            "slow",
+            JsonNodeFactory.instance.objectNode(),
+            null,
+            "alice",
+            JsonNodeFactory.instance.objectNode(),
+            TakeoverPolicy.RESUME,
+            now,
+            Duration.ofHours(1));
+    Lease lease = new Lease("node-a", now.plusSeconds(30));
+    TaskRecord task =
+        TaskRecord.of("nul", "exec-nul", request, JsonNodeFactory.instance.arrayNode())
+            .withLease(lease);
+    store.create(task);
+
+    assertThatThrownBy(() -> store.reportStatus("nul", lease, "a\u0000b", now))
+        .isInstanceOf(DataAccessException.class);
+    assertThat(store.get("nul").orElseThrow().phase().statusMessage()).isNull();
   }
 }

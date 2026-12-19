@@ -58,6 +58,16 @@ class TaskRecordTest {
       assertThat(task.phase().outcome()).isNull();
       assertThat(task.input()).isNull();
       assertThat(task.lease()).isNull();
+      assertThat(task.attempts()).isZero();
+    }
+
+    @Test
+    void attempts_are_never_negative() {
+      TaskRecord task = TaskFixtures.working("t1");
+
+      assertThatThrownBy(() -> task.withAttempts(-1))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("attempts must not be negative, but was -1");
     }
 
     @Test
@@ -77,6 +87,16 @@ class TaskRecordTest {
 
   @Nested
   class Terminal_states {
+
+    @Test
+    void a_failed_status_is_the_errors_message_without_nul() {
+      ObjectNode error = NODES.objectNode().put("code", -32603).put("message", "a\u0000b\u0000");
+
+      assertThat(TaskRecord.failedStatus(error)).isEqualTo("ab");
+      assertThat(TaskFixtures.working("t1").settle(TaskState.FAILED, error, NOW).phase())
+          .extracting(TaskPhase::statusMessage, TaskPhase::outcome)
+          .containsExactly("ab", error);
+    }
 
     @ParameterizedTest
     @EnumSource(
@@ -258,6 +278,38 @@ class TaskRecordTest {
       assertThat(free.claim(other, NOW).lease()).isEqualTo(other);
       assertThat(live.claim(other, NOW)).isSameAs(live);
       assertThat(lapsed.claim(other, NOW).lease()).isEqualTo(other);
+    }
+
+    @Test
+    void a_claim_of_an_expired_lease_counts_one_more_attempt() {
+      Lease expired = new Lease("node-b", NOW);
+      TaskRecord twice =
+          TaskFixtures.working("t1").withAttempts(1).withLease(expired).claim(LEASE, NOW);
+
+      assertThat(twice.attempts()).isEqualTo(2);
+    }
+
+    @Test
+    void a_claim_of_a_task_with_no_lease_counts_no_attempt() {
+      TaskRecord claimed = TaskFixtures.working("t1").withAttempts(1).claim(LEASE, NOW);
+
+      assertThat(claimed.lease()).isEqualTo(LEASE);
+      assertThat(claimed.attempts()).isOne();
+    }
+
+    @Test
+    void every_other_transition_keeps_the_attempts() {
+      TaskRecord task = TaskFixtures.working("t1").withAttempts(3).withLease(LEASE);
+      TaskRecord waiting = task.awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW);
+
+      assertThat(waiting.attempts()).isEqualTo(3);
+      assertThat(waiting.resume(answers("k"), LEASE, NOW).attempts()).isEqualTo(3);
+      assertThat(task.settle(TaskState.COMPLETED, NODES.objectNode(), NOW).attempts()).isEqualTo(3);
+      assertThat(task.cancel(NOW).attempts()).isEqualTo(3);
+      assertThat(task.withPhase(task.phase()).attempts()).isEqualTo(3);
+      assertThat(task.withJournal(NODES.arrayNode()).attempts()).isEqualTo(3);
+      assertThat(task.withInput(null).attempts()).isEqualTo(3);
+      assertThat(task.withLease(null).attempts()).isEqualTo(3);
     }
 
     @Test

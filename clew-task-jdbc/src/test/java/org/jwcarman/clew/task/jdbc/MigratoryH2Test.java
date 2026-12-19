@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.MigratoryFixture.Database;
-import org.jwcarman.clew.task.tck.TaskStoreContract;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -66,7 +65,7 @@ class MigratoryH2Test {
   }
 
   @Nested
-  class Migratory_alone extends TaskStoreContract {
+  class Migratory_alone extends JdbcTaskStoreContract {
 
     private static final Database DATABASE = Database.h2("migratory-alone");
 
@@ -84,7 +83,7 @@ class MigratoryH2Test {
   }
 
   @Nested
-  class Another_table_name_through_an_included_changelog extends TaskStoreContract {
+  class Another_table_name_through_an_included_changelog extends JdbcTaskStoreContract {
 
     private static final Database DATABASE = Database.h2("migratory-table-name");
 

@@ -46,12 +46,18 @@ class ClewTaskChangelogTest {
   /** The released checksums, by change set id, with the default table name. */
   static final Map<String, String> CHECKSUMS =
       Map.of(
-          "clew-task-1-postgresql", "9:557de87b41e8e49d2fea7218f04d10fa",
-          "clew-task-1-mysql", "9:de11e9f7c927e65dac0d963df3631099",
-          "clew-task-1-h2", "9:b21066ae95ad14307f738968f1740489",
-          "clew-task-1-mariadb", "9:8930d9cd735958c21a98ac546850a1e5");
+          "clew-task-1-postgresql", "9:c824f4219a0929315a6cade8e01b1946",
+          "clew-task-1-mysql", "9:631b2ef298e534c8bbf533ac476b5abc",
+          "clew-task-1-h2", "9:6e2baf26e6c0743853c7a5a3e8a0c69d",
+          "clew-task-1-mariadb", "9:9642a60cec5d1a6648c33dd0267181cf");
 
   private static final String TABLE_PARAMETER = "clew_task_table";
+
+  /**
+   * The checksum version the released checksums were computed with. Pinned, not {@code latest()}: a
+   * Liquibase upgrade that adds a version must not fail this test while the schema is unchanged.
+   */
+  static final ChecksumVersion CHECKSUM_VERSION = ChecksumVersion.V9;
 
   /** The checksum of each change set, by id, parsed with {@code parameters}. */
   static Map<String, String> checksums(ChangeLogParameters parameters) throws LiquibaseException {
@@ -61,8 +67,7 @@ class ClewTaskChangelogTest {
     Map<String, String> checksums = new LinkedHashMap<>();
     for (ChangeSet changeSet : changeLog.getChangeSets()) {
       assertThat(changeSet.getAuthor()).isEqualTo("clew");
-      checksums.put(
-          changeSet.getId(), changeSet.generateCheckSum(ChecksumVersion.latest()).toString());
+      checksums.put(changeSet.getId(), changeSet.generateCheckSum(CHECKSUM_VERSION).toString());
     }
     return checksums;
   }
@@ -80,6 +85,12 @@ class ClewTaskChangelogTest {
     @Test
     void are_the_released_ones() throws LiquibaseException {
       assertThat(checksums(new ChangeLogParameters())).isEqualTo(CHECKSUMS);
+    }
+
+    @Test
+    void are_computed_with_the_pinned_version() {
+      assertThat(CHECKSUMS.values())
+          .allMatch(checksum -> checksum.startsWith(CHECKSUM_VERSION.getVersion() + ":"));
     }
 
     @Test

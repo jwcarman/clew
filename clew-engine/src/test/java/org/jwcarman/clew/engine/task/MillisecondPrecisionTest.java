@@ -24,6 +24,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class MillisecondPrecisionTest {
@@ -39,6 +41,7 @@ class MillisecondPrecisionTest {
             null,
             null,
             null,
+            JsonNodeFactory.instance.objectNode(),
             TakeoverPolicy.RESUME,
             NANOS,
             Duration.ofSeconds(5).plusNanos(999_999));
@@ -50,9 +53,10 @@ class MillisecondPrecisionTest {
   @Test
   void a_ttl_under_a_millisecond_is_not_positive() {
     Duration ttl = Duration.ofNanos(999_999);
+    ObjectNode attributes = JsonNodeFactory.instance.objectNode();
 
-    assertThatThrownBy(
-            () -> new TaskRequest("job", null, null, null, TakeoverPolicy.RESUME, NANOS, ttl))
+    assertThatThrownBy(() ->
+            new TaskRequest("job", null, null, null, attributes, TakeoverPolicy.RESUME, NANOS, ttl))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

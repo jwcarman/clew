@@ -160,7 +160,7 @@ public record ClewProperties(
    * @param leaseDuration how long a node's claim on a task lasts without renewal, 30 seconds by
    *     default; must be positive. A task whose lease lapses is taken over by another node
    * @param heartbeatInterval how often a node renews the leases it holds, 10 seconds by default;
-   *     must be positive and less than {@code leaseDuration}
+   *     must be positive and at most half of {@code leaseDuration}
    * @param maxJournalSize the largest journal a task may build, 1MB by default; must be positive
    *     and at most {@code Integer.MAX_VALUE} bytes
    * @param nodeId this node's name in the leases it holds, which must be unique across the cluster;
@@ -174,6 +174,16 @@ public record ClewProperties(
    *     read on a node with room claims it, whatever its takeover policy
    * @param statusInterval the least time between an execution's progress status messages, one
    *     second by default; must be positive
+   * @param maxAttempts the most times a task is started, 5 by default; at least 1. Its first
+   *     execution counts, and so does every start after it ran: crashes and graceful restarts both
+   *     count, input rounds do not. A start past the limit fails the task with "Task exceeded its
+   *     attempts" instead of running it
+   * @param maxActive the most active tasks, neither terminal nor expired, across the cluster,
+   *     10,000 by default; at least 1. A task tool call over it fails with JSON-RPC error -32000
+   *     "Too many active tasks", and no task is stored. A node never passes it; calls racing on
+   *     other nodes at the same instant can, by about one per node. Finished tasks do not count
+   * @param maxActivePerOwner the most active tasks of one owner, 100 by default; at least 1. The
+   *     anonymous tasks count as one owner. Over it, a call fails as over {@code maxActive}
    */
   public record Tasks(
       @DefaultValue("1h") Duration ttl,
@@ -184,7 +194,10 @@ public record ClewProperties(
       String nodeId,
       String store,
       @DefaultValue("256") int maxRunning,
-      @DefaultValue("1s") Duration statusInterval) {
+      @DefaultValue("1s") Duration statusInterval,
+      @DefaultValue("5") int maxAttempts,
+      @DefaultValue("10000") int maxActive,
+      @DefaultValue("100") int maxActivePerOwner) {
 
     /**
      * Rejects a size that does not fit in an {@code int}, and a store that is not one of the three.

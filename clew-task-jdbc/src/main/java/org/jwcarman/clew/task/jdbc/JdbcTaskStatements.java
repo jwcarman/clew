@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.task.jdbc;
 
+import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.ATTEMPTS;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.EXPIRES_AT;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.INPUT_RESPONSES;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.JOURNAL;
@@ -23,9 +24,10 @@ import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.LEASE_EXPIRES_AT;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.LEASE_OWNER;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.NAMES;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OUTCOME;
+import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OWNER;
+import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OWNER_HASH;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.PENDING_KEY;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.PENDING_REQUEST;
-import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.PRINCIPAL;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.STATE;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.STATUS_MESSAGE;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.TASK_ID;
@@ -85,11 +87,11 @@ final class JdbcTaskStatements {
   private static final String LOST =
       state(TaskState.WORKING) + AND + LIVE + AND + LEASE_EXPIRES_AT + " <= ?";
 
-  /** Takes the principal. */
-  private static final String NAMED = PRINCIPAL + SET;
+  /** Takes the owner. */
+  private static final String NAMED = OWNER + SET;
 
-  /** Matches only a task with no principal. */
-  private static final String ANONYMOUS = PRINCIPAL + " IS NULL";
+  /** Matches only a task with no owner. */
+  private static final String ANONYMOUS = OWNER + " IS NULL";
 
   /** The states a task can still leave. */
   private static final String NOT_TERMINAL =
@@ -101,6 +103,7 @@ final class JdbcTaskStatements {
   final String claim;
   final String failAbandoned;
   final String renewLease;
+  final String releaseLease;
   final String recordJournal;
   final String reportStatus;
   final String complete;
@@ -112,6 +115,9 @@ final class JdbcTaskStatements {
   final String cancelNamed;
   final String cancelAnonymous;
   final String deleteExpired;
+  final String countActive;
+  final String countOwnerNamed;
+  final String countOwnerAnonymous;
 
   /**
    * Builds the statements for a table.
@@ -140,8 +146,17 @@ final class JdbcTaskStatements {
             + ")";
     select = "SELECT " + columns + " FROM " + tableName + WHERE + TASK_ID + SET;
     selectLive = select + AND + LIVE;
+    // The attempts are set first: MySQL and MariaDB assign left to right, each assignment seeing
+    // the ones before it, so the old lease must still be in place when it is counted.
     claim =
         update
+            + ATTEMPTS
+            + " = "
+            + ATTEMPTS
+            + " + CASE WHEN "
+            + LEASE_EXPIRES_AT
+            + " IS NULL THEN 0 ELSE 1 END"
+            + COMMA
             + LEASE_OWNER
             + SET
             + COMMA
@@ -166,6 +181,7 @@ final class JdbcTaskStatements {
             + BY_ID
             + LOST;
     renewLease = update + LEASE_OWNER + SET + COMMA + LEASE_EXPIRES_AT + SET + BY_ID + HELD;
+    releaseLease = update + LEASE_EXPIRES_AT + SET + BY_ID + HELD;
     recordJournal = update + JOURNAL + SET + BY_ID + HELD;
     reportStatus = update + STATUS_MESSAGE + SET + COMMA + LAST_UPDATED_AT + SET + BY_ID + HELD;
     complete =
@@ -246,6 +262,15 @@ final class JdbcTaskStatements {
     cancelNamed = cancel + NAMED;
     cancelAnonymous = cancel + ANONYMOUS;
     deleteExpired = "DELETE FROM " + tableName + WHERE + EXPIRES_AT + " <= ?";
+    // The total reads only the index on (state, expires_at). The owner's count looks the owner's
+    // rows up by the index on (owner_hash, state, expires_at), then compares the owner exactly.
+    String active = WHERE + NOT_TERMINAL + AND + LIVE;
+    String count = "SELECT COUNT(*) FROM " + tableName;
+    countActive = count + active;
+    countOwnerNamed =
+        count + WHERE + OWNER_HASH + SET + AND + NAMED + AND + NOT_TERMINAL + AND + LIVE;
+    countOwnerAnonymous =
+        count + WHERE + OWNER_HASH + " IS NULL" + AND + ANONYMOUS + AND + NOT_TERMINAL + AND + LIVE;
   }
 
   /** Matches the given state. */

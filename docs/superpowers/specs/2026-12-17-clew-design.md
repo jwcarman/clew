@@ -334,8 +334,10 @@ register native-image hints (§13).
 
 ### 8.4 Execution ID and idempotency keys
 
-- Every execution gets an **execution ID** on its first round. For a task,
-  that's the task ID.
+- Every execution gets an **execution ID** on its first round. A task keeps
+  the execution ID of the call that handed off, which differs from the task
+  ID: the task ID is the task's bearer capability, and a `StepKey` sent
+  downstream must not carry it.
 - The execution ID is carried in every later `requestState` token, or in
   the task record.
 - `StepKey` = execution ID + step name + position. It's stable across
@@ -422,9 +424,11 @@ The tool body never knows whether it is running as a task.
 ```java
 interface TaskStore {
   TaskRecord create(TaskRecord initial);
-  Optional<TaskRecord> get(String taskId);
+  Optional<TaskRecord> get(String taskId);      // absent once past its ttl
+  ActiveCounts countActive(String owner, Instant now);
   // plus one typed, guarded operation per change: claim, failAbandoned,
-  // renewLease, recordJournal, reportStatus, settle, awaitInput, resume, cancel
+  // renewLease, releaseLease, recordJournal, reportStatus, settle,
+  // awaitInput, resume(.., owner, ..), cancel(.., owner, ..)
 }
 ```
 
@@ -435,7 +439,9 @@ interface TaskStore {
   and leaves the rest as stored.
 - A `TaskRecord` holds:
   - the task ID and the execution ID;
-  - the request: tool name, arguments, client capabilities, principal,
+  - the request: tool name, arguments, client capabilities, owner (an
+    opaque string compared exactly, null for anonymous), attributes (a JSON
+    object the store keeps and returns untouched, for M7's identity),
     takeover policy, created-at and TTL;
   - the phase: status (`working`, `input_required`, `completed`, `failed`
     or `cancelled`), status message, last-updated-at, and the outcome (the
@@ -446,10 +452,30 @@ interface TaskStore {
   - the journal;
   - the pending input: the key and request, plus the responses delivered by
     `tasks/update`;
-  - the lease (owner node ID and expiry).
+  - the lease (owner node ID and expiry);
+  - the attempts, the count `clew.tasks.max-attempts` is checked against.
 - Terminal states are final: transitions out of them do nothing.
-- Expiry is checked on every read with an absolute deadline
-  (created-at + TTL). The backend's own TTL is garbage collection only.
+- Expiry has an absolute deadline (created-at + TTL). A task past it is
+  absent: `get` judges it by the store's clock, and `resume` and `cancel`
+  by the `now` they are given, on every store. The backend's own TTL is
+  garbage collection only.
+- `releaseLease` expires a running task's lease at `now`, so a node shutting
+  down hands its tasks over at once; the next claim counts an attempt.
+- `countActive(owner, now)` returns the owner's and the total count of tasks
+  neither terminal nor expired, for the active-task caps (§9.3).
+- Owners, lease owners and pending keys compare exactly: no case folding,
+  trimming or accent folding. `TaskState` and `TakeoverPolicy` names are
+  stored, so they are frozen.
+- Evolution: after 1.0 `TaskStore` gains no abstract method. A new operation
+  arrives as a `default` method that keeps today's behaviour or throws
+  `UnsupportedOperationException`.
+- Records: a store builds `TaskRecord`, `TaskRequest`, `TaskPhase`,
+  `TaskInput`, `Lease` and `ActiveCounts` through their builders
+  (`TaskRecord.builder()` and the rest), which check what the constructors
+  check. The builders are the stable construction path; the canonical
+  constructors may gain components after 1.0. A component added then has a
+  builder default (null or zero), so an existing store keeps compiling; data
+  a store need not know about can travel in the attributes instead.
 - `create` returns only once a `get` for the task would resolve
   (SEP-2663's strong create).
 - Implementations:
@@ -457,21 +483,34 @@ interface TaskStore {
   - Redis, in `clew-task-redis`: one hash per task with a field for each
     part of the record. Every operation is one Lua script that checks its
     guard and writes only the fields it changes. The key expires at the
-    task's deadline, as garbage collection only.
+    task's deadline, as garbage collection only. Active tasks are also kept
+    in sorted sets under the key prefix, `<prefix>active` and one per owner
+    named by the SHA-256 hex of the owner, scored by expiry. Tasks sit at
+    `<prefix>task:<id>`, and the prefix carries a hash tag (`{clew:tasks}:`
+    by default; one without is wrapped in braces), so every key of a store
+    shares one Redis Cluster slot. Every script declares every key it
+    touches: the store reads a task's owner before a script that may end it.
+    Standalone, replicated and clustered Redis alike; Redis must not evict
+    the keys (`noeviction` or `volatile-*`).
   - JDBC, in `clew-task-jdbc`: one table, keyed by task ID, with a column
     for each part of the record. Every operation is one conditional
     `UPDATE` whose `WHERE` clause holds the guard and which sets only the
     columns it changes; the update count says whether the guard held.
     Every store call runs in its own `REQUIRES_NEW` transaction, so a
     create is visible at once even when the tool method is
-    `@Transactional`. The schema is applied by the user (PostgreSQL, MySQL
-    8.0 or later, H2; the store never runs DDL). Expired rows are deleted
-    after a create, at most once a minute.
+    `@Transactional`. The schema (PostgreSQL, MySQL 8.0 or later, MariaDB
+    10.6 or later, H2) ships with a Liquibase changelog that migratory runs
+    at startup, or that the user includes or applies by hand; the store
+    itself never runs DDL. Expired rows are deleted after a create, at most
+    once a minute.
   - The engine imposes no storage format. `TaskJson` only writes and reads
     the JSON trees, with exact numbers. A store may hand back decoded
     trees, so compare records by content, never identity.
   - `clew-task-tck` holds `TaskStoreContract`, which a custom store
-    extends to prove itself.
+    extends to prove itself: every guard, exact comparison, races (four of
+    them run 200 times each), expiry, the sweep, the active counts and payload extremes. A
+    store that cannot hold NUL must refuse it loudly; the engine strips NUL
+    from status messages before they reach a store.
 - Store selection: `clew.tasks.store` takes `memory`, `redis` or `jdbc`.
   - Unset, a store module activates when it is the only durable store
     module on the classpath.
@@ -484,7 +523,42 @@ interface TaskStore {
 **Starting.** An execution runs on the node that received the triggering
 request: `tools/call` for the handoff, or `tasks/update` for a resume. That
 node atomically claims a **lease**, and while executing renews it with a
-heartbeat. Defaults: a 30 s lease, renewed every 10 s (*my call*).
+heartbeat. Defaults: a 30 s lease, renewed every 10 s (*my call*). Startup
+fails if the heartbeat interval is over half the lease duration.
+
+**Clocks.** Stores receive the node's `now` and judge lease expiry by it, so
+node clocks must agree within lease duration minus heartbeat interval (20 s at
+the defaults); a node further ahead sees healthy leases as expired. NTP is
+recommended. The node computes a task's expiry deadline (creation plus ttl)
+and passes it to `PEXPIREAT`; Redis deletes the key when its own clock passes
+the deadline, so a Redis clock ahead of the nodes deletes task keys early.
+Lease and liveness checks use the node's clock, as does the JDBC expiry sweep.
+That clock is the application's `Clock` bean when exactly one exists (or one is
+`@Primary`), else the system UTC clock, so tests and skew correction can supply
+their own; it must track real time, since Redis judges `PEXPIREAT` by its own
+wall clock.
+
+**Time and attempts.** Stores keep receiving the caller's `now`, rather than
+using store time (Redis `TIME`, `CURRENT_TIMESTAMP`), so every store defines
+"now" the same way and the TCK drives time. Fencing stays lease-based, and
+`TaskRecord.attempts` bounds replays: the first execution counts, and so does
+every later claim of a task that has run, whether its lease expired after a
+crash or was released by a graceful shutdown. A resume after an input round,
+and the first claim of a task parked before it ever ran, count nothing.
+`clew.tasks.max-attempts` (default 5) fails a task with -32603 "Task exceeded
+its attempts" instead of starting it again, so a step that crashes or ends
+its node is not replayed for the whole ttl.
+
+**Active-task caps.** `clew.tasks.max-active-per-owner` (default 100, the
+anonymous tasks counted as one owner) and `clew.tasks.max-active` (default
+10,000) are checked against `countActive` when a task tool hands off, before
+`create`. Over either, `tools/call` fails with -32000 "Too many active tasks"
+and nothing is stored. Each node reserves a start before the count and
+releases it once the create returns or throws, and adds the starts in flight
+ahead of it to the count (per owner and in all; nothing is locked across store
+calls), so one node never passes a cap; creates racing on other nodes at the
+same instant can, by about one per node. Finished tasks are not counted: they
+stay, journals included, until their ttl.
 
 **Recording.** After each step or elicit, the journal is persisted to the
 store before execution continues.
@@ -529,7 +603,10 @@ task's status message is its error's message.
 - **`FAIL`**: mark the task `failed` with a "node lost" error. For tools
   whose authors don't trust replay. It applies only to a lease that
   expired, where an execution ran and was lost; a task stored with no lease
-  is claimed and run.
+  is claimed and run. Whether a claim took over an expired lease is read
+  from the store's answer (the attempts it counted), not the caller's read,
+  which may be stale: a claim that did take one over fails a `FAIL` task
+  instead of running it, and is checked against `max-attempts`.
 
 **Identity and ownership** (decided by James):
 - **Stored identity.** It is the authenticated token's **issuer plus
@@ -708,7 +785,9 @@ Native is a first-class target, not a follow-up.
   `@modelcontextprotocol/conformance` in CI, on both JVM and native.
 - **Store contract:** `clew-task-tck` runs the same tests against every
   store, and each store module runs them against its real backend in
-  Testcontainers.
+  Testcontainers. The TCK and the shipped stores build the SPI records
+  through their builders, the stable construction path (§9.2), never the
+  canonical constructors.
 - **Multi-node:** `clew-task-multinode` runs two engines sharing one
   store, over Redis and over PostgreSQL. It proves:
   - takeover after a simulated node death resumes at the first unfinished

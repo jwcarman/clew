@@ -17,11 +17,17 @@ package org.jwcarman.clew.engine.task;
 
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.regex.Pattern;
 
-/** Creates task IDs: 16 random bytes, base64url with no padding (22 characters). */
+/**
+ * Creates task IDs: 16 random bytes, base64url with no padding (22 characters). A task ID is the
+ * bearer capability of its task, so logs name a task by its {@linkplain #shortId short ID} only.
+ */
 public final class TaskIds {
 
   private static final int BYTES = 16;
+  private static final int SHORT_LENGTH = 8;
+  private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9_-]{22}");
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
 
@@ -32,5 +38,18 @@ public final class TaskIds {
     byte[] bytes = new byte[BYTES];
     RANDOM.nextBytes(bytes);
     return ENCODER.encodeToString(bytes);
+  }
+
+  /** Whether {@code taskId} has the form {@link #newId()} gives: 22 base64url characters. */
+  public static boolean wellFormed(String taskId) {
+    return FORMAT.matcher(taskId).matches();
+  }
+
+  /**
+   * The first 8 characters of a task ID (all of a shorter one): enough to tell tasks apart in a
+   * log, too few to act on the task.
+   */
+  public static String shortId(String taskId) {
+    return taskId.length() <= SHORT_LENGTH ? taskId : taskId.substring(0, SHORT_LENGTH);
   }
 }

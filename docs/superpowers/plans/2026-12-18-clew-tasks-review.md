@@ -139,3 +139,38 @@ The only known gap is partial fulfilment, already listed in `clew-conformance/ex
 3. **I3 with A2, A3, I4:** settle the clock model and add an epoch or attempt counter while the SPI and schema can still change.
 4. **I2:** look the tool up before claiming or resuming; never fail a task because this node lacks the tool.
 5. **I5 with A1:** ship the active-task cap, and rename `principal` to an opaque owner with an attributes part, before the SPI and schema freeze.
+
+## Disposition (branch tasks-hardening, 2026-12-18)
+
+Each finding is fixed, decided, or deferred. Plan: `2026-12-18-clew-tasks-hardening.md`
+(Decisions 1–8, Tasks 1–7).
+
+| Finding | Disposition | Where |
+|---|---|---|
+| C1 store errors end the task | Fixed | Task 1 (`1aa202b`, `b9ffd56`): a throwing fenced write retries within the lease, then abandons to takeover; status-write failures are logged; the settle retries |
+| I1 `tasks/update` dropped beside a stale execution | Fixed | Task 2 (`c63c879`, `cdc36a3`): resume proceeds once the mapped execution is stopped |
+| I2 node without the tool fails the task | Fixed | Task 2: the tool is looked up before any claim or resume; the task is left alone |
+| I3 node clocks, no stated bound | Decided (Decision 1) and fixed | Task 3 (`b41c560`, `0a45ca6`, `7e19dd0`): bound documented, startup enforces heartbeat ≤ lease/2, pluggable `Clock` |
+| I4 unbounded replays | Fixed (Decision 2) | Task 4 (`6b1b5cd`, `e569439`, `5f5ffb8`): `attempts` and `clew.tasks.max-attempts` |
+| I5 no active cap | Fixed (Decision 6) | Task 5 (`193dfbb`, `83272f5`): `countActive`, `max-active`, `max-active-per-owner`, -32000 |
+| I6 takeovers invisible in logs | Fixed | Task 2: INFO on takeover, WARN on a policy failure |
+| I7 TCK gaps | Fixed (Decision 7) | Task 6: exact comparison, four races ×200, expiry absent on every store, sweep keeps live tasks, 1 MiB journal, status characters, NUL refused loudly (engine strips it) |
+| Minor: invalid elicit answer | Deferred | Plan, Deferred |
+| Minor: lease inflation | Fixed | Task 2: per-task lease ends |
+| Minor: slow cancel on the holder | Fixed | Task 2: local stop at once |
+| Minor: slow takeover after shutdown | Fixed | Task 4: `releaseLease` on close |
+| Minor: task ID not validated | Fixed | Task 2: `[A-Za-z0-9_-]{22}` checked before any store call |
+| Minor: task IDs in logs | Fixed | Task 2: short IDs only |
+| Minor: status regression after takeover | Fixed | Task 2: replayed progress is not written |
+| Minor: serial heartbeat | Deferred | README keeps the store-timeout advice; parallel renewal is a later optimisation |
+| Minor: flaky `MultiNodeIT` wall-clock assertion | Deferred | M9 profiling pass, with the multi-node tests |
+| Minor: multi-node coverage (zombie, `FAIL`) | Deferred | Plan, Deferred (M9) |
+| Minor: checksum test uses `latest()` | Fixed | Task 6: `ClewTaskChangelogTest` pins `ChecksumVersion.V9` |
+| Minor: doc drift (§8.4, §9.2, `JdbcTaskStore` Javadoc) | Fixed | Task 7 |
+| Minor: table-name mismatch surfaces late | Deferred | Plan, Deferred |
+| A1 `String principal` | Decided (Decision 3) and fixed | Task 4: opaque `owner`, `attributes` |
+| A2 `Instant now` on every operation | Decided (Decision 1) | Node time stays; design §9.3 "Time and attempts" |
+| A3 fencing by lease content | Decided (Decision 2) | Lease fencing stays; `attempts` counts replays |
+| A4 whole-journal writes | Decided (Decision 5), deferred | An append operation may arrive later as a default method |
+| A5 no SPI evolution path | Decided (Decision 4) and fixed | Task 4: rule in `TaskStore` Javadoc and README; `releaseLease` added now |
+| A6 persisted enum names | Fixed (Decision 8) | Task 4: Javadoc says frozen; `PersistedNamesTest` pins them |

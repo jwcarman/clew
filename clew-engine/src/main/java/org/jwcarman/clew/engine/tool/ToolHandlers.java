@@ -54,6 +54,7 @@ import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.replay.TaskHandoff;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
@@ -74,6 +75,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The {@code tools/list} and {@code tools/call} method handlers. */
@@ -105,6 +107,9 @@ public final class ToolHandlers {
   private final Tasks tasks;
   private final TaskResults taskResults;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
+  // The task starts in flight on this node, added to the store's counts so this node never passes
+  // a cap; nothing is held across a store call.
+  private final InFlightStarts inFlight = new InFlightStarts();
 
   /**
    * What runs task tools as tasks.
@@ -318,8 +323,14 @@ public final class ToolHandlers {
    * Creates the task a round handed off to and starts it on this node. The record is stored before
    * the result is built, so a {@code tasks/get} for it resolves as soon as the client has the ID.
    * The task keeps the round's execution ID, bound arguments and journal, and takes everything else
-   * it needs (the principal, the client's capabilities) from the request now, since a node that
-   * takes it over has no request.
+   * it needs (the caller's principal as its owner, the client's capabilities) from the request now,
+   * since a node that takes it over has no request. Its attributes are empty.
+   *
+   * <p>The active-task caps are checked first, so a refused call stores nothing. Each start is
+   * reserved on this node before the count and released once the create returns or throws, and the
+   * check adds the starts in flight ahead of it to the count, so concurrent calls on this node
+   * cannot pass a cap together; only calls racing on other nodes at the same instant can, by about
+   * one each. Nothing is locked: no call waits on another's store round trip.
    */
   private JsonNode startTask(
       RegisteredTool tool, ClewTask options, Round round, RequestContext ctx) {
@@ -331,17 +342,44 @@ public final class ToolHandlers {
             round.arguments(),
             clientCapabilities(ctx),
             ctx.principal(),
+            JsonNodeFactory.instance.objectNode(),
             options.onTakeover(),
             now,
             settings.ttl());
-    // The runner stores the task and runs it, or leaves it to a takeover when this node is full.
-    TaskRecord created =
-        tasks
-            .runner()
-            .handOff(
-                TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson()),
-                taskWork(tool));
+    TaskRecord initial =
+        TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson());
+    TaskRecord created;
+    try (InFlightStarts.Reservation start = inFlight.reserve(ctx.principal())) {
+      requireRoomForTask(ctx.principal(), now, start);
+      // The runner stores the task and runs it, or leaves it to a takeover when this node is full.
+      created = tasks.runner().handOff(initial, taskWork(tool));
+    }
     return taskResults.created(created, settings);
+  }
+
+  /**
+   * Refuses a new task when its owner, or the cluster, already has as many active tasks as the caps
+   * allow, counting the starts this node had in flight ahead of {@code start} as active: this node
+   * never passes a cap, and calls racing on other nodes at the same instant can, by about one per
+   * node. A start counted both by the store and in flight only makes the check conservative.
+   *
+   * @throws JsonRpcException.ProtocolError -32000 "Too many active tasks" over either cap
+   */
+  private void requireRoomForTask(String owner, Instant now, InFlightStarts.Reservation start) {
+    TaskSettings settings = tasks.settings();
+    ActiveCounts active = tasks.store().countActive(owner, now);
+    long ownerActive = active.owner() + start.ownerAhead();
+    long totalActive = active.total() + start.totalAhead();
+    if (ownerActive >= settings.maxActivePerOwner() || totalActive >= settings.maxActive()) {
+      LOG.debug(
+          "Refused a task: {} active or starting for its owner (cap {}), {} in all (cap {})",
+          ownerActive,
+          settings.maxActivePerOwner(),
+          totalActive,
+          settings.maxActive());
+      throw new JsonRpcException.ProtocolError(
+          ErrorCodes.TOO_MANY_ACTIVE_TASKS, ErrorCodes.TOO_MANY_ACTIVE_TASKS_MESSAGE);
+    }
   }
 
   /**

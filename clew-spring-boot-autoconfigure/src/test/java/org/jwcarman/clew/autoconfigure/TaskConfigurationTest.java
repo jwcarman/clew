@@ -22,6 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +41,7 @@ import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
@@ -52,10 +55,12 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -130,6 +135,11 @@ class TaskConfigurationTest {
     }
 
     @Override
+    public boolean releaseLease(String taskId, Lease held, Instant now) {
+      return delegate.releaseLease(taskId, held, now);
+    }
+
+    @Override
     public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
       return delegate.recordJournal(taskId, held, journal);
     }
@@ -158,13 +168,63 @@ class TaskConfigurationTest {
 
     @Override
     public Optional<TaskRecord> resume(
-        String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
-      return delegate.resume(taskId, principal, inputResponses, lease, now);
+        String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
+      return delegate.resume(taskId, owner, inputResponses, lease, now);
     }
 
     @Override
-    public boolean cancel(String taskId, String principal, Instant now) {
-      return delegate.cancel(taskId, principal, now);
+    public boolean cancel(String taskId, String owner, Instant now) {
+      return delegate.cancel(taskId, owner, now);
+    }
+
+    @Override
+    public ActiveCounts countActive(String owner, Instant now) {
+      return delegate.countActive(owner, now);
+    }
+  }
+
+  /**
+   * Stands in for a store's connection factory: a lifecycle bean that stops in phase 0, as Spring
+   * Data Redis's Lettuce connection factory does.
+   */
+  public static class Connection implements SmartLifecycle {
+    private volatile boolean running;
+
+    @Override
+    public void start() {
+      running = true;
+    }
+
+    @Override
+    public void stop() {
+      running = false;
+    }
+
+    @Override
+    public boolean isRunning() {
+      return running;
+    }
+
+    @Override
+    public int getPhase() {
+      return 0;
+    }
+  }
+
+  /** A store whose lease releases fail once its {@link Connection} has stopped. */
+  public static class ConnectedStore extends CountingStore {
+    private final Connection connection;
+
+    public ConnectedStore(Connection connection) {
+      this.connection = connection;
+    }
+
+    @Override
+    public boolean releaseLease(String taskId, Lease held, Instant now) {
+      if (!connection.isRunning()) {
+        throw new IllegalStateException("The connection has stopped");
+      }
+      return super.releaseLease(taskId, held, now);
     }
   }
 
@@ -196,6 +256,11 @@ class TaskConfigurationTest {
     @Override
     public boolean renewLease(String taskId, Lease held, Lease next) {
       return delegate.renewLease(taskId, held, next);
+    }
+
+    @Override
+    public boolean releaseLease(String taskId, Lease held, Instant now) {
+      return delegate.releaseLease(taskId, held, now);
     }
 
     @Override
@@ -231,13 +296,18 @@ class TaskConfigurationTest {
 
     @Override
     public Optional<TaskRecord> resume(
-        String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
-      return delegate.resume(taskId, principal, inputResponses, lease, now);
+        String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
+      return delegate.resume(taskId, owner, inputResponses, lease, now);
     }
 
     @Override
-    public boolean cancel(String taskId, String principal, Instant now) {
-      return delegate.cancel(taskId, principal, now);
+    public boolean cancel(String taskId, String owner, Instant now) {
+      return delegate.cancel(taskId, owner, now);
+    }
+
+    @Override
+    public ActiveCounts countActive(String owner, Instant now) {
+      return delegate.countActive(owner, now);
     }
   }
 
@@ -263,6 +333,93 @@ class TaskConfigurationTest {
         .handle(JSON.readTree(params), tasksClient(), new NoSink());
   }
 
+  /** A clock a test moves by hand. */
+  private static final class MutableClock extends Clock {
+    private final AtomicReference<Instant> now;
+
+    MutableClock(Instant start) {
+      this.now = new AtomicReference<>(start);
+    }
+
+    void advance(Duration by) {
+      now.updateAndGet(t -> t.plus(by));
+    }
+
+    @Override
+    public ZoneOffset getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return now.get();
+    }
+  }
+
+  @Nested
+  class Clocks {
+
+    private static final Instant FIXED = Instant.parse("2030-01-02T03:04:05Z");
+
+    private Instant createdAt(AssertableApplicationContext context) {
+      JsonNode created = call(context, "tools/call", "{\"name\":\"slow\",\"arguments\":{}}");
+      return Instant.parse(created.get("createdAt").asString());
+    }
+
+    @Test
+    void a_unique_application_clock_is_used() {
+      runner
+          .withBean(Slow.class)
+          .withBean(Clock.class, () -> Clock.fixed(FIXED, ZoneOffset.UTC))
+          .run(context -> assertThat(createdAt(context)).isEqualTo(FIXED));
+    }
+
+    @Test
+    void the_store_and_the_handlers_share_the_application_clock() {
+      MutableClock clock = new MutableClock(FIXED);
+      runner
+          .withBean(Slow.class)
+          .withBean(Clock.class, () -> clock)
+          .run(context -> {
+            JsonNode created = call(context, "tools/call", "{\"name\":\"slow\",\"arguments\":{}}");
+            String get = "{\"taskId\":\"" + created.get("taskId").asString() + "\"}";
+            assertThat(call(context, "tasks/get", get).get("taskId")).isNotNull();
+
+            clock.advance(context.getBean(TaskSettings.class).ttl().plusSeconds(1));
+
+            assertThatThrownBy(() -> call(context, "tasks/get", get))
+                .hasMessageContaining("Task not found");
+          });
+    }
+
+    @Test
+    void no_clock_bean_falls_back_to_the_system_clock() {
+      runner
+          .withBean(Slow.class)
+          .run(context ->
+              assertThat(createdAt(context))
+                  .isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60)));
+    }
+
+    @Test
+    void two_clock_beans_fall_back_to_the_system_clock() {
+      runner
+          .withBean(Slow.class)
+          .withBean("first", Clock.class, () -> Clock.fixed(FIXED, ZoneOffset.UTC))
+          .withBean("second", Clock.class, () -> Clock.fixed(FIXED.plusSeconds(1), ZoneOffset.UTC))
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(createdAt(context))
+                .isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60));
+          });
+    }
+  }
+
   @Nested
   class Properties {
 
@@ -278,12 +435,18 @@ class TaskConfigurationTest {
         assertThat(tasks.nodeId()).isNull();
         assertThat(tasks.maxRunning()).isEqualTo(256);
         assertThat(tasks.statusInterval()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(tasks.maxAttempts()).isEqualTo(5);
+        assertThat(tasks.maxActive()).isEqualTo(10_000);
+        assertThat(tasks.maxActivePerOwner()).isEqualTo(100);
         TaskSettings settings = context.getBean(TaskSettings.class);
         assertThat(settings.ttl()).isEqualTo(Duration.ofHours(1));
         assertThat(settings.maxJournalBytes()).isEqualTo(1_048_576);
         assertThat(settings.nodeId()).matches("[0-9a-f]{16}");
         assertThat(settings.maxRunning()).isEqualTo(256);
         assertThat(settings.statusInterval()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(settings.maxAttempts()).isEqualTo(5);
+        assertThat(settings.maxActive()).isEqualTo(10_000);
+        assertThat(settings.maxActivePerOwner()).isEqualTo(100);
       });
     }
 
@@ -298,7 +461,10 @@ class TaskConfigurationTest {
               "clew.tasks.max-journal-size=2KB",
               "clew.tasks.node-id=node-a",
               "clew.tasks.max-running=8",
-              "clew.tasks.status-interval=250ms")
+              "clew.tasks.status-interval=250ms",
+              "clew.tasks.max-attempts=3",
+              "clew.tasks.max-active=50",
+              "clew.tasks.max-active-per-owner=7")
           .run(context -> {
             TaskSettings settings = context.getBean(TaskSettings.class);
             assertThat(settings)
@@ -310,21 +476,52 @@ class TaskConfigurationTest {
                         Duration.ofSeconds(5),
                         2048,
                         "node-a",
-                        new TaskSettings.Limits(8, Duration.ofMillis(250))));
+                        new TaskSettings.Limits(8, Duration.ofMillis(250), 3, 50, 7)));
           });
     }
 
     @Test
-    void heartbeat_not_below_lease_fails_startup() {
+    void heartbeat_above_half_the_lease_fails_startup() {
       runner
-          .withPropertyValues("clew.tasks.lease-duration=10s", "clew.tasks.heartbeat-interval=10s")
+          .withPropertyValues("clew.tasks.lease-duration=30s", "clew.tasks.heartbeat-interval=16s")
           .run(context -> {
             assertThat(context).hasFailed();
             assertThat(rootCause(context.getStartupFailure()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage(
-                    "clew.tasks.heartbeat-interval (PT10S) must be less than"
-                        + " clew.tasks.lease-duration (PT10S)");
+                    "clew.tasks.heartbeat-interval (PT16S) must be at most half of"
+                        + " clew.tasks.lease-duration (PT30S)");
+          });
+    }
+
+    @Test
+    void heartbeat_at_half_the_lease_starts() {
+      runner
+          .withPropertyValues("clew.tasks.lease-duration=30s", "clew.tasks.heartbeat-interval=15s")
+          .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void an_active_cap_below_one_fails_startup() {
+      runner
+          .withPropertyValues("clew.tasks.max-active-per-owner=0")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("clew.tasks.max-active-per-owner must be at least 1, but was 0");
+          });
+    }
+
+    @Test
+    void an_attempt_limit_below_one_fails_startup() {
+      runner
+          .withPropertyValues("clew.tasks.max-attempts=0")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("clew.tasks.max-attempts must be at least 1, but was 0");
           });
     }
 
@@ -473,6 +670,51 @@ class TaskConfigurationTest {
           .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void the_runner_releases_its_leases_before_the_stores_connection_stops() {
+      CountDownLatch started = new CountDownLatch(1);
+      CountDownLatch never = new CountDownLatch(1);
+      AtomicReference<TaskStore> store = new AtomicReference<>();
+      runner
+          .withBean(Slow.class)
+          .withBean(Connection.class)
+          .withBean(ConnectedStore.class)
+          .run(context -> {
+            TaskRecord task = leasedTo(context.getBean(TaskSettings.class).nodeId(), "held");
+            store.set(context.getBean(TaskStore.class));
+            store.get().create(task);
+            context
+                .getBean(TaskRunner.class)
+                .start(
+                    task,
+                    (r, ctx) -> {
+                      started.countDown();
+                      try {
+                        never.await();
+                      } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                      }
+                      return RESULT;
+                    });
+            assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+          });
+
+      // Released: the lease expired as the runner closed, so another node claims the task at once.
+      assertThat(store.get().get("held"))
+          .map(TaskRecord::lease)
+          .hasValueSatisfying(lease -> assertThat(lease.expired(Instant.now())).isTrue());
+    }
+
+    @Test
+    void a_context_without_task_tools_stops_without_creating_a_runner() {
+      runner
+          .withBean(Plain.class)
+          .run(context -> {
+            context.stop();
+            assertThat(context.getBeanFactory().containsSingleton("clewTaskRunner")).isFalse();
+          });
+    }
+
     private TaskRecord leasedTo(String nodeId, String taskId) {
       Instant now = Instant.now();
       TaskRequest request =
@@ -481,6 +723,7 @@ class TaskConfigurationTest {
               JSON.createObjectNode(),
               null,
               null,
+              JsonNodeFactory.instance.objectNode(),
               TakeoverPolicy.RESUME,
               now,
               Duration.ofHours(1));

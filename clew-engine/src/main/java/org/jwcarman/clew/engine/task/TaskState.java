@@ -15,7 +15,12 @@
  */
 package org.jwcarman.clew.engine.task;
 
-/** The lifecycle state of a task. */
+/**
+ * The lifecycle state of a task.
+ *
+ * <p>Task stores persist each state by its {@link #name()}, so the names are frozen: a constant is
+ * never renamed or removed, or tasks already stored could not be read back.
+ */
 public enum TaskState {
   /** The task is running, or waiting to be taken over. */
   WORKING("working", false),

@@ -33,6 +33,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +43,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -66,6 +70,7 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -74,7 +79,10 @@ class TaskHandlersTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Instant T0 = Instant.parse("2026-12-18T10:00:00Z");
   private static final Duration TTL = Duration.ofHours(1);
-  private static final String ID = "task-1";
+  private static final String ID = "task-1-000000000000000";
+  private static final String OTHER = "task-2-000000000000000";
+  private static final String THIRD = "task-3-000000000000000";
+  private static final String ACK = "{\"resultType\":\"complete\"}";
   private static final String ELICIT =
       "{\"method\":\"elicitation/create\",\"params\":{\"mode\":\"form\",\"message\":\"Name?\","
           + "\"requestedSchema\":{\"type\":\"object\",\"properties\":{\"name\":"
@@ -107,7 +115,7 @@ class TaskHandlersTest {
   }
 
   private final MutableClock clock = new MutableClock();
-  private final InMemoryTaskStore store = new InMemoryTaskStore(clock);
+  private final CountingTaskStore store = new CountingTaskStore(new InMemoryTaskStore(clock));
   private final List<Thread> threads = new CopyOnWriteArrayList<>();
   private final ThreadFactory virtualThreads = Thread.ofVirtual().factory();
   private final CountDownLatch release = new CountDownLatch(1);
@@ -150,8 +158,12 @@ class TaskHandlersTest {
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
   private ClewEngine engine() {
+    return engine(workFor);
+  }
+
+  private ClewEngine engine(Function<String, TaskWork> work) {
     MethodRegistry methods = new MethodRegistry();
-    new TaskHandlers(store, runner, settings, workFor, JSON, clock).registerWith(methods);
+    new TaskHandlers(store, runner, settings, work, JSON, clock).registerWith(methods);
     return new ClewEngine(methods);
   }
 
@@ -181,8 +193,13 @@ class TaskHandlersTest {
   }
 
   private JsonRpcResponse send(String method, String params, RequestContext ctx) {
+    return send(engine, method, params, ctx);
+  }
+
+  private static JsonRpcResponse send(
+      ClewEngine on, String method, String params, RequestContext ctx) {
     RecordingSink sink = new RecordingSink();
-    engine.handle(
+    on.handle(
         new JsonRpcRequest(JSON.getNodeFactory().numberNode(7), method, JSON.readTree(params)),
         ctx,
         sink);
@@ -215,6 +232,7 @@ class TaskHandlersTest {
             JSON.createObjectNode(),
             JSON.createObjectNode(),
             principal,
+            JsonNodeFactory.instance.objectNode(),
             TakeoverPolicy.RESUME,
             T0,
             TTL);
@@ -230,11 +248,12 @@ class TaskHandlersTest {
             old.arguments(),
             old.clientCapabilities(),
             principal,
+            JsonNodeFactory.instance.objectNode(),
             old.onTakeover(),
             T0.plus(TTL),
             TTL);
     return new TaskRecord(
-        taskId, base.executionId(), request, base.phase(), base.journal(), null, null);
+        taskId, base.executionId(), request, base.phase(), base.journal(), null, null, 0);
   }
 
   private TaskRecord waitingForName() {
@@ -265,7 +284,10 @@ class TaskHandlersTest {
       for (String method : List.of("tasks/get", "tasks/update", "tasks/cancel")) {
         JsonRpcError error =
             errorOf(
-                send(method, "{\"taskId\":\"task-1\",\"inputResponses\":{}}", ctx("{}", "alice")));
+                send(
+                    method,
+                    "{\"taskId\":\"" + ID + "\",\"inputResponses\":{}}",
+                    ctx("{}", "alice")));
 
         assertThat(error.code())
             .as(method)
@@ -299,18 +321,18 @@ class TaskHandlersTest {
     @Test
     void unknown_expired_and_foreign_tasks_are_indistinguishable() {
       // Both are abandoned (working, no lease), so any takeover would change them.
-      TaskRecord expiredOne = store.create(taskRecord("expired", "alice"));
+      TaskRecord expiredOne = store.create(taskRecord("expired-00000000000000", "alice"));
       // Created while the first is live (the store evicts on create), but it outlives it.
-      TaskRecord bobs = store.create(newRecord("bobs", "bob"));
+      TaskRecord bobs = store.create(newRecord("bobs-00000000000000000", "bob"));
       clock.advance(TTL);
 
       for (String method : List.of("tasks/get", "tasks/update", "tasks/cancel")) {
         String body = "{\"inputResponses\":{\"name\":{}},\"taskId\":\"%s\"}";
-        JsonRpcResponse unknown = asAlice(method, body.formatted("unknown"));
-        JsonRpcResponse expired = asAlice(method, body.formatted("expired"));
-        JsonRpcResponse foreign = asAlice(method, body.formatted("bobs"));
+        JsonRpcResponse unknown = asAlice(method, body.formatted("unknown-00000000000000"));
+        JsonRpcResponse expired = asAlice(method, body.formatted("expired-00000000000000"));
+        JsonRpcResponse foreign = asAlice(method, body.formatted("bobs-00000000000000000"));
         JsonRpcResponse foreignAgain =
-            send(method, body.formatted("bobs"), ctx(DECLARED, "mallory"));
+            send(method, body.formatted("bobs-00000000000000000"), ctx(DECLARED, "mallory"));
 
         JsonRpcError error = errorOf(unknown);
         assertThat(error.code()).as(method).isEqualTo(ErrorCodes.INVALID_PARAMS);
@@ -321,8 +343,10 @@ class TaskHandlersTest {
         assertThat(foreignAgain).as(method).isEqualTo(unknown);
       }
       assertThat(warnings()).isEmpty();
-      assertThat(store.get("bobs")).contains(bobs);
-      assertThat(store.get("expired")).contains(expiredOne);
+      assertThat(store.get("bobs-00000000000000000")).contains(bobs);
+      assertThat(store.get("expired-00000000000000")).as("expired, so absent").isEmpty();
+      clock.advance(TTL.negated());
+      assertThat(store.get("expired-00000000000000")).as("unchanged").contains(expiredOne);
       assertThat(bobs.lease()).isNull();
       assertThat(threads).isEmpty();
     }
@@ -334,7 +358,7 @@ class TaskHandlersTest {
       JsonRpcResponse update =
           send(
               "tasks/update",
-              "{\"taskId\":\"task-1\",\"inputResponses\":{\"name\":{}}}",
+              "{\"taskId\":\"" + ID + "\",\"inputResponses\":{\"name\":{}}}",
               ctx(DECLARED, "mallory"));
       JsonRpcResponse cancel = send("tasks/cancel", params(ID), ctx(DECLARED, "mallory"));
 
@@ -370,6 +394,37 @@ class TaskHandlersTest {
           .isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(errorOf(asAlice("tasks/get", "{\"taskId\":7}")).code())
           .isEqualTo(ErrorCodes.INVALID_PARAMS);
+    }
+
+    @Test
+    void task_ids_are_validated() {
+      store.create(taskRecord(ID, "alice"));
+      String body = "{\"inputResponses\":{\"name\":{}},\"taskId\":\"%s\"}";
+      String prefix = ID.substring(0, 21);
+      List<String> malformed =
+          List.of(
+              "task-1",
+              ID + "0",
+              prefix + "+",
+              prefix + "/",
+              prefix + ".",
+              prefix + "=",
+              prefix + "\\u00e9",
+              prefix + "\\n");
+
+      for (String method : List.of("tasks/get", "tasks/update", "tasks/cancel")) {
+        JsonRpcResponse unknown = asAlice(method, body.formatted(OTHER));
+        int calls = store.calls();
+        for (String taskId : malformed) {
+          JsonRpcResponse response = asAlice(method, body.formatted(taskId));
+
+          assertThat(response).as(method + " " + taskId).isEqualTo(unknown);
+        }
+        assertThat(store.calls()).as(method).isEqualTo(calls);
+      }
+      assertThat(errorOf(asAlice("tasks/get", params(OTHER))).message())
+          .isEqualTo("Task not found");
+      assertThat(resultOf(asAlice("tasks/get", params(ID))).get("taskId").asString()).isEqualTo(ID);
     }
 
     @Test
@@ -444,6 +499,62 @@ class TaskHandlersTest {
   class Update {
 
     @Test
+    void a_node_without_the_tool_leaves_the_task() {
+      AtomicInteger asked = new AtomicInteger();
+      ClewEngine without =
+          engine(tool -> {
+            asked.incrementAndGet();
+            return null;
+          });
+      waitingForName();
+      TaskRecord abandoned =
+          store.create(
+              taskRecord(OTHER, "alice")
+                  .withLease(new Lease("node-gone", T0.plus(Duration.ofSeconds(30)))));
+      TaskRecord parked = store.create(taskRecord(THIRD, "alice"));
+      clock.advance(Duration.ofSeconds(31));
+      int writes = store.writes();
+
+      JsonRpcResponse update =
+          send(
+              without,
+              "tasks/update",
+              "{\"taskId\":\""
+                  + ID
+                  + "\",\"inputResponses\":{\"name\":{\"action\":\"accept\","
+                  + "\"content\":{\"name\":\"Ada\"}}}}",
+              ctx(DECLARED, "alice"));
+      TaskRecord answered = stored();
+      JsonRpcResponse getAnswered = send(without, "tasks/get", params(ID), ctx(DECLARED, "alice"));
+      JsonRpcResponse getAbandoned =
+          send(without, "tasks/get", params(OTHER), ctx(DECLARED, "alice"));
+      JsonRpcResponse getParked = send(without, "tasks/get", params(THIRD), ctx(DECLARED, "alice"));
+
+      // The answer is kept, with no lease, as a full node keeps it; nothing else is written.
+      assertThat(resultOf(update)).isEqualTo(JSON.readTree(ACK));
+      assertThat(answered.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(answered.lease()).isNull();
+      assertThat(answered.input().inputResponses().has("name")).isTrue();
+      assertThat(store.writes()).isEqualTo(writes + 1);
+      assertThat(resultOf(getAnswered).get("status").asString()).isEqualTo("working");
+      assertThat(resultOf(getAbandoned).get("status").asString()).isEqualTo("working");
+      assertThat(resultOf(getParked).get("status").asString()).isEqualTo("working");
+      assertThat(asked).hasValue(4);
+      assertThat(stored()).isEqualTo(answered);
+      assertThat(store.get(OTHER)).contains(abandoned);
+      assertThat(store.get(THIRD)).contains(parked);
+      assertThat(threads).isEmpty();
+      assertThat(warnings()).isEmpty();
+
+      // A node that has the tool claims the answered task on its next read.
+      asAlice("tasks/get", params(ID));
+
+      assertThat(stored().lease().owner()).isEqualTo("node-a");
+      assertThat(stored().input().inputResponses().has("name")).isTrue();
+      assertThat(threads).hasSize(1);
+    }
+
+    @Test
     void update_with_the_pending_key_acks_and_resumes() {
       waitingForName();
 
@@ -451,7 +562,9 @@ class TaskHandlersTest {
           resultOf(
               asAlice(
                   "tasks/update",
-                  "{\"taskId\":\"task-1\",\"inputResponses\":{\"name\":{\"action\":\"accept\","
+                  "{\"taskId\":\""
+                      + ID
+                      + "\",\"inputResponses\":{\"name\":{\"action\":\"accept\","
                       + "\"content\":{\"name\":\"Ada\"}}}}"));
 
       assertThat(ack).isEqualTo(JSON.readTree("{\"resultType\":\"complete\"}"));
@@ -466,7 +579,9 @@ class TaskHandlersTest {
 
       asAlice(
           "tasks/update",
-          "{\"taskId\":\"task-1\",\"inputResponses\":{\"name\":{\"action\":\"accept\"},"
+          "{\"taskId\":\""
+              + ID
+              + "\",\"inputResponses\":{\"name\":{\"action\":\"accept\"},"
               + "\"extra\":{\"action\":\"accept\"}}}");
 
       assertThat(stored().input().inputResponses().propertyNames()).containsExactly("name");
@@ -480,7 +595,10 @@ class TaskHandlersTest {
           resultOf(
               asAlice(
                   "tasks/update",
-                  "{\"taskId\":\"task-1\",\"inputResponses\":{\"other\":{\"action\":\"accept\"}}}"));
+                  "{\"taskId\":\""
+                      + ID
+                      + "\",\"inputResponses\":"
+                      + "{\"other\":{\"action\":\"accept\"}}}"));
 
       assertThat(ack).isEqualTo(JSON.readTree("{\"resultType\":\"complete\"}"));
       assertThat(stored()).isEqualTo(waiting);
@@ -494,7 +612,7 @@ class TaskHandlersTest {
                   .withLease(new Lease("node-b", T0.plus(Duration.ofSeconds(30)))));
 
       JsonNode ack =
-          resultOf(asAlice("tasks/update", "{\"taskId\":\"task-1\",\"inputResponses\":{}}"));
+          resultOf(asAlice("tasks/update", "{\"taskId\":\"" + ID + "\",\"inputResponses\":{}}"));
 
       assertThat(ack).isEqualTo(JSON.readTree("{\"resultType\":\"complete\"}"));
       assertThat(stored()).isEqualTo(working);
@@ -506,7 +624,7 @@ class TaskHandlersTest {
 
       JsonRpcError missing = errorOf(asAlice("tasks/update", params(ID)));
       JsonRpcError wrong =
-          errorOf(asAlice("tasks/update", "{\"taskId\":\"task-1\",\"inputResponses\":[]}"));
+          errorOf(asAlice("tasks/update", "{\"taskId\":\"" + ID + "\",\"inputResponses\":[]}"));
 
       assertThat(missing.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(wrong.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
@@ -515,6 +633,40 @@ class TaskHandlersTest {
 
   @Nested
   class Cancel {
+
+    @Test
+    void a_cancel_on_the_holding_node_stops_at_once() throws InterruptedException {
+      CountDownLatch started = new CountDownLatch(1);
+      AtomicReference<ClewContext> context = new AtomicReference<>();
+      AtomicBoolean interrupted = new AtomicBoolean();
+      TaskRecord task =
+          store.create(
+              taskRecord(ID, "alice")
+                  .withLease(new Lease("node-a", T0.plus(Duration.ofSeconds(30)))));
+      runner.start(
+          task,
+          (t, ctx) -> {
+            context.set(ctx);
+            started.countDown();
+            try {
+              release.await();
+            } catch (InterruptedException _) {
+              interrupted.set(true);
+            }
+            return RESULT;
+          });
+      started.await();
+
+      JsonRpcResponse ack = asAlice("tasks/cancel", params(ID));
+
+      // No heartbeat has run: the cancel itself stopped the execution here.
+      assertThat(context.get().isCancelled()).isTrue();
+      threads.getFirst().join();
+      assertThat(interrupted).isTrue();
+      assertThat(resultOf(ack)).isEqualTo(JSON.readTree(ACK));
+      assertThat(stored().phase().state()).isEqualTo(TaskState.CANCELLED);
+      assertThat(stored().phase().outcome()).isNull();
+    }
 
     @Test
     void cancel_acks_and_get_shows_cancelled() {

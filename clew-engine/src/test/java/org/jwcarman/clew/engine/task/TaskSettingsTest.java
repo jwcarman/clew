@@ -31,7 +31,8 @@ class TaskSettingsTest {
   private static final Duration SECOND = Duration.ofSeconds(1);
   private static final Duration LEASE = Duration.ofSeconds(30);
   private static final Duration BEAT = Duration.ofSeconds(10);
-  private static final TaskSettings.Limits LIMITS = new TaskSettings.Limits(256, SECOND);
+  private static final TaskSettings.Limits LIMITS =
+      new TaskSettings.Limits(256, SECOND, 5, 10_000, 100);
 
   @Nested
   class Defaults {
@@ -48,6 +49,9 @@ class TaskSettingsTest {
       assertThat(defaults.nodeId()).matches("[0-9a-f]{16}");
       assertThat(defaults.maxRunning()).isEqualTo(256);
       assertThat(defaults.statusInterval()).isEqualTo(SECOND);
+      assertThat(defaults.maxAttempts()).isEqualTo(5);
+      assertThat(defaults.maxActive()).isEqualTo(10_000);
+      assertThat(defaults.maxActivePerOwner()).isEqualTo(100);
     }
 
     @Test
@@ -67,12 +71,21 @@ class TaskSettingsTest {
   class Validation {
 
     @Test
-    void the_heartbeat_must_be_shorter_than_the_lease() {
-      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, LEASE, 1024, "n", LIMITS))
+    void the_heartbeat_is_at_most_half_the_lease() {
+      Duration justOverHalf = LEASE.dividedBy(2).plusNanos(1);
+
+      assertThatThrownBy(
+              () -> new TaskSettings(HOUR, SECOND, LEASE, justOverHalf, 1024, "n", LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(
-              "clew.tasks.heartbeat-interval (PT30S) must be less than clew.tasks.lease-duration"
-                  + " (PT30S)");
+              "clew.tasks.heartbeat-interval (PT15.000000001S) must be at most half of"
+                  + " clew.tasks.lease-duration (PT30S)");
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, LEASE, 1024, "n", LIMITS))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThat(
+              new TaskSettings(HOUR, SECOND, LEASE, LEASE.dividedBy(2), 1024, "n", LIMITS)
+                  .heartbeatInterval())
+          .isEqualTo(Duration.ofSeconds(15));
     }
 
     @Test
@@ -130,7 +143,7 @@ class TaskSettingsTest {
 
     @Test
     void the_running_cap_must_be_at_least_one() {
-      TaskSettings.Limits none = new TaskSettings.Limits(0, SECOND);
+      TaskSettings.Limits none = new TaskSettings.Limits(0, SECOND, 5, 10_000, 100);
 
       assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", none))
           .isInstanceOf(IllegalArgumentException.class)
@@ -138,8 +151,53 @@ class TaskSettingsTest {
     }
 
     @Test
+    void the_attempt_limit_must_be_at_least_one() {
+      TaskSettings.Limits none = new TaskSettings.Limits(1, SECOND, 0, 10_000, 100);
+
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", none))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.max-attempts must be at least 1, but was 0");
+    }
+
+    @Test
+    void the_active_cap_must_be_at_least_one() {
+      TaskSettings.Limits none = new TaskSettings.Limits(1, SECOND, 1, 0, 1);
+
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", none))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.max-active must be at least 1, but was 0");
+    }
+
+    @Test
+    void the_per_owner_active_cap_must_be_at_least_one() {
+      TaskSettings.Limits none = new TaskSettings.Limits(1, SECOND, 1, 1, 0);
+
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", none))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.max-active-per-owner must be at least 1, but was 0");
+    }
+
+    @Test
+    void active_caps_of_one_are_allowed() {
+      TaskSettings.Limits single = new TaskSettings.Limits(1, SECOND, 1, 1, 1);
+
+      TaskSettings settings = new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", single);
+
+      assertThat(settings.maxActive()).isEqualTo(1);
+      assertThat(settings.maxActivePerOwner()).isEqualTo(1);
+    }
+
+    @Test
+    void one_attempt_is_allowed() {
+      TaskSettings.Limits once = new TaskSettings.Limits(1, SECOND, 1, 10_000, 100);
+
+      assertThat(new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", once).maxAttempts())
+          .isEqualTo(1);
+    }
+
+    @Test
     void the_status_interval_must_be_positive() {
-      TaskSettings.Limits never = new TaskSettings.Limits(1, Duration.ZERO);
+      TaskSettings.Limits never = new TaskSettings.Limits(1, Duration.ZERO, 5, 10_000, 100);
 
       assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", never))
           .isInstanceOf(IllegalArgumentException.class)
