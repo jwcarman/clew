@@ -462,8 +462,8 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
-   * The startup banner, logged when the application is ready unless {@code clew.banner.enabled} is
-   * {@code false}.
+   * The startup banner, logged when the application has started unless {@code clew.banner.enabled}
+   * is {@code false}.
    */
   @Bean
   @Lazy(false)

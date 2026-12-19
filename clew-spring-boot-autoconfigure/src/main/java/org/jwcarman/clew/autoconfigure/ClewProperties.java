@@ -59,7 +59,7 @@ public record ClewProperties(
       @DefaultValue("true") boolean validateInput, @DefaultValue("false") boolean validateOutput) {}
 
   /**
-   * The startup banner: one INFO log event when the application is ready.
+   * The startup banner: one INFO log event when the application has started.
    *
    * @param enabled whether to log the banner; {@code true} by default
    */

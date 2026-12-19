@@ -1,0 +1,713 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.stdio;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.model.ProtocolVersion;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class StdioTransportTest {
+
+  private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
+  private static final StdioSettings SHORT_GRACE =
+      new StdioSettings(StdioSettings.DEFAULT_MAX_MESSAGE_BYTES, Duration.ofMillis(100));
+
+  private final ScriptedInput in = new ScriptedInput();
+  private final CollectedOutput out = new CollectedOutput();
+  private final MethodRegistry registry = new MethodRegistry();
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private final Logger clewLogger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew");
+
+  /** Opened by a blocking handler once it runs. */
+  private final CountDownLatch entered = new CountDownLatch(1);
+
+  /** Releases a blocking handler. */
+  private final CountDownLatch release = new CountDownLatch(1);
+
+  /** Opened by a blocking handler once it sees its cancel. */
+  private final CountDownLatch cancelled = new CountDownLatch(1);
+
+  private final AtomicBoolean sawCancelRequested = new AtomicBoolean();
+
+  /** Holds concurrent progress handlers back until all of them run. */
+  private CountDownLatch barrier = new CountDownLatch(0);
+
+  @BeforeEach
+  void captureLogs() {
+    logs.start();
+    clewLogger.addAppender(logs);
+    clewLogger.setAdditive(false);
+    clewLogger.setLevel(Level.DEBUG);
+    registerMethods();
+  }
+
+  @AfterEach
+  void restoreLogs() {
+    release.countDown();
+    clewLogger.detachAppender(logs);
+    clewLogger.setAdditive(true);
+    clewLogger.setLevel(null);
+  }
+
+  private void registerMethods() {
+    registry
+        .register("test/echo", (params, ctx, sink) -> WIRE.createObjectNode().put("ok", true))
+        .register(
+            "test/context",
+            (params, ctx, sink) ->
+                WIRE.createObjectNode()
+                    .put("anonymous", ctx.identity() == ClewIdentity.ANONYMOUS)
+                    .put("carriesHeaders", ctx.carriesHeaders())
+                    .put("thread", Thread.currentThread().getName())
+                    .put("virtual", Thread.currentThread().isVirtual()))
+        .register("test/progress", (params, ctx, sink) -> progress(params, sink))
+        .register("test/block", (params, ctx, sink) -> block(sink))
+        .register("test/stubborn", (params, ctx, sink) -> stubborn())
+        .register(
+            "test/newlines",
+            (params, ctx, sink) -> WIRE.createObjectNode().put("text", "one\ntwo\r\nthree"))
+        .register(
+            "test/error",
+            (params, ctx, sink) -> {
+              throw new AssertionError("an Error from a handler");
+            })
+        .register(
+            "test/fatal",
+            (params, ctx, sink) -> {
+              throw new OutOfMemoryError("a fatal Error from a handler");
+            })
+        .register(
+            "test/stray-interrupt",
+            (params, ctx, sink) -> {
+              throw new IllegalStateException(new InterruptedException("not a cancellation"));
+            });
+  }
+
+  private JsonNode progress(JsonNode params, ResponseSink sink) {
+    int count = params.path("count").asInt();
+    CountDownLatch together = new CountDownLatch(0);
+    if (params.has("barrier")) {
+      together = barrier;
+      together.countDown();
+    }
+    awaitQuietly(together);
+    for (int i = 1; i <= count; i++) {
+      ObjectNode progress = WIRE.createObjectNode();
+      progress.set("progressToken", params.path("_meta").path("progressToken"));
+      progress.put("progress", i);
+      progress.put("message", "step " + i + " of " + count);
+      sink.notify(new JsonRpcNotification("notifications/progress", progress));
+    }
+    return WIRE.createObjectNode().put("steps", count);
+  }
+
+  private JsonNode block(ResponseSink sink) {
+    entered.countDown();
+    try {
+      release.await();
+    } catch (InterruptedException e) {
+      sawCancelRequested.set(sink.cancelRequested());
+      cancelled.countDown();
+      throw new IllegalStateException(e);
+    }
+    return WIRE.createObjectNode().put("released", true);
+  }
+
+  private JsonNode stubborn() {
+    entered.countDown();
+    boolean done = false;
+    while (!done) {
+      try {
+        release.await();
+        done = true;
+      } catch (InterruptedException _) {
+        cancelled.countDown();
+      }
+    }
+    return WIRE.createObjectNode().put("released", true);
+  }
+
+  private static void awaitQuietly(CountDownLatch latch) {
+    try {
+      assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private StdioTransport transport(StdioSettings settings) {
+    return new StdioTransport(new ClewEngine(registry), WIRE, in, out, settings);
+  }
+
+  private StdioTransport transport() {
+    return transport(StdioSettings.DEFAULTS);
+  }
+
+  private static String request(Object id, String method) {
+    return request(id, method, WIRE.createObjectNode());
+  }
+
+  private static String request(Object id, String method, ObjectNode params) {
+    ObjectNode meta = params.putObject("_meta");
+    meta.put("io.modelcontextprotocol/protocolVersion", ProtocolVersion.CURRENT);
+    meta.putObject("io.modelcontextprotocol/clientCapabilities");
+    meta.set("progressToken", WIRE.valueToTree(id));
+    ObjectNode message = WIRE.createObjectNode().put("jsonrpc", "2.0");
+    message.set("id", WIRE.valueToTree(id));
+    message.put("method", method);
+    message.set("params", params);
+    return message.toString();
+  }
+
+  private static JsonNode parse(String line) {
+    return WIRE.readTree(line);
+  }
+
+  private List<JsonNode> outputLines() {
+    return out.lines().stream().map(StdioTransportTest::parse).toList();
+  }
+
+  private static void assertNoId(JsonNode response) {
+    assertThat(response.path("id").isMissingNode()).isTrue();
+  }
+
+  private static Thread runInBackground(StdioTransport transport) {
+    return Thread.ofPlatform().name("stdio-reader").start(transport::run);
+  }
+
+  private static void awaitEnd(Thread thread) throws InterruptedException {
+    assertThat(thread.join(Duration.ofSeconds(10))).isTrue();
+  }
+
+  private boolean logged(Level level, String text) {
+    return logs.list.stream()
+        .anyMatch(e -> e.getLevel() == level && e.getFormattedMessage().contains(text));
+  }
+
+  @Nested
+  class Messages {
+
+    @Test
+    void a_request_line_gets_one_response_line() {
+      in.line(request(1, "test/echo")).end();
+
+      transport().run();
+
+      assertThat(outputLines())
+          .singleElement()
+          .satisfies(response -> {
+            assertThat(response.path("jsonrpc").asString()).isEqualTo("2.0");
+            assertThat(response.path("id").asInt()).isEqualTo(1);
+            assertThat(response.path("result").path("ok").asBoolean()).isTrue();
+          });
+    }
+
+    @Test
+    void notifications_get_no_response() {
+      ObjectNode withVersion = WIRE.createObjectNode();
+      withVersion
+          .putObject("_meta")
+          .put("io.modelcontextprotocol/protocolVersion", ProtocolVersion.CURRENT);
+      in.line("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}")
+          .line(
+              "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":"
+                  + withVersion
+                  + "}")
+          .line(request(2, "test/echo"))
+          .end();
+
+      transport().run();
+
+      assertThat(outputLines()).singleElement().extracting(r -> r.path("id").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void progress_precedes_the_response_on_its_own_lines() {
+      in.line(request("p", "test/progress", WIRE.createObjectNode().put("count", 3))).end();
+
+      transport().run();
+
+      List<JsonNode> lines = outputLines();
+      assertThat(lines).hasSize(4);
+      assertThat(lines.subList(0, 3))
+          .allSatisfy(n -> {
+            assertThat(n.path("method").asString()).isEqualTo("notifications/progress");
+            assertThat(n.path("params").path("progressToken").asString()).isEqualTo("p");
+          });
+      assertThat(lines.get(3).path("result").path("steps").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void concurrent_responses_never_interleave() {
+      barrier = new CountDownLatch(20);
+      for (int id = 0; id < 20; id++) {
+        in.line(
+            request(
+                id, "test/progress", WIRE.createObjectNode().put("count", 5).put("barrier", true)));
+      }
+      in.end();
+
+      transport().run();
+
+      List<JsonNode> lines = outputLines();
+      assertThat(lines).hasSize(120);
+      Set<Integer> answered = new HashSet<>();
+      int notifications = 0;
+      for (JsonNode line : lines) {
+        if (line.has("method")) {
+          notifications++;
+          assertThat(answered).doesNotContain(line.path("params").path("progressToken").asInt());
+        } else {
+          assertThat(answered.add(line.path("id").asInt())).isTrue();
+          assertThat(line.path("result").path("steps").asInt()).isEqualTo(5);
+        }
+      }
+      assertThat(notifications).isEqualTo(100);
+      assertThat(answered).hasSize(20);
+    }
+
+    @Test
+    void output_lines_contain_no_embedded_newlines() {
+      in.line(request(1, "test/newlines")).end();
+
+      transport().run();
+
+      assertThat(out.lines()).singleElement().asString().doesNotContain("\r");
+      assertThat(outputLines().getFirst().path("result").path("text").asString())
+          .isEqualTo("one\ntwo\r\nthree");
+      assertThat(out.partial()).isEmpty();
+    }
+
+    @Test
+    void requests_run_on_named_virtual_threads() {
+      in.line(request(1, "test/context")).end();
+
+      transport().run();
+
+      JsonNode result = outputLines().getFirst().path("result");
+      assertThat(result.path("thread").asString()).matches("clew-request-\\d+");
+      assertThat(result.path("virtual").asBoolean()).isTrue();
+    }
+
+    @Test
+    void requests_are_anonymous_and_carry_no_headers() {
+      in.line(request(1, "test/context")).end();
+
+      transport().run();
+
+      JsonNode result = outputLines().getFirst().path("result");
+      assertThat(result.path("anonymous").asBoolean()).isTrue();
+      assertThat(result.path("carriesHeaders").asBoolean()).isFalse();
+    }
+
+    @Test
+    void crlf_line_endings_are_accepted() {
+      in.send(request(1, "test/echo") + "\r\n").end();
+
+      transport().run();
+
+      assertThat(outputLines()).singleElement().extracting(r -> r.path("id").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void a_last_line_without_a_newline_is_served() {
+      in.send(request(1, "test/echo")).end();
+
+      transport().run();
+
+      assertThat(outputLines()).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Bad_lines {
+
+    @Test
+    void a_non_json_line_gets_parse_error_without_an_id() {
+      in.line("this is not json").line(request(2, "test/echo")).end();
+
+      transport().run();
+
+      List<JsonNode> lines = outputLines();
+      assertThat(lines).hasSize(2);
+      assertThat(lines.getFirst().path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.PARSE_ERROR);
+      assertNoId(lines.getFirst());
+      assertThat(lines.get(1).path("id").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void a_blank_line_is_ignored() {
+      in.line("").line("   \t ").send("\r\n").line(request(1, "test/echo")).end();
+
+      transport().run();
+
+      assertThat(outputLines()).singleElement().extracting(r -> r.path("id").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void an_oversized_line_is_rejected_and_the_next_is_served() {
+      byte[] big = new byte[5 * 1024 * 1024];
+      Arrays.fill(big, (byte) 'x');
+      in.send(big).send("\n").line(request(2, "test/echo")).end();
+
+      transport().run();
+
+      List<JsonNode> lines = outputLines();
+      assertThat(lines).hasSize(2);
+      assertThat(lines.getFirst().path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INVALID_REQUEST);
+      assertNoId(lines.getFirst());
+      assertThat(lines.get(1).path("id").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void an_invalid_request_without_a_readable_id_gets_invalid_request_without_an_id() {
+      in.line("{\"jsonrpc\":\"1.0\",\"method\":\"test/echo\"}")
+          .line("{\"jsonrpc\":\"1.0\",\"id\":1.5,\"method\":\"test/echo\"}")
+          .line("{\"jsonrpc\":\"1.0\",\"id\":null,\"method\":\"test/echo\"}")
+          .line("[1,2]")
+          .end();
+
+      transport().run();
+
+      assertThat(outputLines())
+          .hasSize(4)
+          .allSatisfy(r -> {
+            assertThat(r.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_REQUEST);
+            assertNoId(r);
+          });
+    }
+
+    @Test
+    void an_invalid_request_with_a_readable_id_echoes_it() {
+      in.line("{\"jsonrpc\":\"1.0\",\"id\":3,\"method\":\"test/echo\"}")
+          .line("{\"jsonrpc\":\"2.0\",\"id\":\"four\",\"method\":5}")
+          .end();
+
+      transport().run();
+
+      List<JsonNode> lines = outputLines();
+      assertThat(lines)
+          .extracting(r -> r.path("error").path("code").asInt())
+          .containsOnly(ErrorCodes.INVALID_REQUEST);
+      assertThat(lines.getFirst().path("id").isInt()).isTrue();
+      assertThat(lines.getFirst().path("id").asInt()).isEqualTo(3);
+      assertThat(lines.get(1).path("id").asString()).isEqualTo("four");
+    }
+
+    @Test
+    void a_request_without_meta_gets_invalid_params_with_its_id() {
+      in.line("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"test/echo\"}").end();
+
+      transport().run();
+
+      JsonNode response = outputLines().getFirst();
+      assertThat(response.path("id").asInt()).isEqualTo(7);
+      assertThat(response.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+    }
+
+    @Test
+    void a_client_response_is_dropped() {
+      in.line("{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{}}")
+          .line("{\"jsonrpc\":\"2.0\",\"id\":6,\"error\":{\"code\":-1,\"message\":\"no\"}}")
+          .line(request(2, "test/echo"))
+          .end();
+
+      transport().run();
+
+      assertThat(outputLines()).singleElement().extracting(r -> r.path("id").asInt()).isEqualTo(2);
+      assertThat(logged(Level.DEBUG, "Dropped a JSON-RPC response")).isTrue();
+    }
+
+    @Test
+    void errors_for_lines_carry_the_server_info() {
+      JsonNode serverInfo = WIRE.createObjectNode().put("name", "stdio-test");
+      in.line("not json").end();
+
+      new StdioTransport(
+              new ClewEngine(registry, serverInfo), WIRE, in, out, StdioSettings.DEFAULTS)
+          .run();
+
+      assertThat(
+              outputLines()
+                  .getFirst()
+                  .at("/error/data/_meta/io.modelcontextprotocol~1serverInfo/name")
+                  .asString())
+          .isEqualTo("stdio-test");
+    }
+  }
+
+  @Nested
+  class Failures {
+
+    @Test
+    void a_handler_error_gets_an_internal_error() {
+      in.line(request(1, "test/error")).end();
+
+      transport().run();
+
+      assertThat(outputLines().getFirst().path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(logged(Level.ERROR, "failed with an Error")).isTrue();
+    }
+
+    @Test
+    void a_request_ended_without_a_response_and_not_cancelled_gets_an_internal_error() {
+      in.line(request(1, "test/stray-interrupt")).end();
+
+      transport().run();
+
+      assertThat(outputLines().getFirst().path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(logged(Level.WARN, "ended without a response")).isTrue();
+    }
+
+    @Test
+    void a_fatal_error_is_answered_then_rethrown_on_its_thread() throws InterruptedException {
+      CountDownLatch uncaught = new CountDownLatch(1);
+      // Replaces the JVM-wide handler: safe only while Surefire runs this module's tests serially.
+      Thread.UncaughtExceptionHandler original = Thread.getDefaultUncaughtExceptionHandler();
+      Thread.setDefaultUncaughtExceptionHandler((thread, e) -> {
+        if (e instanceof OutOfMemoryError) {
+          uncaught.countDown();
+        }
+      });
+      try {
+        in.line(request(1, "test/fatal")).end();
+
+        transport().run();
+
+        assertThat(uncaught.await(10, TimeUnit.SECONDS)).isTrue();
+      } finally {
+        Thread.setDefaultUncaughtExceptionHandler(original);
+      }
+      assertThat(outputLines().getFirst().path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+    }
+
+    @Test
+    void a_failure_to_close_the_input_is_only_logged() {
+      InputStream unclosable =
+          new InputStream() {
+            @Override
+            public int read() {
+              return -1;
+            }
+
+            @Override
+            public void close() throws IOException {
+              throw new IOException("cannot close");
+            }
+          };
+      StdioTransport transport =
+          new StdioTransport(
+              new ClewEngine(registry), WIRE, unclosable, out, StdioSettings.DEFAULTS);
+
+      transport.close();
+
+      assertThat(logged(Level.DEBUG, "Closing the input failed")).isTrue();
+    }
+
+    @Test
+    void a_failing_input_ends_the_transport() {
+      InputStream broken =
+          new InputStream() {
+            @Override
+            public int read() throws IOException {
+              throw new IOException("stdin is broken");
+            }
+          };
+
+      new StdioTransport(new ClewEngine(registry), WIRE, broken, out, StdioSettings.DEFAULTS).run();
+
+      assertThat(out.lines()).isEmpty();
+      assertThat(logged(Level.WARN, "Reading the input failed")).isTrue();
+    }
+
+    @Test
+    void a_failing_output_drops_everything_after_it() {
+      OutputStream broken =
+          new OutputStream() {
+            @Override
+            public void write(int b) throws IOException {
+              throw new IOException("stdout is gone");
+            }
+          };
+      in.line(request(1, "test/echo")).line("not json").end();
+
+      new StdioTransport(new ClewEngine(registry), WIRE, in, broken, StdioSettings.DEFAULTS).run();
+
+      assertThat(logs.list.stream().filter(e -> e.getLevel() == Level.WARN)).hasSize(1);
+      assertThat(logged(Level.WARN, "Writing to the protocol stream failed")).isTrue();
+    }
+  }
+
+  @Nested
+  class Shutdown {
+
+    @Test
+    void eof_lets_in_flight_requests_answer() throws InterruptedException {
+      Thread reader = runInBackground(transport());
+      in.line(request(1, "test/block")).end();
+      awaitQuietly(entered);
+      awaitQuietly(in.ended);
+
+      assertThat(reader.isAlive()).isTrue();
+      release.countDown();
+      awaitEnd(reader);
+
+      assertThat(outputLines())
+          .singleElement()
+          .extracting(r -> r.path("result").path("released").asBoolean())
+          .isEqualTo(true);
+    }
+
+    @Test
+    void eof_cancels_what_outlives_the_grace() {
+      in.line(request(1, "test/block")).end();
+
+      transport(SHORT_GRACE).run();
+
+      awaitQuietly(cancelled);
+      assertThat(sawCancelRequested).isTrue();
+      assertThat(out.lines()).isEmpty();
+    }
+
+    @Test
+    void a_request_that_ignores_interrupts_is_abandoned() {
+      in.line(request(1, "test/stubborn")).end();
+      long start = System.nanoTime();
+
+      transport(SHORT_GRACE).run();
+
+      assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+      awaitQuietly(cancelled);
+      release.countDown();
+      assertThat(out.lines()).isEmpty();
+    }
+
+    @Test
+    void close_stops_reading_and_cancels_in_flight_requests() throws InterruptedException {
+      StdioTransport transport = transport();
+      Thread reader = runInBackground(transport);
+      in.line(request(1, "test/block"));
+      awaitQuietly(entered);
+
+      transport.close();
+      transport.close();
+
+      awaitEnd(reader);
+      awaitQuietly(cancelled);
+      assertThat(sawCancelRequested).isTrue();
+      assertThat(out.lines()).isEmpty();
+    }
+
+    @Test
+    void a_client_that_stops_reading_blocks_neither_eof_nor_close() throws InterruptedException {
+      CountDownLatch writing = new CountDownLatch(1);
+      CountDownLatch unblock = new CountDownLatch(1);
+      OutputStream full =
+          new OutputStream() {
+            @Override
+            public void write(int b) {
+              write(new byte[] {(byte) b}, 0, 1);
+            }
+
+            @Override
+            public void write(byte[] b, int off, int len) {
+              // A full pipe: the write blocks and, like FileOutputStream, ignores interrupts.
+              writing.countDown();
+              boolean interrupted = false;
+              while (unblock.getCount() > 0) {
+                try {
+                  unblock.await();
+                } catch (InterruptedException _) {
+                  interrupted = true;
+                }
+              }
+              if (interrupted) {
+                Thread.currentThread().interrupt();
+              }
+            }
+          };
+      StdioTransport transport =
+          new StdioTransport(new ClewEngine(registry), WIRE, in, full, SHORT_GRACE);
+      try {
+        Thread reader = runInBackground(transport);
+        in.line(request(1, "test/echo")).line(request(2, "test/echo")).end();
+        awaitQuietly(writing);
+
+        awaitEnd(reader);
+        Thread closer = Thread.ofPlatform().start(transport::close);
+        awaitEnd(closer);
+      } finally {
+        unblock.countDown();
+      }
+    }
+
+    @Test
+    void interrupting_the_reader_while_it_waits_cancels_at_once() throws InterruptedException {
+      Thread reader =
+          runInBackground(
+              transport(
+                  new StdioSettings(StdioSettings.DEFAULT_MAX_MESSAGE_BYTES, Duration.ofHours(1))));
+      in.line(request(1, "test/block")).end();
+      awaitQuietly(entered);
+      awaitQuietly(in.ended);
+
+      reader.interrupt();
+
+      awaitEnd(reader);
+      awaitQuietly(cancelled);
+      assertThat(out.lines()).isEmpty();
+    }
+  }
+}
