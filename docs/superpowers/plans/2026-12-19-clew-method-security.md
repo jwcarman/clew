@@ -51,8 +51,8 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
    - Why: the same expression means the same thing inside and outside MCP.
 2. **Arguments at list time.**
    - At startup, the `@PreAuthorize` expression is parsed with `SpelExpressionParser` and its AST
-     is walked. A `VariableReference` naming a handler parameter (or `p<n>`/`a<n>`) makes the
-     handler *argument-dependent*. So does an expression that will not parse alone, such as an
+     is walked. Any `VariableReference` other than `#this` or `#root` makes the handler
+     *argument-dependent* (fail closed). So does an expression that will not parse alone, such as an
      unexpanded template.
    - An argument-dependent handler is listed. It is checked only at call time, with the bound
      arguments.
@@ -178,9 +178,10 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
 
 - Every build passes `./mvnw -Pci clean verify` with 0 noise lines.
 - Lean, fast, stable: no reflection per call.
-  - Annotations, the argument-dependence and the proxy detection are computed once per handler at
-    startup.
-  - A call allocates only a `SimpleMethodInvocation`.
+  - Annotations and the argument-dependence are computed once per handler at startup (proxy
+    detection was dropped in Task 3: clew enforces every annotation itself).
+  - An open gate allocates nothing extra; a gated call allocates a `SimpleMethodInvocation`, a
+    `GatedCall` and a method reference.
   - Spring's expression cache is keyed per method.
 - No warning suppression, no star imports, no FQNs.
 - Tests use snake_case names with `@Nested` and no mocks. Use fakes and real Spring contexts.

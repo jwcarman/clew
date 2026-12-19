@@ -859,7 +859,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resources, templates and completers, enforced by clew with Spring's authorization managers; no
   proxy is needed. Lists leave out what the caller may not use, and a hidden handler gives the
   unknown-name error. A denial during a call is -32001 `Forbidden` (`ErrorCodes.FORBIDDEN`). Access
-  to a task is decided once, at acceptance.
+  to a task is decided once, at acceptance. `@AuthorizeReturnObject` on a handler fails startup.
 - `IdentityAuthentications`, a replaceable bean that rebuilds a Spring `Authentication` from a
   `ClewIdentity` for task runs and stdio: anonymous, a synthetic `Jwt` converted by the
   application's `JwtAuthenticationConverter` (authorities from `clew.oauth2.identity-claims`), or a

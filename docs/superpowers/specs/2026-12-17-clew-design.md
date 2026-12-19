@@ -1012,7 +1012,7 @@ Handlers honour Spring's own annotations; there are no clew annotations and no g
 |---|---|
 | 1 | Spring evaluates: its authorization managers and expression handler, with the app's `RoleHierarchy`, `GrantedAuthorityDefaults` and `@bean` references |
 | 2 | An expression with any `#variable` is argument-dependent: listed to everyone, checked at call time. Others also filter lists |
-| 3 | clew enforces every annotation itself; no proxy detection. An app proxy as well means double evaluation. `@HandleAuthorizationDenied` is ignored |
+| 3 | clew enforces every annotation itself; no proxy detection. An app proxy as well means double evaluation. `@HandleAuthorizationDenied` is ignored; `@AuthorizeReturnObject` fails startup |
 | 4 | Hidden = the unknown-name error. A denial during a call is -32001 `Forbidden`, no data, through a `ClewExceptionTranslator<AccessDeniedException>` |
 | 5 | A live request uses the `SecurityContextHolder`; task runs and stdio use a rebuilt `Authentication` |
 | 6 | `IdentityAuthentications` (replaceable) rebuilds from `ClewIdentity`: anonymous, a synthetic `Jwt` (authorities from `clew.oauth2.identity-claims`), or a plain token |

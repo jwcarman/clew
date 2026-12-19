@@ -331,7 +331,9 @@ A client's configuration names the command and its arguments, for example:
 
 - **Requests are anonymous.** One process serves the one client that launched it, so there is no
   credential to check: `ctx.identity()` is `ClewIdentity.ANONYMOUS`, and tasks belong to the
-  anonymous owner. `clew-oauth2` does not apply.
+  anonymous owner. `clew-oauth2` does not apply. With Spring Security on the classpath, handlers
+  run as an `AnonymousAuthenticationToken`, so only handlers that anonymous callers may use are
+  listed (see [Method security](#method-security)).
 - **No `Mcp-Param-*` headers.** stdio carries no headers, so a `@ClewParam(header = ...)`
   argument is not checked against one; the same handler still serves HTTP, where it is.
 - **Shutdown.** The client shuts the server down by closing its standard input. Requests still
@@ -512,8 +514,14 @@ advice keep working.
 | Denial events | Published through your `AuthorizationEventPublisher` bean, if any. Grants are not published |
 | Your translator | A `ClewExceptionTranslator<AccessDeniedException>` of yours outranks clew's -32001 mapping |
 
-Not supported: `@HandleAuthorizationDenied` is ignored (a denial always throws), and
-`SecurityContextHolder` `MODE_GLOBAL`.
+Not supported:
+- `@AuthorizeReturnObject` on a handler, its class or a meta-annotation fails startup, naming the
+  handler: clew writes the result as it is, so the annotations on the result's own methods would
+  not be checked. Return a DTO that holds only what the caller may see, or secure the result's
+  consumers instead.
+- `@HandleAuthorizationDenied` is ignored (a denial always throws).
+- `SecurityContextHolder` `MODE_GLOBAL`, and `MODE_INHERITABLETHREADLOCAL` over stdio, where each
+  request's thread would inherit a context set on the thread that started the transport.
 
 **Double evaluation.** If your app also proxies the handler bean with `@EnableMethodSecurity`, the
 checks run twice. The result is the same, but a `@bean` method with side effects in an expression

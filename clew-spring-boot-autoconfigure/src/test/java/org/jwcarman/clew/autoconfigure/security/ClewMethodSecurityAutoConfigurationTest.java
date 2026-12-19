@@ -48,6 +48,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -113,6 +114,7 @@ class ClewMethodSecurityAutoConfigurationTest {
   public static class Tools {
     @ClewTool
     public String open() {
+      SEEN.set(HOLDER.getContext().getAuthentication());
       return "open";
     }
 
@@ -209,6 +211,38 @@ class ClewMethodSecurityAutoConfigurationTest {
             sink);
     assertThat(sink.responses).hasSize(1);
     return sink.responses.get(0);
+  }
+
+  /**
+   * Handles a request as the stdio transport does: on a fresh virtual thread, whose holder is
+   * empty, with a context that carries no headers and no identity.
+   */
+  private static JsonRpcResponse overStdio(
+      AssertableApplicationContext context, String method, String params)
+      throws InterruptedException {
+    CapturingSink sink = new CapturingSink();
+    AtomicReference<Authentication> after = new AtomicReference<>();
+    RequestContext ctx =
+        RequestContext.of(
+                new RequestMeta(
+                    ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null))
+            .withoutHeaders();
+    JsonRpcRequest request =
+        new JsonRpcRequest(JsonNodeFactory.instance.numberNode(1), method, JSON.readTree(params));
+    Thread.ofVirtual()
+        .start(() -> {
+          context.getBean(ClewEngine.class).handle(request, ctx, sink);
+          after.set(HOLDER.getContext().getAuthentication());
+        })
+        .join();
+    assertThat(after.get()).as("the holder after the request").isNull();
+    assertThat(sink.responses).hasSize(1);
+    return sink.responses.get(0);
+  }
+
+  private static JsonRpcResponse callOverStdio(AssertableApplicationContext context, String name)
+      throws InterruptedException {
+    return overStdio(context, "tools/call", "{\"name\":\"" + name + "\"}");
   }
 
   private static HandlerGate gateOf(AssertableApplicationContext context, String tool) {
@@ -408,6 +442,50 @@ class ClewMethodSecurityAutoConfigurationTest {
             assertThatThrownBy(() -> gate.invoke(run, failing)).hasMessage("boom");
 
             assertThat(HOLDER.getContext().getAuthentication()).isSameAs(stale);
+          });
+    }
+  }
+
+  @Nested
+  class Over_stdio {
+
+    @Test
+    void a_secured_tool_is_not_listed() {
+      runner
+          .withUserConfiguration(ToolsConfig.class)
+          .run(context -> {
+            JsonRpcResult list = (JsonRpcResult) overStdio(context, "tools/list", "{}");
+
+            assertThat(list.result().get("tools").valueStream().map(t -> t.get("name").asString()))
+                .contains("open")
+                .doesNotContain("secured");
+          });
+    }
+
+    @Test
+    void calling_a_secured_tool_gets_the_error_of_a_name_that_never_existed() {
+      runner
+          .withUserConfiguration(ToolsConfig.class)
+          .run(context -> {
+            String secured = JSON.writeValueAsString(callOverStdio(context, "secured"));
+            String unknown = JSON.writeValueAsString(callOverStdio(context, "deruces"));
+
+            assertThat(secured)
+                .isEqualTo(unknown.replace("deruces", "secured"))
+                .contains("Unknown tool: secured");
+          });
+    }
+
+    @Test
+    void an_open_tool_runs_as_an_anonymous_token() {
+      runner
+          .withUserConfiguration(ToolsConfig.class)
+          .run(context -> {
+            SEEN.set(null);
+
+            assertThat(callOverStdio(context, "open")).isInstanceOf(JsonRpcResult.class);
+
+            assertThat(SEEN.get()).isInstanceOf(AnonymousAuthenticationToken.class);
           });
     }
   }

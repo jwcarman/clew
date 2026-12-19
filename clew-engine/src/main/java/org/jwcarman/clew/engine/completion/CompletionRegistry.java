@@ -95,11 +95,6 @@ public final class CompletionRegistry {
     return Optional.ofNullable(byKey.get(new Key(ref, argument)));
   }
 
-  /** Returns whether {@code ref} names a registered prompt or resource template. */
-  public boolean knows(CompletionRef ref) {
-    return argumentsOf(ref).isPresent();
-  }
-
   /**
    * Returns whether {@code ref} names a registered prompt or resource template that {@code caller}
    * may use; to anyone else it is as unknown as a name that was never registered.
@@ -139,15 +134,7 @@ public final class CompletionRegistry {
 
   /**
    * Returns whether {@code ref} is a resource reference naming a registered static resource, which
-   * has no arguments to complete.
-   */
-  public boolean namesStaticResource(CompletionRef ref) {
-    return !ref.isPrompt() && resources.find(ref.name()).isPresent();
-  }
-
-  /**
-   * As {@link #namesStaticResource(CompletionRef)}, but a static resource {@code caller} may not
-   * read counts as absent.
+   * has no arguments to complete, that {@code caller} may read; to anyone else it is absent.
    */
   public boolean namesStaticResource(CompletionRef ref, ClewIdentity caller) {
     return !ref.isPrompt()

@@ -78,6 +78,7 @@ import org.springframework.security.authorization.AuthorizationResult;
 import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
 import org.springframework.security.authorization.SpringAuthorizationEventPublisher;
 import org.springframework.security.authorization.event.AuthorizationDeniedEvent;
+import org.springframework.security.authorization.method.AuthorizeReturnObject;
 import org.springframework.security.authorization.method.MethodInvocationResult;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.core.GrantedAuthorityDefaults;
@@ -270,6 +271,43 @@ class MethodSecurityHandlerAccessTest {
     @PreAuthorize("hasRole('admin')")
     public String admin() {
       return "admin";
+    }
+  }
+
+  /** A result whose own method is secured, which only a result proxy would enforce. */
+  public static class Account {
+    @PreAuthorize("hasRole('ADMIN')")
+    public String secret() {
+      return "secret";
+    }
+  }
+
+  @Retention(RetentionPolicy.RUNTIME)
+  @Target(ElementType.METHOD)
+  @AuthorizeReturnObject
+  public @interface SecuredResult {}
+
+  public static class ReturnObjectHandlers {
+    @AuthorizeReturnObject
+    public Account onMethod() {
+      return new Account();
+    }
+
+    @SecuredResult
+    public Account meta() {
+      return new Account();
+    }
+
+    @AuthorizeReturnObject
+    public void nothing() {
+      // Spring proxies no result of a void method, so there is nothing to refuse
+    }
+  }
+
+  @AuthorizeReturnObject
+  public static class ReturnObjectClass {
+    public Account account() {
+      return new Account();
     }
   }
 
@@ -865,6 +903,40 @@ class MethodSecurityHandlerAccessTest {
 
       assertThat(gate.invoke(call(context, Handlers.class, "postFiltered"), bean::postFiltered))
           .isEqualTo(List.of("a"));
+    }
+  }
+
+  @Nested
+  class Authorize_return_object {
+
+    @ParameterizedTest
+    @ValueSource(strings = {"onMethod", "meta"})
+    void on_the_method_or_as_a_meta_annotation_fails_startup(String name) {
+      ApplicationContext context = context(ReturnObjectHandlers.class);
+
+      assertThatThrownBy(() -> gate(context, ReturnObjectHandlers.class, name))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(ReturnObjectHandlers.class.getName() + "." + name)
+          .hasMessageContaining("@AuthorizeReturnObject")
+          .hasMessageContaining("Return a DTO");
+    }
+
+    @Test
+    void on_the_class_fails_startup() {
+      ApplicationContext context = context(ReturnObjectClass.class);
+
+      assertThatThrownBy(() -> gate(context, ReturnObjectClass.class, "account"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(ReturnObjectClass.class.getName() + ".account")
+          .hasMessageContaining("secure the result's consumers");
+    }
+
+    @Test
+    void on_a_void_method_is_ignored_as_spring_ignores_it() {
+      ApplicationContext context = context(ReturnObjectHandlers.class);
+
+      assertThat(gate(context, ReturnObjectHandlers.class, "nothing"))
+          .isInstanceOf(CallerGate.class);
     }
   }
 

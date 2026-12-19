@@ -22,6 +22,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -33,6 +34,7 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -94,6 +96,9 @@ class ResourceRegistryTest {
     }
   }
 
+  /** Lets every handler answer: these tests are about matching, not access. */
+  private static final Predicate<HandlerInvoker> OPEN = invoker -> true;
+
   private final ObjectMapper json = JsonMapper.builder().build();
   private final StringConverter strings = new DefaultStringConverter();
   private final ResourceRegistry registry = new ResourceRegistry();
@@ -114,7 +119,7 @@ class ResourceRegistryTest {
   }
 
   private String resolvedLabel(String uri) {
-    return registry.resolve(uri).map(ResourceMatch::label).orElse("nothing");
+    return registry.resolve(uri, OPEN).map(ResourceMatch::label).orElse("nothing");
   }
 
   private void registerHandlers() {
@@ -268,7 +273,7 @@ class ResourceRegistryTest {
       registry.register(template("anyFile"));
       registry.register(resource("readme"));
 
-      ResourceMatch match = registry.resolve("files://docs/readme").orElseThrow();
+      ResourceMatch match = registry.resolve("files://docs/readme", OPEN).orElseThrow();
 
       assertThat(match.label()).isEqualTo("resource 'files://docs/readme'");
       assertThat(match.mimeType()).isEqualTo("text/plain");
@@ -280,7 +285,7 @@ class ResourceRegistryTest {
       registry.register(template("anyFile"));
       registry.register(template("doc"));
 
-      ResourceMatch match = registry.resolve("files://docs/guides/setup.md").orElseThrow();
+      ResourceMatch match = registry.resolve("files://docs/guides/setup.md", OPEN).orElseThrow();
 
       assertThat(match.label()).isEqualTo("resource template 'files://docs/{+path}'");
       assertThat(match.mimeType()).isEqualTo("text/markdown");
@@ -315,8 +320,8 @@ class ResourceRegistryTest {
       String over = longest + "a";
 
       assertThat(longest).hasSize(ResourceRegistry.MAX_TEMPLATE_URI_LENGTH);
-      assertThat(registry.resolve(longest)).isPresent();
-      assertThat(registry.resolve(over)).isEmpty();
+      assertThat(registry.resolve(longest, OPEN)).isPresent();
+      assertThat(registry.resolve(over, OPEN)).isEmpty();
     }
 
     @Test
@@ -329,7 +334,7 @@ class ResourceRegistryTest {
                   longUri, "long", null, null, null, List.of(), readme.signature().handler()),
               readme.invoker()));
 
-      assertThat(registry.resolve(longUri)).isPresent();
+      assertThat(registry.resolve(longUri, OPEN)).isPresent();
       assertThat(ResourceRegistry.MAX_TEMPLATE_URI_LENGTH).isEqualTo(2048);
     }
 
@@ -337,8 +342,8 @@ class ResourceRegistryTest {
     void a_uri_nothing_matches_resolves_to_nothing() {
       registry.register(template("anyFile"));
 
-      assertThat(registry.resolve("notes://1")).isEmpty();
-      assertThat(registry.resolve("files://docs/a%zz")).isEmpty();
+      assertThat(registry.resolve("notes://1", OPEN)).isEmpty();
+      assertThat(registry.resolve("files://docs/a%zz", OPEN)).isEmpty();
     }
   }
 }

@@ -133,15 +133,9 @@ public final class ResourceRegistry {
   /**
    * Returns what reads {@code uri}: the static resource at exactly that URI, else (if the URI is no
    * longer than {@link #MAX_TEMPLATE_URI_LENGTH}) the first template in precedence order that
-   * matches it, with its decoded variables; empty if nothing does.
-   */
-  public Optional<ResourceMatch> resolve(String uri) {
-    return resolve(uri, invoker -> true);
-  }
-
-  /**
-   * As {@link #resolve(String)}, but a resource or template whose handler {@code visible} refuses
-   * counts as absent: a hidden static resource lets a template that matches its URI answer.
+   * matches it, with its decoded variables; empty if nothing does. A resource or template whose
+   * handler {@code visible} refuses counts as absent: a hidden static resource lets a template that
+   * matches its URI answer.
    *
    * @param visible whether the caller may use a handler
    */

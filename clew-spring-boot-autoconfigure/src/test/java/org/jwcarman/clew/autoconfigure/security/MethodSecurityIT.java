@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -105,6 +106,8 @@ class MethodSecurityIT {
 
   /** Only reached when a test fails: every wait ends as soon as what it waits for happens. */
   private static final Duration DEADLINE = Duration.ofSeconds(30);
+
+  private static final Duration POLL_PAUSE = Duration.ofMillis(10);
 
   private static final Set<String> TERMINAL = Set.of("completed", "failed", "cancelled");
 
@@ -298,6 +301,7 @@ class MethodSecurityIT {
     Instant deadline = Instant.now().plus(DEADLINE);
     JsonNode task = get(token, taskId);
     while (!TERMINAL.contains(task.get(STATUS).asString()) && Instant.now().isBefore(deadline)) {
+      LockSupport.parkNanos(POLL_PAUSE.toNanos());
       task = get(token, taskId);
     }
     return task;

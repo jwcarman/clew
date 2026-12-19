@@ -32,8 +32,26 @@ Items left open when 7a (Spring method security) landed on 2026-12-19.
   bridge, which centralizes the `Throwable` policy. Then delete clew's copy of the `@PreFilter`
   target lookup.
 - Consider refusing `SecurityContextHolder` `MODE_GLOBAL` at startup instead of documenting it.
+- Apply `@AuthorizeReturnObject` instead of failing startup, through Spring's
+  `AuthorizationProxyFactory` on the handler's result.
 
-## stdio docs
+## Deferred from the final review
 
-- Every stdio request is anonymous, so only handlers anonymous callers may use are listed. Say so
-  in the stdio docs.
+- **M2. One home for the task-tool rule.** Move the argument-dependent check from
+  `ToolHandlers.registerWith` (whose message carries Spring vocabulary into the engine) into
+  `MethodSecurityHandlerAccess.requireTaskCompatible`; then delete
+  `HandlerGate.argumentDependent()`, `MethodSecurityGate`'s field and the `OPEN` override.
+- **M5. One bad expression fails a whole list.** A runtime SpEL error in one argument-free gate
+  (such as a missing `@bean`) makes that caller's whole list an internal error. It fails closed;
+  optionally hide the entry and log a WARN naming the handler.
+- **M7. Inheritable thread-locals on stdio.** Documented as unsupported
+  (`MODE_INHERITABLETHREADLOCAL` over stdio). Alternatively build the stdio request threads with
+  `.inheritInheritableThreadLocals(false)`.
+- **M8. A gated `resources/read` evaluates the answering match's gate twice** (`permits`, then
+  `admits`), about 0.4 µs. Accepted: the price of never publishing a false denial.
+- Ledger minors still open:
+  - T1: assert `outputSchema`; the `instanceof HandlerContext` comment; formatting.
+  - T2: the duplicated lookup in `CompletionRegistry.knows`.
+  - T4 M4: no INFO log when the `JwtAuthenticationConverter` falls back to Spring's default.
+  - T4 M6: the `BigInteger` time claim.
+  - T5: benchmark like-with-like.

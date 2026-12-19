@@ -44,6 +44,7 @@ import org.springframework.security.authorization.AuthorizationEventPublisher;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManagerFactory;
 import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
+import org.springframework.security.authorization.method.AuthorizeReturnObject;
 import org.springframework.security.authorization.method.Jsr250AuthorizationManager;
 import org.springframework.security.authorization.method.PostAuthorizeAuthorizationManager;
 import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
@@ -113,6 +114,9 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
 
   private final SecurityAnnotationScanner<Secured> securedScanner =
       SecurityAnnotationScanners.requireUnique(Secured.class);
+
+  private final SecurityAnnotationScanner<AuthorizeReturnObject> returnObjectScanner =
+      SecurityAnnotationScanners.requireUnique(AuthorizeReturnObject.class);
 
   private final Callers callers;
 
@@ -237,13 +241,15 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   /**
    * Returns the gate of {@code handler}.
    *
-   * @throws IllegalStateException if a {@code @ClewTask} tool carries {@code @PostAuthorize},
+   * @throws IllegalStateException if the handler carries {@code @AuthorizeReturnObject}, which clew
+   *     does not apply, or a {@code @ClewTask} tool carries {@code @PostAuthorize},
    *     {@code @PostFilter} or {@code @PreFilter}, which clew cannot apply to a task
    */
   @Override
   public HandlerGate gate(HandlerMethod handler, Object bean) {
     Method method = handler.method();
     Class<?> userClass = handler.beanClass();
+    requireNoReturnObjectAuthorization(method, userClass);
     PreAuthorize pre = preAuthorizeScanner.scan(method, userClass);
     PostAuthorize post = postAuthorizeScanner.scan(method, userClass);
     PreFilter preFilter = preFilterScanner.scan(method, userClass);
@@ -310,6 +316,26 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
                   + " instead.")
               .formatted(name));
     }
+  }
+
+  /**
+   * Fails startup for a handler that asks for its result to be secured by
+   * {@code @AuthorizeReturnObject}, found as Spring finds it (a non-void method, then its class,
+   * interfaces and meta-annotations): clew does not proxy a handler's result, so the result's own
+   * method-security annotations would be ignored when it is written to the caller.
+   */
+  private void requireNoReturnObjectAuthorization(Method method, Class<?> userClass) {
+    if (ClassUtils.isVoidType(method.getReturnType())
+        || returnObjectScanner.scan(method, userClass) == null) {
+      return;
+    }
+    throw new IllegalStateException(
+        ("%s carries @AuthorizeReturnObject, which clew does not apply: the result is written to"
+                + " the caller as it is, so the method-security annotations on its own methods"
+                + " are not checked. Return a DTO that holds only what the caller may see, or"
+                + " secure the result's consumers instead, such as with @PostAuthorize or"
+                + " @PostFilter on this handler.")
+            .formatted(HandlerMethod.describe("Handler", method, userClass)));
   }
 
   private Expression parse(String expression) {
