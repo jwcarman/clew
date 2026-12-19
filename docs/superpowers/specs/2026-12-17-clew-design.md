@@ -748,7 +748,8 @@ Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
     header-only bearer methods, no certificate-bound tokens), at `/.well-known/oauth-protected-resource`
     and suffixed with `clew.http.path`;
   - `resource_metadata` and `scope` on the `401` and `403` challenges;
-  - an exact audience check, with `exp`, `iss` and `sub` required;
+  - an exact audience check, with `exp`, `iss` and `sub` required, and the `exp` and `nbf` windows
+    always checked (60 s skew), whatever the application's decoder validates;
   - `Authorization`-header tokens only: a query token is not read, and one in both places is `400`;
   - the caller's `ClewIdentity` from the token, in `RequestContext`;
   - a startup check that fails closed.
@@ -764,12 +765,22 @@ Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
   6. Claims are a snapshot of the names in `clew.oauth2.identity-claims`, in the kinds `String`,
      `Boolean`, `Long`, `Double`, `List<String>` (and `BigInteger` past `Long`); an `Instant`
      becomes epoch seconds. They sit in the task store in plain text until the task expires.
+     The kinds are `ClewIdentity`'s contract, not the JWT resolver's: its constructor normalizes
+     (`Integer`, `Short`, `Byte` to `Long`, `Float` to `Double`, lists copied immutably) and
+     rejects anything else, a blank subject, and claims without a subject. The JWT resolver and
+     the task attributes share that one rule (`ClewIdentity.normalizeClaim`), so a custom
+     resolver's handlers see the same claims on a plain call and in a task.
 - The MCP path requires authentication by construction: a filter in the configurer challenges an
-  anonymous request whatever the chain's rules say. Startup fails, naming the fix, when no filter
+  anonymous request to the path or any path below it (`/mcp/`, which a later `UrlHandlerFilter`
+  could map onto the endpoint) whatever the chain's rules say. It asks only for an authentication,
+  so session login or HTTP Basic on the same chain pass it too, with an issuer-less identity; a
+  stateless bearer-only chain for the endpoint is the recommendation. The endpoint path is
+  `clew.http.path` below Boot's `DispatcherServletPath`, or `spring.mvc.servlet.path` without one.
+  The JWT resolver reads the request principal, or Spring Security's context when there is none. Startup fails, naming the fix, when no filter
   chain is registered or the chain serving the path lacks the configurer. Excluding the
   auto-configuration is the way to run without it.
 - `resource_metadata` is built from `clew.oauth2.resource` and the servlet context path, never from
-  request headers.
+  request headers. `clew.oauth2.resource` may hold no user information, query or fragment.
 - Not in 1.0: Dynamic Client Registration, scope guards, opaque tokens, DPoP, and acting as an
   OAuth2 client for upstream APIs (use Spring's OAuth2 client, never the incoming token).
 

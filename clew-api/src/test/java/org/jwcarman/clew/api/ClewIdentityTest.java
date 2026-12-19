@@ -19,21 +19,45 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.RecordComponent;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewIdentityTest {
+
+  /** Values no claim may hold. */
+  static List<Object> notClaims() {
+    List<Object> values = new ArrayList<>();
+    values.add(null);
+    values.add(Map.of("k", "v"));
+    values.add(Instant.EPOCH);
+    values.add(new BigDecimal("1.5"));
+    values.add('c');
+    values.add(new Object());
+    values.add(Double.NaN);
+    values.add(Double.POSITIVE_INFINITY);
+    values.add(Float.NEGATIVE_INFINITY);
+    values.add(List.of("a", 1));
+    values.add(Arrays.asList("a", null));
+    values.add(Set.of("a"));
+    return values;
+  }
 
   /** A mapper built as clew's wire mapper is, which the key must match byte for byte. */
   private static final JsonMapper WIRE = JsonMapper.builder().build();
@@ -57,6 +81,30 @@ class ClewIdentityTest {
     @Test
     void an_identity_with_a_subject_is_not_anonymous() {
       assertThat(new ClewIdentity(null, "bob", Map.of()).isAnonymous()).isFalse();
+    }
+
+    @Test
+    void anonymous_may_have_null_claims() {
+      assertThat(new ClewIdentity(null, null, null)).isEqualTo(ClewIdentity.ANONYMOUS);
+    }
+
+    @Test
+    void claims_without_a_subject_are_rejected() {
+      Map<String, Object> claims = Map.of("email", "u@x");
+
+      assertThatThrownBy(() -> new ClewIdentity(null, null, claims))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("subject");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "\t\n"})
+    void a_blank_subject_is_rejected(String subject) {
+      Map<String, Object> claims = Map.of();
+
+      assertThatThrownBy(() -> new ClewIdentity(null, subject, claims))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("subject");
     }
 
     @Test
@@ -139,7 +187,6 @@ class ClewIdentityTest {
     @ValueSource(
         strings = {
           "plain",
-          "",
           "quote \" and backslash \\",
           "[\"iss\",\"sub\"]",
           "\b\f\n\r\t",
@@ -186,6 +233,107 @@ class ClewIdentityTest {
     @Test
     void null_claims_become_empty() {
       assertThat(new ClewIdentity(null, "bob", null).claims()).isEmpty();
+    }
+
+    @Test
+    void a_null_claim_name_is_rejected() {
+      Map<String, Object> claims = new HashMap<>();
+      claims.put(null, "x");
+
+      assertThatThrownBy(() -> new ClewIdentity(null, "bob", claims))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("name");
+    }
+  }
+
+  @Nested
+  class Claim_kinds {
+
+    private Object kept(Object value) {
+      return new ClewIdentity(null, "bob", Map.of("c", value)).claims().get("c");
+    }
+
+    @Test
+    void strings_and_booleans_stay() {
+      assertThat(kept("text")).isEqualTo("text");
+      assertThat(kept(Boolean.TRUE)).isEqualTo(true);
+    }
+
+    @Test
+    void integral_numbers_become_longs() {
+      assertThat(kept(7)).isEqualTo(7L);
+      assertThat(kept((short) 3)).isEqualTo(3L);
+      assertThat(kept((byte) 2)).isEqualTo(2L);
+      assertThat(kept(5_000_000_000L)).isEqualTo(5_000_000_000L);
+      assertThat(kept(BigInteger.TEN)).isEqualTo(10L);
+      assertThat(kept(BigInteger.valueOf(Long.MIN_VALUE))).isEqualTo(Long.MIN_VALUE);
+    }
+
+    @Test
+    void an_integer_beyond_long_stays_a_big_integer() {
+      BigInteger huge = BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE);
+
+      assertThat(kept(huge)).isEqualTo(huge);
+    }
+
+    @Test
+    void fractions_become_doubles() {
+      assertThat(kept(2.5f)).isEqualTo(2.5d);
+      assertThat(kept(0.25d)).isEqualTo(0.25d);
+      assertThat(kept(2.0d)).isEqualTo(2.0d);
+    }
+
+    @Test
+    void a_list_of_strings_is_copied_and_immutable() {
+      List<String> source = new ArrayList<>(List.of("a", "b"));
+      Object kept = kept(source);
+
+      source.add("c");
+
+      assertThat(kept).isEqualTo(List.of("a", "b"));
+      assertThat(kept)
+          .isInstanceOfSatisfying(
+              List.class,
+              list ->
+                  assertThatThrownBy(list::clear)
+                      .isInstanceOf(UnsupportedOperationException.class));
+    }
+
+    @Test
+    void an_empty_list_is_a_list_of_strings() {
+      assertThat(kept(List.of())).isEqualTo(List.of());
+    }
+
+    @ParameterizedTest
+    @MethodSource("org.jwcarman.clew.api.ClewIdentityTest#notClaims")
+    void any_other_value_is_rejected_naming_the_claim(Object value) {
+      Map<String, Object> claims = new HashMap<>();
+      claims.put("odd", value);
+
+      assertThatThrownBy(() -> new ClewIdentity(null, "bob", claims))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("odd");
+    }
+
+    @ParameterizedTest
+    @MethodSource("org.jwcarman.clew.api.ClewIdentityTest#notClaims")
+    void normalize_claim_answers_null_for_any_other_value(Object value) {
+      assertThat(ClewIdentity.normalizeClaim(value)).isNull();
+    }
+
+    @Test
+    void normalize_claim_gives_the_kind_a_claim_holds() {
+      assertThat(ClewIdentity.normalizeClaim(7)).isEqualTo(7L);
+      assertThat(ClewIdentity.normalizeClaim(1.5f)).isEqualTo(1.5d);
+      assertThat(ClewIdentity.normalizeClaim("s")).isEqualTo("s");
+    }
+
+    @Test
+    void a_rejection_never_shows_the_value() {
+      Map<String, Object> claims = Map.of("odd", Map.of("secret", "hunter2"));
+
+      assertThatThrownBy(() -> new ClewIdentity(null, "bob", claims))
+          .hasMessageNotContaining("hunter2");
     }
   }
 

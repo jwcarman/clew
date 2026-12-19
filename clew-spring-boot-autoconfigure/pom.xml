@@ -103,6 +103,13 @@
             <artifactId>clew-oauth2</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- Optional: the OAuth2 auto-configuration reads its DispatcherServletPath, when present, to
+             find the MCP endpoint's path. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-webmvc</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-security</artifactId>
@@ -208,11 +215,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-web-server</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-webmvc</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

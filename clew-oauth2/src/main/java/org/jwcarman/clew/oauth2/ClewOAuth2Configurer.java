@@ -43,9 +43,11 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  *   <li><strong>JWT validation</strong>: the application's {@link JwtDecoder}, with its own checks,
  *       plus an audience check: {@code aud} must contain {@link ClewOAuth2Settings#resource()}
  *       exactly. A token must also have an {@code exp}, and an {@code iss} and {@code sub} that are
- *       non-blank strings. Which issuers to trust is the decoder's business: Spring checks {@code
- *       iss} against the application's {@code issuer-uri} when it has one. A failure is 401 {@code
- *       invalid_token}.
+ *       non-blank strings, and be within its {@code exp} and {@code nbf} (60 seconds of skew),
+ *       which clew checks itself, so that a decoder whose own validator replaced Spring's defaults
+ *       cannot accept an expired token. Which issuers to trust is the decoder's business: Spring
+ *       checks {@code iss} against the application's {@code issuer-uri} when it has one. A failure
+ *       is 401 {@code invalid_token}.
  *   <li><strong>Protected resource metadata</strong> (RFC 9728), from Spring's metadata filter, at
  *       {@code /.well-known/oauth-protected-resource} and at the same URL suffixed with the MCP
  *       path, such as {@code /.well-known/oauth-protected-resource/mcp}: {@code resource}, {@code
@@ -74,17 +76,24 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  *
  * <p>The MCP path requires authentication whatever the chain's own authorization rules say: the
  * configurer adds a filter, after every authentication filter, that gives an anonymous request to
- * that path the 401 challenge, so {@code permitAll()} or no rules at all cannot open it. A chain
- * that does not apply the configurer still leaves the endpoint open; {@link #verify(List,
- * ServletContext)} checks, once the chains are built, that the chain serving the MCP path holds
- * that filter, and clew's auto-configuration runs it at startup. Any instance counts, the bean or
- * one the application builds.
+ * that path, or to any path below it such as {@code /mcp/}, the 401 challenge, so {@code
+ * permitAll()}, no rules at all, or a later filter that maps {@code /mcp/} onto the endpoint
+ * (Spring's {@code UrlHandlerFilter}) cannot open it. The filter asks only that the request is
+ * authenticated: session login, HTTP Basic or remember-me on the same chain pass it too, and give
+ * an identity with no issuer. A chain for the MCP path that is stateless and takes bearer tokens
+ * only is the one to use; with session login, the CSRF exemption below leans on the transport's
+ * required headers and JSON content type. A chain that does not apply the configurer still leaves
+ * the endpoint open; {@link #verify(List, ServletContext)} checks, once the chains are built, that
+ * the chain serving the MCP path holds that filter, and clew's auto-configuration runs it at
+ * startup. Any instance counts, the bean or one the application builds.
  *
  * <p>Which calls need which scopes is the application's decision, made in its own authorization
  * rules; clew only advertises the scopes. Opaque tokens are not supported.
  */
 public final class ClewOAuth2Configurer
     extends AbstractHttpConfigurer<ClewOAuth2Configurer, HttpSecurity> {
+
+  private static final String FIX = "http.with(clewOAuth2Configurer, withDefaults())";
 
   private final ClewOAuth2Settings settings;
   private final JwtDecoder decoder;
@@ -196,8 +205,6 @@ public final class ClewOAuth2Configurer
     }
     metadata.tlsClientCertificateBoundAccessTokens(false);
   }
-
-  private static final String FIX = "http.with(clewOAuth2Configurer, withDefaults())";
 
   private static Consumer<List<String>> replaceWith(List<String> values) {
     return list -> {

@@ -464,15 +464,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whole identity as `{"identity":{"issuer":...,"subject":...,"claims":{...}}}`, and the handler's
   `ctx.identity()` is rebuilt from them on every node, claims included (null claims are dropped).
   A task whose rebuilt key is not exactly its owner fails with -32603 before its handler runs.
+  An integer past `Long` comes back as a `BigInteger` and `2.0` as a `Double`, on every store.
+- `ClewIdentity` claim kinds. Its constructor holds each claim as a `String`, `Boolean`, `Long`
+  (`BigInteger` past its range), `Double` or immutable `List<String>`: `Integer`, `Short` and
+  `Byte` become `Long`, `Float` becomes `Double`, and any other value, a non-finite number
+  included, is an `IllegalArgumentException` naming the claim. It also rejects a blank subject
+  and claims without a subject. `ClewIdentity.normalizeClaim` applies the rule to one value, so a
+  custom `ClewIdentityResolver` gives handlers the same claims on a plain call and in a task.
 - `clew-oauth2`, an OAuth2 resource server for the HTTP transport, built on Spring Security's.
   Every request needs a bearer JWT whose `aud` contains `clew.oauth2.resource` exactly (no case
-  folding, no trailing-slash matching), with an `exp` and a non-blank string `iss` and `sub`; a
-  token that is expired, badly signed, unsigned, for another audience or missing one of those
-  claims gets 401 `invalid_token`. Which issuers are trusted is the `JwtDecoder`'s business. Only
-  the `Authorization` header carries a token: one in `?access_token=` is ignored, and one in both
-  the header and the query gets 400 `invalid_request`. Protected resource metadata (RFC 9728) is
-  served at `/.well-known/oauth-protected-resource` and at that URL suffixed with
-  `clew.http.path`, with `resource`, `authorization_servers`, `scopes_supported`,
+  folding, no trailing-slash matching), with an `exp` and a non-blank string `iss` and `sub`.
+  clew checks `exp` and `nbf` itself (60 seconds of skew), whatever the decoder validates. A
+  token that is expired, not yet valid, badly signed, unsigned, for another audience or missing
+  one of those claims gets 401 `invalid_token`. Which issuers are trusted is the `JwtDecoder`'s
+  business. Only the `Authorization` header carries a token: one in `?access_token=` is ignored,
+  and one in both the header and the query gets 400 `invalid_request`. Protected resource
+  metadata (RFC 9728) is served at `/.well-known/oauth-protected-resource` and at that URL
+  suffixed with `clew.http.path`, with `resource`, `authorization_servers`, `scopes_supported`,
   `bearer_methods_supported: ["header"]` and `tls_client_certificate_bound_access_tokens: false`.
   The 401 challenge names the metadata URL in `resource_metadata`, built from
   `clew.oauth2.resource` as RFC 9728 §3.1 says (`https://host/.well-known/oauth-protected-resource`
@@ -486,7 +494,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew-oauth2` brings Spring Boot's security and resource-server auto-configuration at runtime.
 - OAuth2 auto-configuration, with `clew-oauth2` on the classpath:
   - `clew.oauth2.resource` (required): an absolute `https` URI, or `http` on `localhost` or
-    `127.0.0.1`;
+    `127.0.0.1`, with no user information, query or fragment;
   - `clew.oauth2.authorization-servers`: `spring.security.oauth2.resourceserver.jwt.issuer-uri`
     when unset; at least one is required;
   - `clew.oauth2.scopes`: advertised in the metadata and the challenges; never `offline_access`;
@@ -500,12 +508,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   else; an application with its own chain applies `http.with(clewOAuth2Configurer,
   withDefaults())` and exempts `clew.http.path` from CSRF protection, or a request with no token
   gets 403 instead of the 401 challenge. The MCP endpoint requires authentication whatever the
-  chain's authorization rules say: an anonymous call gets the 401 challenge even under
-  `permitAll()` or with no rules. Startup fails, naming the fix, when no Spring Security filter
-  chain is registered or when the chain that serves the endpoint (`clew.http.path` below
-  `spring.mvc.servlet.path`) does not apply the configurer; a chain whose matcher cannot be
-  evaluated at startup is named as the cause. Excluding the auto-configuration is the only way to
-  run without it.
+  chain's authorization rules say: an anonymous call to it, or to any path below it such as
+  `/mcp/`, gets the 401 challenge even under `permitAll()` or with no rules. Any other
+  authentication on that chain (session login, HTTP Basic, remember-me) passes too, and gives
+  an identity with no issuer; prefer a stateless chain for the endpoint. Startup fails, naming
+  the fix, when no Spring Security filter chain is registered or when the chain that serves the
+  endpoint (`clew.http.path` below Spring Boot's `DispatcherServletPath`, or
+  `spring.mvc.servlet.path` without one) does not apply the configurer; a chain whose matcher
+  cannot be evaluated at startup is named as the cause. Excluding the auto-configuration is the
+  only way to run without it.
 - Behind a proxy, `clew-oauth2` takes nothing from request headers for `resource_metadata`.
   Set Boot 4.2's `server.request.header.forwarded.*` properties (`strategy`, and `use-prefix` for
   `X-Forwarded-Prefix`) so the application routes the request as the client sent it. Map the
@@ -513,8 +524,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Caller identity from a token. The `ClewIdentity` has the token's `iss` and `sub` and a snapshot of
   the claims named in `clew.oauth2.identity-claims`, each a `String`, `Boolean`, `Long`
   (`BigInteger` past its range), `Double` or `List<String>`; an `Instant` such as `exp` becomes its
-  epoch second as a `Long`; other values are left out. A task keeps that snapshot as of its
-  creation, in plain text in the store until it expires; the token is never stored.
+  epoch second as a `Long`; other values are left out. The caller is the request's principal or,
+  without one, the authenticated `Authentication` in Spring Security's context. A task keeps that
+  snapshot as of its creation, in plain text in the store until it expires; the token is never
+  stored.
 - Keycloak 26 is tested end to end. It ignores the RFC 8707 `resource` parameter, so add an audience
   mapper to the client with `clew.oauth2.resource` as the audience; set `KC_HOSTNAME` so `iss` is
   stable; keep the `basic` client scope, which carries `sub`. Its tokens have `typ` `JWT`, not

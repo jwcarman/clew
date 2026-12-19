@@ -29,9 +29,9 @@ import java.util.regex.Pattern;
  * value comes from.
  *
  * @param resource this server's resource identifier (RFC 8707), {@code clew.oauth2.resource}: an
- *     absolute {@code https} URI without a fragment, or {@code http} on {@code localhost} or {@code
- *     127.0.0.1} for development. Every token's {@code aud} must contain it exactly, and the
- *     metadata names it as {@code resource}
+ *     absolute {@code https} URI without user information, query or fragment, or {@code http} on
+ *     {@code localhost} or {@code 127.0.0.1} for development. Every token's {@code aud} must
+ *     contain it exactly, and the metadata names it as {@code resource}
  * @param authorizationServers the issuers whose tokens this server accepts, {@code
  *     clew.oauth2.authorization-servers}: at least one absolute {@code http} or {@code https} URI.
  *     The metadata lists them as {@code authorization_servers}
@@ -99,6 +99,15 @@ public record ClewOAuth2Settings(
       throw new IllegalStateException(
           "%s must be an absolute https URI; http is allowed only on localhost and 127.0.0.1, but it is '%s'"
               .formatted(RESOURCE, resource));
+    }
+    if (uri.getRawUserInfo() != null) {
+      // The message leaves the value out: user information may be a password.
+      throw new IllegalStateException(
+          RESOURCE + " must not hold user information, which every challenge would repeat");
+    }
+    if (uri.getRawQuery() != null) {
+      throw new IllegalStateException(
+          "%s must not have a query (RFC 8707), but is '%s'".formatted(RESOURCE, resource));
     }
     if (uri.getRawFragment() != null) {
       throw new IllegalStateException(

@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -54,6 +55,16 @@ final class Tokens {
   /** Returns a decoder that trusts the test key, with Spring's default validators. */
   static JwtDecoder decoder() {
     return NimbusJwtDecoder.withPublicKey(publicKey(KEY)).build();
+  }
+
+  /**
+   * Returns a decoder that trusts the test key and validates nothing else, as an application's
+   * decoder does when its own validator replaced Spring's defaults.
+   */
+  static JwtDecoder permissiveDecoder() {
+    NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(publicKey(KEY)).build();
+    decoder.setJwtValidator(jwt -> OAuth2TokenValidatorResult.success());
+    return decoder;
   }
 
   /** Returns claims for a token that is valid for {@link #RESOURCE} for five more minutes. */

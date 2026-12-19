@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -80,6 +81,10 @@ public abstract class TaskStoreContract {
 
   private static final String TASK_ID = "task-1";
   private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
+
+  /** An integral claim beyond {@code Long}'s range. */
+  private static final BigInteger HUGE = new BigInteger("123456789012345678901234567890");
+
   private static final String UNKNOWN = "nobody";
   private static final String TASK_ID_MESSAGE_PREFIX = "Task already exists: ";
   private static final String ALICE = "alice";
@@ -467,8 +472,9 @@ public abstract class TaskStoreContract {
 
     /**
      * A task created by a caller with an issuer and claims gives that caller back, claims and all,
-     * as the runner rebuilds it from the stored owner and attributes; an anonymous task gives back
-     * the anonymous caller.
+     * as the runner rebuilds it from the stored owner and attributes, each claim in its kind: an
+     * integer beyond {@code Long} stays a {@code BigInteger} and a whole {@code Double} such as
+     * {@code 2.0} stays a {@code Double}. An anonymous task gives back the anonymous caller.
      */
     @Test
     void a_task_sees_the_callers_issuer_and_claims() {
@@ -488,7 +494,11 @@ public abstract class TaskStoreContract {
                   "admin",
                   true,
                   "groups",
-                  List.of("a")));
+                  List.of("a"),
+                  "huge",
+                  HUGE,
+                  "whole",
+                  2.0));
       TaskRecord working = working(TASK_ID, caller.key());
       TaskRequest request =
           working.request().toBuilder().attributes(TaskIdentity.attributes(caller, WIRE)).build();
@@ -503,11 +513,14 @@ public abstract class TaskStoreContract {
 
       TaskRequest read = store().get(TASK_ID).orElseThrow().request();
       assertThat(read.owner()).isEqualTo(caller.key());
-      assertThat(TaskIdentity.of(read, WIRE)).isEqualTo(caller);
-      assertThat(TaskIdentity.of(read, WIRE).claims()).isEqualTo(caller.claims());
-      assertThat(TaskIdentity.of(read, WIRE).claims().get("big")).isInstanceOf(Long.class);
-      assertThat(TaskIdentity.of(read, WIRE).claims().get("score")).isInstanceOf(Double.class);
-      assertThat(TaskIdentity.of(store().get(ANONYMOUS_TASK_ID).orElseThrow().request(), WIRE))
+      assertThat(TaskIdentity.of(read)).isEqualTo(caller);
+      assertThat(TaskIdentity.of(read).claims()).isEqualTo(caller.claims());
+      assertThat(TaskIdentity.of(read).claims().get("big")).isInstanceOf(Long.class);
+      assertThat(TaskIdentity.of(read).claims().get("score")).isInstanceOf(Double.class);
+      assertThat(TaskIdentity.of(read).claims().get("huge")).isEqualTo(HUGE);
+      assertThat(TaskIdentity.of(read).claims().get("whole")).isInstanceOf(Double.class);
+      assertThat(TaskIdentity.of(read).claims().get("whole")).isEqualTo(2.0);
+      assertThat(TaskIdentity.of(store().get(ANONYMOUS_TASK_ID).orElseThrow().request()))
           .isSameAs(ClewIdentity.ANONYMOUS);
     }
 

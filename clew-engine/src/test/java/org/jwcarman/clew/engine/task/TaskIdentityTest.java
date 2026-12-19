@@ -118,6 +118,21 @@ class TaskIdentityTest {
       assertThat(claims.get("claims").get("fraction").isDouble()).isTrue();
       assertThat(claims.get("claims").get("exact").isDouble()).isTrue();
     }
+
+    @Test
+    void a_big_integer_and_a_whole_double_keep_their_kinds() {
+      BigInteger huge = BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE);
+      ClewIdentity caller = new ClewIdentity(null, "bob", Map.of("huge", huge, "whole", 2.0));
+
+      ObjectNode claims = (ObjectNode) TaskIdentity.attributes(caller, WIRE).get("identity");
+
+      assertThat(claims.get("claims").get("huge").isBigInteger()).isTrue();
+      assertThat(claims.get("claims").get("huge").bigIntegerValue()).isEqualTo(huge);
+      assertThat(claims.get("claims").get("whole").isDouble()).isTrue();
+      assertThat(TaskIdentity.of(request(caller)).claims())
+          .containsEntry("huge", huge)
+          .containsEntry("whole", 2.0d);
+    }
   }
 
   @Nested
@@ -125,25 +140,24 @@ class TaskIdentityTest {
 
     @Test
     void an_anonymous_task_is_anonymous() {
-      assertThat(TaskIdentity.of(request(ClewIdentity.ANONYMOUS), WIRE))
-          .isSameAs(ClewIdentity.ANONYMOUS);
+      assertThat(TaskIdentity.of(request(ClewIdentity.ANONYMOUS))).isSameAs(ClewIdentity.ANONYMOUS);
     }
 
     @Test
     void issuer_subject_and_claims_come_back() {
-      assertThat(TaskIdentity.of(request(CALLER), WIRE)).isEqualTo(CALLER);
+      assertThat(TaskIdentity.of(request(CALLER))).isEqualTo(CALLER);
     }
 
     @Test
     void an_issuerless_identity_comes_back() {
-      assertThat(TaskIdentity.of(request(BOB), WIRE)).isEqualTo(BOB);
+      assertThat(TaskIdentity.of(request(BOB))).isEqualTo(BOB);
     }
 
     @Test
     void a_missing_issuer_or_claims_reads_as_none() {
       ObjectNode attributes = object("{\"identity\":{\"subject\":\"bob\"}}");
 
-      assertThat(TaskIdentity.of(request(BOB.key(), attributes), WIRE)).isEqualTo(BOB);
+      assertThat(TaskIdentity.of(request(BOB.key(), attributes))).isEqualTo(BOB);
     }
 
     @Test
@@ -153,7 +167,7 @@ class TaskIdentityTest {
               "{\"identity\":{\"issuer\":null,\"subject\":\"bob\","
                   + "\"claims\":{\"email\":\"b@x\",\"phone\":null}}}");
 
-      assertThat(TaskIdentity.of(request(BOB.key(), attributes), WIRE).claims())
+      assertThat(TaskIdentity.of(request(BOB.key(), attributes)).claims())
           .isEqualTo(Map.of("email", "b@x"));
     }
 
@@ -164,9 +178,9 @@ class TaskIdentityTest {
               "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"int\":3,"
                   + "\"long\":5000000000,\"huge\":123456789012345678901234567890,"
                   + "\"fraction\":0.5,\"flag\":false,\"name\":\"b\",\"tags\":[\"x\",\"y\"],"
-                  + "\"none\":[],\"mixed\":[1,\"a\"],\"nested\":{\"k\":\"v\"}}}}");
+                  + "\"none\":[],\"whole\":2.0}}}");
 
-      Map<String, Object> claims = TaskIdentity.of(request(BOB.key(), attributes), WIRE).claims();
+      Map<String, Object> claims = TaskIdentity.of(request(BOB.key(), attributes)).claims();
 
       assertThat(claims.get("int")).isEqualTo(3L);
       assertThat(claims.get("long")).isEqualTo(5_000_000_000L);
@@ -176,8 +190,7 @@ class TaskIdentityTest {
       assertThat(claims.get("name")).isEqualTo("b");
       assertThat(claims.get("tags")).isEqualTo(List.of("x", "y"));
       assertThat(claims.get("none")).isEqualTo(List.of());
-      assertThat(claims.get("mixed")).isEqualTo(List.of(1, "a"));
-      assertThat(claims.get("nested")).isEqualTo(Map.of("k", "v"));
+      assertThat(claims.get("whole")).isEqualTo(2.0d);
     }
 
     @Test
@@ -185,7 +198,7 @@ class TaskIdentityTest {
       ObjectNode attributes = object("{\"identity\":{\"subject\":\"bob\",\"claims\":{}}}");
       ((ObjectNode) attributes.get("identity").get("claims")).put("ratio", new BigDecimal("0.250"));
 
-      assertThat(TaskIdentity.of(request(BOB.key(), attributes), WIRE).claims())
+      assertThat(TaskIdentity.of(request(BOB.key(), attributes)).claims())
           .isEqualTo(Map.of("ratio", 0.25));
     }
 
@@ -193,7 +206,7 @@ class TaskIdentityTest {
     void other_attributes_are_ignored() {
       ObjectNode attributes = TaskIdentity.attributes(BOB, WIRE).put("tenant", "acme");
 
-      assertThat(TaskIdentity.of(request(BOB.key(), attributes), WIRE)).isEqualTo(BOB);
+      assertThat(TaskIdentity.of(request(BOB.key(), attributes))).isEqualTo(BOB);
     }
   }
 
@@ -204,7 +217,7 @@ class TaskIdentityTest {
     void a_rebuilt_identity_must_match_the_stored_owner() {
       TaskRequest request = request(BOB.key(), TaskIdentity.attributes(CALLER, WIRE));
 
-      assertThatThrownBy(() -> TaskIdentity.of(request, WIRE))
+      assertThatThrownBy(() -> TaskIdentity.of(request))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("The task's identity does not match its owner");
     }
@@ -213,7 +226,7 @@ class TaskIdentityTest {
     void an_owner_without_an_identity_is_refused() {
       TaskRequest request = request(BOB.key(), WIRE.createObjectNode());
 
-      assertThatThrownBy(() -> TaskIdentity.of(request, WIRE))
+      assertThatThrownBy(() -> TaskIdentity.of(request))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("The task's identity does not match its owner");
     }
@@ -222,7 +235,7 @@ class TaskIdentityTest {
     void an_identity_without_an_owner_is_refused() {
       TaskRequest request = request(null, TaskIdentity.attributes(BOB, WIRE));
 
-      assertThatThrownBy(() -> TaskIdentity.of(request, WIRE))
+      assertThatThrownBy(() -> TaskIdentity.of(request))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("The task's identity does not match its owner");
     }
@@ -231,7 +244,7 @@ class TaskIdentityTest {
     void an_owner_spelled_differently_from_the_key_is_refused() {
       TaskRequest request = request("[null, \"bob\"]", TaskIdentity.attributes(BOB, WIRE));
 
-      assertThatThrownBy(() -> TaskIdentity.of(request, WIRE))
+      assertThatThrownBy(() -> TaskIdentity.of(request))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("The task's identity does not match its owner");
     }
@@ -249,14 +262,18 @@ class TaskIdentityTest {
           "{\"identity\":{}}",
           "{\"identity\":{\"subject\":null}}",
           "{\"identity\":{\"subject\":7}}",
+          "{\"identity\":{\"subject\":\" \"}}",
           "{\"identity\":{\"subject\":\"bob\",\"issuer\":7}}",
           "{\"identity\":{\"subject\":\"bob\",\"claims\":[]}}",
-          "{\"identity\":{\"subject\":\"bob\",\"claims\":\"x\"}}"
+          "{\"identity\":{\"subject\":\"bob\",\"claims\":\"x\"}}",
+          "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"mixed\":[1,\"a\"]}}}",
+          "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"nested\":{\"k\":\"v\"}}}}",
+          "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"huge\":1e400}}}"
         })
     void are_refused(String attributes) {
       TaskRequest request = request(BOB.key(), object(attributes));
 
-      assertThatThrownBy(() -> TaskIdentity.of(request, WIRE))
+      assertThatThrownBy(() -> TaskIdentity.of(request))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("The task's identity attributes are malformed");
     }

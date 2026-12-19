@@ -261,6 +261,18 @@ class ClewOAuth2ConfigurerTest {
           .contains("scope=\"" + SCOPES + "\"");
     }
 
+    @Test
+    void a_token_not_yet_valid_is_401() throws Exception {
+      HttpResponse<String> response =
+          call(
+              Tokens.sign(
+                  Tokens.withScope(TOOLS_SCOPE)
+                      .notBefore(Instant.now().plus(Duration.ofHours(1)))));
+
+      assertThat(response.statusCode()).isEqualTo(401);
+      assertThat(challenge(response)).contains("error=\"invalid_token\"");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {JwtClaimNames.EXP, JwtClaimNames.ISS, JwtClaimNames.SUB})
     void a_token_without_a_required_claim_is_401(String claim) throws Exception {

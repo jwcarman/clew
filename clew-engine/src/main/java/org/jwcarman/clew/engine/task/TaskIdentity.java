@@ -15,15 +15,16 @@
  */
 package org.jwcarman.clew.engine.task;
 
+import java.math.BigInteger;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import org.jwcarman.clew.api.ClewIdentity;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.DoubleNode;
-import tools.jackson.databind.node.LongNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -32,19 +33,20 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>The task's {@linkplain TaskRequest#owner() owner} is the identity's {@link ClewIdentity#key()}
  * (null when anonymous), and its {@linkplain TaskRequest#attributes() attributes} hold the whole
- * identity under one key, written through clew's wire mapper:
+ * identity under one key:
  *
  * <pre>{@code
  * {"identity": {"issuer": "https://issuer.example", "subject": "alice", "claims": {"email": "a@x"}}}
  * }</pre>
  *
  * <p>{@code issuer} is null when the identity has none; {@code claims} is an object, written in key
- * order. Claims come back with one Java type per JSON kind on every store, as a JWT's claims are
- * read: {@code String}, {@code Boolean}, {@code Long} for an integral number ({@code BigInteger}
- * beyond its range), {@code Double} for a fraction, and {@code List<String>} for an array of
- * strings; any other shape is what the wire mapper reads it as. An anonymous task has no {@code
- * identity} attribute. Reading tolerates a missing {@code issuer} or {@code claims}, and drops
- * claims whose value is null.
+ * order. A claim holds one of the kinds {@link ClewIdentity#normalizeClaim} allows, and each kind
+ * has one JSON form that every store gives back as the same kind: a {@code String} is a string, a
+ * {@code Boolean} a boolean, a {@code Long} or {@code BigInteger} an integral number (read back as
+ * a {@code Long}, or a {@code BigInteger} beyond its range), a {@code Double} a fractional number
+ * (read back as a {@code Double}, {@code 2.0} included), and a {@code List<String>} an array of
+ * strings. An anonymous task has no {@code identity} attribute. Reading tolerates a missing {@code
+ * issuer} or {@code claims}, and drops claims whose value is null; any other shape is malformed.
  *
  * <p><strong>Internal</strong>: not part of clew's API; it may change in any minor version, without
  * notice.
@@ -67,7 +69,7 @@ public final class TaskIdentity {
    * the identity under {@link #ATTRIBUTE}.
    *
    * @param identity the caller
-   * @param wire clew's wire mapper, which writes the claims
+   * @param wire clew's wire mapper, which makes the nodes
    * @return new attributes
    */
   public static ObjectNode attributes(ClewIdentity identity, ObjectMapper wire) {
@@ -80,8 +82,7 @@ public final class TaskIdentity {
     node.put(ISSUER, identity.issuer());
     node.put(SUBJECT, identity.subject());
     ObjectNode claims = node.putObject(CLAIMS);
-    new TreeMap<>(identity.claims())
-        .forEach((name, value) -> claims.set(name, canonical(wire.valueToTree(value))));
+    new TreeMap<>(identity.claims()).forEach((name, value) -> put(claims, name, value));
     return attributes;
   }
 
@@ -90,21 +91,36 @@ public final class TaskIdentity {
    * against the task's owner.
    *
    * @param request the task's request
-   * @param wire clew's wire mapper, which reads the claims
    * @return the identity; {@link ClewIdentity#ANONYMOUS} when the attributes hold none
    * @throws IllegalStateException if the identity attribute is not the shape {@link #attributes}
    *     writes, or if the rebuilt identity's key is not exactly the task's owner; either fails the
    *     task rather than run it as someone else
    */
-  public static ClewIdentity of(TaskRequest request, ObjectMapper wire) {
-    ClewIdentity identity = read(request.attributes(), wire);
+  public static ClewIdentity of(TaskRequest request) {
+    ClewIdentity identity = read(request.attributes());
     if (!Objects.equals(identity.key(), request.owner())) {
       throw new IllegalStateException(MISMATCH);
     }
     return identity;
   }
 
-  private static ClewIdentity read(ObjectNode attributes, ObjectMapper wire) {
+  /** Writes a claim, whose value {@link ClewIdentity} has already put in its kind. */
+  private static void put(ObjectNode claims, String name, Object value) {
+    switch (value) {
+      case String text -> claims.put(name, text);
+      case Boolean flag -> claims.put(name, flag);
+      case Long number -> claims.put(name, number);
+      case BigInteger big -> claims.put(name, big);
+      case Double number -> claims.put(name, number);
+      case List<?> strings -> {
+        ArrayNode array = claims.putArray(name);
+        strings.forEach(text -> array.add((String) text));
+      }
+      default -> throw new IllegalStateException("Not a claim kind: " + value.getClass());
+    }
+  }
+
+  private static ClewIdentity read(ObjectNode attributes) {
     if (!attributes.has(ATTRIBUTE)) {
       return ClewIdentity.ANONYMOUS;
     }
@@ -125,31 +141,26 @@ public final class TaskIdentity {
         .properties()
         .forEach(claim -> {
           if (!claim.getValue().isNull()) {
-            values.put(claim.getKey(), claimValue(claim.getValue(), wire));
+            values.put(claim.getKey(), claimValue(claim.getValue()));
           }
         });
-    return new ClewIdentity(
-        issuer.isString() ? issuer.stringValue() : null, subject.stringValue(), values);
-  }
-
-  /** A claim's node with an integral number as a long and a fraction as a double. */
-  private static JsonNode canonical(JsonNode value) {
-    if (value.isIntegralNumber() && value.canConvertToLong()) {
-      return LongNode.valueOf(value.longValue());
+    try {
+      return new ClewIdentity(
+          issuer.isString() ? issuer.stringValue() : null, subject.stringValue(), values);
+    } catch (IllegalArgumentException e) {
+      throw new IllegalStateException(MALFORMED, e);
     }
-    if (value.isNumber() && !value.isIntegralNumber()) {
-      return DoubleNode.valueOf(value.doubleValue());
-    }
-    return value;
   }
 
   /**
-   * A claim's Java value, one type per JSON kind whatever node the store gave back: a string is a
+   * A claim's Java value, one kind per JSON kind whatever node the store gave back: a string is a
    * {@code String}, a boolean a {@code Boolean}, an integral number a {@code Long} (a {@code
-   * BigInteger} beyond its range), a fraction a {@code Double}, and an array of strings a {@code
-   * List<String>}; any other shape is what the wire mapper reads it as.
+   * BigInteger} beyond its range), any other number a {@code Double}, and an array of strings a
+   * {@code List<String>}.
+   *
+   * @throws IllegalStateException for any other shape, which {@link #attributes} never writes
    */
-  private static Object claimValue(JsonNode value, ObjectMapper wire) {
+  private static Object claimValue(JsonNode value) {
     if (value.isString()) {
       return value.stringValue();
     }
@@ -165,6 +176,6 @@ public final class TaskIdentity {
     if (value.isArray() && value.valueStream().allMatch(JsonNode::isString)) {
       return value.valueStream().map(JsonNode::stringValue).toList();
     }
-    return wire.treeToValue(value, Object.class);
+    throw new IllegalStateException(MALFORMED);
   }
 }

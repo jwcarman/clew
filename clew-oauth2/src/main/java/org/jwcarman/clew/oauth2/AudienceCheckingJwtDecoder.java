@@ -24,6 +24,7 @@ import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 
 /**
@@ -33,15 +34,19 @@ import org.springframework.security.oauth2.jwt.JwtValidationException;
  *   <li>the token's {@code aud} must contain this server's resource identifier exactly (RFC 8707);
  *   <li>it must have an {@code exp}: Spring checks an expiry only when there is one, and a token
  *       that never expires is not one to accept;
+ *   <li>it must be within its {@code exp} and {@code nbf}, allowing 60 seconds of clock skew, as
+ *       Spring's {@link JwtTimestampValidator} checks them. Spring's default decoder checks them
+ *       too, but a decoder whose own validator replaced the defaults would not, so they are checked
+ *       here whatever the delegate does;
  *   <li>it must have a non-blank string {@code iss} and {@code sub}, which make up the caller's
  *       identity. Which issuers are trusted is the delegate's business: Spring checks {@code iss}
  *       against the application's {@code issuer-uri} when it has one.
  * </ul>
  *
- * <p>The delegate decodes first, so its own checks (signature, {@code exp}, {@code nbf}, {@code
- * iss} and whatever else it validates) all still run; these come in addition, never instead. They
- * are added around the decoder rather than to its validator because a built {@code
- * NimbusJwtDecoder} cannot hand its validator out, so setting a new one would drop the old.
+ * <p>The delegate decodes first, so its own checks (signature, {@code iss} and whatever else it
+ * validates) all still run; these come in addition, never instead. They are added around the
+ * decoder rather than to its validator because a built {@code NimbusJwtDecoder} cannot hand its
+ * validator out, so setting a new one would drop the old.
  *
  * <p>Audience matching is Spring's {@link JwtAudienceValidator}: exact, case-sensitive string
  * equality with any member of {@code aud}, which Spring reads as a list whether the token has a
@@ -59,6 +64,7 @@ final class AudienceCheckingJwtDecoder implements JwtDecoder {
         new DelegatingOAuth2TokenValidator<>(
             new JwtAudienceValidator(resource),
             new JwtClaimValidator<Object>(JwtClaimNames.EXP, Objects::nonNull),
+            new JwtTimestampValidator(),
             new JwtClaimValidator<Object>(JwtClaimNames.ISS, AudienceCheckingJwtDecoder::named),
             new JwtClaimValidator<Object>(JwtClaimNames.SUB, AudienceCheckingJwtDecoder::named));
   }

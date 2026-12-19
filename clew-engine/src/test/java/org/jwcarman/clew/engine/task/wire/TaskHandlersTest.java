@@ -193,10 +193,14 @@ class TaskHandlersTest {
   }
 
   private static RequestContext ctx(String capabilities, String principal) {
+    return ctxAs(capabilities, identity(principal));
+  }
+
+  private static RequestContext ctxAs(String capabilities, ClewIdentity identity) {
     return RequestContext.of(
             new RequestMeta(
                 ProtocolVersion.CURRENT, (ObjectNode) JSON.readTree(capabilities), null))
-        .withIdentity(identity(principal));
+        .withIdentity(identity);
   }
 
   private JsonRpcResponse send(String method, String params, RequestContext ctx) {
@@ -233,13 +237,17 @@ class TaskHandlersTest {
   }
 
   private static TaskRecord taskRecord(String taskId, String principal) {
+    return ownedBy(taskId, identity(principal));
+  }
+
+  private static TaskRecord ownedBy(String taskId, ClewIdentity identity) {
     TaskRequest request =
         new TaskRequest(
             "slow",
             JSON.createObjectNode(),
             JSON.createObjectNode(),
-            identity(principal).key(),
-            TaskIdentity.attributes(identity(principal), JSON),
+            identity.key(),
+            TaskIdentity.attributes(identity, JSON),
             TakeoverPolicy.RESUME,
             T0,
             TTL);
@@ -372,6 +380,33 @@ class TaskHandlersTest {
       assertThat(errorOf(update).message()).isEqualTo("Task not found");
       assertThat(errorOf(cancel).message()).isEqualTo("Task not found");
       assertThat(stored()).isEqualTo(waiting);
+    }
+
+    @Test
+    void same_subject_other_issuer_is_a_stranger() {
+      ClewIdentity atA = new ClewIdentity("https://a.example", "alice", Map.of());
+      ClewIdentity atB = new ClewIdentity("https://b.example", "alice", Map.of());
+      TaskRecord waiting =
+          store.create(
+              ownedBy(ID, atA)
+                  .awaitInput("name", JSON.readTree(ELICIT), JSON.createArrayNode(), T0));
+      String update = "{\"taskId\":\"" + ID + "\",\"inputResponses\":{\"name\":{}}}";
+
+      JsonRpcResponse get = send("tasks/get", params(ID), ctxAs(DECLARED, atB));
+      JsonRpcResponse updated = send("tasks/update", update, ctxAs(DECLARED, atB));
+      JsonRpcResponse cancel = send("tasks/cancel", params(ID), ctxAs(DECLARED, atB));
+      JsonRpcResponse unknown =
+          send("tasks/get", params("unknown-00000000000000"), ctxAs(DECLARED, atB));
+
+      assertThat(get).isEqualTo(unknown);
+      assertThat(errorOf(updated).message()).isEqualTo("Task not found");
+      assertThat(errorOf(cancel).message()).isEqualTo("Task not found");
+      assertThat(stored()).isEqualTo(waiting);
+      assertThat(
+              resultOf(send("tasks/get", params(ID), ctxAs(DECLARED, atA)))
+                  .get("taskId")
+                  .asString())
+          .isEqualTo(ID);
     }
 
     @Test

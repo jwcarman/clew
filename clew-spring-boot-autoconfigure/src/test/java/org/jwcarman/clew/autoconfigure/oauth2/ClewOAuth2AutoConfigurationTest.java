@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.config.Customizer.withDefaults;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import jakarta.servlet.Filter;
 import java.security.KeyPairGenerator;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
@@ -45,11 +47,15 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletRegistrationBean;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -60,6 +66,8 @@ import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.filter.UrlHandlerFilter;
+import org.springframework.web.servlet.DispatcherServlet;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewOAuth2AutoConfigurationTest {
@@ -67,6 +75,7 @@ class ClewOAuth2AutoConfigurationTest {
   private static final String RESOURCE = "https://mcp.example.com/mcp";
   private static final String ISSUER = "https://issuer.example.com/realms/clew";
   private static final String DEFAULT_CHAIN = "clewSecurityFilterChain";
+  private static final String SERVLET_PATH = "spring.mvc.servlet.path";
 
   private final WebApplicationContextRunner web =
       ClewTestRunners.webApplicationContext()
@@ -139,6 +148,31 @@ class ClewOAuth2AutoConfigurationTest {
       return http.with(clew, withDefaults())
           .csrf(csrf -> csrf.ignoringRequestMatchers("/mcp"))
           .build();
+    }
+  }
+
+  /**
+   * The configurer applied, with a chain that permits everything, CSRF off for the MCP path and
+   * below it: only the configurer's filter stands between an anonymous {@code /mcp/} and the
+   * endpoint.
+   */
+  @Configuration(proxyBeanMethods = false)
+  static class PermitEverythingChain {
+    @Bean
+    SecurityFilterChain ownChain(HttpSecurity http, ClewOAuth2Configurer clew) {
+      return http.with(clew, withDefaults())
+          .csrf(csrf -> csrf.ignoringRequestMatchers("/mcp/**"))
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+          .build();
+    }
+  }
+
+  /** The application maps the DispatcherServlet itself, below /api, without the property. */
+  @Configuration(proxyBeanMethods = false)
+  static class OwnDispatcherServletRegistration {
+    @Bean
+    DispatcherServletRegistrationBean dispatcherServletRegistration(DispatcherServlet servlet) {
+      return new DispatcherServletRegistrationBean(servlet, "/api");
     }
   }
 
@@ -308,16 +342,55 @@ class ClewOAuth2AutoConfigurationTest {
   @Nested
   class The_mcp_path_requires_authentication_by_construction {
 
+    private static final String CHALLENGE =
+        "Bearer resource_metadata=\"https://mcp.example.com/.well-known/oauth-protected-resource/mcp\", scope=\"mcp:tools mcp:read\"";
+
     private void assertChallenged(WebApplicationContextRunner runner) {
+      assertChallenged(runner, HttpMethod.POST);
+    }
+
+    private void assertChallenged(WebApplicationContextRunner runner, HttpMethod method) {
       runner.run(context -> {
         assertThat(context).hasNotFailed();
-        MvcResult result = mvc(context).perform(post("/mcp").content("{}")).andReturn();
+        MvcResult result = mvc(context).perform(request(method, "/mcp").content("{}")).andReturn();
 
-        assertThat(result.getResponse().getStatus()).isEqualTo(401);
-        assertThat(result.getResponse().getHeader("WWW-Authenticate"))
-            .isEqualTo(
-                "Bearer resource_metadata=\"https://mcp.example.com/.well-known/oauth-protected-resource/mcp\", scope=\"mcp:tools mcp:read\"");
+        assertThat(result.getResponse().getStatus()).as(method.name()).isEqualTo(401);
+        assertThat(result.getResponse().getHeader("WWW-Authenticate")).isEqualTo(CHALLENGE);
       });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "HEAD", "DELETE", "OPTIONS", "PUT", "PATCH"})
+    void every_method_is_challenged_under_a_permit_all_chain(String method) {
+      assertChallenged(
+          configured.withUserConfiguration(PermitAllChain.class), HttpMethod.valueOf(method));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "HEAD", "DELETE", "OPTIONS", "PUT", "PATCH"})
+    void every_method_is_challenged_under_a_chain_with_no_rules(String method) {
+      assertChallenged(
+          configured.withUserConfiguration(NoAuthorizationChain.class), HttpMethod.valueOf(method));
+    }
+
+    @Test
+    void a_trailing_slash_that_a_later_filter_strips_is_still_challenged() {
+      configured
+          .withUserConfiguration(PermitEverythingChain.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            MockMvc mvc =
+                MockMvcBuilders.webAppContextSetup(context)
+                    .addFilters(
+                        context.getBean("springSecurityFilterChain", Filter.class),
+                        UrlHandlerFilter.trailingSlashHandler("/mcp/**").wrapRequest().build())
+                    .build();
+
+            MvcResult result = mvc.perform(post("/mcp/").content("{}")).andReturn();
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(401);
+            assertThat(result.getResponse().getHeader("WWW-Authenticate")).isEqualTo(CHALLENGE);
+          });
     }
 
     @Test
@@ -373,6 +446,39 @@ class ClewOAuth2AutoConfigurationTest {
 
             assertThat(result.getResponse().getStatus()).isEqualTo(401);
           });
+    }
+
+    @Test
+    void the_applications_own_dispatcher_servlet_mapping_sets_the_path() {
+      configured
+          .withUserConfiguration(OwnDispatcherServletRegistration.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ClewOAuth2Settings.class).mcpPath()).isEqualTo("/api/mcp");
+          });
+    }
+
+    @Test
+    void without_spring_boots_webmvc_module_the_property_sets_the_path() {
+      MockEnvironment environment = new MockEnvironment().withProperty(SERVLET_PATH, "/api");
+      FilteredClassLoader withoutWebMvc = new FilteredClassLoader(DispatcherServletPath.class);
+
+      configured.run(context ->
+          assertThat(
+                  ClewOAuth2AutoConfiguration.mcpPath(context, withoutWebMvc, environment, "/mcp"))
+              .isEqualTo("/api/mcp"));
+    }
+
+    @Test
+    void with_no_dispatcher_servlet_path_bean_the_property_sets_the_path() {
+      MockEnvironment environment = new MockEnvironment().withProperty(SERVLET_PATH, "/api");
+
+      ClewTestRunners.webApplicationContext()
+          .run(context ->
+              assertThat(
+                      ClewOAuth2AutoConfiguration.mcpPath(
+                          context, getClass().getClassLoader(), environment, "/mcp"))
+                  .isEqualTo("/api/mcp"));
     }
 
     @ParameterizedTest

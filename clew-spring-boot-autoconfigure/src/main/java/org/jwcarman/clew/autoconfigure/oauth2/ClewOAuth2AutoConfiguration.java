@@ -26,6 +26,7 @@ import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.jwcarman.clew.oauth2.ClewOAuth2Configurer;
 import org.jwcarman.clew.oauth2.ClewOAuth2Settings;
 import org.jwcarman.clew.oauth2.JwtIdentityResolver;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -35,6 +36,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.security.autoconfigure.web.servlet.ConditionalOnDefaultServletWebSecurity;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -44,6 +47,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.util.ClassUtils;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -53,7 +57,8 @@ import org.springframework.web.context.WebApplicationContext;
  *
  * <ul>
  *   <li>{@link ClewOAuth2Settings}, from {@code clew.oauth2.*}, and {@code clew.http.path} below
- *       {@code spring.mvc.servlet.path}; a value that breaks a rule fails startup, naming its
+ *       the DispatcherServlet's path (Spring Boot's {@code DispatcherServletPath}, or {@code
+ *       spring.mvc.servlet.path} without one); a value that breaks a rule fails startup, naming its
  *       property;
  *   <li>a {@link JwtIdentityResolver} as the {@link ClewIdentityResolver}, replacing the default
  *       that reads the principal's name, unless the application has its own resolver;
@@ -88,21 +93,43 @@ public class ClewOAuth2AutoConfiguration {
   static final String JWK_SET_URI = "spring.security.oauth2.resourceserver.jwt.jwk-set-uri";
 
   private static final String METADATA_PATH = "/.well-known/oauth-protected-resource";
+  private static final String DISPATCHER_SERVLET_PATH =
+      "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath";
 
   /** The resource server's settings, unless the application has its own. */
   @Bean
   @ConditionalOnMissingBean
   ClewOAuth2Settings clewOAuth2Settings(
-      ClewOAuth2Properties properties, ClewProperties clew, Environment environment) {
+      ClewOAuth2Properties properties,
+      ClewProperties clew,
+      Environment environment,
+      ApplicationContext context) {
     return toSettings(
         properties,
-        mcpPath(environment.getProperty(SERVLET_PATH, "/"), clew.http().path()),
+        mcpPath(context, context.getClassLoader(), environment, clew.http().path()),
         environment.getProperty(ISSUER_URI));
   }
 
   /**
    * The MCP endpoint's path within the application: {@code clew.http.path} below the
-   * DispatcherServlet's path, which Spring Security's matchers see in front of it. A trailing
+   * DispatcherServlet's path, which Spring Security's matchers see in front of it. That path comes
+   * from Spring Boot's {@code DispatcherServletPath} bean, which an application that maps the
+   * DispatcherServlet itself supplies too, when Spring Boot's web MVC module is present and there
+   * is one such bean; otherwise from {@code spring.mvc.servlet.path}.
+   */
+  static String mcpPath(
+      ListableBeanFactory beans, ClassLoader loader, Environment environment, String httpPath) {
+    if (ClassUtils.isPresent(DISPATCHER_SERVLET_PATH, loader)) {
+      String path = BootServletPath.relativePath(beans, httpPath);
+      if (path != null) {
+        return path;
+      }
+    }
+    return mcpPath(environment.getProperty(SERVLET_PATH, "/"), httpPath);
+  }
+
+  /**
+   * {@code clew.http.path} below the servlet path {@code spring.mvc.servlet.path}. A trailing
    * {@code /} or {@code /*} on the servlet path is dropped, as Spring Boot does.
    */
   static String mcpPath(String servletPath, String httpPath) {
@@ -185,6 +212,22 @@ public class ClewOAuth2AutoConfiguration {
         properties.scopes(),
         properties.identityClaims(),
         mcpPath);
+  }
+
+  /**
+   * Reads Spring Boot's {@link DispatcherServletPath}: a class of its own, so that the type is only
+   * loaded once it is known to be present.
+   */
+  static final class BootServletPath {
+
+    private BootServletPath() {}
+
+    /** {@code path} below the one DispatcherServletPath bean; null when there is not one. */
+    static String relativePath(ListableBeanFactory beans, String path) {
+      DispatcherServletPath servletPath =
+          beans.getBeanProvider(DispatcherServletPath.class).getIfUnique();
+      return servletPath == null ? null : servletPath.getRelativePath(path);
+    }
   }
 
   /** The default chain, only while the application has no chain of its own. */

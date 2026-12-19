@@ -27,12 +27,18 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
@@ -47,6 +53,19 @@ class JwtIdentityResolverTest {
     MockHttpServletRequest request = new MockHttpServletRequest();
     request.setUserPrincipal(new JwtAuthenticationToken(builder.build()));
     return request;
+  }
+
+  @AfterEach
+  void clearTheSecurityContext() {
+    SecurityContextHolder.clearContext();
+  }
+
+  /**
+   * The identity of a request with no user principal, whose security context holds {@code auth}.
+   */
+  private static ClewIdentity resolveFromTheContext(Authentication authentication) {
+    SecurityContextHolder.getContext().setAuthentication(authentication);
+    return new JwtIdentityResolver(List.of("email")).resolve(new MockHttpServletRequest());
   }
 
   private static Map<String, Object> claims(
@@ -70,6 +89,50 @@ class JwtIdentityResolverTest {
 
       assertThat(new JwtIdentityResolver(List.of("email")).resolve(request))
           .isEqualTo(new ClewIdentity(null, "bob", Map.of()));
+    }
+  }
+
+  @Nested
+  class Without_a_user_principal {
+
+    @Test
+    void a_token_in_the_security_context_is_the_caller() {
+      Jwt jwt =
+          Jwt.withTokenValue("token")
+              .header("alg", "RS256")
+              .issuer(ISSUER)
+              .subject("alice")
+              .claim("email", "a@example.com")
+              .build();
+
+      assertThat(
+              resolveFromTheContext(new JwtAuthenticationToken(jwt, AuthorityUtils.NO_AUTHORITIES)))
+          .isEqualTo(new ClewIdentity(ISSUER, "alice", Map.of("email", "a@example.com")));
+    }
+
+    @Test
+    void another_authentication_in_the_security_context_is_its_name() {
+      Authentication login =
+          UsernamePasswordAuthenticationToken.authenticated(
+              "bob", "n/a", AuthorityUtils.createAuthorityList("ROLE_USER"));
+
+      assertThat(resolveFromTheContext(login)).isEqualTo(new ClewIdentity(null, "bob", Map.of()));
+    }
+
+    @Test
+    void an_anonymous_authentication_is_anonymous() {
+      Authentication anonymous =
+          new AnonymousAuthenticationToken(
+              "key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
+
+      assertThat(resolveFromTheContext(anonymous)).isSameAs(ClewIdentity.ANONYMOUS);
+    }
+
+    @Test
+    void an_unauthenticated_token_is_anonymous() {
+      Authentication pending = UsernamePasswordAuthenticationToken.unauthenticated("eve", "pw");
+
+      assertThat(resolveFromTheContext(pending)).isSameAs(ClewIdentity.ANONYMOUS);
     }
   }
 
@@ -187,6 +250,15 @@ class JwtIdentityResolverTest {
                           .claim("mixed", List.of("a", 1))
                           .claim("nulls", Arrays.asList("a", null))
                           .claim("object", new Object())))
+          .isEmpty();
+    }
+
+    @Test
+    void non_finite_numbers_are_dropped() {
+      assertThat(
+              claims(
+                  List.of("nan", "inf"),
+                  jwt -> jwt.claim("nan", Double.NaN).claim("inf", Float.POSITIVE_INFINITY)))
           .isEmpty();
     }
 

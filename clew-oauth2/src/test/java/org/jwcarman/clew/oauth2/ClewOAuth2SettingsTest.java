@@ -162,6 +162,25 @@ class ClewOAuth2SettingsTest {
           .hasMessageContaining(RESOURCE_PROPERTY)
           .hasMessageContaining("fragment");
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://u:p@mcp.example.com/mcp", "https://u@mcp.example.com/mcp"})
+    void must_not_have_userinfo(String resource) {
+      assertThatThrownBy(() -> withResource(resource))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(RESOURCE_PROPERTY)
+          .hasMessageContaining("user information")
+          .hasMessageNotContaining("u:p");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://mcp.example.com/mcp?tenant=a", "https://mcp.example.com/mcp?"})
+    void must_not_have_a_query(String resource) {
+      assertThatThrownBy(() -> withResource(resource))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(RESOURCE_PROPERTY)
+          .hasMessageContaining("query");
+    }
   }
 
   @Nested

@@ -146,6 +146,47 @@ class AudienceCheckingJwtDecoderTest {
   }
 
   @Nested
+  class The_timestamps_are_checked_whatever_the_delegate_validates {
+
+    private final JwtDecoder lenient =
+        new AudienceCheckingJwtDecoder(Tokens.permissiveDecoder(), Tokens.RESOURCE);
+
+    private void assertRejectedByTheTimestamps(JwtClaimsSet.Builder claims) {
+      String token = Tokens.sign(claims);
+
+      assertThatThrownBy(() -> lenient.decode(token))
+          .isInstanceOf(JwtValidationException.class)
+          .hasMessageContaining("Jwt");
+    }
+
+    @Test
+    void an_expired_token_is_rejected() {
+      Instant past = Instant.now().minus(Duration.ofHours(1));
+
+      assertRejectedByTheTimestamps(
+          Tokens.valid().issuedAt(past.minus(Duration.ofMinutes(5))).expiresAt(past));
+    }
+
+    @Test
+    void a_token_not_yet_valid_is_rejected() {
+      assertRejectedByTheTimestamps(
+          Tokens.valid().notBefore(Instant.now().plus(Duration.ofMinutes(5))));
+    }
+
+    @Test
+    void a_minute_of_clock_skew_is_allowed() {
+      Instant now = Instant.now();
+      JwtClaimsSet.Builder claims =
+          Tokens.valid()
+              .issuedAt(now.minus(Duration.ofMinutes(5)))
+              .expiresAt(now.minus(Duration.ofSeconds(30)))
+              .notBefore(now.plus(Duration.ofSeconds(30)));
+
+      assertThat(lenient.decode(Tokens.sign(claims)).getSubject()).isEqualTo(Tokens.SUBJECT);
+    }
+  }
+
+  @Nested
   class The_delegates_validators_still_run {
 
     @Test

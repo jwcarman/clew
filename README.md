@@ -192,8 +192,8 @@ it. Its attributes hold the whole identity, written through clew's wire mapper a
 `{"identity":{"issuer":...,"subject":...,"claims":{...}}}`, with no `identity` for an anonymous
 caller. On every node, takeovers included, the handler's `ctx.identity()` is rebuilt from them,
 claims and all (null claims are dropped), with one Java type per JSON kind on every store: `String`,
-`Boolean`, `Long` for an integral number, `Double` for a fraction and `List<String>` for an array of
-strings. The claims are a snapshot taken when the task is created and never refreshed, so a handler
+`Boolean`, `Long` for an integral number (`BigInteger` past its range), `Double` for a fraction
+(`2.0` included) and `List<String>` for an array of strings. The claims are a snapshot taken when the task is created and never refreshed, so a handler
 that authorizes on them inside a task acts on the authority of that moment. A task whose rebuilt key
 is not exactly its owner fails with `-32603` and its handler never runs; that check catches an
 inconsistent record, not tampering, since the store is trusted. The claims sit in the store in plain
@@ -293,7 +293,7 @@ else needs a token.
 
 | Property | Default | Meaning |
 |---|---|---|
-| `clew.oauth2.resource` | none, required | This server's resource identifier: an absolute `https` URI (`http` only on `localhost` or `127.0.0.1`), no fragment. Every token's `aud` must contain it exactly |
+| `clew.oauth2.resource` | none, required | This server's resource identifier: an absolute `https` URI (`http` only on `localhost` or `127.0.0.1`), with no user information, query or fragment. Every token's `aud` must contain it exactly |
 | `clew.oauth2.authorization-servers` | the `issuer-uri` | The servers listed in the metadata; at least one is required |
 | `clew.oauth2.scopes` | none | Scopes the metadata and challenges advertise; never `offline_access` |
 | `clew.oauth2.identity-claims` | none | Token claims copied into `ClewIdentity.claims()` |
@@ -302,8 +302,9 @@ A value that breaks its rule fails startup, naming the property.
 
 ### What a token must have
 
-- A valid signature and the `JwtDecoder`'s own checks (`exp` and `nbf` windows, and the issuer when
-  `issuer-uri` is set).
+- A valid signature and the `JwtDecoder`'s own checks (the issuer when `issuer-uri` is set).
+- `exp` and `nbf` windows, with 60 seconds of clock skew. clew checks them itself, so they hold even
+  when your decoder's own validator replaced Spring's defaults.
 - `exp`, `iss` and `sub`, the last two non-blank strings.
 - `clew.oauth2.resource` in `aud`, matched exactly: no case folding, no trailing-slash matching.
   The check is always on and has no property to turn it off.
@@ -333,7 +334,8 @@ the RFC 9728 §3.1 URL: the well-known segment goes between the host and the res
 a servlet context path (`/app`) it names where the application serves the metadata,
 `https://mcp.example.com/app/.well-known/oauth-protected-resource/mcp`. A client that skips the
 header and builds the §3.1 URL itself then needs a proxy that maps the host-root URL to that one.
-With a servlet path (`spring.mvc.servlet.path`), the endpoint is `clew.http.path` below it.
+With a servlet path (`spring.mvc.servlet.path`, or the path of a `DispatcherServlet` registration of
+your own), the endpoint is `clew.http.path` below it.
 
 Behind a proxy, set Boot 4.2's `server.request.header.forwarded.*` properties (for example
 `strategy=framework`, and `use-prefix=true` for `X-Forwarded-Prefix`) so the application sees the
@@ -356,8 +358,13 @@ SecurityFilterChain security(HttpSecurity http, ClewOAuth2Configurer clew) {
 ```
 
 - **Authentication is required on the MCP path by construction.** The configurer adds a filter that
-  gives an anonymous request to `clew.http.path` the 401 challenge, so `permitAll()` or no rules at
-  all cannot open it. Open the metadata URLs yourself, as above.
+  gives an anonymous request to `clew.http.path`, and to every path below it such as `/mcp/`, the
+  401 challenge, so `permitAll()`, no rules at all, or a later filter that strips a trailing slash
+  (Spring's `UrlHandlerFilter`) cannot open it. Open the metadata URLs yourself, as above.
+- **Any authentication satisfies that filter.** Session login, HTTP Basic or remember-me on the same
+  chain pass it too, and give an identity with no issuer, keyed `[null,"<name>"]`. With session
+  login, exempting `/mcp` from CSRF leans on the transport's required headers and JSON content type.
+  Prefer a stateless chain for `/mcp` that takes bearer tokens only.
 - **Startup fails closed.** It fails, naming the fix, when:
   - no Spring Security filter chain is registered: keep `spring-boot-security` and its
     auto-configuration, or register the chain with `@EnableWebSecurity`
@@ -395,7 +402,14 @@ public String whoami(ClewContext ctx) {
 A claim is copied when it has one of these kinds: `String`, `Boolean`, `Long` (`BigInteger` past its
 range), `Double`, `List<String>`. An `Instant` such as `exp`, `iat` or `nbf` becomes its epoch
 second as a `Long`. Anything else, `null` included, is left out. Claims are copied once, when the
-request arrives; the token itself is never copied.
+request arrives; the token itself is never copied. The caller is the request's user principal or,
+without one, the authenticated `Authentication` in Spring Security's context.
+
+These kinds are `ClewIdentity`'s own contract, so a `ClewIdentityResolver` of your own gets the same
+claims on a plain call and in a task. Its constructor turns `Integer`, `Short` and `Byte` into
+`Long` and `Float` into `Double`, copies a `List<String>` into an immutable list, and rejects any
+other value with `IllegalArgumentException`. It also rejects a blank subject, and claims or an
+issuer without a subject. `ClewIdentity.normalizeClaim` applies the same rule to one value.
 
 A task belongs to the caller's issuer and subject, so a second user cannot read, update or cancel
 it. A task's `ctx.identity()` is the snapshot taken when it was created, claims included, on every

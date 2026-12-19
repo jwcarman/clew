@@ -406,6 +406,8 @@ class KeycloakIT {
       HttpResponse<String> unknown = taskGet(bob, UUID.randomUUID().toString());
 
       assertThat(own.get(STATUS).asString()).isEqualTo("completed");
+      // The task ran as its creator: the handler saw alice's identity after the handoff.
+      assertThat(own.toString()).contains("Remembered " + ALICE);
       assertThat(stranger.statusCode()).isEqualTo(unknown.statusCode());
       JsonNode strangerError = JSON.readTree(stranger.body()).get(ERROR);
       assertThat(strangerError.get("code").asInt()).isEqualTo(-32602);

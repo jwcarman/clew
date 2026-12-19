@@ -36,6 +36,11 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  * authorization rules say: an anonymous one gets the bearer challenge. It runs after every
  * authentication filter, so a valid bearer token, or any other authentication the chain does, has
  * been read by then.
+ *
+ * <p>It guards the path and everything below it, {@code /mcp} and {@code /mcp/**} (every path when
+ * the MCP path is {@code /}), so that a filter later in the servlet chain that maps {@code /mcp/}
+ * to {@code /mcp}, such as Spring's {@code UrlHandlerFilter}, cannot bring an anonymous request to
+ * the endpoint.
  */
 final class McpAuthenticationFilter implements Filter {
 
@@ -51,7 +56,10 @@ final class McpAuthenticationFilter implements Filter {
    * @param entryPoint the bearer challenge an anonymous request gets
    */
   McpAuthenticationFilter(String mcpPath, AuthenticationEntryPoint entryPoint) {
-    this.mcp = PathPatternRequestMatcher.withDefaults().matcher(mcpPath);
+    // A path pattern ending in /** matches the path itself too.
+    this.mcp =
+        PathPatternRequestMatcher.withDefaults()
+            .matcher("/".equals(mcpPath) ? "/**" : mcpPath + "/**");
     this.entryPoint = entryPoint;
   }
 
