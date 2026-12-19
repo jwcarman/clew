@@ -390,19 +390,22 @@ public class ClewEngineAutoConfiguration {
       CompletionRegistry completions,
       HandlerFailures failures,
       StringConverter strings,
+      ClewHandlerScanner.Execution execution) {
+    return new ClewHandlerScanner.HandlerServices(
+        tools, prompts, resources, completions, failures, strings, execution);
+  }
+
+  /**
+   * How handlers run: the replay, the task services, and the method-security access when Spring
+   * Security supplies one, else every handler open.
+   */
+  @Bean
+  ClewHandlerScanner.Execution clewHandlerExecution(
       Replay replay,
       ObjectProvider<ToolHandlers.Tasks> tasks,
       ObjectProvider<HandlerAccess> access) {
-    return new ClewHandlerScanner.HandlerServices(
-        tools,
-        prompts,
-        resources,
-        completions,
-        failures,
-        strings,
-        replay,
-        tasks,
-        access.getIfAvailable(() -> HandlerAccess.OPEN));
+    return new ClewHandlerScanner.Execution(
+        replay, tasks, access.getIfAvailable(() -> HandlerAccess.OPEN));
   }
 
   /** The heartbeat's executor, shut down with the runner that uses it. */

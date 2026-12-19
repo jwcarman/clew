@@ -147,12 +147,17 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       boolean validateInput) {}
 
   /**
+   * How a registered handler is run: the replay that begins each round of a request that may ask
+   * for input, what runs a task tool as a task, which is asked for only when some tool is one, and
+   * the access that gives each handler its gate.
+   */
+  record Execution(Replay replay, ObjectProvider<ToolHandlers.Tasks> tasks, HandlerAccess access) {}
+
+  /**
    * Everything the scanner registers handlers with: the tool collaborators, the prompt, resource
    * and completion registries, the failure policy of prompts, resources and completions, {@code
-   * strings}, which converts the arguments of prompts, resource templates and completers, and the
-   * replay that begins each round of a request that may ask for input, what runs a task tool as a
-   * task, which is asked for only when some tool is one, and the access that gives each handler its
-   * gate.
+   * strings}, which converts the arguments of prompts, resource templates and completers, and how
+   * each handler is run.
    */
   record HandlerServices(
       ToolServices tools,
@@ -161,9 +166,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       CompletionRegistry completions,
       HandlerFailures failures,
       StringConverter strings,
-      Replay replay,
-      ObjectProvider<ToolHandlers.Tasks> tasks,
-      HandlerAccess access) {}
+      Execution execution) {}
 
   /**
    * The two mappers: {@code wire} is clew's own, which writes the MCP results; {@code binding} is
@@ -222,9 +225,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.completions = services.completions();
     this.failures = services.failures();
     this.strings = services.strings();
-    this.replay = services.replay();
-    this.taskServices = services.tasks();
-    this.access = services.access();
+    this.replay = services.execution().replay();
+    this.taskServices = services.execution().tasks();
+    this.access = services.execution().access();
     this.methods = methods;
     this.replayKeys = replayKeys;
     this.identity = identity;
