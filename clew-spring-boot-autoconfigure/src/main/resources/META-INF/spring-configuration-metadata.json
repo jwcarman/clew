@@ -180,7 +180,7 @@
     {
       "name": "clew.tasks.max-active",
       "type": "int",
-      "description": "The most active tasks, neither terminal nor expired, across the cluster; at least 1. A task tool call over it fails with JSON-RPC error -32000 \"Too many active tasks\", and no task is stored. The cap is soft: concurrent calls may pass it by a few.",
+      "description": "The most active tasks, neither terminal nor expired, across the cluster; at least 1. A task tool call over it fails with JSON-RPC error -32000 \"Too many active tasks\", and no task is stored. A node never passes it; calls racing on other nodes at the same instant can, by about one per node. Finished tasks do not count.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
       "defaultValue": 10000
     },

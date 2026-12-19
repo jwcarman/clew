@@ -180,8 +180,8 @@ public record ClewProperties(
    *     attempts" instead of running it
    * @param maxActive the most active tasks, neither terminal nor expired, across the cluster,
    *     10,000 by default; at least 1. A task tool call over it fails with JSON-RPC error -32000
-   *     "Too many active tasks", and no task is stored. The cap is soft: concurrent calls may pass
-   *     it by a few
+   *     "Too many active tasks", and no task is stored. A node never passes it; calls racing on
+   *     other nodes at the same instant can, by about one per node. Finished tasks do not count
    * @param maxActivePerOwner the most active tasks of one owner, 100 by default; at least 1. The
    *     anonymous tasks count as one owner. Over it, a call fails as over {@code maxActive}
    */

@@ -55,9 +55,10 @@ public record TaskSettings(
    *     ran, count no attempt
    * @param maxActive the most active tasks, neither terminal nor expired, across the cluster
    *     ({@code max-active}); at least 1. A task tool call that would go past it is refused before
-   *     its task is created. The cap is soft: concurrent calls may pass it by a few
+   *     its task is created. A node never passes it; calls racing on other nodes at the same
+   *     instant can, by about one per node. Finished tasks do not count
    * @param maxActivePerOwner the most active tasks of one owner ({@code max-active-per-owner}); at
-   *     least 1. The anonymous tasks count as one owner. Soft, as {@code maxActive} is
+   *     least 1. The anonymous tasks count as one owner. It holds as {@code maxActive} does
    */
   public record Limits(
       int maxRunning,

@@ -175,9 +175,11 @@ for the restarts and rolling deploys a task may live through.
 every anonymous caller counted as one owner, and `clew.tasks.max-active` (default `10000`, at
 least 1) caps them across the cluster. Both are checked when a task tool hands off, before the task
 is created: over either, `tools/call` fails with JSON-RPC error `-32000` "Too many active tasks"
-and nothing is stored. The check reads the store's counts and then creates, so concurrent calls
-may pass a cap by a few: the caps are soft. They bound what an unauthenticated caller can pin in
-the store; they are no substitute for authentication or rate limiting.
+and nothing is stored. A node holds a lock across the count and the create, so calls on one node
+never pass a cap; calls racing on other nodes at the same instant can, by about one per node. The
+caps bound active tasks only: a finished task is not counted and stays in the store until its ttl,
+journal (up to `clew.tasks.max-journal-size`, 1 MiB by default) and all. They are no substitute
+for authentication or rate limiting.
 
 **Expiry.** A task past its ttl is gone: `tasks/get`, `tasks/update` and `tasks/cancel` treat it as
 unknown on every store, whether or not the store has deleted it yet. Status messages are stored

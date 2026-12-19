@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewContext;
@@ -107,6 +108,8 @@ public final class ToolHandlers {
   private final Tasks tasks;
   private final TaskResults taskResults;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
+  // Serializes the active-task cap check with the create, so this node never passes a cap.
+  private final ReentrantLock startLock = new ReentrantLock();
 
   /**
    * What runs task tools as tasks.
@@ -323,13 +326,14 @@ public final class ToolHandlers {
    * it needs (the caller's principal as its owner, the client's capabilities) from the request now,
    * since a node that takes it over has no request. Its attributes are empty.
    *
-   * <p>The active-task caps are checked first, so a refused call stores nothing.
+   * <p>The active-task caps are checked first, so a refused call stores nothing. The check and the
+   * create run under one node-wide lock, so concurrent calls on this node cannot pass a cap
+   * together; only calls racing on other nodes at the same instant can, by about one each.
    */
   private JsonNode startTask(
       RegisteredTool tool, ClewTask options, Round round, RequestContext ctx) {
     TaskSettings settings = tasks.settings();
     Instant now = tasks.clock().instant();
-    requireRoomForTask(ctx.principal(), now);
     TaskRequest request =
         new TaskRequest(
             tool.signature().name(),
@@ -340,20 +344,25 @@ public final class ToolHandlers {
             options.onTakeover(),
             now,
             settings.ttl());
-    // The runner stores the task and runs it, or leaves it to a takeover when this node is full.
-    TaskRecord created =
-        tasks
-            .runner()
-            .handOff(
-                TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson()),
-                taskWork(tool));
+    TaskRecord initial =
+        TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson());
+    TaskRecord created;
+    // Held across a count and a create only: neither waits on a client.
+    startLock.lock();
+    try {
+      requireRoomForTask(ctx.principal(), now);
+      // The runner stores the task and runs it, or leaves it to a takeover when this node is full.
+      created = tasks.runner().handOff(initial, taskWork(tool));
+    } finally {
+      startLock.unlock();
+    }
     return taskResults.created(created, settings);
   }
 
   /**
    * Refuses a new task when its owner, or the cluster, already has as many active tasks as the caps
-   * allow. The counts are a snapshot, so concurrent calls may pass a cap by a few: the caps are
-   * soft.
+   * allow. Callers hold the start lock, so this node never passes a cap; calls racing on other
+   * nodes at the same instant can, by about one per node.
    *
    * @throws JsonRpcException.ProtocolError -32000 "Too many active tasks" over either cap
    */

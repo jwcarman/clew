@@ -263,9 +263,9 @@ public interface TaskStore {
    * <p>The owner's count holds only the tasks whose owner is {@code owner}, compared exactly as
    * {@link #resume} and {@link #cancel} compare it (null counts the anonymous tasks, as one owner).
    * Both counts are read together, so the owner's never exceeds the total. The counts are a
-   * snapshot: a create that races the count may or may not be in it, so a cap checked against them
-   * is a soft one. Nothing about any task changes, though a store may drop bookkeeping of tasks
-   * that have expired at {@code now}.
+   * snapshot: a create that races the count may or may not be in it. The engine serializes the
+   * count and the create on one node, so only creates on other nodes can race it. Nothing about any
+   * task changes, though a store may drop bookkeeping of tasks that have expired at {@code now}.
    *
    * @param owner the owner whose tasks are counted, or null for the anonymous ones
    * @param now the time to judge expiry by

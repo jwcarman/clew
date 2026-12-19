@@ -33,9 +33,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,6 +64,7 @@ import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
@@ -204,6 +207,7 @@ class ToolHandlersTaskTest {
   private static final class CountingStore implements TaskStore {
     private final TaskStore delegate;
     private final List<String> created = new CopyOnWriteArrayList<>();
+    private volatile CountDownLatch countGate;
 
     CountingStore(TaskStore delegate) {
       this.delegate = delegate;
@@ -281,7 +285,27 @@ class ToolHandlersTaskTest {
 
     @Override
     public ActiveCounts countActive(String owner, Instant now) {
+      CountDownLatch gate = countGate;
+      if (gate != null) {
+        holdAt(gate);
+      }
       return delegate.countActive(owner, now);
+    }
+
+    /**
+     * Holds a counting caller until every caller of the gate has counted, or a short while has
+     * passed: unserialized callers all count before any creates, serialized ones each wait it out.
+     */
+    private static void holdAt(CountDownLatch gate) {
+      gate.countDown();
+      try {
+        if (!gate.await(250, TimeUnit.MILLISECONDS)) {
+          return;
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("Interrupted at the count gate", e);
+      }
     }
   }
 
@@ -693,6 +717,87 @@ class ToolHandlersTaskTest {
       storeActive(null, 100);
 
       assertRefused(null);
+    }
+
+    @Test
+    void a_task_handed_off_after_an_elicitation_round_is_refused_over_the_cap() {
+      String state = call(DECLARING, "{\"name\":\"ask-then-work\"}").get("requestState").asString();
+      storeActive(ALICE, 100);
+
+      JsonRpcError error =
+          callForError(
+              client(DECLARING, ALICE),
+              "{\"name\":\"ask-then-work\",\"requestState\":\""
+                  + state
+                  + "\",\"inputResponses\":"
+                  + ADA
+                  + "}");
+
+      assertThat(error.code()).isEqualTo(-32000);
+      assertThat(error.message()).isEqualTo("Too many active tasks");
+      assertThat(store.created).isEmpty();
+      assertThat(bean.work).hasValue(0);
+    }
+
+    @Test
+    void a_task_tool_without_a_context_is_refused_over_the_cap() {
+      storeActive(ALICE, 100);
+
+      JsonRpcError error = callForError(client(DECLARING, ALICE), "{\"name\":\"bare\"}");
+
+      assertThat(error.code()).isEqualTo(-32000);
+      assertThat(error.message()).isEqualTo("Too many active tasks");
+      assertThat(store.created).isEmpty();
+      assertThat(bean.bareThreads).isEmpty();
+    }
+
+    @Test
+    void a_burst_on_one_node_never_exceeds_the_cap() throws Exception {
+      storeActive(ALICE, 99);
+      int burst = 4;
+      store.countGate = new CountDownLatch(burst);
+      CountDownLatch start = new CountDownLatch(1);
+      List<JsonRpcResponse> responses = new CopyOnWriteArrayList<>();
+      List<Thread> callers = new ArrayList<>();
+      for (int i = 0; i < burst; i++) {
+        callers.add(Thread.ofVirtual().start(() -> responses.addAll(callAfter(start))));
+      }
+
+      start.countDown();
+      for (Thread caller : callers) {
+        assertThat(caller.join(Duration.ofSeconds(5))).isTrue();
+      }
+
+      assertThat(store.created).hasSize(1);
+      assertThat(responses).hasSize(burst);
+      assertThat(responses).filteredOn(JsonRpcResult.class::isInstance).hasSize(1);
+      assertThat(responses)
+          .filteredOn(JsonRpcError.class::isInstance)
+          .extracting(response -> ((JsonRpcError) response).code())
+          .containsOnly(-32000)
+          .hasSize(burst - 1);
+    }
+
+    /**
+     * Calls work-then-ask as Alice once {@code start} opens, with a sink of its own. Its task waits
+     * for input, so it stays active.
+     */
+    private List<JsonRpcResponse> callAfter(CountDownLatch start) {
+      try {
+        start.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("Interrupted before the burst", e);
+      }
+      RecordingSink own = new RecordingSink();
+      engine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(7),
+              "tools/call",
+              json.readTree("{\"name\":\"work-then-ask\"}")),
+          client(DECLARING, ALICE),
+          own);
+      return own.responses();
     }
 
     @Test
