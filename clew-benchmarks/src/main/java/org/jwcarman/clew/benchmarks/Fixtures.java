@@ -36,6 +36,7 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
+import org.jwcarman.clew.model.Implementation;
 import org.jwcarman.clew.model.ProtocolVersion;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -55,9 +56,17 @@ final class Fixtures {
   private Fixtures() {}
 
   /**
+   * The server info the auto-configured engine stamps on every response by default: name, version
+   * and no icons.
+   */
+  private static final Implementation SERVER_INFO =
+      new Implementation("clew-benchmarks", null, "0.1.0", null, null, null);
+
+  /**
    * Returns an engine whose registry holds the given tools, wired as the auto-configuration does:
-   * the wire mapper for the wire and the application mapper for every typed value. When {@code
-   * ClewEngineAutoConfiguration} changes how it builds these, change this to match.
+   * the wire mapper for the wire and the application mapper for every typed value, and the server
+   * info stamped on every response. When {@code ClewEngineAutoConfiguration} changes how it builds
+   * these, change this to match.
    */
   static ClewEngine engine(List<RegisteredTool> tools) {
     ToolRegistry registry = new ToolRegistry();
@@ -77,7 +86,7 @@ final class Fixtures {
             WIRE,
             replay)
         .registerWith(methods);
-    return new ClewEngine(methods);
+    return new ClewEngine(methods, WIRE.valueToTree(SERVER_INFO));
   }
 
   /** Returns the fixture tool whose method is {@code methodName}. */

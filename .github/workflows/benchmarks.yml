@@ -63,7 +63,8 @@ jobs:
 
       - name: Check that all three benchmarks are registered
         # The benchmark classes are compiled in a separate pass named by *Benchmark.java; one that
-        # slipped out of it would silently never run.
+        # slipped out of it would silently never run. The names are listed by hand: a new
+        # benchmark must be added to the list below (and the step's name updated).
         run: |
           java -jar clew-benchmarks/target/clew-benchmarks.jar -l > benchmark-list.txt
           cat benchmark-list.txt

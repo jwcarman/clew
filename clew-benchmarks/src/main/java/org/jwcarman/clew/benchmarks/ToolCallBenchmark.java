@@ -61,7 +61,7 @@ public class ToolCallBenchmark {
     noArguments = new Exchange(engine, Fixtures.toolsCall("ping", null));
     recordArgument = new Exchange(engine, Fixtures.toolsCall("place-order", ORDER));
     noArguments.requireText("pong");
-    recordArgument.requireText("o-1 for Ada");
+    recordArgument.requireStructured("customer", "Ada");
   }
 
   /** Calls a tool that returns a constant string. */
@@ -70,7 +70,7 @@ public class ToolCallBenchmark {
     return noArguments.run();
   }
 
-  /** Calls a tool that takes a nested record. */
+  /** Calls a tool that takes a nested record and returns a record. */
   @Benchmark
   public byte[] toolsCallRecordArgument() {
     return recordArgument.run();

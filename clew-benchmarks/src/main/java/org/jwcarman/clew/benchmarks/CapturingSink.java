@@ -19,7 +19,10 @@ import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 
-/** Keeps the final response of one request and drops notifications. */
+/**
+ * Keeps the final response of one request and drops notifications. {@link #take()} clears it, so a
+ * run that sends nothing cannot pass off the previous run's response as its own.
+ */
 final class CapturingSink implements ResponseSink {
 
   private JsonRpcResponse response;
@@ -34,8 +37,10 @@ final class CapturingSink implements ResponseSink {
     this.response = r;
   }
 
-  /** Returns the response the engine sent, or null if it sent none. */
-  JsonRpcResponse response() {
-    return response;
+  /** Returns the response the engine sent since the last call, or null if it sent none. */
+  JsonRpcResponse take() {
+    JsonRpcResponse taken = response;
+    response = null;
+    return taken;
   }
 }

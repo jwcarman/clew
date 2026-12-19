@@ -27,9 +27,12 @@ import tools.jackson.databind.JsonNode;
 /**
  * One request's whole trip below the HTTP layer, as {@code ClewHttpController} makes it: parse the
  * request bytes, build the request context from the request's {@code _meta}, hand it to {@code
- * ClewEngine.handle}, and encode the response to bytes with the wire codec. Only what a real
- * request does not build per call is prepared up front: the engine, the request bytes and the
- * reusable sink.
+ * ClewEngine.handle}, which stamps the server info on the response, and encode the response to
+ * bytes with the wire codec. Only what a real request does not build per call is prepared up front:
+ * the engine, the request bytes and the reusable sink.
+ *
+ * <p>Left out, as small and constant costs of the HTTP layer: resolving the caller's identity,
+ * reading the {@code Mcp-Param-*} headers and validating the headers against the body.
  */
 final class Exchange {
 
@@ -50,7 +53,7 @@ final class Exchange {
       throw new IllegalStateException("The benchmarked message is not a request");
     }
     engine.handle(message, RequestContext.of(RequestMeta.parse(r.params())), sink);
-    JsonRpcResponse response = sink.response();
+    JsonRpcResponse response = sink.take();
     if (response == null) {
       throw new IllegalStateException("The engine sent no response");
     }
@@ -73,6 +76,18 @@ final class Exchange {
       throw new IllegalStateException("The first request returned a tool error: " + result);
     }
     return result;
+  }
+
+  /**
+   * Fails unless the response is a tool result whose {@code structuredContent} has {@code field}
+   * equal to {@code expected}.
+   */
+  void requireStructured(String field, String expected) {
+    String actual = requireResult().path("structuredContent").path(field).asString();
+    if (!expected.equals(actual)) {
+      throw new IllegalStateException(
+          "Expected " + field + " '" + expected + "' but got '" + actual + "'");
+    }
   }
 
   /** Fails unless the response is a tool result whose first text content is {@code expected}. */

@@ -15,9 +15,15 @@
  */
 package org.jwcarman.clew.benchmarks;
 
+import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.Hint;
 
-/** The tools the benchmarks call: one without arguments and one that binds a nested record. */
+/**
+ * The tools the benchmarks call: one without arguments, and one that binds a nested record and
+ * returns a record, so its listing carries an output schema, a hint and an icon as a real tool's
+ * would.
+ */
 public final class FixtureTools {
 
   /** The innermost level of the nested argument. */
@@ -35,9 +41,16 @@ public final class FixtureTools {
     return "pong";
   }
 
-  /** Takes a nested record, so binding and validation are on the request path. */
-  @ClewTool(description = "Accepts an order and confirms it")
-  public String placeOrder(Order order) {
-    return order.id() + " for " + order.customer().name();
+  /** The structured result of placing an order. */
+  public record Confirmation(String orderId, String customer, int quantity) {}
+
+  /**
+   * Takes a nested record and returns a record, so binding, validation and structured results are
+   * on the request path.
+   */
+  @ClewTool(description = "Accepts an order and confirms it", destructive = Hint.FALSE)
+  @ClewIcon(src = "https://example.com/order.png", mimeType = "image/png", sizes = "48x48")
+  public Confirmation placeOrder(Order order) {
+    return new Confirmation(order.id(), order.customer().name(), order.quantity());
   }
 }

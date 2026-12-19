@@ -44,7 +44,10 @@ public class ToolListBenchmark {
 
   private Exchange list;
 
-  /** Registers fifty tools, each with the nested-record schema, and checks all fifty are listed. */
+  /**
+   * Registers fifty tools, each with the nested-record input and output schemas, a hint and an
+   * icon, and checks all fifty are listed.
+   */
   @Setup
   public void setUp() {
     ClewEngine engine =
