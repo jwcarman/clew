@@ -275,7 +275,7 @@ compiling; data a store need not know about can travel in the attributes instead
 
 A client such as a desktop app or an IDE can launch the server as a subprocess and talk to it
 over standard input and output: newline-delimited JSON-RPC, one message per line. Add the stdio
-starter instead of the HTTP one, with Spring Boot's own starter for logging:
+starter instead of the HTTP one:
 
 ```xml
 <dependency>

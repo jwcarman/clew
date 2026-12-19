@@ -330,7 +330,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HTTP security defaults: with no configured allowlist only a missing or loopback `Origin` is
   accepted, request bodies are limited to 4 MiB, and requests time out after 5 minutes.
 - Spring Boot auto-configuration and `clew-streamable-http-spring-boot-starter`, the one
-  dependency to add for a server over Streamable HTTP. In `clew-spring-boot-autoconfigure`,
+  dependency to add for a server over Streamable HTTP. Both clew starters depend on
+  `spring-boot-starter`, as Boot's own starters do. In `clew-spring-boot-autoconfigure`,
   `clew-http` and Spring MVC are optional: without them the engine still starts. A user bean
   replaces clew's `ToolRegistry`, `ExceptionTranslators`, `StringConverter` or `ClewHttpSettings`
   (the first three live in internal packages, `org.jwcarman.clew.engine.tool` and
@@ -837,7 +838,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clew-stdio` and `clew-stdio-spring-boot-starter`: the MCP stdio transport, newline-delimited
   JSON-RPC on standard input and output, for clients that launch the server as a subprocess. The
   same handlers serve it and HTTP. Adding the starter turns it on; `clew.stdio.enabled=false`
-  turns it off. It brings no web stack and defaults `spring.main.web-application-type` to `none`.
+  turns it off. It brings no web stack (it does bring Logback, through `spring-boot-starter`) and
+  defaults `spring.main.web-application-type` to `none`.
   A web application (for example one with both clew starters) serves HTTP only and logs one INFO
   line saying stdio is off. In a `@SpringBootTest` it stays off unless `clew.stdio.enabled=true`.
 - The stdout guard: before logging starts, clew captures the real standard output for the stdio

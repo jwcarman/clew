@@ -33,6 +33,11 @@
     <description>Starter for an MCP server over the Streamable HTTP transport: brings Clew's API, engine, HTTP transport and auto-configuration onto the classpath</description>
 
     <dependencies>
+        <!-- Boot's starter convention: auto-configuration, logging (Logback) and SnakeYAML. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-api</artifactId>
@@ -63,6 +68,7 @@
                             <ignoredUnusedDeclaredDependencies combine.children="append">
                                 <!-- A starter has no code: it exists to bring these onto the classpath. -->
                                 <ignoredUnusedDeclaredDependency>org.jwcarman.clew:*</ignoredUnusedDeclaredDependency>
+                                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-starter</ignoredUnusedDeclaredDependency>
                             </ignoredUnusedDeclaredDependencies>
                         </configuration>
                     </execution>
