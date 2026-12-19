@@ -85,7 +85,7 @@ class StdioOutputGuardTest {
   }
 
   private void assertUntouched() {
-    assertThat(System.out).isSameAs(originalOut);
+    assertThat(originalOut).isSameAs(System.out);
   }
 
   private long infoLines() {
@@ -99,7 +99,7 @@ class StdioOutputGuardTest {
     void the_guard_redirects_system_out_to_stderr() {
       guard.postProcessEnvironment(environment, application(WebApplicationType.NONE));
 
-      assertThat(System.out).isSameAs(stderr);
+      assertThat(stderr).isSameAs(System.out);
       assertThat(StdioOutputGuard.protocolOut()).isSameAs(realStdout);
       assertThat(environment.getProperty(WEB_TYPE)).isEqualTo("none");
     }
@@ -113,7 +113,7 @@ class StdioOutputGuardTest {
       new StdioOutputGuard(ByteArrayOutputStream::new, () -> other, LOGS)
           .postProcessEnvironment(new MockEnvironment(), application(WebApplicationType.NONE));
 
-      assertThat(System.out).isSameAs(stderr);
+      assertThat(stderr).isSameAs(System.out);
       assertThat(StdioOutputGuard.protocolOut()).isSameAs(realStdout);
     }
 
@@ -122,7 +122,7 @@ class StdioOutputGuardTest {
       OutputStream captured = StdioOutputGuard.protocolOut();
 
       assertThat(captured).isNotNull();
-      assertThat(System.out).isNotSameAs(originalOut);
+      assertThat(originalOut).isNotSameAs(System.out);
     }
 
     @Test
@@ -142,7 +142,7 @@ class StdioOutputGuardTest {
 
       guard.postProcessEnvironment(environment, application);
 
-      assertThat(System.out).isSameAs(stderr);
+      assertThat(stderr).isSameAs(System.out);
       assertThat(environment.getProperty(WEB_TYPE)).isEqualTo("none");
     }
 
@@ -174,7 +174,7 @@ class StdioOutputGuardTest {
 
       guard.postProcessEnvironment(environment, application(WebApplicationType.SERVLET));
 
-      assertThat(System.out).isSameAs(stderr);
+      assertThat(stderr).isSameAs(System.out);
       assertThat(infoLines()).isZero();
     }
   }
@@ -234,7 +234,7 @@ class StdioOutputGuardTest {
 
       guard.postProcessEnvironment(environment, application(WebApplicationType.NONE));
 
-      assertThat(System.out).isSameAs(stderr);
+      assertThat(stderr).isSameAs(System.out);
     }
   }
 }

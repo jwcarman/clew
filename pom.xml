@@ -272,6 +272,20 @@
                         </compilerArgs>
                     </configuration>
                 </plugin>
+                <plugin>
+                    <!-- In a reactor run the engine's main classes are on the test path, and PIT's
+                         default targetTests (org.jwcarman.clew.*) would try each as a test class,
+                         failing on those whose optional annotation jars are absent. Every module
+                         downstream of the engine skips them; clew-engine, which owns its tests in
+                         that package, replaces this list with its own excludedTestClasses. -->
+                    <groupId>org.pitest</groupId>
+                    <artifactId>pitest-maven</artifactId>
+                    <configuration>
+                        <excludedTestClasses>
+                            <excludedTestClass>org.jwcarman.clew.engine.*</excludedTestClass>
+                        </excludedTestClasses>
+                    </configuration>
+                </plugin>
             </plugins>
         </pluginManagement>
     </build>

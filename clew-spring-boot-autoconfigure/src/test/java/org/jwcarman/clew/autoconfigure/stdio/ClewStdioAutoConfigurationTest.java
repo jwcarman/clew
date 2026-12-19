@@ -91,7 +91,7 @@ class ClewStdioAutoConfigurationTest {
   class Activation {
 
     @Test
-    void the_transport_starts_when_stdio_is_on_the_classpath() throws Exception {
+    void the_transport_starts_when_stdio_is_on_the_classpath() {
       runner(CALL)
           .run(context -> {
             assertThat(context).hasSingleBean(StdioTransport.class);
@@ -196,7 +196,7 @@ class ClewStdioAutoConfigurationTest {
   class Lifecycle {
 
     @Test
-    void eof_closes_the_context() throws Exception {
+    void eof_closes_the_context() {
       runner(CALL)
           .run(context -> {
             ConfigurableApplicationContext source = context.getSourceApplicationContext();

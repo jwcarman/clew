@@ -125,4 +125,24 @@ class LineReaderTest {
       assertThat(reader.next()).isInstanceOf(End.class);
     }
   }
+
+  @Nested
+  class MessageValue {
+
+    @Test
+    void equality_and_hash_follow_the_content_of_the_bytes() {
+      Message one = new Message(new byte[] {1, 2});
+
+      assertThat(one)
+          .isEqualTo(new Message(new byte[] {1, 2}))
+          .hasSameHashCodeAs(new Message(new byte[] {1, 2}))
+          .isNotEqualTo(new Message(new byte[] {1, 3}))
+          .isNotEqualTo("not a message");
+    }
+
+    @Test
+    void to_string_shows_the_bytes() {
+      assertThat(new Message(new byte[] {1, 2})).hasToString("Message[1, 2]");
+    }
+  }
 }

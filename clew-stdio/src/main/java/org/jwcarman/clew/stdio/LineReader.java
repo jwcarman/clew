@@ -32,17 +32,25 @@ final class LineReader {
   /** What {@link #next()} returns. */
   sealed interface Line permits Message, Oversized, End {}
 
-  /** A line within the limit, without its line ending. */
-  static final class Message implements Line {
-    private final byte[] bytes;
-
-    Message(byte[] bytes) {
-      this.bytes = bytes;
+  /**
+   * A line within the limit, without its line ending. Equality is by the bytes' content.
+   *
+   * @param bytes the line's bytes
+   */
+  record Message(byte[] bytes) implements Line {
+    @Override
+    public boolean equals(Object other) {
+      return other instanceof Message message && Arrays.equals(bytes, message.bytes);
     }
 
-    /** Returns the line's bytes, without its line ending. */
-    byte[] bytes() {
-      return bytes;
+    @Override
+    public int hashCode() {
+      return Arrays.hashCode(bytes);
+    }
+
+    @Override
+    public String toString() {
+      return "Message" + Arrays.toString(bytes);
     }
   }
 
@@ -83,18 +91,21 @@ final class LineReader {
     boolean overflowed = false;
     while (true) {
       if (position == limit && !fill()) {
-        return overflowed || length > 0 ? finish(overflowed) : new End();
+        return atEnd(overflowed);
       }
       int newline = indexOfNewline();
       int end = newline < 0 ? limit : newline;
-      if (!overflowed) {
-        overflowed = !append(end - position);
-      }
+      overflowed = overflowed || !append(end - position);
       position = newline < 0 ? limit : newline + 1;
       if (newline >= 0) {
         return finish(overflowed);
       }
     }
+  }
+
+  /** The result when the input ends: the unterminated last line, if there is one, else the end. */
+  private Line atEnd(boolean overflowed) {
+    return overflowed || length > 0 ? finish(overflowed) : new End();
   }
 
   /** Refills the buffer; returns false at the end of the input. */
