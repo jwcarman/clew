@@ -269,10 +269,12 @@ public final class ToolHandlers {
     } else if (!arguments.isObject()) {
       throw new JsonRpcException.InvalidParams("tools/call arguments must be an object");
     }
-    requireHeaders(
-        headerArguments.getOrDefault(tool.signature().name(), List.of()),
-        arguments,
-        ctx.paramHeaders());
+    if (ctx.carriesHeaders()) {
+      requireHeaders(
+          headerArguments.getOrDefault(tool.signature().name(), List.of()),
+          arguments,
+          ctx.paramHeaders());
+    }
     ReplayRequest request =
         ReplayRequest.of("tools/call", tool.signature().name(), arguments, params);
     Optional<ClewTask> task = tool.taskOptions();

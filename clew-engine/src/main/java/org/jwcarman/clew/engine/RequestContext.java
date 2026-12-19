@@ -30,18 +30,32 @@ import org.jwcarman.clew.api.ClewIdentity;
  *     treated as empty, and the map is copied defensively
  * @param attributes transport-private attributes; null is treated as empty, and the map is copied
  *     defensively (so it must not contain null values)
+ * @param carriesHeaders whether the transport carries HTTP headers at all. {@code Mcp-Param-*}
+ *     headers (SEP-2243) are an HTTP mechanism: when this is false, as over stdio, a tool's header
+ *     requirements are not enforced. True for every context but one made by {@link
+ *     #withoutHeaders()}
  */
 public record RequestContext(
     RequestMeta meta,
     ClewIdentity identity,
     Map<String, String> paramHeaders,
-    Map<String, Object> attributes) {
+    Map<String, Object> attributes,
+    boolean carriesHeaders) {
 
   /** Defensively copies the maps, and reads a null identity as anonymous. */
   public RequestContext {
     identity = identity == null ? ClewIdentity.ANONYMOUS : identity;
     paramHeaders = paramHeaders == null ? Map.of() : Map.copyOf(paramHeaders);
     attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
+  }
+
+  /** Creates a context for a transport that carries headers. */
+  public RequestContext(
+      RequestMeta meta,
+      ClewIdentity identity,
+      Map<String, String> paramHeaders,
+      Map<String, Object> attributes) {
+    this(meta, identity, paramHeaders, attributes, true);
   }
 
   /** Returns an unauthenticated context with no headers or attributes. */
@@ -59,12 +73,20 @@ public record RequestContext(
 
   /** Returns a copy with the given identity; null means anonymous. */
   public RequestContext withIdentity(ClewIdentity identity) {
-    return new RequestContext(meta, identity, paramHeaders, attributes);
+    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders);
   }
 
   /** Returns a copy with the given {@code Mcp-Param-*} header values. */
   public RequestContext withParamHeaders(Map<String, String> paramHeaders) {
-    return new RequestContext(meta, identity, paramHeaders, attributes);
+    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders);
+  }
+
+  /**
+   * Returns a copy for a transport that carries no headers, such as stdio: it has no {@code
+   * Mcp-Param-*} values, and header requirements are not enforced for it.
+   */
+  public RequestContext withoutHeaders() {
+    return new RequestContext(meta, identity, Map.of(), attributes, false);
   }
 
   /** Returns the protocol version declared for this request, or null if there is no meta. */

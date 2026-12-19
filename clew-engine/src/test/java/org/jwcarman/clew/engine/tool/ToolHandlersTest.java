@@ -1249,6 +1249,21 @@ class ToolHandlersTest {
     }
 
     @Test
+    void header_requirements_apply_only_when_headers_are_carried() {
+      String arguments = "{\"name\":\"route\",\"arguments\":{\"region\":\"us\",\"query\":\"q\"}}";
+
+      send("tools/call", arguments, CTX.withoutHeaders());
+      send("tools/call", arguments, CTX);
+
+      assertThat(sink.responses()).hasSize(2);
+      assertThat(
+              ((JsonRpcResult) sink.responses().get(0)).result().at("/content/0/text").asString())
+          .isEqualTo("us null null q");
+      assertThat(((JsonRpcError) sink.responses().get(1)).code())
+          .isEqualTo(ErrorCodes.HEADER_MISMATCH);
+    }
+
+    @Test
     void a_null_argument_expects_no_header() {
       route("{\"region\":\"r\",\"priority\":null,\"query\":\"q\"}", Map.of("region", "r"));
 
