@@ -26,6 +26,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -48,6 +49,7 @@ import org.springframework.boot.context.event.ApplicationStartedEvent;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -117,6 +119,22 @@ class ClewStdioAutoConfigurationTest {
     void it_backs_off_in_a_spring_boot_test_context() {
       runner("")
           .withPropertyValues(StdioActivation.TEST_CONTEXT + "=true")
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(StdioTransport.class);
+            assertThat(context).doesNotHaveBean(ApplicationRunner.class);
+          });
+    }
+
+    @Test
+    void it_backs_off_in_a_test_slice() {
+      runner("")
+          .withInitializer(context ->
+              context
+                  .getEnvironment()
+                  .getPropertySources()
+                  .addFirst(
+                      new MapPropertySource(StdioActivation.INLINED_TEST_PROPERTIES, Map.of())))
           .run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).doesNotHaveBean(StdioTransport.class);

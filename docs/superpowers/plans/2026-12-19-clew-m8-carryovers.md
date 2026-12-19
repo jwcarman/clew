@@ -25,6 +25,8 @@ Items left open by M8 (the stdio transport, `clew-stdio`).
 - `StdioOutputGuard`'s static `captured` and `LOCK` must not be initialized at build time, or the
   image would hold a build-time `FileDescriptor.out` stream. Check also that the
   `spring.factories` EPP gets constructor hints for its `DeferredLogFactory` constructor.
+- The guard constructor takes a `DeferredLogFactory`: check that a native binary instantiates the
+  `spring.factories` `EnvironmentPostProcessor` through that constructor.
 
 ## Behaviour to know
 

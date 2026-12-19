@@ -15,15 +15,17 @@
  */
 package org.jwcarman.clew.autoconfigure.stdio;
 
-import org.springframework.core.env.PropertyResolver;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.Environment;
 
 /**
  * Decides whether the stdio transport is wanted, for both {@link StdioOutputGuard} and {@link
  * ClewStdioAutoConfiguration}, so the two never disagree.
  *
  * <p>An explicit {@code clew.stdio.enabled} always wins. Without one, the transport is on, except
- * inside a {@code @SpringBootTest} context: there standard input and output belong to the test
- * runner (Surefire's command pipe and event channel), so serving them would hang the test.
+ * inside a Spring Boot test context (a {@code @SpringBootTest} or a test slice): there standard
+ * input and output belong to the test runner (Surefire's command pipe and event channel), so
+ * serving them would hang the test.
  */
 final class StdioActivation {
 
@@ -34,14 +36,27 @@ final class StdioActivation {
   static final String TEST_CONTEXT =
       "org.springframework.boot.test.context.SpringBootTestContextBootstrapper";
 
+  /**
+   * The property source Spring's test framework adds for inlined test properties. Spring Boot's
+   * test context loader adds it to every test context, slices included. It is named here, since
+   * spring-test is not a dependency.
+   */
+  static final String INLINED_TEST_PROPERTIES = "Inlined Test Properties";
+
   private StdioActivation() {}
 
   /** Returns whether the transport is wanted in this environment. */
-  static boolean wanted(PropertyResolver environment) {
+  static boolean wanted(Environment environment) {
     Boolean explicit = environment.getProperty(ENABLED, Boolean.class);
     if (explicit != null) {
       return explicit;
     }
-    return !environment.getProperty(TEST_CONTEXT, Boolean.class, false);
+    return !environment.getProperty(TEST_CONTEXT, Boolean.class, false)
+        && !hasInlinedTestProperties(environment);
+  }
+
+  private static boolean hasInlinedTestProperties(Environment environment) {
+    return environment instanceof ConfigurableEnvironment configurable
+        && configurable.getPropertySources().contains(INLINED_TEST_PROPERTIES);
   }
 }

@@ -25,6 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,7 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.logging.DeferredLogFactory;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.core.Ordered;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -206,6 +208,18 @@ class StdioOutputGuardTest {
     @Test
     void the_guard_does_nothing_in_a_spring_boot_test_context() {
       environment.setProperty(StdioActivation.TEST_CONTEXT, "true");
+
+      guard.postProcessEnvironment(environment, application(WebApplicationType.NONE));
+
+      assertUntouched();
+      assertThat(environment.getProperty(WEB_TYPE)).isNull();
+    }
+
+    @Test
+    void the_guard_does_nothing_in_a_test_slice() {
+      environment
+          .getPropertySources()
+          .addFirst(new MapPropertySource(StdioActivation.INLINED_TEST_PROPERTIES, Map.of()));
 
       guard.postProcessEnvironment(environment, application(WebApplicationType.NONE));
 

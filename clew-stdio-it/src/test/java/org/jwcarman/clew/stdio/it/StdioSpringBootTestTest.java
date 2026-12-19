@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.PrintStream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,14 +40,19 @@ class StdioSpringBootTestTest {
   /** Standard output as it was before the test context started. */
   private static final PrintStream ORIGINAL_OUT = System.out;
 
-  @Test
-  void the_context_loads_without_serving_stdio(ApplicationContext context) {
-    assertThat(context.getBeanNamesForType(ApplicationRunner.class)).isEmpty();
-    assertThat(context.getBeanNamesForType(StdioTestApp.class)).hasSize(1);
-  }
+  @Nested
+  @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+  class Context {
 
-  @Test
-  void standard_output_is_left_alone() {
-    assertThat(System.out).isSameAs(ORIGINAL_OUT);
+    @Test
+    void the_context_loads_without_serving_stdio(ApplicationContext context) {
+      assertThat(context.getBeanNamesForType(ApplicationRunner.class)).isEmpty();
+      assertThat(context.getBeanNamesForType(StdioTestApp.class)).hasSize(1);
+    }
+
+    @Test
+    void standard_output_is_left_alone() {
+      assertThat(System.out).isSameAs(ORIGINAL_OUT);
+    }
   }
 }
