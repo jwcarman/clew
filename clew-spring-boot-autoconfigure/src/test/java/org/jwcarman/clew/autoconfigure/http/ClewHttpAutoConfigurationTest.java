@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
@@ -30,6 +30,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.ClewProperties;
+import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;

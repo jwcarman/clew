@@ -30,6 +30,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties;
+import org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.convert.DurationStyle;
 import org.springframework.util.unit.DataSize;

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task;
 
 import java.util.concurrent.atomic.AtomicReference;
 import org.jwcarman.clew.engine.task.TaskRunner;
@@ -27,7 +27,7 @@ import org.springframework.context.SmartLifecycle;
  * it has closed. The runner is lazy: this bean never creates it, and closes it only if it was
  * created.
  */
-final class ClewTaskRunnerLifecycle implements SmartLifecycle {
+public final class ClewTaskRunnerLifecycle implements SmartLifecycle {
 
   /** Stops after the web server (phase {@code DEFAULT_PHASE - 2048}) and before phase 0. */
   static final int PHASE = SmartLifecycle.DEFAULT_PHASE - 4096;
@@ -36,7 +36,7 @@ final class ClewTaskRunnerLifecycle implements SmartLifecycle {
   private volatile boolean running;
 
   /** Takes on the runner once it is created. */
-  void manage(TaskRunner created) {
+  public void manage(TaskRunner created) {
     runner.set(created);
   }
 

@@ -23,6 +23,9 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.jwcarman.clew.autoconfigure.prompt.PlaceholderPromptTemplates;
+import org.jwcarman.clew.autoconfigure.task.ClewTaskRunnerLifecycle;
+import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -221,7 +224,7 @@ public class ClewEngineAutoConfiguration {
    * The one clock of replay and tasks: tokens, leases and task states are all stamped by it. It is
    * the application's {@link Clock} bean when there is exactly one, else the system UTC clock.
    */
-  static Clock clock(ObjectProvider<Clock> applicationClock) {
+  public static Clock clock(ObjectProvider<Clock> applicationClock) {
     return applicationClock.getIfUnique(Clock::systemUTC);
   }
 

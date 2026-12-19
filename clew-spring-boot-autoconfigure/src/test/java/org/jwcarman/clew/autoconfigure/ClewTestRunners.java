@@ -23,19 +23,19 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
  * the classpath, the engine refuses to fall back to memory unless it is asked to, so these runners
  * ask.
  */
-final class ClewTestRunners {
+public final class ClewTestRunners {
 
   private static final String MEMORY_STORE = "clew.tasks.store=memory";
 
   private ClewTestRunners() {}
 
   /** Returns a runner that keeps tasks in memory. */
-  static ApplicationContextRunner applicationContext() {
+  public static ApplicationContextRunner applicationContext() {
     return new ApplicationContextRunner().withPropertyValues(MEMORY_STORE);
   }
 
   /** Returns a web runner that keeps tasks in memory. */
-  static WebApplicationContextRunner webApplicationContext() {
+  public static WebApplicationContextRunner webApplicationContext() {
     return new WebApplicationContextRunner().withPropertyValues(MEMORY_STORE);
   }
 }

@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task;
 
-import static org.jwcarman.clew.autoconfigure.ClewTaskStores.JDBC;
-import static org.jwcarman.clew.autoconfigure.ClewTaskStores.PROPERTY;
-import static org.jwcarman.clew.autoconfigure.ClewTaskStores.REDIS;
+import static org.jwcarman.clew.autoconfigure.task.ClewTaskStores.JDBC;
+import static org.jwcarman.clew.autoconfigure.task.ClewTaskStores.PROPERTY;
+import static org.jwcarman.clew.autoconfigure.task.ClewTaskStores.REDIS;
 
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionMessage;

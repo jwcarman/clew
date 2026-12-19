@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure;
 
 import java.time.Duration;
 import java.util.List;
+import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;

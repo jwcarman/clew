@@ -22,4 +22,4 @@ package org.jwcarman.clew.autoconfigure;
  *
  * @param description the transport and where it is served, such as {@code Streamable HTTP at /mcp}
  */
-record BannerTransport(String description) {}
+public record BannerTransport(String description) {}

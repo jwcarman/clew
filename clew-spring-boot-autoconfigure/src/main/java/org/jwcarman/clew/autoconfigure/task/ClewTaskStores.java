@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task;
 
 import java.util.List;
 import org.springframework.util.ClassUtils;
@@ -22,20 +22,20 @@ import org.springframework.util.ClassUtils;
  * Which task stores exist and which are on the classpath: the one place that knows, for both the
  * {@link OnClewTaskStoreCondition} and the in-memory store's guard.
  */
-final class ClewTaskStores {
+public final class ClewTaskStores {
 
   /** The property that selects the store. */
-  static final String PROPERTY = "clew.tasks.store";
+  public static final String PROPERTY = "clew.tasks.store";
 
   static final String MEMORY = "memory";
-  static final String REDIS = "redis";
-  static final String JDBC = "jdbc";
+  public static final String REDIS = "redis";
+  public static final String JDBC = "jdbc";
 
   /** The values of {@link #PROPERTY}. */
-  static final List<String> VALID = List.of(MEMORY, REDIS, JDBC);
+  public static final List<String> VALID = List.of(MEMORY, REDIS, JDBC);
 
-  static final String REDIS_STORE_CLASS = "org.jwcarman.clew.task.redis.RedisTaskStore";
-  static final String JDBC_STORE_CLASS = "org.jwcarman.clew.task.jdbc.JdbcTaskStore";
+  public static final String REDIS_STORE_CLASS = "org.jwcarman.clew.task.redis.RedisTaskStore";
+  public static final String JDBC_STORE_CLASS = "org.jwcarman.clew.task.jdbc.JdbcTaskStore";
 
   private static final String OR_MEMORY = " or set " + PROPERTY + "=" + MEMORY;
 
@@ -54,7 +54,7 @@ final class ClewTaskStores {
    * @throws IllegalStateException if the property asks for a durable store, or is unset while a
    *     durable store is on the classpath
    */
-  static void requireMemoryAllowed(String store, ClassLoader classLoader) {
+  public static void requireMemoryAllowed(String store, ClassLoader classLoader) {
     if (MEMORY.equals(store)) {
       return;
     }

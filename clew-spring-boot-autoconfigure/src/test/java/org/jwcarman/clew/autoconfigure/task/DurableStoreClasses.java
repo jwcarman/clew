@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task;
 
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
@@ -25,15 +25,15 @@ import java.util.List;
  * test can have a module "on the classpath" without clew-spring-boot-autoconfigure depending on it.
  * Store selection only asks whether the class is there.
  */
-final class DurableStoreClasses extends ClassLoader {
+public final class DurableStoreClasses extends ClassLoader {
 
-  static final String REDIS = "org.jwcarman.clew.task.redis.RedisTaskStore";
-  static final String JDBC = "org.jwcarman.clew.task.jdbc.JdbcTaskStore";
+  public static final String REDIS = "org.jwcarman.clew.task.redis.RedisTaskStore";
+  public static final String JDBC = "org.jwcarman.clew.task.jdbc.JdbcTaskStore";
 
   private final String[] present;
 
   /** Returns a loader that has exactly these classes, on top of the test classpath. */
-  DurableStoreClasses(String... present) {
+  public DurableStoreClasses(String... present) {
     super(DurableStoreClasses.class.getClassLoader());
     this.present = present.clone();
   }
