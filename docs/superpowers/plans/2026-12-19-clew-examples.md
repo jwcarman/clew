@@ -95,8 +95,13 @@ JetBrains HTTP Client `.http` files.
    - `application-redis.properties` and `application-jdbc.properties` enable it with
      `spring.docker.compose.profiles.active=<store>`. Boot then starts the service and wires
      the connection itself.
-   - `secured` uses a plain `compose.yaml` that the user starts. The issuer must be a fixed
-     `http://localhost:8096/realms/trailhead`, which needs `KC_HOSTNAME`.
+   - `secured` uses `spring-boot-docker-compose` too (James, 2026-12-19: every dependency an
+     example needs starts through Boot's Compose support, never by hand). `mvn spring-boot:run`
+     starts Keycloak from `compose.yaml` and stops it on exit. Boot has no Keycloak service
+     connection, so the issuer stays a fixed `http://localhost:8096/realms/trailhead`
+     (`KC_HOSTNAME`), and the Compose service carries a healthcheck so Boot waits until the realm
+     answers before the app starts.
+   - Tests keep `spring.docker.compose.enabled=false` and use Testcontainers, as today.
 8. **Docs:** a README per example; `docs/examples.md` in the mkdocs nav; an "Examples" section in
    the root README (after "Durable tasks") and an `examples/` row in its Modules table; one
    CHANGELOG `[Unreleased]` Added line; one llms.txt line.
@@ -332,11 +337,11 @@ JetBrains HTTP Client `.http` files.
     - `trail_report_is_signed_by_the_client`: the text contains `trailhead-ranger`.
 - [ ] **Step 2:** Run both, red.
 - [ ] **Step 3:** Implement. The README covers:
-  - `docker compose up -d`;
+  - `mvn spring-boot:run` (Boot's Compose support starts Keycloak; no `docker compose up`);
   - getting a token, with the requests in `requests.http` (token requests store `{{token}}`);
   - what each caller sees;
   - why `scope` is in `identity-claims`;
-  - `docker compose down`.
+  - stopping the app stops Keycloak (`spring.docker.compose.lifecycle-management`).
 - [ ] **Step 4:** Run `./mvnw -Pci -pl examples/secured -am verify`, then the examples workflow
   commands. Expected: PASS.
 - [ ] **Step 5:** Commit as `feat(examples): the secured example with Keycloak and @PreAuthorize`.
@@ -401,11 +406,11 @@ JetBrains HTTP Client `.http` files.
   `.jsonl` file:
   - http on 8093;
   - tasks on 8094: memory, then `redis`, then `jdbc`;
-  - secured on 8095, after `docker compose up -d`;
+  - secured on 8095 (`spring-boot:run` starts Keycloak through Compose);
   - stdio over a pipe.
 
   Check each response against the README. Stop only the processes and containers you started
-  (by PID, and `docker compose down` in that example). Never touch other ports or containers.
+  (by PID; Boot's Compose support stops the containers it started). Never touch other ports or containers.
 - [ ] **Step 5: Review.**
   - One Opus whole-branch review, given the diff and this plan, not a verdict.
   - One fix wave for its findings, then an Opus re-review of the fixes.
