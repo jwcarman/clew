@@ -27,9 +27,10 @@ import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
  * <p>The engine names each observation by its kind when it creates it, so this convention leaves
  * {@link #getName()} null; a convention that returns a name renames both kinds.
  *
- * <p>The low-cardinality keys are {@code gen_ai.tool.name} on both, and {@code clew.task.outcome}
- * on a round; each is always present, with {@code none} where it does not apply. The task's short
- * ID and the step's name are high-cardinality keys, for spans only.
+ * <p>The low-cardinality keys are {@code gen_ai.tool.name} and {@code clew.task.outcome}, on both
+ * kinds; each is always present, with {@code none} where it does not apply (a step's outcome is
+ * always {@code none}). The task's short ID and the step's name are high-cardinality keys, for
+ * spans only.
  */
 public class DefaultClewTaskObservationConvention implements ClewTaskObservationConvention {
 
@@ -68,9 +69,8 @@ public class DefaultClewTaskObservationConvention implements ClewTaskObservation
   public KeyValues getLowCardinalityKeyValues(ClewTaskObservationContext context) {
     String tool = context.getToolName();
     KeyValue toolName = tool == null ? NO_TOOL : KeyValue.of(TOOL_NAME, tool);
-    if (context.getKind() == Kind.STEP) {
-      return KeyValues.of(toolName);
-    }
+    // A step has no outcome, but keeps the key: a convention that names both kinds alike must give
+    // one name one set of keys, as Prometheus requires.
     Outcome outcome = context.getOutcome();
     return KeyValues.of(
         toolName, outcome == null ? NO_OUTCOME : KeyValue.of(OUTCOME, outcome.value()));

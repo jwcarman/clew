@@ -16,7 +16,9 @@
 package org.jwcarman.clew.engine.observe;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.common.KeyValue;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Tag;
@@ -231,6 +233,42 @@ class ObservationTest {
     }
 
     @Test
+    void an_escaping_error_is_the_error_and_its_class_the_error_type() {
+      ObservedServer server = server(TestObservationRegistry.create());
+      server.methods.register(
+          "test/error",
+          (params, ctx, sink) -> {
+            throw new StackOverflowError("deep");
+          });
+
+      assertThatThrownBy(() -> server.send("test/error", "{}", server.client(ObservedServer.PLAIN)))
+          .isInstanceOf(StackOverflowError.class);
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(context.getError()).isInstanceOf(StackOverflowError.class);
+      assertThat(low(context, "error.type")).isEqualTo(StackOverflowError.class.getName());
+      assertThat(low(context, "rpc.response.status_code")).isEqualTo("none");
+    }
+
+    @Test
+    void unknown_tool_names_share_one_timer() {
+      SimpleMeterRegistry meters = new SimpleMeterRegistry();
+      ObservationRegistry registry = ObservationRegistry.create();
+      registry
+          .observationConfig()
+          .observationHandler(DefaultMeterObservationHandler.builder(meters).build());
+      ObservedServer server = server(registry);
+      RequestContext client = server.client(ObservedServer.PLAIN);
+
+      for (String name : List.of("alpha", "beta", "gamma")) {
+        server.send("tools/call", "{\"name\":\"" + name + "\"}", client);
+      }
+
+      assertThat(meters.find(NAME).timers()).hasSize(1);
+      assertThat(meters.find(NAME).timer().count()).isEqualTo(3);
+    }
+
+    @Test
     void every_outcome_has_the_same_tag_keys() {
       SimpleMeterRegistry meters = new SimpleMeterRegistry();
       ObservationRegistry registry = ObservationRegistry.create();
@@ -297,7 +335,7 @@ class ObservationTest {
     @Test
     void the_request_id_and_resource_uri_are_sanitised() {
       ObservedServer server = server(TestObservationRegistry.create());
-      String id = ("a\nb\u0000c " + "x".repeat(100)).repeat(5);
+      String id = ("a\nb\u0000c\u2028d\u2029e" + "x".repeat(100)).repeat(5);
 
       server.send(
           server.json.getNodeFactory().stringNode(id),
@@ -311,7 +349,8 @@ class ObservationTest {
       assertThat(context.getResourceUri()).isEqualTo("docs://items/abc");
       assertThat(high(context, "mcp.resource.uri")).isEqualTo("docs://items/abc");
       for (String value : List.of(context.getRequestId(), context.getResourceUri())) {
-        assertThat(value.chars()).noneMatch(c -> Character.isISOControl(c) || c == ' ' || c == ' ');
+        assertThat(value.chars())
+            .noneMatch(c -> Character.isISOControl(c) || c == '\u2028' || c == '\u2029');
       }
     }
 
@@ -344,17 +383,22 @@ class ObservationTest {
     }
 
     @Test
-    void a_noop_registry_builds_no_context() {
+    void a_noop_registry_never_builds_a_request_context() {
       ObservedServer server = new ObservedServer(ClewObservations.NOOP);
       servers.add(server);
 
-      server.result(
-          "tools/call",
-          "{\"name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}",
-          server.client(ObservedServer.PLAIN));
+      server.result("test/counted", "{}", server.client(ObservedServer.PLAIN));
 
-      assertThat(server.recorder.stopped).isEmpty();
-      assertThat(ClewObservations.NOOP.currentRequest()).isNull();
+      assertThat(server.targetReads).hasValue(0);
+    }
+
+    @Test
+    void an_observing_registry_builds_one_request_context() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result("test/counted", "{}", server.client(ObservedServer.PLAIN));
+
+      assertThat(server.targetReads).hasValue(1);
     }
   }
 
@@ -611,6 +655,9 @@ class ObservationTest {
       Map<String, String> mdc = server.seen.mdc.getFirst();
       assertThat(mdc).containsEntry(ClewMdc.TASK_ID, shortId);
       assertThat(mdc.values()).noneMatch(value -> value.contains(taskId));
+      assertThat(server.logs.list)
+          .map(ILoggingEvent::getFormattedMessage)
+          .noneMatch(message -> message.contains(taskId));
       assertThat(server.recorder.stopped).isNotEmpty();
       for (Observation.Context context : server.recorder.stopped) {
         assertThat(allValues(context)).noneMatch(value -> value.contains(taskId));

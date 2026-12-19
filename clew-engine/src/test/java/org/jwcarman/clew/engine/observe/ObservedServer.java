@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -54,6 +55,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -258,6 +260,7 @@ final class ObservedServer {
   final Recorder recorder = new Recorder();
   final TaskSettings settings;
   final MethodRegistry methods = new MethodRegistry();
+  final AtomicInteger targetReads = new AtomicInteger();
   final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private final Logger engineLogger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
   private final boolean engineAdditive = engineLogger.isAdditive();
@@ -350,6 +353,16 @@ final class ObservedServer {
     new ResourceHandlers(resources, new ResourceResultMapper(json), failures, json, replay)
         .registerWith(methods);
     new TaskHandlers(store, runner, settings, tools::workFor, json, clock).registerWith(methods);
+    // Its target is read only to build a request's observation context, so the count is the
+    // number of contexts built for it.
+    methods.register(
+        "test/counted",
+        MethodHandler.withTarget(
+            (params, ctx, sink) -> json.createObjectNode(),
+            params -> {
+              targetReads.incrementAndGet();
+              return Optional.empty();
+            }));
     methods.register(
         "test/boom",
         (params, ctx, sink) -> {

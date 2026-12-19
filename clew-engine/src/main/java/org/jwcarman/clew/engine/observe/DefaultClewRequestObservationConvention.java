@@ -47,7 +47,10 @@ public class DefaultClewRequestObservationConvention implements ClewRequestObser
   /** {@code gen_ai.operation.name}: {@value #EXECUTE_TOOL} for a {@code tools/call}, else none. */
   public static final String OPERATION_NAME = "gen_ai.operation.name";
 
-  /** {@code error.type}: the JSON-RPC error code, {@value #TOOL_ERROR}, else none. */
+  /**
+   * {@code error.type}: the JSON-RPC error code, {@value #TOOL_ERROR}, the class of an {@link
+   * Error} that escaped with no response, else none.
+   */
   public static final String ERROR_TYPE = "error.type";
 
   /** {@code rpc.response.status_code}: the JSON-RPC error code, else none. */
@@ -166,6 +169,11 @@ public class DefaultClewRequestObservationConvention implements ClewRequestObser
     if (code != null) {
       return KeyValue.of(ERROR_TYPE, code.toString());
     }
-    return context.isError() ? TOOL_ERROR_TYPE : NO_ERROR;
+    if (context.isError()) {
+      return TOOL_ERROR_TYPE;
+    }
+    // Only an Error escapes without a response; its class is a bounded value.
+    Throwable error = context.getError();
+    return error == null ? NO_ERROR : KeyValue.of(ERROR_TYPE, error.getClass().getName());
   }
 }

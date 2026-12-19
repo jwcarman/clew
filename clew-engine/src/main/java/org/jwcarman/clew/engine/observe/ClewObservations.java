@@ -28,8 +28,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * Where the engine reports its observations, and how they are named.
  *
- * <p>With {@link #NOOP}, or a registry with no handler, nothing is observed and no context is
- * built, so the request path pays next to nothing.
+ * <p>With {@link #NOOP}, or a registry with no handler, nothing is observed and no request context
+ * is built, so the request path pays next to nothing. A task round still builds its small context,
+ * once per round.
  *
  * @param registry the registry the observations are made in
  * @param request names and keys request observations; null for {@link

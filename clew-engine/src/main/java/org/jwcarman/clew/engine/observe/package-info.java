@@ -20,10 +20,11 @@
  *
  * <p>{@link org.jwcarman.clew.engine.observe.ClewObservations} holds the registry and the optional
  * conventions; with {@link org.jwcarman.clew.engine.observe.ClewObservations#NOOP} the engine
- * observes nothing and builds no context. The contexts carry what a handler such as an audit
- * handler reads; the default conventions turn them into the OpenTelemetry MCP semantic-convention
- * names and keys. A {@link org.jwcarman.clew.engine.observe.ClewRequestObservationConvention} or
- * {@link org.jwcarman.clew.engine.observe.ClewTaskObservationConvention} replaces a default, the
+ * observes nothing and builds no request context. The contexts carry what a handler such as an
+ * audit handler reads; the default conventions turn them into the OpenTelemetry MCP
+ * semantic-convention names and keys. A {@link
+ * org.jwcarman.clew.engine.observe.ClewRequestObservationConvention} or {@link
+ * org.jwcarman.clew.engine.observe.ClewTaskObservationConvention} replaces a default, the
  * Micrometer way.
  *
  * <p>{@link org.jwcarman.clew.engine.observe.ClewMdc} names the MDC keys the engine sets while it

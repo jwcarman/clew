@@ -190,6 +190,10 @@ public final class ClewEngine {
         new GuardedSink(transport, response -> withServerInfo(recordResponse(observed, response)));
     try (Observation.Scope _ = observation.openScope()) {
       respond(request, ctx, handler, sink, observation);
+    } catch (Error e) {
+      // A RuntimeException is answered with -32603 and recorded there; an Error escapes the engine.
+      observation.error(e);
+      throw e;
     } finally {
       observation.stop();
     }
