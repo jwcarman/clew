@@ -15,6 +15,8 @@
  */
 package org.jwcarman.clew.engine.tool;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.OptBoolean;
 import com.github.victools.jsonschema.generator.FieldScope;
 import com.github.victools.jsonschema.generator.MethodScope;
 import com.github.victools.jsonschema.generator.OptionPreset;
@@ -173,10 +175,10 @@ public final class ToolSchemaGenerator {
    * Whether the field is required: at every depth, as a top-level parameter is. A field is optional
    * when it is an {@code Optional} or carries a {@code @Nullable} (JSpecify, Jakarta or Spring,
    * matched by simple name so that no one of them is a dependency), whether as a declaration or
-   * type-use annotation on the field or on its getter. Jackson's {@code @JsonProperty(required =
-   * false)} is the annotation's default and cannot be told from a plain rename, so it does not make
-   * a field optional. The schema names the field by the binding mapper's name for it, and a field
-   * the mapper drops is never asked.
+   * type-use annotation on the field or on its getter. An explicit {@code @JsonProperty(isRequired
+   * = OptBoolean.FALSE)} makes it optional too; the default, a plain rename and the legacy {@code
+   * required} flag do not. The schema names the field by the binding mapper's name for it, and a
+   * field the mapper drops is never asked.
    */
   private static boolean isRequired(FieldScope field) {
     if (field.getType().getErasedType() == Optional.class) {
@@ -186,10 +188,19 @@ public final class ToolSchemaGenerator {
         || nullable(field.getRawMember().getAnnotatedType().getAnnotations())) {
       return false;
     }
+    if (notRequiredByJson(field.getRawMember().getAnnotation(JsonProperty.class))) {
+      return false;
+    }
     MethodScope getter = field.findGetter();
     return getter == null
         || !(nullable(getter.getRawMember().getDeclaredAnnotations())
-            || nullable(getter.getRawMember().getAnnotatedReturnType().getAnnotations()));
+            || nullable(getter.getRawMember().getAnnotatedReturnType().getAnnotations())
+            || notRequiredByJson(getter.getRawMember().getAnnotation(JsonProperty.class)));
+  }
+
+  /** Whether {@code @JsonProperty} states, explicitly, that the property is not required. */
+  private static boolean notRequiredByJson(JsonProperty annotation) {
+    return annotation != null && annotation.isRequired() == OptBoolean.FALSE;
   }
 
   private static boolean nullable(Annotation[] annotations) {

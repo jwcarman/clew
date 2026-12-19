@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.OptBoolean;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -74,7 +75,9 @@ class ToolSchemaRequiredTest {
   record Renamed(
       @JsonProperty("temp_c") double tempC,
       @JsonProperty(value = "wind_kph", required = true) double windKph,
-      @JsonProperty("note_text") @Nullable String noteText) {}
+      @JsonProperty("note_text") @Nullable String noteText,
+      @JsonProperty(value = "gust_kph", isRequired = OptBoolean.FALSE) Double gustKph,
+      @JsonProperty(value = "dir", isRequired = OptBoolean.TRUE) String direction) {}
 
   record Shipment(String trackingNumber, int itemCount, @JsonIgnore String secret) {}
 
@@ -163,7 +166,7 @@ class ToolSchemaRequiredTest {
   private final ObjectMapper mapper = JsonMapper.builder().build();
   private final ToolSchemaGenerator generator = new ToolSchemaGenerator(mapper);
 
-  private ObjectNode input(String tool, String parameter) {
+  private ObjectNode input(String tool) {
     return generator.inputSchema(signature(tool));
   }
 
@@ -172,7 +175,7 @@ class ToolSchemaRequiredTest {
 
     @Test
     void required_applies_at_every_depth() {
-      var schema = input("people", "person");
+      var schema = input("people");
 
       var person = deref(schema, schema.at("/properties/person"));
       assertThat(required(person)).containsExactlyInAnyOrder("name", "address", "previous");
@@ -198,7 +201,7 @@ class ToolSchemaRequiredTest {
 
     @Test
     void optional_and_nullable_fields_are_not_required() {
-      var schema = input("profile", "profile");
+      var schema = input("profile");
 
       var profile = deref(schema, schema.at("/properties/profile"));
       assertThat(profile.get("properties").propertyNames())
@@ -208,7 +211,7 @@ class ToolSchemaRequiredTest {
 
     @Test
     void a_nullable_on_a_bean_getter_makes_the_property_optional() {
-      var schema = input("bean", "bean");
+      var schema = input("bean");
 
       var bean = deref(schema, schema.at("/properties/bean"));
       assertThat(required(bean)).containsExactlyInAnyOrder("name");
@@ -220,10 +223,19 @@ class ToolSchemaRequiredTest {
 
     @Test
     void json_property_names_the_required_field_by_its_wire_name() {
-      var schema = input("renamed", "renamed");
+      var schema = input("renamed");
 
       var renamed = deref(schema, schema.at("/properties/renamed"));
-      assertThat(required(renamed)).containsExactlyInAnyOrder("temp_c", "wind_kph");
+      assertThat(required(renamed)).containsExactlyInAnyOrder("temp_c", "wind_kph", "dir");
+    }
+
+    @Test
+    void json_property_required_false_is_honoured() {
+      var schema = input("renamed");
+
+      var renamed = deref(schema, schema.at("/properties/renamed"));
+      assertThat(renamed.get("properties").propertyNames()).contains("gust_kph");
+      assertThat(required(renamed)).doesNotContain("gust_kph");
     }
   }
 
@@ -247,7 +259,7 @@ class ToolSchemaRequiredTest {
 
     @Test
     void an_ignored_property_is_never_required() {
-      var schema = input("bean", "bean");
+      var schema = input("bean");
 
       var bean = deref(schema, schema.at("/properties/bean"));
       assertThat(required(bean)).doesNotContain("hidden");
