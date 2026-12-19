@@ -155,7 +155,7 @@ public final class StdioTransport {
                 null,
                 new JsonRpcException.InvalidRequest(
                     "Message exceeds the %d-byte limit".formatted(settings.maxMessageBytes())));
-        case Message message -> accept(message.bytes());
+        case Message(byte[] bytes) -> accept(bytes);
       }
     }
   }

@@ -40,7 +40,7 @@ final class LineReader {
   record Message(byte[] bytes) implements Line {
     @Override
     public boolean equals(Object other) {
-      return other instanceof Message message && Arrays.equals(bytes, message.bytes);
+      return other instanceof Message(byte[] otherBytes) && Arrays.equals(bytes, otherBytes);
     }
 
     @Override
