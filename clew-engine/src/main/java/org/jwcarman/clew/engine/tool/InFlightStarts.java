@@ -69,11 +69,6 @@ final class InFlightStarts {
     return byOwner.size();
   }
 
-  private void release(Owner key) {
-    byOwner.computeIfPresent(key, (owner, held) -> held == 1 ? null : held - 1);
-    total.decrementAndGet();
-  }
-
   /** One start in flight; closing it releases it, once. */
   final class Reservation implements AutoCloseable {
 
@@ -102,7 +97,8 @@ final class InFlightStarts {
     public void close() {
       if (!released) {
         released = true;
-        release(key);
+        byOwner.computeIfPresent(key, (owner, held) -> held == 1 ? null : held - 1);
+        total.decrementAndGet();
       }
     }
   }

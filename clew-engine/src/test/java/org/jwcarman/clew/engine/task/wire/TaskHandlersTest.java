@@ -545,8 +545,21 @@ class TaskHandlersTest {
       assertThat(store.get(THIRD)).contains(parked);
       assertThat(threads).isEmpty();
       assertThat(warnings()).isEmpty();
+    }
 
-      // A node that has the tool claims the answered task on its next read.
+    @Test
+    void a_node_that_has_the_tool_claims_the_answered_task_on_its_next_read() {
+      ClewEngine without = engine(tool -> null);
+      waitingForName();
+      send(
+          without,
+          "tasks/update",
+          "{\"taskId\":\""
+              + ID
+              + "\",\"inputResponses\":{\"name\":{\"action\":\"accept\","
+              + "\"content\":{\"name\":\"Ada\"}}}}",
+          ctx(DECLARED, "alice"));
+
       asAlice("tasks/get", params(ID));
 
       assertThat(stored().lease().owner()).isEqualTo("node-a");
