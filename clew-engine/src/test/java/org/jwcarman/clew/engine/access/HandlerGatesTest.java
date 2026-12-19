@@ -514,10 +514,11 @@ class HandlerGatesTest {
       CountingGate docs = new CountingGate();
       Rig rig = new Rig().template("vault", vault).template("anyDoc", docs).started();
 
-      rig.result("resources/read", "{\"uri\":\"vault://1\"}", ALICE);
+      // vault:// has more literal characters, so it is tried first, and does not match.
+      rig.result("resources/read", "{\"uri\":\"docs://1\"}", ALICE);
 
-      assertThat(vault.asked).isEqualTo(1);
-      assertThat(docs.asked).isZero();
+      assertThat(vault.asked).isZero();
+      assertThat(docs.asked).isEqualTo(1);
     }
 
     @Test
