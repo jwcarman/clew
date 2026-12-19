@@ -165,7 +165,11 @@ public record TaskSettings(
     return limits.statusInterval();
   }
 
-  /** Returns the most times a task is started: its first execution and each claim. */
+  /**
+   * Returns the most times a task is started: its first execution, and each later claim of a task
+   * that has run. A resume after an input round, and the claim of a task parked before it ever ran,
+   * count nothing.
+   */
   public int maxAttempts() {
     return limits.maxAttempts();
   }

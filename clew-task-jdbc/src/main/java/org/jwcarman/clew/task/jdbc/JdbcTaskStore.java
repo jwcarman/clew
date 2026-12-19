@@ -52,9 +52,10 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A {@link TaskStore} in a relational database. Each task is one row, with a column for each part
- * of the task; the schemas for PostgreSQL, MySQL and H2 ship in this module as {@code
- * org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, applied by the Liquibase changelog beside
- * them. The store never runs DDL itself.
+ * of the task; the schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2 ship in
+ * this module as {@code org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, applied by the
+ * Liquibase changelog beside them, which migratory runs at startup (or the application includes in
+ * its own changelog). The store never runs DDL itself.
  *
  * <p>Every operation is one conditional {@code UPDATE} that checks its guard in its {@code WHERE}
  * clause and sets only the columns its effect changes: a lease renewal writes the lease and leaves
@@ -67,10 +68,10 @@ import tools.jackson.databind.node.ObjectNode;
  * The data source must therefore be able to hand out a second connection to a thread that already
  * holds one.
  *
- * <p>A task whose ttl is up reads as absent. Expired rows are deleted after a successful {@link
- * #create}, at most once a minute, in a transaction of their own; that only collects garbage, since
- * the engine decides what counts as expired. A sweep that fails is logged at WARN and does not fail
- * the create, whose task is already stored.
+ * <p>A task whose ttl is up, by the store's clock, reads as absent. Expired rows are deleted after
+ * a successful {@link #create}, at most once a minute, in a transaction of their own; that only
+ * collects garbage, since reads already treat them as absent. A sweep that fails is logged at WARN
+ * and does not fail the create, whose task is already stored.
  */
 public final class JdbcTaskStore implements TaskStore {
 
