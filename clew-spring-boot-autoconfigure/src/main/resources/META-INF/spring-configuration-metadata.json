@@ -31,6 +31,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties"
     },
     {
+      "name": "clew.tools",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Tools",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
       "name": "clew.banner",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
@@ -251,6 +256,20 @@
       "description": "The table that keeps the tasks, when clew-task-jdbc keeps them: an identifier, optionally schema-qualified. Create it from the schema script for your database; clew never runs DDL.",
       "sourceType": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties",
       "defaultValue": "clew_task"
+    },
+    {
+      "name": "clew.tools.validate-input",
+      "type": "boolean",
+      "description": "Whether each tool call's arguments are checked against the tool's advertised input schema before they are bound. A call that breaks it gets an isError result listing the violations, and the tool never runs.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tools",
+      "defaultValue": true
+    },
+    {
+      "name": "clew.tools.validate-output",
+      "type": "boolean",
+      "description": "Whether each structured tool result is checked against the tool's output schema; meant for tests and CI. A result that breaks it becomes an isError result, \"Tool result does not match its output schema\", and a warning names the tool.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tools",
+      "defaultValue": false
     },
     {
       "name": "clew.banner.enabled",

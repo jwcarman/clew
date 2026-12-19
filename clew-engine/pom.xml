@@ -96,6 +96,11 @@
             <artifactId>swagger-annotations</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- Validates tool arguments (and, when enabled, results) against their schemas. -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
@@ -137,11 +142,6 @@
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-core</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.networknt</groupId>
-            <artifactId>json-schema-validator</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

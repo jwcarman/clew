@@ -27,10 +27,20 @@ import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Type;
+import java.net.URI;
+import java.net.URL;
+import java.time.Duration;
+import java.time.LocalTime;
+import java.time.MonthDay;
+import java.time.Period;
+import java.time.Year;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -98,10 +108,11 @@ import tools.jackson.databind.node.ObjectNode;
  * registered on the mapper is invisible to the generator, which still describes the Java type's
  * members; names come from the mapper's serialization introspection, so a property named
  * differently for reading than for writing (asymmetric {@code @JsonProperty} on a setter and a
- * getter, say) is advertised by its written name; and enum constants follow only their
- * {@code @JsonProperty} or {@code @JsonValue}, not {@code @EnumNaming} or a mapper-wide enum
- * feature such as writing enums with {@code toString()}. In each case annotate the type to match,
- * or supply the schema with {@code @ClewTool(inputSchema)}.
+ * getter, say) is advertised by its written name; enum constants are the values the mapper writes,
+ * so a mapper that reads them differently (writing with {@code toString()} but reading names, say)
+ * disagrees; and the {@code java.time} types are described as the mapper writes them by default, as
+ * strings, not as the numbers a mapper writing dates as timestamps would use. In each case annotate
+ * the type to match, or supply the schema with {@code @ClewTool(inputSchema)}.
  */
 public final class ToolSchemaGenerator {
 
@@ -115,16 +126,45 @@ public final class ToolSchemaGenerator {
   private static final List<String> CONSTRAINING =
       List.of(REF, "allOf", "anyOf", "oneOf", "enum", "const");
 
-  /** The JSON type each primitive {@code Optional} holds, which the generator does not know. */
-  private static final Map<Class<?>, String> OPTIONAL_PRIMITIVES =
-      Map.of(
-          OptionalInt.class, INTEGER, OptionalLong.class, INTEGER, OptionalDouble.class, "number");
+  private static final String STRING = "string";
+  private static final String FORMAT = "format";
+
+  /**
+   * The types whose generator default disagrees with what the binding mapper writes and reads, with
+   * the type (and format) that agrees: the primitive {@code Optional}s, which the generator does
+   * not know; a {@code byte}, which Jackson writes as a number; a {@code byte[]} (base64) and
+   * {@code char[]}, which it writes as one string; a {@code LocalTime}, which has no offset, so is
+   * not an RFC 3339 {@code time}; a {@code Duration} or {@code Period}, which may be negative
+   * ({@code PT-1M}), so is not an RFC 3339 {@code duration}; a {@code URI}, which may be relative;
+   * and {@code URL}, {@code Locale}, {@code Year}, {@code YearMonth}, {@code MonthDay} and {@code
+   * ZoneOffset}, which it writes as scalars. Each entry is the definition's keywords and values, in
+   * pairs.
+   */
+  private static final Map<Class<?>, List<String>> FIXED_TYPES =
+      Map.ofEntries(
+          Map.entry(OptionalInt.class, List.of(TYPE, INTEGER)),
+          Map.entry(OptionalLong.class, List.of(TYPE, INTEGER)),
+          Map.entry(OptionalDouble.class, List.of(TYPE, "number")),
+          Map.entry(byte.class, List.of(TYPE, INTEGER)),
+          Map.entry(Byte.class, List.of(TYPE, INTEGER)),
+          Map.entry(byte[].class, List.of(TYPE, STRING, "contentEncoding", "base64")),
+          Map.entry(char[].class, List.of(TYPE, STRING)),
+          Map.entry(LocalTime.class, List.of(TYPE, STRING)),
+          Map.entry(Duration.class, List.of(TYPE, STRING)),
+          Map.entry(Period.class, List.of(TYPE, STRING)),
+          Map.entry(URI.class, List.of(TYPE, STRING, FORMAT, "uri-reference")),
+          Map.entry(URL.class, List.of(TYPE, STRING, FORMAT, "uri")),
+          Map.entry(Locale.class, List.of(TYPE, STRING)),
+          Map.entry(Year.class, List.of(TYPE, INTEGER)),
+          Map.entry(YearMonth.class, List.of(TYPE, STRING)),
+          Map.entry(MonthDay.class, List.of(TYPE, STRING)),
+          Map.entry(ZoneOffset.class, List.of(TYPE, STRING)));
 
   /** The property name SEP-2243 uses to mirror an argument into an {@code Mcp-Param-*} header. */
   public static final String X_MCP_HEADER = "x-mcp-header";
 
   /** The schema types SEP-2243 allows an {@code x-mcp-header} argument to have. */
-  static final Set<String> HEADER_TYPES = Set.of("string", INTEGER, "boolean");
+  static final Set<String> HEADER_TYPES = Set.of(STRING, INTEGER, "boolean");
 
   private final ObjectMapper mapper;
 
@@ -215,15 +255,8 @@ public final class ToolSchemaGenerator {
     config.forFields().withNullableCheck(required::isNullable);
     config
         .forTypesInGeneral()
-        .withCustomDefinitionProvider((javaType, context) -> {
-          String type = OPTIONAL_PRIMITIVES.get(javaType.getErasedType());
-          return type == null
-              ? null
-              : new CustomDefinition(
-                  binding.createObjectNode().put(TYPE, type),
-                  CustomDefinition.DefinitionType.INLINE,
-                  CustomDefinition.AttributeInclusion.YES);
-        });
+        .withCustomDefinitionProvider(
+            (javaType, context) -> customDefinition(javaType.getErasedType(), binding));
     config.with(Option.MAP_VALUES_AS_ADDITIONAL_PROPERTIES);
     AnnotationModules.register(config, binding);
     return new SchemaGenerator(
@@ -233,6 +266,61 @@ public final class ToolSchemaGenerator {
                     JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
                     JacksonOption.FLATTENED_ENUMS_FROM_JSONPROPERTY))
             .build());
+  }
+
+  /**
+   * The definition of {@code type} where the generator's own would disagree with binding, or null
+   * to leave it to the generator: a {@link #FIXED_TYPES} entry, inline; a {@link JsonNode}, any
+   * value; an enum, the values the binding mapper writes for its constants (so {@code @JsonValue},
+   * {@code @JsonProperty}, {@code @EnumNaming} and the mapper's enum features all count), with
+   * their type when they share one.
+   */
+  private static CustomDefinition customDefinition(Class<?> type, ObjectMapper binding) {
+    List<String> fixed = FIXED_TYPES.get(type);
+    if (fixed != null) {
+      ObjectNode definition = binding.createObjectNode();
+      for (int i = 0; i < fixed.size(); i += 2) {
+        definition.put(fixed.get(i), fixed.get(i + 1));
+      }
+      return inline(definition);
+    }
+    if (type == JsonNode.class) {
+      return inline(binding.createObjectNode());
+    }
+    if (type.isEnum() && type.getEnumConstants().length > 0) {
+      return new CustomDefinition(enumDefinition(type, binding));
+    }
+    return null;
+  }
+
+  private static CustomDefinition inline(ObjectNode definition) {
+    return new CustomDefinition(
+        definition,
+        CustomDefinition.DefinitionType.INLINE,
+        CustomDefinition.AttributeInclusion.YES);
+  }
+
+  /**
+   * An enum's values as the binding mapper writes them ({@code const} for a single constant, as the
+   * generator writes it), with {@code "type"} when they are all strings or all integers.
+   */
+  private static ObjectNode enumDefinition(Class<?> type, ObjectMapper binding) {
+    ArrayNode values = binding.createArrayNode();
+    for (Object constant : type.getEnumConstants()) {
+      values.add(binding.valueToTree(constant));
+    }
+    ObjectNode definition = binding.createObjectNode();
+    if (values.valueStream().allMatch(JsonNode::isString)) {
+      definition.put(TYPE, STRING);
+    } else if (values.valueStream().allMatch(JsonNode::isIntegralNumber)) {
+      definition.put(TYPE, INTEGER);
+    }
+    if (values.size() == 1) {
+      definition.set("const", values.get(0));
+    } else {
+      definition.set("enum", values);
+    }
+    return definition;
   }
 
   /**

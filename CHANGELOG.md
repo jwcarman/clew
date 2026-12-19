@@ -100,8 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by the `StringConverter`, not by Jackson. Known gaps: a custom serializer or deserializer is
   invisible to the schema generator, which still describes the Java type's members; names come
   from serialization introspection, so a property named differently for reading than for
-  writing is advertised by its written name; enum constants follow only `@JsonProperty` or
-  `@JsonValue`, not `@EnumNaming` or mapper-wide enum features. Annotate the type or supply
+  writing is advertised by its written name; enum constants are the values the mapper writes,
+  so one that reads them differently disagrees; `java.time` values are described as strings,
+  not the numbers a mapper writing dates as timestamps uses. Annotate the type or supply
   `@ClewTool(inputSchema)`. Two `JsonMapper` beans with neither `@Primary` fail startup.
 - Tool input and output schemas leave out the properties the application's `JsonMapper` ignores:
   `@JsonIgnoreProperties` and `@JsonIncludeProperties` on a class or a mixin, config-override
@@ -767,6 +768,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The annotations are metadata only: no Bean Validation provider runs, `@NotNull` leaves
   `required` to clew, and an application without the annotation jars gets the schemas it got before.
 - `Map<String, V>` schemas describe `V` under `additionalProperties`.
+- Every `tools/call` is checked against the tool's advertised input schema, generated or
+  supplied, after the `Mcp-Param-*` header check and before binding. A call that breaks it gets
+  an `isError` result with one text item, a `<JSON pointer>: <message>` line per violation (at
+  most 20, then `…and N more`; each cut to 200 characters and made log-safe), and the tool never
+  runs. `clew.tools.validate-input=false` turns it off. Each schema is compiled once at startup,
+  and one the validator rejects (a bad `pattern`, a `$ref` it cannot resolve) fails startup
+  naming the tool. References are never fetched: a remote or file `$ref` fails startup. Patterns
+  run under a step budget, so a catastrophic one fails the call ("pattern too costly to
+  evaluate") instead of hanging it. `format` is asserted.
+- `clew.tools.validate-output=true` (off by default; meant for tests and CI) checks each
+  structured result against the tool's output schema: a mismatch becomes an `isError` result,
+  "Tool result does not match its output schema", and a warning names the tool.
+- Tool schemas describe values as the application's `JsonMapper` writes them: an enum by the
+  values it writes for its constants (so `@JsonValue`, `@JsonProperty` and `@EnumNaming` count),
+  `byte` as an integer, `byte[]` as a base64 string, `char[]`, `Locale`, `YearMonth`, `MonthDay`
+  and `ZoneOffset` as strings, `Year` as an integer, `URL` as a `uri` and `URI` as a
+  `uri-reference`. `LocalTime`, `Duration` and `Period` carry no `format`, since they may lack
+  an offset or be negative, and a `JsonNode` argument accepts any value.
 - A known `@Nullable` on a primitive parameter, record component or field fails startup, naming
   the tool and the member. A result field marked `isRequired = FALSE` follows what the mapper
   writes: omitted when the mapper may omit it, required but nullable when it always writes it.

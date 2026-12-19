@@ -134,14 +134,16 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   /**
-   * The tool-only collaborators: the registry, the schema generator, the result mapper and the
-   * exception translators that turn a tool's exception into an error result.
+   * The tool-only collaborators: the registry, the schema generator, the result mapper, the
+   * exception translators that turn a tool's exception into an error result, and whether each
+   * call's arguments are checked against the tool's input schema.
    */
   record ToolServices(
       ToolRegistry tools,
       ToolSchemaGenerator schemas,
       ToolResultMapper resultMapper,
-      ExceptionTranslators translators) {}
+      ExceptionTranslators translators,
+      boolean validateInput) {}
 
   /**
    * Everything the scanner registers handlers with: the tool collaborators, the prompt, resource
@@ -177,6 +179,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final ToolSchemaGenerator schemas;
   private final ToolResultMapper resultMapper;
   private final ExceptionTranslators translators;
+  private final boolean validateInput;
   private final PromptRegistry prompts;
   private final ResourceRegistry resources;
   private final CompletionRegistry completions;
@@ -209,6 +212,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.schemas = services.tools().schemas();
     this.resultMapper = services.tools().resultMapper();
     this.translators = services.tools().translators();
+    this.validateInput = services.tools().validateInput();
     this.prompts = services.prompts();
     this.resources = services.resources();
     this.completions = services.completions();
@@ -239,7 +243,14 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     boolean anyTasks = tools.all().stream().anyMatch(tool -> tool.taskOptions().isPresent());
     ToolHandlers.Tasks tasks = anyTasks ? taskServices.getObject() : null;
     ToolHandlers toolHandlers =
-        new ToolHandlers(tools, resultMapper, translators, failures, wire, replay, tasks);
+        new ToolHandlers(
+            tools,
+            resultMapper,
+            translators,
+            failures,
+            wire,
+            replay,
+            new ToolHandlers.Options(tasks, validateInput));
     toolHandlers.registerWith(methods);
     if (tasks != null) {
       new TaskHandlers(

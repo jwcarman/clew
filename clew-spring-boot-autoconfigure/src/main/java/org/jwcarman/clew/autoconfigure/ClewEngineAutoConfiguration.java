@@ -168,8 +168,9 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
-  ToolResultMapper clewToolResultMapper(ObjectProvider<JsonMapper> applicationMapper) {
-    return new ToolResultMapper(binding(applicationMapper));
+  ToolResultMapper clewToolResultMapper(
+      ObjectProvider<JsonMapper> applicationMapper, ClewProperties properties) {
+    return new ToolResultMapper(binding(applicationMapper), properties.tools().validateOutput());
   }
 
   /** Translators in Spring order, so {@code @Order} breaks ties between the same exception type. */
@@ -368,8 +369,10 @@ public class ClewEngineAutoConfiguration {
       ToolRegistry tools,
       ToolSchemaGenerator schemas,
       ToolResultMapper resultMapper,
-      ExceptionTranslators translators) {
-    return new ClewHandlerScanner.ToolServices(tools, schemas, resultMapper, translators);
+      ExceptionTranslators translators,
+      ClewProperties properties) {
+    return new ClewHandlerScanner.ToolServices(
+        tools, schemas, resultMapper, translators, properties.tools().validateInput());
   }
 
   @Bean

@@ -1014,6 +1014,33 @@ class ClewEngineAutoConfigurationTest {
     }
 
     @Test
+    void arguments_that_break_the_input_schema_are_answered_with_the_violations() {
+      runner
+          .withBean(Greeter.class)
+          .run(context -> {
+            JsonNode result = callTool(context, "greet", "{\"name\":7}");
+
+            assertThat(result.get("isError").asBoolean()).isTrue();
+            assertThat(result.at("/content/0/text").asString())
+                .isEqualTo("/name: integer found, string expected");
+            assertThat(context.getBean(ToolResultMapper.class).validatesOutput()).isFalse();
+          });
+    }
+
+    @Test
+    void validate_input_false_lets_binding_decide() {
+      runner
+          .withBean(Greeter.class)
+          .withPropertyValues("clew.tools.validate-input=false", "clew.tools.validate-output=true")
+          .run(context -> {
+            JsonNode result = callTool(context, "greet", "{\"name\":7}");
+
+            assertThat(result.at("/content/0/text").asString()).isEqualTo("Hello, 7");
+            assertThat(context.getBean(ToolResultMapper.class).validatesOutput()).isTrue();
+          });
+    }
+
+    @Test
     void discover_advertises_the_tools_capability_once_tools_are_scanned() {
       runner
           .withBean(Greeter.class)
