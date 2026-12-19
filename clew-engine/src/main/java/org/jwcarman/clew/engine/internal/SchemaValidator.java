@@ -91,7 +91,10 @@ public final class SchemaValidator {
     return compile(schema, BudgetedPatterns.BUDGET);
   }
 
-  /** Compiles {@code schema} with patterns limited to {@code budget} character reads per match. */
+  /**
+   * Compiles {@code schema} with all the patterns of one call limited to {@code budget} character
+   * reads between them.
+   */
   static SchemaValidator compile(JsonNode schema, long budget) {
     BudgetedPatterns patterns = new BudgetedPatterns();
     SchemaRegistry registry =
@@ -140,11 +143,11 @@ public final class SchemaValidator {
   public List<SchemaViolation> validate(JsonNode instance) {
     List<Error> errors;
     boolean exhausted;
-    BudgetedPatterns.begin(budget);
+    BudgetedPatterns.Budget outer = BudgetedPatterns.begin(budget);
     try {
       errors = schema.validate(instance);
     } finally {
-      exhausted = BudgetedPatterns.end();
+      exhausted = BudgetedPatterns.end(outer);
     }
     boolean nonFinite = hasNonFinite(instance);
     if (errors.isEmpty() && !exhausted && !nonFinite) {

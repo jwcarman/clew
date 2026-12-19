@@ -92,34 +92,43 @@ final class BudgetedPatterns implements RegularExpressionFactory {
   }
 
   /**
-   * Starts a validation on this thread, with {@code budget} character reads for all its matches.
+   * Starts a validation on this thread, with {@code budget} character reads for all its matches. A
+   * validation nested inside another gets a budget of its own.
+   *
+   * @return the budget of the validation this one interrupts (none when it is the outermost), to
+   *     give back to {@link #end(Budget)}
    */
-  static void begin(long budget) {
+  static Budget begin(long budget) {
+    Budget previous = CURRENT.get();
     CURRENT.set(new Budget(budget));
+    return previous;
   }
 
   /**
-   * Ends this thread's validation and forgets its budget.
+   * Ends this thread's innermost validation and restores the one it interrupted.
    *
-   * @return whether any match in it ran out of budget or overflowed the stack
+   * @param previous what {@link #begin(long)} returned
+   * @return whether any match in the ended validation ran out of budget or overflowed the stack
    */
-  static boolean end() {
+  static boolean end(Budget previous) {
     Budget budget = CURRENT.get();
-    CURRENT.remove();
+    if (previous == null) {
+      CURRENT.remove();
+    } else {
+      CURRENT.set(previous);
+    }
     return budget != null && budget.exhausted;
   }
 
   /**
    * Whether {@code value} contains a match of {@code pattern} (JSON Schema patterns are not
-   * anchored), found within what is left of this thread's budget (a fresh {@link #BUDGET} outside a
-   * validation); false, marking the budget exhausted, when it runs out.
+   * anchored), found within what is left of this thread's budget; false, marking the budget
+   * exhausted, when it runs out. With no validation running on this thread there is no budget to
+   * spend, so nothing matches: the call fails closed.
    */
   static boolean matches(Pattern pattern, String value) {
     Budget budget = CURRENT.get();
-    if (budget == null) {
-      budget = new Budget(BUDGET);
-    }
-    if (budget.exhausted) {
+    if (budget == null || budget.exhausted) {
       return false;
     }
     try {
@@ -131,7 +140,7 @@ final class BudgetedPatterns implements RegularExpressionFactory {
   }
 
   /** What is left of one validation's reads, and whether it ran out. Confined to one thread. */
-  private static final class Budget {
+  static final class Budget {
     private long left;
     private boolean exhausted;
 

@@ -25,6 +25,7 @@ import com.networknt.schema.keyword.UnknownKeywordFactory;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -335,6 +336,31 @@ class SchemaValidatorTest {
 
       assertThat(took).isLessThan(Duration.ofSeconds(2));
       assertThat(violations).containsExactly(new SchemaViolation("", SchemaValidator.TOO_COSTLY));
+    }
+
+    @Test
+    void a_nested_validate_keeps_the_outer_budget() {
+      SchemaValidator hostile =
+          SchemaValidator.compile(tree("{\"type\": \"string\", \"pattern\": \"^x\"}"), 0);
+      Pattern letter = Pattern.compile("a");
+
+      BudgetedPatterns.Budget none = BudgetedPatterns.begin(100);
+      try {
+        assertThat(hostile.validate(tree("\"yyyy\"")))
+            .containsExactly(new SchemaViolation("", SchemaValidator.TOO_COSTLY));
+
+        // The inner call ran out; the outer one still has its budget and is not exhausted.
+        assertThat(BudgetedPatterns.matches(letter, "a")).isTrue();
+      } finally {
+        assertThat(BudgetedPatterns.end(none)).isFalse();
+      }
+      // Back to no validation at all.
+      assertThat(BudgetedPatterns.matches(letter, "a")).isFalse();
+    }
+
+    @Test
+    void a_match_outside_a_validation_fails_closed() {
+      assertThat(BudgetedPatterns.matches(Pattern.compile("a"), "a")).isFalse();
     }
 
     @Test
