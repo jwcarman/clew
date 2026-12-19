@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,6 +35,9 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.ClewProperties;
+import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;

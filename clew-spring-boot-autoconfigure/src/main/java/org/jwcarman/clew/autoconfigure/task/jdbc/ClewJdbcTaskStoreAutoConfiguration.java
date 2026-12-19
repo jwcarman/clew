@@ -13,10 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task.jdbc;
 
 import java.time.Clock;
 import javax.sql.DataSource;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
+import org.jwcarman.clew.autoconfigure.task.ConditionalOnClewTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
 import org.springframework.beans.factory.ObjectProvider;

@@ -22,13 +22,13 @@
     },
     {
       "name": "clew.tasks.redis",
-      "type": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties"
+      "type": "org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties"
     },
     {
       "name": "clew.tasks.jdbc",
-      "type": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties"
+      "type": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties"
     },
     {
       "name": "clew.banner",
@@ -195,14 +195,14 @@
       "name": "clew.tasks.redis.key-prefix",
       "type": "java.lang.String",
       "description": "What every Redis key of the task store starts with, when clew-task-redis keeps the tasks: tasks are at <prefix>task:<id>. It carries a Redis Cluster hash tag, so all the store's keys share one slot; a prefix without a non-empty {...} is wrapped in braces.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties",
       "defaultValue": "{clew:tasks}:"
     },
     {
       "name": "clew.tasks.jdbc.table-name",
       "type": "java.lang.String",
       "description": "The table that keeps the tasks, when clew-task-jdbc keeps them: an identifier, optionally schema-qualified. Create it from the schema script for your database; clew never runs DDL.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewJdbcTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties",
       "defaultValue": "clew_task"
     },
     {

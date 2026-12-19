@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.task;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
@@ -31,7 +31,7 @@ import org.springframework.context.annotation.Conditional;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Conditional(OnClewTaskStoreCondition.class)
-@interface ConditionalOnClewTaskStore {
+public @interface ConditionalOnClewTaskStore {
 
   /**
    * The store this condition is for: {@code redis} or {@code jdbc}.

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 /**
- * Spring Boot auto-configuration for the engine and the HTTP transport. Configure clew with the
- * {@code clew.*} properties.
+ * Spring Boot auto-configuration for the engine, shared by the feature sub-packages (HTTP
+ * transport, prompts, task stores). Configure clew with the {@code clew.*} properties.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. Write against {@code clew-api} and {@code clew-model} instead.
