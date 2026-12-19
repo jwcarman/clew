@@ -1,0 +1,180 @@
+# Trailhead over MCP. Run these in IntelliJ IDEA (or any JetBrains IDE) with the app running:
+# pick the "dev" environment, then run each request. Every request carries the protocol version
+# and the client's capabilities in _meta, and the Mcp-Method and Mcp-Name headers.
+
+### server/discover: the server's name and instructions
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: server/discover
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "server/discover",
+  "params": {
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}
+  }
+}
+
+### find_trails: the easy trails
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: find_trails
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "find_trails",
+    "arguments": {"query": {"difficulty": "EASY"}},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}
+  }
+}
+
+### find_trails: maxMiles over the limit is a tool error
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: find_trails
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "find_trails",
+    "arguments": {"query": {"maxMiles": 99}},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}
+  }
+}
+
+### plan_hike: two journaled steps
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: plan_hike
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "plan_hike",
+    "arguments": {"trailId": "heron-marsh"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}
+  }
+}
+
+### resources/read: the trail index
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: resources/read
+Mcp-Name: trails://index
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "resources/read",
+  "params": {
+    "uri": "trails://index",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}
+  }
+}
+
+### resources/read: one trail, through the template
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: resources/read
+Mcp-Name: trails://cinder-ridge
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "resources/read",
+  "params": {
+    "uri": "trails://cinder-ridge",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}
+  }
+}
+
+### prompts/get: the pace defaults to steady
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: prompts/get
+Mcp-Name: hike_briefing
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "prompts/get",
+  "params": {
+    "name": "hike_briefing",
+    "arguments": {"trailId": "lantern-gap"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}
+  }
+}
+
+### request_permit, round 1: the server asks for a form; the handler keeps requestState
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: request_permit
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "request_permit",
+    "arguments": {},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}
+  }
+}
+
+> {%
+  client.global.set("requestState", response.body.result.requestState);
+%}
+
+### request_permit, round 2: answer the form with the saved requestState
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: request_permit
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "request_permit",
+    "arguments": {},
+    "requestState": "{{requestState}}",
+    "inputResponses": {
+      "permit": {
+        "action": "accept",
+        "content": {"trailhead": "lantern-gap", "partySize": 3, "date": "2027-05-01"}
+      }
+    },
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}
+  }
+}

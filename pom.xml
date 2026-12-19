@@ -61,6 +61,7 @@
         <module>clew-conformance</module>
         <module>clew-benchmarks</module>
         <module>clew-task-multinode</module>
+        <module>examples</module>
     </modules>
 
     <properties>
