@@ -108,8 +108,12 @@ class DiscoverHandlerTest {
       new Implementation("demo", "Demo Server", "1.2.3", null, null, null);
 
   private JsonNode discover(ServerCapabilities capabilities) {
+    return discover(capabilities, null);
+  }
+
+  private JsonNode discover(ServerCapabilities capabilities, String instructions) {
     MethodRegistry methods = new MethodRegistry();
-    new DiscoverHandler(info, capabilities, json).registerWith(methods);
+    new DiscoverHandler(info, capabilities, json, instructions).registerWith(methods);
     RecordingSink sink = new RecordingSink();
     new ClewEngine(methods)
         .handle(
@@ -192,6 +196,14 @@ class DiscoverHandlerTest {
       assertThat(reported.get("name").asString()).isEqualTo("demo");
       assertThat(reported.get("title").asString()).isEqualTo("Demo Server");
       assertThat(reported.get("version").asString()).isEqualTo("1.2.3");
+    }
+
+    @Test
+    void reports_instructions_when_given() {
+      JsonNode result =
+          discover(new ServerCapabilities(null, null, null, null, null, null), "Use search first.");
+
+      assertThat(result.get("instructions").asString()).isEqualTo("Use search first.");
     }
 
     @Test

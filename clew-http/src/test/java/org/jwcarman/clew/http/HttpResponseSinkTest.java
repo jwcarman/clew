@@ -275,7 +275,8 @@ class HttpResponseSinkTest {
     void abort_before_any_output_sends_an_internal_error() throws Exception {
       HttpResponseSink sink = sink();
 
-      sink.abort(id);
+      sink.abort(
+          new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null));
       Exchange exchange = new Exchange(result.last);
 
       assertThat(entity().getStatusCode().value()).isEqualTo(200);
@@ -291,7 +292,8 @@ class HttpResponseSinkTest {
       HttpResponseSink sink = sink();
       sink.respond(new JsonRpcResult(id, TestEngines.JSON.readTree("{}")));
 
-      sink.abort(id);
+      sink.abort(
+          new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null));
       Exchange exchange = new Exchange(result.last);
 
       assertThat(result.handOvers).isEqualTo(1);

@@ -344,6 +344,101 @@ class ClewHttpControllerTest {
   }
 
   @Nested
+  class ServerInfo {
+
+    private static final String KEY = "io.modelcontextprotocol/serverInfo";
+    private static final String EVENT_PREFIX = "event: message\ndata: ";
+
+    private final JsonNode info = TestEngines.JSON.createObjectNode().put("name", "demo");
+
+    private MockMvc stamping() {
+      return MockMvcBuilders.standaloneSetup(
+              new ClewHttpController(TestEngines.create(info), codec, ClewHttpSettings.defaults()))
+          .build();
+    }
+
+    @Test
+    void a_json_response_carries_server_info() throws Exception {
+      MockHttpServletResponse response = exchange(stamping(), greet());
+
+      assertThat(response.getContentType()).startsWith("application/json");
+      assertThat(body(response).path("result").path("_meta").path(KEY)).isEqualTo(info);
+    }
+
+    private JsonNode stampedBy(MockHttpServletRequestBuilder request) throws Exception {
+      return body(exchange(stamping(), request)).path("error").path("data").path("_meta").path(KEY);
+    }
+
+    @Test
+    void a_parse_error_carries_server_info() throws Exception {
+      assertThat(stampedBy(mcp("tools/list", "{not json"))).isEqualTo(info);
+    }
+
+    @Test
+    void a_header_validation_error_carries_server_info() throws Exception {
+      assertThat(stampedBy(mcp("tools/call", requestBody("tools/list", META)))).isEqualTo(info);
+    }
+
+    @Test
+    void a_meta_validation_error_carries_server_info() throws Exception {
+      assertThat(stampedBy(mcp("tools/list", requestBody("tools/list", "")))).isEqualTo(info);
+    }
+
+    @Test
+    void an_error_escaping_the_engine_carries_server_info() throws Exception {
+      assertThat(stampedBy(call("test/error"))).isEqualTo(info);
+    }
+
+    @Test
+    void errors_the_http_layer_writes_carry_nothing_when_the_engine_has_no_server_info()
+        throws Exception {
+      assertThat(body(exchange(mcp("tools/list", "{not json"))).path("error").has("data"))
+          .isFalse();
+    }
+
+    @Test
+    void a_rejection_with_only_a_status_has_no_body() throws Exception {
+      MockHttpServletResponse response =
+          exchange(
+              stamping(), mcp("tools/list", requestBody("tools/list", META)).accept("text/plain"));
+
+      assertThat(response.getStatus()).isEqualTo(406);
+      assertThat(response.getContentAsString()).isEmpty();
+    }
+
+    @Test
+    void an_internal_error_for_a_request_left_unanswered_carries_server_info() throws Exception {
+      assertThat(stampedBy(tool("stray-interrupt"))).isEqualTo(info);
+    }
+
+    @Test
+    void an_error_after_the_stream_switched_to_sse_carries_server_info() throws Exception {
+      MockHttpServletResponse response = exchange(stamping(), call("test/notify-then-error"));
+
+      assertThat(response.getContentType()).startsWith("text/event-stream");
+      List<String> events = List.of(response.getContentAsString().split("\n\n"));
+      assertThat(events).hasSize(2);
+      JsonNode error = TestEngines.JSON.readTree(events.get(1).substring(EVENT_PREFIX.length()));
+      assertThat(error.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.path("error").path("data").path("_meta").path(KEY)).isEqualTo(info);
+    }
+
+    @Test
+    void server_info_rides_on_sse_final_responses_only() throws Exception {
+      MockHttpServletResponse response = exchange(stamping(), call("test/notify"));
+
+      assertThat(response.getContentType()).startsWith("text/event-stream");
+      List<String> events = List.of(response.getContentAsString().split("\n\n"));
+      assertThat(events).hasSize(2);
+      JsonNode notification =
+          TestEngines.JSON.readTree(events.get(0).substring(EVENT_PREFIX.length()));
+      JsonNode result = TestEngines.JSON.readTree(events.get(1).substring(EVENT_PREFIX.length()));
+      assertThat(notification.toString()).doesNotContain(KEY);
+      assertThat(result.path("result").path("_meta").path(KEY)).isEqualTo(info);
+    }
+  }
+
+  @Nested
   class Rejections {
 
     @Test

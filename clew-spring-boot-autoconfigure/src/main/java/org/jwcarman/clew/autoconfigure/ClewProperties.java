@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure;
 
 import java.time.Duration;
 import java.util.List;
+import org.jwcarman.clew.api.Theme;
 import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -26,7 +27,7 @@ import org.springframework.util.unit.DataSize;
 /**
  * Clew's configuration properties, bound from the {@code clew.} prefix.
  *
- * @param server what the server reports about itself in {@code server/discover}
+ * @param server what the server reports about itself: its identity and its instructions
  * @param http the HTTP transport
  * @param replay journaled replay: the keys that seal {@code requestState} tokens and the limits on
  *     them
@@ -53,10 +54,40 @@ public record ClewProperties(
    *
    * @param name the server name; when unset, {@code spring.application.name}, or {@code
    *     clew-server} if that is unset too
-   * @param version the server version; {@code 0.0.0} by default
+   * @param version the server version. When unset, the version of the application's {@code
+   *     build-info} (Spring Boot's {@code BuildProperties}) if there is one, else {@code 0.0.0}
    * @param title an optional human-readable title
+   * @param instructions what {@code server/discover} tells clients about using this server; none by
+   *     default, and a blank value counts as none
+   * @param includeServerInfo whether every response carries the server's identity in {@code
+   *     _meta["io.modelcontextprotocol/serverInfo"]}; {@code true} by default
+   * @param icons the server's icons, sent in the server's identity ({@code serverInfo.icons}); none
+   *     by default. They appear in the {@code server/discover} result only, not in the server info
+   *     every response carries. At most 8, each with a {@code src} that is an {@code https:} URI or
+   *     a {@code data:} image URI, or startup fails
    */
-  public record Server(String name, @DefaultValue("0.0.0") String version, String title) {}
+  public record Server(
+      String name,
+      String version,
+      String title,
+      String instructions,
+      @DefaultValue("true") boolean includeServerInfo,
+      @DefaultValue List<Icon> icons) {}
+
+  /**
+   * One icon of the server.
+   *
+   * @param src required: the icon's location, an {@code https:} URI with a host and no user
+   *     information, or a non-empty {@code data:image/...} URI that embeds the image, at most 64
+   *     KiB in UTF-8. Clients render an SVG image, which can carry script, and clew does not
+   *     sanitise it
+   * @param mimeType the icon's MIME type, such as {@code image/png}; none by default
+   * @param sizes the sizes the icon is available in, each {@code <width>x<height>} in positive
+   *     whole numbers, such as {@code 48x48}, or {@code any}; none by default
+   * @param theme the theme the icon is meant for, a {@link Theme}: {@code light}, {@code dark} or
+   *     {@code default} (not stated), in any case; not stated by default
+   */
+  public record Icon(String src, String mimeType, @DefaultValue List<String> sizes, Theme theme) {}
 
   /**
    * The HTTP transport.

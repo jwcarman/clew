@@ -22,6 +22,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.function.Function;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -155,6 +158,15 @@ public final class ArgumentResolver implements ParameterResolver<Invocation> {
     Class<?> erasure = type.erasure();
     if (erasure == Optional.class) {
       return Optional.empty();
+    }
+    if (erasure == OptionalInt.class) {
+      return OptionalInt.empty();
+    }
+    if (erasure == OptionalLong.class) {
+      return OptionalLong.empty();
+    }
+    if (erasure == OptionalDouble.class) {
+      return OptionalDouble.empty();
     }
     if (erasure.isPrimitive()) {
       return Array.get(Array.newInstance(erasure, 1), 0);

@@ -20,12 +20,15 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Objects;
+import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
+import org.jwcarman.clew.engine.handler.IconSources;
+import org.jwcarman.clew.model.Icon;
 import org.jwcarman.clew.model.ReadResourceResult;
 import org.jwcarman.clew.model.ResourceContents;
 import org.jwcarman.specular.TypeRef;
@@ -43,6 +46,7 @@ public record ResourceSignature(
     String title,
     String description,
     String mimeType,
+    List<Icon> icons,
     HandlerMethod handler) {
 
   private static final String LABEL = "Resource method";
@@ -52,6 +56,7 @@ public record ResourceSignature(
     Objects.requireNonNull(uri, "uri");
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(handler, "handler");
+    icons = List.copyOf(icons);
   }
 
   /**
@@ -95,6 +100,7 @@ public record ResourceSignature(
             AnnotationText.resolve(
                 text, subject, "@ClewResource description", resource.description())),
         emptyToNull(resource.mimeType()),
+        IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
         handler);
   }
 

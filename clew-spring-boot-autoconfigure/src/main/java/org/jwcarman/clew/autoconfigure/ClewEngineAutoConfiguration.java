@@ -17,6 +17,7 @@
 package org.jwcarman.clew.autoconfigure;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -31,6 +32,7 @@ import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
@@ -49,6 +51,7 @@ import org.jwcarman.clew.engine.tool.ToolHandlers;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import org.jwcarman.clew.model.Icon;
 import org.jwcarman.clew.model.Implementation;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -58,6 +61,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.convert.ApplicationConversionService;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
@@ -113,6 +117,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class ClewEngineAutoConfiguration {
 
   private static final String DEFAULT_SERVER_NAME = "clew-server";
+  private static final String DEFAULT_SERVER_VERSION = "0.0.0";
 
   /** The name of the heartbeat thread. */
   static final String HEARTBEAT_THREAD = "clew-task-heartbeat";
@@ -339,9 +344,23 @@ public class ClewEngineAutoConfiguration {
     return new ToolHandlers.Tasks(store, runner, settings, clock(applicationClock));
   }
 
+  /**
+   * The engine. Unless {@code clew.server.include-server-info} is {@code false} it adds the server
+   * info to every final response: the name, version and title that {@code server/discover} reports,
+   * without the icons, which only {@code server/discover} carries so that an embedded image never
+   * rides on every response.
+   */
   @Bean
-  ClewEngine clewEngine(MethodRegistry methods) {
-    return new ClewEngine(methods);
+  ClewEngine clewEngine(
+      MethodRegistry methods, ClewHandlerScanner.Identity identity, ClewProperties properties) {
+    if (!properties.server().includeServerInfo()) {
+      return new ClewEngine(methods);
+    }
+    Implementation info = identity.serverInfo();
+    Implementation withoutIcons =
+        new Implementation(
+            info.name(), info.title(), info.version(), info.description(), info.websiteUrl(), null);
+    return new ClewEngine(methods, WIRE.valueToTree(withoutIcons));
   }
 
   @Bean
@@ -386,6 +405,18 @@ public class ClewEngineAutoConfiguration {
     }
   }
 
+  /** What {@code server/discover} reports: the identity, built once, and the instructions. */
+  @Bean
+  ClewHandlerScanner.Identity clewServerIdentity(
+      ClewProperties properties,
+      Environment environment,
+      ObjectProvider<BuildProperties> buildProperties) {
+    ClewProperties.Server server = properties.server();
+    return new ClewHandlerScanner.Identity(
+        serverInfo(server, environment, buildProperties.getIfAvailable()),
+        StringUtils.hasText(server.instructions()) ? server.instructions() : null);
+  }
+
   // Not lazy: under spring.main.lazy-initialization nothing else would ever ask for the scanner,
   // and no handler would be registered.
   @Bean
@@ -394,16 +425,16 @@ public class ClewEngineAutoConfiguration {
       ConfigurableListableBeanFactory beanFactory,
       ClewHandlerScanner.HandlerServices services,
       MethodRegistry methods,
-      ClewProperties properties,
-      Environment environment,
+      ClewHandlerScanner.Identity identity,
       ReplayKeys replayKeys,
+      Environment environment,
       ObjectProvider<JsonMapper> applicationMapper) {
     return new ClewHandlerScanner(
         beanFactory,
         services,
         methods,
         replayKeys,
-        serverInfo(properties.server(), environment),
+        identity,
         new ClewHandlerScanner.Mappers(WIRE, binding(applicationMapper)),
         environment);
   }
@@ -436,11 +467,44 @@ public class ClewEngineAutoConfiguration {
     return applicationMapper.getIfAvailable(() -> DEFAULT_BINDING);
   }
 
-  private static Implementation serverInfo(ClewProperties.Server server, Environment environment) {
+  private static Implementation serverInfo(
+      ClewProperties.Server server, Environment environment, BuildProperties build) {
     String name =
         StringUtils.hasText(server.name())
             ? server.name()
             : environment.getProperty("spring.application.name", DEFAULT_SERVER_NAME);
-    return new Implementation(name, server.title(), server.version(), null, null, null);
+    List<Icon> icons = icons(server);
+    return new Implementation(
+        name, server.title(), version(server, build), null, null, icons.isEmpty() ? null : icons);
+  }
+
+  /**
+   * The server's icons, at most {@link IconSources#MAX_ICONS}, each {@code src} present, checked
+   * and named by its property if it is unsafe.
+   */
+  private static List<Icon> icons(ClewProperties.Server server) {
+    IconSources.requireCount("The server's clew.server.icons", server.icons().size());
+    List<Icon> icons = new ArrayList<>();
+    for (int i = 0; i < server.icons().size(); i++) {
+      ClewProperties.Icon icon = server.icons().get(i);
+      String property = "The server icon clew.server.icons[%d].src".formatted(i);
+      if (icon.src() == null) {
+        throw new IllegalStateException(property + " is missing");
+      }
+      icons.add(
+          IconSources.icon(property, icon.src(), icon.mimeType(), icon.sizes(), icon.theme()));
+    }
+    return icons;
+  }
+
+  /** The configured version, else the build-info's, else {@code 0.0.0}. */
+  private static String version(ClewProperties.Server server, BuildProperties build) {
+    if (StringUtils.hasText(server.version())) {
+      return server.version();
+    }
+    if (build != null && StringUtils.hasText(build.getVersion())) {
+      return build.getVersion();
+    }
+    return DEFAULT_SERVER_VERSION;
   }
 }

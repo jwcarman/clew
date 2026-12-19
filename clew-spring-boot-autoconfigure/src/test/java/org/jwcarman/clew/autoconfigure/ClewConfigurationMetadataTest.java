@@ -88,6 +88,8 @@ class ClewConfigurationMetadataTest {
               "clew.server.name",
               "clew.server.version",
               "clew.server.title",
+              "clew.server.instructions",
+              "clew.server.include-server-info",
               "clew.http.path",
               "clew.http.allowed-origins",
               "clew.http.max-request-bytes",
@@ -136,8 +138,10 @@ class ClewConfigurationMetadataTest {
           .isEqualTo("64KB");
       assertThat(properties.get("clew.replay.active-key").get("description").asString())
           .contains("ephemeral");
-      assertThat(properties.get("clew.server.version").get("defaultValue").asString())
-          .isEqualTo("0.0.0");
+      assertThat(properties.get("clew.server.version").has("defaultValue")).isFalse();
+      assertThat(properties.get("clew.server.instructions").has("defaultValue")).isFalse();
+      assertThat(properties.get("clew.server.include-server-info").get("defaultValue").asBoolean())
+          .isTrue();
       assertThat(properties.get("clew.http.path").get("defaultValue").asString()).isEqualTo("/mcp");
       assertThat(properties.get("clew.banner.enabled").get("defaultValue").asBoolean()).isTrue();
       assertThat(properties.get("clew.http.max-request-bytes").get("defaultValue").asString())
@@ -177,6 +181,7 @@ class ClewConfigurationMetadataTest {
     void the_metadata_lists_exactly_the_record_components() throws Exception {
       Set<String> expected = new TreeSet<>();
       addComponents(expected, "clew.server.", ClewProperties.Server.class);
+      addComponents(expected, "clew.server.icons[].", ClewProperties.Icon.class);
       addComponents(expected, "clew.http.", ClewProperties.Http.class);
       addComponents(expected, "clew.replay.", ClewProperties.Replay.class);
       addComponents(expected, "clew.tasks.", ClewProperties.Tasks.class);
@@ -199,8 +204,14 @@ class ClewConfigurationMetadataTest {
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
           .run(context -> {
             ClewProperties bound = context.getBean(ClewProperties.class);
-            assertThat(properties.get("clew.server.version").get("defaultValue").asString())
-                .isEqualTo(bound.server().version());
+            assertThat(properties.get("clew.server.version").has("defaultValue")).isFalse();
+            assertThat(bound.server().version()).isNull();
+            assertThat(
+                    properties
+                        .get("clew.server.include-server-info")
+                        .get("defaultValue")
+                        .asBoolean())
+                .isEqualTo(bound.server().includeServerInfo());
             assertThat(properties.get("clew.http.path").get("defaultValue").asString())
                 .isEqualTo(bound.http().path());
             assertThat(
@@ -258,6 +269,7 @@ class ClewConfigurationMetadataTest {
     void each_listed_type_is_the_record_components_type() throws Exception {
       Map<String, String> expected = new HashMap<>();
       addTypes(expected, "clew.server.", ClewProperties.Server.class);
+      addTypes(expected, "clew.server.icons[].", ClewProperties.Icon.class);
       addTypes(expected, "clew.http.", ClewProperties.Http.class);
       addTypes(expected, "clew.replay.", ClewProperties.Replay.class);
       addTypes(expected, "clew.tasks.", ClewProperties.Tasks.class);

@@ -64,6 +64,31 @@ public @interface ClewTool {
   String description() default "";
 
   /**
+   * Whether the tool changes nothing in its environment (the {@code readOnlyHint}); {@link
+   * Hint#DEFAULT} states nothing, and the hint is then not sent.
+   */
+  Hint readOnly() default Hint.DEFAULT;
+
+  /**
+   * Whether the tool may destroy or overwrite data (the {@code destructiveHint}); only meaningful
+   * when the tool is not read-only. {@link Hint#DEFAULT} states nothing.
+   */
+  Hint destructive() default Hint.DEFAULT;
+
+  /**
+   * Whether calling the tool again with the same arguments has no further effect (the {@code
+   * idempotentHint}); only meaningful when the tool is not read-only. {@link Hint#DEFAULT} states
+   * nothing.
+   */
+  Hint idempotent() default Hint.DEFAULT;
+
+  /**
+   * Whether the tool reaches beyond a closed set of things it controls, such as the open web (the
+   * {@code openWorldHint}). {@link Hint#DEFAULT} states nothing.
+   */
+  Hint openWorld() default Hint.DEFAULT;
+
+  /**
    * A classpath resource holding the tool's input schema, to advertise instead of the generated
    * one; empty means generate it from the method's parameters.
    *

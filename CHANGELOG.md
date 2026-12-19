@@ -207,7 +207,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument it does not have, with a parameter (other than a `ClewContext`) that is not one of its
   arguments, or of an argument another completer already completes (naming both beans) fails
   startup. The parameter named `argument` receives the partial value; the others receive
-  `context.arguments`, which clients need not send, so each must be `Optional` or
+  `context.arguments`, which clients need not send, so each must be `Optional`, `@Nullable` or
   `@ClewParam(required = false)` on a reference type (a required or primitive one fails startup
   naming it); all are converted by the `StringConverter`. A completer returns a
   `List<String>` or a `CompleteResult` (sent as it is, a null `resultType` becoming `complete`);
@@ -730,3 +730,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `@ClewResource` URI containing `${x}` is rejected as not absolute, and in a
   `@ClewResourceTemplate` URI template `${x}` is a literal `$` followed by the variable `{x}`, so
   startup fails for want of a parameter `x`.
+- Required fields in tool schemas: every record component or bean property the binding mapper
+  reads is `required`, at every depth and under its wire name. A field is optional when it is an
+  `Optional` (`OptionalInt`, `OptionalLong`, `OptionalDouble`), has a known `@Nullable` (JSpecify,
+  Jakarta, JSR-305, Spring, JetBrains, Checker Framework, AndroidX or SpotBugs, matched by type,
+  so another annotation named `Nullable` is ignored) or has
+  `@JsonProperty(isRequired = OptBoolean.FALSE)`, on the field, getter, setter or creator
+  parameter. An `Optional` or non-primitive `@Nullable` field, or top-level parameter not
+  mirrored into a header, also admits `null`; `OptionalInt` and `OptionalLong` are `integer`,
+  `OptionalDouble` is `number`. A handler parameter of any `Optional` kind, or a non-primitive
+  `@Nullable` one, is optional: left out or sent as `null`, it receives the empty `Optional` or
+  `null`. A result's schema lists a property as required only when the mapper always writes it,
+  by Jackson's inclusion rules.
+- `clew.server.instructions`: what `server/discover` tells clients about using the server. None
+  by default; a blank value counts as none.
+- `serverInfo` on every response: results and errors, over JSON and SSE, carry the server's name,
+  version and title in `_meta["io.modelcontextprotocol/serverInfo"]` (in `error.data._meta` for
+  an error), including a response a handler sends through its sink.
+  `clew.server.include-server-info=false` turns it off. The version comes from
+  `clew.server.version`, else Spring Boot's `BuildProperties`, else `0.0.0`.
+- Tool hints: `@ClewTool` takes `readOnly`, `destructive`, `idempotent` and `openWorld`, each a
+  `Hint` (`DEFAULT`, `TRUE` or `FALSE`). Only stated hints are sent, as the tool's `annotations`.
+- Icons: a repeatable `@ClewIcon(src, mimeType, sizes, theme)` on tool, prompt, resource and
+  resource-template methods, and `clew.server.icons[n].*` for the server (sent in
+  `server/discover`). `theme` is a `Theme` (`DEFAULT`, `LIGHT` or `DARK`), for the property too.
+  A `src` is an `https:` URI with a host, no user information and a valid port, or a non-empty
+  `data:image/...` URI of at most 64 KiB in UTF-8; at most 8 icons per handler and for the server;
+  an invalid icon fails startup.
+- `clew-benchmarks`, never published: JMH benchmarks of `tools/call` and `tools/list` through
+  `ClewEngine.handle`, reporting average time per call. A workflow runs them on every push to
+  `main` and flags a slowdown.

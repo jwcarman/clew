@@ -51,15 +51,57 @@
     {
       "name": "clew.server.version",
       "type": "java.lang.String",
-      "description": "The server version.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server",
-      "defaultValue": "0.0.0"
+      "description": "The server version. When unset, the version of the application's build-info (Spring Boot's BuildProperties) if there is one, else 0.0.0.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
     },
     {
       "name": "clew.server.title",
       "type": "java.lang.String",
       "description": "An optional human-readable title.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
+    },
+    {
+      "name": "clew.server.instructions",
+      "type": "java.lang.String",
+      "description": "What server/discover tells clients about using this server; none by default, and a blank value counts as none.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
+    },
+    {
+      "name": "clew.server.include-server-info",
+      "type": "boolean",
+      "description": "Whether every response carries the server's identity in _meta[\"io.modelcontextprotocol/serverInfo\"].",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server",
+      "defaultValue": true
+    },
+    {
+      "name": "clew.server.icons",
+      "type": "java.util.List<org.jwcarman.clew.autoconfigure.ClewProperties$Icon>",
+      "description": "The server's icons, sent in the server's identity (serverInfo.icons); none by default. They appear in the server/discover result only. At most 8, each with a src that is an https: URI or a data:image/ URI, or startup fails.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
+    },
+    {
+      "name": "clew.server.icons[].src",
+      "type": "java.lang.String",
+      "description": "Required: the icon's location, an https: URI with a host and no user information, or a non-empty data:image/... URI that embeds the image, at most 64 KiB in UTF-8. Clients render an SVG image, which can carry script; clew does not sanitise it.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
+    },
+    {
+      "name": "clew.server.icons[].mime-type",
+      "type": "java.lang.String",
+      "description": "The icon's MIME type, such as image/png; none by default.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
+    },
+    {
+      "name": "clew.server.icons[].sizes",
+      "type": "java.util.List<java.lang.String>",
+      "description": "The sizes the icon is available in, each <width>x<height> in positive whole numbers, such as 48x48, or any; none by default.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
+    },
+    {
+      "name": "clew.server.icons[].theme",
+      "type": "org.jwcarman.clew.api.Theme",
+      "description": "The theme the icon is meant for: light, dark or default (not stated), in any case; not stated by default.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
     },
     {
       "name": "clew.http.path",

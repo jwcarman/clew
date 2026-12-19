@@ -22,13 +22,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
+import org.jwcarman.clew.engine.handler.IconSources;
+import org.jwcarman.clew.model.Icon;
+import org.jwcarman.clew.model.ToolAnnotations;
 
 /**
  * Everything clew knows about one tool method, derived once at startup: its name, title and
@@ -37,7 +42,13 @@ import org.jwcarman.clew.engine.handler.HeaderSafe;
  *
  * <p>{@code title} and {@code description} are null when the annotation leaves them empty.
  */
-public record ToolSignature(String name, String title, String description, HandlerMethod handler) {
+public record ToolSignature(
+    String name,
+    String title,
+    String description,
+    ToolAnnotations annotations,
+    List<Icon> icons,
+    HandlerMethod handler) {
 
   /** Starts every startup error about a tool method. */
   static final String LABEL = "Tool method";
@@ -49,6 +60,7 @@ public record ToolSignature(String name, String title, String description, Handl
   public ToolSignature {
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(handler, "handler");
+    icons = List.copyOf(icons);
   }
 
   /** Returns the tool method. */
@@ -110,7 +122,29 @@ public record ToolSignature(String name, String title, String description, Handl
             ? null
             : emptyToNull(
                 AnnotationText.resolve(text, subject, "@ClewTool description", tool.description())),
+        tool == null ? null : annotations(tool),
+        IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
         handler);
+  }
+
+  /** The stated hints, or {@code null} when none is stated; the title travels as the tool's. */
+  private static ToolAnnotations annotations(ClewTool tool) {
+    Boolean readOnly = stated(tool.readOnly());
+    Boolean destructive = stated(tool.destructive());
+    Boolean idempotent = stated(tool.idempotent());
+    Boolean openWorld = stated(tool.openWorld());
+    if (readOnly == null && destructive == null && idempotent == null && openWorld == null) {
+      return null;
+    }
+    return new ToolAnnotations(null, readOnly, destructive, idempotent, openWorld);
+  }
+
+  private static Boolean stated(Hint hint) {
+    return switch (hint) {
+      case DEFAULT -> null;
+      case TRUE -> Boolean.TRUE;
+      case FALSE -> Boolean.FALSE;
+    };
   }
 
   /** Header suffixes must be well-formed and, as header names are, unique ignoring case. */

@@ -26,9 +26,13 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
+import org.jwcarman.clew.model.Icon;
+import org.jwcarman.clew.model.ToolAnnotations;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolSignatureTest {
@@ -42,6 +46,22 @@ class ToolSignatureTest {
     @ClewTool(name = "explicit", title = "Explicit Title", description = "Does things")
     public String named() {
       return "";
+    }
+
+    @ClewTool(readOnly = Hint.TRUE, destructive = Hint.FALSE, openWorld = Hint.TRUE)
+    public void hinted() {
+      // returns nothing
+    }
+
+    @ClewTool(idempotent = Hint.FALSE)
+    public void idempotentOff() {
+      // returns nothing
+    }
+
+    @ClewTool
+    @ClewIcon(src = "https://example.com/i.png")
+    public void iconic() {
+      // returns nothing
     }
 
     @ClewTool
@@ -120,6 +140,30 @@ class ToolSignatureTest {
 
   private static ToolSignature signature(String name) {
     return ToolSignature.of(declared(name), Tools.class);
+  }
+
+  @Nested
+  class HintsAndIcons {
+
+    @Test
+    void stated_hints_become_annotations_and_the_rest_stay_unset() {
+      assertThat(signature("hinted").annotations())
+          .isEqualTo(new ToolAnnotations(null, true, false, null, true));
+      assertThat(signature("idempotentOff").annotations())
+          .isEqualTo(new ToolAnnotations(null, null, null, false, null));
+    }
+
+    @Test
+    void no_stated_hint_gives_no_annotations() {
+      assertThat(signature("nothing").annotations()).isNull();
+    }
+
+    @Test
+    void icons_come_from_clew_icon() {
+      assertThat(signature("iconic").icons())
+          .containsExactly(new Icon("https://example.com/i.png", null, null, null));
+      assertThat(signature("nothing").icons()).isEmpty();
+    }
   }
 
   @Nested

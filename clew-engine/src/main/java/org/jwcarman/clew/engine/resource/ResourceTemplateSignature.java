@@ -20,15 +20,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
+import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.handler.StringSourced;
 import org.jwcarman.clew.engine.resource.internal.UriTemplate;
+import org.jwcarman.clew.model.Icon;
 
 /**
  * Everything clew knows about one resource template method, derived once at startup: its URI
@@ -39,11 +42,11 @@ import org.jwcarman.clew.engine.resource.internal.UriTemplate;
  * them empty.
  */
 public record ResourceTemplateSignature(
-    String uriTemplate,
     String name,
     String title,
     String description,
     String mimeType,
+    List<Icon> icons,
     HandlerMethod handler,
     UriTemplate template) {
 
@@ -54,10 +57,15 @@ public record ResourceTemplateSignature(
 
   /** Requires the URI template (both forms), the name and the handler method. */
   public ResourceTemplateSignature {
-    Objects.requireNonNull(uriTemplate, "uriTemplate");
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(handler, "handler");
     Objects.requireNonNull(template, "template");
+    icons = List.copyOf(icons);
+  }
+
+  /** Returns the URI template as written. */
+  public String uriTemplate() {
+    return template.template();
   }
 
   /**
@@ -99,7 +107,6 @@ public record ResourceTemplateSignature(
     StringSourced.requireConvertible(handler, LABEL, converter);
     ResourceSignature.requireResourceResult(handler, subject);
     return new ResourceTemplateSignature(
-        uriTemplate,
         HandlerNames.nameOrDefault(annotation.name(), method),
         ResourceSignature.emptyToNull(
             AnnotationText.resolve(
@@ -108,6 +115,7 @@ public record ResourceTemplateSignature(
             AnnotationText.resolve(
                 text, subject, "@ClewResourceTemplate description", annotation.description())),
         ResourceSignature.emptyToNull(annotation.mimeType()),
+        IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
         handler,
         template);
   }

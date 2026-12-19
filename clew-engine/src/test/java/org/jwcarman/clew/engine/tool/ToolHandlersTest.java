@@ -29,6 +29,8 @@ import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import java.io.Serial;
 import java.lang.reflect.Method;
 import java.time.Clock;
@@ -38,10 +40,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -235,6 +241,13 @@ class ToolHandlersTest {
   }
 
   public static class Tools {
+    /** Each kind of parameter that may be null or left out without a {@code @ClewParam}. */
+    @ClewTool(name = "nullables")
+    public String nullables(
+        @Nullable String alert, OptionalInt limit, OptionalLong big, OptionalDouble ratio) {
+      return alert + "/" + limit + "/" + big + "/" + ratio;
+    }
+
     @ClewTool(name = "greet", title = "Greeter", description = "Says hello")
     public String greet(@ClewParam(description = "Who to greet") String name) {
       return "Hello, " + name;
@@ -539,7 +552,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(33);
+      assertThat(listed).hasSize(34);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -584,6 +597,59 @@ class ToolHandlersTest {
         }
       }
       throw new AssertionError("no tool " + name);
+    }
+  }
+
+  @Nested
+  class Nullable_parameters {
+
+    private static final String EMPTY =
+        "null/OptionalInt.empty/OptionalLong.empty/OptionalDouble.empty";
+
+    @Test
+    void null_arguments_bind_as_null_and_empty() {
+      call(
+          "{\"name\":\"nullables\",\"arguments\":"
+              + "{\"alert\":null,\"limit\":null,\"big\":null,\"ratio\":null}}");
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo(EMPTY);
+    }
+
+    @Test
+    void absent_arguments_bind_as_null_and_empty() {
+      call("{\"name\":\"nullables\",\"arguments\":{}}");
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo(EMPTY);
+    }
+
+    @Test
+    void present_arguments_bind_as_their_values() {
+      call(
+          "{\"name\":\"nullables\",\"arguments\":"
+              + "{\"alert\":\"fire\",\"limit\":5,\"big\":6,\"ratio\":1.5}}");
+
+      assertThat(onlyResult().at("/content/0/text").asString())
+          .isEqualTo("fire/OptionalInt[5]/OptionalLong[6]/OptionalDouble[1.5]");
+    }
+
+    @Test
+    void the_schema_requires_none_of_them_and_admits_null_for_each() {
+      send("tools/list", "{}");
+
+      JsonNode schema = null;
+      for (JsonNode tool : onlyResult().get("tools")) {
+        if (tool.get("name").asString().equals("nullables")) {
+          schema = tool.get("inputSchema");
+        }
+      }
+      assertThat(schema).isNotNull();
+      assertThat(schema.has("required")).isFalse();
+      JsonNode nulls = json.readTree("{\"alert\":null,\"limit\":null,\"big\":null,\"ratio\":null}");
+      assertThat(
+              SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
+                  .getSchema(schema)
+                  .validate(nulls))
+          .isEmpty();
     }
   }
 

@@ -392,7 +392,7 @@ class MultiNodeIT {
       boolean interrupted = hold.awaitInterrupted(DEADLINE);
       Duration took = Duration.ofNanos(System.nanoTime() - acked);
 
-      assertThat(ack.propertyNames()).containsExactly(RESULT_TYPE);
+      assertThat(ack.propertyNames()).containsOnly(RESULT_TYPE, "_meta");
       assertThat(interrupted).isTrue();
       // Within a lease, as wall time allows; the next-heartbeat contract itself is pinned by
       // TaskRunnerTest.Heartbeat_and_cancel.cancel_is_seen_on_the_next_heartbeat_and_interrupts.
@@ -428,8 +428,8 @@ class MultiNodeIT {
       HttpResponse<String> responseB = fromB.join();
       JsonNode task = awaitStatus(b, taskId, COMPLETED);
 
-      assertThat(result(responseA).propertyNames()).containsExactly(RESULT_TYPE);
-      assertThat(result(responseB).propertyNames()).containsExactly(RESULT_TYPE);
+      assertThat(result(responseA).propertyNames()).containsOnly(RESULT_TYPE, "_meta");
+      assertThat(result(responseB).propertyNames()).containsOnly(RESULT_TYPE, "_meta");
       assertThat(Probe.runs("before")).isEqualTo(1);
       // A losing resume that ran late would add a run after the task completed.
       await()

@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.tool;
 
+import com.github.victools.jsonschema.generator.CustomDefinition;
 import com.github.victools.jsonschema.generator.FieldScope;
 import com.github.victools.jsonschema.generator.OptionPreset;
 import com.github.victools.jsonschema.generator.SchemaBuilder;
@@ -23,16 +24,23 @@ import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.generator.SchemaVersion;
 import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
+import java.lang.reflect.Parameter;
 import java.lang.reflect.Type;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
+import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
@@ -55,7 +63,31 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code @JsonIgnore} members are omitted, and enum constants follow their {@code @JsonProperty} or
  * {@code @JsonValue}.
  *
- * <p>Known gaps, where the schema can disagree with binding: a custom serializer or deserializer
+ * <p>Required: at every depth, a record component or bean property the binding mapper reads is
+ * {@code required}, by its wire name, as a top-level parameter is. Opt out with an {@code Optional}
+ * ({@code OptionalInt}, {@code OptionalLong} and {@code OptionalDouble} too), a {@code @Nullable}
+ * (one of those {@link Nullability} knows, matched by type) or {@code @JsonProperty(isRequired =
+ * OptBoolean.FALSE)}, on the field, getter, setter or creator parameter as the mapper introspects
+ * them, so mixins count; a mixin must use a declaration annotation, since Jackson does not merge a
+ * mixin's type-use annotations (a type-use {@code @Nullable} there is not seen). A result's schema
+ * also leaves out of {@code required} what the mapper may omit: a property is required there only
+ * when its effective {@code @JsonInclude} (mapper default, the class's {@code @JsonInclude}
+ * overridden by the class's config override, the property type's config override, then property) is
+ * {@code ALWAYS}, or it is a primitive under {@code NON_NULL}, {@code NON_ABSENT} or {@code
+ * NON_EMPTY}. A bean property with a field initialiser is still required on input.
+ *
+ * <p>Nullable: an {@code Optional} (of any kind) or {@code @Nullable} field that is not a primitive
+ * may be read or written as {@code null}, so its schema admits {@code null} ({@code "type":
+ * ["string", "null"]}, or a {@code -nullable} definition under {@code $defs}) in both the input and
+ * the output schema; so does such a top-level parameter in the input schema ({@code "type": [<t>,
+ * "null"]}, or {@code anyOf} its schema and {@code null}), unless it is mirrored into a header,
+ * which cannot carry null. A field opted out only by {@code isRequired = OptBoolean.FALSE} is not
+ * made nullable. {@code OptionalInt} and {@code OptionalLong} are described as {@code integer},
+ * {@code OptionalDouble} as {@code number}.
+ *
+ * <p>Known gaps, where the schema can disagree with binding: {@code @JsonUnwrapped} is not handled,
+ * so an unwrapped child may get a wrong {@code required} set; a {@code @Nullable} on a type
+ * argument or array element does not make the field optional; a custom serializer or deserializer
  * registered on the mapper is invisible to the generator, which still describes the Java type's
  * members; names come from the mapper's serialization introspection, so a property named
  * differently for reading than for writing (asymmetric {@code @JsonProperty} on a setter and a
@@ -69,12 +101,23 @@ public final class ToolSchemaGenerator {
   private static final String DEFS = "$defs";
   private static final String REF = "$ref";
   private static final String TYPE = "type";
+  private static final String NULL = "null";
+  private static final String INTEGER = "integer";
+
+  /** The keywords after which a schema's own {@code type} cannot simply be widened to null. */
+  private static final List<String> CONSTRAINING =
+      List.of(REF, "allOf", "anyOf", "oneOf", "enum", "const");
+
+  /** The JSON type each primitive {@code Optional} holds, which the generator does not know. */
+  private static final Map<Class<?>, String> OPTIONAL_PRIMITIVES =
+      Map.of(
+          OptionalInt.class, INTEGER, OptionalLong.class, INTEGER, OptionalDouble.class, "number");
 
   /** The property name SEP-2243 uses to mirror an argument into an {@code Mcp-Param-*} header. */
   public static final String X_MCP_HEADER = "x-mcp-header";
 
   /** The schema types SEP-2243 allows an {@code x-mcp-header} argument to have. */
-  static final Set<String> HEADER_TYPES = Set.of("string", "integer", "boolean");
+  static final Set<String> HEADER_TYPES = Set.of("string", INTEGER, "boolean");
 
   private final ObjectMapper mapper;
 
@@ -119,7 +162,8 @@ public final class ToolSchemaGenerator {
                 droppedOnRead
                     .computeIfAbsent(
                         describedType(field), t -> BindingIntrospection.droppedOnRead(binding, t))
-                    .contains(field.getDeclaredName()));
+                    .contains(field.getDeclaredName()),
+            new RequiredFields(binding, false));
     this.outputGenerator =
         generator(
             binding,
@@ -136,7 +180,8 @@ public final class ToolSchemaGenerator {
                 droppedOnWrite
                     .computeIfAbsent(
                         describedType(field), t -> BindingIntrospection.droppedOnWrite(binding, t))
-                    .contains(field.getDeclaredName()));
+                    .contains(field.getDeclaredName()),
+            new RequiredFields(binding, true));
   }
 
   /**
@@ -146,7 +191,10 @@ public final class ToolSchemaGenerator {
    * {@code @JsonIncludeProperties}, config overrides), so the binding mapper's own view is added.
    */
   private static SchemaGenerator generator(
-      ObjectMapper binding, Function<FieldScope, String> name, Predicate<FieldScope> dropped) {
+      ObjectMapper binding,
+      Function<FieldScope, String> name,
+      Predicate<FieldScope> dropped,
+      RequiredFields required) {
     SchemaGeneratorConfigBuilder config =
         new SchemaGeneratorConfigBuilder(
             binding, SchemaVersion.DRAFT_2020_12, OptionPreset.PLAIN_JSON);
@@ -156,6 +204,19 @@ public final class ToolSchemaGenerator {
     // does in binding; null leaves an unknown field to the module.
     config.forFields().withPropertyNameOverrideResolver(name::apply);
     config.forFields().withIgnoreCheck(dropped);
+    config.forFields().withRequiredCheck(required::isRequired);
+    config.forFields().withNullableCheck(required::isNullable);
+    config
+        .forTypesInGeneral()
+        .withCustomDefinitionProvider((javaType, context) -> {
+          String type = OPTIONAL_PRIMITIVES.get(javaType.getErasedType());
+          return type == null
+              ? null
+              : new CustomDefinition(
+                  binding.createObjectNode().put(TYPE, type),
+                  CustomDefinition.DefinitionType.INLINE,
+                  CustomDefinition.AttributeInclusion.YES);
+        });
     return new SchemaGenerator(
         config
             .with(
@@ -169,7 +230,7 @@ public final class ToolSchemaGenerator {
    * The type whose schema the field is part of. For an inherited field that is the subclass, not
    * the class that declares the field, so the subclass's own naming, ignorals and inclusions apply.
    */
-  private static Class<?> describedType(FieldScope field) {
+  static Class<?> describedType(FieldScope field) {
     return field.getDeclaringTypeMembers().mainTypeAndOverrides().get(0).getErasedType();
   }
 
@@ -204,11 +265,17 @@ public final class ToolSchemaGenerator {
   public ObjectNode inputSchema(ToolSignature sig) {
     SchemaBuilder builder = inputGenerator.buildMultipleSchemaDefinitions();
     Map<HandlerParameter, ObjectNode> references = new LinkedHashMap<>();
-    for (HandlerParameter parameter : sig.parameters()) {
+    Set<HandlerParameter> nullable = new HashSet<>();
+    Parameter[] declared = sig.handler().method().getParameters();
+    for (int i = 0; i < sig.parameters().size(); i++) {
+      HandlerParameter parameter = sig.parameters().get(i);
       if (parameter.isContext()) {
         continue;
       }
       references.put(parameter, builder.createSchemaReference(schemaType(parameter.type())));
+      if (Nullability.isNullable(declared[i])) {
+        nullable.add(parameter);
+      }
     }
     ObjectNode defs = builder.collectDefinitions(DEFS);
 
@@ -217,8 +284,15 @@ public final class ToolSchemaGenerator {
     ObjectNode properties = schema.putObject("properties");
     ArrayNode required = mapper.createArrayNode();
     references.forEach((parameter, reference) -> {
-      ObjectNode property =
-          parameter.header() == null ? reference : headerProperty(sig, parameter, reference, defs);
+      ObjectNode property;
+      if (parameter.header() != null) {
+        // Mirrored into a header, which cannot carry null: the argument is omitted instead.
+        property = headerProperty(sig, parameter, reference, defs);
+      } else if (nullable.contains(parameter)) {
+        property = withNull(reference);
+      } else {
+        property = reference;
+      }
       if (parameter.description() != null) {
         property.put("description", parameter.description());
       }
@@ -252,6 +326,32 @@ public final class ToolSchemaGenerator {
       schema.set(DEFS, defs);
     }
     return Optional.of(schema);
+  }
+
+  /**
+   * {@code property} admitting {@code null} too, by victools' own rule: {@code "type": [<t>,
+   * "null"]} when it states one type and none of {@code $ref}, {@code allOf}, {@code anyOf}, {@code
+   * oneOf}, {@code enum} or {@code const}; else, when it has any of those, {@code anyOf} the
+   * property and {@code null}. A property with none of them and no {@code type}, such as one for
+   * {@code Object}, already admits anything, null included.
+   */
+  private ObjectNode withNull(ObjectNode property) {
+    boolean constrained = CONSTRAINING.stream().anyMatch(property::has);
+    JsonNode type = property.get(TYPE);
+    if (!constrained && type != null && type.isString()) {
+      ArrayNode types = property.putArray(TYPE);
+      types.add(type.asString());
+      types.add(NULL);
+      return property;
+    }
+    if (!constrained && type == null) {
+      return property;
+    }
+    ObjectNode wrapped = mapper.createObjectNode();
+    ArrayNode anyOf = wrapped.putArray("anyOf");
+    anyOf.add(property);
+    anyOf.addObject().put(TYPE, NULL);
+    return wrapped;
   }
 
   /**

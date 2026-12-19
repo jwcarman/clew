@@ -488,7 +488,9 @@ class ReplayIT {
       JsonNode tamperedError = message(tampered).get("error");
       JsonNode otherKeyError = message(responses.get(0)).get("error");
       assertThat(otherKeyError).isEqualTo(tamperedError);
-      assertThat(tamperedError.propertyNames()).containsExactly("code", "message");
+      // The data holds only the server info, which is the same for every error.
+      assertThat(tamperedError.propertyNames()).containsExactly("code", "message", "data");
+      assertThat(tamperedError.get("data").propertyNames()).containsExactly("_meta");
       assertThat(warnings).hasSize(1);
     }
 

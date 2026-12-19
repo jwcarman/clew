@@ -326,7 +326,7 @@ class ResourceRegistryTest {
       registry.register(
           new RegisteredResource(
               new ResourceSignature(
-                  longUri, "long", null, null, null, readme.signature().handler()),
+                  longUri, "long", null, null, null, List.of(), readme.signature().handler()),
               readme.invoker()));
 
       assertThat(registry.resolve(longUri)).isPresent();

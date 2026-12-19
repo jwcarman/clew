@@ -42,13 +42,28 @@ public final class DiscoverHandler {
   private final Implementation serverInfo;
   private final ServerCapabilities capabilities;
   private final ObjectMapper json;
+  private final String instructions;
 
-  /** Creates a handler that reports the given identity and capabilities. */
+  /** Creates a handler that reports the given identity and capabilities, and no instructions. */
   public DiscoverHandler(
       Implementation serverInfo, ServerCapabilities capabilities, ObjectMapper json) {
+    this(serverInfo, capabilities, json, null);
+  }
+
+  /**
+   * Creates a handler that reports the given identity, capabilities and instructions.
+   *
+   * @param instructions what the server tells its clients about using it, or null to send none
+   */
+  public DiscoverHandler(
+      Implementation serverInfo,
+      ServerCapabilities capabilities,
+      ObjectMapper json,
+      String instructions) {
     this.serverInfo = Objects.requireNonNull(serverInfo, "serverInfo");
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.json = Objects.requireNonNull(json, "json");
+    this.instructions = instructions;
   }
 
   /**
@@ -110,6 +125,6 @@ public final class DiscoverHandler {
         CacheScope.PRIVATE,
         List.of(ProtocolVersion.CURRENT),
         capabilities,
-        null);
+        instructions);
   }
 }
