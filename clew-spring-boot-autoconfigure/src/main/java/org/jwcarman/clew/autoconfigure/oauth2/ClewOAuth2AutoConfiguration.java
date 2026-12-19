@@ -26,6 +26,8 @@ import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.jwcarman.clew.oauth2.ClewOAuth2Configurer;
 import org.jwcarman.clew.oauth2.ClewOAuth2Settings;
 import org.jwcarman.clew.oauth2.JwtIdentityResolver;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -39,7 +41,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.context.WebApplicationContext;
 
 /**
  * Makes clew's HTTP transport an OAuth2 resource server when {@code clew-oauth2} is on the
@@ -54,13 +58,16 @@ import org.springframework.security.web.SecurityFilterChain;
  *   <li>a {@link ClewOAuth2Configurer}, built on the application's {@link JwtDecoder} (Spring
  *       Boot's, from {@code spring.security.oauth2.resourceserver.jwt.*}, or its own);
  *   <li>a default {@link SecurityFilterChain}, only while the application has none: the configurer,
- *       the metadata URLs open to all, and everything else authenticated.
+ *       the metadata URLs open to all, and everything else authenticated;
+ *   <li>a startup check that fails closed: startup fails unless Spring Security's filter chain is
+ *       registered and the chain that serves {@code clew.http.path} applies the configurer.
  * </ul>
  *
  * An application with its own chain applies the configurer to it with {@code
- * http.with(clewOAuth2Configurer, withDefaults())}. It runs before the HTTP transport's
- * auto-configuration, whose default resolver must see this one first, and before Spring Boot's web
- * security, whose default chains must see this one first.
+ * http.with(clewOAuth2Configurer, withDefaults())}. To run without it, as some tests may, exclude
+ * this auto-configuration with {@code spring.autoconfigure.exclude}; the endpoint is then open. It
+ * runs before the HTTP transport's auto-configuration, whose default resolver must see this one
+ * first, and before Spring Boot's web security, whose default chains must see this one first.
  */
 @AutoConfiguration(
     after = ClewEngineAutoConfiguration.class,
@@ -75,6 +82,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class ClewOAuth2AutoConfiguration {
 
   static final String ISSUER_URI = "spring.security.oauth2.resourceserver.jwt.issuer-uri";
+  static final String JWK_SET_URI = "spring.security.oauth2.resourceserver.jwt.jwk-set-uri";
 
   private static final String METADATA_PATH = "/.well-known/oauth-protected-resource";
 
@@ -96,8 +104,45 @@ public class ClewOAuth2AutoConfiguration {
   /** The configurer for the default chain or the application's own. */
   @Bean
   @ConditionalOnMissingBean
-  ClewOAuth2Configurer clewOAuth2Configurer(ClewOAuth2Settings settings, JwtDecoder decoder) {
-    return new ClewOAuth2Configurer(settings, decoder);
+  ClewOAuth2Configurer clewOAuth2Configurer(
+      ClewOAuth2Settings settings, ObjectProvider<JwtDecoder> decoder) {
+    return new ClewOAuth2Configurer(
+        settings,
+        decoder.getIfAvailable(() -> {
+          throw new IllegalStateException(
+              ("clew-oauth2 needs a JwtDecoder to check bearer tokens, and there is none. Set %s"
+                      + " to the authorization server's issuer, or %s to its JWK set, so that"
+                      + " Spring Boot builds one, or declare a JwtDecoder bean.")
+                  .formatted(ISSUER_URI, JWK_SET_URI));
+        }));
+  }
+
+  /**
+   * Fails startup unless Spring Security's filter chain is registered and the chain that serves the
+   * MCP path applies the configurer, so that a missing or misplaced chain never leaves the endpoint
+   * open.
+   */
+  @Bean
+  SmartInitializingSingleton clewOAuth2ChainCheck(
+      ObjectProvider<FilterChainProxy> filterChainProxy,
+      ClewOAuth2Configurer configurer,
+      ClewOAuth2Settings settings,
+      WebApplicationContext context) {
+    return () -> {
+      FilterChainProxy chains = filterChainProxy.getIfAvailable();
+      if (chains == null) {
+        throw noSecurity(settings);
+      }
+      configurer.verify(chains.getFilterChains(), context.getServletContext());
+    };
+  }
+
+  private static IllegalStateException noSecurity(ClewOAuth2Settings settings) {
+    return new IllegalStateException(
+        ("No Spring Security filter chain is registered, so nothing protects the MCP endpoint at"
+                + " %s. Keep spring-boot-security (clew-oauth2 brings it) and its"
+                + " auto-configuration, or register the filter chain with @EnableWebSecurity.")
+            .formatted(settings.mcpPath()));
   }
 
   /**
@@ -130,7 +175,13 @@ public class ClewOAuth2AutoConfiguration {
      */
     @Bean
     SecurityFilterChain clewSecurityFilterChain(
-        HttpSecurity http, ClewOAuth2Configurer configurer, ClewOAuth2Settings settings) {
+        ObjectProvider<HttpSecurity> httpSecurity,
+        ClewOAuth2Configurer configurer,
+        ClewOAuth2Settings settings) {
+      HttpSecurity http = httpSecurity.getIfAvailable();
+      if (http == null) {
+        throw noSecurity(settings);
+      }
       return http.with(configurer, withDefaults())
           .csrf(csrf -> csrf.ignoringRequestMatchers(settings.mcpPath()))
           .authorizeHttpRequests(authorize ->

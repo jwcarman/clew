@@ -15,95 +15,127 @@
  */
 package org.jwcarman.clew.oauth2;
 
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.RSASSASigner;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
-import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Date;
+import java.util.Base64;
 import java.util.List;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
-/** Signs test tokens with a key generated per run; {@link #decoder()} trusts only that key. */
+/**
+ * Signs test tokens, with Spring's own encoder, under a key generated per run; {@link #decoder()}
+ * trusts only that key.
+ */
 final class Tokens {
 
   static final String RESOURCE = "https://mcp.example.com/mcp";
   static final String ISSUER = "https://issuer.example.com/realms/clew";
   static final String SUBJECT = "alice";
 
-  private static final RSAKey KEY = generate();
-  private static final RSAKey OTHER_KEY = generate();
+  private static final KeyPair KEY = generate();
+  private static final KeyPair OTHER_KEY = generate();
 
   private Tokens() {}
 
   /** Returns a decoder that trusts the test key, with Spring's default validators. */
   static JwtDecoder decoder() {
-    return NimbusJwtDecoder.withPublicKey(publicKey()).build();
+    return NimbusJwtDecoder.withPublicKey(publicKey(KEY)).build();
   }
 
   /** Returns claims for a token that is valid for {@link #RESOURCE} for five more minutes. */
-  static JWTClaimsSet.Builder valid() {
+  static JwtClaimsSet.Builder valid() {
     Instant now = Instant.now();
-    return new JWTClaimsSet.Builder()
+    return JwtClaimsSet.builder()
         .issuer(ISSUER)
         .subject(SUBJECT)
-        .audience(RESOURCE)
-        .issueTime(Date.from(now))
-        .expirationTime(Date.from(now.plus(Duration.ofMinutes(5))));
+        .audience(List.of(RESOURCE))
+        .issuedAt(now)
+        .expiresAt(now.plus(Duration.ofMinutes(5)));
   }
 
   /** Returns the valid claims, with a {@code scope} claim. */
-  static JWTClaimsSet.Builder withScope(String scope) {
+  static JwtClaimsSet.Builder withScope(String scope) {
     return valid().claim("scope", scope);
   }
 
-  /** Returns the claims with {@code aud} replaced; null removes it. */
-  static JWTClaimsSet.Builder withAudience(List<String> audience) {
+  /** Returns the valid claims with {@code aud} replaced. */
+  static JwtClaimsSet.Builder withAudience(List<String> audience) {
     return valid().audience(audience);
   }
 
+  /** Returns the valid claims without {@code claim}. */
+  static JwtClaimsSet.Builder without(String claim) {
+    return valid().claims(claims -> claims.remove(claim));
+  }
+
   /** Signs the claims with the trusted key. */
-  static String sign(JWTClaimsSet.Builder claims) {
+  static String sign(JwtClaimsSet.Builder claims) {
     return sign(claims, KEY);
   }
 
   /** Signs the claims with a key the decoder does not trust. */
-  static String signWithAnotherKey(JWTClaimsSet.Builder claims) {
+  static String signWithAnotherKey(JwtClaimsSet.Builder claims) {
     return sign(claims, OTHER_KEY);
   }
 
-  private static String sign(JWTClaimsSet.Builder claims, RSAKey key) {
-    SignedJWT jwt =
-        new SignedJWT(
-            new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(),
-            claims.build());
-    try {
-      jwt.sign(new RSASSASigner(key));
-    } catch (JOSEException e) {
-      throw new IllegalStateException("Cannot sign a test token", e);
-    }
-    return jwt.serialize();
+  /** The claims as an unsecured JWT: header {@code {"alg":"none"}} and no signature. */
+  static String unsigned(JwtClaimsSet.Builder claims) {
+    String payload = sign(claims).split("\\.")[1];
+    String header =
+        Base64.getUrlEncoder()
+            .withoutPadding()
+            .encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8));
+    return header + "." + payload + ".";
   }
 
-  private static RSAPublicKey publicKey() {
-    try {
-      return KEY.toRSAPublicKey();
-    } catch (JOSEException e) {
-      throw new IllegalStateException("Cannot read the test key", e);
-    }
+  /**
+   * The claims signed with HS256, using the trusted RSA public key's encoding as the HMAC secret:
+   * the classic algorithm-confusion attack.
+   */
+  static String hs256WithThePublicKey(JwtClaimsSet.Builder claims) {
+    JwtEncoder encoder =
+        NimbusJwtEncoder.withSecretKey(new SecretKeySpec(publicKey(KEY).getEncoded(), "HmacSHA256"))
+            .build();
+    return encoder
+        .encode(
+            JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
+        .getTokenValue();
   }
 
-  private static RSAKey generate() {
+  private static String sign(JwtClaimsSet.Builder claims, KeyPair key) {
+    JwtEncoder encoder =
+        NimbusJwtEncoder.withKeyPair(publicKey(key), (RSAPrivateKey) key.getPrivate()).build();
+    return encoder
+        .encode(
+            JwtEncoderParameters.from(
+                JwsHeader.with(SignatureAlgorithm.RS256).build(), claims.build()))
+        .getTokenValue();
+  }
+
+  private static RSAPublicKey publicKey(KeyPair key) {
+    return (RSAPublicKey) key.getPublic();
+  }
+
+  private static KeyPair generate() {
     try {
-      return new RSAKeyGenerator(2048).keyIDFromThumbprint(true).generate();
-    } catch (JOSEException e) {
+      KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+      generator.initialize(2048);
+      return generator.generateKeyPair();
+    } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException("Cannot generate a test key", e);
     }
   }

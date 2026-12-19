@@ -66,6 +66,10 @@
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
+            <artifactId>spring-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
             <artifactId>spring-web</artifactId>
         </dependency>
         <dependency>
@@ -73,12 +77,18 @@
             <artifactId>jakarta.servlet-api</artifactId>
             <scope>provided</scope>
         </dependency>
-
         <dependency>
-            <groupId>com.nimbusds</groupId>
-            <artifactId>nimbus-jose-jwt</artifactId>
-            <scope>test</scope>
+            <!--
+                Brings Spring Boot's security auto-configuration, so that a Boot application that
+                adds clew-oauth2 gets Spring Security's filter chain and a JwtDecoder from
+                spring.security.oauth2.resourceserver.jwt.*. Runtime only: no clew-oauth2 class
+                uses it. An application without Spring Boot can exclude it.
+            -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-security-oauth2-resource-server</artifactId>
+            <scope>runtime</scope>
         </dependency>
+
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-engine</artifactId>
@@ -112,6 +122,11 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>jul-to-slf4j</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-beans</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -163,6 +178,8 @@
                             <ignoredUnusedDeclaredDependencies combine.children="append">
                                 <!-- Configures the test logging through logback-test.xml. -->
                                 <ignoredUnusedDeclaredDependency>ch.qos.logback:logback-classic</ignoredUnusedDeclaredDependency>
+                                <!-- Brings Boot's security auto-configuration at runtime; see above. -->
+                                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-security-oauth2-resource-server</ignoredUnusedDeclaredDependency>
                             </ignoredUnusedDeclaredDependencies>
                         </configuration>
                     </execution>

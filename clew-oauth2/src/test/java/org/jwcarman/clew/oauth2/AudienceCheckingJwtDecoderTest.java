@@ -18,10 +18,8 @@ package org.jwcarman.clew.oauth2;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.nimbusds.jwt.JWTClaimsSet;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -31,6 +29,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 
@@ -40,11 +41,11 @@ class AudienceCheckingJwtDecoderTest {
   private final JwtDecoder decoder =
       new AudienceCheckingJwtDecoder(Tokens.decoder(), Tokens.RESOURCE);
 
-  private String decodedSubject(JWTClaimsSet.Builder claims) {
+  private String decodedSubject(JwtClaimsSet.Builder claims) {
     return decoder.decode(Tokens.sign(claims)).getSubject();
   }
 
-  private void assertRejected(JWTClaimsSet.Builder claims, String claim) {
+  private void assertRejected(JwtClaimsSet.Builder claims, String claim) {
     String token = Tokens.sign(claims);
 
     assertThatThrownBy(() -> decoder.decode(token))
@@ -89,7 +90,7 @@ class AudienceCheckingJwtDecoderTest {
 
     @Test
     void a_missing_audience_is_rejected() {
-      assertRejected(Tokens.valid().audience((String) null), "aud");
+      assertRejected(Tokens.without(JwtClaimNames.AUD), "aud");
     }
   }
 
@@ -98,7 +99,25 @@ class AudienceCheckingJwtDecoderTest {
 
     @Test
     void a_missing_subject_is_rejected() {
-      assertRejected(Tokens.valid().subject(null), "sub");
+      assertRejected(Tokens.without(JwtClaimNames.SUB), "sub");
+    }
+
+    @Test
+    void a_subject_that_is_not_a_string_is_rejected_not_thrown() {
+      JwtDecoder numericSubject =
+          token ->
+              Jwt.withTokenValue(token)
+                  .header("alg", "RS256")
+                  .issuer(Tokens.ISSUER)
+                  .audience(List.of(Tokens.RESOURCE))
+                  .expiresAt(Instant.now().plus(Duration.ofMinutes(5)))
+                  .claim(JwtClaimNames.SUB, 42)
+                  .build();
+      JwtDecoder checked = new AudienceCheckingJwtDecoder(numericSubject, Tokens.RESOURCE);
+
+      assertThatThrownBy(() -> checked.decode("token"))
+          .isInstanceOf(JwtValidationException.class)
+          .hasMessageContaining("sub");
     }
 
     @Test
@@ -108,15 +127,32 @@ class AudienceCheckingJwtDecoderTest {
   }
 
   @Nested
+  class The_expiry_and_the_issuer {
+
+    @Test
+    void a_missing_expiry_is_rejected() {
+      assertRejected(Tokens.without(JwtClaimNames.EXP), "exp");
+    }
+
+    @Test
+    void a_missing_issuer_is_rejected() {
+      assertRejected(Tokens.without(JwtClaimNames.ISS), "iss");
+    }
+
+    @Test
+    void a_blank_issuer_is_rejected() {
+      assertRejected(Tokens.valid().issuer(" "), "iss");
+    }
+  }
+
+  @Nested
   class The_delegates_validators_still_run {
 
     @Test
     void an_expired_token_is_rejected() {
       Instant past = Instant.now().minus(Duration.ofHours(1));
-      JWTClaimsSet.Builder claims =
-          Tokens.valid()
-              .issueTime(Date.from(past.minus(Duration.ofMinutes(5))))
-              .expirationTime(Date.from(past));
+      JwtClaimsSet.Builder claims =
+          Tokens.valid().issuedAt(past.minus(Duration.ofMinutes(5))).expiresAt(past);
 
       String token = Tokens.sign(claims);
 

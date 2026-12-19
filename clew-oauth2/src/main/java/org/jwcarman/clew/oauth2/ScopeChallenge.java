@@ -20,13 +20,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.server.resource.BearerTokenError;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -34,24 +36,23 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.DelegatingAccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
-import org.springframework.security.web.util.UrlUtils;
-import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.util.StringUtils;
 
 /**
  * The resource server's challenges, as MCP asks for them: Spring's own entry point and
  * access-denied handler, with two parameters added to their {@code WWW-Authenticate}.
  *
  * <ul>
- *   <li>{@code resource_metadata} names the metadata URL suffixed with the MCP path, as in {@code
- *       https://host/.well-known/oauth-protected-resource/mcp}, which clients try first. Spring's
+ *   <li>{@code resource_metadata} names the resource's metadata URL, built from the configured
+ *       resource identifier as RFC 9728 §3.1 says: the well-known segment goes between the host and
+ *       the path, as in {@code https://host/.well-known/oauth-protected-resource/mcp}. It never
+ *       comes from the request, so a {@code Host} header cannot point a client elsewhere. Spring's
  *       entry point names it through its resolver; its access-denied handler has none, so this
  *       class appends it to the 403.
- *   <li>{@code scope} lists the configured scopes, space-separated, on both, unless Spring already
- *       named one. With no scopes configured it is left out.
+ *   <li>{@code scope} lists the configured scopes, space-separated, on both. On a 401 whose error
+ *       already carries a scope, Spring names that one and this class adds none. With no scopes
+ *       configured it is left out.
  * </ul>
- *
- * The scheme, host and port come from the request, and the context path is kept, as Spring does for
- * its own default.
  *
  * <p>The access-denied side keeps Spring's default delegation: a CSRF failure gets Spring's plain
  * 403, with no challenge.
@@ -64,14 +65,8 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
   private static final String RESOURCE_METADATA = "resource_metadata";
   private static final String SCOPE = "scope";
 
-  /** Whether a challenge already has a parameter, by name. */
-  private static final Map<String, Pattern> PRESENT =
-      Map.of(
-          RESOURCE_METADATA, present(RESOURCE_METADATA),
-          SCOPE, present(SCOPE));
-
   private final String scope;
-  private final String mcpPath;
+  private final String resourceMetadata;
   private final BearerTokenAuthenticationEntryPoint entryPoint =
       new BearerTokenAuthenticationEntryPoint();
   private final AccessDeniedHandler accessDenied =
@@ -83,12 +78,12 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
    * Creates the challenges.
    *
    * @param scopes the scopes every challenge names; none leaves {@code scope} out
-   * @param mcpPath the MCP endpoint's path, which suffixes the metadata URL
+   * @param resource the resource identifier, an absolute URI, which the metadata URL is built from
    */
-  ScopeChallenge(List<String> scopes, String mcpPath) {
+  ScopeChallenge(List<String> scopes, String resource) {
     this.scope = String.join(" ", scopes);
-    this.mcpPath = mcpPath;
-    entryPoint.setResourceMetadataParameterResolver(this::resourceMetadata);
+    this.resourceMetadata = metadataUrl(resource);
+    entryPoint.setResourceMetadataParameterResolver(_ -> resourceMetadata);
   }
 
   @Override
@@ -96,7 +91,8 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
       HttpServletRequest request,
       HttpServletResponse response,
       AuthenticationException authException) {
-    entryPoint.commence(request, new Challenge(response, Map.of()), authException);
+    Map<String, String> parameters = namesScope(authException) ? Map.of() : scopeParameter();
+    entryPoint.commence(request, new Challenge(response, parameters), authException);
   }
 
   @Override
@@ -105,31 +101,44 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
       HttpServletResponse response,
       AccessDeniedException accessDeniedException)
       throws IOException, ServletException {
-    accessDenied.handle(
-        request,
-        new Challenge(response, Map.of(RESOURCE_METADATA, resourceMetadata(request))),
-        accessDeniedException);
-  }
-
-  /** The path-suffixed metadata URL, on the request's scheme, host, port and context path. */
-  String resourceMetadata(HttpServletRequest request) {
-    return UriComponentsBuilder.fromUriString(UrlUtils.buildFullRequestUrl(request))
-        .replacePath(request.getContextPath() + METADATA_PATH + mcpPath)
-        .replaceQuery(null)
-        .fragment(null)
-        .build()
-        .toUriString();
-  }
-
-  private static Pattern present(String parameter) {
-    return Pattern.compile("(?:^Bearer |, )" + parameter + "=\"");
+    Map<String, String> parameters = new LinkedHashMap<>();
+    parameters.put(RESOURCE_METADATA, resourceMetadata);
+    parameters.putAll(scopeParameter());
+    accessDenied.handle(request, new Challenge(response, parameters), accessDeniedException);
   }
 
   /**
-   * A response that adds parameters to a {@code Bearer} challenge as it is set: first those given,
-   * then {@code scope}, each only when the challenge does not have it yet.
+   * The metadata URL for a resource identifier (RFC 9728 §3.1): the well-known segment goes between
+   * the host and the path, a path of just {@code /} is dropped, and the query is kept.
    */
-  private final class Challenge extends HttpServletResponseWrapper {
+  static String metadataUrl(String resource) {
+    URI uri = URI.create(resource);
+    String path = uri.getRawPath();
+    String query = uri.getRawQuery();
+    return uri.getScheme()
+        + "://"
+        + uri.getRawAuthority()
+        + METADATA_PATH
+        + ("/".equals(path) ? "" : path)
+        + (query == null ? "" : "?" + query);
+  }
+
+  /** Whether Spring's entry point names a scope itself: only from a {@link BearerTokenError}. */
+  private static boolean namesScope(AuthenticationException exception) {
+    return exception instanceof OAuth2AuthenticationException oauth2
+        && oauth2.getError() instanceof BearerTokenError error
+        && StringUtils.hasText(error.getScope());
+  }
+
+  private Map<String, String> scopeParameter() {
+    return scope.isEmpty() ? Map.of() : Map.of(SCOPE, scope);
+  }
+
+  /**
+   * A response that appends parameters to a {@code Bearer} challenge as it is set. The caller
+   * passes only parameters the Spring handler it wraps never writes.
+   */
+  private static final class Challenge extends HttpServletResponseWrapper {
 
     private final Map<String, String> parameters;
 
@@ -153,24 +162,14 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
         return value;
       }
       StringBuilder challenge = new StringBuilder(value);
-      parameters.forEach(
-          (parameter, parameterValue) -> append(challenge, parameter, parameterValue));
-      if (!scope.isEmpty()) {
-        append(challenge, SCOPE, scope);
-      }
+      parameters.forEach((parameter, parameterValue) ->
+          challenge
+              .append("Bearer".contentEquals(challenge) ? " " : ", ")
+              .append(parameter)
+              .append("=\"")
+              .append(parameterValue)
+              .append('"'));
       return challenge.toString();
-    }
-
-    private static void append(StringBuilder challenge, String parameter, String value) {
-      if (PRESENT.get(parameter).matcher(challenge).find()) {
-        return;
-      }
-      challenge
-          .append("Bearer".contentEquals(challenge) ? " " : ", ")
-          .append(parameter)
-          .append("=\"")
-          .append(value)
-          .append('"');
     }
   }
 }

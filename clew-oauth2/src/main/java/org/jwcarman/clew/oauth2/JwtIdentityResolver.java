@@ -51,7 +51,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  *
  * <p>A request whose principal is not a JWT authentication keeps the default resolution: the
  * principal's name as the subject, with no issuer and no claims; no principal is anonymous. A token
- * always has a subject here: {@link ClewOAuth2Configurer} rejects one without.
+ * always has an issuer and a subject here: {@link ClewOAuth2Configurer} rejects one without either.
  */
 public final class JwtIdentityResolver implements ClewIdentityResolver {
 

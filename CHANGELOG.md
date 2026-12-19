@@ -466,17 +466,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A task whose rebuilt key is not exactly its owner fails with -32603 before its handler runs.
 - `clew-oauth2`, an OAuth2 resource server for the HTTP transport, built on Spring Security's.
   Every request needs a bearer JWT whose `aud` contains `clew.oauth2.resource` exactly (no case
-  folding, no trailing-slash matching); a token that is expired, badly signed, for another audience
-  or without a `sub` gets 401 `invalid_token`. Only the `Authorization` header carries a token: one
-  in `?access_token=` is ignored, and one in both the header and the query gets 400
-  `invalid_request`. Protected resource metadata (RFC 9728) is served at
-  `/.well-known/oauth-protected-resource` and at that URL suffixed with `clew.http.path`, with
-  `resource`, `authorization_servers`, `scopes_supported` and `bearer_methods_supported:
-  ["header"]`. The 401 challenge names the path-suffixed metadata URL in `resource_metadata` and
-  the scopes in `scope`; a 403 is `insufficient_scope`, with both. The caller's `ClewIdentity` is
-  the token's `iss` and `sub`, with the claims named in `clew.oauth2.identity-claims` that are
-  strings, numbers, booleans or lists of strings; `exp`, `iat` and `nbf` are epoch seconds. Opaque
-  tokens are not supported.
+  folding, no trailing-slash matching), with an `exp` and a non-blank string `iss` and `sub`; a
+  token that is expired, badly signed, unsigned, for another audience or missing one of those
+  claims gets 401 `invalid_token`. Which issuers are trusted is the `JwtDecoder`'s business. Only
+  the `Authorization` header carries a token: one in `?access_token=` is ignored, and one in both
+  the header and the query gets 400 `invalid_request`. Protected resource metadata (RFC 9728) is
+  served at `/.well-known/oauth-protected-resource` and at that URL suffixed with
+  `clew.http.path`, with `resource`, `authorization_servers`, `scopes_supported`,
+  `bearer_methods_supported: ["header"]` and `tls_client_certificate_bound_access_tokens: false`.
+  The 401 challenge names the metadata URL in `resource_metadata`, built from
+  `clew.oauth2.resource` as RFC 9728 §3.1 says (`https://host/.well-known/oauth-protected-resource`
+  followed by the resource's path), and the scopes in `scope`; a 403 is `insufficient_scope`,
+  with both. The caller's `ClewIdentity` is the token's `iss` and `sub`, with the claims named in
+  `clew.oauth2.identity-claims` that are strings, numbers, booleans or lists of strings; `exp`,
+  `iat` and `nbf` are epoch seconds. Opaque tokens are not supported. `clew-oauth2` brings Spring
+  Boot's security and resource-server auto-configuration at runtime.
 - OAuth2 auto-configuration, with `clew-oauth2` on the classpath:
   - `clew.oauth2.resource` (required): an absolute `https` URI, or `http` on `localhost` or
     `127.0.0.1`;
@@ -485,11 +489,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `clew.oauth2.scopes`: advertised in the metadata and the challenges; never `offline_access`;
   - `clew.oauth2.identity-claims`: none by default.
 
-  A value that breaks its rule fails startup, naming the property. The application's `JwtDecoder`
-  checks signatures and issuers. While the application has no `SecurityFilterChain`, a default one
-  opens the metadata URLs and authenticates everything else; an application with its own chain
-  applies `http.with(clewOAuth2Configurer, withDefaults())` and exempts `clew.http.path` from
-  CSRF protection, or a request with no token gets 403 instead of the 401 challenge.
+  A value that breaks its rule fails startup, naming the property, and so does a `clew.http.path`
+  that is not a plain path (no spaces, quotes, line breaks, query or fragment). The application's
+  `JwtDecoder` checks signatures and issuers; without one, startup fails naming
+  `spring.security.oauth2.resourceserver.jwt.issuer-uri` and `jwk-set-uri`. While the application
+  has no `SecurityFilterChain`, a default one opens the metadata URLs and authenticates everything
+  else; an application with its own chain applies `http.with(clewOAuth2Configurer,
+  withDefaults())` and exempts `clew.http.path` from CSRF protection, or a request with no token
+  gets 403 instead of the 401 challenge. Startup fails, naming the fix, when no Spring Security
+  filter chain is registered or when the chain that serves `clew.http.path` does not apply the
+  configurer. Excluding the auto-configuration is the only way to run without it.
 - Task limits. A node runs at most `clew.tasks.max-running` task executions at once. A task
   created or resumed on a full node is stored with no lease and does not run there; the next
   `tasks/get` or `tasks/update` on any node with room claims and runs it, whatever its

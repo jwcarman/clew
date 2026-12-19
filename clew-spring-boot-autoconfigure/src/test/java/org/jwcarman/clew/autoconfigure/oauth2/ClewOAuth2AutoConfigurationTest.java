@@ -16,6 +16,7 @@
 package org.jwcarman.clew.autoconfigure.oauth2;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.config.Customizer.withDefaults;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -45,10 +46,14 @@ import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfig
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -91,12 +96,64 @@ class ClewOAuth2AutoConfigurationTest {
     }
   }
 
-  /** An application chain of its own. */
+  /** An application chain of its own that applies the configurer. */
   @Configuration(proxyBeanMethods = false)
   static class OwnChain {
     @Bean
+    SecurityFilterChain ownChain(HttpSecurity http, ClewOAuth2Configurer clew) {
+      return http.with(clew, withDefaults())
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+          .build();
+    }
+  }
+
+  /** An application chain that forgets the configurer: /mcp would be open. */
+  @Configuration(proxyBeanMethods = false)
+  static class UnprotectedChain {
+    @Bean
     SecurityFilterChain ownChain(HttpSecurity http) {
       return http.authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll()).build();
+    }
+  }
+
+  /** A chain bean with no Spring Security filter to run it. */
+  @Configuration(proxyBeanMethods = false)
+  static class UnregisteredChain {
+    @Bean
+    SecurityFilterChain ownChain() {
+      return new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE);
+    }
+  }
+
+  /** The configurer applied, but only to a chain that never sees /mcp. */
+  @Configuration(proxyBeanMethods = false)
+  static class ElsewhereChain {
+    @Bean
+    SecurityFilterChain ownChain(HttpSecurity http, ClewOAuth2Configurer clew) {
+      return http.securityMatcher("/api/**")
+          .with(clew, withDefaults())
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+          .build();
+    }
+  }
+
+  /** The configurer applied, but an earlier chain takes /mcp first. */
+  @Configuration(proxyBeanMethods = false)
+  static class ShadowedChain {
+    @Bean
+    @Order(1)
+    SecurityFilterChain openChain(HttpSecurity http) {
+      return http.securityMatcher("/mcp")
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+          .build();
+    }
+
+    @Bean
+    @Order(2)
+    SecurityFilterChain ownChain(HttpSecurity http, ClewOAuth2Configurer clew) {
+      return http.with(clew, withDefaults())
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+          .build();
     }
   }
 
@@ -165,6 +222,99 @@ class ClewOAuth2AutoConfigurationTest {
             assertThat(context).hasSingleBean(ClewIdentityResolver.class);
             assertThat(context).hasBean("ownResolver");
           });
+    }
+  }
+
+  @Nested
+  class Fail_closed {
+
+    private static final String FIX = "http.with(clewOAuth2Configurer, withDefaults())";
+
+    private void assertStartupFails(WebApplicationContextRunner runner, String reason) {
+      runner.run(context ->
+          assertThat(NestedExceptionUtils.getMostSpecificCause(context.getStartupFailure()))
+              .isInstanceOf(IllegalStateException.class)
+              .hasMessageContaining(reason)
+              .hasMessageContaining(FIX));
+    }
+
+    @Test
+    void a_chain_without_the_configurer_fails_startup() {
+      assertStartupFails(
+          configured.withUserConfiguration(UnprotectedChain.class),
+          "does not apply ClewOAuth2Configurer");
+    }
+
+    @Test
+    void the_configurer_on_a_chain_that_never_sees_the_mcp_path_fails_startup() {
+      assertStartupFails(
+          configured.withUserConfiguration(ElsewhereChain.class), "No SecurityFilterChain matches");
+    }
+
+    @Test
+    void an_earlier_chain_that_takes_the_mcp_path_fails_startup() {
+      assertStartupFails(
+          configured.withUserConfiguration(ShadowedChain.class),
+          "does not apply ClewOAuth2Configurer");
+    }
+
+    @Test
+    void no_spring_security_filter_fails_startup() {
+      ClewTestRunners.webApplicationContext()
+          .withConfiguration(
+              AutoConfigurations.of(
+                  ClewEngineAutoConfiguration.class,
+                  ClewHttpAutoConfiguration.class,
+                  ClewOAuth2AutoConfiguration.class))
+          .withUserConfiguration(Decoder.class)
+          .withPropertyValues(
+              "clew.oauth2.resource=" + RESOURCE, "clew.oauth2.authorization-servers=" + ISSUER)
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessageContaining("No Spring Security filter chain")
+                  .hasMessageContaining("spring-boot-security"));
+    }
+
+    @Test
+    void a_chain_that_no_security_filter_runs_fails_startup() {
+      ClewTestRunners.webApplicationContext()
+          .withConfiguration(
+              AutoConfigurations.of(
+                  ClewEngineAutoConfiguration.class,
+                  ClewHttpAutoConfiguration.class,
+                  ClewOAuth2AutoConfiguration.class))
+          .withUserConfiguration(Decoder.class, UnregisteredChain.class)
+          .withPropertyValues(
+              "clew.oauth2.resource=" + RESOURCE, "clew.oauth2.authorization-servers=" + ISSUER)
+          .run(context ->
+              assertThat(NestedExceptionUtils.getMostSpecificCause(context.getStartupFailure()))
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessageContaining("No Spring Security filter chain")
+                  .hasMessageContaining("spring-boot-security"));
+    }
+
+    @Test
+    void no_jwt_decoder_fails_startup_naming_the_properties() {
+      ClewTestRunners.webApplicationContext()
+          .withConfiguration(
+              AutoConfigurations.of(
+                  ClewEngineAutoConfiguration.class,
+                  ClewHttpAutoConfiguration.class,
+                  ClewOAuth2AutoConfiguration.class,
+                  ServletWebSecurityAutoConfiguration.class))
+          .withPropertyValues(
+              "clew.oauth2.resource=" + RESOURCE, "clew.oauth2.authorization-servers=" + ISSUER)
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessageContaining("JwtDecoder")
+                  .hasMessageContaining("spring.security.oauth2.resourceserver.jwt.issuer-uri")
+                  .hasMessageContaining("spring.security.oauth2.resourceserver.jwt.jwk-set-uri"));
     }
   }
 
@@ -273,14 +423,15 @@ class ClewOAuth2AutoConfigurationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(401);
         assertThat(result.getResponse().getHeader("WWW-Authenticate"))
             .isEqualTo(
-                "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/mcp\", scope=\"mcp:tools mcp:read\"");
+                "Bearer resource_metadata=\"https://mcp.example.com/.well-known/oauth-protected-resource/mcp\", scope=\"mcp:tools mcp:read\"");
       });
     }
 
     @Test
     void follows_the_http_path() {
       configured
-          .withPropertyValues("clew.http.path=/api/mcp")
+          .withPropertyValues(
+              "clew.http.path=/api/mcp", "clew.oauth2.resource=https://mcp.example.com/api/mcp")
           .run(context -> {
             MvcResult result = mvc(context).perform(post("/api/mcp").content("{}")).andReturn();
 

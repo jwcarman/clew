@@ -257,6 +257,34 @@ class ClewOAuth2SettingsTest {
   class The_mcp_path {
 
     @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "/mcp\"",
+          "/m cp",
+          "/mcp\r\nX: y",
+          "/mcp\n",
+          "/mcp\\x",
+          "/<mcp>",
+          "/mcp?x=1",
+          "/mcp#x",
+          "/mcp%",
+          "/mcp%zz",
+          "//mcp",
+          "/m\u00e9"
+        })
+    void must_be_a_safe_path(String path) {
+      assertThatThrownBy(() -> withPath(path))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("clew.http.path");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/mcp", "/api/v1/mcp-x_y~z", "/a%20b", "/a:b@c!$&'()*+,;="})
+    void may_be_any_plain_path(String path) {
+      assertThat(withPath(path).mcpPath()).isEqualTo(path);
+    }
+
+    @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"mcp"})
     void must_start_with_a_slash(String path) {

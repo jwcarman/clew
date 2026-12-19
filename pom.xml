@@ -73,9 +73,6 @@
 
         <migratory.version>0.2.0</migratory.version>
 
-        <!-- The version spring-security-oauth2-jose depends on; Boot's BOM does not manage it. -->
-        <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
-
         <!-- SonarQube Cloud -->
         <sonar.organization>jwcarman</sonar.organization>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
@@ -101,12 +98,6 @@
                 <groupId>org.jwcarman.migratory</groupId>
                 <artifactId>migratory-spring-boot-starter</artifactId>
                 <version>${migratory.version}</version>
-            </dependency>
-            <dependency>
-                <!-- Signs the test tokens of clew-oauth2 and the auto-configuration. -->
-                <groupId>com.nimbusds</groupId>
-                <artifactId>nimbus-jose-jwt</artifactId>
-                <version>${nimbus-jose-jwt.version}</version>
             </dependency>
             <!--
                 Liquibase (through migratory) and its own dependencies disagree on these Apache Commons

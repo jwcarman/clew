@@ -20,6 +20,7 @@ import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * What {@link ClewOAuth2Configurer} needs to know about this server as an OAuth2 resource server.
@@ -39,8 +40,10 @@ import java.util.Set;
  *     challenge names them in {@code scope}; null is empty, which leaves both out
  * @param identityClaims the token claims copied into the caller's identity, {@code
  *     clew.oauth2.identity-claims}; null is empty
- * @param mcpPath the MCP endpoint's path, {@code clew.http.path}, which suffixes the metadata URL
- *     that challenges name
+ * @param mcpPath the MCP endpoint's path, {@code clew.http.path}, which the chains are checked
+ *     against: {@code /} or {@code /}-separated, non-empty segments of RFC 3986 path characters
+ *     (letters, digits, {@code -._~!$&'()*+,;=:@} and {@code %} escapes), so no spaces, quotes,
+ *     line breaks, query or fragment
  */
 public record ClewOAuth2Settings(
     String resource,
@@ -58,6 +61,10 @@ public record ClewOAuth2Settings(
   private static final String OFFLINE_ACCESS = "offline_access";
   private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1");
 
+  /** {@code /}, or RFC 3986 path segments, each non-empty: pchar is all they may hold. */
+  private static final Pattern SAFE_PATH =
+      Pattern.compile("/|(?:/(?:[A-Za-z0-9\\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f]{2})+)+");
+
   /**
    * Checks and copies the values.
    *
@@ -68,9 +75,11 @@ public record ClewOAuth2Settings(
     authorizationServers = requireAuthorizationServers(authorizationServers);
     scopes = requireScopes(scopes);
     identityClaims = requireIdentityClaims(identityClaims);
-    if (mcpPath == null || !mcpPath.startsWith("/")) {
+    if (mcpPath == null || !SAFE_PATH.matcher(mcpPath).matches()) {
       throw new IllegalStateException(
-          "clew.http.path must start with a slash, but is '%s'".formatted(mcpPath));
+          ("clew.http.path must be / or /-separated segments of letters, digits,"
+                  + " -._~!$&'()*+,;=:@ and %%XX escapes, but is '%s'")
+              .formatted(mcpPath));
     }
   }
 

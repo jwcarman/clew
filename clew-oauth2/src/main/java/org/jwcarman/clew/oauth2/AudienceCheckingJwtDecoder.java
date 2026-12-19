@@ -27,13 +27,20 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 
 /**
- * A {@link JwtDecoder} that adds two checks to whichever decoder the application has: the token's
- * {@code aud} must contain this server's resource identifier exactly (RFC 8707), and it must have a
- * non-blank {@code sub}, which the caller's identity needs.
+ * A {@link JwtDecoder} that adds checks to whichever decoder the application has:
+ *
+ * <ul>
+ *   <li>the token's {@code aud} must contain this server's resource identifier exactly (RFC 8707);
+ *   <li>it must have an {@code exp}: Spring checks an expiry only when there is one, and a token
+ *       that never expires is not one to accept;
+ *   <li>it must have a non-blank string {@code iss} and {@code sub}, which make up the caller's
+ *       identity. Which issuers are trusted is the delegate's business: Spring checks {@code iss}
+ *       against the application's {@code issuer-uri} when it has one.
+ * </ul>
  *
  * <p>The delegate decodes first, so its own checks (signature, {@code exp}, {@code nbf}, {@code
- * iss} and whatever else it validates) all still run; these two come in addition, never instead.
- * They are added around the decoder rather than to its validator because a built {@code
+ * iss} and whatever else it validates) all still run; these come in addition, never instead. They
+ * are added around the decoder rather than to its validator because a built {@code
  * NimbusJwtDecoder} cannot hand its validator out, so setting a new one would drop the old.
  *
  * <p>Audience matching is Spring's {@link JwtAudienceValidator}: exact, case-sensitive string
@@ -51,7 +58,9 @@ final class AudienceCheckingJwtDecoder implements JwtDecoder {
     this.validator =
         new DelegatingOAuth2TokenValidator<>(
             new JwtAudienceValidator(resource),
-            new JwtClaimValidator<String>(JwtClaimNames.SUB, sub -> !sub.isBlank()));
+            new JwtClaimValidator<Object>(JwtClaimNames.EXP, Objects::nonNull),
+            new JwtClaimValidator<Object>(JwtClaimNames.ISS, AudienceCheckingJwtDecoder::named),
+            new JwtClaimValidator<Object>(JwtClaimNames.SUB, AudienceCheckingJwtDecoder::named));
   }
 
   @Override
@@ -63,5 +72,13 @@ final class AudienceCheckingJwtDecoder implements JwtDecoder {
           result.getErrors().iterator().next().getDescription(), result.getErrors());
     }
     return jwt;
+  }
+
+  /**
+   * Whether a claim names someone: a non-blank string. Spring's claim converter turns {@code iss}
+   * into a string already; a {@code sub} of another type is rejected, not converted.
+   */
+  private static boolean named(Object claim) {
+    return claim instanceof String name && !name.isBlank();
   }
 }

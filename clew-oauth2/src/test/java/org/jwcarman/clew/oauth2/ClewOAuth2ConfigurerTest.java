@@ -16,16 +16,16 @@
 package org.jwcarman.clew.oauth2;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.springframework.security.config.Customizer.withDefaults;
 
-import com.nimbusds.jwt.JWTClaimsSet;
+import jakarta.servlet.ServletContext;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -41,6 +41,7 @@ import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewHttpSettings;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -51,7 +52,10 @@ import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -152,6 +156,12 @@ class ClewOAuth2ConfigurerTest {
 
   @LocalServerPort private int port;
 
+  @Autowired private FilterChainProxy filterChainProxy;
+
+  @Autowired private ClewOAuth2Configurer configurer;
+
+  @Autowired private ServletContext servletContext;
+
   private final HttpClient client = HttpClient.newHttpClient();
 
   private String base() {
@@ -189,8 +199,9 @@ class ClewOAuth2ConfigurerTest {
     return response.headers().firstValue(WWW_AUTHENTICATE).orElse("");
   }
 
-  private String metadataUrl() {
-    return base() + "/.well-known/oauth-protected-resource/mcp";
+  /** RFC 9728 §3.1: the well-known segment between the resource's host and its path. */
+  private static String metadataUrl() {
+    return "https://mcp.example.com/.well-known/oauth-protected-resource/mcp";
   }
 
   @Nested
@@ -216,6 +227,7 @@ class ClewOAuth2ConfigurerTest {
           .containsExactly("mcp:tools", "mcp:read");
       assertThat(metadata.get("bearer_methods_supported").valueStream().map(JsonNode::asString))
           .containsExactly("header");
+      assertThat(metadata.get("tls_client_certificate_bound_access_tokens").asBoolean()).isFalse();
     }
   }
 
@@ -239,14 +251,41 @@ class ClewOAuth2ConfigurerTest {
           call(
               Tokens.sign(
                   Tokens.withScope(TOOLS_SCOPE)
-                      .issueTime(Date.from(past.minus(Duration.ofMinutes(5))))
-                      .expirationTime(Date.from(past))));
+                      .issuedAt(past.minus(Duration.ofMinutes(5)))
+                      .expiresAt(past)));
 
       assertThat(response.statusCode()).isEqualTo(401);
       assertThat(challenge(response))
           .contains("error=\"invalid_token\"")
           .contains("resource_metadata=\"" + metadataUrl() + "\"")
           .contains("scope=\"" + SCOPES + "\"");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {JwtClaimNames.EXP, JwtClaimNames.ISS, JwtClaimNames.SUB})
+    void a_token_without_a_required_claim_is_401(String claim) throws Exception {
+      HttpResponse<String> response =
+          call(Tokens.sign(Tokens.without(claim).claim("scope", TOOLS_SCOPE)));
+
+      assertThat(response.statusCode()).isEqualTo(401);
+      assertThat(challenge(response)).contains("error=\"invalid_token\"");
+    }
+
+    @Test
+    void an_unsigned_token_is_401() throws Exception {
+      HttpResponse<String> response = call(Tokens.unsigned(Tokens.withScope(TOOLS_SCOPE)));
+
+      assertThat(response.statusCode()).isEqualTo(401);
+      assertThat(challenge(response)).contains("error=\"invalid_token\"");
+    }
+
+    @Test
+    void an_hs256_token_keyed_with_the_public_key_is_401() throws Exception {
+      HttpResponse<String> response =
+          call(Tokens.hs256WithThePublicKey(Tokens.withScope(TOOLS_SCOPE)));
+
+      assertThat(response.statusCode()).isEqualTo(401);
+      assertThat(challenge(response)).contains("error=\"invalid_token\"");
     }
 
     @Test
@@ -310,7 +349,7 @@ class ClewOAuth2ConfigurerTest {
     @Test
     void a_missing_audience_is_rejected() throws Exception {
       HttpResponse<String> response =
-          call(Tokens.sign(Tokens.withScope(TOOLS_SCOPE).audience((String) null)));
+          call(Tokens.sign(Tokens.without(JwtClaimNames.AUD).claim("scope", TOOLS_SCOPE)));
 
       assertThat(response.statusCode()).isEqualTo(401);
       assertThat(challenge(response)).contains("error=\"invalid_token\"");
@@ -363,14 +402,24 @@ class ClewOAuth2ConfigurerTest {
   }
 
   @Nested
+  class Verification {
+
+    @Test
+    void the_applications_chain_protects_the_mcp_path() {
+      assertThatCode(() -> configurer.verify(filterChainProxy.getFilterChains(), servletContext))
+          .doesNotThrowAnyException();
+    }
+  }
+
+  @Nested
   class Identity {
 
     @Test
     void a_valid_token_reaches_the_handler_as_its_identity() throws Exception {
       Instant expires = Instant.now().plus(Duration.ofMinutes(5));
-      JWTClaimsSet.Builder claims =
+      JwtClaimsSet.Builder claims =
           Tokens.withScope(TOOLS_SCOPE)
-              .expirationTime(Date.from(expires))
+              .expiresAt(expires)
               .claim("email", "alice@example.com")
               .claim("roles", List.of("admin", "user"))
               .claim("department", "not configured");
