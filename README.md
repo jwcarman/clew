@@ -456,11 +456,17 @@ The annotation may sit on the field, getter, setter or creator parameter, or com
 public record Address(String street, String city, @Nullable String line2) {}
 ```
 
+An optional field that is not a primitive (an `Optional` or a `@Nullable`) may also be `null`: its
+schema admits `null` (`"type": ["string", "null"]`, say), in input and output schemas alike, so a
+result the mapper writes with `"line2": null` still validates. A field opted out only by
+`isRequired = OptBoolean.FALSE` is not made nullable.
+
 A result's schema is stricter about what it promises. A property is `required` there only if the
-mapper always writes it: the effective `@JsonInclude` is `ALWAYS`, or the field is a primitive. A
-field the mapper may leave out is never listed. A bean property with a field initialiser is still
-required on input. `@JsonUnwrapped` is not handled; where the generated schema is wrong for a type,
-supply your own with `@ClewTool(inputSchema = "schemas/my-tool.json")`.
+mapper always writes it: the effective `@JsonInclude` is `ALWAYS`, or the field is a primitive
+under `NON_NULL`, `NON_ABSENT` or `NON_EMPTY`. A field the mapper may leave out is never listed.
+A bean property with a field initialiser is still required on input. `@JsonUnwrapped` is not
+handled; where the generated schema is wrong for a type, supply your own with
+`@ClewTool(inputSchema = "schemas/my-tool.json")`.
 
 ### Server identity and instructions
 
@@ -485,6 +491,11 @@ in `error.data._meta`. Set `clew.server.include-server-info=false` to turn that 
 still reports the identity. A result or error that has no JSON object to hold it, and the bodyless
 HTTP statuses (403, 406, 413 and 415), carry nothing.
 
+The version is your application's build version by default, so every caller learns it, including
+one whose request was malformed; behind `clew-oauth2` only authenticated callers see responses. To
+disclose less, set `clew.server.include-server-info=false`, or set `clew.server.version` to what you
+are willing to publish; `server/discover` reports the identity either way.
+
 ### Tool hints
 
 `@ClewTool` states what a tool does to its environment, for clients that decide whether to ask the
@@ -495,9 +506,10 @@ user first. Each hint is a `Hint`: `DEFAULT` (not stated), `TRUE` or `FALSE`.
     readOnly = Hint.FALSE, destructive = Hint.TRUE, idempotent = Hint.TRUE)
 ```
 
-The attributes are `readOnly`, `destructive`, `idempotent` and `openWorld`. Only stated hints are
-sent, as `annotations` on the tool in `tools/list`; with none stated, `annotations` is left out.
-Hints are advisory, and clew sends contradictory ones as written. The tool's title still comes from
+The attributes are `readOnly`, `destructive`, `idempotent` and `openWorld`; `destructive` and
+`idempotent` are meaningful only when the tool is not read-only. Only stated hints are sent, as
+`annotations` on the tool in `tools/list`; with none stated, `annotations` is left out. Hints are
+advisory, and clew sends contradictory ones as written. The tool's title still comes from
 `@ClewTool(title)`.
 
 ### Icons
@@ -507,7 +519,7 @@ Put a repeatable `@ClewIcon` on a tool, prompt, resource or resource-template me
 ```java
 @ClewTool(name = "search", description = "Searches the catalog")
 @ClewIcon(src = "https://example.com/search.png", mimeType = "image/png", sizes = "48x48")
-@ClewIcon(src = "https://example.com/search-dark.png", theme = "dark")
+@ClewIcon(src = "https://example.com/search-dark.png", theme = Theme.DARK)
 ```
 
 Set the server's own icons with `clew.server.icons[n].*`:
@@ -521,9 +533,12 @@ clew.server.icons[0].theme=light
 
 Startup fails, naming the handler or property, when an icon is invalid:
 
-- `src` must be an `https:` URI with a host, or a `data:image/<subtype>[;params],<data>` URI of at
-  most 64 KiB (it rides on every list result);
-- `theme` is `light` or `dark`;
+- `src` must be an `https:` URI with a host, no user information and a port no higher than 65535,
+  or a `data:image/<subtype>[;params],<data>` URI with data, of at most 64 KiB in UTF-8 (it rides
+  on every list result); a server icon's `src` is required;
+- a handler, and the server, may have at most 8 icons;
+- `@ClewIcon(theme)` is a `Theme`: `DEFAULT` (not stated, not sent), `LIGHT` or `DARK`; the
+  `clew.server.icons[n].theme` property is `light` or `dark`;
 - each `sizes` entry is `<width>x<height>` in positive whole numbers, or `any`.
 
 Clients render an SVG image, which can carry script, and clew does not sanitise it. The server's

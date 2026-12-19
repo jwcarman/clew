@@ -168,7 +168,7 @@ every design decision.
 
 | Module | Contents |
 |---|---|
-| `clew-api` | **Everything a user compiles against, and nothing else.** That's the annotations (`@ClewTool`, `@ClewParam`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`, `@ClewTask`), the handler context (`ClewContext` with `step`, `elicit`, progress and `isCancelled`), `ElicitResult`, `StepKey`, `ClewIdentity` and the exceptions handlers may throw. It depends on `clew-model` and on Specular, whose `TypeRef` it exposes (James, 2026-12-18). This is the semver contract (§2) |
+| `clew-api` | **Everything a user compiles against, and nothing else.** That's the annotations (`@ClewTool`, `@ClewParam`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`, `@ClewTask`, the repeatable `@ClewIcon` and its container `@ClewIcons`), the `Hint` and `Theme` enums they take, the handler context (`ClewContext` with `step`, `elicit`, progress and `isCancelled`), `ElicitResult`, `StepKey`, `ClewIdentity` and the exceptions handlers may throw. It depends on `clew-model` and on Specular, whose `TypeRef` it exposes (James, 2026-12-18). This is the semver contract (§2) |
 | `clew-model` | MCP 2026-07-28 wire types, 1:1 with the spec's `schema.ts`, plus the tasks extension types. Public API under semver (§2): tools return its content types, built with its static factories |
 | `clew-engine` | JSON-RPC core, dispatch, handlers (tools, prompts, resources, completions), the tool parameter model, the journaled replay engine, tasks (runner, leases, cancel, in-memory store, wire mapping), observability |
 | `clew-http` | Streamable HTTP transport |
@@ -182,7 +182,8 @@ every design decision.
 | `clew-bom` | BOM |
 
 Plus `clew-conformance`, a runnable app driven by the official MCP
-conformance suite, `clew-task-multinode`, the multi-node tests (§14), and
+conformance suite, `clew-task-multinode`, the multi-node tests (§14),
+`clew-benchmarks`, the JMH benchmarks of the request path, and
 `clew-examples`. None of them is published.
 
 *My call:* OAuth2 is a separate module so the starter doesn't drag in
@@ -272,8 +273,11 @@ parameter is. A field is optional only when it is an `Optional` (or `OptionalInt
 `OptionalDouble`), has a `@Nullable` (JSpecify, Jakarta or Spring, matched by simple name, so
 clew needs none of them as a dependency), or has `@JsonProperty(isRequired = OptBoolean.FALSE)`,
 on the field, getter, setter or creator parameter as the mapper introspects them, so mixins
-count. An output schema lists a property as required only when the mapper always writes it: the
-effective `@JsonInclude` is `ALWAYS`, or it is a primitive under a non-null inclusion. Known
+count (a mixin's `@Nullable` must be a declaration annotation). An `Optional` or non-primitive
+`@Nullable` field also admits `null`, in input and output schemas, so what the mapper writes for
+it validates. An output schema lists a property as required only when the mapper always writes it:
+the effective `@JsonInclude` is `ALWAYS`, or it is a primitive under `NON_NULL`, `NON_ABSENT` or
+`NON_EMPTY`. Known
 gaps (`@JsonUnwrapped`, custom serializers) are in the generator's Javadoc; `@ClewTool(inputSchema)`
 supplies a schema by hand.
 
@@ -284,7 +288,10 @@ version and title in `_meta["io.modelcontextprotocol/serverInfo"]`; an error car
 `error.data._meta`, because the JSON-RPC error has no `_meta`. Every JSON-RPC body the HTTP layer
 writes itself is stamped too; bodyless statuses (403, 406, 413, 415) and a non-object result,
 `data` or `_meta` are not.
-`clew.server.include-server-info=false` turns the stamp off. The server's icons
+A handler's own response sent through its sink is stamped as the engine's is.
+`clew.server.include-server-info=false` turns the stamp off; with the default, every caller learns
+the build version, so set `clew.server.version` or turn the stamp off to disclose less. The server's
+icons
 (`clew.server.icons[n].*`) appear in `server/discover` only, so a `data:` icon is not repeated on
 every response.
 
@@ -292,10 +299,13 @@ every response.
 `openWorld`, each a `Hint` (`DEFAULT`, `TRUE`, `FALSE`) so that "not stated" stays distinct from
 `false`. Only stated hints are sent, as the tool's `annotations`; with none stated, `annotations`
 is omitted. A repeatable `@ClewIcon(src, mimeType, sizes, theme)` goes on tool, prompt, resource
-and resource-template methods. A `src` is an `https:` URI with a host, or a
-`data:image/<subtype>[;params],<data>` URI of at most 64 KiB; `theme` is `light` or `dark`; each
-size is `<W>x<H>` or `any`. An invalid icon fails startup, with a message that names the handler
-or property and never echoes the `src`.
+and resource-template methods; `theme` is a `Theme` (`DEFAULT` = not stated, `LIGHT`, `DARK`), an
+enum like `Hint` so that adding a spec theme later stays compatible. A `src` is an `https:` URI with
+a host, no user information and a port no higher than 65535, or a
+`data:image/<subtype>[;params],<data>` URI with data, of at most 64 KiB in UTF-8; the
+`clew.server.icons[n].theme` property is `light` or `dark`; each size is `<W>x<H>` or `any`; a
+handler, and the server, have at most 8 icons. An invalid icon fails startup, with a message
+that names the handler or property and never echoes the `src`.
 
 **Build-time schemas.** Under Spring AOT, each tool's `ToolSignature` and
 JSON Schema are computed at build time and stored as generated code or
