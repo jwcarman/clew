@@ -547,8 +547,10 @@ its node is not replayed for the whole ttl.
 anonymous tasks counted as one owner) and `clew.tasks.max-active` (default
 10,000) are checked against `countActive` when a task tool hands off, before
 `create`. Over either, `tools/call` fails with -32000 "Too many active tasks"
-and nothing is stored. The node holds one lock across the count and the
-create, so one node never passes a cap; creates racing on other nodes at the
+and nothing is stored. Each node reserves a start before the count and
+releases it once the create returns or throws, and adds the starts in flight
+ahead of it to the count (per owner and in all; nothing is locked across store
+calls), so one node never passes a cap; creates racing on other nodes at the
 same instant can, by about one per node. Finished tasks are not counted: they
 stay, journals included, until their ttl.
 

@@ -37,7 +37,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -208,6 +207,9 @@ class ToolHandlersTaskTest {
     private final TaskStore delegate;
     private final List<String> created = new CopyOnWriteArrayList<>();
     private volatile CountDownLatch countGate;
+    private volatile String stalledOwner;
+    private final CountDownLatch stalled = new CountDownLatch(1);
+    private final CountDownLatch unstall = new CountDownLatch(1);
 
     CountingStore(TaskStore delegate) {
       this.delegate = delegate;
@@ -289,19 +291,25 @@ class ToolHandlersTaskTest {
       if (gate != null) {
         holdAt(gate);
       }
+      if (owner != null && owner.equals(stalledOwner)) {
+        stalled.countDown();
+        awaitQuietly(unstall);
+      }
       return delegate.countActive(owner, now);
     }
 
     /**
-     * Holds a counting caller until every caller of the gate has counted, or a short while has
-     * passed: unserialized callers all count before any creates, serialized ones each wait it out.
+     * Holds a counting caller until every caller of the gate has counted, so they all count before
+     * any of them creates.
      */
     private static void holdAt(CountDownLatch gate) {
       gate.countDown();
+      awaitQuietly(gate);
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
       try {
-        if (!gate.await(250, TimeUnit.MILLISECONDS)) {
-          return;
-        }
+        latch.await();
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new IllegalStateException("Interrupted at the count gate", e);
@@ -403,9 +411,7 @@ class ToolHandlersTaskTest {
 
   private void awaitTasks() throws InterruptedException {
     for (Thread thread : new ArrayList<>(taskThreads)) {
-      if (!thread.join(Duration.ofSeconds(2))) {
-        throw new AssertionError(thread.getName() + " is still running");
-      }
+      thread.join();
     }
   }
 
@@ -765,7 +771,7 @@ class ToolHandlersTaskTest {
 
       start.countDown();
       for (Thread caller : callers) {
-        assertThat(caller.join(Duration.ofSeconds(5))).isTrue();
+        caller.join();
       }
 
       assertThat(store.created).hasSize(1);
@@ -776,6 +782,26 @@ class ToolHandlersTaskTest {
           .extracting(response -> ((JsonRpcError) response).code())
           .containsOnly(-32000)
           .hasSize(burst - 1);
+    }
+
+    @Test
+    void a_start_stalled_on_the_store_holds_up_no_other_start() throws Exception {
+      store.stalledOwner = ALICE;
+      List<JsonRpcResponse> stalledResponses = new CopyOnWriteArrayList<>();
+      CountDownLatch open = new CountDownLatch(1);
+      open.countDown();
+      Thread stalledCaller =
+          Thread.ofVirtual().start(() -> stalledResponses.addAll(callAfter(open)));
+      store.stalled.await();
+
+      JsonNode created = call(client(DECLARING, BOB), SLOW);
+
+      assertThat(created.get("resultType").asString()).isEqualTo("task");
+      assertThat(store.created).hasSize(1);
+      store.unstall.countDown();
+      stalledCaller.join();
+      assertThat(stalledResponses).singleElement().isInstanceOf(JsonRpcResult.class);
+      assertThat(store.created).hasSize(2);
     }
 
     /**

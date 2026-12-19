@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewContext;
@@ -108,8 +107,9 @@ public final class ToolHandlers {
   private final Tasks tasks;
   private final TaskResults taskResults;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
-  // Serializes the active-task cap check with the create, so this node never passes a cap.
-  private final ReentrantLock startLock = new ReentrantLock();
+  // The task starts in flight on this node, added to the store's counts so this node never passes
+  // a cap; nothing is held across a store call.
+  private final InFlightStarts inFlight = new InFlightStarts();
 
   /**
    * What runs task tools as tasks.
@@ -326,9 +326,11 @@ public final class ToolHandlers {
    * it needs (the caller's principal as its owner, the client's capabilities) from the request now,
    * since a node that takes it over has no request. Its attributes are empty.
    *
-   * <p>The active-task caps are checked first, so a refused call stores nothing. The check and the
-   * create run under one node-wide lock, so concurrent calls on this node cannot pass a cap
-   * together; only calls racing on other nodes at the same instant can, by about one each.
+   * <p>The active-task caps are checked first, so a refused call stores nothing. Each start is
+   * reserved on this node before the count and released once the create returns or throws, and the
+   * check adds the starts in flight ahead of it to the count, so concurrent calls on this node
+   * cannot pass a cap together; only calls racing on other nodes at the same instant can, by about
+   * one each. Nothing is locked: no call waits on another's store round trip.
    */
   private JsonNode startTask(
       RegisteredTool tool, ClewTask options, Round round, RequestContext ctx) {
@@ -347,34 +349,33 @@ public final class ToolHandlers {
     TaskRecord initial =
         TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson());
     TaskRecord created;
-    // Held across a count and a create only: neither waits on a client.
-    startLock.lock();
-    try {
-      requireRoomForTask(ctx.principal(), now);
+    try (InFlightStarts.Reservation start = inFlight.reserve(ctx.principal())) {
+      requireRoomForTask(ctx.principal(), now, start);
       // The runner stores the task and runs it, or leaves it to a takeover when this node is full.
       created = tasks.runner().handOff(initial, taskWork(tool));
-    } finally {
-      startLock.unlock();
     }
     return taskResults.created(created, settings);
   }
 
   /**
    * Refuses a new task when its owner, or the cluster, already has as many active tasks as the caps
-   * allow. Callers hold the start lock, so this node never passes a cap; calls racing on other
-   * nodes at the same instant can, by about one per node.
+   * allow, counting the starts this node had in flight ahead of {@code start} as active: this node
+   * never passes a cap, and calls racing on other nodes at the same instant can, by about one per
+   * node. A start counted both by the store and in flight only makes the check conservative.
    *
    * @throws JsonRpcException.ProtocolError -32000 "Too many active tasks" over either cap
    */
-  private void requireRoomForTask(String owner, Instant now) {
+  private void requireRoomForTask(String owner, Instant now, InFlightStarts.Reservation start) {
     TaskSettings settings = tasks.settings();
     ActiveCounts active = tasks.store().countActive(owner, now);
-    if (active.owner() >= settings.maxActivePerOwner() || active.total() >= settings.maxActive()) {
+    long ownerActive = active.owner() + start.ownerAhead();
+    long totalActive = active.total() + start.totalAhead();
+    if (ownerActive >= settings.maxActivePerOwner() || totalActive >= settings.maxActive()) {
       LOG.debug(
-          "Refused a task: {} active for its owner (cap {}), {} in all (cap {})",
-          active.owner(),
+          "Refused a task: {} active or starting for its owner (cap {}), {} in all (cap {})",
+          ownerActive,
           settings.maxActivePerOwner(),
-          active.total(),
+          totalActive,
           settings.maxActive());
       throw new JsonRpcException.ProtocolError(
           ErrorCodes.TOO_MANY_ACTIVE_TASKS, ErrorCodes.TOO_MANY_ACTIVE_TASKS_MESSAGE);

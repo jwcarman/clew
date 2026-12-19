@@ -467,12 +467,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew.tasks.max-active-per-owner` caps one owner's active tasks, every anonymous caller counted
   as one owner, and `clew.tasks.max-active` caps them across the cluster. Both are checked when a
   task tool hands off, before the task is created: over either, `tools/call` fails with JSON-RPC
-  error -32000 "Too many active tasks" and nothing is stored. A node holds a lock across the count
-  and the create, so calls on one node never pass a cap; calls racing on other nodes at the same
-  instant can, by about one per node. The caps bound active tasks only: finished tasks are not
-  counted and stay until their ttl, journals (up to 1 MiB by default) included, and the in-memory
-  `TaskStore` keeps every task until its ttl. Put task tools behind authentication or rate
-  limiting all the same.
+  error -32000 "Too many active tasks" and nothing is stored. A node adds the task starts it has
+  in flight to the count, with no lock across store calls, so calls on one node never pass a cap;
+  calls racing on other nodes at the same instant can, by about one per node. The caps bound
+  active tasks only: finished tasks are not counted and stay until their ttl, journals (up to
+  1 MiB by default) included, and the in-memory `TaskStore` keeps every task until its ttl. Put
+  task tools behind authentication or rate limiting all the same.
 - Expired tasks are absent. A task past its ttl is unknown to `tasks/get`, `tasks/update` and
   `tasks/cancel` on every store, whether or not the store has deleted it yet.
 - Task discovery and routing. `server/discover` advertises

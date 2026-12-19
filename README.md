@@ -31,9 +31,9 @@ resources, resource templates and completions, with progress notifications and c
 handler can ask the user a question mid-call (elicitation) and run journaled steps that replay
 safely. Long-running tasks (the `io.modelcontextprotocol/tasks` extension) run on one node with
 the default in-memory store, or on many nodes with a Redis or JDBC store (see
-[Durable tasks](#durable-tasks)). Soft caps bound the active tasks per owner and in all; still put
-task tools behind authentication or rate limiting. The other pieces of the roadmap are still to
-come.
+[Durable tasks](#durable-tasks)). Caps bound the active tasks per owner and in all, never passed on
+one node; still put task tools behind authentication or rate limiting. The other pieces of the
+roadmap are still to come.
 
 ## Modules
 
@@ -184,8 +184,9 @@ for the restarts and rolling deploys a task may live through.
 every anonymous caller counted as one owner, and `clew.tasks.max-active` (default `10000`, at
 least 1) caps them across the cluster. Both are checked when a task tool hands off, before the task
 is created: over either, `tools/call` fails with JSON-RPC error `-32000` "Too many active tasks"
-and nothing is stored. A node holds a lock across the count and the create, so calls on one node
-never pass a cap; calls racing on other nodes at the same instant can, by about one per node. The
+and nothing is stored. A node counts the task starts it has in flight along with the stored
+tasks, so calls on one node never pass a cap, and no call waits on another's store round trip;
+calls racing on other nodes at the same instant can pass a cap, by about one per node. The
 caps bound active tasks only: a finished task is not counted and stays in the store until its ttl,
 journal (up to `clew.tasks.max-journal-size`, 1 MiB by default) and all. They are no substitute
 for authentication or rate limiting.
