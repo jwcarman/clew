@@ -15,10 +15,7 @@
  */
 package org.jwcarman.clew.engine.tool;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.OptBoolean;
 import com.github.victools.jsonschema.generator.FieldScope;
-import com.github.victools.jsonschema.generator.MethodScope;
 import com.github.victools.jsonschema.generator.OptionPreset;
 import com.github.victools.jsonschema.generator.SchemaBuilder;
 import com.github.victools.jsonschema.generator.SchemaGenerator;
@@ -26,9 +23,7 @@ import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.generator.SchemaVersion;
 import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -60,7 +55,20 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code @JsonIgnore} members are omitted, and enum constants follow their {@code @JsonProperty} or
  * {@code @JsonValue}.
  *
- * <p>Known gaps, where the schema can disagree with binding: a custom serializer or deserializer
+ * <p>Required: at every depth, a record component or bean property the binding mapper reads is
+ * {@code required}, by its wire name, as a top-level parameter is. Opt out with an {@code Optional}
+ * ({@code OptionalInt}, {@code OptionalLong} and {@code OptionalDouble} too), a {@code @Nullable}
+ * (JSpecify, Jakarta or Spring, matched by simple name) or {@code @JsonProperty(isRequired =
+ * OptBoolean.FALSE)}, on the field, getter, setter or creator parameter as the mapper introspects
+ * them, so mixins count. A result's schema also leaves out of {@code required} what the mapper may
+ * omit: a property is required there only when its effective {@code @JsonInclude} (mapper default,
+ * class, then property) is {@code ALWAYS}, or it is a primitive under {@code NON_NULL}, {@code
+ * NON_ABSENT} or {@code NON_EMPTY}. A bean property with a field initialiser is still required on
+ * input.
+ *
+ * <p>Known gaps, where the schema can disagree with binding: {@code @JsonUnwrapped} is not handled,
+ * so an unwrapped child may get a wrong {@code required} set; a {@code @Nullable} on a type
+ * argument or array element does not make the field optional; a custom serializer or deserializer
  * registered on the mapper is invisible to the generator, which still describes the Java type's
  * members; names come from the mapper's serialization introspection, so a property named
  * differently for reading than for writing (asymmetric {@code @JsonProperty} on a setter and a
@@ -124,7 +132,8 @@ public final class ToolSchemaGenerator {
                 droppedOnRead
                     .computeIfAbsent(
                         describedType(field), t -> BindingIntrospection.droppedOnRead(binding, t))
-                    .contains(field.getDeclaredName()));
+                    .contains(field.getDeclaredName()),
+            new RequiredFields(binding, false));
     this.outputGenerator =
         generator(
             binding,
@@ -141,7 +150,8 @@ public final class ToolSchemaGenerator {
                 droppedOnWrite
                     .computeIfAbsent(
                         describedType(field), t -> BindingIntrospection.droppedOnWrite(binding, t))
-                    .contains(field.getDeclaredName()));
+                    .contains(field.getDeclaredName()),
+            new RequiredFields(binding, true));
   }
 
   /**
@@ -151,7 +161,10 @@ public final class ToolSchemaGenerator {
    * {@code @JsonIncludeProperties}, config overrides), so the binding mapper's own view is added.
    */
   private static SchemaGenerator generator(
-      ObjectMapper binding, Function<FieldScope, String> name, Predicate<FieldScope> dropped) {
+      ObjectMapper binding,
+      Function<FieldScope, String> name,
+      Predicate<FieldScope> dropped,
+      RequiredFields required) {
     SchemaGeneratorConfigBuilder config =
         new SchemaGeneratorConfigBuilder(
             binding, SchemaVersion.DRAFT_2020_12, OptionPreset.PLAIN_JSON);
@@ -161,7 +174,7 @@ public final class ToolSchemaGenerator {
     // does in binding; null leaves an unknown field to the module.
     config.forFields().withPropertyNameOverrideResolver(name::apply);
     config.forFields().withIgnoreCheck(dropped);
-    config.forFields().withRequiredCheck(ToolSchemaGenerator::isRequired);
+    config.forFields().withRequiredCheck(required::isRequired);
     return new SchemaGenerator(
         config
             .with(
@@ -172,47 +185,10 @@ public final class ToolSchemaGenerator {
   }
 
   /**
-   * Whether the field is required: at every depth, as a top-level parameter is. A field is optional
-   * when it is an {@code Optional} or carries a {@code @Nullable} (JSpecify, Jakarta or Spring,
-   * matched by simple name so that no one of them is a dependency), whether as a declaration or
-   * type-use annotation on the field or on its getter. An explicit {@code @JsonProperty(isRequired
-   * = OptBoolean.FALSE)} makes it optional too; the default, a plain rename and the legacy {@code
-   * required} flag do not. The schema names the field by the binding mapper's name for it, and a
-   * field the mapper drops is never asked.
-   */
-  private static boolean isRequired(FieldScope field) {
-    if (field.getType().getErasedType() == Optional.class) {
-      return false;
-    }
-    if (nullable(field.getRawMember().getDeclaredAnnotations())
-        || nullable(field.getRawMember().getAnnotatedType().getAnnotations())) {
-      return false;
-    }
-    if (notRequiredByJson(field.getRawMember().getAnnotation(JsonProperty.class))) {
-      return false;
-    }
-    MethodScope getter = field.findGetter();
-    return getter == null
-        || !(nullable(getter.getRawMember().getDeclaredAnnotations())
-            || nullable(getter.getRawMember().getAnnotatedReturnType().getAnnotations())
-            || notRequiredByJson(getter.getRawMember().getAnnotation(JsonProperty.class)));
-  }
-
-  /** Whether {@code @JsonProperty} states, explicitly, that the property is not required. */
-  private static boolean notRequiredByJson(JsonProperty annotation) {
-    return annotation != null && annotation.isRequired() == OptBoolean.FALSE;
-  }
-
-  private static boolean nullable(Annotation[] annotations) {
-    return Arrays.stream(annotations)
-        .anyMatch(a -> a.annotationType().getSimpleName().equals("Nullable"));
-  }
-
-  /**
    * The type whose schema the field is part of. For an inherited field that is the subclass, not
    * the class that declares the field, so the subclass's own naming, ignorals and inclusions apply.
    */
-  private static Class<?> describedType(FieldScope field) {
+  static Class<?> describedType(FieldScope field) {
     return field.getDeclaringTypeMembers().mainTypeAndOverrides().get(0).getErasedType();
   }
 
