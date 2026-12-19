@@ -43,12 +43,17 @@ import org.springframework.util.StringUtils;
  * access-denied handler, with two parameters added to their {@code WWW-Authenticate}.
  *
  * <ul>
- *   <li>{@code resource_metadata} names the resource's metadata URL, built from the configured
- *       resource identifier as RFC 9728 §3.1 says: the well-known segment goes between the host and
- *       the path, as in {@code https://host/.well-known/oauth-protected-resource/mcp}. It never
- *       comes from the request, so a {@code Host} header cannot point a client elsewhere. Spring's
- *       entry point names it through its resolver; its access-denied handler has none, so this
- *       class appends it to the 403.
+ *   <li>{@code resource_metadata} names a metadata URL this application serves. With no servlet
+ *       context path it is the one RFC 9728 §3.1 builds from the configured resource identifier:
+ *       the well-known segment goes between the host and the path, as in {@code
+ *       https://host/.well-known/oauth-protected-resource/mcp}. Under a context path the
+ *       application serves the metadata below it, so the URL is the resource's scheme, host and
+ *       port, then the context path, the well-known segment and the MCP path, as in {@code
+ *       https://host/app/.well-known/oauth-protected-resource/mcp}; a client that builds the §3.1
+ *       URL itself needs a proxy that maps it there. Scheme, host and port never come from the
+ *       request, so a {@code Host} header cannot point a client elsewhere. Spring's entry point
+ *       names it through its resolver; its access-denied handler has none, so this class appends it
+ *       to the 403.
  *   <li>{@code scope} lists the configured scopes, space-separated, on both. On a 401 whose error
  *       already carries a scope, Spring names that one and this class adds none. With no scopes
  *       configured it is left out.
@@ -67,6 +72,8 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
 
   private final String scope;
   private final String resourceMetadata;
+  private final String origin;
+  private final String mcpPath;
   private final BearerTokenAuthenticationEntryPoint entryPoint =
       new BearerTokenAuthenticationEntryPoint();
   private final AccessDeniedHandler accessDenied =
@@ -79,11 +86,15 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
    *
    * @param scopes the scopes every challenge names; none leaves {@code scope} out
    * @param resource the resource identifier, an absolute URI, which the metadata URL is built from
+   * @param mcpPath the MCP endpoint's path, which suffixes the metadata URL under a context path
    */
-  ScopeChallenge(List<String> scopes, String resource) {
+  ScopeChallenge(List<String> scopes, String resource, String mcpPath) {
     this.scope = String.join(" ", scopes);
     this.resourceMetadata = metadataUrl(resource);
-    entryPoint.setResourceMetadataParameterResolver(_ -> resourceMetadata);
+    URI uri = URI.create(resource);
+    this.origin = uri.getScheme() + "://" + uri.getRawAuthority();
+    this.mcpPath = mcpPath;
+    entryPoint.setResourceMetadataParameterResolver(this::resourceMetadata);
   }
 
   @Override
@@ -102,9 +113,21 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
       AccessDeniedException accessDeniedException)
       throws IOException, ServletException {
     Map<String, String> parameters = new LinkedHashMap<>();
-    parameters.put(RESOURCE_METADATA, resourceMetadata);
+    parameters.put(RESOURCE_METADATA, resourceMetadata(request));
     parameters.putAll(scopeParameter());
     accessDenied.handle(request, new Challenge(response, parameters), accessDeniedException);
+  }
+
+  /**
+   * The metadata URL to name: the §3.1 one with no context path, else the one served below the
+   * context path, which is the application's own setting, not something the client sent.
+   */
+  private String resourceMetadata(HttpServletRequest request) {
+    String contextPath = request.getContextPath();
+    if (contextPath == null || contextPath.isEmpty()) {
+      return resourceMetadata;
+    }
+    return origin + contextPath + METADATA_PATH + mcpPath;
   }
 
   /**

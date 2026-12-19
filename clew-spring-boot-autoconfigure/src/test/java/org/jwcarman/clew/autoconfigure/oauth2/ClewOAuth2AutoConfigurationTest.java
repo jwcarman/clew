@@ -293,7 +293,8 @@ class ClewOAuth2AutoConfigurationTest {
               assertThat(NestedExceptionUtils.getMostSpecificCause(context.getStartupFailure()))
                   .isInstanceOf(IllegalStateException.class)
                   .hasMessageContaining("No Spring Security filter chain")
-                  .hasMessageContaining("spring-boot-security"));
+                  .hasMessageContaining("spring-boot-security")
+                  .hasMessageContaining("@EnableWebSecurity(debug = true)"));
     }
 
     @Test

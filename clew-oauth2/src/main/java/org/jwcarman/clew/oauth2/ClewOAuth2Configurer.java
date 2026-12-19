@@ -59,7 +59,11 @@ import org.springframework.security.web.SecurityFilterChain;
  *       resource_metadata} and the configured scopes in {@code scope}; 403 is {@code
  *       insufficient_scope}, with the same two. The metadata URL is built from {@link
  *       ClewOAuth2Settings#resource()} as RFC 9728 §3.1 says, as in {@code
- *       https://host/.well-known/oauth-protected-resource/mcp}, never from the request.
+ *       https://host/.well-known/oauth-protected-resource/mcp}. Under a servlet context path it
+ *       points where the application serves the metadata instead, as in {@code
+ *       https://host/app/.well-known/oauth-protected-resource/mcp}; a client that builds the §3.1
+ *       URL itself then needs a proxy that maps it there. Scheme, host and port always come from
+ *       the resource, never from the request.
  *   <li><strong>Header tokens only</strong>: a token in the query string is never read, and one in
  *       both the header and the query is 400 {@code invalid_request}.
  * </ul>
@@ -100,7 +104,8 @@ public final class ClewOAuth2Configurer
 
   @Override
   public void init(HttpSecurity http) {
-    ScopeChallenge challenge = new ScopeChallenge(settings.scopes(), settings.resource());
+    ScopeChallenge challenge =
+        new ScopeChallenge(settings.scopes(), settings.resource(), settings.mcpPath());
     JwtDecoder checked = new AudienceCheckingJwtDecoder(decoder, settings.resource());
     http.oauth2ResourceServer(resourceServer ->
         resourceServer

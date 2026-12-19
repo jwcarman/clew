@@ -141,7 +141,8 @@ public class ClewOAuth2AutoConfiguration {
     return new IllegalStateException(
         ("No Spring Security filter chain is registered, so nothing protects the MCP endpoint at"
                 + " %s. Keep spring-boot-security (clew-oauth2 brings it) and its"
-                + " auto-configuration, or register the filter chain with @EnableWebSecurity.")
+                + " auto-configuration, or register the filter chain with @EnableWebSecurity."
+                + " @EnableWebSecurity(debug = true) also hides the chain from this check.")
             .formatted(settings.mcpPath()));
   }
 

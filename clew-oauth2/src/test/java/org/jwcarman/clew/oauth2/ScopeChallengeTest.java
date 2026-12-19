@@ -50,7 +50,7 @@ class ScopeChallengeTest {
   }
 
   private void commence(List<String> scopes, String resource) {
-    new ScopeChallenge(scopes, resource)
+    new ScopeChallenge(scopes, resource, "/mcp")
         .commence(request, response, new InsufficientAuthenticationException("none"));
   }
 
@@ -98,8 +98,21 @@ class ScopeChallengeTest {
     }
 
     @Test
+    void points_under_a_context_path_where_the_app_serves_it() {
+      request.setContextPath("/app");
+      request.setRequestURI("/app/mcp");
+      request.setServerName("internal.example");
+
+      commence(List.of(), "https://mcp.example.com:8443/mcp");
+
+      assertThat(challenge())
+          .isEqualTo(
+              "Bearer resource_metadata=\"https://mcp.example.com:8443/app/.well-known/oauth-protected-resource/mcp\"");
+    }
+
+    @Test
     void keeps_a_scope_spring_already_named() {
-      new ScopeChallenge(List.of("a"), RESOURCE)
+      new ScopeChallenge(List.of("a"), RESOURCE, "/mcp")
           .commence(
               request,
               response,
@@ -110,7 +123,7 @@ class ScopeChallengeTest {
 
     @Test
     void adds_its_scope_whatever_the_error_description_says() {
-      new ScopeChallenge(List.of("a"), RESOURCE)
+      new ScopeChallenge(List.of("a"), RESOURCE, "/mcp")
           .commence(request, response, new InvalidBearerTokenException("bad, scope=\"x\""));
 
       assertThat(challenge()).endsWith(", scope=\"a\"");
@@ -126,7 +139,7 @@ class ScopeChallengeTest {
           new JwtAuthenticationToken(
               Jwt.withTokenValue("t").header("alg", "RS256").subject("alice").build()));
 
-      new ScopeChallenge(List.of("a"), RESOURCE)
+      new ScopeChallenge(List.of("a"), RESOURCE, "/mcp")
           .handle(request, response, new AccessDeniedException("denied"));
 
       assertThat(response.getStatus()).isEqualTo(403);
@@ -136,8 +149,21 @@ class ScopeChallengeTest {
     }
 
     @Test
+    void under_a_context_path_names_the_served_metadata() throws Exception {
+      request.setContextPath("/app");
+      request.setRequestURI("/app/mcp");
+
+      new ScopeChallenge(List.of(), RESOURCE, "/mcp")
+          .handle(request, response, new AccessDeniedException("denied"));
+
+      assertThat(challenge())
+          .isEqualTo(
+              "Bearer resource_metadata=\"https://mcp.example.com/app/.well-known/oauth-protected-resource/mcp\"");
+    }
+
+    @Test
     void without_a_token_still_names_metadata_and_scopes() throws Exception {
-      new ScopeChallenge(List.of("a"), RESOURCE)
+      new ScopeChallenge(List.of("a"), RESOURCE, "/mcp")
           .handle(request, response, new AccessDeniedException("denied"));
 
       assertThat(challenge()).isEqualTo("Bearer " + METADATA + ", scope=\"a\"");
@@ -145,7 +171,7 @@ class ScopeChallengeTest {
 
     @Test
     void a_csrf_failure_is_left_alone() throws Exception {
-      new ScopeChallenge(List.of("a"), RESOURCE)
+      new ScopeChallenge(List.of("a"), RESOURCE, "/mcp")
           .handle(request, response, new MissingCsrfTokenException("t"));
 
       assertThat(response.getStatus()).isEqualTo(403);

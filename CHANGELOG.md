@@ -476,11 +476,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `bearer_methods_supported: ["header"]` and `tls_client_certificate_bound_access_tokens: false`.
   The 401 challenge names the metadata URL in `resource_metadata`, built from
   `clew.oauth2.resource` as RFC 9728 §3.1 says (`https://host/.well-known/oauth-protected-resource`
-  followed by the resource's path), and the scopes in `scope`; a 403 is `insufficient_scope`,
-  with both. The caller's `ClewIdentity` is the token's `iss` and `sub`, with the claims named in
-  `clew.oauth2.identity-claims` that are strings, numbers, booleans or lists of strings; `exp`,
-  `iat` and `nbf` are epoch seconds. Opaque tokens are not supported. `clew-oauth2` brings Spring
-  Boot's security and resource-server auto-configuration at runtime.
+  followed by the resource's path), or, under a servlet context path, the URL the application
+  serves below it (`https://host/app/.well-known/oauth-protected-resource/mcp`), where clients
+  that build the §3.1 URL themselves need a proxy mapping it; and the scopes in `scope`. A 403 is
+  `insufficient_scope`, with both. The caller's `ClewIdentity` is the token's `iss` and `sub`,
+  with the claims named in `clew.oauth2.identity-claims` that are strings, numbers, booleans or
+  lists of strings; `exp`, `iat` and `nbf` are epoch seconds. Opaque tokens are not supported.
+  `clew-oauth2` brings Spring Boot's security and resource-server auto-configuration at runtime.
 - OAuth2 auto-configuration, with `clew-oauth2` on the classpath:
   - `clew.oauth2.resource` (required): an absolute `https` URI, or `http` on `localhost` or
     `127.0.0.1`;
