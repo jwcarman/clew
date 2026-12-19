@@ -253,7 +253,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.tool.package-info, hash: 1923359883, hierarchicalHash: 72a4248b}
 - {name: org.jwcarman.clew.http.ClewHttpController, hash: 252026115, hierarchicalHash: f059d03}
 - {name: org.jwcarman.clew.http.ClewHttpSettings, hash: 2569738743, hierarchicalHash: 992b19f7}
-- {name: org.jwcarman.clew.http.ErrorStatus, hash: 2748548655, hierarchicalHash: a3d3862f}
+- {name: org.jwcarman.clew.http.ErrorStatus, hash: 1518635793, hierarchicalHash: 5a848b11}
 - {name: org.jwcarman.clew.http.HeaderValidator, hash: 1531228210, hierarchicalHash: 5b44b032}
 - {name: org.jwcarman.clew.http.HttpResponseSink, hash: 250105418, hierarchicalHash: ee84e4a}
 - {name: org.jwcarman.clew.http.HttpResponseSink$Mode, hash: 3295884443, hierarchicalHash: d35b82e5}

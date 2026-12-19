@@ -230,8 +230,8 @@ classPath:
   hierarchicalHash: c72a5a0d}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest$Request_timeout, hash: 2889364628,
   hierarchicalHash: 14266dada}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Responses, hash: 3943194967,
-  hierarchicalHash: 18137079d}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Responses, hash: 2211798445,
+  hierarchicalHash: 11a0403f3}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest$Wire_body, hash: 3076909641,
   hierarchicalHash: 14d94908f}
 - {name: org.jwcarman.clew.http.ClewHttpDisconnectIT, hash: 2748498996, hierarchicalHash: a3d2c434}
@@ -250,10 +250,10 @@ classPath:
 - {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$Probe, hash: 1410257060, hierarchicalHash: 11a6a17c4}
 - {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$Request_timeout, hash: 786230430,
   hierarchicalHash: f53833be}
-- {name: org.jwcarman.clew.http.ErrorStatus, hash: 2748548655, hierarchicalHash: a3d3862f}
+- {name: org.jwcarman.clew.http.ErrorStatus, hash: 1518635793, hierarchicalHash: 5a848b11}
 - {name: org.jwcarman.clew.http.ErrorStatusTest, hash: 3180917392, hierarchicalHash: bd98f290}
-- {name: org.jwcarman.clew.http.ErrorStatusTest$Client_errors, hash: 406691393, hierarchicalHash: d5d690d1}
-- {name: org.jwcarman.clew.http.ErrorStatusTest$Everything_else, hash: 2492901485, hierarchicalHash: 1522f9afd}
+- {name: org.jwcarman.clew.http.ErrorStatusTest$Client_errors, hash: 1572515345, hierarchicalHash: 11b53a0a1}
+- {name: org.jwcarman.clew.http.ErrorStatusTest$Everything_else, hash: 4232161496, hierarchicalHash: 1b9da9b68}
 - {name: org.jwcarman.clew.http.HeaderValidator, hash: 1531228210, hierarchicalHash: 5b44b032}
 - {name: org.jwcarman.clew.http.HeaderValidatorTest, hash: 641118003, hierarchicalHash: 2636af33}
 - {name: org.jwcarman.clew.http.HeaderValidatorTest$Malformed_inputs, hash: 1238544865,

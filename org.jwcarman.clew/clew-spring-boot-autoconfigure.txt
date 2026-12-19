@@ -370,9 +370,9 @@ classPath:
 - {name: org.jwcarman.clew.autoconfigure.ReplayIT$Confirm, hash: 3294980548, hierarchicalHash: 1114f3203}
 - {name: org.jwcarman.clew.autoconfigure.ReplayIT$Day, hash: 3563023304, hierarchicalHash: '121493407'}
 - {name: org.jwcarman.clew.autoconfigure.ReplayIT$Elicitation, hash: 2196593636, hierarchicalHash: cfd72423}
-- {name: org.jwcarman.clew.autoconfigure.ReplayIT$Failures, hash: 200591157, hierarchicalHash: 58de8f74}
+- {name: org.jwcarman.clew.autoconfigure.ReplayIT$Failures, hash: 3265513214, hierarchicalHash: 10f8d8f3d}
 - {name: org.jwcarman.clew.autoconfigure.ReplayIT$Quote, hash: 3994385792, hierarchicalHash: 13aff45bf}
-- {name: org.jwcarman.clew.autoconfigure.ReplayIT$Tokens, hash: 1758914000, hierarchicalHash: b5c0ae0f}
+- {name: org.jwcarman.clew.autoconfigure.ReplayIT$Tokens, hash: 120251695, hierarchicalHash: 5414ad6e}
 - {name: org.jwcarman.clew.autoconfigure.ReplayIT$Tools, hash: 758896252, hierarchicalHash: 7a259ebb}
 - {name: org.jwcarman.clew.autoconfigure.ReplayIT$Who, hash: 3093654653, hierarchicalHash: 1054f34bc}
 - {name: org.jwcarman.clew.autoconfigure.SmokeApp, hash: 473189296, hierarchicalHash: 1c344bb0}
@@ -598,7 +598,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.tool.package-info, hash: 1923359883, hierarchicalHash: 72a4248b}
 - {name: org.jwcarman.clew.http.ClewHttpController, hash: 252026115, hierarchicalHash: f059d03}
 - {name: org.jwcarman.clew.http.ClewHttpSettings, hash: 2569738743, hierarchicalHash: 992b19f7}
-- {name: org.jwcarman.clew.http.ErrorStatus, hash: 2748548655, hierarchicalHash: a3d3862f}
+- {name: org.jwcarman.clew.http.ErrorStatus, hash: 1518635793, hierarchicalHash: 5a848b11}
 - {name: org.jwcarman.clew.http.HeaderValidator, hash: 1531228210, hierarchicalHash: 5b44b032}
 - {name: org.jwcarman.clew.http.HttpResponseSink, hash: 250105418, hierarchicalHash: ee84e4a}
 - {name: org.jwcarman.clew.http.HttpResponseSink$Mode, hash: 3295884443, hierarchicalHash: d35b82e5}
