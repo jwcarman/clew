@@ -6,13 +6,12 @@ are the ones you would write for HTTP; only the starter differs. Nothing here ne
 
 ## Run it
 
-From the root of a fresh clone, build the clew modules this example needs once, then package it:
+From the root of a fresh clone, build the example and the clew modules it needs, then run it:
 
 ```shell
-./mvnw install -DskipTests -pl examples/stdio -am
+./mvnw package -DskipTests -pl examples/stdio -am
 cd examples/stdio
-../../mvnw package
-cat requests.jsonl | java -Xlog:disable -Xlog:all=warning:stderr -jar target/example-stdio-*.jar
+cat requests.jsonl | java -Xlog:disable -Xlog:all=warning:stderr -jar target/example-stdio.jar
 ```
 
 The last command sends the three requests in `requests.jsonl` and prints one response line for
@@ -37,21 +36,22 @@ Code (`.mcp.json`):
       "command": "java",
       "args": [
         "-Xlog:disable", "-Xlog:all=warning:stderr",
-        "-jar", "/path/to/example-stdio-0.1.0-SNAPSHOT.jar"
+        "-jar", "/path/to/example-stdio.jar"
       ]
     }
   }
 }
 ```
 
-The two `-Xlog` flags send the JVM's own messages (a class-data-sharing warning, for example) to
+A desktop app often has no `java` on its `PATH`: use the full path of the `java` binary as
+`command` (or set `JAVA_HOME` for the client). The two `-Xlog` flags send the JVM's own messages (a class-data-sharing warning, for example) to
 standard error, where they cannot corrupt the protocol stream.
 
 ## What it shows
 
 | File | What it shows |
 |------|---------------|
-| `pom.xml` | `clew-stdio-spring-boot-starter` and `spring-boot-starter-logging`. The starter brings no web stack and no logging. |
+| `pom.xml` | `clew-stdio-spring-boot-starter` alone. It brings no web stack; Logback comes with it through `spring-boot-starter`, so no logging dependency is needed. |
 | `TrailheadStdioApp` | A plain `@SpringBootApplication`. The transport runs because the starter is on the classpath and the app is not a web app. |
 | `TrailTools` | `@ClewTool` methods, as over HTTP. Each logs one line with `log.info`. |
 | `application.properties` | The server name and instructions. It leaves `spring.main.banner-mode` alone, to show the guard. |
@@ -76,4 +76,7 @@ warning. To keep waiting requests across restarts, set `clew.replay.active-key`
 to its standard input and reads standard output and standard error on separate threads. It does not
 use `@SpringBootTest`: the stdio transport backs off there unless `clew.stdio.enabled=true`, since
 standard input and output belong to the test runner. A subprocess is also the only way to see what a
-real client sees. One test pipes `requests.jsonl` itself, so this file cannot go stale.
+real client sees. One test pipes `requests.jsonl` itself, so this file cannot go stale. Responses
+are matched by `id`. `StdioJarIT` runs the packaged jar with the exact command above and checks that
+standard output holds only JSON-RPC lines; it runs after `package`, with
+`../../mvnw verify -Dexamples.skipITs=false`.

@@ -41,12 +41,6 @@
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
         </dependency>
-        <!-- The clew starter has no web stack and no logging: this is Logback, for the log lines
-             that go to standard error. -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-logging</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>org.awaitility</groupId>
@@ -61,6 +55,7 @@
     </dependencies>
 
     <build>
+        <finalName>example-stdio</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
