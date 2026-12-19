@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskIdentity;
@@ -78,7 +79,7 @@ import tools.jackson.databind.node.ObjectNode;
 public abstract class TaskStoreContract {
 
   private static final String TASK_ID = "task-1";
-  private static final JsonMapper WIRE = JsonMapper.builder().build();
+  private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
   private static final String UNKNOWN = "nobody";
   private static final String TASK_ID_MESSAGE_PREFIX = "Task already exists: ";
   private static final String ALICE = "alice";
@@ -475,7 +476,19 @@ public abstract class TaskStoreContract {
           new ClewIdentity(
               "https://issuer.example",
               "Zoë 李 \"1\",[x]",
-              Map.of("email", "z@example.com", "level", 3, "admin", true, "groups", List.of("a")));
+              Map.of(
+                  "email",
+                  "z@example.com",
+                  "level",
+                  3L,
+                  "big",
+                  5_000_000_000L,
+                  "score",
+                  0.25,
+                  "admin",
+                  true,
+                  "groups",
+                  List.of("a")));
       TaskRecord working = working(TASK_ID, caller.key());
       TaskRequest request =
           working.request().toBuilder().attributes(TaskIdentity.attributes(caller, WIRE)).build();
@@ -492,6 +505,8 @@ public abstract class TaskStoreContract {
       assertThat(read.owner()).isEqualTo(caller.key());
       assertThat(TaskIdentity.of(read, WIRE)).isEqualTo(caller);
       assertThat(TaskIdentity.of(read, WIRE).claims()).isEqualTo(caller.claims());
+      assertThat(TaskIdentity.of(read, WIRE).claims().get("big")).isInstanceOf(Long.class);
+      assertThat(TaskIdentity.of(read, WIRE).claims().get("score")).isInstanceOf(Double.class);
       assertThat(TaskIdentity.of(store().get(ANONYMOUS_TASK_ID).orElseThrow().request(), WIRE))
           .isSameAs(ClewIdentity.ANONYMOUS);
     }

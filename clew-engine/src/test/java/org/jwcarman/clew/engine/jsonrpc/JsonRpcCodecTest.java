@@ -150,6 +150,19 @@ class JsonRpcCodecTest {
   }
 
   @Nested
+  class The_wire_mapper {
+
+    @Test
+    void each_call_gives_a_new_default_mapper() {
+      JsonMapper first = JsonRpcCodec.wireMapper();
+
+      assertThat(first).isNotSameAs(JsonRpcCodec.wireMapper());
+      assertThat(first.writeValueAsString(first.readTree("{\"b\":1.50,\"a\":2}")))
+          .isEqualTo("{\"b\":1.5,\"a\":2}");
+    }
+  }
+
+  @Nested
   class When_writing {
 
     @Test

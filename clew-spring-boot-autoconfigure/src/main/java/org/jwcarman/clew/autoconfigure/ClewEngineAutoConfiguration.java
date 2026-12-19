@@ -121,7 +121,7 @@ public class ClewEngineAutoConfiguration {
   static final String TASK_THREAD_PREFIX = "clew-task-";
 
   /** Clew's own mapper, for the MCP wire only. */
-  private static final JsonMapper WIRE = JsonMapper.builder().build();
+  private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
 
   /** The binding mapper when the application has no {@code JsonMapper} bean; never the wire's. */
   private static final JsonMapper DEFAULT_BINDING = JsonMapper.builder().build();

@@ -189,9 +189,14 @@ issuer, null when anonymous), and only that owner may `tasks/get`, `tasks/update
 it. Its attributes hold the whole identity, written through clew's wire mapper as
 `{"identity":{"issuer":...,"subject":...,"claims":{...}}}`, with no `identity` for an anonymous
 caller. On every node, takeovers included, the handler's `ctx.identity()` is rebuilt from them,
-claims and all (null claims are dropped); a task whose rebuilt key is not exactly its owner fails
-with `-32603` and its handler never runs. No access token is stored, so a tool that needs the
-caller's credentials is not a task tool.
+claims and all (null claims are dropped), with one Java type per JSON kind on every store: `String`,
+`Boolean`, `Long` for an integral number, `Double` for a fraction and `List<String>` for an array of
+strings. The claims are a snapshot taken when the task is created and never refreshed, so a handler
+that authorizes on them inside a task acts on the authority of that moment. A task whose rebuilt key
+is not exactly its owner fails with `-32603` and its handler never runs; that check catches an
+inconsistent record, not tampering, since the store is trusted. The claims sit in the store in plain
+text until the task expires, so copy only the claims tasks need. No access token is stored, so a
+tool that needs the caller's credentials is not a task tool.
 
 **Active-task caps.** A task is active until it is completed, failed, cancelled or past its ttl.
 `clew.tasks.max-active-per-owner` (default `100`, at least 1) caps one owner's active tasks, with

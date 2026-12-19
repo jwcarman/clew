@@ -22,6 +22,8 @@ import java.util.TreeMap;
 import org.jwcarman.clew.api.ClewIdentity;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.DoubleNode;
+import tools.jackson.databind.node.LongNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -37,8 +39,12 @@ import tools.jackson.databind.node.ObjectNode;
  * }</pre>
  *
  * <p>{@code issuer} is null when the identity has none; {@code claims} is an object, written in key
- * order. An anonymous task has no {@code identity} attribute. Reading tolerates a missing {@code
- * issuer} or {@code claims}, and drops claims whose value is null.
+ * order. Claims come back with one Java type per JSON kind on every store, as a JWT's claims are
+ * read: {@code String}, {@code Boolean}, {@code Long} for an integral number ({@code BigInteger}
+ * beyond its range), {@code Double} for a fraction, and {@code List<String>} for an array of
+ * strings; any other shape is what the wire mapper reads it as. An anonymous task has no {@code
+ * identity} attribute. Reading tolerates a missing {@code issuer} or {@code claims}, and drops
+ * claims whose value is null.
  *
  * <p><strong>Internal</strong>: not part of clew's API; it may change in any minor version, without
  * notice.
@@ -73,7 +79,9 @@ public final class TaskIdentity {
     ObjectNode node = attributes.putObject(ATTRIBUTE);
     node.put(ISSUER, identity.issuer());
     node.put(SUBJECT, identity.subject());
-    node.set(CLAIMS, wire.valueToTree(new TreeMap<>(identity.claims())));
+    ObjectNode claims = node.putObject(CLAIMS);
+    new TreeMap<>(identity.claims())
+        .forEach((name, value) -> claims.set(name, canonical(wire.valueToTree(value))));
     return attributes;
   }
 
@@ -117,10 +125,46 @@ public final class TaskIdentity {
         .properties()
         .forEach(claim -> {
           if (!claim.getValue().isNull()) {
-            values.put(claim.getKey(), wire.treeToValue(claim.getValue(), Object.class));
+            values.put(claim.getKey(), claimValue(claim.getValue(), wire));
           }
         });
     return new ClewIdentity(
         issuer.isString() ? issuer.stringValue() : null, subject.stringValue(), values);
+  }
+
+  /** A claim's node with an integral number as a long and a fraction as a double. */
+  private static JsonNode canonical(JsonNode value) {
+    if (value.isIntegralNumber() && value.canConvertToLong()) {
+      return LongNode.valueOf(value.longValue());
+    }
+    if (value.isNumber() && !value.isIntegralNumber()) {
+      return DoubleNode.valueOf(value.doubleValue());
+    }
+    return value;
+  }
+
+  /**
+   * A claim's Java value, one type per JSON kind whatever node the store gave back: a string is a
+   * {@code String}, a boolean a {@code Boolean}, an integral number a {@code Long} (a {@code
+   * BigInteger} beyond its range), a fraction a {@code Double}, and an array of strings a {@code
+   * List<String>}; any other shape is what the wire mapper reads it as.
+   */
+  private static Object claimValue(JsonNode value, ObjectMapper wire) {
+    if (value.isString()) {
+      return value.stringValue();
+    }
+    if (value.isBoolean()) {
+      return value.booleanValue();
+    }
+    if (value.isIntegralNumber()) {
+      return value.canConvertToLong() ? (Object) value.longValue() : value.bigIntegerValue();
+    }
+    if (value.isNumber()) {
+      return value.doubleValue();
+    }
+    if (value.isArray() && value.valueStream().allMatch(JsonNode::isString)) {
+      return value.valueStream().map(JsonNode::stringValue).toList();
+    }
+    return wire.treeToValue(value, Object.class);
   }
 }

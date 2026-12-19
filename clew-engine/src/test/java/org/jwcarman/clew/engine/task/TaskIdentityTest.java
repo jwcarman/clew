@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jwcarman.clew.engine.task.TaskFixtures.T0;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +44,19 @@ class TaskIdentityTest {
       new ClewIdentity(
           "https://kc/realms/a",
           "u\"1\",[x]",
-          Map.of("email", "u@x", "level", 3, "admin", true, "groups", List.of("a", "b")));
+          Map.of(
+              "email",
+              "u@x",
+              "level",
+              3L,
+              "big",
+              5_000_000_000L,
+              "score",
+              0.5,
+              "admin",
+              true,
+              "groups",
+              List.of("a", "b")));
   private static final ClewIdentity BOB = new ClewIdentity(null, "bob", Map.of());
 
   private static TaskRequest request(String owner, ObjectNode attributes) {
@@ -71,12 +85,11 @@ class TaskIdentityTest {
       ObjectNode attributes = TaskIdentity.attributes(CALLER, WIRE);
 
       assertThat(attributes.propertyNames()).containsExactly("identity");
-      assertThat(attributes.get("identity"))
+      assertThat(WIRE.writeValueAsString(attributes.get("identity")))
           .isEqualTo(
-              WIRE.readTree(
-                  "{\"issuer\":\"https://kc/realms/a\",\"subject\":\"u\\\"1\\\",[x]\","
-                      + "\"claims\":{\"admin\":true,\"email\":\"u@x\","
-                      + "\"groups\":[\"a\",\"b\"],\"level\":3}}"));
+              ("{\"issuer\":\"https://kc/realms/a\",\"subject\":\"u\\\"1\\\",[x]\","
+                  + "\"claims\":{\"admin\":true,\"big\":5000000000,\"email\":\"u@x\","
+                  + "\"groups\":[\"a\",\"b\"],\"level\":3,\"score\":0.5}}"));
     }
 
     @Test
@@ -91,7 +104,19 @@ class TaskIdentityTest {
       ObjectNode claims = (ObjectNode) TaskIdentity.attributes(CALLER, WIRE).get("identity");
 
       assertThat(claims.get("claims").propertyNames())
-          .containsExactly("admin", "email", "groups", "level");
+          .containsExactly("admin", "big", "email", "groups", "level", "score");
+    }
+
+    @Test
+    void numbers_are_written_as_longs_and_doubles() {
+      ClewIdentity caller =
+          new ClewIdentity(null, "bob", Map.of("small", 7, "fraction", 1.5f, "exact", 2.25));
+
+      ObjectNode claims = (ObjectNode) TaskIdentity.attributes(caller, WIRE).get("identity");
+
+      assertThat(claims.get("claims").get("small").isLong()).isTrue();
+      assertThat(claims.get("claims").get("fraction").isDouble()).isTrue();
+      assertThat(claims.get("claims").get("exact").isDouble()).isTrue();
     }
   }
 
@@ -130,6 +155,38 @@ class TaskIdentityTest {
 
       assertThat(TaskIdentity.of(request(BOB.key(), attributes), WIRE).claims())
           .isEqualTo(Map.of("email", "b@x"));
+    }
+
+    @Test
+    void claims_read_back_with_one_type_per_json_kind() {
+      ObjectNode attributes =
+          object(
+              "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"int\":3,"
+                  + "\"long\":5000000000,\"huge\":123456789012345678901234567890,"
+                  + "\"fraction\":0.5,\"flag\":false,\"name\":\"b\",\"tags\":[\"x\",\"y\"],"
+                  + "\"none\":[],\"mixed\":[1,\"a\"],\"nested\":{\"k\":\"v\"}}}}");
+
+      Map<String, Object> claims = TaskIdentity.of(request(BOB.key(), attributes), WIRE).claims();
+
+      assertThat(claims.get("int")).isEqualTo(3L);
+      assertThat(claims.get("long")).isEqualTo(5_000_000_000L);
+      assertThat(claims.get("huge")).isEqualTo(new BigInteger("123456789012345678901234567890"));
+      assertThat(claims.get("fraction")).isEqualTo(0.5);
+      assertThat(claims.get("flag")).isEqualTo(false);
+      assertThat(claims.get("name")).isEqualTo("b");
+      assertThat(claims.get("tags")).isEqualTo(List.of("x", "y"));
+      assertThat(claims.get("none")).isEqualTo(List.of());
+      assertThat(claims.get("mixed")).isEqualTo(List.of(1, "a"));
+      assertThat(claims.get("nested")).isEqualTo(Map.of("k", "v"));
+    }
+
+    @Test
+    void a_decimal_node_reads_back_as_a_double() {
+      ObjectNode attributes = object("{\"identity\":{\"subject\":\"bob\",\"claims\":{}}}");
+      ((ObjectNode) attributes.get("identity").get("claims")).put("ratio", new BigDecimal("0.250"));
+
+      assertThat(TaskIdentity.of(request(BOB.key(), attributes), WIRE).claims())
+          .isEqualTo(Map.of("ratio", 0.25));
     }
 
     @Test

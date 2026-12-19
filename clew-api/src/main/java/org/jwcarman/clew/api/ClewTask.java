@@ -38,10 +38,12 @@ import java.util.function.Supplier;
  * <p>After the handoff the task runs on a background virtual thread with no request context: no
  * Spring {@code SecurityContext}, no request attributes and no MDC, on every node, the node that
  * created the task included. The handler starts again from the top there, so even its code before
- * the first step runs without that context. The stored principal decides only who may poll, update
- * and cancel the task; the handler never sees it. A tool that needs the caller's identity or
- * credentials is not a task tool: tool arguments come from the client, so they are never proof of
- * identity, and they are stored with the task until its ttl.
+ * the first step runs without that context. The task's owner, the creator's {@link
+ * ClewIdentity#key()}, decides who may poll, update and cancel it. The handler sees the creator's
+ * identity through {@link ClewContext#identity()}, issuer, subject and claims, as a snapshot taken
+ * when the task was created and never refreshed. No access token is stored, so a tool that needs
+ * the caller's credentials is not a task tool. Tool arguments come from the client, so they are
+ * never proof of identity, and they are stored with the task until its ttl.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

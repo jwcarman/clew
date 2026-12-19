@@ -2253,13 +2253,50 @@ class TaskRunnerTest {
           new ClewIdentity(
               "https://kc/realms/a",
               "u\"1\",[x]",
-              Map.of("email", "u@x", "level", 3, "admin", true, "groups", List.of("a", "b")));
+              Map.of("email", "u@x", "level", 3L, "admin", true, "groups", List.of("a", "b")));
 
       runAs(caller);
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(seen.get()).isEqualTo(caller);
       assertThat(seen.get().claims()).isEqualTo(caller.claims());
+    }
+
+    @Test
+    void a_node_that_takes_over_the_task_sees_the_creators_issuer_and_claims()
+        throws InterruptedException {
+      ClewIdentity creator =
+          new ClewIdentity(
+              "https://kc/realms/a",
+              "alice",
+              Map.of("tenant", 5_000_000_000L, "level", 3L, "score", 0.5, "groups", List.of("a")));
+      SerializingTaskStore durable = new SerializingTaskStore(clock);
+      TaskRecord base = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      TaskRequest request =
+          base.request().toBuilder()
+              .owner(creator.key())
+              .attributes(TaskIdentity.attributes(creator, JSON))
+              .build();
+      durable.create(base.toBuilder().request(request).build());
+      clock.advance(LEASE);
+      TaskRunner nodeB =
+          new TaskRunner(durable, settings(NODE_B, 1_048_576), SERVICES, clock, threads, heartbeat);
+
+      Optional<TaskRecord> taken =
+          nodeB.takeOverIfAbandoned(
+              durable.get(ID).orElseThrow(),
+              tool ->
+                  (task, ctx) -> {
+                    seen.set(ctx.identity());
+                    return RESULT;
+                  });
+      threads.joinAll();
+      nodeB.close();
+
+      assertThat(taken).isPresent();
+      assertThat(durable.get(ID).orElseThrow().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(seen.get()).isEqualTo(creator);
+      assertThat(seen.get().claims()).isEqualTo(creator.claims());
     }
 
     @Test
