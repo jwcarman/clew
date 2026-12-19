@@ -59,6 +59,7 @@
         <module>clew-stdio-spring-boot-starter</module>
         <module>clew-stdio-it</module>
         <module>clew-conformance</module>
+        <module>clew-native-smoke</module>
         <module>clew-benchmarks</module>
         <module>clew-task-multinode</module>
         <module>examples</module>

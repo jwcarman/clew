@@ -1,0 +1,98 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.smoke;
+
+import jakarta.annotation.security.RolesAllowed;
+import java.util.stream.Collectors;
+import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.api.ClewTool;
+import org.springframework.security.access.annotation.Secured;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+
+/**
+ * Tools gated by Spring's method-security annotations, which clew checks itself (no
+ * {@code @EnableMethodSecurity}). Authorities are {@code PERM_} plus each scope.
+ */
+@Component
+public class SmokeGuardedTools {
+
+  @Secured("PERM_smoke:read")
+  @ClewTool(name = "read_note", description = "Reads the note")
+  public String readNote() {
+    return "the note";
+  }
+
+  /** A bean reference in the expression: {@code @smokePolicy} is {@link SmokeApp.SmokePolicy}. */
+  @PreAuthorize("hasAuthority('PERM_smoke:write') and @smokePolicy.open()")
+  @ClewTool(name = "write_note", description = "Writes the note")
+  public String writeNote(@ClewParam(description = "The note's text") String text) {
+    return "wrote " + text;
+  }
+
+  /** Depends on an argument, so every caller sees it and a call as someone else is refused. */
+  @PreAuthorize("#signer == authentication.name")
+  @ClewTool(name = "sign", description = "Signs in your own name")
+  public String sign(@ClewParam(description = "Your subject") String signer) {
+    return "signed by " + signer;
+  }
+
+  /** Checked against the value it returns. */
+  @PostAuthorize("returnObject == authentication.name")
+  @ClewTool(name = "whoami", description = "Returns the caller's subject")
+  public String whoami(ClewContext ctx) {
+    return ctx.identity().subject();
+  }
+
+  /** JSR-250, for a role no token has. */
+  @RolesAllowed("AUDITOR")
+  @ClewTool(name = "audit_log", description = "Reads the audit log")
+  public String auditLog() {
+    return "the audit log";
+  }
+
+  /**
+   * A gated task. Its run has no request, so clew rebuilds the caller from the {@code scope} claim
+   * through {@link SmokeApp}'s converter; the step reports the {@code PERM_} authorities it holds.
+   */
+  @ClewTask
+  @PreAuthorize("hasAuthority('PERM_smoke:write')")
+  @ClewTool(name = "seal", description = "Seals the note, as a task")
+  public String seal(ClewContext ctx) {
+    return ctx.step("seal", String.class, SmokeGuardedTools::sealedAs);
+  }
+
+  private static String sealedAs() {
+    Authentication caller = SecurityContextHolder.getContext().getAuthentication();
+    if (caller == null) {
+      return "sealed by no caller";
+    }
+    return "sealed by %s with %s"
+        .formatted(
+            caller.getName(),
+            caller.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .sorted()
+                .collect(Collectors.joining(",")));
+  }
+}
