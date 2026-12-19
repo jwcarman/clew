@@ -388,9 +388,9 @@ log-safe), and the tool never runs. It is strict by design: `"42"` for an `int` 
 non-nullable is rejected, where Jackson would coerce. Unknown keywords (`x-mcp-header`) are
 annotations, through a 2020-12 dialect with a silent unknown-keyword factory. A number that
 overflows a double (`1e400`) is rejected outright as "number is out of range". One call stops
-after 10,000 errors. `clew.tools.validate-input` (default `true`) turns the check off;
-`clew.tools.validate-output` (default `false`, for tests and CI) checks structured results and
-turns a mismatch into an `isError` result.
+once one list of errors (its own or a branch's) holds 10,000. `clew.tools.validate-input`
+(default `true`) turns the check off; `clew.tools.validate-output` (default `false`, for tests
+and CI) checks structured results and turns a mismatch into an `isError` result.
 
 ## 8. Journaled replay engine
 

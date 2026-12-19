@@ -47,8 +47,8 @@ import tools.jackson.databind.JsonNode;
  * pattern} the JDK cannot compile. {@code format} is asserted, not just annotated. All patterns of
  * one validation share one step budget (see {@link BudgetedPatterns}); running out is the violation
  * {@value #TOO_COSTLY}, never a silent pass. The work of one validation is bounded too: it stops
- * after {@value #MAX_ERRORS} errors ({@value #TOO_MANY}), and a check that overflows the stack is
- * {@value #TOO_LARGE}. Messages are in English, whatever the default locale.
+ * once one list of errors reaches {@value #MAX_ERRORS} ({@value #TOO_MANY}), and a check that
+ * overflows the stack is {@value #TOO_LARGE}. Messages are in English, whatever the default locale.
  *
  * <p>A compiled validator is immutable and thread-safe.
  */
@@ -70,8 +70,11 @@ public final class SchemaValidator {
   public static final String TOO_LARGE = "value too large to check";
 
   /**
-   * The most errors one validation builds, those of failed {@code anyOf} or {@code oneOf}
-   * alternatives included, before it stops with {@value #TOO_MANY}.
+   * The most errors one list of a validation holds before the validation stops with {@value
+   * #TOO_MANY}: the call's own list, or the list of one {@code anyOf}, {@code oneOf}, {@code not}
+   * or {@code if} branch, which is thrown away when the branch's outcome is known. Errors of
+   * branches already thrown away do not count, so a large valid value is never refused; a value one
+   * of whose branches fails more than this many times is refused, failing closed.
    */
   public static final int MAX_ERRORS = 10_000;
 
@@ -169,9 +172,10 @@ public final class SchemaValidator {
    * as {@code 1e400}, which parses as infinity) is {@value #OUT_OF_RANGE}. All patterns of one call
    * share one step budget; when it runs out, the call has one {@value #TOO_COSTLY} violation,
    * first, in place of the pattern mismatches it caused, even where the pattern sat under {@code
-   * not}, {@code patternProperties} or {@code if}. A call that builds more than {@value
-   * #MAX_ERRORS} errors stops: {@value #TOO_MANY} comes first, then what was found until then. A
-   * check that overflows the stack makes the call's only violation {@value #TOO_LARGE}.
+   * not}, {@code patternProperties} or {@code if}. A call that fills one list of errors (its own or
+   * a branch's) to {@value #MAX_ERRORS} stops: {@value #TOO_MANY} comes first, then what was found
+   * until then. A check that overflows the stack makes the call's only violation {@value
+   * #TOO_LARGE}.
    */
   public List<SchemaViolation> validate(JsonNode instance) {
     Bounded context = new Bounded();
@@ -317,13 +321,12 @@ public final class SchemaValidator {
   }
 
   /**
-   * A networknt execution context that stops once {@value #MAX_ERRORS} errors were added, wherever
-   * they were added: a failing alternative of {@code anyOf} collects into a list of its own, which
-   * a cap on the outer list alone would miss.
+   * A networknt execution context that stops once the list being filled holds {@value #MAX_ERRORS}
+   * errors. networknt gives each {@code anyOf}, {@code oneOf}, {@code not} and {@code if} branch a
+   * list of its own and drops it when the branch is decided, so bounding each live list bounds
+   * memory (by nesting depth times the cap) without counting errors that were thrown away.
    */
   private static final class Bounded extends ExecutionContext {
-
-    private int added;
 
     Bounded() {
       super(EXECUTION);
@@ -331,7 +334,7 @@ public final class SchemaValidator {
 
     @Override
     public void addError(Error error) {
-      if (++added > MAX_ERRORS) {
+      if (getErrors().size() >= MAX_ERRORS) {
         throw new TooManyErrors();
       }
       super.addError(error);

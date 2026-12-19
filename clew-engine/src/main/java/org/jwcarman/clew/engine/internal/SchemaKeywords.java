@@ -15,7 +15,10 @@
  */
 package org.jwcarman.clew.engine.internal;
 
-/** The JSON Schema keywords and type names clew writes, named once. */
+/**
+ * The JSON Schema keywords and type names clew writes, named once. Internal; not part of clew's
+ * API.
+ */
 public final class SchemaKeywords {
 
   /** {@code type}. */

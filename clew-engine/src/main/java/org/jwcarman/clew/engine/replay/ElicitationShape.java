@@ -326,7 +326,7 @@ final class ElicitationShape {
    */
   static ElicitationShape of(
       Class<?> type, ObjectMapper binding, AnnotationText text, ToolSchemaGenerator generator) {
-    Objects.requireNonNull(type, TYPE);
+    Objects.requireNonNull(type, "type");
     Objects.requireNonNull(binding, "binding");
     if (!type.isRecord()) {
       throw new IllegalArgumentException(

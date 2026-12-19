@@ -32,6 +32,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -403,7 +405,7 @@ class SchemaValidatorTest {
     }
 
     @Test
-    void errors_inside_a_failing_alternative_count_toward_the_bound() {
+    void a_branch_that_fails_past_the_bound_stops_the_call() {
       SchemaValidator validator =
           compile(
               "{\"anyOf\": [{\"type\": \"array\", \"items\": {\"type\": \"string\"}},"
@@ -415,6 +417,24 @@ class SchemaValidatorTest {
 
       assertThat(validator.validate(huge))
           .containsExactly(new SchemaViolation("", SchemaValidator.TOO_MANY));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "{\"type\": \"array\", \"items\": {\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}}",
+          "{\"type\": \"array\", \"items\": {\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}}",
+          "{\"type\": \"array\", \"items\": {\"not\": {\"type\": \"string\"}}}",
+          "{\"type\": \"array\", \"items\": {\"if\": {\"type\": \"string\"}, \"then\": true}}",
+          "{\"anyOf\": [{\"type\": \"null\"}, {\"type\": \"array\", \"items\": {\"type\": \"integer\"}}]}"
+        })
+    void a_large_valid_value_whose_branches_fail_is_still_valid(String schema) {
+      ArrayNode many = json.createArrayNode();
+      for (int i = 0; i < 3 * SchemaValidator.MAX_ERRORS; i++) {
+        many.add(i);
+      }
+
+      assertThat(compile(schema).validate(many)).isEmpty();
     }
 
     @Test

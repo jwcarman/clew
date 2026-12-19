@@ -592,6 +592,10 @@ of clew: add the ones you use, and with neither on the classpath the schemas are
   group (`^(?i:[a-z]+)$(?![\s\S])`); `UNICODE_CASE` is dropped, leaving case folding ASCII-only;
   `UNIX_LINES`, `COMMENTS` and `CANON_EQ` fail startup naming the tool. A `@Schema(pattern)` is
   written as given, unanchored, as OpenAPI means it.
+- A flagged `@Pattern` advertises an ES2025 modifier group such as `(?i:`, which older ECMA
+  engines reject (Node 22 and below, older Safari), so a client that compiles the schema with one,
+  such as ajv in the MCP TypeScript SDK for an `outputSchema`, may fail on it. A pattern without
+  flags uses `(?:`, which every engine reads.
 
 - The annotations are metadata. No Bean Validation provider runs, and `@NotNull` leaves `required`
   to clew (see [Required fields](#required-fields)). `@Schema(requiredMode = REQUIRED)` and
@@ -630,9 +634,12 @@ clew.tools.validate-output=false
   input) fails the call with "pattern too costly to evaluate". A `format: regex` value over 1,000
   characters is a violation without being compiled. A number a double cannot hold (`1e400`) is
   "number is out of range", and non-finite numbers are rejected.
-- The work of one call is bounded. It stops after 10,000 errors, with "too many violations;
-  checking stopped" first and the violations found until then after it, and a `format` check that
-  overflows the stack (`hostname` on a huge string) is "value too large to check".
+- The work of one call is bounded. It stops once one list of errors holds 10,000, with "too many
+  violations; checking stopped" first and the violations found until then after it. Each `anyOf`,
+  `oneOf`, `not` or `if` branch has its own list, dropped once the branch is decided, so a large
+  valid value is never refused; a value one of whose branches fails 10,000 times is refused. A
+  `format` check that overflows the stack (`hostname` on a huge string) is "value too large to
+  check".
 
 ## Forms
 

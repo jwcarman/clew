@@ -28,15 +28,18 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.internal.SchemaValidator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Edge cases of tool schemas left open by 6b: maps, constants, primitives and inclusion. */
@@ -44,6 +47,8 @@ import tools.jackson.databind.node.ObjectNode;
 class ToolSchemaCarryOversTest {
 
   record Address(String street, int number) {}
+
+  record Order(String id, Optional<Address> ship, Address bill) {}
 
   record Directory(Map<String, Address> byCity, Map<String, List<Address>> byRegion) {}
 
@@ -77,6 +82,11 @@ class ToolSchemaCarryOversTest {
   }
 
   static class Tools {
+    @ClewTool
+    public int orders(List<Order> orders) {
+      return orders.size();
+    }
+
     @ClewTool
     public String labels(Map<String, String> labels) {
       return labels.toString();
@@ -176,6 +186,23 @@ class ToolSchemaCarryOversTest {
           .isEmpty();
       assertThat(compiled(schema).validate(mapper.readTree("{\"labels\": {\"a\": 1}}")))
           .isNotEmpty();
+    }
+
+    @Test
+    void a_large_list_of_records_with_an_optional_shared_record_is_valid() {
+      ObjectNode schema = generator.inputSchema(signature("orders"));
+      ObjectNode arguments = mapper.createObjectNode();
+      ArrayNode orders = arguments.putArray("orders");
+      Address address = new Address("Main", 1);
+      for (int i = 0; i < 25_000; i++) {
+        orders.add(
+            mapper.valueToTree(
+                new Order("o" + i, i % 2 == 0 ? Optional.empty() : Optional.of(address), address)));
+      }
+
+      // The Optional field of the shared record is an anyOf whose null branch fails for each order.
+      assertThat(schema.toString()).contains("anyOf");
+      assertThat(SchemaValidator.compile(schema).validate(arguments)).isEmpty();
     }
 
     @Test

@@ -771,7 +771,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `^(?:<regexp>)$(?![\s\S])`, whose lookahead ends the input under JDK and ECMA-262 regex alike
   (the JDK's `$` alone also matches before a final newline), with `CASE_INSENSITIVE`, `MULTILINE`
   and `DOTALL` as `(?i:`, `(?m:` and `(?s:`; `UNIX_LINES`, `COMMENTS` or `CANON_EQ` fail startup
-  naming the tool. A `@Schema(pattern)` stays unanchored, as OpenAPI means it. The annotations
+  naming the tool; a flag's modifier group is ES2025 syntax, which older ECMA engines (Node 22 and
+  below) reject. A `@Schema(pattern)` stays unanchored, as OpenAPI means it. The annotations
   are metadata only: no Bean Validation provider runs, `@NotNull` leaves `required` to clew, and
   an application without the annotation jars gets the schemas it got before.
   `@Schema(requiredMode = REQUIRED)` and `nullable = true` (on a non-primitive) add to clew's
@@ -801,10 +802,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   running out (or a regex stack overflow) fails the call with one "pattern too costly to
   evaluate" line, wherever the pattern sits. `format` is asserted (an invalid `format: regex`
   value, or one over 1,000 characters, is a violation), and a number too large for a double
-  (`1e400`) is "number is out of range"; non-finite numbers are rejected. A call stops after
-  10,000 errors with "too many violations; checking stopped" followed by those found, and a
-  `format` check that overflows the stack is "value too large to check", so a huge failing
-  argument costs bounded memory and time.
+  (`1e400`) is "number is out of range"; non-finite numbers are rejected. A call stops once one
+  list of errors (its own, or one `anyOf`, `oneOf`, `not` or `if` branch's) holds 10,000, with
+  "too many violations; checking stopped" followed by those found, and a `format` check that
+  overflows the stack is "value too large to check", so a huge failing argument costs bounded
+  memory and time while a large valid one passes.
 - `clew.tools.validate-output=true` (off by default; meant for tests and CI) checks each
   structured result against the tool's output schema: a mismatch becomes an `isError` result,
   "Tool result does not match its output schema", and a warning names the tool.
