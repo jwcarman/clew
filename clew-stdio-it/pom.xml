@@ -76,7 +76,8 @@
         <!-- A web stack on the class path (Decision 18): the app serves stdio only because the
              stdout guard defaults spring.main.web-application-type to none. Without a web stack
              that default would go untested, natively above all, where AOT fixes the context type
-             at build time. -->
+             at build time. It is a fixture cost: Tomcat and Spring MVC stay in the native image
+             (about 112 MiB), so the image's size is not a stdio app's. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -87,6 +88,11 @@
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-model</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>
@@ -133,8 +139,9 @@
     <profiles>
         <profile>
             <!-- The native stdio image (native.yml): Spring AOT, then a GraalVM native image named
-                 clew-stdio-it, built in package so StdioProcessIT can run against it in
-                 integration-test (-Dclew.stdio.binary=<path>). -->
+                 clew-stdio-it, built in package so StdioProcessIT runs against it in
+                 integration-test. Build it without GraalVM's Warn reporting: those reports go to
+                 standard output before the guard runs. -->
             <id>native</id>
             <build>
                 <plugins>
@@ -150,6 +157,17 @@
                                 </goals>
                             </execution>
                         </executions>
+                    </plugin>
+                    <plugin>
+                        <!-- -Pnative runs the subprocess tests against the image only: a run that
+                             fell back to the JVM would pass and prove nothing about native. -->
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <clew.stdio.binary>${project.build.directory}/clew-stdio-it</clew.stdio.binary>
+                            </systemPropertyVariables>
+                        </configuration>
                     </plugin>
                     <plugin>
                         <groupId>org.graalvm.buildtools</groupId>
