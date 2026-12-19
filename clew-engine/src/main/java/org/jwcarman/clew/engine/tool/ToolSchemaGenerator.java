@@ -379,7 +379,7 @@ public final class ToolSchemaGenerator {
         continue;
       }
       ObjectNode reference = builder.createSchemaReference(schemaType(parameter.type()));
-      AnnotationModules.applyToParameter(declared[i], reference, mapper);
+      AnnotationModules.applyTo(declared[i], reference, mapper);
       references.put(parameter, reference);
       if (Nullability.isNullable(declared[i])) {
         nullable.add(parameter);

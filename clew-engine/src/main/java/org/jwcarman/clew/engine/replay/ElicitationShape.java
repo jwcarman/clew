@@ -15,19 +15,38 @@
  */
 package org.jwcarman.clew.engine.replay;
 
+import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.net.URI;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Predicate;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
+import org.jwcarman.clew.engine.internal.SchemaValidator;
+import org.jwcarman.clew.engine.internal.SchemaViolation;
+import org.jwcarman.clew.engine.tool.AnnotationModules;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -41,11 +60,24 @@ import tools.jackson.databind.node.ObjectNode;
  * requestedSchema} sent to the client, and the strict reading of the accepted content back into the
  * record.
  *
- * <p>The record's components must be {@code String}, {@code boolean}, an integer type ({@code int},
- * {@code long}, {@code short}, {@code byte}, their wrappers or {@link BigInteger}), a number type
- * ({@code double}, {@code float}, their wrappers or {@link BigDecimal}), an enum, a {@code List} or
- * {@code Set} of an enum, or an {@link Optional} of one of these. Every non-{@code Optional}
- * component is required.
+ * <p>The record's components must be {@code String}, a {@link URI} or a date type ({@link
+ * LocalDate}, {@link OffsetDateTime}, {@link ZonedDateTime} or {@link Instant}, all strings in the
+ * form), {@code boolean}, an integer type ({@code int}, {@code long}, {@code short}, {@code byte},
+ * their wrappers or {@link BigInteger}), a number type ({@code double}, {@code float}, their
+ * wrappers or {@link BigDecimal}), an enum, a {@code List} or {@code Set} of an enum, or an {@link
+ * Optional} of one of these ({@code OptionalInt}, {@code OptionalLong} and {@code OptionalDouble}
+ * too). A component is required unless tool parameters would be optional too: it is an {@code
+ * Optional}, or a non-primitive with a known {@code @Nullable} (see {@link Nullability}).
+ *
+ * <p>The form carries only the vocabulary the MCP elicitation form allows. A component's {@code
+ * title} and {@code description} come from {@link ClewParam} (or a Swagger {@code @Schema}); its
+ * bounds ({@code minLength}, {@code maxLength}, {@code minimum}, {@code maximum}, and {@code
+ * minItems} and {@code maxItems} of a multi-select) and {@code default} come from the same Jakarta
+ * Validation and Swagger annotations that shape tool schemas, through {@link AnnotationModules}, so
+ * one annotation gives a tool argument and a form field the same keywords. A keyword outside the
+ * form's vocabulary (a {@code pattern}, an exclusive bound, examples) is left out. {@code format}
+ * is {@code email} for {@code @Email}, {@code uri} for a {@link URI} (which the answer must supply
+ * absolute), {@code date} for a {@link LocalDate} and {@code date-time} for the other date types.
  *
  * <p>What the client fills in is the user's data, so the application's binding mapper decides it,
  * as it does for tool arguments: its own introspection of the record (through {@link
@@ -62,14 +94,18 @@ import tools.jackson.databind.node.ObjectNode;
  * 1.0} is an integer, as JSON Schema says, and is normalised to an integer node first. Only the
  * schema's properties reach the mapper, so extra keys are ignored whatever the mapper's
  * unknown-property setting.
+ *
+ * <p>The accepted content is also validated against the exact {@code requestedSchema} that was sent
+ * (bounds, formats and enum values included) before it is read into the record.
  */
 final class ElicitationShape {
 
   private static final String OUT_OF_RANGE = " is out of range";
 
   private static final String RULE =
-      "; elicit a record whose components are String, boolean, an integer or number type, an enum,"
-          + " a List or Set of an enum, or an Optional of one of these";
+      "; elicit a record whose components are String, URI, LocalDate, OffsetDateTime,"
+          + " ZonedDateTime, Instant, boolean, an integer or number type, an enum, a List or Set of"
+          + " an enum, or an Optional of one of these";
 
   /**
    * The most digits an integral decimal may have before it is out of range: the parser's default
@@ -85,16 +121,18 @@ final class ElicitationShape {
   private static final Predicate<JsonNode> ANY = node -> true;
 
   private static final Map<Class<?>, Predicate<JsonNode>> INTEGERS =
-      Map.of(
-          byte.class, range(Byte.MIN_VALUE, Byte.MAX_VALUE),
-          Byte.class, range(Byte.MIN_VALUE, Byte.MAX_VALUE),
-          short.class, range(Short.MIN_VALUE, Short.MAX_VALUE),
-          Short.class, range(Short.MIN_VALUE, Short.MAX_VALUE),
-          int.class, range(Integer.MIN_VALUE, Integer.MAX_VALUE),
-          Integer.class, range(Integer.MIN_VALUE, Integer.MAX_VALUE),
-          long.class, range(Long.MIN_VALUE, Long.MAX_VALUE),
-          Long.class, range(Long.MIN_VALUE, Long.MAX_VALUE),
-          BigInteger.class, ANY);
+      Map.ofEntries(
+          Map.entry(byte.class, range(Byte.MIN_VALUE, Byte.MAX_VALUE)),
+          Map.entry(Byte.class, range(Byte.MIN_VALUE, Byte.MAX_VALUE)),
+          Map.entry(short.class, range(Short.MIN_VALUE, Short.MAX_VALUE)),
+          Map.entry(Short.class, range(Short.MIN_VALUE, Short.MAX_VALUE)),
+          Map.entry(int.class, range(Integer.MIN_VALUE, Integer.MAX_VALUE)),
+          Map.entry(Integer.class, range(Integer.MIN_VALUE, Integer.MAX_VALUE)),
+          Map.entry(OptionalInt.class, range(Integer.MIN_VALUE, Integer.MAX_VALUE)),
+          Map.entry(long.class, range(Long.MIN_VALUE, Long.MAX_VALUE)),
+          Map.entry(Long.class, range(Long.MIN_VALUE, Long.MAX_VALUE)),
+          Map.entry(OptionalLong.class, range(Long.MIN_VALUE, Long.MAX_VALUE)),
+          Map.entry(BigInteger.class, ANY));
 
   private static final Map<Class<?>, Predicate<JsonNode>> NUMBERS =
       Map.of(
@@ -102,7 +140,35 @@ final class ElicitationShape {
           Float.class, ElicitationShape::fitsFloat,
           double.class, ElicitationShape::fitsDouble,
           Double.class, ElicitationShape::fitsDouble,
+          OptionalDouble.class, ElicitationShape::fitsDouble,
           BigDecimal.class, ANY);
+
+  /**
+   * The {@code format} of the string types a form can ask for. A {@link URI} is {@code uri}, not
+   * the tool schema's {@code uri-reference}: a form's formats are email, uri, date and date-time,
+   * and a {@code uri} must be absolute.
+   */
+  private static final Map<Class<?>, String> FORMATS =
+      Map.of(
+          URI.class, "uri",
+          LocalDate.class, "date",
+          OffsetDateTime.class, "date-time",
+          ZonedDateTime.class, "date-time",
+          Instant.class, "date-time");
+
+  /** The formats the MCP elicitation form allows. */
+  private static final Set<String> FORM_FORMATS = Set.of("email", "uri", "date", "date-time");
+
+  /** The keywords each kind of field may carry besides {@code type}, in the order they are sent. */
+  private static final Map<Kind, List<String>> VOCABULARY =
+      Map.of(
+          Kind.STRING,
+              List.of("title", "description", "minLength", "maxLength", "format", "default"),
+          Kind.BOOLEAN, List.of("title", "description", "default"),
+          Kind.INTEGER, List.of("title", "description", "minimum", "maximum", "default"),
+          Kind.NUMBER, List.of("title", "description", "minimum", "maximum", "default"),
+          Kind.ENUM, List.of("title", "description", "default"),
+          Kind.ENUM_ARRAY, List.of("title", "description", "minItems", "maxItems"));
 
   private static final Set<Class<?>> BOOLEANS = Set.of(boolean.class, Boolean.class);
 
@@ -125,20 +191,29 @@ final class ElicitationShape {
    * @param required whether the component is not an {@code Optional}
    * @param values the enum values, as the binding mapper writes them; empty unless an enum kind
    * @param inRange whether a value of the right JSON type fits the component's Java type
+   * @param keywords the form keywords besides the type (title, description, bounds, format,
+   *     default), already limited to the form's vocabulary
    */
   private record Property(
-      String name, Kind kind, boolean required, List<String> values, Predicate<JsonNode> inRange) {}
+      String name,
+      Kind kind,
+      boolean required,
+      List<String> values,
+      Predicate<JsonNode> inRange,
+      ObjectNode keywords) {}
 
   private final Class<?> type;
   private final ObjectMapper binding;
   private final List<Property> properties;
   private final ObjectNode schema;
+  private final SchemaValidator validator;
 
   private ElicitationShape(Class<?> type, ObjectMapper binding, List<Property> properties) {
     this.type = type;
     this.binding = binding;
     this.properties = properties;
     this.schema = schema(properties);
+    this.validator = SchemaValidator.compile(schema);
   }
 
   /**
@@ -161,14 +236,17 @@ final class ElicitationShape {
         BindingIntrospection.creatorProperties(binding, type);
     Set<String> dropped = BindingIntrospection.droppedOnRead(binding, type);
     List<Property> properties = new ArrayList<>();
-    for (RecordComponent component : type.getRecordComponents()) {
-      Component resolved = new Component(type, component, binding);
+    RecordComponent[] components = type.getRecordComponents();
+    for (int i = 0; i < components.length; i++) {
+      RecordComponent component = components[i];
+      Component resolved = new Component(type, component, i, binding);
       if (dropped.contains(component.getName())) {
         // Never asked for, so never bound: it must be able to stay empty.
-        if (component.getType() != Optional.class) {
+        if (!resolved.nullable()) {
           throw new IllegalArgumentException(
               resolved.rejected()
-                  + "; it is ignored by the binding mapper, so it must be an Optional");
+                  + "; it is ignored by the binding mapper, so it must be an Optional or a"
+                  + " @Nullable");
         }
         continue;
       }
@@ -194,8 +272,9 @@ final class ElicitationShape {
    * Reads accepted content into the record with the binding mapper.
    *
    * @throws IllegalArgumentException if the content is not an object, a required property is
-   *     missing, a value has the wrong JSON type or is out of range, or the binding mapper cannot
-   *     build the record (its constructor's own checks included); no message echoes client values
+   *     missing, a value has the wrong JSON type or is out of range, it breaks a bound, format or
+   *     enum of the {@code requestedSchema}, or the binding mapper cannot build the record (its
+   *     constructor's own checks included); no message echoes client values
    */
   Object read(JsonNode content) {
     if (content == null || !content.isObject()) {
@@ -209,6 +288,12 @@ final class ElicitationShape {
       } else if (property.required()) {
         throw new IllegalArgumentException(property.name() + " is required");
       }
+    }
+    List<SchemaViolation> violations = validator.validate(filtered);
+    if (!violations.isEmpty()) {
+      throw new IllegalArgumentException(
+          "The elicited content does not match the requested schema: "
+              + SchemaValidator.describe(violations));
     }
     try {
       return binding.treeToValue(filtered, type);
@@ -319,9 +404,11 @@ final class ElicitationShape {
    *
    * @param owner the record type
    * @param component the component
+   * @param index the component's position in the record
    * @param binding the binding mapper
    */
-  private record Component(Class<?> owner, RecordComponent component, ObjectMapper binding) {
+  private record Component(
+      Class<?> owner, RecordComponent component, int index, ObjectMapper binding) {
 
     /** The start of every message that rejects this component. */
     String rejected() {
@@ -332,13 +419,120 @@ final class ElicitationShape {
           + component.getGenericType().getTypeName();
     }
 
+    /**
+     * Whether the component may be left out, by the rule tool parameters follow: an {@code
+     * Optional} of any kind, or a non-primitive with a known {@code @Nullable}.
+     */
+    boolean nullable() {
+      Class<?> raw = component.getType();
+      if (Nullability.isOptional(raw)) {
+        return true;
+      }
+      return !raw.isPrimitive()
+          && (Nullability.isNullable(component.getAnnotatedType())
+              || constructorParameter().map(Nullability::carriesNullable).orElse(false));
+    }
+
+    /** The canonical constructor's parameter for this component, where {@code @ClewParam} sits. */
+    private Optional<Parameter> constructorParameter() {
+      Class<?>[] types =
+          Arrays.stream(owner.getRecordComponents())
+              .map(RecordComponent::getType)
+              .toArray(Class<?>[]::new);
+      for (Constructor<?> constructor : owner.getDeclaredConstructors()) {
+        if (Arrays.equals(constructor.getParameterTypes(), types)) {
+          return Optional.of(constructor.getParameters()[index]);
+        }
+      }
+      return Optional.empty();
+    }
+
+    /** The places an annotation of this component may have been propagated to. */
+    private List<AnnotatedElement> carriers() {
+      List<AnnotatedElement> carriers = new ArrayList<>();
+      for (Field field : owner.getDeclaredFields()) {
+        if (field.getName().equals(component.getName())) {
+          carriers.add(field);
+        }
+      }
+      Method accessor = component.getAccessor();
+      carriers.add(accessor);
+      constructorParameter().ifPresent(carriers::add);
+      return carriers;
+    }
+
     Property property(String name) {
       Type declared = component.getGenericType();
+      boolean required = !nullable();
       if (declared instanceof ParameterizedType parameterized
           && parameterized.getRawType() == Optional.class) {
-        return property(name, false, parameterized.getActualTypeArguments()[0]);
+        return property(name, required, parameterized.getActualTypeArguments()[0]);
       }
-      return property(name, true, declared);
+      return property(name, required, declared);
+    }
+
+    /**
+     * The keywords of this component besides its type: what the Jakarta Validation and Swagger
+     * annotations on it say (the mapping tool schemas use), then {@code @ClewParam}'s title and
+     * description, limited to the form's vocabulary. A default that is not a value of the field's
+     * kind is left out.
+     */
+    private ObjectNode keywords(Kind kind, List<String> values, String format) {
+      ObjectNode annotated = NODES.objectNode();
+      annotated.put("type", kind == Kind.ENUM_ARRAY ? "array" : typeName(kind));
+      for (AnnotatedElement carrier : carriers()) {
+        AnnotationModules.applyTo(carrier, annotated, binding);
+      }
+      constructorParameter()
+          .map(parameter -> parameter.getAnnotation(ClewParam.class))
+          .ifPresent(clew -> {
+            putText(annotated, "title", clew.title());
+            putText(annotated, "description", clew.description());
+          });
+      if (format != null) {
+        annotated.put("format", format);
+      }
+      ObjectNode kept = NODES.objectNode();
+      for (String keyword : VOCABULARY.get(kind)) {
+        JsonNode value = annotated.get(keyword);
+        if (value != null && allowed(kind, keyword, value, values)) {
+          kept.set(keyword, value);
+        }
+      }
+      return kept;
+    }
+
+    private static void putText(ObjectNode node, String keyword, String text) {
+      if (!text.isEmpty()) {
+        node.put(keyword, text);
+      }
+    }
+
+    private static boolean allowed(Kind kind, String keyword, JsonNode value, List<String> values) {
+      return switch (keyword) {
+        case "default" ->
+            switch (kind) {
+              case STRING -> value.isString();
+              case BOOLEAN -> value.isBoolean();
+              case INTEGER -> value.isIntegralNumber();
+              case NUMBER -> value.isNumber();
+              case ENUM -> value.isString() && values.contains(value.stringValue());
+              case ENUM_ARRAY -> false;
+            };
+        case "format" -> value.isString() && FORM_FORMATS.contains(value.stringValue());
+        case "title", "description" -> value.isString();
+        default -> value.isNumber();
+      };
+    }
+
+    private Property make(
+        String name,
+        boolean required,
+        Kind kind,
+        List<String> values,
+        Predicate<JsonNode> inRange,
+        String format) {
+      return new Property(name, kind, required, values, inRange, keywords(kind, values, format));
     }
 
     private Property property(String name, boolean required, Type valueType) {
@@ -349,26 +543,26 @@ final class ElicitationShape {
           && COLLECTIONS.contains(parameterized.getRawType())
           && parameterized.getActualTypeArguments()[0] instanceof Class<?> element
           && element.isEnum()) {
-        return new Property(name, Kind.ENUM_ARRAY, required, enumValues(element), ANY);
+        return make(name, required, Kind.ENUM_ARRAY, enumValues(element), ANY, null);
       }
       throw new IllegalArgumentException(rejected() + RULE);
     }
 
     private Property scalar(String name, boolean required, Class<?> raw) {
-      if (raw == String.class) {
-        return new Property(name, Kind.STRING, required, List.of(), ANY);
+      if (raw == String.class || FORMATS.containsKey(raw)) {
+        return make(name, required, Kind.STRING, List.of(), ANY, FORMATS.get(raw));
       }
       if (BOOLEANS.contains(raw)) {
-        return new Property(name, Kind.BOOLEAN, required, List.of(), ANY);
+        return make(name, required, Kind.BOOLEAN, List.of(), ANY, null);
       }
       if (INTEGERS.containsKey(raw)) {
-        return new Property(name, Kind.INTEGER, required, List.of(), INTEGERS.get(raw));
+        return make(name, required, Kind.INTEGER, List.of(), INTEGERS.get(raw), null);
       }
       if (NUMBERS.containsKey(raw)) {
-        return new Property(name, Kind.NUMBER, required, List.of(), NUMBERS.get(raw));
+        return make(name, required, Kind.NUMBER, List.of(), NUMBERS.get(raw), null);
       }
       if (raw.isEnum()) {
-        return new Property(name, Kind.ENUM, required, enumValues(raw), ANY);
+        return make(name, required, Kind.ENUM, enumValues(raw), ANY, null);
       }
       throw new IllegalArgumentException(rejected() + RULE);
     }
@@ -428,18 +622,29 @@ final class ElicitationShape {
     return schema;
   }
 
+  /** The property's schema: its type, then its keywords; the step Task 5's options extend. */
   private static ObjectNode propertySchema(Property property) {
-    return switch (property.kind()) {
-      case STRING -> typed("string");
-      case BOOLEAN -> typed("boolean");
-      case INTEGER -> typed("integer");
-      case NUMBER -> typed("number");
-      case ENUM -> enumSchema(property.values());
-      case ENUM_ARRAY -> {
-        ObjectNode array = typed("array");
-        array.set("items", enumSchema(property.values()));
-        yield array;
-      }
+    ObjectNode node =
+        switch (property.kind()) {
+          case ENUM_ARRAY -> {
+            ObjectNode array = typed("array");
+            array.set("items", enumSchema(property.values()));
+            yield array;
+          }
+          case ENUM -> enumSchema(property.values());
+          default -> typed(typeName(property.kind()));
+        };
+    node.setAll(property.keywords());
+    return node;
+  }
+
+  private static String typeName(Kind kind) {
+    return switch (kind) {
+      case STRING, ENUM -> "string";
+      case BOOLEAN -> "boolean";
+      case INTEGER -> "integer";
+      case NUMBER -> "number";
+      case ENUM_ARRAY -> "array";
     };
   }
 

@@ -1104,7 +1104,7 @@ class ElicitationShapeTest {
           .hasMessage(
               type.getName()
                   + " cannot be elicited: secret is java.lang.String; it is ignored by the binding"
-                  + " mapper, so it must be an Optional");
+                  + " mapper, so it must be an Optional or a @Nullable");
     }
 
     private static ObjectMapper overriding(Class<?> type) {
@@ -1181,7 +1181,7 @@ class ElicitationShapeTest {
           .hasMessage(
               RecIgnIn.class.getName()
                   + " cannot be elicited: x is java.lang.String; it is ignored by the binding"
-                  + " mapper, so it must be an Optional");
+                  + " mapper, so it must be an Optional or a @Nullable");
     }
 
     @Test

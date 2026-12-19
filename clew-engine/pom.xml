@@ -162,7 +162,7 @@
                         <id>default-test</id>
                         <configuration>
                             <excludes>
-                                <exclude>**/WithoutAnnotationJarsTest.java</exclude>
+                                <exclude>**/*WithoutAnnotationJarsTest.java</exclude>
                             </excludes>
                         </configuration>
                     </execution>
@@ -174,7 +174,7 @@
                         </goals>
                         <configuration>
                             <includes>
-                                <include>**/WithoutAnnotationJarsTest.java</include>
+                                <include>**/*WithoutAnnotationJarsTest.java</include>
                             </includes>
                             <classpathDependencyExcludes>
                                 <classpathDependencyExclude>jakarta.validation:jakarta.validation-api</classpathDependencyExclude>

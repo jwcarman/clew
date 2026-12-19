@@ -19,7 +19,7 @@ import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationModule;
 import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationOption;
 import com.github.victools.jsonschema.module.swagger2.Swagger2Module;
-import java.lang.reflect.Parameter;
+import java.lang.reflect.AnnotatedElement;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -44,7 +44,7 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Swagger: the module's defaults, so {@code @Schema} gives title, description, example, bounds,
  * pattern, allowable values and default, and {@link SwaggerExamples} adds {@code example}.
  */
-final class AnnotationModules {
+public final class AnnotationModules {
 
   private static final String JAKARTA_MARKER = "jakarta.validation.constraints.NotNull";
   private static final String SWAGGER_MARKER = "io.swagger.v3.oas.annotations.media.Schema";
@@ -66,19 +66,24 @@ final class AnnotationModules {
   }
 
   /**
-   * Writes into {@code schema}, a tool method parameter's schema, the keywords of the parameter's
-   * Jakarta Validation and Swagger annotations, for each library that is on the class path. Done
-   * once, when the schema is built.
+   * Writes into {@code schema}, the schema of a tool method parameter or of an elicited record
+   * component, the keywords of the element's Jakarta Validation and Swagger annotations, for each
+   * library that is on the class path. Done once, when the schema is built; the same mapping serves
+   * tool schemas and elicitation forms, so one annotation gives both the same keywords.
+   *
+   * @param element the parameter, field or accessor that carries the annotations
+   * @param schema the schema to add keywords to; its {@code type}, if set, picks the length keyword
+   * @param mapper the application's binding mapper, which reads example and default text
    */
-  static void applyToParameter(Parameter parameter, ObjectNode schema, ObjectMapper mapper) {
-    if (parameter.getAnnotations().length == 0) {
+  public static void applyTo(AnnotatedElement element, ObjectNode schema, ObjectMapper mapper) {
+    if (element.getAnnotations().length == 0) {
       return;
     }
     if (JAKARTA) {
-      JakartaParameterKeywords.apply(parameter, schema);
+      JakartaParameterKeywords.apply(element, schema);
     }
     if (SWAGGER) {
-      SwaggerParameterKeywords.apply(parameter, schema, mapper);
+      SwaggerParameterKeywords.apply(element, schema, mapper);
     }
   }
 

@@ -29,7 +29,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.lang.annotation.Annotation;
-import java.lang.reflect.Parameter;
+import java.lang.reflect.AnnotatedElement;
 import java.math.BigDecimal;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -43,7 +43,7 @@ final class JakartaParameterKeywords {
 
   private JakartaParameterKeywords() {}
 
-  static void apply(Parameter parameter, ObjectNode schema) {
+  static void apply(AnnotatedElement parameter, ObjectNode schema) {
     String type = AnnotationModules.typeOf(schema);
     int minimumSize = 0;
     int maximumSize = Integer.MAX_VALUE;

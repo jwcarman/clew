@@ -16,7 +16,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.lang.reflect.Parameter;
+import java.lang.reflect.AnnotatedElement;
 import java.math.BigDecimal;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -31,7 +31,7 @@ final class SwaggerParameterKeywords {
 
   private SwaggerParameterKeywords() {}
 
-  static void apply(Parameter parameter, ObjectNode schema, ObjectMapper mapper) {
+  static void apply(AnnotatedElement parameter, ObjectNode schema, ObjectMapper mapper) {
     Schema annotation = parameter.getAnnotation(Schema.class);
     if (annotation == null) {
       return;
