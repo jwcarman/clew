@@ -765,12 +765,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   JSON-RPC on standard input and output, for clients that launch the server as a subprocess. The
   same handlers serve it and HTTP. Adding the starter turns it on; `clew.stdio.enabled=false`
   turns it off. It brings no web stack and defaults `spring.main.web-application-type` to `none`.
+  A web application (for example one with both clew starters) serves HTTP only and logs one INFO
+  line saying stdio is off. In a `@SpringBootTest` it stays off unless `clew.stdio.enabled=true`.
 - The stdout guard: before logging starts, clew captures the real standard output for the stdio
-  transport and points `System.out` at standard error, so logs, the banner and stray `println`
-  calls reach standard error and only protocol messages reach standard output.
+  transport and points `System.out` at standard error, so console logs, the banner and stray
+  `println` calls reach standard error. JVM logging and logback status messages bypass it; the
+  README lists the `-Xlog` options and logging-file name that keep them off standard output.
 - `clew.stdio.max-message-bytes` (`4MB`): a longer line is skipped without being buffered whole
-  and gets -32600 with no id. A line that is not JSON gets -32700 with no id; a blank line is
-  ignored, and a JSON-RPC response from the client is dropped.
+  and gets -32600 with no id. A line that is not JSON gets -32700 with no id; an invalid request
+  gets -32600 with its id when the id is a string or an integer. A blank line is ignored, and a
+  JSON-RPC response from the client is dropped.
 - `clew.stdio.shutdown-grace` (`10s`): when standard input ends, requests still running may
   answer for this long, then are cancelled; the context then closes and the JVM exits.
 - Every stdio request is anonymous (`ClewIdentity.ANONYMOUS`) and carries no `Mcp-Param-*`

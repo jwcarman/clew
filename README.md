@@ -285,17 +285,31 @@ starter instead of the HTTP one, with Spring Boot's own starter for logging:
 ```
 
 The same handlers serve both transports. Adding the starter is the opt-in: the transport runs
-whenever `clew-stdio` is on the classpath, unless `clew.stdio.enabled=false`. It brings no web
-stack and defaults `spring.main.web-application-type` to `none`.
+whenever `clew-stdio` is on the classpath and the application is not a web application, unless
+`clew.stdio.enabled=false`. It brings no web stack and defaults
+`spring.main.web-application-type` to `none`. Pick one starter per application: with both,
+the application is a web application, so it serves HTTP only and logs one INFO line saying
+stdio is off (set `spring.main.web-application-type=none` to serve stdio instead).
 
 **Standard output is protocol-only, and guarded for you.** Before logging starts, clew captures
-the real standard output for the transport and points `System.out` at standard error. Logs, the
-Spring banner and any `System.out.println` in your code or a library all land on standard error,
-so they can never corrupt the protocol. No logging configuration is needed.
+the real standard output for the transport and points `System.out` at standard error. From then
+on, Spring Boot's console logging, the Spring banner and any `System.out.println` in your code or
+a library all land on standard error. Spring Boot has no property that sends console logging to
+standard error; the guard does that for you, so no logging configuration is needed. A few writers
+bypass `System.out` and are out of the guard's reach:
+
+- **The JVM's own logging** goes to standard output by default (a class-data-sharing or AOT-cache
+  warning, for example). Start the JVM with `-Xlog:disable -Xlog:all=warning:stderr`, and add
+  `-XX:+DisplayVMOutputToStderr` if you take thread dumps.
+- **Logback's status messages** print to standard output while logback starts, before clew runs,
+  whenever a configuration file has a problem or sets `debug="true"`. Name your file
+  `logback-spring.xml` (so Spring Boot loads it, and `<springProfile>` works), not `logback.xml`,
+  and leave `debug` off.
+- **A stream a library kept** from before startup (a static `PrintStream` captured early).
 
 | Property | Default | Meaning |
 |---|---|---|
-| `clew.stdio.enabled` | `true` | Run the transport when `clew-stdio` is on the classpath |
+| `clew.stdio.enabled` | `true` | Run the transport when `clew-stdio` is on the classpath; unset, it is off in a `@SpringBootTest` |
 | `clew.stdio.max-message-bytes` | `4MB` | The longest line accepted; a longer one gets -32600, and the next line is read as usual |
 | `clew.stdio.shutdown-grace` | `10s` | How long requests still running at the end of input may take to answer |
 
@@ -306,7 +320,10 @@ A client's configuration names the command and its arguments, for example:
   "mcpServers": {
     "weather": {
       "command": "java",
-      "args": ["-jar", "/path/to/weather-server.jar"]
+      "args": [
+        "-Xlog:disable", "-Xlog:all=warning:stderr",
+        "-jar", "/path/to/weather-server.jar"
+      ]
     }
   }
 }
@@ -314,8 +331,7 @@ A client's configuration names the command and its arguments, for example:
 
 - **Requests are anonymous.** One process serves the one client that launched it, so there is no
   credential to check: `ctx.identity()` is `ClewIdentity.ANONYMOUS`, and tasks belong to the
-  anonymous owner. With Spring method security, only handlers an anonymous caller may use are
-  listed and callable. `clew-oauth2` does not apply.
+  anonymous owner. `clew-oauth2` does not apply.
 - **No `Mcp-Param-*` headers.** stdio carries no headers, so a `@ClewParam(header = ...)`
   argument is not checked against one; the same handler still serves HTTP, where it is.
 - **Shutdown.** The client shuts the server down by closing its standard input. Requests still
@@ -324,10 +340,21 @@ A client's configuration names the command and its arguments, for example:
   writes nothing more), the application context closes, and the JVM exits on its own.
 - **Cancellation is tasks-only.** `notifications/cancelled` is accepted and ignored, as over
   HTTP; cancel a task with `tasks/cancel`.
-- **Errors.** A line that is not JSON gets -32700, and one that is not a valid request -32600,
-  both without an id. A blank line is ignored, and a JSON-RPC response from the client is
+- **Errors.** A line that is not JSON gets -32700 without an id. One that is not a valid request
+  gets -32600, with its id when the line has a readable one (a string or an integer), since over
+  stdio the id is the client's only link to the error; without one the error has no id. A blank
+  line is ignored, and a JSON-RPC response from the client is
   dropped, since the server sends no requests of its own. Each request runs on its own virtual
   thread, so a slow tool never holds up the next line, and output lines never interleave.
+- **The runner blocks.** The transport serves from an `ApplicationRunner` ordered last, and it
+  returns only once the context has closed. So `ApplicationReadyEvent` never fires, runners
+  ordered after it run only after the context has closed, and code after
+  `SpringApplication.run(...)` in `main` runs after shutdown. Use `ApplicationStartedEvent` for
+  warm-up work.
+- **Testing.** In a `@SpringBootTest`, standard input and output belong to the test runner, so the
+  transport and the guard stay off unless you set `clew.stdio.enabled=true`. Outside Spring Boot's
+  test support (a test that calls `SpringApplication.run` itself), set
+  `clew.stdio.enabled=false`. To test the protocol end to end, launch the server as a subprocess.
 
 ## Securing a server
 

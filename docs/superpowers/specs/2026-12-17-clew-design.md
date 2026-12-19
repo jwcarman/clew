@@ -798,17 +798,31 @@ MCP messages, the server may log to standard error, and the client shuts
 the server down by closing standard input. Decisions (James, 2026-12-18):
 
 1. **Activation.** The transport runs when `clew-stdio` is on the
-   classpath, unless `clew.stdio.enabled=false`; adding the starter is the
-   opt-in. The stdio starter brings no web stack, and the auto-configuration
-   defaults `spring.main.web-application-type` to `none` as a default
-   property, which the application's configuration overrides.
+   classpath and the application is not a web application, unless
+   `clew.stdio.enabled=false`; adding the starter is the opt-in. The stdio
+   starter brings no web stack. Unless `clew-http` is also present, the
+   guard defaults `spring.main.web-application-type` to `none` as a default
+   property, which the application's configuration overrides. With both
+   starters the application is a web application: it serves HTTP only, and
+   the guard logs one INFO line saying stdio is off (final review I4; stdio
+   and HTTP never both run, and an empty stdin can never close an HTTP
+   server). Inside a `@SpringBootTest` context (Spring Boot's test
+   bootstrapper marker property) the transport and the guard stay off
+   unless `clew.stdio.enabled=true`, because standard input and output
+   belong to the test runner there (final review I2).
 2. **stdout guard.** An `EnvironmentPostProcessor` (`StdioOutputGuard`, in
    the auto-configuration module) runs before logging and the banner, and
    only when the transport is enabled and present. It captures the real
    standard output once, for the transport, then points `System.out` at
    standard error. Logback's console appender, the Spring banner and user
-   `println` calls all reach standard error. No logging configuration is
-   shipped or required.
+   `println` calls from then on all reach standard error. No logging
+   configuration is shipped or required; Spring Boot 4.2 has no property
+   that sends console logging to standard error. Writers that bypass
+   `System.out` are out of reach: JVM unified logging (default
+   `all=warning:stdout`; run with `-Xlog:disable -Xlog:all=warning:stderr`),
+   logback's status messages at its initialization (use
+   `logback-spring.xml`, never `debug="true"`), and streams a library kept
+   before the guard ran. The README documents these (final review I3).
 3. **Concurrency.** The reader loop runs on the `ApplicationRunner`'s
    thread (the main thread), so there is no extra platform thread. Each
    message runs on its own virtual thread named `clew-request-N`, as over
@@ -819,9 +833,8 @@ the server down by closing standard input. Decisions (James, 2026-12-18):
 4. **Identity.** Every stdio request is anonymous (`ClewIdentity.ANONYMOUS`):
    one process serves the one client that launched it, there is no
    credential to resolve and no HTTP principal, and tasks are owned by the
-   anonymous owner. With Spring method security (7a), only handlers an
-   anonymous caller may use are listed. A stdio identity SPI is left until
-   someone asks for one.
+   anonymous owner. A stdio identity SPI is left until someone asks for
+   one.
 5. **Cancellation and shutdown.** `notifications/cancelled` is ignored;
    cancel is tasks-only, as everywhere in clew. At standard input's end the
    reader stops and in-flight requests may finish and write their
@@ -834,7 +847,12 @@ the server down by closing standard input. Decisions (James, 2026-12-18):
 6. **Limits and errors.** `clew.stdio.max-message-bytes` defaults to 4 MiB,
    as over HTTP. A longer line is skipped without being buffered whole and
    answered with -32600 and no id. A line that is not JSON gets -32700 with
-   no id (the codec omits a null id, as the MCP schema requires). A blank
+   no id. A JSON line that is not a valid request gets -32600 with its id
+   when the id is readable (a string or an integer), since over stdio the
+   id is the client's only link to the error, and no id otherwise. The
+   error never carries `"id": null`: the MCP schema's `RequestId` is a
+   string or an integer, and the codec omits a null id. This differs from
+   the plan's approved Decision 6 (`id: null`); flagged for James. A blank
    line is ignored. Parsing failures never end the loop.
 7. **Headers.** `Mcp-Param-*` headers (SEP-2243) are an HTTP-only
    mechanism. `RequestContext` carries `carriesHeaders`: true for HTTP,
@@ -847,8 +865,12 @@ the server down by closing standard input. Decisions (James, 2026-12-18):
    where supported" is recorded as not supported by the suite today.
 
 The startup banner listens for `ApplicationStartedEvent`, which comes
-before the runners: the stdio runner serves until standard input ends and
-then closes the context, so no ready event ever follows it.
+before the runners: the stdio runner (ordered last) serves until standard
+input ends and then closes the context, so no ready event ever follows it,
+later runners run after the close, and so does code after
+`SpringApplication.run` in `main`. Writes never block shutdown: sealing
+the output does not wait for a write stuck on a client that stopped
+reading.
 
 ## 11. Slim OAuth2 (`clew-oauth2`)
 
