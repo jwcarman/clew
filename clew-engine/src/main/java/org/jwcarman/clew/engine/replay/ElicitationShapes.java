@@ -18,6 +18,8 @@ package org.jwcarman.clew.engine.replay;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -30,11 +32,24 @@ import tools.jackson.databind.ObjectMapper;
 public final class ElicitationShapes {
 
   private final ObjectMapper binding;
+  private final AnnotationText text;
+  private final ToolSchemaGenerator generator;
   private final Map<Class<?>, ElicitationShape> shapes = new ConcurrentHashMap<>();
 
   /** Creates the cache, reading enum values and accepted content with the binding mapper. */
   public ElicitationShapes(ObjectMapper binding) {
+    this(binding, AnnotationText.VERBATIM);
+  }
+
+  /**
+   * Creates the cache; {@code text} resolves placeholders in {@code @ClewParam} titles and
+   * descriptions, as it does for tool descriptions. A placeholder that cannot be resolved fails the
+   * elicit call that first needs the shape.
+   */
+  public ElicitationShapes(ObjectMapper binding, AnnotationText text) {
     this.binding = Objects.requireNonNull(binding, "binding");
+    this.text = Objects.requireNonNull(text, "text");
+    this.generator = new ToolSchemaGenerator(binding);
   }
 
   /**
@@ -43,6 +58,6 @@ public final class ElicitationShapes {
    * @throws IllegalArgumentException naming the type and component, if it cannot be elicited
    */
   ElicitationShape shape(Class<?> type) {
-    return shapes.computeIfAbsent(type, t -> ElicitationShape.of(t, binding));
+    return shapes.computeIfAbsent(type, t -> ElicitationShape.of(t, binding, text, generator));
   }
 }

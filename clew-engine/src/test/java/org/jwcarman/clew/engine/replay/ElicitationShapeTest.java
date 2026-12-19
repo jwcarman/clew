@@ -373,10 +373,13 @@ class ElicitationShapeTest {
     }
 
     @Test
-    void list_of_string_is_rejected() {
-      assertThatThrownBy(() -> shape(Tags.class))
+    void list_of_string_is_rejected_without_choices() {
+      ElicitationShape tags = shape(Tags.class);
+
+      assertThatThrownBy(tags::requestedSchema)
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("cannot be elicited: tags is java.util.List<java.lang.String>");
+          .hasMessageContaining(Tags.class.getName() + ".tags: a java.util.List<java.lang.String>")
+          .hasMessageContaining("only with choices");
     }
 
     @Test
@@ -1104,7 +1107,7 @@ class ElicitationShapeTest {
           .hasMessage(
               type.getName()
                   + " cannot be elicited: secret is java.lang.String; it is ignored by the binding"
-                  + " mapper, so it must be an Optional");
+                  + " mapper, so it must be an Optional or a @Nullable");
     }
 
     private static ObjectMapper overriding(Class<?> type) {
@@ -1181,7 +1184,7 @@ class ElicitationShapeTest {
           .hasMessage(
               RecIgnIn.class.getName()
                   + " cannot be elicited: x is java.lang.String; it is ignored by the binding"
-                  + " mapper, so it must be an Optional");
+                  + " mapper, so it must be an Optional or a @Nullable");
     }
 
     @Test

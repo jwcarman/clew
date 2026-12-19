@@ -99,6 +99,26 @@ class ClewPropertiesTest {
     }
 
     @Test
+    void tool_input_is_validated_and_output_is_not_by_default() {
+      runner.run(context -> {
+        ClewProperties.Tools tools = context.getBean(ClewProperties.class).tools();
+        assertThat(tools.validateInput()).isTrue();
+        assertThat(tools.validateOutput()).isFalse();
+      });
+    }
+
+    @Test
+    void tool_validation_can_be_switched() {
+      runner
+          .withPropertyValues("clew.tools.validate-input=false", "clew.tools.validate-output=true")
+          .run(context -> {
+            ClewProperties.Tools tools = context.getBean(ClewProperties.class).tools();
+            assertThat(tools.validateInput()).isFalse();
+            assertThat(tools.validateOutput()).isTrue();
+          });
+    }
+
+    @Test
     void the_banner_can_be_disabled() {
       runner
           .withPropertyValues("clew.banner.enabled=false")
@@ -166,7 +186,7 @@ class ClewPropertiesTest {
           .contains("tokenTtl=PT10M")
           .doesNotContain(active)
           .doesNotContain(previous);
-      assertThat(new ClewProperties(null, null, replay, null, null).toString())
+      assertThat(new ClewProperties(null, null, replay, null, null, null).toString())
           .doesNotContain(active)
           .doesNotContain(previous);
     }

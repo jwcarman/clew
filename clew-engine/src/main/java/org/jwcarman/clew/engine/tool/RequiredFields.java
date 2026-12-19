@@ -85,22 +85,53 @@ final class RequiredFields {
     Class<?> type = ToolSchemaGenerator.describedType(field);
     Introspected bean = introspected(type);
     List<Annotated> members = bean.members(field);
-    if (nullable(field, members) || members.stream().anyMatch(RequiredFields::notRequired)) {
+    if (nullable(field, members)) {
+      if (field.getType().getErasedType().isPrimitive()) {
+        throw new PrimitiveNullable(field);
+      }
       return false;
     }
-    return !writing || alwaysWritten(field, bean);
+    // isRequired = FALSE says what binding may leave out, so it is read on input only; a result
+    // follows what the mapper writes.
+    return writing
+        ? alwaysWritten(field, bean)
+        : members.stream().noneMatch(RequiredFields::notRequired);
   }
 
   /**
    * Whether the field's schema admits {@code null}: an {@code Optional} of any kind, or a
-   * non-primitive {@code @Nullable}.
+   * non-primitive {@code @Nullable}; and, in a result, a non-primitive opted out by {@code
+   * isRequired = FALSE} that the mapper still always writes, which stays required but may be null.
    */
   boolean isNullable(FieldScope field) {
     if (isOptionalType(field)) {
       return true;
     }
-    return !field.getType().getErasedType().isPrimitive()
-        && nullable(field, introspected(ToolSchemaGenerator.describedType(field)).members(field));
+    if (field.getType().getErasedType().isPrimitive()) {
+      return false;
+    }
+    Introspected bean = introspected(ToolSchemaGenerator.describedType(field));
+    List<Annotated> members = bean.members(field);
+    return nullable(field, members)
+        || (writing
+            && members.stream().anyMatch(RequiredFields::notRequired)
+            && alwaysWritten(field, bean));
+  }
+
+  /** A primitive field carries a {@code @Nullable}, which is a mistake: it can never be null. */
+  static final class PrimitiveNullable extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    PrimitiveNullable(FieldScope field) {
+      super(
+          "%s '%s' of %s is a primitive but carries @Nullable; a primitive can never be null, so"
+                  .formatted(
+                      field.getDeclaringType().getErasedType().isRecord() ? "component" : "field",
+                      field.getDeclaredName(),
+                      field.getDeclaringType().getErasedType().getName())
+              + " remove the annotation or use the boxed type");
+    }
   }
 
   private static boolean isOptionalType(FieldScope field) {

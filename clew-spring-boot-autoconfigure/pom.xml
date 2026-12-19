@@ -312,10 +312,15 @@
             </plugin>
             <plugin>
                 <!-- ClewWithoutHttpTest asserts that clew-http is absent, which holds only in the
-                     without-http execution. -->
+                     without-http execution. Tests are this module's own: in a reactor run the
+                     other modules' classes are on the path, and PIT would try each as a test
+                     class, loading engine classes whose optional Swagger types are absent here. -->
                 <groupId>org.pitest</groupId>
                 <artifactId>pitest-maven</artifactId>
                 <configuration>
+                    <targetTests>
+                        <param>org.jwcarman.clew.autoconfigure.*</param>
+                    </targetTests>
                     <excludedTestClasses>
                         <excludedTestClass>org.jwcarman.clew.autoconfigure.ClewWithoutHttpTest</excludedTestClass>
                     </excludedTestClasses>

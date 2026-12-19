@@ -41,11 +41,20 @@ public @interface ClewParam {
   String description() default "";
 
   /**
+   * A short title for the field, shown by the client's form when the record that declares it is
+   * elicited with {@code ctx.elicit}: put {@code @ClewParam(title = "Email address")} on the record
+   * component. Empty means the form shows the property name. The description given here is shown
+   * under the title.
+   */
+  String title() default "";
+
+  /**
    * Whether the argument must be supplied. A parameter that is an {@code Optional}, {@code
    * OptionalInt}, {@code OptionalLong} or {@code OptionalDouble}, or that is not a primitive and
    * carries a known {@code @Nullable} (JSpecify, Jakarta, JSR-305, Spring, JetBrains, Checker
    * Framework, AndroidX or SpotBugs, matched by type), never is: left out or sent as null, it
-   * receives the empty {@code Optional} or null.
+   * receives the empty {@code Optional} or null, whatever {@code required} says: {@code true} is
+   * the default, so it cannot override that.
    */
   boolean required() default true;
 

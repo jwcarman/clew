@@ -335,6 +335,66 @@ never in names, URIs, URI templates, schemas or headers, which are a handler's i
 `CallToolResult` (`content` and `structuredContent`) lives in one place,
 because the roadmap plans a redesign of exactly this.
 
+**JSON Schema validator (6c).** clew validates tool arguments, structured output and elicitation
+answers with networknt `com.networknt:json-schema-validator` 3.0.9 (the latest 3.x; released
+2026-11-03), managed in the root pom. A spike checked each criterion:
+- *Conformance:* Draft 2020-12 is a built-in dialect. `$defs`, `$ref`, `oneOf`, `const`, `format`,
+  `pattern`, `minimum`, `maximum`, `maxLength`, `required` and `additionalProperties` all
+  validated, and every violation was reported (nine errors from one bad document).
+  `formatAssertionsEnabled(true)` is required, because 2020-12 treats `format` as an annotation.
+- *Jackson 3:* it is built on `tools.jackson` and validates a `JsonNode` directly; no conversion.
+- *Licence:* Apache-2.0.
+- *Footprint:* four small runtime artifacts: `com.ethlo.time:itu`, `jackson-dataformat-yaml`
+  with `snakeyaml-engine`, and `slf4j-api`. Joni and GraalJS are optional and absent.
+- *No network:* the default `SchemaLoader` never fetches `http(s)` or `file` refs; a remote ref
+  fails with `SchemaException`, and a local server saw zero requests. Refs resolve lazily, so
+  clew calls `Schema.initializeValidators()` at startup to fail fast. Only
+  `SchemaLoader.builder().fetchRemoteResources()` turns fetching on, and clew never calls it.
+- *Hostile patterns:* the JDK and Joni engines both hang on `(a+)+$` against 4 MiB of `a` plus
+  `!` (over 6 s). clew therefore supplies its own `RegularExpressionFactory` (`BudgetedPatterns`):
+  a JDK `Pattern` over a `CharSequence` that counts `charAt` calls, with a budget of 50 million
+  reads shared by every pattern of one validation. Exhaustion (or a regex stack overflow) is a
+  non-match noted for that call, and the validator reports it as the violation "pattern too costly
+  to evaluate", so the call fails closed wherever the pattern sits. The budget is reentrant: a
+  nested validation keeps the outer one's. A pattern the JDK cannot compile is collected rather
+  than thrown, so networknt logs no ERROR, and rejects the schema at startup. RE2J is linear and
+  also passed but lacks lookaround and backreferences, and adds a dependency.
+- *Native:* the jar ships `META-INF/native-image` metadata (empty reflection config, resources
+  for `draft/.*`, `ucd/.*` and `jsv-messages*.properties`). With the JDK regex engine nothing
+  else is needed. Verification in a native image is an M9 carry-over.
+- *Maintained:* active 3.0.x releases through November 2026.
+
+**Annotations shape schemas (6c).** victools' Jakarta Validation and Swagger-2 modules are
+registered by `AnnotationModules`, each only when its annotation class loads, so neither jar is a
+dependency. Jakarta uses `INCLUDE_PATTERN_EXPRESSIONS` only: the `NOT_NULLABLE_*_IS_REQUIRED`
+options are off because victools ORs required checks, which would let `@NotNull` override clew's
+opt-outs and the result-omission rules. `@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`,
+`@Positive`, `@NotBlank`, `@NotEmpty`, `@Email` and `@Pattern` become keywords, and `@Schema`
+gives title, description, examples (added by `SwaggerExamples`), bounds, pattern, allowable values
+and default. Top-level parameters get the same keywords, applied once in `inputSchema`, because
+victools sees only fields and getters. Swagger `requiredMode` and `nullable` add to the required
+and nullable rule (victools ORs them); `requiredMode = REQUIRED` on a result field the mapper may
+omit makes output validation reject a valid result. `@ClewParam(required = true)` on an
+`Optional` or `@Nullable` changes nothing: those win, because an annotation cannot show whether
+`required` was written. A known `@Nullable` on a primitive fails startup. `Map<String, V>` is
+`additionalProperties`. Schemas describe values as the mapper writes them: enums by the values the
+mapper writes, `byte` an integer, `byte[]` base64, `URL` as `uri` and `URI` as `uri-reference`,
+`LocalTime`, `Duration` and `Period` without `format`; a mapper writing `java.time` as timestamps
+still gets string schemas (a known gap).
+
+**Validation (6c).** `ToolHandlers` compiles one validator per tool at startup, failing startup
+naming the tool when the schema is rejected, and checks each `tools/call` after the header check
+(-32020) and before binding. A violation is an `isError` result of one text item, a
+`<JSON pointer>: <message>` line per violation (at most 20, each cut to 200 characters and made
+log-safe), and the tool never runs. It is strict by design: `"42"` for an `int` or `null` for a
+non-nullable is rejected, where Jackson would coerce. Unknown keywords (`x-mcp-header`) are
+annotations, through a 2020-12 dialect with a silent unknown-keyword factory. A number that
+overflows a double (`1e400`) is rejected outright as "number is out of range". One call stops
+once one list of errors (its own or a branch's) holds 10,000, or 1,000,000 were built in all.
+`clew.tools.validate-input` (default `true`) turns the check off; `clew.tools.validate-output`
+(default `false`, for tests and CI) checks structured results and turns a mismatch into an
+`isError` result.
+
 ## 8. Journaled replay engine
 
 This is clew's core idea, shared by plain calls and tasks.
@@ -372,6 +432,7 @@ When the handler reaches an elicit or step call:
 <T> T step(String name, Class<T> type, Function<StepKey, T> work);   // receives the idempotency key
 <T> T step(String name, TypeRef<T> type, Supplier<T> work);          // generic results
 <T> ElicitResult<T> elicit(String message, Class<T> type);           // flat-schema elicitation
+<T> ElicitResult<T> elicit(String name, String message, Class<T> type, ElicitOptions options);
 ```
 
 `ElicitResult<T>` is sealed: `Accepted(T value)`, `Declined` or
@@ -379,6 +440,26 @@ When the handler reaches an elicit or step call:
 answer, so replay reproduces it exactly. Convenience
 `elicitOrThrow(...)` throws a `ClewElicitationDeclinedException`, which
 maps to a tool error (*my call*).
+
+**Forms (6c).** `ElicitationShape` turns a flat record into the `requestedSchema` and reads the
+answer back. Components are strings, `URI` (`format: uri`, answer absolute), `LocalDate` (`date`),
+`OffsetDateTime`, `ZonedDateTime` and `Instant` (`date-time`), booleans, integer and number types,
+enums, and `Optional` of those; `List<String>` and `Set<String>` are askable only with choices.
+`@ClewParam(title, description)` and the annotations of the tool schemas give the form's keywords,
+read from the field, accessor and canonical constructor parameter and filtered to the vocabulary
+the MCP form allows (a `pattern`, exclusive bounds and examples are not shown). An answer is
+validated against the exact `requestedSchema` sent and against the full tool-style schema of the
+type (`argumentSchema`), so what the form cannot show is still enforced; `Set` adds
+`uniqueItems` to that internal schema only. `@ClewParam` text resolves placeholders.
+`ElicitOptions` (`defaultValue(component, value)`, `choices(component, List<Choice>)`) is passed
+to `elicit(name, message, type, options)` and `elicitOrThrow`, merged into the form per call: a
+`String` with choices is `oneOf` of `const` and `title`, a `List<String>` or `Set<String>` an
+`anyOf` multi-select. A runtime default overrides a static one, and is checked against the type,
+the bounds and the choices. Options fail fast with the record and component named. The journal
+fingerprint uses the type's options-free schema, so options may differ between rounds and an
+answer already recorded stands. Forms are cached per shape in an access-ordered LRU of 16 by
+options equality, so options from per-call data cost one compile per distinct value; the full
+schema is compiled once per shape.
 
 The result type is mandatory. It's needed to deserialize on replay and to
 register native-image hints (§13).
@@ -1036,8 +1117,7 @@ separate deliverable from the code.
   changes are made in the Callibrity repos.
 - Ledgerless, James's own project and mocapi's known user, migrates to
   clew after 1.0 and serves as its first real-world user.
-- clew's docs include a "coming from mocapi" page mapping old concepts and
-  annotations to new ones.
+- clew's docs have no "coming from mocapi" guide (James, 2026-12-19).
 
 ## 20. After 1.0
 

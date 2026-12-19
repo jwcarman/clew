@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import org.jwcarman.clew.api.ElicitOptions;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ElicitResult.Cancelled;
@@ -482,9 +483,26 @@ public final class Round {
    * @throws ProtocolError -32021 if the client cannot be asked
    */
   public <T> ElicitResult<T> elicit(String name, String message, Class<T> type) {
+    return elicit(name, message, type, ElicitOptions.create());
+  }
+
+  /**
+   * Replays an elicit as {@link #elicit(String, String, Class)} does, with {@code options} merged
+   * into the form for this round. The options are not part of the elicit's identity: a journal
+   * recorded under other options still replays, and the answer is checked against the options of
+   * the round that takes it.
+   *
+   * @param options the defaults and choices
+   * @throws IllegalArgumentException as {@link #elicit(String, String, Class)}, and if the options
+   *     name a component the type does not have, put choices on a component that cannot have them,
+   *     or give a default that does not fit
+   */
+  public <T> ElicitResult<T> elicit(
+      String name, String message, Class<T> type, ElicitOptions options) {
     rethrowIfStopped();
     Objects.requireNonNull(message, "message");
     Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(options, "options");
     if (mode.ephemeralMethod() != null) {
       throw new IllegalStateException("Elicitation is not available in " + mode.ephemeralMethod());
     }
@@ -493,8 +511,9 @@ public final class Round {
     requireOutsideStep();
     requireUnused(key, at);
     ElicitationShape shape = services.shapes().shape(type);
-    ObjectNode schema = shape.requestedSchema();
-    String fingerprint = Fingerprint.elicit(key, message, schema);
+    ObjectNode schema = shape.requestedSchema(options);
+    // Identity is the type's own form: choices and defaults may change from round to round.
+    String fingerprint = Fingerprint.elicit(key, message, shape.identitySchema());
     Optional<JournalEntry> recorded = journal.at(at);
     if (recorded.isPresent()) {
       JournalEntry entry = recorded.get();
@@ -508,7 +527,7 @@ public final class Round {
     if (response.isEmpty()) {
       throw suspend(key, message, schema, fingerprint, recorded.isEmpty());
     }
-    JsonNode tree = answer(key, response.get(), shape);
+    JsonNode tree = answer(key, response.get(), shape, options);
     if (recorded.isPresent()) {
       journal = journal.answer(tree);
     } else {
@@ -723,13 +742,14 @@ public final class Round {
    * mapper. It is passed through the wire as a token carries it, so the first round reads the tree
    * every later round reads.
    */
-  private JsonNode answer(String key, JsonNode response, ElicitationShape shape) {
+  private JsonNode answer(
+      String key, JsonNode response, ElicitationShape shape, ElicitOptions options) {
     InputResponses.Answer answer;
     Object value = null;
     try {
       answer = InputResponses.answer(key, response);
       if (ACCEPT.equals(answer.action())) {
-        value = shape.read(answer.content());
+        value = shape.read(answer.content(), options);
       }
     } catch (InvalidParams e) {
       throw fail(e);

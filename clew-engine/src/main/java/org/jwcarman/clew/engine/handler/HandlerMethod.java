@@ -184,6 +184,12 @@ public record HandlerMethod(
                   .formatted(subject, position, type.type().getTypeName())
               + " ClewContext parameter");
     }
+    if (parameter.getType().isPrimitive() && Nullability.carriesNullable(parameter)) {
+      throw new IllegalStateException(
+          ("%s: parameter '%s' is a primitive but carries @Nullable; a primitive can never be"
+                  + " null, so remove the annotation or use the boxed type")
+              .formatted(subject, parameter.getName()));
+    }
     // An Optional of any kind or a non-primitive @Nullable may be left out or sent as null.
     boolean optional = Nullability.isNullable(parameter);
     String name = parameterName(parameter, position, clewParam, subject);

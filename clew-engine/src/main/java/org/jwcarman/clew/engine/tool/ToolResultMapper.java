@@ -22,10 +22,14 @@ import java.util.Map;
 import java.util.Objects;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.handler.internal.UserValues;
+import org.jwcarman.clew.engine.internal.SchemaValidator;
+import org.jwcarman.clew.engine.internal.SchemaViolation;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.TextContent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -44,22 +48,74 @@ import tools.jackson.databind.ObjectMapper;
  * value and the structured content of a returned {@code CallToolResult} or content block) are
  * written to JSON here, by the binding mapper, so the application's Jackson configuration applies
  * to them; the {@code CallToolResult} around them is written later by clew's own wire mapper.
+ *
+ * <p>With output validation on (off by default; meant for tests and CI), a result whose structured
+ * content breaks the tool's output schema becomes an {@code isError} result saying {@value
+ * #OUTPUT_MISMATCH}, and a warning names the tool and lists the violations.
  */
 public final class ToolResultMapper {
 
   /** The {@code _meta} key under which an error's code and details are sent. */
   static final String ERROR_META_KEY = "org.jwcarman.clew/error";
 
+  /** What the client is told when a structured result breaks its tool's output schema. */
+  static final String OUTPUT_MISMATCH = "Tool result does not match its output schema";
+
+  private static final Logger LOG = LoggerFactory.getLogger(ToolResultMapper.class);
+
   private final ObjectMapper binding;
   private final UserValues values;
+  private final boolean validateOutput;
 
   /**
    * Creates a mapper that writes structured results, error details and the user's values inside a
-   * returned result with {@code binding}.
+   * returned result with {@code binding}; it does not validate results.
    */
   public ToolResultMapper(ObjectMapper binding) {
+    this(binding, false);
+  }
+
+  /**
+   * Creates a mapper, as {@link #ToolResultMapper(ObjectMapper)} does, that checks each structured
+   * result against its tool's output schema when {@code validateOutput} is true.
+   */
+  public ToolResultMapper(ObjectMapper binding, boolean validateOutput) {
     this.binding = Objects.requireNonNull(binding, "binding");
     this.values = new UserValues(binding);
+    this.validateOutput = validateOutput;
+  }
+
+  /** Whether structured results are checked against their tool's output schema. */
+  public boolean validatesOutput() {
+    return validateOutput;
+  }
+
+  /**
+   * Maps the value the tool named {@code toolName} returned, as {@link #map(Object)} does, then
+   * checks a successful result's structured content against {@code outputSchema}: a result that
+   * breaks it becomes an {@code isError} result saying {@value #OUTPUT_MISMATCH}, and a warning
+   * names the tool. A null {@code outputSchema} (no schema, or validation off) checks nothing.
+   */
+  CallToolResult map(Object returnValue, String toolName, SchemaValidator outputSchema) {
+    CallToolResult result = map(returnValue);
+    if (outputSchema == null
+        || Boolean.TRUE.equals(result.isError())
+        || !(result.structuredContent() instanceof JsonNode structured)) {
+      return result;
+    }
+    List<SchemaViolation> violations = outputSchema.validate(structured);
+    if (violations.isEmpty()) {
+      return result;
+    }
+    LOG.atWarn()
+        .setMessage(
+            "Tool '{}' returned a result that does not match its output schema; the client was told"
+                + " \"{}\":\n{}")
+        .addArgument(toolName)
+        .addArgument(OUTPUT_MISMATCH)
+        .addArgument(() -> SchemaValidator.describe(violations))
+        .log();
+    return error(OUTPUT_MISMATCH);
   }
 
   /** Maps the value a tool returned (null for none). */

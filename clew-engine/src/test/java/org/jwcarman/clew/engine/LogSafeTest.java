@@ -62,5 +62,12 @@ class LogSafeTest {
 
       assertThat(LogSafe.clientString(exact)).isEqualTo(exact);
     }
+
+    @Test
+    void a_caller_may_choose_another_limit() {
+      assertThat(LogSafe.clientString("ab\ncdef", 3)).isEqualTo("abc...");
+      assertThat(LogSafe.clientString("abc", 3)).isEqualTo("abc");
+      assertThat(LogSafe.clientString(null, 3)).isEqualTo("null");
+    }
   }
 }

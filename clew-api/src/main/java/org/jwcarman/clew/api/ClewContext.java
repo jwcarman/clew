@@ -265,4 +265,61 @@ public interface ClewContext {
    *     elicitation is not available
    */
   <T> T elicitOrThrow(String name, String message, Class<T> type);
+
+  /**
+   * Asks as {@link #elicit(String, String, Class)} does, with defaults and choices known only at
+   * run time merged into the form.
+   *
+   * <pre>{@code
+   * ElicitResult<Trip> result =
+   *     ctx.elicit(
+   *         "trip",
+   *         "Plan your trip",
+   *         Trip.class,
+   *         ElicitOptions.create()
+   *             .defaultValue("count", 3)
+   *             .choices("city", List.of(Choice.of("cle", "Cleveland"))));
+   * }</pre>
+   *
+   * @param name the input request's key, matching {@code [A-Za-z0-9_.-]{1,64}}
+   * @param message the message shown to the user
+   * @param type the record the user fills in, as for {@link #elicit(String, Class)}
+   * @param options the defaults and choices; they may differ between rounds of one request
+   * @param <T> the record type
+   * @return the user's answer: accepted with a value, declined or cancelled
+   * @throws IllegalArgumentException if the name is invalid or an earlier elicit in this execution
+   *     used it, if the type cannot be elicited, or if the options name a component the record does
+   *     not have, put choices on a component that is not a {@code String}, {@code List<String>} or
+   *     {@code Set<String>}, or give a default that does not fit; the message names the record and
+   *     the component
+   * @throws IllegalStateException if called from another thread or inside a step's work, or where
+   *     elicitation is not available
+   */
+  <T> ElicitResult<T> elicit(String name, String message, Class<T> type, ElicitOptions options);
+
+  /**
+   * Asks as {@link #elicit(String, String, Class, ElicitOptions)} does, and returns the accepted
+   * value.
+   *
+   * <p>A decline or cancel throws {@link ClewElicitationDeclinedException}, as for {@link
+   * #elicitOrThrow(String, Class)}.
+   *
+   * <pre>{@code
+   * Trip trip =
+   *     ctx.elicitOrThrow(
+   *         "trip", "Plan your trip", Trip.class, ElicitOptions.create().defaultValue("count", 3));
+   * }</pre>
+   *
+   * @param name the input request's key, matching {@code [A-Za-z0-9_.-]{1,64}}
+   * @param message the message shown to the user
+   * @param type the record the user fills in
+   * @param options the defaults and choices
+   * @param <T> the record type
+   * @return the accepted value
+   * @throws ClewElicitationDeclinedException if the user declined or cancelled
+   * @throws IllegalArgumentException as for {@link #elicit(String, String, Class, ElicitOptions)}
+   * @throws IllegalStateException if called from another thread or inside a step's work, or where
+   *     elicitation is not available
+   */
+  <T> T elicitOrThrow(String name, String message, Class<T> type, ElicitOptions options);
 }

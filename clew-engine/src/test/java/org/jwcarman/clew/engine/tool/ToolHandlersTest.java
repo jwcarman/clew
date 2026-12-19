@@ -776,7 +776,8 @@ class ToolHandlersTest {
 
     @Test
     void a_binding_failure_logs_the_cause_class_at_debug_naming_tool_and_parameter() {
-      call("{\"name\":\"add\",\"arguments\":{\"a\":\"x\",\"b\":2}}");
+      // An integer the schema allows, but too large for an int: only binding rejects it.
+      call("{\"name\":\"add\",\"arguments\":{\"a\":3000000000,\"b\":2}}");
 
       assertThat(logs.list)
           .filteredOn(event -> event.getLevel() == Level.DEBUG)
@@ -1267,7 +1268,12 @@ class ToolHandlersTest {
     void a_null_argument_expects_no_header() {
       route("{\"region\":\"r\",\"priority\":null,\"query\":\"q\"}", Map.of("region", "r"));
 
-      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r null null q");
+      // The header check passes; the input schema, which never admits null for a header argument,
+      // then rejects the call.
+      JsonNode result = onlyResult();
+      assertThat(result.get("isError").asBoolean()).isTrue();
+      assertThat(result.at("/content/0/text").asString())
+          .isEqualTo("/priority: null found, integer expected");
     }
 
     @Test
