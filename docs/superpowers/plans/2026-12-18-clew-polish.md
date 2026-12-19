@@ -27,7 +27,7 @@ forms; before M7 resumes.
 - ADR-0026 for `serverInfo` in response `_meta`;
 - `mocapi.instructions`.
 
-## Decisions (proposed; James decides)
+## Decisions (approved by James, 2026-12-18)
 
 1. **Required record fields.** A record component, or a bean property the binding mapper reads,
    is `required` unless it is any of these:

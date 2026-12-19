@@ -42,7 +42,7 @@ jakarta-validation and swagger-2 modules, and networknt json-schema-validator 3.
 - mocapi's input validation and its opt-in output check;
 - its victools Jakarta and Swagger module setup.
 
-## Decisions (proposed; James decides)
+## Decisions (approved by James, 2026-12-18)
 
 1. **Annotations are schema metadata only.**
    - Jakarta constraints map to keywords: `@NotNull`, `@NotBlank`, `@Size`, `@Min`, `@Max`,

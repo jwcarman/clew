@@ -777,8 +777,7 @@ separate deliverable from the code.
 
 ## 20. After 1.0
 
-These are candidates for 1.x, roughly in order:
-- guards (per-tool authorization);
+These are candidates for 1.x, roughly in order (guards moved into 1.0 with `clew-who`, James 2026-12-18):
 - push notifications for tasks;
 - MCP Apps;
 - more prompt template engines (Mustache first);
