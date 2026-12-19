@@ -38,7 +38,9 @@ import java.util.regex.PatternSyntaxException;
  * <p>While the schema compiles, a pattern the JDK cannot compile is collected in {@link #invalid()}
  * instead of thrown, so the schema can be rejected with every bad pattern named. After {@link
  * #compiled()}, the only patterns compiled are values checked by {@code format: regex}; a bad one
- * throws, which that format reports as a violation, and nothing is kept.
+ * throws, which that format reports as a violation, and nothing is kept. Such a value longer than
+ * {@value #MAX_CLIENT_REGEX} characters is refused the same way without compiling it: the JDK's
+ * compile time grows faster than the pattern's length.
  *
  * <p>One instance serves one schema; its matchers are thread-safe.
  */
@@ -50,6 +52,12 @@ final class BudgetedPatterns implements RegularExpressionFactory {
    */
   static final long BUDGET = 50_000_000L;
 
+  /**
+   * The longest value {@code format: regex} compiles: far beyond a hand-written pattern, and
+   * compiled in well under a millisecond.
+   */
+  static final int MAX_CLIENT_REGEX = 1_000;
+
   /** The budget of the validation running on this thread, or none. */
   private static final ThreadLocal<Budget> CURRENT = new ThreadLocal<>();
 
@@ -58,6 +66,10 @@ final class BudgetedPatterns implements RegularExpressionFactory {
 
   @Override
   public RegularExpression getRegularExpression(String regex) {
+    if (!compiling && regex.length() > MAX_CLIENT_REGEX) {
+      // A value checked by format: regex; refused before the JDK spends superlinear time on it.
+      throw new PatternSyntaxException("longer than " + MAX_CLIENT_REGEX + " characters", "", -1);
+    }
     Pattern pattern;
     try {
       pattern = compile(regex);

@@ -16,6 +16,10 @@
 package org.jwcarman.clew.engine.internal;
 
 import com.networknt.schema.Error;
+import com.networknt.schema.ExecutionConfig;
+import com.networknt.schema.ExecutionContext;
+import com.networknt.schema.ExecutionContextCustomizer;
+import com.networknt.schema.OutputFormat;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SchemaRegistryConfig;
@@ -24,6 +28,7 @@ import com.networknt.schema.dialect.Dialects;
 import com.networknt.schema.keyword.AnnotationKeyword;
 import com.networknt.schema.path.PathType;
 import com.networknt.schema.resource.SchemaLoader;
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -41,7 +46,9 @@ import tools.jackson.databind.JsonNode;
  * schema itself fails compilation, as does a reference to a missing local definition or a {@code
  * pattern} the JDK cannot compile. {@code format} is asserted, not just annotated. All patterns of
  * one validation share one step budget (see {@link BudgetedPatterns}); running out is the violation
- * {@value #TOO_COSTLY}, never a silent pass. Messages are in English, whatever the default locale.
+ * {@value #TOO_COSTLY}, never a silent pass. The work of one validation is bounded too: it stops
+ * after {@value #MAX_ERRORS} errors ({@value #TOO_MANY}), and a check that overflows the stack is
+ * {@value #TOO_LARGE}. Messages are in English, whatever the default locale.
  *
  * <p>A compiled validator is immutable and thread-safe.
  */
@@ -52,6 +59,21 @@ public final class SchemaValidator {
 
   /** The message of a number too large for a double, which parses as infinity. */
   public static final String OUT_OF_RANGE = "number is out of range";
+
+  /**
+   * The message of a call that stopped after {@value #MAX_ERRORS} errors, so that a huge failing
+   * value cannot exhaust memory or time; the violations found until then follow it.
+   */
+  public static final String TOO_MANY = "too many violations; checking stopped";
+
+  /** The message of a call whose check overflowed the stack (a huge value for some formats). */
+  public static final String TOO_LARGE = "value too large to check";
+
+  /**
+   * The most errors one validation builds, those of failed {@code anyOf} or {@code oneOf}
+   * alternatives included, before it stops with {@value #TOO_MANY}.
+   */
+  public static final int MAX_ERRORS = 10_000;
 
   /** The most violations {@link #describe(List)} lists. */
   public static final int MAX_LINES = 20;
@@ -73,6 +95,12 @@ public final class SchemaValidator {
       Dialect.builder(Dialects.getDraft202012())
           .unknownKeywordFactory((keyword, context) -> new AnnotationKeyword(keyword))
           .build();
+
+  /** The execution settings the registry's own context would have, for {@link Bounded}. */
+  private static final ExecutionConfig EXECUTION =
+      ExecutionConfig.builder().locale(Locale.ENGLISH).formatAssertionsEnabled(true).build();
+
+  private static final ExecutionContextCustomizer AS_IS = (context, schemaContext) -> {};
 
   private final Schema schema;
   private final long budget;
@@ -134,23 +162,32 @@ public final class SchemaValidator {
    * it is valid. A failed {@code oneOf} or {@code anyOf} is reported once: the {@code const}
    * mismatches of its alternatives, which only repeat it, are left out.
    *
-   * <p>Two things fail closed whatever the schema says. A number too large for a double (such as
-   * {@code 1e400}, which parses as infinity) is {@value #OUT_OF_RANGE}. All patterns of one call
+   * <p>Several things fail closed whatever the schema says. A number too large for a double (such
+   * as {@code 1e400}, which parses as infinity) is {@value #OUT_OF_RANGE}. All patterns of one call
    * share one step budget; when it runs out, the call has one {@value #TOO_COSTLY} violation,
    * first, in place of the pattern mismatches it caused, even where the pattern sat under {@code
-   * not}, {@code patternProperties} or {@code if}.
+   * not}, {@code patternProperties} or {@code if}. A call that builds more than {@value
+   * #MAX_ERRORS} errors stops: {@value #TOO_MANY} comes first, then what was found until then. A
+   * check that overflows the stack makes the call's only violation {@value #TOO_LARGE}.
    */
   public List<SchemaViolation> validate(JsonNode instance) {
-    List<Error> errors;
+    Bounded context = new Bounded();
+    List<Error> errors = context.getErrors();
     boolean exhausted;
+    boolean stopped = false;
     BudgetedPatterns.Budget outer = BudgetedPatterns.begin(budget);
     try {
-      errors = schema.validate(instance);
+      schema.validate(context, instance, OutputFormat.DEFAULT, AS_IS);
+    } catch (TooManyErrors e) {
+      stopped = true;
+    } catch (StackOverflowError e) {
+      // Thrown by networknt's own recursive format checks (hostname, uri-template) on a huge value.
+      return List.of(new SchemaViolation("", TOO_LARGE));
     } finally {
       exhausted = BudgetedPatterns.end(outer);
     }
     boolean nonFinite = hasNonFinite(instance);
-    if (errors.isEmpty() && !exhausted && !nonFinite) {
+    if (errors.isEmpty() && !exhausted && !nonFinite && !stopped) {
       return List.of();
     }
     Set<String> alternatives = new HashSet<>();
@@ -159,7 +196,7 @@ public final class SchemaValidator {
         alternatives.add(error.getEvaluationPath().toString() + "/");
       }
     }
-    List<SchemaViolation> violations = new ArrayList<>(errors.size() + 1);
+    List<SchemaViolation> violations = new ArrayList<>(errors.size() + 2);
     String costly = null;
     for (Error error : errors) {
       if (exhausted && PATTERN.equals(error.getKeyword())) {
@@ -168,8 +205,11 @@ public final class SchemaValidator {
         violations.add(new SchemaViolation(pointer(error), error.getMessage()));
       }
     }
-    if (nonFinite) {
-      addNonFinite(instance, "", violations);
+    if (nonFinite && !addNonFinite(instance, "", violations)) {
+      stopped = true;
+    }
+    if (stopped) {
+      violations.addFirst(new SchemaViolation("", TOO_MANY));
     }
     if (exhausted) {
       violations.addFirst(new SchemaViolation(costly == null ? "" : costly, TOO_COSTLY));
@@ -190,19 +230,32 @@ public final class SchemaValidator {
     return isNonFinite(node);
   }
 
-  /** Adds an {@value #OUT_OF_RANGE} violation for each non-finite number in {@code node}. */
-  private static void addNonFinite(JsonNode node, String at, List<SchemaViolation> violations) {
+  /**
+   * Adds an {@value #OUT_OF_RANGE} violation for each non-finite number in {@code node}, up to
+   * {@value #MAX_ERRORS} violations in all.
+   *
+   * @return false when it stopped at that bound
+   */
+  private static boolean addNonFinite(JsonNode node, String at, List<SchemaViolation> violations) {
+    if (violations.size() >= MAX_ERRORS) {
+      return false;
+    }
     if (node.isObject()) {
       for (Map.Entry<String, JsonNode> property : node.properties()) {
-        addNonFinite(property.getValue(), at + "/" + escape(property.getKey()), violations);
+        if (!addNonFinite(property.getValue(), at + "/" + escape(property.getKey()), violations)) {
+          return false;
+        }
       }
     } else if (node.isArray()) {
       for (int i = 0; i < node.size(); i++) {
-        addNonFinite(node.get(i), at + "/" + i, violations);
+        if (!addNonFinite(node.get(i), at + "/" + i, violations)) {
+          return false;
+        }
       }
     } else if (isNonFinite(node)) {
       violations.add(new SchemaViolation(at, OUT_OF_RANGE));
     }
+    return true;
   }
 
   private static boolean isNonFinite(JsonNode node) {
@@ -258,5 +311,37 @@ public final class SchemaValidator {
   /** Escapes a property name as a JSON Pointer token (RFC 6901). */
   private static String escape(String token) {
     return token.replace("~", "~0").replace("/", "~1");
+  }
+
+  /**
+   * A networknt execution context that stops once {@value #MAX_ERRORS} errors were added, wherever
+   * they were added: a failing alternative of {@code anyOf} collects into a list of its own, which
+   * a cap on the outer list alone would miss.
+   */
+  private static final class Bounded extends ExecutionContext {
+
+    private int added;
+
+    Bounded() {
+      super(EXECUTION);
+    }
+
+    @Override
+    public void addError(Error error) {
+      if (++added > MAX_ERRORS) {
+        throw new TooManyErrors();
+      }
+      super.addError(error);
+    }
+  }
+
+  /** Thrown inside a validation that built too many errors; never escapes this class. */
+  private static final class TooManyErrors extends RuntimeException {
+
+    @Serial private static final long serialVersionUID = 1L;
+
+    TooManyErrors() {
+      super("too many schema violations", null, false, false);
+    }
   }
 }

@@ -373,6 +373,112 @@ class SchemaValidatorTest {
   }
 
   @Nested
+  class Bounds {
+
+    @Test
+    void a_huge_failing_array_stops_early_and_says_so() {
+      SchemaValidator validator =
+          compile(
+              "{\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"array\","
+                  + " \"items\": {\"type\": \"string\"}}}}");
+      // 2,000,000 wrong-typed items: about 4 MB of JSON, under the 4 MiB request cap.
+      StringBuilder text = new StringBuilder("{\"x\":[1");
+      text.append(",1".repeat(1_999_999)).append("]}");
+      JsonNode huge = tree(text.toString());
+
+      long start = System.nanoTime();
+      List<SchemaViolation> violations = validator.validate(huge);
+      Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+      assertThat(took).isLessThan(Duration.ofSeconds(10));
+      assertThat(violations)
+          .hasSize(SchemaValidator.MAX_ERRORS + 1)
+          .startsWith(
+              new SchemaViolation("", SchemaValidator.TOO_MANY),
+              new SchemaViolation("/x/0", "integer found, string expected"));
+      assertThat(SchemaValidator.describe(violations))
+          .startsWith("(root): " + SchemaValidator.TOO_MANY)
+          .endsWith(
+              "…and " + (SchemaValidator.MAX_ERRORS + 1 - SchemaValidator.MAX_LINES) + " more");
+    }
+
+    @Test
+    void errors_inside_a_failing_alternative_count_toward_the_bound() {
+      SchemaValidator validator =
+          compile(
+              "{\"anyOf\": [{\"type\": \"array\", \"items\": {\"type\": \"string\"}},"
+                  + " {\"type\": \"null\"}]}");
+      ArrayNode huge = json.createArrayNode();
+      for (int i = 0; i < 200_000; i++) {
+        huge.add(1);
+      }
+
+      assertThat(validator.validate(huge))
+          .containsExactly(new SchemaViolation("", SchemaValidator.TOO_MANY));
+    }
+
+    @Test
+    void just_under_the_bound_everything_is_listed() {
+      SchemaValidator validator =
+          compile("{\"type\": \"array\", \"items\": {\"type\": \"string\"}}");
+      ArrayNode many = json.createArrayNode();
+      for (int i = 0; i < SchemaValidator.MAX_ERRORS; i++) {
+        many.add(1);
+      }
+
+      assertThat(validator.validate(many))
+          .hasSize(SchemaValidator.MAX_ERRORS)
+          .doesNotContain(new SchemaViolation("", SchemaValidator.TOO_MANY));
+    }
+
+    @Test
+    void out_of_range_numbers_are_listed_up_to_the_bound() {
+      ArrayNode huge = json.createArrayNode();
+      JsonNode infinite = tree("1e400");
+      for (int i = 0; i < SchemaValidator.MAX_ERRORS + 5; i++) {
+        huge.add(infinite);
+      }
+
+      assertThat(compile("{}").validate(huge))
+          .hasSize(SchemaValidator.MAX_ERRORS + 1)
+          .startsWith(
+              new SchemaViolation("", SchemaValidator.TOO_MANY),
+              new SchemaViolation("/0", SchemaValidator.OUT_OF_RANGE));
+    }
+
+    @Test
+    void a_format_check_that_overflows_the_stack_is_one_violation() {
+      SchemaValidator hostname = compile("{\"type\": \"string\", \"format\": \"hostname\"}");
+      SchemaValidator template = compile("{\"type\": \"string\", \"format\": \"uri-template\"}");
+
+      assertThat(hostname.validate(json.getNodeFactory().stringNode("a.".repeat(50_000) + "@x")))
+          .containsExactly(new SchemaViolation("", SchemaValidator.TOO_LARGE));
+      assertThat(template.validate(json.getNodeFactory().stringNode("{a}".repeat(50_000))))
+          .containsExactly(new SchemaViolation("", SchemaValidator.TOO_LARGE));
+      // The validators are still usable afterwards.
+      assertThat(hostname.validate(tree("\"example.com\""))).isEmpty();
+      assertThat(template.validate(tree("\"/users/{id}\""))).isEmpty();
+    }
+
+    @Test
+    void a_client_regex_over_the_cap_is_refused_without_compiling() {
+      SchemaValidator validator = compile("{\"type\": \"string\", \"format\": \"regex\"}");
+      String atCap = "a".repeat(BudgetedPatterns.MAX_CLIENT_REGEX);
+
+      assertThat(validator.validate(json.getNodeFactory().stringNode(atCap))).isEmpty();
+      assertThat(validator.validate(json.getNodeFactory().stringNode(atCap + "a")))
+          .singleElement()
+          .extracting(SchemaViolation::message)
+          .asString()
+          .contains("regex");
+      long start = System.nanoTime();
+      assertThat(validator.validate(json.getNodeFactory().stringNode("P1Y".repeat(400_000))))
+          .hasSize(1);
+      assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+    }
+  }
+
+  @Nested
   class Describing {
 
     @Test

@@ -615,8 +615,12 @@ clew.tools.validate-output=false
   cannot resolve) fails startup naming the tool. References are never fetched, so a remote or file
   `$ref` fails startup.
 - All patterns of one call share a step budget. A pattern that exhausts it (`(a+)+$` against a long
-  input) fails the call with "pattern too costly to evaluate". A number a double cannot hold
-  (`1e400`) is "number is out of range", and non-finite numbers are rejected.
+  input) fails the call with "pattern too costly to evaluate". A `format: regex` value over 1,000
+  characters is a violation without being compiled. A number a double cannot hold (`1e400`) is
+  "number is out of range", and non-finite numbers are rejected.
+- The work of one call is bounded. It stops after 10,000 errors, with "too many violations;
+  checking stopped" first and the violations found until then after it, and a `format` check that
+  overflows the stack (`hostname` on a huge string) is "value too large to check".
 
 ## Forms
 

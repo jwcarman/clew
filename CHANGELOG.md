@@ -793,8 +793,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fetched: a remote or file `$ref` fails startup. All patterns of a call share one step budget;
   running out (or a regex stack overflow) fails the call with one "pattern too costly to
   evaluate" line, wherever the pattern sits. `format` is asserted (an invalid `format: regex`
-  value is a violation), and a number too large for a double (`1e400`) is "number is out of
-  range"; non-finite numbers are rejected.
+  value, or one over 1,000 characters, is a violation), and a number too large for a double
+  (`1e400`) is "number is out of range"; non-finite numbers are rejected. A call stops after
+  10,000 errors with "too many violations; checking stopped" followed by those found, and a
+  `format` check that overflows the stack is "value too large to check", so a huge failing
+  argument costs bounded memory and time.
 - `clew.tools.validate-output=true` (off by default; meant for tests and CI) checks each
   structured result against the tool's output schema: a mismatch becomes an `isError` result,
   "Tool result does not match its output schema", and a warning names the tool.
