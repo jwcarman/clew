@@ -6,12 +6,13 @@
 - record fields are marked required;
 - server `instructions`;
 - `serverInfo` in every response, with the real version;
-- tool hints and icons.
+- tool hints and icons;
+- a JMH baseline for the request path, before guards (7a) and observability (M9) add to it.
 
 **Architecture:** The changes are local to the engine's tool, schema and discovery code, the
 `clew-api` annotations, and `ClewProperties.Server`. No SPI changes.
 
-**Tech Stack:** Java 25, Spring Boot 4.2.1, victools jsonschema-generator, Jackson 3.
+**Tech Stack:** Java 25, Spring Boot 4.2.1, victools jsonschema-generator, Jackson 3, JMH.
 
 **Spec:**
 - `docs/superpowers/specs/2026-12-17-clew-design.md` (§5 and §7).
@@ -54,6 +55,26 @@ forms; before M7 resumes.
      resource-template methods.
    - `clew.server.icons[n].*` sets the server's icons.
    - A `src` must be an `https:` or `data:` URI; anything else fails startup.
+
+6. **Benchmarks (James, 2026-12-19).**
+   - A `clew-benchmarks` module that is never published: it skips deploy, SBOM and publishing
+     like `clew-conformance`, and is left out of coverage and the BOM.
+   - JMH benchmarks drive `ClewEngine.handle(request, context, sink)` in process, below HTTP, so
+     they measure clew rather than Tomcat:
+     - `tools_call_no_arguments`: a tool that returns a constant string;
+     - `tools_call_record_argument`: a tool taking a nested record, so binding (and 6c's schema
+       validation) is on the path;
+     - `tools_list_fifty_tools`: listing 50 tools, the path 7a's filtering will add to.
+   - Throughput and average time, a few forks, results as JMH JSON.
+   - CI: a `benchmarks.yml` workflow runs them on pushes to `main` and by hand, keeps the history
+     on a `benchmarks` branch with `benchmark-action/github-action-benchmark` (pinned by SHA),
+     and comments plus fails when a benchmark is more than 20% slower than the last run on
+     `main`. Shared runners are noisy, so the budget catches large regressions, not drift.
+   - The README's Building section says how to run them locally.
+
+   A local end-to-end run on 2026-12-19 (M5 Max, JDK 25.0.5, conformance app over HTTP, `ab`):
+   about 10.7k calls/s and 0.09 ms per call from one client, about 36k calls/s from 16 to 64
+   clients, no failures. That is the HTTP-level reference point; the JMH numbers are the gate.
 
 ## Global Constraints
 
@@ -152,14 +173,33 @@ generated; tests in the engine's schema tests.
   - `data_and_https_icons_are_accepted`.
 - [ ] Implement, run verify, and commit as `feat: tool hints and icons`.
 
-### Task 5: Docs and gate
+### Task 5: Benchmarks (Decision 6)
+
+**Files:**
+- `clew-benchmarks/pom.xml` (JMH core and its annotation processor; deploy, publishing, SBOM and
+  coverage off), its `<module>` in the root pom after `clew-conformance`.
+- `clew-benchmarks/src/main/java/org/jwcarman/clew/benchmarks/`: `ToolCallBenchmark`,
+  `ToolListBenchmark`, and the fixture tools they register.
+- `.github/workflows/benchmarks.yml`.
+
+- [ ] Write the benchmarks; each `@Setup` asserts its first call returns a result (not an error),
+  so a broken fixture fails the run instead of timing an error path.
+- [ ] Run them locally with short settings (`-f 1 -wi 1 -i 2`) and record the numbers in the
+  task report.
+- [ ] Add the workflow (permissions least-privilege; `contents: write` only where it pushes the
+  `benchmarks` branch; actions pinned by SHA). It must not run on pull requests from forks.
+- [ ] `./mvnw -Pci verify` stays green and does not run the benchmarks.
+- [ ] Commit as `build: JMH benchmarks of the request path`.
+
+### Task 6: Docs and gate
 
 - [ ] README, llms.txt, CHANGELOG (Added only) and design §7: required fields, instructions,
-  `serverInfo`, hints and icons. Commit as `docs: 0.1.0 polish`.
+  `serverInfo`, hints and icons; README Building: running the benchmarks. Commit as
+  `docs: 0.1.0 polish`.
 - [ ] Gate:
   - `./mvnw -Pci clean verify` in a detached worktree;
   - javadoc;
   - conformance on port 8091;
   - coverage ≥95%;
   - a whole-branch review on Opus, one fix wave, and a re-review;
-  - merge, push, and Sonar showing 0 issues.
+  - Sonar showing 0 issues on a draft PR before the merge, then merge and push.
