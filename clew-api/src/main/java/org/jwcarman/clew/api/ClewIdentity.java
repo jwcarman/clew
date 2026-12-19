@@ -35,7 +35,7 @@ import java.util.Map;
  * identity cannot leak what the claims hold.
  *
  * @param issuer the issuer that vouched for the caller, such as a token's {@code iss}; null when
- *     the identity comes from a plain principal, or is anonymous
+ *     the identity comes from a plain principal, or is anonymous; never blank
  * @param subject the caller's subject at the issuer, such as a token's {@code sub}, or the
  *     principal's name; never blank, and null only when anonymous, which has no issuer and no
  *     claims
@@ -58,9 +58,9 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
    * Checks the subject and copies the claims, each in the kind the {@code claims} component names,
    * into an immutable map.
    *
-   * @throws IllegalArgumentException if the subject is blank; if there is an issuer or a claim but
-   *     no subject; or if a claim has a null name, or a value no claim may hold (the message names
-   *     the claim and the value's type, never the value)
+   * @throws IllegalArgumentException if the subject or the issuer is blank; if there is an issuer
+   *     or a claim but no subject; or if a claim has a null name, or a value no claim may hold (the
+   *     message names the claim and the value's type, never the value)
    */
   public ClewIdentity {
     if (subject == null) {
@@ -72,6 +72,10 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
       }
     } else if (subject.isBlank()) {
       throw new IllegalArgumentException("An identity's subject must not be blank");
+    }
+    if (issuer != null && issuer.isBlank()) {
+      throw new IllegalArgumentException(
+          "An identity's issuer must not be blank; use null for none");
     }
     claims = claims == null ? Map.of() : normalize(claims);
   }

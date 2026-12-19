@@ -107,6 +107,16 @@ class ClewIdentityTest {
           .hasMessageContaining("subject");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "\t\n"})
+    void a_blank_issuer_is_rejected(String issuer) {
+      Map<String, Object> claims = Map.of();
+
+      assertThatThrownBy(() -> new ClewIdentity(issuer, "alice", claims))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("issuer");
+    }
+
     @Test
     void an_issuer_without_a_subject_is_rejected() {
       Map<String, Object> claims = Map.of();
@@ -166,7 +176,6 @@ class ClewIdentityTest {
     @ValueSource(
         strings = {
           "plain",
-          "",
           "https://kc/realms/a",
           "quote \" and backslash \\",
           "a\",\"b",

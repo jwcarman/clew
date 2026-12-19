@@ -767,7 +767,7 @@ Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
      becomes epoch seconds. They sit in the task store in plain text until the task expires.
      The kinds are `ClewIdentity`'s contract, not the JWT resolver's: its constructor normalizes
      (`Integer`, `Short`, `Byte` to `Long`, `Float` to `Double`, lists copied immutably) and
-     rejects anything else, a blank subject, and claims without a subject. The JWT resolver and
+     rejects anything else, a blank subject or issuer, and claims without a subject. The JWT resolver and
      the task attributes share that one rule by building identities through that constructor
      (no public per-value helper), so a custom resolver's handlers see the same claims on a plain
      call and in a task.
@@ -777,8 +777,9 @@ Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
   so session login or HTTP Basic on the same chain pass it too, with an issuer-less identity; a
   stateless bearer-only chain for the endpoint is the recommendation. The endpoint path is
   `clew.http.path` below Boot's `DispatcherServletPath`, or `spring.mvc.servlet.path` without one.
-  The JWT resolver reads the request principal, or Spring Security's context when there is none. Startup fails, naming the fix, when no filter
-  chain is registered or the chain serving the path lacks the configurer. Excluding the
+  The JWT resolver reads the request principal, or Spring Security's context when there is none.
+  Startup fails, naming the fix, when no filter chain is registered or the chain serving the path,
+  or the path with a trailing `/`, lacks the configurer. Excluding the
   auto-configuration is the way to run without it.
 - `resource_metadata` is built from `clew.oauth2.resource` and the servlet context path, never from
   request headers. `clew.oauth2.resource` may hold no user information, query or fragment.

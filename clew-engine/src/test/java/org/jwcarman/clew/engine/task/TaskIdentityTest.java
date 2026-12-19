@@ -263,6 +263,7 @@ class TaskIdentityTest {
           "{\"identity\":{\"subject\":null}}",
           "{\"identity\":{\"subject\":7}}",
           "{\"identity\":{\"subject\":\" \"}}",
+          "{\"identity\":{\"subject\":\"bob\",\"issuer\":\"\"}}",
           "{\"identity\":{\"subject\":\"bob\",\"issuer\":7}}",
           "{\"identity\":{\"subject\":\"bob\",\"claims\":[]}}",
           "{\"identity\":{\"subject\":\"bob\",\"claims\":\"x\"}}",

@@ -57,6 +57,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.DefaultSecurityFilterChain;
@@ -167,6 +168,30 @@ class ClewOAuth2AutoConfigurationTest {
     }
   }
 
+  /**
+   * The configurer on a chain for exactly /mcp, and an open catch-all chain with CSRF off: that
+   * chain, not the configurer's, would serve /mcp/.
+   */
+  @Configuration(proxyBeanMethods = false)
+  static class ExactMcpChainAndOpenCatchAll {
+    @Bean
+    @Order(1)
+    SecurityFilterChain mcpChain(HttpSecurity http, ClewOAuth2Configurer clew) {
+      return http.securityMatcher(PathPatternRequestMatcher.withDefaults().matcher("/mcp"))
+          .with(clew, withDefaults())
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+          .build();
+    }
+
+    @Bean
+    @Order(2)
+    SecurityFilterChain openChain(HttpSecurity http) {
+      return http.csrf(AbstractHttpConfigurer::disable)
+          .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+          .build();
+    }
+  }
+
   /** The application maps the DispatcherServlet itself, below /api, without the property. */
   @Configuration(proxyBeanMethods = false)
   static class OwnDispatcherServletRegistration {
@@ -211,13 +236,16 @@ class ClewOAuth2AutoConfigurationTest {
     }
   }
 
-  /** The configurer on a chain for /mcp below the servlet path, as Spring Boot's DSL reads it. */
+  /**
+   * The configurer on a chain for /mcp and below, under the servlet path, as Spring Boot's DSL
+   * reads it.
+   */
   @Configuration(proxyBeanMethods = false)
   static class ServletPathMcpChain {
     @Bean
     @Order(1)
     SecurityFilterChain mcpChain(HttpSecurity http, ClewOAuth2Configurer clew) {
-      return http.securityMatcher("/mcp")
+      return http.securityMatcher("/mcp/**")
           .with(clew, withDefaults())
           .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
           .build();
@@ -520,6 +548,12 @@ class ClewOAuth2AutoConfigurationTest {
     void the_configurer_on_a_chain_that_never_sees_the_mcp_path_fails_startup() {
       assertStartupFails(
           configured.withUserConfiguration(ElsewhereChain.class), "No SecurityFilterChain matches");
+    }
+
+    @Test
+    void a_chain_for_exactly_the_mcp_path_leaves_its_trailing_slash_to_another_and_fails_startup() {
+      assertStartupFails(
+          configured.withUserConfiguration(ExactMcpChainAndOpenCatchAll.class), "/mcp/");
     }
 
     @Test

@@ -369,8 +369,10 @@ SecurityFilterChain security(HttpSecurity http, ClewOAuth2Configurer clew) {
   - no Spring Security filter chain is registered: keep `spring-boot-security` and its
     auto-configuration, or register the chain with `@EnableWebSecurity`
     (`@EnableWebSecurity(debug = true)` hides the chain from the check);
-  - no chain matches the MCP path, or the first one that does has not applied the configurer: apply
-    it with `http.with(clewOAuth2Configurer, withDefaults())`, or order that chain first;
+  - no chain matches the MCP path or the MCP path with a trailing `/` (`/mcp/`), or the first one
+    that does has not applied the configurer: apply it with
+    `http.with(clewOAuth2Configurer, withDefaults())` to a chain that matches `/mcp/**`, or order
+    that chain first;
   - a chain's request matcher cannot be evaluated at startup: the message names it. Narrow it by
     path.
 - **To run without any of this**, such as in some tests, exclude the auto-configuration with
@@ -409,8 +411,8 @@ without one, the authenticated `Authentication` in Spring Security's context.
 These kinds are `ClewIdentity`'s own contract, so a `ClewIdentityResolver` of your own gets the same
 claims on a plain call and in a task. Its constructor turns `Integer`, `Short` and `Byte` into
 `Long` and `Float` into `Double`, copies a `List<String>` into an immutable list, and rejects any
-other value with `IllegalArgumentException`. It also rejects a blank subject, and claims or an
-issuer without a subject.
+other value with `IllegalArgumentException`. It also rejects a blank subject or issuer (no issuer is
+null), and claims or an issuer without a subject.
 
 A task belongs to the caller's issuer and subject, so a second user cannot read, update or cancel
 it. A task's `ctx.identity()` is the snapshot taken when it was created, claims included, on every

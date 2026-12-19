@@ -468,9 +468,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ClewIdentity` claim kinds. Its constructor holds each claim as a `String`, `Boolean`, `Long`
   (`BigInteger` past its range), `Double` or immutable `List<String>`: `Integer`, `Short` and
   `Byte` become `Long`, `Float` becomes `Double`, and any other value, a non-finite number
-  included, is an `IllegalArgumentException` naming the claim. It also rejects a blank subject
-  and claims without a subject. Clew's JWT resolver and task stores go by the same constructor, so
-  a custom `ClewIdentityResolver` gives handlers the same claims on a plain call and in a task.
+  included, is an `IllegalArgumentException` naming the claim. It also rejects a blank subject or
+  issuer, and claims without a subject. Clew's JWT resolver and task stores go by the same
+  constructor, so a custom `ClewIdentityResolver` gives handlers the same claims on a plain call
+  and in a task.
 - `clew-oauth2`, an OAuth2 resource server for the HTTP transport, built on Spring Security's.
   Every request needs a bearer JWT whose `aud` contains `clew.oauth2.resource` exactly (no case
   folding, no trailing-slash matching), with an `exp` and a non-blank string `iss` and `sub`.
@@ -515,9 +516,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an identity with no issuer; prefer a stateless chain for the endpoint. Startup fails, naming
   the fix, when no Spring Security filter chain is registered or when the chain that serves the
   endpoint (`clew.http.path` below Spring Boot's `DispatcherServletPath`, or
-  `spring.mvc.servlet.path` without one) does not apply the configurer; a chain whose matcher
-  cannot be evaluated at startup is named as the cause. Excluding the auto-configuration is the
-  only way to run without it.
+  `spring.mvc.servlet.path` without one), or the endpoint with a trailing `/`, does not apply the
+  configurer; a chain whose matcher cannot be evaluated at startup is named as the cause.
+  Excluding the auto-configuration is the only way to run without it.
 - Behind a proxy, `clew-oauth2` takes nothing from request headers for `resource_metadata`.
   Set Boot 4.2's `server.request.header.forwarded.*` properties (`strategy`, and `use-prefix` for
   `X-Forwarded-Prefix`) so the application routes the request as the client sent it. Map the

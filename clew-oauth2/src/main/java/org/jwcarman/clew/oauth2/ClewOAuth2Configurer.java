@@ -84,8 +84,9 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  * only is the one to use; with session login, the CSRF exemption below leans on the transport's
  * required headers and JSON content type. A chain that does not apply the configurer still leaves
  * the endpoint open; {@link #verify(List, ServletContext)} checks, once the chains are built, that
- * the chain serving the MCP path holds that filter, and clew's auto-configuration runs it at
- * startup. Any instance counts, the bean or one the application builds.
+ * the chain serving the MCP path, and the one serving it with a trailing {@code /}, holds that
+ * filter, and clew's auto-configuration runs it at startup. Any instance counts, the bean or one
+ * the application builds.
  *
  * <p>Which calls need which scopes is the application's decision, made in its own authorization
  * rules; clew only advertises the scopes. Opaque tokens are not supported.
@@ -137,21 +138,30 @@ public final class ClewOAuth2Configurer
   }
 
   /**
-   * Checks that the chains protect the MCP endpoint: the first chain that matches a request to
-   * {@link ClewOAuth2Settings#mcpPath()} must hold the filter a {@code ClewOAuth2Configurer}, this
-   * one or another, adds for that path, as Spring Security's filter chain picks the first match. A
-   * chain whose matcher fails on the probe request counts as matching, so a doubt fails rather than
-   * passes, and the message says so.
+   * Checks that the chains protect the MCP endpoint: for {@link ClewOAuth2Settings#mcpPath()}, and
+   * for that path with a trailing {@code /} (which a filter such as Spring's {@code
+   * UrlHandlerFilter} may map onto the endpoint), the first chain that matches a request to it must
+   * hold the filter a {@code ClewOAuth2Configurer}, this one or another, adds for that path, as
+   * Spring Security's filter chain picks the first match. A chain whose matcher fails on the probe
+   * request counts as matching, so a doubt fails rather than passes, and the message says so.
    *
    * @param chains the chains in the order Spring Security tries them, as {@code
    *     FilterChainProxy.getFilterChains()} gives them
    * @param servletContext the application's servlet context, for matchers that need it and for the
    *     context path; {@code null} outside a servlet container
-   * @throws IllegalStateException naming the fix, when no chain matches the MCP path or the one
-   *     that does was not configured by a {@code ClewOAuth2Configurer}
+   * @throws IllegalStateException naming the fix, when no chain matches one of those paths or the
+   *     one that does was not configured by a {@code ClewOAuth2Configurer}
    */
   public void verify(List<SecurityFilterChain> chains, ServletContext servletContext) {
     String path = settings.mcpPath();
+    verify(chains, servletContext, path);
+    if (!"/".equals(path)) {
+      verify(chains, servletContext, path + "/");
+    }
+  }
+
+  private static void verify(
+      List<SecurityFilterChain> chains, ServletContext servletContext, String path) {
     HttpServletRequest probe = new ProbeRequest(servletContext, path);
     for (int index = 0; index < chains.size(); index++) {
       SecurityFilterChain chain = chains.get(index);
@@ -166,7 +176,8 @@ public final class ClewOAuth2Configurer
     }
     throw new IllegalStateException(
         ("No SecurityFilterChain matches the MCP endpoint at %s, so Spring Security does not"
-                + " protect it. Apply clew's configurer to a chain that covers it with %s.")
+                + " protect it. Apply clew's configurer to a chain that covers the endpoint and"
+                + " every path below it with %s.")
             .formatted(path, FIX));
   }
 
@@ -180,7 +191,8 @@ public final class ClewOAuth2Configurer
     }
     return ("The SecurityFilterChain that serves the MCP endpoint at %s (number %d in order)"
             + " does not apply ClewOAuth2Configurer, so nothing checks its bearer tokens."
-            + " Apply it to that chain with %s, or order a chain that does ahead of it.")
+            + " Apply it to that chain with %s, or order a chain that does, and that matches the"
+            + " endpoint and every path below it, ahead of it.")
         .formatted(path, number, FIX);
   }
 
