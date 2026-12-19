@@ -105,13 +105,13 @@ final class JdbcFixture {
   }
 
   /** A working task with no lease, created at {@code createdAt} with a ttl of {@code ttl}. */
-  static TaskRecord task(String taskId, String principal, Instant createdAt, Duration ttl) {
+  static TaskRecord task(String taskId, String owner, Instant createdAt, Duration ttl) {
     TaskRequest request =
         new TaskRequest(
             "slow",
             JsonNodeFactory.instance.objectNode(),
             JsonNodeFactory.instance.objectNode(),
-            principal,
+            owner,
             JsonNodeFactory.instance.objectNode(),
             TakeoverPolicy.RESUME,
             createdAt,

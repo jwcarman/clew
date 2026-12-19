@@ -271,10 +271,20 @@ class TaskRecordTest {
     }
 
     @Test
-    void claim_counts_one_more_attempt() {
-      TaskRecord twice = TaskFixtures.working("t1").withAttempts(1).claim(LEASE, NOW);
+    void a_claim_of_an_expired_lease_counts_one_more_attempt() {
+      Lease expired = new Lease("node-b", NOW);
+      TaskRecord twice =
+          TaskFixtures.working("t1").withAttempts(1).withLease(expired).claim(LEASE, NOW);
 
       assertThat(twice.attempts()).isEqualTo(2);
+    }
+
+    @Test
+    void a_claim_of_a_task_with_no_lease_counts_no_attempt() {
+      TaskRecord claimed = TaskFixtures.working("t1").withAttempts(1).claim(LEASE, NOW);
+
+      assertThat(claimed.lease()).isEqualTo(LEASE);
+      assertThat(claimed.attempts()).isOne();
     }
 
     @Test

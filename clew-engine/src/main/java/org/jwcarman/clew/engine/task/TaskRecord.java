@@ -36,8 +36,9 @@ import tools.jackson.databind.node.ObjectNode;
  * @param journal the journal of the task's replayable steps
  * @param input the input the task waits on or was resumed with, or null for none
  * @param lease the lease of the node that runs the task, or null for none
- * @param attempts how many times the task has been started: the execution it was created under
- *     counts, and so does every {@linkplain #claim claim}; never negative
+ * @param attempts how many times the task was taken over from an expired lease: each {@linkplain
+ *     #claim claim} that replaces an expired lease counts, and a claim of a task with no lease (one
+ *     never started, released, or parked) does not; never negative
  */
 public record TaskRecord(
     String taskId,
@@ -181,8 +182,8 @@ public record TaskRecord(
   }
 
   /**
-   * Takes the lease of a working task that has none, or whose lease has expired, and counts one
-   * more attempt.
+   * Takes the lease of a working task that has none, or whose lease has expired. Replacing an
+   * expired lease counts one more attempt; taking a task with no lease counts none.
    */
   public TaskRecord claim(Lease newLease, Instant now) {
     if (phase.state() != TaskState.WORKING || (lease != null && !lease.expired(now))) {
@@ -190,7 +191,14 @@ public record TaskRecord(
     }
     TaskPhase touched = new TaskPhase(TaskState.WORKING, phase.statusMessage(), now, null);
     return new TaskRecord(
-        taskId, executionId, request, touched, journal, input, newLease, attempts + 1);
+        taskId,
+        executionId,
+        request,
+        touched,
+        journal,
+        input,
+        newLease,
+        lease == null ? attempts : attempts + 1);
   }
 
   private TaskRecord ended(TaskPhase endPhase) {

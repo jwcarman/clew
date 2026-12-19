@@ -53,7 +53,7 @@ final class RedisTaskFields {
   static final String TOOL_NAME = "tool_name";
 
   /** Who the task belongs to, its opaque owner key; absent when anonymous. */
-  static final String PRINCIPAL = "principal";
+  static final String OWNER = "owner";
 
   /** The task's free-form attributes, as JSON object text. */
   static final String ATTRIBUTES = "attributes";
@@ -112,7 +112,7 @@ final class RedisTaskFields {
           TASK_ID,
           EXECUTION_ID,
           TOOL_NAME,
-          PRINCIPAL,
+          OWNER,
           ATTRIBUTES,
           ON_TAKEOVER,
           CREATED_AT,
@@ -149,7 +149,7 @@ final class RedisTaskFields {
     fields.put(TASK_ID, task.taskId());
     fields.put(EXECUTION_ID, task.executionId());
     fields.put(TOOL_NAME, request.toolName());
-    putIfPresent(fields, PRINCIPAL, request.owner());
+    putIfPresent(fields, OWNER, request.owner());
     fields.put(ATTRIBUTES, text(request.attributes()));
     fields.put(ON_TAKEOVER, request.onTakeover().name());
     fields.put(CREATED_AT, millis(request.createdAt()));
@@ -191,7 +191,7 @@ final class RedisTaskFields {
               required(fields, TOOL_NAME),
               tree(fields.get(ARGUMENTS)),
               capabilities == null ? null : object(CLIENT_CAPABILITIES, capabilities),
-              fields.get(PRINCIPAL),
+              fields.get(OWNER),
               object(ATTRIBUTES, required(fields, ATTRIBUTES)),
               TakeoverPolicy.valueOf(required(fields, ON_TAKEOVER)),
               instant(fields, CREATED_AT),

@@ -73,7 +73,7 @@ public final class RedisTaskStore implements TaskStore {
       end
       local function lost(now) return field('lease_expires_at') and abandoned(now) end
       local function owns(owner, named)
-        local stored = field('principal')
+        local stored = field('owner')
         if named == '1' then return stored == owner end
         return not stored
       end
@@ -107,16 +107,16 @@ public final class RedisTaskStore implements TaskStore {
           Long.class);
 
   /**
-   * Takes now, the lease owner and its deadline; counts one more attempt. Returns the task's
-   * fields, or none.
+   * Takes now, the lease owner and its deadline; counts one more attempt if an expired lease is
+   * replaced. Returns the task's fields, or none.
    */
   private static final DefaultRedisScript<String> CLAIM =
       fetching(
           """
           if not abandoned(ARGV[1]) then return false end
+          if field('lease_expires_at') then redis.call('HINCRBY', key, 'attempts', 1) end
           lease(ARGV[2], ARGV[3])
           redis.call('HSET', key, 'last_updated_at', ARGV[1])
-          redis.call('HINCRBY', key, 'attempts', 1)
           return fields()
           """);
 

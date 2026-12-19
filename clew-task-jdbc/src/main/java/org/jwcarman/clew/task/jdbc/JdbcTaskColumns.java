@@ -56,7 +56,7 @@ final class JdbcTaskColumns {
   static final String TOOL_NAME = "tool_name";
 
   /** Who the task belongs to, its opaque owner key; null when anonymous. */
-  static final String PRINCIPAL = "principal";
+  static final String OWNER = "owner";
 
   /** The task's free-form attributes, as JSON object text. */
   static final String ATTRIBUTES = "attributes";
@@ -118,7 +118,7 @@ final class JdbcTaskColumns {
           TASK_ID,
           EXECUTION_ID,
           TOOL_NAME,
-          PRINCIPAL,
+          OWNER,
           ATTRIBUTES,
           ON_TAKEOVER,
           CREATED_AT,
@@ -193,7 +193,7 @@ final class JdbcTaskColumns {
             required(row, TOOL_NAME),
             tree(row.getString(ARGUMENTS)),
             capabilities == null ? null : object(CLIENT_CAPABILITIES, capabilities),
-            row.getString(PRINCIPAL),
+            row.getString(OWNER),
             object(ATTRIBUTES, required(row, ATTRIBUTES)),
             TakeoverPolicy.valueOf(required(row, ON_TAKEOVER)),
             instant(row, CREATED_AT),

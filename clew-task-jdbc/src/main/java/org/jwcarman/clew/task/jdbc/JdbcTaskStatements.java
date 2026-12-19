@@ -24,9 +24,9 @@ import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.LEASE_EXPIRES_AT;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.LEASE_OWNER;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.NAMES;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OUTCOME;
+import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OWNER;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.PENDING_KEY;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.PENDING_REQUEST;
-import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.PRINCIPAL;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.STATE;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.STATUS_MESSAGE;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.TASK_ID;
@@ -86,11 +86,11 @@ final class JdbcTaskStatements {
   private static final String LOST =
       state(TaskState.WORKING) + AND + LIVE + AND + LEASE_EXPIRES_AT + " <= ?";
 
-  /** Takes the principal. */
-  private static final String NAMED = PRINCIPAL + SET;
+  /** Takes the owner. */
+  private static final String NAMED = OWNER + SET;
 
-  /** Matches only a task with no principal. */
-  private static final String ANONYMOUS = PRINCIPAL + " IS NULL";
+  /** Matches only a task with no owner. */
+  private static final String ANONYMOUS = OWNER + " IS NULL";
 
   /** The states a task can still leave. */
   private static final String NOT_TERMINAL =
@@ -142,8 +142,17 @@ final class JdbcTaskStatements {
             + ")";
     select = "SELECT " + columns + " FROM " + tableName + WHERE + TASK_ID + SET;
     selectLive = select + AND + LIVE;
+    // The attempts are set first: MySQL and MariaDB assign left to right, each assignment seeing
+    // the ones before it, so the old lease must still be in place when it is counted.
     claim =
         update
+            + ATTEMPTS
+            + " = "
+            + ATTEMPTS
+            + " + CASE WHEN "
+            + LEASE_EXPIRES_AT
+            + " IS NULL THEN 0 ELSE 1 END"
+            + COMMA
             + LEASE_OWNER
             + SET
             + COMMA
@@ -152,11 +161,6 @@ final class JdbcTaskStatements {
             + COMMA
             + LAST_UPDATED_AT
             + SET
-            + COMMA
-            + ATTEMPTS
-            + " = "
-            + ATTEMPTS
-            + " + 1"
             + BY_ID
             + ABANDONED;
     failAbandoned =

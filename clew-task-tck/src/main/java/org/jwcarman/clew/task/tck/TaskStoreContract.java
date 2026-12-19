@@ -86,6 +86,7 @@ public abstract class TaskStoreContract {
   private static final String NODE_PREFIX = "node-";
   private static final String EMPTY = "";
   private static final String ANONYMOUS_TASK_ID = "task-anonymous";
+  private static final String RESUMED_TASK_ID = "task-resumed";
   private static final Duration TTL = Duration.ofHours(1);
   private static final long EXPIRY_SECONDS = TTL.toSeconds();
   private static final Duration TIMEOUT = Duration.ofSeconds(30);
@@ -497,15 +498,15 @@ public abstract class TaskStoreContract {
     }
 
     /**
-     * Each claim counts one more attempt, the first included, and the count survives every other
-     * operation.
+     * Each claim that replaces an expired lease counts one more attempt, and the count survives
+     * every other operation.
      */
     @Test
     void claim_increments_attempts() {
       TaskStore store = store();
-      store.create(working(TASK_ID).withAttempts(0));
+      store.create(working(TASK_ID).withAttempts(0).withLease(other()));
 
-      TaskRecord first = store.claim(TASK_ID, own(), at(5)).orElseThrow();
+      TaskRecord first = store.claim(TASK_ID, own(), at(30)).orElseThrow();
       assertThat(first.attempts()).isEqualTo(1);
       assertThat(store.recordJournal(TASK_ID, own(), journal(TWO))).isTrue();
       assertThat(store.reportStatus(TASK_ID, own(), STATUS, at(6))).isTrue();
@@ -513,6 +514,38 @@ public abstract class TaskStoreContract {
 
       assertThat(second.attempts()).isEqualTo(2);
       assertThat(store.get(TASK_ID)).map(TaskRecord::attempts).contains(2);
+    }
+
+    /** Taking over a lease that has expired counts one more attempt: its execution was lost. */
+    @Test
+    void taking_over_an_expired_lease_counts_an_attempt() {
+      TaskRecord before = stored(leased(own()));
+
+      TaskRecord after = store().claim(TASK_ID, claim, at(30)).orElseThrow();
+
+      assertThat(after.attempts()).isEqualTo(before.attempts() + 1);
+      assertStored(before.claim(claim, at(30)));
+    }
+
+    /**
+     * A task with no lease, parked on a full node or resumed with no lease, was not running, so
+     * claiming it counts no attempt.
+     */
+    @Test
+    void a_parked_or_resumed_task_is_claimed_without_an_attempt() {
+      TaskRecord parked = stored(working(TASK_ID));
+      TaskRecord resumed = stored(waiting(RESUMED_TASK_ID, ALICE, KEY));
+      assertThat(store().resume(RESUMED_TASK_ID, ALICE, responses(KEY), null, at(3))).isPresent();
+
+      TaskRecord claimedParked = store().claim(TASK_ID, claim, at(5)).orElseThrow();
+      TaskRecord claimedResumed = store().claim(RESUMED_TASK_ID, claim, at(5)).orElseThrow();
+
+      assertThat(claimedParked.attempts()).isEqualTo(parked.attempts());
+      assertThat(claimedResumed.attempts()).isEqualTo(resumed.attempts());
+      assertThat(store().get(TASK_ID)).map(TaskRecord::attempts).contains(parked.attempts());
+      assertThat(store().get(RESUMED_TASK_ID))
+          .map(TaskRecord::attempts)
+          .contains(resumed.attempts());
     }
 
     /** A claim that does not apply counts no attempt. */
@@ -778,6 +811,57 @@ public abstract class TaskStoreContract {
       TaskRecord released = before.withLease(null);
       assertStored(released);
       assertApplied(store().claim(TASK_ID, claim, at(5)), released.claim(claim, at(5)));
+    }
+
+    /** A released task was handed over, not lost, so claiming it counts no attempt. */
+    @Test
+    void a_released_task_is_claimed_without_an_attempt() {
+      TaskRecord before = stored(leased(own()));
+      assertThat(store().releaseLease(TASK_ID, own())).isTrue();
+
+      TaskRecord after = store().claim(TASK_ID, claim, at(5)).orElseThrow();
+
+      assertThat(after.attempts()).isEqualTo(before.attempts());
+      assertStored(before.withLease(null).claim(claim, at(5)));
+    }
+
+    /** The lease's deadline is not checked: a held lease that has already expired is released. */
+    @Test
+    void a_held_lease_that_has_expired_is_still_released() {
+      Lease expired = new Lease(NODE_A, start().minusSeconds(1));
+      TaskRecord before = stored(leased(expired));
+
+      assertThat(store().releaseLease(TASK_ID, expired)).isTrue();
+
+      assertStored(before.withLease(null));
+    }
+
+    /**
+     * The task's ttl is not checked: a task past its ttl that the store still holds is released
+     * like any other, and the release never extends its life. A store may already have dropped it.
+     */
+    @Test
+    void a_release_on_a_task_past_its_ttl_never_extends_it() {
+      TaskRequest request = working(TASK_ID).request();
+      TaskRequest old =
+          new TaskRequest(
+              request.toolName(),
+              request.arguments(),
+              request.clientCapabilities(),
+              request.owner(),
+              request.attributes(),
+              request.onTakeover(),
+              start().minus(TTL).minusSeconds(1),
+              TTL);
+      Lease held = new Lease(NODE_A, start().minusSeconds(1));
+      store().create(TaskRecord.of(TASK_ID, "exec-old", old, journal(TWO)).withLease(held));
+
+      store().releaseLease(TASK_ID, held);
+
+      Optional<TaskRecord> after = store().get(TASK_ID);
+      assertThat(after.map(TaskRecord::lease)).isEmpty();
+      assertThat(after.map(task -> task.request().createdAt()))
+          .isIn(Optional.empty(), Optional.of(old.createdAt()));
     }
 
     /** The owner's earlier lease, renewed since, releases nothing. */
@@ -1494,6 +1578,74 @@ public abstract class TaskStoreContract {
     void an_unknown_task_is_not_cancelled() {
       assertThat(store().cancel(UNKNOWN, ALICE, at(11))).isFalse();
       assertThat(store().get(UNKNOWN)).isEmpty();
+    }
+  }
+
+  /**
+   * Owners are compared exactly, character for character: an owner that differs only in case, in a
+   * trailing space, or in how an accent is encoded is another owner. A store on a collation that
+   * folds case, pads spaces or normalizes text fails these.
+   */
+  @Nested
+  class Exact_owners {
+
+    /** The owner, with its accent as one precomposed character. */
+    private static final String OWNER = "jos\u00e9";
+
+    private static final String OTHER_CASE = "Jos\u00e9";
+    private static final String TRAILING_SPACE = "jos\u00e9 ";
+
+    /** The same name with the accent as a combining mark after a plain {@code e}. */
+    private static final String DECOMPOSED = "jose\u0301";
+
+    private final Lease lease = new Lease(NODE_B, at(60));
+
+    private void assertResumeRefused(String caller) {
+      TaskRecord before = stored(waiting(OWNER, KEY));
+
+      assertThat(store().resume(TASK_ID, caller, responses(KEY), lease, at(10))).isEmpty();
+
+      assertStored(before);
+      assertThat(store().resume(TASK_ID, OWNER, responses(KEY), lease, at(10))).isPresent();
+    }
+
+    private void assertCancelRefused(String caller) {
+      TaskRecord before = stored(working(TASK_ID, OWNER));
+
+      assertThat(store().cancel(TASK_ID, caller, at(11))).isFalse();
+
+      assertStored(before);
+      assertThat(store().cancel(TASK_ID, OWNER, at(11))).isTrue();
+    }
+
+    @Test
+    void a_resume_by_an_owner_differing_only_in_case_is_refused() {
+      assertResumeRefused(OTHER_CASE);
+    }
+
+    @Test
+    void a_resume_by_an_owner_differing_only_in_a_trailing_space_is_refused() {
+      assertResumeRefused(TRAILING_SPACE);
+    }
+
+    @Test
+    void a_resume_by_an_owner_differing_only_in_accent_composition_is_refused() {
+      assertResumeRefused(DECOMPOSED);
+    }
+
+    @Test
+    void a_cancel_by_an_owner_differing_only_in_case_is_refused() {
+      assertCancelRefused(OTHER_CASE);
+    }
+
+    @Test
+    void a_cancel_by_an_owner_differing_only_in_a_trailing_space_is_refused() {
+      assertCancelRefused(TRAILING_SPACE);
+    }
+
+    @Test
+    void a_cancel_by_an_owner_differing_only_in_accent_composition_is_refused() {
+      assertCancelRefused(DECOMPOSED);
     }
   }
 

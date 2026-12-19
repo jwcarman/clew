@@ -173,7 +173,7 @@
     {
       "name": "clew.tasks.max-attempts",
       "type": "int",
-      "description": "The most times a task is started; at least 1. The execution a task is created under counts, and so does each takeover; a takeover past the limit fails the task with \"Task exceeded its attempts\" instead of running it.",
+      "description": "The most times a task is started; at least 1. Its first execution counts, and so does each takeover of an expired lease; a takeover past the limit fails the task with \"Task exceeded its attempts\" instead of running it. Starting a task with no lease (parked, resumed on a full node, or released at shutdown) counts nothing.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
       "defaultValue": 5
     },

@@ -80,8 +80,9 @@ public interface TaskStore {
    *
    * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds no lease or
    * one that has expired at {@code now}. Effect: the lease becomes {@code lease}, the phase's
-   * {@code lastUpdatedAt} becomes {@code now}, and {@code attempts} grows by one. The status
-   * message, journal and input are kept. This is {@link TaskRecord#claim}.
+   * {@code lastUpdatedAt} becomes {@code now}, and {@code attempts} grows by one if the task held
+   * an (expired) lease, and stays as it is if it held none. The status message, journal and input
+   * are kept. This is {@link TaskRecord#claim}.
    *
    * @param taskId the task
    * @param lease the new lease
@@ -125,8 +126,10 @@ public interface TaskStore {
    * once: a node shutting down gracefully hands its tasks over without waiting for the leases to
    * expire.
    *
-   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
-   * Effect: the lease is cleared. Nothing else changes, not even {@code lastUpdatedAt}.
+   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked:
+   * neither the lease's deadline nor the task's ttl. Effect: the lease is cleared, so the next
+   * claim counts no attempt. Nothing else changes, not even {@code lastUpdatedAt}; a task past its
+   * ttl is released like any other, if the store still holds it, and its ttl is not extended.
    *
    * @param taskId the task
    * @param held the lease the caller runs under

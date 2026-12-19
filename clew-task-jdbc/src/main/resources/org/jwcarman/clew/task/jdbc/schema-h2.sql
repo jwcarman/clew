@@ -2,7 +2,7 @@ CREATE TABLE clew_task (
   task_id             VARCHAR(64)   NOT NULL PRIMARY KEY,
   execution_id        VARCHAR(64)   NOT NULL,
   tool_name           VARCHAR(255)  NOT NULL,
-  principal           VARCHAR(1024),
+  owner               VARCHAR(1024),
   attributes          CLOB NOT NULL,
   on_takeover         VARCHAR(16)   NOT NULL,
   created_at          BIGINT        NOT NULL,

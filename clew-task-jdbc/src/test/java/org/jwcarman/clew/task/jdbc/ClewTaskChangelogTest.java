@@ -46,10 +46,10 @@ class ClewTaskChangelogTest {
   /** The released checksums, by change set id, with the default table name. */
   static final Map<String, String> CHECKSUMS =
       Map.of(
-          "clew-task-1-postgresql", "9:49bc9fb3d2dcd89af11acad76e9df873",
-          "clew-task-1-mysql", "9:e099beea9598fdd123504cf019490171",
-          "clew-task-1-h2", "9:4dbcf4c25a7cfcd35e532664909b5fa4",
-          "clew-task-1-mariadb", "9:6f2aa6906c2bf673b1063431142fd041");
+          "clew-task-1-postgresql", "9:92cc571769c7a3ee56413a2a092f1e71",
+          "clew-task-1-mysql", "9:77e0e6a94241c9743f60a2d1a3d6feaf",
+          "clew-task-1-h2", "9:08382086a9c4868837e57a61dcdaec23",
+          "clew-task-1-mariadb", "9:54533597b8ce47e9e3718d8a66cb47c2");
 
   private static final String TABLE_PARAMETER = "clew_task_table";
 

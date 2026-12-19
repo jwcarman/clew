@@ -7,7 +7,7 @@
 #
 # Each change set applies the plain schema script beside this file, so the two never differ.
 # Times are epoch milliseconds, and expires_at is created_at + ttl_ms; the JSON columns hold
-# TaskJson text. On MySQL (8.0 or later) the table uses utf8mb4_0900_bin, so that IDs, principals
+# TaskJson text. On MySQL (8.0 or later) the table uses utf8mb4_0900_bin, so that IDs, owners
 # and keys compare exactly, as on the other databases, rather than ignoring case and accents.
 # MariaDB (10.6 or later) has one schema for every version, with utf8mb4_nopad_bin
 # (MariaDB 10.2 or later), because utf8mb4_0900_bin exists only from MariaDB 11.4.5. It compares

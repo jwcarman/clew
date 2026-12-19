@@ -441,12 +441,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once; a `FAIL` task keeps its lease until it expires and is then failed, since its work must
   not be replayed. Under Spring Boot the runner closes as the context stops, after the web server
   and before the Redis connection factory, so the store can still release the leases.
-- Attempt limit. A task is started at most `clew.tasks.max-attempts` times: the execution it is
-  created under counts, and so does every claim, the first claim of a task parked on a full node
-  included. A claim past the limit fails the task with -32603 "Task exceeded its attempts", under
-  the lease it just took, instead of running it, logged at WARN; a step that crashes its node or
-  always outlives its lease is not replayed for the task's whole ttl. A resume after input
-  counts no attempt.
+- Attempt limit. A task is started at most `clew.tasks.max-attempts` times: its first execution
+  counts, and so does each takeover of an expired lease. A takeover past the limit fails the task
+  with -32603 "Task exceeded its attempts", under the lease it just took, instead of running it,
+  logged at WARN; a step that crashes its node or always outlives its lease is not replayed for the
+  task's whole ttl. Starting a task with no lease (parked on a full node, resumed after input on
+  one, or released by a node shutting down) counts no attempt, since nothing crashed.
 - Task request context. After the handoff a task runs on a background virtual thread with no request
   context: no Spring `SecurityContext`, no request attributes and no MDC, on every node, the node
   that created the task included. The handler starts again from the top there, so its code before
@@ -479,7 +479,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for an ID that exists. A task's owner (`TaskRequest.owner`, null for anonymous) is an opaque
   string that `resume` and `cancel` compare exactly. `TaskRequest` carries `attributes`, a JSON
   object (empty when unused, never null) that a store keeps and returns untouched.
-  `TaskRecord.attempts` counts how often the task was started, and `claim` adds one. `releaseLease`
+  `TaskRecord.attempts` counts the takeovers of an expired lease: `claim` adds one when it
+  replaces an expired lease, and none when the task has no lease. `releaseLease`
   clears a running task's lease under the lease that holds it. The names of `TaskState` and
   `TakeoverPolicy` are stored, so they are frozen, and a test pins them. After 1.0, `TaskStore`
   gains no abstract method: a new operation arrives as a `default` method that keeps today's
@@ -510,8 +511,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     least 1);
   - `clew.tasks.status-interval`: the least time between two status message writes of one
     execution (default `1s`, positive);
-  - `clew.tasks.max-attempts`: the most times a task is started, its first execution and every
-    claim counted (default `5`, at least 1);
+  - `clew.tasks.max-attempts`: the most times a task is started, its first execution and each
+    takeover of an expired lease counted (default `5`, at least 1);
   - `clew.tasks.store`: `memory`, `redis` or `jdbc` (see the store modules below).
 
   A value that fails these rules fails startup with a message naming the property. An app with no
@@ -536,23 +537,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sets the key prefix (default `clew:task:`). Without a connection factory, startup fails naming
   the cause unless `clew.tasks.store=memory`.
 - `clew-task-jdbc`: a JDBC `TaskStore` (`org.jwcarman.clew.task.jdbc.JdbcTaskStore`, public API)
-  that shares tasks between nodes and keeps them across restarts. Each task is one row with a
-  column for every part of the task; times are epoch milliseconds and the JSON trees are text.
-  Every operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets
-  only the columns it changes, so a lease renewal does not rewrite the journal. Each call runs in
-  a transaction of its own, so a task created inside an application transaction is kept even if
-  that transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or
-  later and H2 ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; the store never
-  runs DDL. The `principal` column holds the task's owner, `attributes` its attributes as JSON
-  text, and `attempts` its attempt count. Concurrent creates of one ID that deadlock on MySQL or
-  MariaDB (InnoDB, SQLState 40001) are tried again, at most five times in all, so the losers fail
-  as "Task already exists" rather than with a deadlock. A task whose ttl is up reads as absent,
-  and expired rows
-  are deleted after a task is created, at most once a minute; a failed sweep is logged and does
+  that shares tasks between nodes and keeps them across restarts. Each task is one row with a column
+  for every part of the task; times are epoch milliseconds and the JSON trees are text. Every
+  operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets only the
+  columns it changes, so a lease renewal does not rewrite the journal. Each call runs in a
+  transaction of its own, so a task created inside an application transaction is kept even if that
+  transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2
+  ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; the store never runs DDL. The `owner`
+  column holds the task's owner, `attributes` its attributes as JSON text, and `attempts` its
+  takeovers of an expired lease. Concurrent creates of one ID that deadlock on MySQL or MariaDB
+  (InnoDB, SQLState 40001) are tried again, at most five times in all, so the losers fail as "Task
+  already exists" rather than with a deadlock. A task whose ttl is up reads as absent, and expired
+  rows are deleted after a task is created, at most once a minute; a failed sweep is logged and does
   not fail the create. With `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the
-  task store. `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an
-  identifier, optionally schema-qualified). Without a `DataSource`, startup fails naming the cause
-  unless `clew.tasks.store=memory`.
+  task store. `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier,
+  optionally schema-qualified). Without a `DataSource`, startup fails naming the cause unless
+  `clew.tasks.store=memory`.
 - The JDBC task table is created automatically. `clew-task-jdbc` ships the Liquibase changelog
   `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml`, with one change set each for
   PostgreSQL, MySQL, MariaDB and H2 (ids `clew-task-1-<dbms>`, author `clew`) that applies the plain

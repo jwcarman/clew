@@ -114,6 +114,27 @@ class StoreRetryTest {
   }
 
   @Test
+  void a_write_after_the_stop_is_retried_though_the_execution_is_stopped() {
+    StoreRetry retry = new StoreRetry(clock, sleeps::add);
+    execution.abandon();
+
+    assertThatThrownBy(() -> retry.writeAfterStop(execution, this::failing))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("store down 3");
+    assertThat(sleeps).containsExactly(Duration.ofMillis(50), Duration.ofMillis(200));
+  }
+
+  @Test
+  void a_write_after_the_stop_that_applies_on_a_retry_returns_true() {
+    StoreRetry retry = new StoreRetry(clock, sleeps::add);
+    execution.abandon();
+
+    assertThat(retry.writeAfterStop(execution, () -> calls.incrementAndGet() > 1 || failing()))
+        .isTrue();
+    assertThat(sleeps).containsExactly(Duration.ofMillis(50));
+  }
+
+  @Test
   void the_newest_lease_bounds_the_retries() {
     StoreRetry retry = new StoreRetry(clock, sleeps::add);
     // The own lease has 100 ms left, but a renewal the store may have applied has longer.

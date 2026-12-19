@@ -570,7 +570,7 @@ class JdbcTaskStoreTest {
       TaskRecord read = store.get(TASK_ID).orElseThrow();
 
       assertThat(column("client_capabilities", String.class)).isNull();
-      assertThat(column("principal", String.class)).isNull();
+      assertThat(column("owner", String.class)).isNull();
       assertThat(read.request().clientCapabilities()).isNull();
       assertThat(read.request().arguments()).isNull();
       assertThat(read.request().owner()).isNull();
@@ -583,7 +583,7 @@ class JdbcTaskStoreTest {
 
       store.create(task);
 
-      assertThat(column("principal", String.class)).isEqualTo(ALICE);
+      assertThat(column("owner", String.class)).isEqualTo(ALICE);
       assertThat(column("state", String.class)).isEqualTo("WORKING");
       assertThat(column("on_takeover", String.class)).isEqualTo("RESUME");
       assertThat(column("created_at", Long.class)).isEqualTo(NOW.toEpochMilli());
@@ -604,12 +604,15 @@ class JdbcTaskStoreTest {
     }
 
     @Test
-    void a_claim_counts_its_attempt_in_the_row() {
+    void a_claim_counts_its_attempt_in_the_row_only_over_an_expired_lease() {
       store.create(task(TASK_ID));
 
       store.claim(TASK_ID, OWN, NOW);
+      assertThat(column("attempts", Integer.class)).isZero();
+      store.claim(TASK_ID, NEXT, OWN.expiresAt());
 
       assertThat(column("attempts", Integer.class)).isOne();
+      assertThat(column("lease_expires_at", Long.class)).isEqualTo(NEXT.expiresAt().toEpochMilli());
     }
   }
 

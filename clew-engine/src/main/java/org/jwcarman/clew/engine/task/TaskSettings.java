@@ -48,9 +48,10 @@ public record TaskSettings(
    * @param maxRunning the most executions this node runs at once ({@code max-running}); at least 1
    * @param statusInterval the least time between an execution's progress status writes ({@code
    *     status-interval})
-   * @param maxAttempts the most times a task is started ({@code max-attempts}); at least 1. The
-   *     execution a task is created under counts, and so does each claim; a claim past the limit
-   *     fails the task instead of running it
+   * @param maxAttempts the most times a task is started ({@code max-attempts}); at least 1. Its
+   *     first execution counts, and so does each takeover of an expired lease; a takeover past the
+   *     limit fails the task instead of running it. Starting a task with no lease (parked, resumed
+   *     on a full node, or released by a node shutting down) counts no attempt
    */
   public record Limits(int maxRunning, Duration statusInterval, int maxAttempts) {
 

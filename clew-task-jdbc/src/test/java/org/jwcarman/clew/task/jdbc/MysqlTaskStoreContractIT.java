@@ -65,7 +65,7 @@ class MysqlTaskStoreContractIT extends TaskStoreContract {
     private final Instant now = clock().instant().truncatedTo(ChronoUnit.MILLIS);
 
     @Test
-    void a_principal_differing_only_in_case_owns_nothing() {
+    void an_owner_differing_only_in_case_owns_nothing() {
       store.create(JdbcFixture.task(TASK_ID, ALICE, now, TTL));
 
       assertThat(store.cancel(TASK_ID, "ALICE", now)).isFalse();
