@@ -53,8 +53,7 @@ Protocol (MCP) servers. It succeeds mocapi.
 
 **Non-goals (1.0)** These are deferred, and the design leaves room for
 each:
-- authorization guards;
-- MCP Apps;
+- MCP Apps and A2UI: on the roadmap, timing undecided (James, 2026-12-18);
 - prompt template engines beyond Spring's placeholder syntax (Mustache and
   others);
 - an actuator endpoint;
@@ -707,7 +706,9 @@ The `Mcp-Name: <taskId>` routing header for task methods sits in
   with Micrometer's `ContextSnapshot` (context-propagation, the library
   Spring uses) propagating every registered thread-local context, such as
   the security and observation context.
-- **Status mapping.** Unknown method gets `404`. Once a response has
+- **Status mapping.** Unknown method gets `404`. Client errors (-32700,
+  -32600, -32602, -32020, -32021, -32022) get `400`; the server's own
+  errors get `200`, the error in the body. Once a response has
   committed as SSE, errors are delivered in the stream.
 - **`notifications/cancelled`.** Honoured only from an authenticated
   caller (the servlet `Principal`'s name) for a request the same principal
@@ -801,13 +802,14 @@ Native is a first-class target, not a follow-up.
 
 ## 15. Clean authorship rule
 
-clew must not contain code copied from mocapi or ripcurl.
+clew must not contain code copied verbatim from mocapi or ripcurl.
 - The inputs are the MCP spec, the conformance suite, and this design
   document.
-- mocapi's ADRs and design docs may be read for ideas. mocapi's source
-  code and tests are not used as input while writing clew.
-- Builders, human or agent, must not open mocapi or ripcurl source files
-  while implementing clew.
+- mocapi's source, tests, ADRs and design docs may be read as prior art
+  (James, 2026-12-18), for example its transports. Ideas and approaches
+  carry over; code and comments are written fresh for clew, never pasted
+  or transcribed.
+- ripcurl source is still not opened.
 - Model types are written from `schema.ts` and `schema.json` (§3), not
   copied from mocapi.
 
@@ -853,11 +855,12 @@ separate deliverable from the code.
 
 ## 20. After 1.0
 
-These are candidates for 1.x, roughly in order:
-- guards (per-tool authorization);
+These are candidates for 1.x, roughly in order (guards moved into 1.0 with `clew-who`, James 2026-12-18):
 - push notifications for tasks;
-- MCP Apps;
+- MCP Apps and A2UI, unless scheduled before 1.0;
 - more prompt template engines (Mustache first);
 - an actuator endpoint;
+- store-synced clocks: a `Clock` that tracks Redis or database time, so
+  nodes agree on "now" without relying on NTP (James, 2026-12-18);
 - the March 2027 spec, if adopted, which is additive under the 12-month
   deprecation policy.

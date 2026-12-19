@@ -41,6 +41,11 @@ class ErrorStatusTest {
     }
 
     @Test
+    void invalid_params_is_400() {
+      assertThat(ErrorStatus.httpStatus(ErrorCodes.INVALID_PARAMS)).isEqualTo(400);
+    }
+
+    @Test
     void header_mismatch_is_400() {
       assertThat(ErrorStatus.httpStatus(ErrorCodes.HEADER_MISMATCH)).isEqualTo(400);
     }
@@ -67,7 +72,7 @@ class ErrorStatusTest {
 
     @Test
     void every_other_error_is_200() {
-      List<Integer> codes = List.of(ErrorCodes.INVALID_PARAMS, ErrorCodes.INTERNAL_ERROR, -32000);
+      List<Integer> codes = List.of(ErrorCodes.INTERNAL_ERROR, -32000, -32010);
 
       assertThat(codes).isNotEmpty().allMatch(code -> ErrorStatus.httpStatus(code) == 200);
     }
