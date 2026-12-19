@@ -833,3 +833,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default that does not fit its type, bounds or choices fail with the record and component named.
   Each distinct options value costs one schema compile, so options built from per-call data are
   compiled on every request.
+- Spring method security on handlers (`clew-spring-boot-autoconfigure`). `@PreAuthorize`,
+  `@PostAuthorize`, `@PreFilter`, `@PostFilter`, `@Secured` and JSR-250 work on tools, prompts,
+  resources, templates and completers, enforced by clew with Spring's authorization managers; no
+  proxy is needed. Lists leave out what the caller may not use, and a hidden handler gives the
+  unknown-name error. A denial during a call is -32001 `Forbidden` (`ErrorCodes.FORBIDDEN`). Access
+  to a task is decided once, at acceptance.
+- `IdentityAuthentications`, a replaceable bean that rebuilds a Spring `Authentication` from a
+  `ClewIdentity` for task runs and stdio: anonymous, a synthetic `Jwt` converted by the
+  application's `JwtAuthenticationConverter` (authorities from `clew.oauth2.identity-claims`), or a
+  plain token.

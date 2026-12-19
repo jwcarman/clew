@@ -768,9 +768,12 @@ task's status message is its error's message.
 - **Takeover runs with identity only.** A replay on another node has no
   live request and no access token. The handler sees a `ClewIdentity`
   (issuer, subject, and a snapshot of non-sensitive claims chosen by
-  configuration), not a rebuilt Spring `Authentication`. A tool that needs
-  a fresh downstream token can't get one after takeover, so it declares
-  `onTakeover = FAIL`.
+  configuration). With Spring Security present (§11, method security), the
+  run's `SecurityContext` holds an `Authentication` rebuilt from that
+  identity by `IdentityAuthentications`, so downstream secured beans see
+  the owner. It is a conversion hook, not a guard SPI, and carries no
+  token. A tool that needs a fresh downstream token can't get one after
+  takeover, so it declares `onTakeover = FAIL`.
 
 ### 9.4 Cancellation (James, 2026-12-18)
 
@@ -915,6 +918,23 @@ Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
   request headers. `clew.oauth2.resource` may hold no user information, query or fragment.
 - Not in 1.0: Dynamic Client Registration, scope guards, opaque tokens, DPoP, and acting as an
   OAuth2 client for upstream APIs (use Spring's OAuth2 client, never the incoming token).
+
+### Method security (M7a)
+
+Handlers honour Spring's own annotations; there are no clew annotations and no guard SPI.
+
+| # | Decision |
+|---|---|
+| 1 | Spring evaluates: its authorization managers and expression handler, with the app's `RoleHierarchy`, `GrantedAuthorityDefaults` and `@bean` references |
+| 2 | An expression with any `#variable` is argument-dependent: listed to everyone, checked at call time. Others also filter lists |
+| 3 | clew enforces every annotation itself; no proxy detection. An app proxy as well means double evaluation. `@HandleAuthorizationDenied` is ignored |
+| 4 | Hidden = the unknown-name error. A denial during a call is -32001 `Forbidden`, no data, through a `ClewExceptionTranslator<AccessDeniedException>` |
+| 5 | A live request uses the `SecurityContextHolder`; task runs and stdio use a rebuilt `Authentication` |
+| 6 | `IdentityAuthentications` (replaceable) rebuilds from `ClewIdentity`: anonymous, a synthetic `Jwt` (authorities from `clew.oauth2.identity-claims`), or a plain token |
+| 7 | Tasks: decided once at acceptance; `@PostAuthorize`, `@PostFilter`, `@PreFilter` and argument-dependent expressions on `@ClewTask` tools fail startup |
+| 8 | Spring Security absent: open gates, no cost. Present: a gate per handler; denials go to the app's `AuthorizationEventPublisher` |
+| 9 | Lists assemble an array of shared descriptor nodes per caller; the encoded-bytes cache is deferred to M9 |
+| 10 | A denied completer returns the empty result; stdio lists only what anonymous callers may use |
 
 ## 12. Observability
 
