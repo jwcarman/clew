@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -111,7 +112,40 @@ class ToolSchemaAnnotationsTest {
 
   record Component(@Size(min = 4) String code, Bean bean) {}
 
+  record Sizes(
+      @Size(max = 10) String maxOnly,
+      @NotBlank @Size(max = 10) String blankThenSize,
+      @Size(max = 10) @NotBlank String sizeThenBlank,
+      @NotBlank @Size(min = 3, max = 10) String bigMin,
+      @NotEmpty @Size(max = 4) List<String> items,
+      @Size(max = 5) Address address) {}
+
+  record Address(String street) {}
+
   static class Tools {
+    @ClewTool
+    public Sizes sizes(Sizes value) {
+      return value;
+    }
+
+    @ClewTool
+    public String sized(
+        @Size(max = 10) String maxOnly,
+        @NotBlank @Size(max = 10) String blankThenSize,
+        @Size(max = 10) @NotBlank String sizeThenBlank,
+        @NotBlank @Size(min = 3, max = 10) String bigMin,
+        @NotEmpty @Size(max = 4) List<String> items,
+        @Size(max = 5) Address address,
+        Address shared) {
+      return "";
+    }
+
+    @ClewTool
+    public String described(
+        @ClewParam(description = "from clew") @Schema(description = "from swagger") String both) {
+      return both;
+    }
+
     @ClewTool
     public String parameters(
         @NotBlank String blank,
@@ -341,6 +375,55 @@ class ToolSchemaAnnotationsTest {
       assertThat(schema.at("/properties/shortish/maxLength").asInt()).isEqualTo(4);
       assertThat(schema.at("/properties/shortish/type").valueStream().map(JsonNode::asString))
           .containsExactly("string", "null");
+    }
+  }
+
+  @Nested
+  class Size_and_not_blank {
+
+    private final JsonNode parameters = generator.inputSchema(signature("sized"));
+
+    @Test
+    void a_size_with_only_a_maximum_writes_only_the_maximum() {
+      JsonNode maxOnly = parameters.at("/properties/maxOnly");
+
+      assertThat(maxOnly.has("minLength")).isFalse();
+      assertThat(maxOnly.get("maxLength").asInt()).isEqualTo(10);
+      assertThat(maxOnly).isEqualTo(properties("sizes").get("maxOnly"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"blankThenSize", "sizeThenBlank", "bigMin", "items"})
+    void not_blank_and_size_give_the_component_keywords_in_either_order(String name) {
+      assertThat(parameters.at("/properties/" + name)).isEqualTo(properties("sizes").get(name));
+    }
+
+    @Test
+    void the_minimum_is_a_positive_size_minimum_else_the_one_not_blank_implies() {
+      assertThat(parameters.at("/properties/blankThenSize/minLength").asInt()).isEqualTo(1);
+      assertThat(parameters.at("/properties/sizeThenBlank/minLength").asInt()).isEqualTo(1);
+      assertThat(parameters.at("/properties/bigMin/minLength").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void a_size_on_a_parameter_of_unknown_type_writes_no_keyword() {
+      JsonNode address = parameters.at("/properties/address");
+
+      assertThat(address.has("$ref")).isTrue();
+      assertThat(address.has("maxLength")).isFalse();
+      assertThat(address.has("maxItems")).isFalse();
+      assertThat(address.has("maxProperties")).isFalse();
+    }
+  }
+
+  @Nested
+  class Description_precedence {
+
+    @Test
+    void clew_param_description_wins_over_schema_description() {
+      JsonNode schema = generator.inputSchema(signature("described"));
+
+      assertThat(schema.at("/properties/both/description").asString()).isEqualTo("from clew");
     }
   }
 }

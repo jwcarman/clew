@@ -45,15 +45,16 @@ final class JakartaParameterKeywords {
 
   static void apply(Parameter parameter, ObjectNode schema) {
     String type = AnnotationModules.typeOf(schema);
+    int minimumSize = 0;
+    int maximumSize = Integer.MAX_VALUE;
+    boolean notEmpty = false;
     for (Annotation annotation : parameter.getAnnotations()) {
       switch (annotation) {
-        case NotBlank _ -> schema.put(lengthKeyword(type, "min"), 1);
-        case NotEmpty _ -> schema.put(lengthKeyword(type, "min"), 1);
+        case NotBlank _ -> notEmpty = "string".equals(type);
+        case NotEmpty _ -> notEmpty = true;
         case Size size -> {
-          schema.put(lengthKeyword(type, "min"), size.min());
-          if (size.max() != Integer.MAX_VALUE) {
-            schema.put(lengthKeyword(type, "max"), size.max());
-          }
+          minimumSize = size.min();
+          maximumSize = size.max();
         }
         case Min min -> schema.put("minimum", BigDecimal.valueOf(min.value()));
         case Max max -> schema.put("maximum", BigDecimal.valueOf(max.value()));
@@ -74,12 +75,22 @@ final class JakartaParameterKeywords {
         }
       }
     }
+    // As the victools module: a positive @Size minimum, else the one @NotEmpty or @NotBlank imply.
+    int minimum = minimumSize > 0 ? minimumSize : notEmpty ? 1 : 0;
+    if (type != null) {
+      if (minimum > 0) {
+        schema.put(lengthKeyword(type, "min"), minimum);
+      }
+      if (maximumSize != Integer.MAX_VALUE) {
+        schema.put(lengthKeyword(type, "max"), maximumSize);
+      }
+    }
   }
 
   /** The length keyword of the schema's type: characters, items or properties. */
   private static String lengthKeyword(String type, String bound) {
     String unit =
-        switch (type == null ? "" : type) {
+        switch (type) {
           case "array" -> "Items";
           case "object" -> "Properties";
           default -> "Length";
