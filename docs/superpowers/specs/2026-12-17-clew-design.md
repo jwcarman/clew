@@ -54,7 +54,6 @@ Protocol (MCP) servers. It succeeds mocapi.
 **Non-goals (1.0)** These are deferred, and the design leaves room for
 each:
 - authorization guards;
-- MCP Apps;
 - prompt template engines beyond Spring's placeholder syntax (Mustache and
   others);
 - an actuator endpoint;
@@ -779,7 +778,6 @@ separate deliverable from the code.
 
 These are candidates for 1.x, roughly in order (guards moved into 1.0 with `clew-who`, James 2026-12-18):
 - push notifications for tasks;
-- MCP Apps;
 - more prompt template engines (Mustache first);
 - an actuator endpoint;
 - store-synced clocks: a `Clock` that tracks Redis or database time, so
