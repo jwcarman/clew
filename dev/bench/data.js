@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797668536341,
+  "lastUpdate": 1797688758348,
   "repoUrl": "https://github.com/jwcarman/clew",
   "entries": {
     "Clew request path": [
@@ -40,6 +40,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyTools",
             "value": 121.0952352368883,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jwcarman@gmail.com",
+            "name": "James Carman",
+            "username": "jwcarman"
+          },
+          "committer": {
+            "email": "jwcarman@gmail.com",
+            "name": "James Carman",
+            "username": "jwcarman"
+          },
+          "distinct": true,
+          "id": "6ee799ab96d0e2c037040ef3449d6cf43c5d61cd",
+          "message": "Merge branch 'schemas-6c'\n\nMilestone 6c: schemas and forms.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-19T08:55:55-05:00",
+          "tree_id": "cf834f8ea8a3ff78df2d77602272be22ddf8af5e",
+          "url": "https://github.com/jwcarman/clew/commit/6ee799ab96d0e2c037040ef3449d6cf43c5d61cd"
+        },
+        "date": 1797688757749,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArguments",
+            "value": 2.426421011853047,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallRecordArgument",
+            "value": 6.673497655297685,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyTools",
+            "value": 97.09795550927886,
             "unit": "us/op",
             "extra": "iterations: 5\nforks: 3\nthreads: 1"
           }
