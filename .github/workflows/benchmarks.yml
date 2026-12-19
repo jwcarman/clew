@@ -38,6 +38,8 @@ concurrency:
 
 jobs:
   benchmarks:
+    # A dispatch from another branch must not write its results into the history main is compared with.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Pushes the history to the benchmarks branch, which is why it, and only it, may write.
@@ -58,6 +60,16 @@ jobs:
 
       - name: Build the benchmarks
         run: ./mvnw -B -ntp -pl clew-benchmarks -am -DskipTests -DskipITs package
+
+      - name: Check that all three benchmarks are registered
+        # The benchmark classes are compiled in a separate pass named by *Benchmark.java; one that
+        # slipped out of it would silently never run.
+        run: |
+          java -jar clew-benchmarks/target/clew-benchmarks.jar -l > benchmark-list.txt
+          cat benchmark-list.txt
+          for name in toolsCallNoArguments toolsCallRecordArgument toolsListFiftyTools; do
+            grep -q "\.$name\$" benchmark-list.txt || { echo "Missing benchmark: $name"; exit 1; }
+          done
 
       - name: Run the benchmarks
         run: java -jar clew-benchmarks/target/clew-benchmarks.jar -rf json -rff jmh-result.json

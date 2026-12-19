@@ -18,8 +18,6 @@ package org.jwcarman.clew.benchmarks;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.jwcarman.clew.engine.ClewEngine;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -31,35 +29,36 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 
-/** {@code tools/list} through {@code ClewEngine.handle} with fifty tools registered. */
+/** {@code tools/list} over the whole request path below HTTP with fifty tools registered. */
 @State(Scope.Benchmark)
-@BenchmarkMode({Mode.Throughput, Mode.AverageTime})
+@BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
-@Fork(3)
+@Fork(
+    value = 3,
+    jvmArgs = {"-Xms1g", "-Xmx1g"})
 @Warmup(iterations = 3, time = 2)
 @Measurement(iterations = 5, time = 2)
 public class ToolListBenchmark {
 
   private static final int TOOLS = 50;
 
-  private ClewEngine engine;
-  private JsonRpcRequest list;
+  private Exchange list;
 
-  /** Registers fifty tools, each with the nested-record schema, and checks the first call. */
+  /** Registers fifty tools, each with the nested-record schema, and checks all fifty are listed. */
   @Setup
   public void setUp() {
-    engine =
+    ClewEngine engine =
         Fixtures.engine(
             IntStream.range(0, TOOLS)
                 .mapToObj(i -> Fixtures.renamed("placeOrder", "place-order-%02d".formatted(i)))
                 .toList());
-    list = Fixtures.toolsList();
-    Fixtures.requireResult(engine, list);
+    list = new Exchange(engine, Fixtures.toolsList());
+    list.requireTools(TOOLS);
   }
 
-  /** Lists every tool. */
+  /** Lists every tool and encodes the listing, so its size counts. */
   @Benchmark
-  public JsonRpcResponse toolsListFiftyTools() {
-    return Fixtures.call(engine, list);
+  public byte[] toolsListFiftyTools() {
+    return list.run();
   }
 }

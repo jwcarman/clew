@@ -20,14 +20,10 @@ import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import org.jwcarman.clew.engine.ClewEngine;
-import org.jwcarman.clew.engine.RequestContext;
-import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
@@ -41,14 +37,17 @@ import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
 import org.jwcarman.clew.model.ProtocolVersion;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Builds the engine, the requests and the call that the benchmarks share, without Spring. */
+/** Builds the engine and the request bytes that the benchmarks share, without Spring. */
 final class Fixtures {
 
-  private static final JsonMapper JSON = JsonMapper.builder().build();
+  /** Clew's own mapper, which writes only the MCP wire. */
+  private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
+
+  /** The application's mapper, standing in for Boot's: it binds and writes every typed value. */
+  private static final JsonMapper APP = JsonMapper.builder().build();
 
   private static final String VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
   private static final String CAPABILITIES_KEY = "io.modelcontextprotocol/clientCapabilities";
@@ -56,7 +55,9 @@ final class Fixtures {
   private Fixtures() {}
 
   /**
-   * Returns an engine whose registry holds the given tools, wired as the auto-configuration does.
+   * Returns an engine whose registry holds the given tools, wired as the auto-configuration does:
+   * the wire mapper for the wire and the application mapper for every typed value. When {@code
+   * ClewEngineAutoConfiguration} changes how it builds these, change this to match.
    */
   static ClewEngine engine(List<RegisteredTool> tools) {
     ToolRegistry registry = new ToolRegistry();
@@ -64,16 +65,16 @@ final class Fixtures {
     ExceptionTranslators translators = new ExceptionTranslators(List.of());
     Replay replay =
         new Replay(
-            new RequestStateCodec(ReplayKeys.ephemeral(), JSON),
-            new Round.Services(new ElicitationShapes(JSON), JSON, JSON, ReplaySettings.DEFAULTS),
+            new RequestStateCodec(ReplayKeys.ephemeral(), WIRE),
+            new Round.Services(new ElicitationShapes(APP), APP, WIRE, ReplaySettings.DEFAULTS),
             Clock.systemUTC());
     MethodRegistry methods = new MethodRegistry();
     new ToolHandlers(
             registry,
-            new ToolResultMapper(JSON),
+            new ToolResultMapper(APP),
             translators,
-            new HandlerFailures(translators, JSON, JSON),
-            JSON,
+            new HandlerFailures(translators, WIRE, APP),
+            WIRE,
             replay)
         .registerWith(methods);
     return new ClewEngine(methods);
@@ -97,60 +98,45 @@ final class Fixtures {
             original.handler()));
   }
 
-  /** Returns a context for a request of the current protocol version. */
-  static RequestContext context() {
-    return RequestContext.of(
-        new RequestMeta(ProtocolVersion.CURRENT, JSON.createObjectNode(), null));
+  /** Returns the codec the transports use. */
+  static JsonRpcCodec codec() {
+    return new JsonRpcCodec(WIRE);
   }
 
-  /** Returns a {@code tools/call} request; {@code arguments} may be null. */
-  static JsonRpcRequest toolsCall(String name, JsonNode arguments) {
+  /** Returns the wire mapper, for the harness to read what the engine wrote. */
+  static JsonMapper wire() {
+    return WIRE;
+  }
+
+  /** Returns the request bytes of a {@code tools/call}; {@code arguments} may be null. */
+  static byte[] toolsCall(String name, String arguments) {
     ObjectNode params = baseParams();
     params.put("name", name);
     if (arguments != null) {
-      params.set("arguments", arguments);
+      params.set("arguments", APP.readTree(arguments));
     }
-    return new JsonRpcRequest(JSON.getNodeFactory().numberNode(1), "tools/call", params);
+    return request("tools/call", params);
   }
 
-  /** Returns a {@code tools/list} request. */
-  static JsonRpcRequest toolsList() {
-    return new JsonRpcRequest(JSON.getNodeFactory().numberNode(1), "tools/list", baseParams());
+  /** Returns the request bytes of a {@code tools/list}. */
+  static byte[] toolsList() {
+    return request("tools/list", baseParams());
   }
 
-  /** Returns the JSON mapper the fixtures use to build arguments. */
-  static JsonMapper json() {
-    return JSON;
-  }
-
-  /** Runs the request once through the engine and returns what it answered, or null if nothing. */
-  static JsonRpcResponse call(ClewEngine engine, JsonRpcRequest request) {
-    CapturingSink sink = new CapturingSink();
-    engine.handle(request, context(), sink);
-    return sink.response();
-  }
-
-  /**
-   * Fails unless the request gets a result that is not a tool error, so a broken fixture stops the
-   * run instead of timing an error path.
-   */
-  static void requireResult(ClewEngine engine, JsonRpcRequest request) {
-    JsonRpcResponse response = call(engine, request);
-    if (!(response instanceof JsonRpcResult(JsonNode _, JsonNode result))) {
-      throw new IllegalStateException(
-          "The first " + request.method() + " did not return a result: " + response);
-    }
-    if (result.path("isError").asBoolean(false)) {
-      throw new IllegalStateException(
-          "The first " + request.method() + " returned a tool error: " + result);
-    }
+  private static byte[] request(String method, ObjectNode params) {
+    ObjectNode request = WIRE.createObjectNode();
+    request.put("jsonrpc", "2.0");
+    request.put("id", 1);
+    request.put("method", method);
+    request.set("params", params);
+    return WIRE.writeValueAsBytes(request);
   }
 
   private static ObjectNode baseParams() {
-    ObjectNode meta = JSON.createObjectNode();
+    ObjectNode meta = WIRE.createObjectNode();
     meta.put(VERSION_KEY, ProtocolVersion.CURRENT);
-    meta.set(CAPABILITIES_KEY, JSON.createObjectNode());
-    ObjectNode params = JSON.createObjectNode();
+    meta.set(CAPABILITIES_KEY, WIRE.createObjectNode());
+    ObjectNode params = WIRE.createObjectNode();
     params.set("_meta", meta);
     return params;
   }
@@ -165,6 +151,6 @@ final class Fixtures {
   }
 
   private static RegisteredTool registered(ToolSignature signature) {
-    return RegisteredTool.of(signature, new ToolSchemaGenerator(JSON), new FixtureTools(), JSON);
+    return RegisteredTool.of(signature, new ToolSchemaGenerator(APP), new FixtureTools(), APP);
   }
 }

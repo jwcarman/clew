@@ -18,8 +18,6 @@ package org.jwcarman.clew.benchmarks;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.jwcarman.clew.engine.ClewEngine;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -32,13 +30,16 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 
 /**
- * {@code tools/call} through {@code ClewEngine.handle}: a tool without arguments, and a tool that
- * binds a nested record.
+ * {@code tools/call} over the whole request path below HTTP (see {@link Exchange}): a tool without
+ * arguments, and a tool that binds a nested record. Average time only: the CI gate compares each
+ * benchmark by name, smaller is better, so one mode with one unit keeps it honest.
  */
 @State(Scope.Benchmark)
-@BenchmarkMode({Mode.Throughput, Mode.AverageTime})
+@BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
-@Fork(3)
+@Fork(
+    value = 3,
+    jvmArgs = {"-Xms1g", "-Xmx1g"})
 @Warmup(iterations = 3, time = 2)
 @Measurement(iterations = 5, time = 2)
 public class ToolCallBenchmark {
@@ -49,29 +50,29 @@ public class ToolCallBenchmark {
       {"street":"1 Main St","city":"Springfield","postalCode":"12345"}}}}\
       """;
 
-  private ClewEngine engine;
-  private JsonRpcRequest noArguments;
-  private JsonRpcRequest recordArgument;
+  private Exchange noArguments;
+  private Exchange recordArgument;
 
-  /** Builds the engine and the requests, and checks that each first call returns a result. */
+  /** Builds the engine and the requests, and checks each first call's content. */
   @Setup
   public void setUp() {
-    engine = Fixtures.engine(List.of(Fixtures.tool("ping"), Fixtures.tool("placeOrder")));
-    noArguments = Fixtures.toolsCall("ping", null);
-    recordArgument = Fixtures.toolsCall("place-order", Fixtures.json().readTree(ORDER));
-    Fixtures.requireResult(engine, noArguments);
-    Fixtures.requireResult(engine, recordArgument);
+    ClewEngine engine =
+        Fixtures.engine(List.of(Fixtures.tool("ping"), Fixtures.tool("placeOrder")));
+    noArguments = new Exchange(engine, Fixtures.toolsCall("ping", null));
+    recordArgument = new Exchange(engine, Fixtures.toolsCall("place-order", ORDER));
+    noArguments.requireText("pong");
+    recordArgument.requireText("o-1 for Ada");
   }
 
   /** Calls a tool that returns a constant string. */
   @Benchmark
-  public JsonRpcResponse toolsCallNoArguments() {
-    return Fixtures.call(engine, noArguments);
+  public byte[] toolsCallNoArguments() {
+    return noArguments.run();
   }
 
   /** Calls a tool that takes a nested record. */
   @Benchmark
-  public JsonRpcResponse toolsCallRecordArgument() {
-    return Fixtures.call(engine, recordArgument);
+  public byte[] toolsCallRecordArgument() {
+    return recordArgument.run();
   }
 }
