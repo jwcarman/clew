@@ -57,9 +57,12 @@ class RedisTaskStoreTest {
   private static final Lease OWN = new Lease("node-a", CREATED_AT.plusSeconds(30));
   private static final Lease NEXT = new Lease("node-a", CREATED_AT.plusSeconds(40));
 
+  /** The active set of every owner, beside the tasks of {@link #PREFIX}. */
+  private static final String ACTIVE = PREFIX + "active";
+
   /** The active set of the owner {@code alice}: named by the SHA-256 hex of the name. */
   private static final String ALICE_SET =
-      "clew:tasks:active:2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90";
+      "clew:task:active:2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90";
 
   private static final JsonNode RESULT = JsonNodeFactory.instance.objectNode().put("answer", 42);
 
@@ -158,8 +161,7 @@ class RedisTaskStoreTest {
       new RedisTaskStore(redis, PREFIX).create(task());
       double expiry = CREATED_AT.plus(TTL).toEpochMilli();
 
-      assertThat(redis.opsForZSet().score(RedisTaskStore.ACTIVE, PREFIX + TASK_ID))
-          .isEqualTo(expiry);
+      assertThat(redis.opsForZSet().score(ACTIVE, PREFIX + TASK_ID)).isEqualTo(expiry);
       assertThat(redis.opsForZSet().score(ALICE_SET, PREFIX + TASK_ID)).isEqualTo(expiry);
     }
 
@@ -177,7 +179,7 @@ class RedisTaskStoreTest {
       store.create(taskOf("anonymous-1", null));
       store.create(taskOf("anonymous-2", null));
 
-      assertThat(redis.opsForZSet().zCard(RedisTaskStore.ACTIVE + ":anonymous")).isEqualTo(2);
+      assertThat(redis.opsForZSet().zCard(ACTIVE + ":anonymous")).isEqualTo(2);
       assertThat(store.countActive(null, CREATED_AT)).isEqualTo(new ActiveCounts(2, 2));
     }
 
@@ -189,7 +191,7 @@ class RedisTaskStoreTest {
       store.create(taskOf("task-3", "alice"));
       long last = CREATED_AT.plusSeconds(60).plus(TTL).toEpochMilli();
 
-      assertThat(expireTimeMillis(RedisTaskStore.ACTIVE)).isEqualTo(last);
+      assertThat(expireTimeMillis(ACTIVE)).isEqualTo(last);
       assertThat(expireTimeMillis(ALICE_SET)).isEqualTo(last);
     }
 
@@ -198,20 +200,36 @@ class RedisTaskStoreTest {
       new RedisTaskStore(redis, PREFIX)
           .create(task().settle(TaskState.COMPLETED, RESULT, CREATED_AT));
 
-      assertThat(redis.hasKey(RedisTaskStore.ACTIVE)).isFalse();
+      assertThat(redis.hasKey(ACTIVE)).isFalse();
       assertThat(redis.hasKey(ALICE_SET)).isFalse();
       assertThat(hash()).doesNotContainKey("active_key");
     }
 
     @Test
-    void the_sets_hold_whole_keys_so_prefixes_do_not_collide() {
-      new RedisTaskStore(redis, "other:").create(task());
+    void stores_with_different_prefixes_count_separately() {
+      RedisTaskStore other = new RedisTaskStore(redis, "other:");
+      for (int i = 0; i < 100; i++) {
+        other.create(taskOf("task-" + i, "alice"));
+      }
+      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
+
+      assertThat(other.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(100, 100));
+      assertThat(store.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(0, 0));
+      assertThat(redis.hasKey("other:active")).isTrue();
+      assertThat(redis.hasKey(ACTIVE)).isFalse();
+    }
+
+    @Test
+    void a_cancelled_task_leaves_only_its_own_prefixes_sets() {
+      RedisTaskStore other = new RedisTaskStore(redis, "other:");
+      other.create(task());
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
       store.create(task());
 
-      assertThat(store.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(2, 2));
       assertThat(store.cancel(TASK_ID, "alice", CREATED_AT)).isTrue();
-      assertThat(store.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(1, 1));
+
+      assertThat(store.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(0, 0));
+      assertThat(other.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(1, 1));
     }
   }
 
