@@ -48,6 +48,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.model.ProtocolVersion;
@@ -77,7 +78,8 @@ import tools.jackson.databind.json.JsonMapper;
     properties = {
       "spring.main.banner-mode=off",
       "spring.main.log-startup-info=false",
-      "server.address=127.0.0.1"
+      "server.address=127.0.0.1",
+      "clew.test.form-title=Full name"
     })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ReplayIT {
@@ -172,6 +174,9 @@ class ReplayIT {
   /** What the user is asked for. */
   public record Who(String name) {}
 
+  /** A form field whose title comes from a property placeholder. */
+  public record Titled(@ClewParam(title = "${clew.test.form-title}") String name) {}
+
   /** What the user is asked for next. */
   public record Day(String day) {}
 
@@ -188,6 +193,11 @@ class ReplayIT {
     public String ask(ClewContext ctx) {
       Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
       return "Hello, " + who.name();
+    }
+
+    @ClewTool(description = "Asks for a titled field")
+    public String askTitled(ClewContext ctx) {
+      return ctx.elicitOrThrow("titled", "Your name?", Titled.class).name();
     }
 
     @ClewTool(description = "Asks twice, with a step between")
@@ -384,6 +394,14 @@ class ReplayIT {
       JsonNode request = result(asked).get("inputRequests").get("who");
       assertThat(request.get("method").asString()).isEqualTo("elicitation/create");
       assertThat(text(main().retry("ask", state(asked), WHO_ADA))).isEqualTo("Hello, Ada");
+    }
+
+    @Test
+    void a_clew_param_title_resolves_its_placeholder() {
+      JsonNode request = result(main().first("ask-titled")).get("inputRequests").get("titled");
+
+      assertThat(request.at("/params/requestedSchema/properties/name/title").asString())
+          .isEqualTo("Full name");
     }
 
     @Test

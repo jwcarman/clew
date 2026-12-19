@@ -310,8 +310,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   round that reaches a different call from the one recorded at its position, or returns before
   every recorded call, fails with -32602. An elicit's type is a flat record of strings, URIs,
   dates, booleans, numbers, enums, enum lists or sets, or `Optional` of those, and each elicit in an
-  execution needs
-  a distinct name (unnamed ones are keyed by position, so they are fine in loops). Elicitation
+  execution needs a distinct name (unnamed ones are keyed by position, so they are fine in loops). Elicitation
   works in `tools/call`, `prompts/get` and `resources/read` only.
 - `requestState` tokens: the journal travels to the client as an opaque token sealed with
   AES-256-GCM, bound to the request's method, target, arguments and principal, valid for the TTL (10
@@ -771,11 +770,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Elicitation forms carry titles, descriptions, bounds, formats and defaults: `@ClewParam(title,
   description)` and the Jakarta and Swagger annotations that shape tool schemas (`@Size`, `@Min`,
   `@Max`, `@Email`, `@Schema`) become `title`, `description`, `minLength`, `maxLength`,
-  `minimum`, `maximum`, `minItems`, `maxItems`, `format` and `default`, and nothing else.
+  `minimum`, `maximum`, `minItems`, `maxItems`, `format` and `default`. `@ClewParam` text resolves
+  placeholders as tool descriptions do.
 - Elicited records may hold `URI` (`format: uri`, answer must be absolute), `LocalDate` (`date`)
   and `OffsetDateTime`, `ZonedDateTime` or `Instant` (`date-time`) components.
-- An elicitation answer is validated against the exact `requestedSchema` sent, so a broken bound
-  or format is rejected before the record is built, as any other bad answer is.
+- An elicitation answer is validated against the exact `requestedSchema` sent and against the full
+  tool-style schema of the record, so a pattern or exclusive bound the form cannot show still holds.
 - An elicited record's `OptionalInt`, `OptionalLong`, `OptionalDouble` or `@Nullable` component is
   left out of `required`, as for tool parameters.
 - `Map<String, V>` schemas describe `V` under `additionalProperties`.

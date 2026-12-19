@@ -32,6 +32,7 @@ import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,11 +43,13 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Predicate;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
+import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.internal.SchemaViolation;
-import org.jwcarman.clew.engine.tool.AnnotationModules;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -75,9 +78,11 @@ import tools.jackson.databind.node.ObjectNode;
  * minItems} and {@code maxItems} of a multi-select) and {@code default} come from the same Jakarta
  * Validation and Swagger annotations that shape tool schemas, through {@link AnnotationModules}, so
  * one annotation gives a tool argument and a form field the same keywords. A keyword outside the
- * form's vocabulary (a {@code pattern}, an exclusive bound, examples) is left out. {@code format}
- * is {@code email} for {@code @Email}, {@code uri} for a {@link URI} (which the answer must supply
- * absolute), {@code date} for a {@link LocalDate} and {@code date-time} for the other date types.
+ * form's vocabulary (a {@code pattern}, an exclusive bound, examples) is not shown, but the answer
+ * is also checked against the full schema a tool parameter of the type would get, so it is still
+ * enforced. {@code format} is {@code email} for {@code @Email}, {@code uri} for a {@link URI}
+ * (which the answer must supply absolute), {@code date} for a {@link LocalDate} and {@code
+ * date-time} for the other date types.
  *
  * <p>What the client fills in is the user's data, so the application's binding mapper decides it,
  * as it does for tool arguments: its own introspection of the record (through {@link
@@ -96,7 +101,8 @@ import tools.jackson.databind.node.ObjectNode;
  * unknown-property setting.
  *
  * <p>The accepted content is also validated against the exact {@code requestedSchema} that was sent
- * (bounds, formats and enum values included) before it is read into the record.
+ * (bounds, formats and enum values included), and against the full tool-style schema of the type,
+ * before it is read into the record.
  */
 final class ElicitationShape {
 
@@ -207,13 +213,21 @@ final class ElicitationShape {
   private final List<Property> properties;
   private final ObjectNode schema;
   private final SchemaValidator validator;
+  private final SchemaValidator full;
 
-  private ElicitationShape(Class<?> type, ObjectMapper binding, List<Property> properties) {
+  private ElicitationShape(
+      Class<?> type,
+      ObjectMapper binding,
+      List<Property> properties,
+      ToolSchemaGenerator generator) {
     this.type = type;
     this.binding = binding;
     this.properties = properties;
     this.schema = schema(properties);
     this.validator = SchemaValidator.compile(schema);
+    // What a tool parameter of this type would be held to: the constraints the form cannot show
+    // (a pattern, an exclusive bound, allowed values) are still enforced on the answer.
+    this.full = SchemaValidator.compile(generator.argumentSchema(type));
   }
 
   /**
@@ -226,6 +240,19 @@ final class ElicitationShape {
    *     back
    */
   static ElicitationShape of(Class<?> type, ObjectMapper binding) {
+    return of(type, binding, AnnotationText.VERBATIM, new ToolSchemaGenerator(binding));
+  }
+
+  /**
+   * The shape of {@code type}, with {@code @ClewParam} titles and descriptions resolved by {@code
+   * text}, and {@code generator} giving the full schema an answer must also satisfy.
+   *
+   * @throws IllegalArgumentException as {@link #of(Class, ObjectMapper)}, and if a primitive
+   *     component carries a {@code @Nullable}, as tool parameters do
+   * @throws IllegalStateException if a placeholder in a title or description cannot be resolved
+   */
+  static ElicitationShape of(
+      Class<?> type, ObjectMapper binding, AnnotationText text, ToolSchemaGenerator generator) {
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(binding, "binding");
     if (!type.isRecord()) {
@@ -239,7 +266,8 @@ final class ElicitationShape {
     RecordComponent[] components = type.getRecordComponents();
     for (int i = 0; i < components.length; i++) {
       RecordComponent component = components[i];
-      Component resolved = new Component(type, component, i, binding);
+      Component resolved =
+          new Component(type, component, constructorParameter(type, i), binding, text);
       if (dropped.contains(component.getName())) {
         // Never asked for, so never bound: it must be able to stay empty.
         if (!resolved.nullable()) {
@@ -260,7 +288,21 @@ final class ElicitationShape {
       }
       properties.add(resolved.property(creator.get(component.getName()).getName()));
     }
-    return new ElicitationShape(type, binding, List.copyOf(properties));
+    return new ElicitationShape(type, binding, List.copyOf(properties), generator);
+  }
+
+  /** The canonical constructor's parameter for a component, where {@code @ClewParam} sits. */
+  private static Optional<Parameter> constructorParameter(Class<?> owner, int index) {
+    Class<?>[] types =
+        Arrays.stream(owner.getRecordComponents())
+            .map(RecordComponent::getType)
+            .toArray(Class<?>[]::new);
+    for (Constructor<?> constructor : owner.getDeclaredConstructors()) {
+      if (Arrays.equals(constructor.getParameterTypes(), types)) {
+        return Optional.of(constructor.getParameters()[index]);
+      }
+    }
+    return Optional.empty();
   }
 
   /** A copy of the {@code requestedSchema} for this shape; changing it changes nothing here. */
@@ -289,7 +331,9 @@ final class ElicitationShape {
         throw new IllegalArgumentException(property.name() + " is required");
       }
     }
-    List<SchemaViolation> violations = validator.validate(filtered);
+    Set<SchemaViolation> found = new LinkedHashSet<>(validator.validate(filtered));
+    found.addAll(full.validate(filtered));
+    List<SchemaViolation> violations = List.copyOf(found);
     if (!violations.isEmpty()) {
       throw new IllegalArgumentException(
           "The elicited content does not match the requested schema: "
@@ -404,11 +448,16 @@ final class ElicitationShape {
    *
    * @param owner the record type
    * @param component the component
-   * @param index the component's position in the record
+   * @param constructorParameter the canonical constructor's parameter for the component
    * @param binding the binding mapper
+   * @param text resolves placeholders in {@code @ClewParam} titles and descriptions
    */
   private record Component(
-      Class<?> owner, RecordComponent component, int index, ObjectMapper binding) {
+      Class<?> owner,
+      RecordComponent component,
+      Optional<Parameter> constructorParameter,
+      ObjectMapper binding,
+      AnnotationText text) {
 
     /** The start of every message that rejects this component. */
     String rejected() {
@@ -430,21 +479,7 @@ final class ElicitationShape {
       }
       return !raw.isPrimitive()
           && (Nullability.isNullable(component.getAnnotatedType())
-              || constructorParameter().map(Nullability::carriesNullable).orElse(false));
-    }
-
-    /** The canonical constructor's parameter for this component, where {@code @ClewParam} sits. */
-    private Optional<Parameter> constructorParameter() {
-      Class<?>[] types =
-          Arrays.stream(owner.getRecordComponents())
-              .map(RecordComponent::getType)
-              .toArray(Class<?>[]::new);
-      for (Constructor<?> constructor : owner.getDeclaredConstructors()) {
-        if (Arrays.equals(constructor.getParameterTypes(), types)) {
-          return Optional.of(constructor.getParameters()[index]);
-        }
-      }
-      return Optional.empty();
+              || constructorParameter.map(Nullability::carriesNullable).orElse(false));
     }
 
     /** The places an annotation of this component may have been propagated to. */
@@ -457,7 +492,7 @@ final class ElicitationShape {
       }
       Method accessor = component.getAccessor();
       carriers.add(accessor);
-      constructorParameter().ifPresent(carriers::add);
+      constructorParameter.ifPresent(carriers::add);
       return carriers;
     }
 
@@ -483,11 +518,11 @@ final class ElicitationShape {
       for (AnnotatedElement carrier : carriers()) {
         AnnotationModules.applyTo(carrier, annotated, binding);
       }
-      constructorParameter()
+      constructorParameter
           .map(parameter -> parameter.getAnnotation(ClewParam.class))
           .ifPresent(clew -> {
-            putText(annotated, "title", clew.title());
-            putText(annotated, "description", clew.description());
+            putText(annotated, "title", resolved("title", clew.title()));
+            putText(annotated, "description", resolved("description", clew.description()));
           });
       if (format != null) {
         annotated.put("format", format);
@@ -499,7 +534,33 @@ final class ElicitationShape {
           kept.set(keyword, value);
         }
       }
+      requireSatisfiable(kept);
       return kept;
+    }
+
+    /** Rejects a form field whose minimum is above its maximum: no answer could satisfy it. */
+    private void requireSatisfiable(ObjectNode kept) {
+      for (List<String> bounds :
+          List.of(
+              List.of("minLength", "maxLength"),
+              List.of("minimum", "maximum"),
+              List.of("minItems", "maxItems"))) {
+        JsonNode low = kept.get(bounds.get(0));
+        JsonNode high = kept.get(bounds.get(1));
+        if (low != null && high != null && low.decimalValue().compareTo(high.decimalValue()) > 0) {
+          throw new IllegalArgumentException(
+              rejected() + "; its " + bounds.get(0) + " is above its " + bounds.get(1));
+        }
+      }
+    }
+
+    /** A {@code @ClewParam} text with its placeholders resolved, as tool descriptions are. */
+    private String resolved(String attribute, String raw) {
+      return AnnotationText.resolve(
+          text,
+          owner.getName(),
+          "@ClewParam %s of component '%s'".formatted(attribute, component.getName()),
+          raw);
     }
 
     private static void putText(ObjectNode node, String keyword, String text) {

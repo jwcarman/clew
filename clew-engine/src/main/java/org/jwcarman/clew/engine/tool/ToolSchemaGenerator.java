@@ -53,6 +53,7 @@ import java.util.function.Predicate;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
+import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.specular.TypeRef;
@@ -416,6 +417,28 @@ public final class ToolSchemaGenerator {
       schema.set(DEFS, defs);
     }
     return schema;
+  }
+
+  /**
+   * Returns the schema a tool parameter of {@code type} gets, as a standalone document: its
+   * definitions sit under {@code $defs} of the returned node. Elicitation checks an answer against
+   * it as well as against the form, so a constraint the form cannot show is still enforced.
+   *
+   * @throws IllegalArgumentException if a primitive component or field of the type carries a
+   *     {@code @Nullable}
+   */
+  public ObjectNode argumentSchema(Class<?> type) {
+    try {
+      SchemaBuilder builder = inputGenerator.buildMultipleSchemaDefinitions();
+      ObjectNode schema = builder.createSchemaReference(type);
+      ObjectNode defs = builder.collectDefinitions(DEFS);
+      if (!defs.isEmpty()) {
+        schema.set(DEFS, defs);
+      }
+      return schema;
+    } catch (RequiredFields.PrimitiveNullable e) {
+      throw new IllegalArgumentException(type.getName() + ": " + e.getMessage(), e);
+    }
   }
 
   /**

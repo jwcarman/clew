@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.tool;
+package org.jwcarman.clew.engine.internal;
 
 import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationModule;
@@ -36,7 +36,7 @@ import tools.jackson.databind.node.ObjectNode;
  * the rest the module knows become keywords; {@code INCLUDE_PATTERN_EXPRESSIONS} also turns
  * {@code @Pattern} into {@code pattern}. {@code NOT_NULLABLE_FIELD_IS_REQUIRED} and {@code
  * NOT_NULLABLE_METHOD_IS_REQUIRED} are left off on purpose: victools combines required checks with
- * "any", so a {@code @NotNull} would override {@link RequiredFields}, which already makes every
+ * "any", so a {@code @NotNull} would override {@code RequiredFields}, which already makes every
  * field required except an {@code Optional}, a {@code @Nullable} or {@code @JsonProperty(isRequired
  * = FALSE)}, and on a result also leaves out what the mapper may omit. A {@code @NotNull} field is
  * required anyway; one that was opted out stays opted out.
@@ -55,7 +55,7 @@ public final class AnnotationModules {
   private AnnotationModules() {}
 
   /** Adds the module of each annotation library that is on the class path. */
-  static void register(SchemaGeneratorConfigBuilder config, ObjectMapper mapper) {
+  public static void register(SchemaGeneratorConfigBuilder config, ObjectMapper mapper) {
     if (JAKARTA) {
       config.with(new JakartaValidationModule(JakartaValidationOption.INCLUDE_PATTERN_EXPRESSIONS));
     }

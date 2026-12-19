@@ -238,11 +238,17 @@ public class ClewEngineAutoConfiguration {
   /** What every round needs, whether it is a replayed request's or a task's. */
   @Bean
   Round.Services clewRoundServices(
-      ClewProperties properties, ObjectProvider<JsonMapper> applicationMapper) {
+      ClewProperties properties,
+      ObjectProvider<JsonMapper> applicationMapper,
+      Environment environment) {
     ClewProperties.Replay replay = properties.replay();
     ReplaySettings settings = new ReplaySettings(replay.tokenTtl(), replay.maxJournalBytes());
     JsonMapper binding = binding(applicationMapper);
-    return new Round.Services(new ElicitationShapes(binding), binding, WIRE, settings);
+    return new Round.Services(
+        new ElicitationShapes(binding, environment::resolveRequiredPlaceholders),
+        binding,
+        WIRE,
+        settings);
   }
 
   /** The codec and every round share the one wire mapper, so they agree on canonical arguments. */

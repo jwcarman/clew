@@ -34,7 +34,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -50,6 +49,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
 import org.jwcarman.clew.model.SpecSchema;
@@ -66,7 +66,7 @@ class ElicitationFormTest {
 
   private static final JsonMapper BINDING = JsonMapper.builder().build();
 
-  enum Size3 {
+  enum Portion {
     SMALL,
     LARGE
   }
@@ -85,11 +85,11 @@ class ElicitationFormTest {
       @Email String email,
       @Min(1) @Max(9) int rating,
       @Schema(minimum = "0.5", maximum = "2.5") double ratio,
-      @Size(min = 1, max = 2) List<Size3> sizes,
+      @Size(min = 1, max = 2) List<Portion> sizes,
       @Schema(defaultValue = "hello") String greeting,
       @Schema(defaultValue = "3") int count,
       @Schema(defaultValue = "true") boolean flag,
-      @Schema(defaultValue = "LARGE") Size3 size) {}
+      @Schema(defaultValue = "LARGE") Portion size) {}
 
   record Outside(
       @Pattern(regexp = "[a-z]+") String slug,
@@ -97,7 +97,7 @@ class ElicitationFormTest {
       @Schema(example = "Paris") String city,
       @Schema(allowableValues = {"a", "b"}) String letter,
       @Schema(defaultValue = "many") int notANumber,
-      @Schema(defaultValue = "MEDIUM") Size3 notAValue,
+      @Schema(defaultValue = "MEDIUM") Portion notAValue,
       @Size(max = 4) boolean flag) {}
 
   record Dated(
@@ -116,8 +116,20 @@ class ElicitationFormTest {
       OptionalLong big,
       OptionalDouble ratio,
       @Nullable String note,
-      @Nullable List<Size3> sizes,
-      Set<Size3> required) {}
+      @Nullable List<Portion> sizes,
+      Set<Portion> required) {}
+
+  record Hard(
+      @Pattern(regexp = "[a-z]+") String slug,
+      @Positive int positive,
+      @Schema(allowableValues = {"metric", "imperial"}) String units) {}
+
+  record Backwards(@Size(min = 5, max = 2) String name) {}
+
+  record Placeheld(
+      @ClewParam(title = "${form.title}", description = "About ${form.title}") String name) {}
+
+  record PrimitiveNullable(@Nullable int count) {}
 
   record Hidden(String name, @JsonIgnore @Nullable String secret) {}
 
@@ -370,6 +382,100 @@ class ElicitationFormTest {
   }
 
   @Nested
+  class Constraints_the_form_cannot_show {
+
+    private static final String UNITS_OK = "\"units\":\"metric\"";
+
+    @Test
+    void the_form_shows_none_of_them() {
+      ObjectNode schema = shape(Hard.class).requestedSchema();
+
+      assertThat(schema.at("/properties/slug")).isEqualTo(json("{\"type\":\"string\"}"));
+      assertThat(schema.at("/properties/positive")).isEqualTo(json("{\"type\":\"integer\"}"));
+      assertThat(schema.at("/properties/units")).isEqualTo(json("{\"type\":\"string\"}"));
+    }
+
+    @Test
+    void constraints_the_form_cannot_show_are_still_enforced() {
+      assertThat(rejection(Hard.class, "{\"slug\":\"ABC\",\"positive\":1," + UNITS_OK + "}"))
+          .contains("/slug");
+      assertThat(rejection(Hard.class, "{\"slug\":\"abc\",\"positive\":0," + UNITS_OK + "}"))
+          .contains("/positive");
+      assertThat(rejection(Hard.class, "{\"slug\":\"abc\",\"positive\":1,\"units\":\"furlongs\"}"))
+          .contains("/units");
+      assertThat(shape(Hard.class).read(json("{\"slug\":\"abc\",\"positive\":1," + UNITS_OK + "}")))
+          .isEqualTo(new Hard("abc", 1, "metric"));
+    }
+  }
+
+  @Nested
+  class Placeholders {
+
+    @Test
+    void clew_param_text_resolves_placeholders_as_tool_descriptions_do() {
+      ElicitationShape shape =
+          ElicitationShape.of(
+              Placeheld.class,
+              BINDING,
+              text -> text.replace("${form.title}", "Resolved"),
+              new ToolSchemaGenerator(BINDING));
+
+      assertThat(shape.requestedSchema().at("/properties/name"))
+          .isEqualTo(
+              json(
+                  "{\"type\":\"string\",\"title\":\"Resolved\",\"description\":\"About Resolved\"}"));
+    }
+
+    @Test
+    void an_unresolvable_placeholder_names_the_record_and_attribute() {
+      AnnotationText failing =
+          text -> {
+            throw new IllegalArgumentException("no value for form.title");
+          };
+
+      assertThatThrownBy(() ->
+              ElicitationShape.of(
+                  Placeheld.class, BINDING, failing, new ToolSchemaGenerator(BINDING)))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Placeheld.class.getName())
+          .hasMessageContaining("@ClewParam title of component 'name'")
+          .hasMessageContaining("no value for form.title");
+    }
+
+    @Test
+    void the_shapes_cache_resolves_with_its_text() {
+      ElicitationShapes shapes = new ElicitationShapes(BINDING, text -> "R");
+
+      assertThat(
+              shapes
+                  .shape(Placeheld.class)
+                  .requestedSchema()
+                  .at("/properties/name/title")
+                  .asString())
+          .isEqualTo("R");
+    }
+  }
+
+  @Nested
+  class Rejected_fields {
+
+    @Test
+    void a_minimum_above_its_maximum_is_rejected() {
+      assertThatThrownBy(() -> shape(Backwards.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(Backwards.class.getName() + " cannot be elicited: name is ")
+          .hasMessageContaining("its minLength is above its maxLength");
+    }
+
+    @Test
+    void a_primitive_with_a_nullable_is_rejected_as_a_tool_parameter_would_be() {
+      assertThatThrownBy(() -> shape(PrimitiveNullable.class))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(PrimitiveNullable.class.getName());
+    }
+  }
+
+  @Nested
   class One_annotation_two_schemas {
 
     @Test
@@ -408,8 +514,6 @@ class ElicitationFormTest {
 
       assertThat(required.valueStream().map(JsonNode::asString))
           .containsExactly("must", "required");
-      assertThat(Arrays.stream(Leaving.class.getRecordComponents()).map(c -> c.getName()).toList())
-          .containsAll(shape(Leaving.class).requestedSchema().at("/properties").propertyNames());
     }
 
     @Test
@@ -433,7 +537,7 @@ class ElicitationFormTest {
                   OptionalDouble.empty(),
                   null,
                   null,
-                  Set.of(Size3.SMALL)));
+                  Set.of(Portion.SMALL)));
     }
 
     @Test

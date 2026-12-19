@@ -24,6 +24,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.sun.net.httpserver.HttpServer;
+import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -92,6 +93,12 @@ class ToolValidationTest {
     }
 
     @ClewTool
+    public String named(Named value) {
+      runs.incrementAndGet();
+      return value.name();
+    }
+
+    @ClewTool
     public String tally(Map<String, Integer> counts) {
       runs.incrementAndGet();
       return String.valueOf(counts.size());
@@ -109,6 +116,8 @@ class ToolValidationTest {
       return "limit " + limit;
     }
   }
+
+  record Named(@Size(max = 10) String name) {}
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final Tools bean = new Tools();
@@ -197,6 +206,20 @@ class ToolValidationTest {
               "/size: does not have a value in the enumeration [\"S\", \"M\", \"L\"]",
               "/quantity: must have a maximum value of 10");
       assertThat(bean.runs).hasValue(0);
+    }
+
+    @Test
+    void a_size_annotation_on_a_record_argument_is_enforced_on_the_call() {
+      MethodRegistry methods = register(tool("named"));
+
+      JsonNode tooLong =
+          call(methods, "named", "{\"value\": {\"name\": \"" + "x".repeat(11) + "\"}}");
+      JsonNode fits = call(methods, "named", "{\"value\": {\"name\": \"" + "x".repeat(10) + "\"}}");
+
+      assertThat(tooLong.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(tooLong.at(TEXT).asString()).startsWith("/value/name: ");
+      assertThat(bean.runs).hasValue(1);
+      assertThat(fits.has(IS_ERROR) && fits.get(IS_ERROR).asBoolean()).isFalse();
     }
 
     @Test
