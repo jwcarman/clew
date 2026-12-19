@@ -30,7 +30,8 @@ import org.springframework.context.annotation.Bean;
  * (or none), and dashboards built on the semantic conventions would not line up.
  *
  * <p>Boot applies {@link MeterFilter} beans to its meter registries. An application that wants
- * other buckets declares its own bean named {@value #BEAN_NAME}, which replaces this one.
+ * other buckets declares its own bean named {@value #BEAN_NAME}, which replaces this one, as do the
+ * {@code management.metrics.distribution.*} properties for a meter they name.
  */
 @AutoConfiguration
 @ConditionalOnClass(MeterFilter.class)
@@ -61,7 +62,8 @@ public class ClewMetricsAutoConfiguration {
       public DistributionStatisticConfig configure(
           Meter.Id id, DistributionStatisticConfig config) {
         if (DefaultClewRequestObservationConvention.NAME.equals(id.getName())) {
-          return buckets.merge(config);
+          // The config so far wins, so Boot's management.metrics.distribution.* properties do too.
+          return config.merge(buckets);
         }
         return config;
       }

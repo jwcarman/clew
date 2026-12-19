@@ -108,18 +108,20 @@ import tools.jackson.databind.json.JsonMapper;
  * Prompt arguments, resource template variables and completion values are strings, converted by the
  * {@link StringConverter}, not by Jackson.
  *
- * <p>Observations use the application's {@link ObservationRegistry} bean, and none without one. A
- * {@link ClewRequestObservationConvention} or {@link ClewTaskObservationConvention} bean names and
- * keys them in place of the defaults.
+ * <p>Observations use the application's one {@link ObservationRegistry} bean, and none without one
+ * (or with several). The duration buckets come from a separate filter, in {@code
+ * ClewMetricsAutoConfiguration}.
  *
- * <p>Exactly eight beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
- * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
- * classes for what users may rely on, since they live in internal packages), as does a {@link
- * ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code ClewHttpSettings} or
- * {@code ClewIdentityResolver} bean for the HTTP transport, and, with Spring Security, an {@code
- * IdentityAuthentications} bean. Every other bean is internal and is not an extension point: a
- * plain user bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException},
- * and a {@code @Primary} one, which Spring would silently prefer, is unsupported.
+ * <p>Exactly ten beans are supported overrides: a {@link ClewRequestObservationConvention} or
+ * {@link ClewTaskObservationConvention} bean names and keys the observations in place of the
+ * defaults, and a user bean of type {@link ToolRegistry}, {@link ExceptionTranslators}, {@link
+ * StringConverter} or {@link TaskStore} replaces clew's (see those classes for what users may rely
+ * on, since they live in internal packages), as does a {@link ClewPromptTemplates} bean, which
+ * swaps the prompt template engine, a {@code ClewHttpSettings} or {@code ClewIdentityResolver} bean
+ * for the HTTP transport, and, with Spring Security, an {@code IdentityAuthentications} bean. Every
+ * other bean is internal and is not an extension point: a plain user bean of another clew type
+ * fails startup with {@code NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which
+ * Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -251,12 +253,11 @@ public class ClewEngineAutoConfiguration {
    * tracer, a meter registry or an audit handler registered on the registry sees them.
    */
   @Bean
-  @ConditionalOnMissingBean
   ClewObservations clewObservations(
       ObjectProvider<ObservationRegistry> registry,
       ObjectProvider<ClewRequestObservationConvention> requestConvention,
       ObjectProvider<ClewTaskObservationConvention> taskConvention) {
-    ObservationRegistry found = registry.getIfAvailable();
+    ObservationRegistry found = registry.getIfUnique();
     if (found == null) {
       return ClewObservations.NOOP;
     }

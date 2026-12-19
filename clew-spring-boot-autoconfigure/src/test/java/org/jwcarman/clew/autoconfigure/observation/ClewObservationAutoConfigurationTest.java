@@ -346,6 +346,31 @@ class ClewObservationAutoConfigurationTest {
     }
 
     @Test
+    void the_slo_property_wins_over_the_advisory_buckets() {
+      withBootMetrics(stdio(CALL))
+          .withPropertyValues(
+              "management.metrics.distribution.slo.mcp.server.operation.duration=1s,2s")
+          .run(context -> {
+            serveStdin(context);
+
+            Timer timer = context.getBean(SimpleMeterRegistry.class).find(DURATION).timer();
+            assertThat(timer).isNotNull();
+            assertThat(boundariesInSeconds(timer)).containsExactly(1d, 2d);
+          });
+    }
+
+    @Test
+    void two_registries_mean_noop_not_a_failed_start() {
+      stdio("")
+          .withBean("one", ObservationRegistry.class, TestObservationRegistry::create)
+          .withBean("two", ObservationRegistry.class, TestObservationRegistry::create)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ClewObservations.class)).isSameAs(ClewObservations.NOOP);
+          });
+    }
+
+    @Test
     void an_application_bucket_filter_wins() {
       withBootMetrics(stdio(CALL))
           .withBean(
