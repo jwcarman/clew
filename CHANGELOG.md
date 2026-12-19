@@ -577,13 +577,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   transaction of its own, so a task created inside an application transaction is kept even if that
   transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2
   ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; the store never runs DDL. The `owner`
-  column holds the task's owner, `attributes` its attributes as JSON text, and `attempts` the count
+  column holds the task's owner, `owner_hash` the lowercase hex SHA-256 of its UTF-8 bytes (null
+  when anonymous), `attributes` its attributes as JSON text, and `attempts` the count
   `clew.tasks.max-attempts` checks. Concurrent creates of one ID that deadlock on MySQL or
   MariaDB (InnoDB, SQLState 40001) are tried again, at most five times in all, so the losers fail
   as "Task already exists" rather than with a deadlock. A task whose ttl is up reads as absent,
   and expired rows are deleted after a task is created, at most once a minute; a failed sweep is
-  logged and does not fail the create. Two indexes serve the queries that scan: one on
-  `expires_at` for the sweep, and one on `(state, expires_at)` for the active-task count. With
+  logged and does not fail the create. Three indexes serve the queries that scan: one on
+  `expires_at` for the sweep, one on `(state, expires_at)` for the active-task total, and one on
+  `(owner_hash, state, expires_at)` for one owner's count, which compares the owner as well. With
   `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the task store.
   `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier, optionally
   schema-qualified). Without a `DataSource`, startup fails naming the cause unless

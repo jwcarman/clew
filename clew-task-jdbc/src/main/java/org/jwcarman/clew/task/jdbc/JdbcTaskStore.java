@@ -17,6 +17,7 @@ package org.jwcarman.clew.task.jdbc;
 
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.json;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.millis;
+import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.ownerHash;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.text;
 
 import java.sql.SQLException;
@@ -286,19 +287,30 @@ public final class JdbcTaskStore implements TaskStore {
   /**
    * {@inheritDoc}
    *
-   * <p>One {@code SELECT} over the rows that are neither terminal nor expired, which counts them
-   * and, with a conditional sum, the owner's among them. The schemas' index on {@code (state,
-   * expires_at)} serves it.
+   * <p>Two {@code SELECT}s in one transaction over the rows that are neither terminal nor expired:
+   * the total, which the schemas' index on {@code (state, expires_at)} serves, and the owner's,
+   * which their index on {@code (owner_hash, state, expires_at)} serves, the owner itself compared
+   * exactly as well. The owner's count is read second, so a create between the two can make it
+   * exceed the total; it is clamped to the total.
    */
   @Override
   public ActiveCounts countActive(String owner, Instant now) {
     Objects.requireNonNull(now, "now");
-    String statement = owner == null ? sql.countActiveAnonymous : sql.countActiveNamed;
-    Object[] values =
-        owner == null ? new Object[] {millis(now)} : new Object[] {text(owner), millis(now)};
-    return inTransaction(() ->
-        jdbc.queryForObject(
-            statement, (row, _) -> new ActiveCounts(row.getLong(2), row.getLong(1)), values));
+    String ownerStatement = owner == null ? sql.countOwnerAnonymous : sql.countOwnerNamed;
+    Object[] ownerValues =
+        owner == null
+            ? new Object[] {millis(now)}
+            : new Object[] {text(ownerHash(owner)), text(owner), millis(now)};
+    return inTransaction(() -> {
+      long total = count(sql.countActive, millis(now));
+      long owners = count(ownerStatement, ownerValues);
+      return new ActiveCounts(Math.min(owners, total), total);
+    });
+  }
+
+  /** Runs a {@code COUNT(*)} query. */
+  private long count(String statement, Object... values) {
+    return Objects.requireNonNullElse(jdbc.queryForObject(statement, Long.class, values), 0L);
   }
 
   /** Inserts the task's row, again after each deadlock while tries are left. */

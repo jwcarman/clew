@@ -3,6 +3,7 @@ CREATE TABLE clew_task (
   execution_id        VARCHAR(64)   NOT NULL,
   tool_name           VARCHAR(255)  NOT NULL,
   owner               VARCHAR(1024),
+  owner_hash          CHAR(64),
   attributes          LONGTEXT NOT NULL,
   on_takeover         VARCHAR(16)   NOT NULL,
   created_at          BIGINT        NOT NULL,
@@ -24,3 +25,4 @@ CREATE TABLE clew_task (
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin;
 CREATE INDEX clew_task_expires_at ON clew_task (expires_at);
 CREATE INDEX clew_task_active ON clew_task (state, expires_at);
+CREATE INDEX clew_task_owner ON clew_task (owner_hash, state, expires_at);

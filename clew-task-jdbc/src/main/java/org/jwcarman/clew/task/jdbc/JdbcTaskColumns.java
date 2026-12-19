@@ -15,11 +15,15 @@
  */
 package org.jwcarman.clew.task.jdbc;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.TakeoverPolicy;
@@ -57,6 +61,12 @@ final class JdbcTaskColumns {
 
   /** Who the task belongs to, its opaque owner key; null when anonymous. */
   static final String OWNER = "owner";
+
+  /**
+   * The lowercase hex SHA-256 of the owner's UTF-8 bytes; null when anonymous. An owner is too long
+   * for an index key on every database, so one owner's active tasks are looked up by this.
+   */
+  static final String OWNER_HASH = "owner_hash";
 
   /** The task's free-form attributes, as JSON object text. */
   static final String ATTRIBUTES = "attributes";
@@ -119,6 +129,7 @@ final class JdbcTaskColumns {
           EXECUTION_ID,
           TOOL_NAME,
           OWNER,
+          OWNER_HASH,
           ATTRIBUTES,
           ON_TAKEOVER,
           CREATED_AT,
@@ -157,6 +168,7 @@ final class JdbcTaskColumns {
       text(task.executionId()),
       text(request.toolName()),
       text(request.owner()),
+      text(ownerHash(request.owner())),
       json(request.attributes()),
       text(request.onTakeover().name()),
       millis(request.createdAt()),
@@ -230,6 +242,25 @@ final class JdbcTaskColumns {
       return null;
     }
     return new Lease(owner, instant(row, LEASE_EXPIRES_AT));
+  }
+
+  /**
+   * Returns the lowercase hex SHA-256 of the owner's UTF-8 bytes, as {@link #OWNER_HASH} holds it.
+   *
+   * @param owner the owner, or null for the anonymous owner
+   * @return the owner's hash, or null for the anonymous owner
+   */
+  static String ownerHash(String owner) {
+    if (owner == null) {
+      return null;
+    }
+    try {
+      MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+      return HexFormat.of().formatHex(sha256.digest(owner.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException e) {
+      // Every Java platform must provide SHA-256.
+      throw new IllegalStateException("SHA-256 is not available", e);
+    }
   }
 
   /** A string parameter, null included. */

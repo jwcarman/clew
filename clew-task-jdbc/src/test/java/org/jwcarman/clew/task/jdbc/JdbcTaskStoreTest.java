@@ -21,6 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLTransactionRollbackException;
@@ -29,7 +32,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
@@ -39,6 +44,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskPhase;
 import org.jwcarman.clew.engine.task.TaskRecord;
@@ -675,6 +681,89 @@ class JdbcTaskStoreTest {
       assertThatThrownBy(() -> failing.create(task)).isInstanceOf(DataAccessException.class);
       assertThat(inserts).hasValue(1);
       assertThat(rows(TABLE)).isZero();
+    }
+  }
+
+  @Nested
+  class Owner_hash {
+
+    /** The lowercase hex SHA-256 of the owner's UTF-8 bytes. */
+    private static String sha256(String owner) {
+      try {
+        return HexFormat.of()
+            .formatHex(
+                MessageDigest.getInstance("SHA-256")
+                    .digest(owner.getBytes(StandardCharsets.UTF_8)));
+      } catch (NoSuchAlgorithmException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+
+    private List<String> indexes(String table) {
+      return jdbc.queryForList(
+          "SELECT INDEX_NAME FROM INFORMATION_SCHEMA.INDEXES WHERE TABLE_NAME = ?",
+          String.class,
+          table.toUpperCase(Locale.ROOT));
+    }
+
+    @Test
+    void a_task_stores_the_sha256_of_its_owner() {
+      store.create(task(TASK_ID));
+
+      assertThat(column("owner_hash", String.class)).isEqualTo(sha256(ALICE)).hasSize(64);
+    }
+
+    @Test
+    void a_task_hashes_its_owner_as_utf8() {
+      String accented = "jos\u00e9";
+      store.create(JdbcFixture.task(TASK_ID, accented, NOW, TTL));
+
+      assertThat(column("owner_hash", String.class))
+          .isEqualTo("d994e1d001886fe5b45b1267bd1fa2b752ac50742579bd3dad7b2a2aa0ed6866");
+    }
+
+    @Test
+    void an_anonymous_task_has_no_owner_hash() {
+      store.create(JdbcFixture.task(TASK_ID, null, NOW, TTL));
+
+      assertThat(column("owner_hash", String.class)).isNull();
+    }
+
+    @Test
+    void the_owners_count_needs_the_hash_to_match_as_well() {
+      store.create(task(TASK_ID));
+      jdbc.update(UPDATE + "owner_hash = ?", sha256("bob"));
+
+      ActiveCounts counts = store.countActive(ALICE, NOW);
+
+      assertThat(counts.owner()).isZero();
+      assertThat(counts.total()).isOne();
+    }
+
+    @Test
+    void the_owners_count_needs_the_owner_to_match_as_well() {
+      store.create(task(TASK_ID));
+      jdbc.update(UPDATE + "owner = 'mallory'");
+
+      assertThat(store.countActive(ALICE, NOW).owner()).isZero();
+      assertThat(store.countActive("mallory", NOW).owner()).isZero();
+    }
+
+    @Test
+    void the_anonymous_count_reads_tasks_with_neither_owner_nor_hash() {
+      store.create(JdbcFixture.task(TASK_ID, null, NOW, TTL));
+      store.create(task("task-2"));
+
+      ActiveCounts counts = store.countActive(null, NOW);
+
+      assertThat(counts.owner()).isOne();
+      assertThat(counts.total()).isEqualTo(2);
+    }
+
+    @Test
+    void the_schema_indexes_the_hash_with_the_state_and_expiry() {
+      assertThat(indexes(TABLE)).contains("CLEW_TASK_OWNER");
+      assertThat(indexes(CUSTOM_TABLE)).contains("CUSTOM_TASK_OWNER");
     }
   }
 }

@@ -1827,6 +1827,31 @@ public abstract class TaskStoreContract {
     void a_cancel_by_an_owner_differing_only_in_accent_composition_is_refused() {
       assertCancelRefused(DECOMPOSED);
     }
+
+    /** The owner and the variant each count only their own active tasks, in one total. */
+    private void assertCountedApart(String variant) {
+      stored(working("owner-1", OWNER));
+      stored(waiting("variant-1", variant, KEY));
+      stored(working("variant-2", variant));
+
+      assertThat(store().countActive(OWNER, at(10))).isEqualTo(new ActiveCounts(1, 3));
+      assertThat(store().countActive(variant, at(10))).isEqualTo(new ActiveCounts(2, 3));
+    }
+
+    @Test
+    void the_active_count_of_an_owner_differing_only_in_case_is_its_own() {
+      assertCountedApart(OTHER_CASE);
+    }
+
+    @Test
+    void the_active_count_of_an_owner_differing_only_in_a_trailing_space_is_its_own() {
+      assertCountedApart(TRAILING_SPACE);
+    }
+
+    @Test
+    void the_active_count_of_an_owner_differing_only_in_accent_composition_is_its_own() {
+      assertCountedApart(DECOMPOSED);
+    }
   }
 
   /** Expired tasks: absent to every read and every owner's operation, and swept safely. */

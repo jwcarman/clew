@@ -148,8 +148,12 @@ checksums cover the scripts and the table name, so a database migrated with one 
 it.
 
 **The schema.** Times are epoch milliseconds, and `expires_at` is `created_at + ttl_ms`; the JSON
-columns hold `TaskJson` text. The `owner` column holds the task's owner key and `attributes` its
-free-form JSON; `attempts` is the count `clew.tasks.max-attempts` is checked against. On MySQL the
+columns hold `TaskJson` text. The `owner` column holds the task's owner key, `owner_hash` the
+lowercase hex SHA-256 of its UTF-8 bytes (null when anonymous), and `attributes` its free-form JSON;
+`attempts` is the count `clew.tasks.max-attempts` is checked against. Three indexes serve the
+queries that scan: `expires_at` for the expiry sweep, `(state, expires_at)` for the active-task
+total, and `(owner_hash, state, expires_at)` for one owner's count, which compares the owner itself
+as well (an owner is too long for an index key on MySQL and MariaDB). On MySQL the
 table uses `utf8mb4_0900_bin`, so that IDs, owners and keys compare exactly, as on the other
 databases, rather than ignoring case and accents. One MariaDB schema serves every version from
 10.6: it uses `utf8mb4_nopad_bin`, so MariaDB compares exactly like MySQL and PostgreSQL.

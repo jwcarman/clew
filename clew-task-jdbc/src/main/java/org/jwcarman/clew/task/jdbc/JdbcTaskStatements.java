@@ -25,6 +25,7 @@ import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.LEASE_OWNER;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.NAMES;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OUTCOME;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OWNER;
+import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OWNER_HASH;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.PENDING_KEY;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.PENDING_REQUEST;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.STATE;
@@ -114,8 +115,9 @@ final class JdbcTaskStatements {
   final String cancelNamed;
   final String cancelAnonymous;
   final String deleteExpired;
-  final String countActiveNamed;
-  final String countActiveAnonymous;
+  final String countActive;
+  final String countOwnerNamed;
+  final String countOwnerAnonymous;
 
   /**
    * Builds the statements for a table.
@@ -260,11 +262,15 @@ final class JdbcTaskStatements {
     cancelNamed = cancel + NAMED;
     cancelAnonymous = cancel + ANONYMOUS;
     deleteExpired = "DELETE FROM " + tableName + WHERE + EXPIRES_AT + " <= ?";
-    // One pass over the active rows: the total, and the owner's among them.
-    String active = " ELSE 0 END), 0) FROM " + tableName + WHERE + NOT_TERMINAL + AND + LIVE;
-    String counts = "SELECT COUNT(*), COALESCE(SUM(CASE WHEN ";
-    countActiveNamed = counts + NAMED + " THEN 1" + active;
-    countActiveAnonymous = counts + ANONYMOUS + " THEN 1" + active;
+    // The total reads only the index on (state, expires_at). The owner's count looks the owner's
+    // rows up by the index on (owner_hash, state, expires_at), then compares the owner exactly.
+    String active = WHERE + NOT_TERMINAL + AND + LIVE;
+    String count = "SELECT COUNT(*) FROM " + tableName;
+    countActive = count + active;
+    countOwnerNamed =
+        count + WHERE + OWNER_HASH + SET + AND + NAMED + AND + NOT_TERMINAL + AND + LIVE;
+    countOwnerAnonymous =
+        count + WHERE + OWNER_HASH + " IS NULL" + AND + ANONYMOUS + AND + NOT_TERMINAL + AND + LIVE;
   }
 
   /** Matches the given state. */

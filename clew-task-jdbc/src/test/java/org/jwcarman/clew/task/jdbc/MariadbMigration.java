@@ -49,6 +49,6 @@ final class MariadbMigration {
 
     assertThat(executed).contains("clew-task-1-mariadb").doesNotContain("clew-task-1-mysql");
     assertThat(collation).isEqualTo(COLLATION);
-    assertThat(indexes).contains("clew_task_expires_at", "clew_task_active");
+    assertThat(indexes).contains("clew_task_expires_at", "clew_task_active", "clew_task_owner");
   }
 }
