@@ -114,6 +114,16 @@ class NativeSmokeIT {
     }
 
     @Test
+    void a_jsr250_tool_is_refused_at_call_time() {
+      scenarios().a_jsr250_tool_is_refused_at_call_time();
+    }
+
+    @Test
+    void a_pre_authorize_tool_is_refused_at_call_time() {
+      scenarios().a_pre_authorize_tool_is_refused_at_call_time();
+    }
+
+    @Test
     void a_bean_reference_is_evaluated() {
       scenarios().a_bean_reference_is_evaluated();
     }

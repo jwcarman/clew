@@ -109,7 +109,7 @@ if [[ "${ready}" != true ]]; then
   exit 1
 fi
 
-./mvnw -o -pl clew-native-smoke verify -Dit.test=NativeSmokeIT -Dtest=none \
+./mvnw -nsu -pl clew-native-smoke verify -Dit.test=NativeSmokeIT -Dtest=none \
   -Dsurefire.failIfNoSpecifiedTests=false \
   -Dclew.smoke.url="${URL}" \
   -Dclew.smoke.private-key="${KEYS}/private.pem" \

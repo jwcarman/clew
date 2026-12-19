@@ -18,16 +18,24 @@ package org.jwcarman.clew.smoke;
 
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.smoke.SmokeTools.Receipt;
 import org.springframework.stereotype.Component;
 
 /**
  * A tool declared on a generic superclass: the handler's parameter and return types are a type
- * variable, which only the subclass bean resolves.
+ * variable, which only the subclass bean resolves. The catalog files its own {@link Entry}, so no
+ * handler signature names {@link SmokeTools.Receipt}, which stays body-only.
  */
 public final class SmokeCatalog {
 
   private SmokeCatalog() {}
+
+  /**
+   * A catalog entry.
+   *
+   * @param id the entry's identifier
+   * @param total the entry's total
+   */
+  public record Entry(String id, int total) {}
 
   /** Files an item and hands it back. */
   public abstract static class Catalog<T> {
@@ -38,7 +46,7 @@ public final class SmokeCatalog {
     }
   }
 
-  /** The bean: a catalog of {@link Receipt}s. */
+  /** The bean: a catalog of {@link Entry}s. */
   @Component
-  public static class ReceiptCatalog extends Catalog<Receipt> {}
+  public static class EntryCatalog extends Catalog<Entry> {}
 }

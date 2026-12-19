@@ -207,11 +207,11 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
 
   void an_inherited_generic_tool_binds() {
     JsonNode filed =
-        result(callTool(READ, "catalog", Map.of("item", Map.of("id", "R-9", "total", 9))));
+        result(callTool(READ, "catalog", Map.of("item", Map.of("id", "E-9", "total", 9))));
 
-    JsonNode receipt = filed.path("structuredContent");
-    assertThat(receipt.path("id").asString()).as(filed.toString()).isEqualTo("R-9");
-    assertThat(receipt.path("total").asInt()).isEqualTo(9);
+    JsonNode entry = filed.path("structuredContent");
+    assertThat(entry.path("id").asString()).as(filed.toString()).isEqualTo("E-9");
+    assertThat(entry.path("total").asInt()).isEqualTo(9);
   }
 
   void a_template_prompt_renders() {
@@ -237,6 +237,28 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
     assertThat(toolNames(READ))
         .contains("read_note", "sign", "whoami")
         .doesNotContain("write_note", "audit_log", "seal");
+  }
+
+  void a_jsr250_tool_is_refused_at_call_time() {
+    assertRefused("audit_log", Map.of(), "the audit log");
+  }
+
+  void a_pre_authorize_tool_is_refused_at_call_time() {
+    assertRefused("write_note", Map.of("text", "hi"), "wrote hi");
+  }
+
+  /**
+   * A call that method security refuses without looking at the arguments: clew answers as if the
+   * tool did not exist (ToolHandlers' call admission), so the refusal is {@code -32602 Unknown
+   * tool}, not {@code -32001}, and the tool's own output never appears.
+   */
+  private void assertRefused(String name, Map<String, Object> arguments, String output) {
+    HttpResponse<String> response = callTool(READ, name, arguments);
+
+    assertThat(response.body()).doesNotContain(output);
+    JsonNode refused = error(response);
+    assertThat(refused.path(CODE).asInt()).as(refused.toString()).isEqualTo(-32602);
+    assertThat(refused.path(MESSAGE).asString()).isEqualTo("Unknown tool: " + name);
   }
 
   void a_bean_reference_is_evaluated() {
