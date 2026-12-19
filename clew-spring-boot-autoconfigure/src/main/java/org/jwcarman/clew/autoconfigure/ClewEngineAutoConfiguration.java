@@ -119,9 +119,6 @@ public class ClewEngineAutoConfiguration {
   /** Clew's own mapper, for the MCP wire only. */
   private static final JsonMapper WIRE = JsonMapper.builder().build();
 
-  /** The one clock of replay and tasks: tokens, leases and task states are all stamped by it. */
-  private static final Clock CLOCK = Clock.systemUTC();
-
   /** The binding mapper when the application has no {@code JsonMapper} bean; never the wire's. */
   private static final JsonMapper DEFAULT_BINDING = JsonMapper.builder().build();
 
@@ -220,6 +217,14 @@ public class ClewEngineAutoConfiguration {
     return ReplayKeys.of(replay.activeKey(), replay.previousKeys());
   }
 
+  /**
+   * The one clock of replay and tasks: tokens, leases and task states are all stamped by it. It is
+   * the application's {@link Clock} bean when there is exactly one, else the system UTC clock.
+   */
+  static Clock clock(ObjectProvider<Clock> applicationClock) {
+    return applicationClock.getIfUnique(Clock::systemUTC);
+  }
+
   /** What every round needs, whether it is a replayed request's or a task's. */
   @Bean
   Round.Services clewRoundServices(
@@ -232,8 +237,9 @@ public class ClewEngineAutoConfiguration {
 
   /** The codec and every round share the one wire mapper, so they agree on canonical arguments. */
   @Bean
-  Replay clewReplay(ReplayKeys keys, Round.Services services) {
-    return new Replay(new RequestStateCodec(keys, WIRE), services, CLOCK);
+  Replay clewReplay(
+      ReplayKeys keys, Round.Services services, ObjectProvider<Clock> applicationClock) {
+    return new Replay(new RequestStateCodec(keys, WIRE), services, clock(applicationClock));
   }
 
   /**
@@ -245,10 +251,13 @@ public class ClewEngineAutoConfiguration {
    */
   @Bean
   @ConditionalOnMissingBean
-  TaskStore clewTaskStore(ClewProperties properties, ResourceLoader resourceLoader) {
+  TaskStore clewTaskStore(
+      ClewProperties properties,
+      ResourceLoader resourceLoader,
+      ObjectProvider<Clock> applicationClock) {
     ClewTaskStores.requireMemoryAllowed(
         properties.tasks().store(), resourceLoader.getClassLoader());
-    return new InMemoryTaskStore(CLOCK);
+    return new InMemoryTaskStore(clock(applicationClock));
   }
 
   /**
@@ -286,9 +295,14 @@ public class ClewEngineAutoConfiguration {
   @Bean(destroyMethod = "close")
   @Lazy
   TaskRunner clewTaskRunner(
-      TaskStore store, TaskSettings settings, Round.Services services, TaskHeartbeat heartbeat) {
+      TaskStore store,
+      TaskSettings settings,
+      Round.Services services,
+      TaskHeartbeat heartbeat,
+      ObjectProvider<Clock> applicationClock) {
     ThreadFactory threads = Thread.ofVirtual().name(TASK_THREAD_PREFIX, 0).factory();
-    return new TaskRunner(store, settings, services, CLOCK, threads, heartbeat.executor());
+    return new TaskRunner(
+        store, settings, services, clock(applicationClock), threads, heartbeat.executor());
   }
 
   /**
@@ -296,8 +310,12 @@ public class ClewEngineAutoConfiguration {
    */
   @Bean
   @Lazy
-  ToolHandlers.Tasks clewToolTasks(TaskStore store, TaskRunner runner, TaskSettings settings) {
-    return new ToolHandlers.Tasks(store, runner, settings, CLOCK);
+  ToolHandlers.Tasks clewToolTasks(
+      TaskStore store,
+      TaskRunner runner,
+      TaskSettings settings,
+      ObjectProvider<Clock> applicationClock) {
+    return new ToolHandlers.Tasks(store, runner, settings, clock(applicationClock));
   }
 
   @Bean

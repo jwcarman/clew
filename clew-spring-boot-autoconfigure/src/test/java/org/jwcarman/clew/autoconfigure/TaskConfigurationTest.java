@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -261,6 +262,47 @@ class TaskConfigurationTest {
         .find(method)
         .orElseThrow(() -> new AssertionError("No " + method))
         .handle(JSON.readTree(params), tasksClient(), new NoSink());
+  }
+
+  @Nested
+  class Clocks {
+
+    private static final Instant FIXED = Instant.parse("2030-01-02T03:04:05Z");
+
+    private Instant createdAt(AssertableApplicationContext context) {
+      JsonNode created = call(context, "tools/call", "{\"name\":\"slow\",\"arguments\":{}}");
+      return Instant.parse(created.get("createdAt").asString());
+    }
+
+    @Test
+    void a_unique_application_clock_is_used() {
+      runner
+          .withBean(Slow.class)
+          .withBean(Clock.class, () -> Clock.fixed(FIXED, ZoneOffset.UTC))
+          .run(context -> assertThat(createdAt(context)).isEqualTo(FIXED));
+    }
+
+    @Test
+    void no_clock_bean_falls_back_to_the_system_clock() {
+      runner
+          .withBean(Slow.class)
+          .run(context ->
+              assertThat(createdAt(context))
+                  .isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60)));
+    }
+
+    @Test
+    void two_clock_beans_fall_back_to_the_system_clock() {
+      runner
+          .withBean(Slow.class)
+          .withBean("first", Clock.class, () -> Clock.fixed(FIXED, ZoneOffset.UTC))
+          .withBean("second", Clock.class, () -> Clock.fixed(FIXED.plusSeconds(1), ZoneOffset.UTC))
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(createdAt(context))
+                .isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60));
+          });
+    }
   }
 
   @Nested

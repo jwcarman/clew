@@ -495,6 +495,8 @@ recommended. The node computes a task's expiry deadline (creation plus ttl)
 and passes it to `PEXPIREAT`; Redis deletes the key when its own clock passes
 the deadline, so a Redis clock ahead of the nodes deletes task keys early.
 Lease and liveness checks use the node's clock, as does the JDBC expiry sweep.
+That clock is the application's `Clock` bean when exactly one exists, else the
+system UTC clock, so tests and skew correction can supply their own.
 
 **Recording.** After each step or elicit, the journal is persisted to the
 store before execution continues.

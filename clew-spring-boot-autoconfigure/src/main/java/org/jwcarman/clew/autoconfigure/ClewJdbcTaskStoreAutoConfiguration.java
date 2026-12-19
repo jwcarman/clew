@@ -19,6 +19,7 @@ import java.time.Clock;
 import javax.sql.DataSource;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -53,8 +54,12 @@ public class ClewJdbcTaskStoreAutoConfiguration {
     /** The JDBC-backed task store, unless the application defines its own. */
     @Bean
     @ConditionalOnMissingBean(TaskStore.class)
-    JdbcTaskStore clewTaskStore(DataSource dataSource, ClewJdbcTaskStoreProperties properties) {
-      return new JdbcTaskStore(dataSource, properties.tableName(), Clock.systemUTC());
+    JdbcTaskStore clewTaskStore(
+        DataSource dataSource,
+        ClewJdbcTaskStoreProperties properties,
+        ObjectProvider<Clock> applicationClock) {
+      return new JdbcTaskStore(
+          dataSource, properties.tableName(), ClewEngineAutoConfiguration.clock(applicationClock));
     }
   }
 }
