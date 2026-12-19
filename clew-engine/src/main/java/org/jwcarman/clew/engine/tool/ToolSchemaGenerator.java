@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import com.github.victools.jsonschema.generator.FieldScope;
+import com.github.victools.jsonschema.generator.MethodScope;
 import com.github.victools.jsonschema.generator.OptionPreset;
 import com.github.victools.jsonschema.generator.SchemaBuilder;
 import com.github.victools.jsonschema.generator.SchemaGenerator;
@@ -23,7 +24,9 @@ import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.generator.SchemaVersion;
 import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -156,6 +159,7 @@ public final class ToolSchemaGenerator {
     // does in binding; null leaves an unknown field to the module.
     config.forFields().withPropertyNameOverrideResolver(name::apply);
     config.forFields().withIgnoreCheck(dropped);
+    config.forFields().withRequiredCheck(ToolSchemaGenerator::isRequired);
     return new SchemaGenerator(
         config
             .with(
@@ -163,6 +167,34 @@ public final class ToolSchemaGenerator {
                     JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
                     JacksonOption.FLATTENED_ENUMS_FROM_JSONPROPERTY))
             .build());
+  }
+
+  /**
+   * Whether the field is required: at every depth, as a top-level parameter is. A field is optional
+   * when it is an {@code Optional} or carries a {@code @Nullable} (JSpecify, Jakarta or Spring,
+   * matched by simple name so that no one of them is a dependency), whether as a declaration or
+   * type-use annotation on the field or on its getter. Jackson's {@code @JsonProperty(required =
+   * false)} is the annotation's default and cannot be told from a plain rename, so it does not make
+   * a field optional. The schema names the field by the binding mapper's name for it, and a field
+   * the mapper drops is never asked.
+   */
+  private static boolean isRequired(FieldScope field) {
+    if (field.getType().getErasedType() == Optional.class) {
+      return false;
+    }
+    if (nullable(field.getRawMember().getDeclaredAnnotations())
+        || nullable(field.getRawMember().getAnnotatedType().getAnnotations())) {
+      return false;
+    }
+    MethodScope getter = field.findGetter();
+    return getter == null
+        || !(nullable(getter.getRawMember().getDeclaredAnnotations())
+            || nullable(getter.getRawMember().getAnnotatedReturnType().getAnnotations()));
+  }
+
+  private static boolean nullable(Annotation[] annotations) {
+    return Arrays.stream(annotations)
+        .anyMatch(a -> a.annotationType().getSimpleName().equals("Nullable"));
   }
 
   /**
