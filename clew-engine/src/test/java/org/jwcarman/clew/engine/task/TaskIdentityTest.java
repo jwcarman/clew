@@ -182,15 +182,15 @@ class TaskIdentityTest {
 
       Map<String, Object> claims = TaskIdentity.of(request(BOB.key(), attributes)).claims();
 
-      assertThat(claims.get("int")).isEqualTo(3L);
-      assertThat(claims.get("long")).isEqualTo(5_000_000_000L);
-      assertThat(claims.get("huge")).isEqualTo(new BigInteger("123456789012345678901234567890"));
-      assertThat(claims.get("fraction")).isEqualTo(0.5);
-      assertThat(claims.get("flag")).isEqualTo(false);
-      assertThat(claims.get("name")).isEqualTo("b");
-      assertThat(claims.get("tags")).isEqualTo(List.of("x", "y"));
-      assertThat(claims.get("none")).isEqualTo(List.of());
-      assertThat(claims.get("whole")).isEqualTo(2.0d);
+      assertThat(claims).containsEntry("int", 3L);
+      assertThat(claims).containsEntry("long", 5_000_000_000L);
+      assertThat(claims).containsEntry("huge", new BigInteger("123456789012345678901234567890"));
+      assertThat(claims).containsEntry("fraction", 0.5);
+      assertThat(claims).containsEntry("flag", false);
+      assertThat(claims).containsEntry("name", "b");
+      assertThat(claims).containsEntry("tags", List.of("x", "y"));
+      assertThat(claims).containsEntry("none", List.of());
+      assertThat(claims).containsEntry("whole", 2.0d);
     }
 
     @Test

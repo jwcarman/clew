@@ -17,10 +17,10 @@ package org.jwcarman.clew.oauth2;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * What {@link ClewOAuth2Configurer} needs to know about this server as an OAuth2 resource server.
@@ -53,18 +53,17 @@ public record ClewOAuth2Settings(
     List<String> identityClaims,
     String mcpPath) {
 
-  private static final String RESOURCE = "clew.oauth2.resource";
-  private static final String AUTHORIZATION_SERVERS = "clew.oauth2.authorization-servers";
-  private static final String SCOPES = "clew.oauth2.scopes";
-  private static final String IDENTITY_CLAIMS = "clew.oauth2.identity-claims";
+  private static final String RESOURCE_PROPERTY = "clew.oauth2.resource";
+  private static final String AUTHORIZATION_SERVERS_PROPERTY = "clew.oauth2.authorization-servers";
+  private static final String SCOPES_PROPERTY = "clew.oauth2.scopes";
+  private static final String IDENTITY_CLAIMS_PROPERTY = "clew.oauth2.identity-claims";
   private static final String HTTPS = "https";
   private static final String HTTP = "http";
   private static final String OFFLINE_ACCESS = "offline_access";
   private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1");
 
-  /** {@code /}, or RFC 3986 path segments, each non-empty: pchar is all they may hold. */
-  private static final Pattern SAFE_PATH =
-      Pattern.compile("/|(?:/(?:[A-Za-z0-9\\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f]{2})+)+");
+  /** The characters RFC 3986's pchar allows as they are, besides letters and digits. */
+  private static final String PCHAR_MARKS = "-._~!$&'()*+,;=:@";
 
   /**
    * Checks and copies the values.
@@ -76,7 +75,7 @@ public record ClewOAuth2Settings(
     authorizationServers = requireAuthorizationServers(authorizationServers);
     scopes = requireScopes(scopes);
     identityClaims = requireIdentityClaims(identityClaims);
-    if (mcpPath == null || !SAFE_PATH.matcher(mcpPath).matches()) {
+    if (!isSafePath(mcpPath)) {
       throw new IllegalStateException(
           ("clew.http.path must be / or /-separated segments of letters, digits,"
                   + " -._~!$&'()*+,;=:@ and %%XX escapes, but is '%s'")
@@ -87,38 +86,41 @@ public record ClewOAuth2Settings(
   private static void requireResource(String resource) {
     if (resource == null || resource.isBlank()) {
       throw new IllegalStateException(
-          RESOURCE + " must be set to this server's resource identifier, an absolute https URI");
+          RESOURCE_PROPERTY
+              + " must be set to this server's resource identifier, an absolute https URI");
     }
     URI uri = absoluteHttpUri(resource);
     if (uri == null) {
       throw new IllegalStateException(
-          "%s must be an absolute https URI, but is '%s'".formatted(RESOURCE, resource));
+          "%s must be an absolute https URI, but is '%s'".formatted(RESOURCE_PROPERTY, resource));
     }
     if (HTTP.equals(lowerCase(uri.getScheme()))
         && !LOOPBACK_HOSTS.contains(lowerCase(uri.getHost()))) {
       throw new IllegalStateException(
           "%s must be an absolute https URI; http is allowed only on localhost and 127.0.0.1, but it is '%s'"
-              .formatted(RESOURCE, resource));
+              .formatted(RESOURCE_PROPERTY, resource));
     }
     if (uri.getRawUserInfo() != null) {
       // The message leaves the value out: user information may be a password.
       throw new IllegalStateException(
-          RESOURCE + " must not hold user information, which every challenge would repeat");
+          RESOURCE_PROPERTY
+              + " must not hold user information, which every challenge would repeat");
     }
     if (uri.getRawQuery() != null) {
       throw new IllegalStateException(
-          "%s must not have a query (RFC 8707), but is '%s'".formatted(RESOURCE, resource));
+          "%s must not have a query (RFC 8707), but is '%s'"
+              .formatted(RESOURCE_PROPERTY, resource));
     }
     if (uri.getRawFragment() != null) {
       throw new IllegalStateException(
-          "%s must not have a fragment, but is '%s'".formatted(RESOURCE, resource));
+          "%s must not have a fragment, but is '%s'".formatted(RESOURCE_PROPERTY, resource));
     }
   }
 
   private static List<String> requireAuthorizationServers(List<String> servers) {
     if (servers == null || servers.isEmpty()) {
       throw new IllegalStateException(
-          AUTHORIZATION_SERVERS
+          AUTHORIZATION_SERVERS_PROPERTY
               + " must name at least one authorization server; it defaults to"
               + " spring.security.oauth2.resourceserver.jwt.issuer-uri when that is set");
     }
@@ -126,7 +128,7 @@ public record ClewOAuth2Settings(
       if (absoluteHttpUri(server) == null) {
         throw new IllegalStateException(
             "%s must hold absolute http or https URIs, but holds '%s'"
-                .formatted(AUTHORIZATION_SERVERS, server));
+                .formatted(AUTHORIZATION_SERVERS_PROPERTY, server));
       }
     }
     return List.copyOf(servers);
@@ -140,11 +142,11 @@ public record ClewOAuth2Settings(
       if (!isScopeToken(scope)) {
         throw new IllegalStateException(
             "%s must hold RFC 6749 scope tokens, printable ASCII without spaces, quotes or backslashes, but holds '%s'"
-                .formatted(SCOPES, scope));
+                .formatted(SCOPES_PROPERTY, scope));
       }
       if (OFFLINE_ACCESS.equals(scope)) {
         throw new IllegalStateException(
-            SCOPES
+            SCOPES_PROPERTY
                 + " must not contain "
                 + OFFLINE_ACCESS
                 + ", which MCP servers do not advertise");
@@ -159,10 +161,61 @@ public record ClewOAuth2Settings(
     }
     for (String claim : claims) {
       if (claim == null || claim.isBlank()) {
-        throw new IllegalStateException(IDENTITY_CLAIMS + " must not hold a blank claim name");
+        throw new IllegalStateException(
+            IDENTITY_CLAIMS_PROPERTY + " must not hold a blank claim name");
       }
     }
     return List.copyOf(claims);
+  }
+
+  /**
+   * Whether the path is {@code /}, or RFC 3986 path segments, each non-empty and made of pchar
+   * only: ASCII letters and digits, {@code -._~!$&'()*+,;=:@}, and {@code %} with two hex digits.
+   */
+  private static boolean isSafePath(String path) {
+    if ("/".equals(path)) {
+      return true;
+    }
+    if (path == null || !path.startsWith("/")) {
+      return false;
+    }
+    for (String segment : path.substring(1).split("/", -1)) {
+      if (!isSafeSegment(segment)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Whether a path segment is non-empty and made of pchar only. */
+  private static boolean isSafeSegment(String segment) {
+    if (segment.isEmpty()) {
+      return false;
+    }
+    int i = 0;
+    while (i < segment.length()) {
+      char c = segment.charAt(i);
+      if (c == '%') {
+        if (i + 2 >= segment.length()
+            || !HexFormat.isHexDigit(segment.charAt(i + 1))
+            || !HexFormat.isHexDigit(segment.charAt(i + 2))) {
+          return false;
+        }
+        i += 3;
+      } else if (isPlainPchar(c)) {
+        i++;
+      } else {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static boolean isPlainPchar(char c) {
+    return (c >= 'a' && c <= 'z')
+        || (c >= 'A' && c <= 'Z')
+        || (c >= '0' && c <= '9')
+        || PCHAR_MARKS.indexOf(c) >= 0;
   }
 
   /** RFC 6749 §3.3: {@code scope-token = 1*( %x21 / %x23-5B / %x5D-7E )}. */

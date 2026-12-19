@@ -299,8 +299,8 @@ class ClewIdentityTest {
 
       source.add("c");
 
-      assertThat(kept).isEqualTo(List.of("a", "b"));
       assertThat(kept)
+          .isEqualTo(List.of("a", "b"))
           .isInstanceOfSatisfying(
               List.class,
               list ->

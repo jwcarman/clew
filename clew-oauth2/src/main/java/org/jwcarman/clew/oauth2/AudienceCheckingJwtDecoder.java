@@ -17,6 +17,7 @@ package org.jwcarman.clew.oauth2;
 
 import java.util.Objects;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -74,8 +75,10 @@ final class AudienceCheckingJwtDecoder implements JwtDecoder {
     Jwt jwt = delegate.decode(token);
     OAuth2TokenValidatorResult result = validator.validate(jwt);
     if (result.hasErrors()) {
+      OAuth2Error first = result.getErrors().iterator().next();
+      String description = first.getDescription();
       throw new JwtValidationException(
-          result.getErrors().iterator().next().getDescription(), result.getErrors());
+          description != null ? description : first.getErrorCode(), result.getErrors());
     }
     return jwt;
   }

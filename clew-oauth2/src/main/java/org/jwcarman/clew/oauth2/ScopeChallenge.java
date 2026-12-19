@@ -67,8 +67,8 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
   /** Where Spring's metadata filter serves the metadata, below the context path. */
   static final String METADATA_PATH = "/.well-known/oauth-protected-resource";
 
-  private static final String RESOURCE_METADATA = "resource_metadata";
-  private static final String SCOPE = "scope";
+  private static final String RESOURCE_METADATA_PARAMETER = "resource_metadata";
+  private static final String SCOPE_PARAMETER = "scope";
 
   private final String scope;
   private final String resourceMetadata;
@@ -113,7 +113,7 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
       AccessDeniedException accessDeniedException)
       throws IOException, ServletException {
     Map<String, String> parameters = new LinkedHashMap<>();
-    parameters.put(RESOURCE_METADATA, resourceMetadata(request));
+    parameters.put(RESOURCE_METADATA_PARAMETER, resourceMetadata(request));
     parameters.putAll(scopeParameter());
     accessDenied.handle(request, new Challenge(response, parameters), accessDeniedException);
   }
@@ -155,7 +155,7 @@ final class ScopeChallenge implements AuthenticationEntryPoint, AccessDeniedHand
   }
 
   private Map<String, String> scopeParameter() {
-    return scope.isEmpty() ? Map.of() : Map.of(SCOPE, scope);
+    return scope.isEmpty() ? Map.of() : Map.of(SCOPE_PARAMETER, scope);
   }
 
   /**

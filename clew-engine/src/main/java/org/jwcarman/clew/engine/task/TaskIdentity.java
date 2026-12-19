@@ -73,7 +73,7 @@ public final class TaskIdentity {
    * @return new attributes
    */
   public static ObjectNode attributes(ClewIdentity identity, ObjectMapper wire) {
-    Objects.requireNonNull(identity, "identity");
+    Objects.requireNonNull(identity, ATTRIBUTE);
     ObjectNode attributes = wire.createObjectNode();
     if (identity.isAnonymous()) {
       return attributes;

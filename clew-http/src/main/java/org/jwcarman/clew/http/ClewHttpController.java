@@ -43,6 +43,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -100,7 +101,11 @@ public class ClewHttpController {
     this(engine, codec, settings, ClewIdentityResolver.fromUserPrincipal());
   }
 
-  /** Creates a controller that serves the engine, resolving each caller with {@code identities}. */
+  /**
+   * Creates a controller that serves the engine, resolving each caller with {@code identities}.
+   * Spring uses this constructor when it builds the controller.
+   */
+  @Autowired
   public ClewHttpController(
       ClewEngine engine,
       JsonRpcCodec codec,
