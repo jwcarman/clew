@@ -740,14 +740,38 @@ The `Mcp-Name: <taskId>` routing header for task methods sits in
 
 ## 11. Slim OAuth2 (`clew-oauth2`)
 
-- Spring Security validates bearer tokens as a resource server.
-- clew adds two pieces:
-  - the RFC 9728 protected-resource metadata endpoint, configured through
-    properties;
-  - the `WWW-Authenticate` challenge with `resource_metadata` that MCP
-    requires on `401` and `403`.
-- No Dynamic Client Registration, and no guards in 1.0.
-- The authenticated principal flows into `RequestContext`.
+Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
+
+- Spring Security validates bearer tokens as a resource server and serves the RFC 9728
+  protected-resource metadata. clew adds what MCP asks for beyond that:
+  - the metadata contents (`resource`, `authorization_servers`, `scopes_supported`,
+    header-only bearer methods, no certificate-bound tokens), at `/.well-known/oauth-protected-resource`
+    and suffixed with `clew.http.path`;
+  - `resource_metadata` and `scope` on the `401` and `403` challenges;
+  - an exact audience check, with `exp`, `iss` and `sub` required;
+  - `Authorization`-header tokens only: a query token is not read, and one in both places is `400`;
+  - the caller's `ClewIdentity` from the token, in `RequestContext`;
+  - a startup check that fails closed.
+- Decisions:
+  1. JWT access tokens only. Opaque tokens need introspection, whose audience binding depends on the
+     authorization server; an application that wants them writes its own chain, unsupported.
+  2. No scope guards. The application's own authorization rules decide which scope a call needs;
+     clew advertises scopes. The MCP rule on scope hierarchies binds that application code.
+  3. The audience check has no opt-out.
+  4. `ClewIdentity.key()` is the ownership key: the JSON array `["<iss>","<sub>"]`
+     (`[null,"<sub>"]` with no issuer), null when anonymous.
+  5. A task persists the identity, so a takeover sees the same one.
+  6. Claims are a snapshot of the names in `clew.oauth2.identity-claims`, in the kinds `String`,
+     `Boolean`, `Long`, `Double`, `List<String>` (and `BigInteger` past `Long`); an `Instant`
+     becomes epoch seconds. They sit in the task store in plain text until the task expires.
+- The MCP path requires authentication by construction: a filter in the configurer challenges an
+  anonymous request whatever the chain's rules say. Startup fails, naming the fix, when no filter
+  chain is registered or the chain serving the path lacks the configurer. Excluding the
+  auto-configuration is the way to run without it.
+- `resource_metadata` is built from `clew.oauth2.resource` and the servlet context path, never from
+  request headers.
+- Not in 1.0: Dynamic Client Registration, scope guards, opaque tokens, DPoP, and acting as an
+  OAuth2 client for upstream APIs (use Spring's OAuth2 client, never the incoming token).
 
 ## 12. Observability
 
@@ -874,5 +898,6 @@ These are candidates for 1.x, roughly in order (guards moved into 1.0 with `clew
 - an actuator endpoint;
 - store-synced clocks: a `Clock` that tracks Redis or database time, so
   nodes agree on "now" without relying on NTP (James, 2026-12-18);
+- opaque-token introspection for `clew-oauth2`, with an audience-checking introspector;
 - the March 2027 spec, if adopted, which is additive under the 12-month
   deprecation policy.

@@ -506,6 +506,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `spring.mvc.servlet.path`) does not apply the configurer; a chain whose matcher cannot be
   evaluated at startup is named as the cause. Excluding the auto-configuration is the only way to
   run without it.
+- Behind a proxy, `clew-oauth2` takes nothing from request headers for `resource_metadata`.
+  Set Boot 4.2's `server.request.header.forwarded.*` properties (`strategy`, and `use-prefix` for
+  `X-Forwarded-Prefix`) so the application routes the request as the client sent it. Map the
+  host-root well-known URL to the served one for clients that ignore the header.
+- Caller identity from a token. The `ClewIdentity` has the token's `iss` and `sub` and a snapshot of
+  the claims named in `clew.oauth2.identity-claims`, each a `String`, `Boolean`, `Long`
+  (`BigInteger` past its range), `Double` or `List<String>`; an `Instant` such as `exp` becomes its
+  epoch second as a `Long`; other values are left out. A task keeps that snapshot as of its
+  creation, in plain text in the store until it expires; the token is never stored.
+- Keycloak 26 is tested end to end. It ignores the RFC 8707 `resource` parameter, so add an audience
+  mapper to the client with `clew.oauth2.resource` as the audience; set `KC_HOSTNAME` so `iss` is
+  stable; keep the `basic` client scope, which carries `sub`. Its tokens have `typ` `JWT`, not
+  `at+jwt`, which clew accepts.
 - Task limits. A node runs at most `clew.tasks.max-running` task executions at once. A task
   created or resumed on a full node is stored with no lease and does not run there; the next
   `tasks/get` or `tasks/update` on any node with room claims and runs it, whatever its
