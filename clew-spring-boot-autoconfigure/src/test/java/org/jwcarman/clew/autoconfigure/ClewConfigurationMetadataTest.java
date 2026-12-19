@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.RecordComponent;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties;
+import org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties;
 import org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties;
 import org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -172,6 +174,21 @@ class ClewConfigurationMetadataTest {
     }
 
     @Test
+    void the_stdio_properties_are_listed_with_their_defaults() throws Exception {
+      Map<String, JsonNode> properties = properties();
+
+      assertThat(properties.get("clew.stdio.enabled").get("defaultValue").asBoolean()).isTrue();
+      assertThat(
+              DataSize.parse(
+                  properties.get("clew.stdio.max-message-bytes").get("defaultValue").asString()))
+          .isEqualTo(DataSize.ofMegabytes(4));
+      assertThat(
+              DurationStyle.detectAndParse(
+                  properties.get("clew.stdio.shutdown-grace").get("defaultValue").asString()))
+          .isEqualTo(Duration.ofSeconds(10));
+    }
+
+    @Test
     void the_jdbc_table_name_default_is_listed() throws Exception {
       assertThat(properties().get("clew.tasks.jdbc.table-name").get("defaultValue").asString())
           .isEqualTo("clew_task");
@@ -189,6 +206,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addComponents(expected, "clew.banner.", ClewProperties.Banner.class);
       addComponents(expected, "clew.oauth2.", ClewOAuth2Properties.class);
+      addComponents(expected, "clew.stdio.", ClewStdioProperties.class);
 
       assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
     }
@@ -277,6 +295,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addTypes(expected, "clew.banner.", ClewProperties.Banner.class);
       addTypes(expected, "clew.oauth2.", ClewOAuth2Properties.class);
+      addTypes(expected, "clew.stdio.", ClewStdioProperties.class);
 
       Map<String, String> listed = new HashMap<>();
       properties().forEach((name, property) -> listed.put(name, property.get("type").asString()));

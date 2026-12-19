@@ -440,8 +440,8 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
-   * The startup banner, logged when the application is ready unless {@code clew.banner.enabled} is
-   * {@code false}.
+   * The startup banner, logged when the application has started unless {@code clew.banner.enabled}
+   * is {@code false}.
    */
   @Bean
   @Lazy(false)
@@ -454,9 +454,14 @@ public class ClewEngineAutoConfiguration {
       ReplayKeys replayKeys,
       ObjectProvider<BannerTransport> transport,
       ApplicationContext context) {
-    BannerTransport described = transport.getIfAvailable(() -> new BannerTransport("engine only"));
+    String described =
+        transport
+            .orderedStream()
+            .map(BannerTransport::description)
+            .reduce((first, second) -> first + " · " + second)
+            .orElse("engine only");
     return new ClewStartupBanner(
-        tools, prompts, resources, completions, replayKeys, described.description(), context);
+        tools, prompts, resources, completions, replayKeys, described, context);
   }
 
   /**

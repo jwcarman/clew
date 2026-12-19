@@ -56,6 +56,7 @@
         <module>clew-oauth2</module>
         <module>clew-spring-boot-autoconfigure</module>
         <module>clew-streamable-http-spring-boot-starter</module>
+        <module>clew-stdio-spring-boot-starter</module>
         <module>clew-conformance</module>
         <module>clew-benchmarks</module>
         <module>clew-task-multinode</module>
@@ -223,6 +224,11 @@
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-stdio-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

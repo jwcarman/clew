@@ -39,6 +39,11 @@
       "name": "clew.oauth2",
       "type": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties",
       "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
+    },
+    {
+      "name": "clew.stdio",
+      "type": "org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties"
     }
   ],
   "properties": [
@@ -129,6 +134,27 @@
       "description": "How long a request may run; zero means no timeout.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Http",
       "defaultValue": "5m"
+    },
+    {
+      "name": "clew.stdio.enabled",
+      "type": "boolean",
+      "description": "Whether the stdio transport runs when clew-stdio is on the classpath; adding the stdio starter is the opt-in.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "clew.stdio.max-message-bytes",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "The longest line accepted on standard input; a longer one is answered with -32600. At most 2147483646 bytes.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties",
+      "defaultValue": "4MB"
+    },
+    {
+      "name": "clew.stdio.shutdown-grace",
+      "type": "java.time.Duration",
+      "description": "How long requests still running when standard input ends may take to answer before they are cancelled; must be positive.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties",
+      "defaultValue": "10s"
     },
     {
       "name": "clew.replay.active-key",
@@ -255,7 +281,7 @@
     {
       "name": "clew.banner.enabled",
       "type": "boolean",
-      "description": "Whether to log the startup banner when the application is ready.",
+      "description": "Whether to log the startup banner when the application has started.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
       "defaultValue": true
     },
