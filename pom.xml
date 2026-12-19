@@ -68,6 +68,7 @@
         <specular.version>0.6.0</specular.version>
         <jsonschema-generator.version>5.0.0</jsonschema-generator.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
+        <swagger-annotations.version>2.2.52</swagger-annotations.version>
 
         <!-- Ahead of the Spring Boot BOM (2.2.4) on purpose: 3.x is built on Testcontainers 2.0.5. -->
         <testcontainers-redis.version>3.0.1</testcontainers-redis.version>
@@ -157,6 +158,21 @@
                 <groupId>com.github.victools</groupId>
                 <artifactId>jsonschema-module-jackson</artifactId>
                 <version>${jsonschema-generator.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.victools</groupId>
+                <artifactId>jsonschema-module-jakarta-validation</artifactId>
+                <version>${jsonschema-generator.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.victools</groupId>
+                <artifactId>jsonschema-module-swagger-2</artifactId>
+                <version>${jsonschema-generator.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations</artifactId>
+                <version>${swagger-annotations.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.networknt</groupId>

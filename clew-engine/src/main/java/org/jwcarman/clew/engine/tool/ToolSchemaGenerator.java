@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.tool;
 
 import com.github.victools.jsonschema.generator.CustomDefinition;
 import com.github.victools.jsonschema.generator.FieldScope;
+import com.github.victools.jsonschema.generator.Option;
 import com.github.victools.jsonschema.generator.OptionPreset;
 import com.github.victools.jsonschema.generator.SchemaBuilder;
 import com.github.victools.jsonschema.generator.SchemaGenerator;
@@ -82,8 +83,14 @@ import tools.jackson.databind.node.ObjectNode;
  * the output schema; so does such a top-level parameter in the input schema ({@code "type": [<t>,
  * "null"]}, or {@code anyOf} its schema and {@code null}), unless it is mirrored into a header,
  * which cannot carry null. A field opted out only by {@code isRequired = OptBoolean.FALSE} is not
- * made nullable. {@code OptionalInt} and {@code OptionalLong} are described as {@code integer},
- * {@code OptionalDouble} as {@code number}.
+ * made nullable on input; in a result it follows what the mapper writes: left out of {@code
+ * required} when the mapper may omit it, required but nullable when it always writes it. A known
+ * {@code @Nullable} on a primitive is a startup error.
+ *
+ * <p>Keywords: Jakarta Validation constraints and Swagger {@code @Schema} annotations add keywords
+ * (see {@link AnnotationModules}) when their jars are on the class path; a {@code Map}'s values are
+ * described under {@code additionalProperties}. {@code OptionalInt} and {@code OptionalLong} are
+ * described as {@code integer}, {@code OptionalDouble} as {@code number}.
  *
  * <p>Known gaps, where the schema can disagree with binding: {@code @JsonUnwrapped} is not handled,
  * so an unwrapped child may get a wrong {@code required} set; a {@code @Nullable} on a type
@@ -217,6 +224,8 @@ public final class ToolSchemaGenerator {
                   CustomDefinition.DefinitionType.INLINE,
                   CustomDefinition.AttributeInclusion.YES);
         });
+    config.with(Option.MAP_VALUES_AS_ADDITIONAL_PROPERTIES);
+    AnnotationModules.register(config, binding);
     return new SchemaGenerator(
         config
             .with(
@@ -260,9 +269,18 @@ public final class ToolSchemaGenerator {
    * x-mcp-header} and states its type in place, never through {@code $ref}.
    *
    * @throws IllegalStateException if an argument with a header is not described as a {@code
-   *     string}, {@code integer} or {@code boolean}, the only types SEP-2243 allows
+   *     string}, {@code integer} or {@code boolean}, the only types SEP-2243 allows, or if a
+   *     primitive record component or field carries a {@code @Nullable}
    */
   public ObjectNode inputSchema(ToolSignature sig) {
+    try {
+      return buildInputSchema(sig);
+    } catch (RequiredFields.PrimitiveNullable e) {
+      throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
+    }
+  }
+
+  private ObjectNode buildInputSchema(ToolSignature sig) {
     SchemaBuilder builder = inputGenerator.buildMultipleSchemaDefinitions();
     Map<HandlerParameter, ObjectNode> references = new LinkedHashMap<>();
     Set<HandlerParameter> nullable = new HashSet<>();
@@ -319,13 +337,21 @@ public final class ToolSchemaGenerator {
     if (!isStructured(sig.handler().resultType())) {
       return Optional.empty();
     }
+    try {
+      return Optional.of(buildOutputSchema(sig));
+    } catch (RequiredFields.PrimitiveNullable e) {
+      throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
+    }
+  }
+
+  private ObjectNode buildOutputSchema(ToolSignature sig) {
     SchemaBuilder builder = outputGenerator.buildMultipleSchemaDefinitions();
     ObjectNode schema = builder.createSchemaReference(sig.handler().resultType().type());
     ObjectNode defs = builder.collectDefinitions(DEFS);
     if (!defs.isEmpty()) {
       schema.set(DEFS, defs);
     }
-    return Optional.of(schema);
+    return schema;
   }
 
   /**

@@ -760,3 +760,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clew-benchmarks`, never published: JMH benchmarks of `tools/call` and `tools/list` through
   `ClewEngine.handle`, reporting average time per call. A workflow runs them on every push to
   `main` and flags a slowdown.
+- Jakarta Validation and Swagger `@Schema` annotations on a tool's argument and result types
+  shape its schemas: `@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Positive`,
+  `@NotBlank`, `@NotEmpty`, `@Email` and `@Pattern` become keywords, and `@Schema` gives title,
+  description, examples, bounds, pattern, allowable values and default. The annotations are
+  metadata only: no Bean Validation provider runs, `@NotNull` leaves `required` to clew, and an
+  application without the annotation jars gets the schemas it got before.
+- `Map<String, V>` schemas describe `V` under `additionalProperties`.
+- A known `@Nullable` on a primitive parameter, record component or field fails startup, naming
+  the tool and the member. A result field marked `isRequired = FALSE` follows what the mapper
+  writes: omitted when the mapper may omit it, required but nullable when it always writes it.

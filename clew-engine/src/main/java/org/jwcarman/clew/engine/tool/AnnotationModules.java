@@ -1,0 +1,70 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.tool;
+
+import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
+import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationModule;
+import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationOption;
+import com.github.victools.jsonschema.module.swagger2.Swagger2Module;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Registers the victools modules that turn Jakarta Validation constraints and Swagger
+ * {@code @Schema} annotations into schema keywords, each only when its annotation jar is on the
+ * class path, so an application without either jar gets exactly the schema it got before.
+ *
+ * <p>The annotations are metadata only: no Bean Validation provider runs, and none is needed.
+ *
+ * <p>Jakarta: {@code @Size}, {@code @Min}, {@code @Max}, {@code @DecimalMin}, {@code @DecimalMax},
+ * {@code @Positive}, {@code @Negative}, {@code @NotBlank}, {@code @NotEmpty}, {@code @Email} and
+ * the rest the module knows become keywords; {@code INCLUDE_PATTERN_EXPRESSIONS} also turns
+ * {@code @Pattern} into {@code pattern}. {@code NOT_NULLABLE_FIELD_IS_REQUIRED} and {@code
+ * NOT_NULLABLE_METHOD_IS_REQUIRED} are left off on purpose: victools combines required checks with
+ * "any", so a {@code @NotNull} would override {@link RequiredFields}, which already makes every
+ * field required except an {@code Optional}, a {@code @Nullable} or {@code @JsonProperty(isRequired
+ * = FALSE)}, and on a result also leaves out what the mapper may omit. A {@code @NotNull} field is
+ * required anyway; one that was opted out stays opted out.
+ *
+ * <p>Swagger: the module's defaults, so {@code @Schema} gives title, description, example, bounds,
+ * pattern, allowable values and default, and {@link SwaggerExamples} adds {@code example}.
+ */
+final class AnnotationModules {
+
+  private static final String JAKARTA_MARKER = "jakarta.validation.constraints.NotNull";
+  private static final String SWAGGER_MARKER = "io.swagger.v3.oas.annotations.media.Schema";
+
+  private AnnotationModules() {}
+
+  /** Adds the module of each annotation library that is on the class path. */
+  static void register(SchemaGeneratorConfigBuilder config, ObjectMapper mapper) {
+    if (present(JAKARTA_MARKER)) {
+      config.with(new JakartaValidationModule(JakartaValidationOption.INCLUDE_PATTERN_EXPRESSIONS));
+    }
+    if (present(SWAGGER_MARKER)) {
+      config.with(new Swagger2Module());
+      SwaggerExamples.register(config, mapper);
+    }
+  }
+
+  private static boolean present(String className) {
+    try {
+      Class.forName(className, false, AnnotationModules.class.getClassLoader());
+      return true;
+    } catch (ClassNotFoundException | LinkageError _) {
+      return false;
+    }
+  }
+}
