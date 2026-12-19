@@ -41,6 +41,7 @@ import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
@@ -175,6 +176,11 @@ class TaskConfigurationTest {
     public boolean cancel(String taskId, String owner, Instant now) {
       return delegate.cancel(taskId, owner, now);
     }
+
+    @Override
+    public ActiveCounts countActive(String owner, Instant now) {
+      return delegate.countActive(owner, now);
+    }
   }
 
   /**
@@ -297,6 +303,11 @@ class TaskConfigurationTest {
     @Override
     public boolean cancel(String taskId, String owner, Instant now) {
       return delegate.cancel(taskId, owner, now);
+    }
+
+    @Override
+    public ActiveCounts countActive(String owner, Instant now) {
+      return delegate.countActive(owner, now);
     }
   }
 
@@ -425,6 +436,8 @@ class TaskConfigurationTest {
         assertThat(tasks.maxRunning()).isEqualTo(256);
         assertThat(tasks.statusInterval()).isEqualTo(Duration.ofSeconds(1));
         assertThat(tasks.maxAttempts()).isEqualTo(5);
+        assertThat(tasks.maxActive()).isEqualTo(10_000);
+        assertThat(tasks.maxActivePerOwner()).isEqualTo(100);
         TaskSettings settings = context.getBean(TaskSettings.class);
         assertThat(settings.ttl()).isEqualTo(Duration.ofHours(1));
         assertThat(settings.maxJournalBytes()).isEqualTo(1_048_576);
@@ -432,6 +445,8 @@ class TaskConfigurationTest {
         assertThat(settings.maxRunning()).isEqualTo(256);
         assertThat(settings.statusInterval()).isEqualTo(Duration.ofSeconds(1));
         assertThat(settings.maxAttempts()).isEqualTo(5);
+        assertThat(settings.maxActive()).isEqualTo(10_000);
+        assertThat(settings.maxActivePerOwner()).isEqualTo(100);
       });
     }
 
@@ -447,7 +462,9 @@ class TaskConfigurationTest {
               "clew.tasks.node-id=node-a",
               "clew.tasks.max-running=8",
               "clew.tasks.status-interval=250ms",
-              "clew.tasks.max-attempts=3")
+              "clew.tasks.max-attempts=3",
+              "clew.tasks.max-active=50",
+              "clew.tasks.max-active-per-owner=7")
           .run(context -> {
             TaskSettings settings = context.getBean(TaskSettings.class);
             assertThat(settings)
@@ -459,7 +476,7 @@ class TaskConfigurationTest {
                         Duration.ofSeconds(5),
                         2048,
                         "node-a",
-                        new TaskSettings.Limits(8, Duration.ofMillis(250), 3)));
+                        new TaskSettings.Limits(8, Duration.ofMillis(250), 3, 50, 7)));
           });
     }
 
@@ -482,6 +499,18 @@ class TaskConfigurationTest {
       runner
           .withPropertyValues("clew.tasks.lease-duration=30s", "clew.tasks.heartbeat-interval=15s")
           .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void an_active_cap_below_one_fails_startup() {
+      runner
+          .withPropertyValues("clew.tasks.max-active-per-owner=0")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("clew.tasks.max-active-per-owner must be at least 1, but was 0");
+          });
     }
 
     @Test

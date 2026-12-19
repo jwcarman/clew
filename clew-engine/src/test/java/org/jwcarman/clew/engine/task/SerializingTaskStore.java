@@ -104,6 +104,11 @@ final class SerializingTaskStore implements TaskStore {
     return delegate.cancel(taskId, owner, now);
   }
 
+  @Override
+  public ActiveCounts countActive(String owner, Instant now) {
+    return delegate.countActive(owner, now);
+  }
+
   private static TaskRecord roundTrip(TaskRecord task) {
     TaskRequest request = task.request();
     TaskRequest sentRequest =

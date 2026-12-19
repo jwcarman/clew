@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.task.wire;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskState;
@@ -123,5 +124,10 @@ final class CountingTaskStore implements TaskStore {
   public boolean cancel(String taskId, String owner, Instant now) {
     writes.incrementAndGet();
     return delegate.cancel(taskId, owner, now);
+  }
+
+  @Override
+  public ActiveCounts countActive(String owner, Instant now) {
+    return delegate.countActive(owner, now);
   }
 }

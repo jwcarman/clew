@@ -54,6 +54,7 @@ import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.replay.TaskHandoff;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
@@ -321,11 +322,14 @@ public final class ToolHandlers {
    * The task keeps the round's execution ID, bound arguments and journal, and takes everything else
    * it needs (the caller's principal as its owner, the client's capabilities) from the request now,
    * since a node that takes it over has no request. Its attributes are empty.
+   *
+   * <p>The active-task caps are checked first, so a refused call stores nothing.
    */
   private JsonNode startTask(
       RegisteredTool tool, ClewTask options, Round round, RequestContext ctx) {
     TaskSettings settings = tasks.settings();
     Instant now = tasks.clock().instant();
+    requireRoomForTask(ctx.principal(), now);
     TaskRequest request =
         new TaskRequest(
             tool.signature().name(),
@@ -344,6 +348,28 @@ public final class ToolHandlers {
                 TaskRecord.of(TaskIds.newId(), round.executionId(), request, round.journalJson()),
                 taskWork(tool));
     return taskResults.created(created, settings);
+  }
+
+  /**
+   * Refuses a new task when its owner, or the cluster, already has as many active tasks as the caps
+   * allow. The counts are a snapshot, so concurrent calls may pass a cap by a few: the caps are
+   * soft.
+   *
+   * @throws JsonRpcException.ProtocolError -32000 "Too many active tasks" over either cap
+   */
+  private void requireRoomForTask(String owner, Instant now) {
+    TaskSettings settings = tasks.settings();
+    ActiveCounts active = tasks.store().countActive(owner, now);
+    if (active.owner() >= settings.maxActivePerOwner() || active.total() >= settings.maxActive()) {
+      LOG.debug(
+          "Refused a task: {} active for its owner (cap {}), {} in all (cap {})",
+          active.owner(),
+          settings.maxActivePerOwner(),
+          active.total(),
+          settings.maxActive());
+      throw new JsonRpcException.ProtocolError(
+          ErrorCodes.TOO_MANY_ACTIVE_TASKS, ErrorCodes.TOO_MANY_ACTIVE_TASKS_MESSAGE);
+    }
   }
 
   /**

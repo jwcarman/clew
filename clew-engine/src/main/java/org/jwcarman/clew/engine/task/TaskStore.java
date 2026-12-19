@@ -250,4 +250,22 @@ public interface TaskStore {
    * @return whether the guard held and the task was cancelled
    */
   boolean cancel(String taskId, String owner, Instant now);
+
+  /**
+   * Counts the active tasks: those that are neither terminal ({@code WORKING} or {@code
+   * INPUT_REQUIRED}) nor expired at {@code now}. The engine checks the active-task caps with it
+   * before it creates a task.
+   *
+   * <p>The owner's count holds only the tasks whose owner is {@code owner}, compared exactly as
+   * {@link #resume} and {@link #cancel} compare it (null counts the anonymous tasks, as one owner).
+   * Both counts are read together, so the owner's never exceeds the total. The counts are a
+   * snapshot: a create that races the count may or may not be in it, so a cap checked against them
+   * is a soft one. Nothing about any task changes, though a store may drop bookkeeping of tasks
+   * that have expired at {@code now}.
+   *
+   * @param owner the owner whose tasks are counted, or null for the anonymous ones
+   * @param now the time to judge expiry by
+   * @return the owner's and the total count of active tasks
+   */
+  ActiveCounts countActive(String owner, Instant now);
 }

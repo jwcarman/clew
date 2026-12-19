@@ -157,6 +157,27 @@ public final class InMemoryTaskStore implements TaskStore {
   }
 
   /**
+   * {@inheritDoc}
+   *
+   * <p>One scan over every stored task, counting both at once.
+   */
+  @Override
+  public ActiveCounts countActive(String owner, Instant now) {
+    Objects.requireNonNull(now, "now");
+    long owned = 0;
+    long total = 0;
+    for (TaskRecord task : tasks.values()) {
+      if (!task.phase().state().terminal() && !task.expired(now)) {
+        total++;
+        if (owns(task, owner)) {
+          owned++;
+        }
+      }
+    }
+    return new ActiveCounts(owned, total);
+  }
+
+  /**
    * Applies {@code effect} to the stored task as one atomic step if {@code guard} holds for it.
    *
    * @return the task after the effect, or empty if there is no such task or the guard failed

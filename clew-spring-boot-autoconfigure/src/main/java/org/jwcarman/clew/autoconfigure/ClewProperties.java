@@ -178,6 +178,12 @@ public record ClewProperties(
    *     execution counts, and so does every start after it ran: crashes and graceful restarts both
    *     count, input rounds do not. A start past the limit fails the task with "Task exceeded its
    *     attempts" instead of running it
+   * @param maxActive the most active tasks, neither terminal nor expired, across the cluster,
+   *     10,000 by default; at least 1. A task tool call over it fails with JSON-RPC error -32000
+   *     "Too many active tasks", and no task is stored. The cap is soft: concurrent calls may pass
+   *     it by a few
+   * @param maxActivePerOwner the most active tasks of one owner, 100 by default; at least 1. The
+   *     anonymous tasks count as one owner. Over it, a call fails as over {@code maxActive}
    */
   public record Tasks(
       @DefaultValue("1h") Duration ttl,
@@ -189,7 +195,9 @@ public record ClewProperties(
       String store,
       @DefaultValue("256") int maxRunning,
       @DefaultValue("1s") Duration statusInterval,
-      @DefaultValue("5") int maxAttempts) {
+      @DefaultValue("5") int maxAttempts,
+      @DefaultValue("10000") int maxActive,
+      @DefaultValue("100") int maxActivePerOwner) {
 
     /**
      * Rejects a size that does not fit in an {@code int}, and a store that is not one of the three.

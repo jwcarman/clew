@@ -171,7 +171,7 @@ class TaskRunnerTest {
             HEARTBEAT,
             1_048_576,
             NODE_A,
-            new TaskSettings.Limits(maxRunning, STATUS_INTERVAL, MAX_ATTEMPTS));
+            new TaskSettings.Limits(maxRunning, STATUS_INTERVAL, MAX_ATTEMPTS, 10_000, 100));
     return new TaskRunner(store, capped, SERVICES, clock, threads, heartbeat, sleeper);
   }
 
@@ -2852,7 +2852,7 @@ class TaskRunnerTest {
               HEARTBEAT,
               1_048_576,
               NODE_A,
-              new TaskSettings.Limits(256, STATUS_INTERVAL, 1));
+              new TaskSettings.Limits(256, STATUS_INTERVAL, 1, 10_000, 100));
       TaskRunner strict = new TaskRunner(store, once, SERVICES, clock, threads, heartbeat, sleeper);
       try {
         TaskRecord read = abandoned(0);

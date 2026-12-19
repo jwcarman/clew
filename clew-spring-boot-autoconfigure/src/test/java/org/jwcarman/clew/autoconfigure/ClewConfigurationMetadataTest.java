@@ -103,6 +103,8 @@ class ClewConfigurationMetadataTest {
               "clew.tasks.max-running",
               "clew.tasks.status-interval",
               "clew.tasks.max-attempts",
+              "clew.tasks.max-active",
+              "clew.tasks.max-active-per-owner",
               "clew.banner.enabled");
       assertThat(properties.get("clew.tasks.ttl").get("defaultValue").asString()).isEqualTo("1h");
       assertThat(properties.get("clew.tasks.poll-interval").get("defaultValue").asString())
@@ -121,6 +123,10 @@ class ClewConfigurationMetadataTest {
           .isEqualTo("1s");
       assertThat(properties.get("clew.tasks.max-attempts").get("defaultValue").asInt())
           .isEqualTo(5);
+      assertThat(properties.get("clew.tasks.max-active").get("defaultValue").asInt())
+          .isEqualTo(10_000);
+      assertThat(properties.get("clew.tasks.max-active-per-owner").get("defaultValue").asInt())
+          .isEqualTo(100);
       assertThat(properties.get("clew.replay.token-ttl").get("defaultValue").asString())
           .isEqualTo("10m");
       assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())

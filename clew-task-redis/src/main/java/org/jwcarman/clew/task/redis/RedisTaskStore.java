@@ -15,14 +15,19 @@
  */
 package org.jwcarman.clew.task.redis;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskJson;
@@ -43,12 +48,27 @@ import tools.jackson.databind.node.ObjectNode;
  * renewal writes the lease and leaves the journal alone. Nothing is read first and nothing is
  * retried. Redis expires the key when the task's ttl is up, which only collects garbage: the engine
  * decides what counts as expired.
+ *
+ * <p>The active tasks are also kept in sorted sets, for {@link #countActive}: {@value #ACTIVE}
+ * holds every active task's key, and {@code clew:tasks:active:<SHA-256 hex of the owner>} (or
+ * {@code :anonymous}) the owner's, each scored by the task's expiry. Creating an active task adds
+ * it to both, and the task keeps its owner's set's name in the hidden field {@code active_key};
+ * settling, failing and cancelling remove it from both. These sets are shared by every key prefix
+ * in the database, so their members are whole task keys. Because a script that ends a task reads
+ * the owner's set's name from the task, the scripts touch keys they do not declare: the store runs
+ * on a standalone or replicated Redis, not on Redis Cluster.
  */
 public final class RedisTaskStore implements TaskStore {
 
   private static final Long APPLIED = 1L;
   private static final String NAMED = "1";
   private static final String UNNAMED = "0";
+
+  /**
+   * The sorted set of every active task's key, scored by the task's expiry; each owner has its own
+   * beside it, at {@code clew:tasks:active:<SHA-256 hex of the owner>}.
+   */
+  static final String ACTIVE = "clew:tasks:active";
 
   /**
    * What every script starts with: {@code key}, and functions over the task's fields. {@code held}
@@ -93,18 +113,49 @@ public final class RedisTaskStore implements TaskStore {
         end
       end
       local function fields() return cjson.encode(redis.call('HGETALL', key)) end
+      local function deactivate()
+        local owned = field('active_key')
+        if owned then redis.call('ZREM', owned, key) end
+        redis.call('ZREM', KEYS[2], key)
+      end
       """;
 
-  /** Takes the expiry, then the fields and values; refuses if the key exists. */
+  /**
+   * Takes the task's key, the active set and the owner's active set; then the expiry, 1 if the task
+   * is active (not terminal), and the fields and values. Refuses if the key exists. An active task
+   * joins both sets, scored by its expiry, and keeps the name of its owner's set in {@code
+   * active_key}; each set expires with its last member.
+   */
   private static final DefaultRedisScript<Long> CREATE =
       new DefaultRedisScript<>(
           """
           if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
-          redis.call('HSET', KEYS[1], unpack(ARGV, 2))
+          redis.call('HSET', KEYS[1], unpack(ARGV, 3))
+          if ARGV[2] == '1' then redis.call('HSET', KEYS[1], 'active_key', KEYS[3]) end
+          -- Last: an expiry already past deletes the key at once, and nothing may recreate it.
           redis.call('PEXPIREAT', KEYS[1], ARGV[1])
+          if ARGV[2] == '1' then
+            for i = 2, 3 do
+              redis.call('ZADD', KEYS[i], ARGV[1], KEYS[1])
+              local last = redis.call('ZRANGE', KEYS[i], -1, -1, 'WITHSCORES')
+              redis.call('PEXPIREAT', KEYS[i], string.format('%.0f', tonumber(last[2])))
+            end
+          end
           return 1
           """,
           Long.class);
+
+  /**
+   * Takes the active set and the owner's active set, then now. Drops the members that have expired
+   * at now from both, and answers the owner's count and the total as {@code <owner>:<total>}.
+   */
+  private static final DefaultRedisScript<String> COUNT_ACTIVE =
+      new DefaultRedisScript<>(
+          """
+          for i = 1, 2 do redis.call('ZREMRANGEBYSCORE', KEYS[i], '-inf', ARGV[1]) end
+          return redis.call('ZCARD', KEYS[2]) .. ':' .. redis.call('ZCARD', KEYS[1])
+          """,
+          String.class);
 
   /**
    * Takes now, the lease owner and its deadline; counts one more attempt if an expired lease is
@@ -133,6 +184,7 @@ public final class RedisTaskStore implements TaskStore {
           status(ARGV[3], ARGV[4])
           release()
           forget()
+          deactivate()
           return fields()
           """);
 
@@ -186,6 +238,7 @@ public final class RedisTaskStore implements TaskStore {
           if ARGV[4] == 'FAILED' then status(ARGV[6], ARGV[7]) end
           release()
           forget()
+          deactivate()
           return 1
           """);
 
@@ -238,6 +291,7 @@ public final class RedisTaskStore implements TaskStore {
           phase('CANCELLED', ARGV[1])
           release()
           forget()
+          deactivate()
           return 1
           """);
 
@@ -273,12 +327,15 @@ public final class RedisTaskStore implements TaskStore {
     List<String> arguments = new ArrayList<>();
     arguments.add(
         RedisTaskFields.millis(initial.request().createdAt().plus(initial.request().ttl())));
+    arguments.add(initial.phase().state().terminal() ? UNNAMED : NAMED);
     RedisTaskFields.toFields(initial)
         .forEach((field, value) -> {
           arguments.add(field);
           arguments.add(value);
         });
-    if (!run(CREATE, initial.taskId(), arguments)) {
+    String key = key(initial.taskId());
+    List<String> keys = List.of(key, ACTIVE, ownerSet(initial.request().owner()));
+    if (!APPLIED.equals(redis.execute(CREATE, keys, arguments.toArray()))) {
       throw new IllegalStateException("Task already exists: " + TaskIds.shortId(initial.taskId()));
     }
     return initial;
@@ -403,6 +460,42 @@ public final class RedisTaskStore implements TaskStore {
     return run(CANCEL, taskId, owned(now, owner));
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>One script over the active set and the owner's: it drops the members that have expired at
+   * {@code now}, then counts both. The anonymous tasks share one set.
+   */
+  @Override
+  public ActiveCounts countActive(String owner, Instant now) {
+    Objects.requireNonNull(now, "now");
+    String reply =
+        redis.execute(COUNT_ACTIVE, List.of(ACTIVE, ownerSet(owner)), RedisTaskFields.millis(now));
+    String counts = Objects.requireNonNull(reply, "reply");
+    int colon = counts.indexOf(':');
+    return new ActiveCounts(
+        Long.parseLong(counts.substring(0, colon)), Long.parseLong(counts.substring(colon + 1)));
+  }
+
+  /**
+   * The key of the owner's active set: a SHA-256 hex digest of the owner, never the owner itself,
+   * so a key reveals nothing and stays short; the anonymous tasks share {@code anonymous}, which no
+   * digest can be.
+   */
+  static String ownerSet(String owner) {
+    if (owner == null) {
+      return ACTIVE + ":anonymous";
+    }
+    try {
+      byte[] digest =
+          MessageDigest.getInstance("SHA-256").digest(owner.getBytes(StandardCharsets.UTF_8));
+      return ACTIVE + ":" + HexFormat.of().formatHex(digest);
+    } catch (NoSuchAlgorithmException e) {
+      // Every Java platform must support SHA-256 (MessageDigest's Javadoc).
+      throw new IllegalStateException("SHA-256 is not available", e);
+    }
+  }
+
   /** The held lease's owner and deadline, followed by {@code rest}. */
   private static List<String> fenced(Lease held, String... rest) {
     List<String> arguments = new ArrayList<>();
@@ -429,14 +522,14 @@ public final class RedisTaskStore implements TaskStore {
 
   /** Runs a script that answers 1 if it applied and 0 if not. */
   private boolean run(DefaultRedisScript<Long> script, String taskId, List<String> arguments) {
-    Long applied = redis.execute(script, List.of(key(taskId)), arguments.toArray());
+    Long applied = redis.execute(script, List.of(key(taskId), ACTIVE), arguments.toArray());
     return APPLIED.equals(applied);
   }
 
   /** Runs a script that answers the task's fields if it applied, and nothing if not. */
   private Optional<TaskRecord> fetch(
       DefaultRedisScript<String> script, String taskId, List<String> arguments) {
-    String reply = redis.execute(script, List.of(key(taskId)), arguments.toArray());
+    String reply = redis.execute(script, List.of(key(taskId), ACTIVE), arguments.toArray());
     if (reply == null) {
       return Optional.empty();
     }

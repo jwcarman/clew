@@ -178,6 +178,20 @@
       "defaultValue": 5
     },
     {
+      "name": "clew.tasks.max-active",
+      "type": "int",
+      "description": "The most active tasks, neither terminal nor expired, across the cluster; at least 1. A task tool call over it fails with JSON-RPC error -32000 \"Too many active tasks\", and no task is stored. The cap is soft: concurrent calls may pass it by a few.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
+      "defaultValue": 10000
+    },
+    {
+      "name": "clew.tasks.max-active-per-owner",
+      "type": "int",
+      "description": "The most active tasks of one owner; at least 1. The anonymous tasks count as one owner. Over it, a call fails as over clew.tasks.max-active.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
+      "defaultValue": 100
+    },
+    {
       "name": "clew.tasks.redis.key-prefix",
       "type": "java.lang.String",
       "description": "What every task's Redis key starts with, when clew-task-redis keeps the tasks; the task ID follows it.",

@@ -40,6 +40,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskInput;
 import org.jwcarman.clew.engine.task.TaskJson;
@@ -1588,6 +1589,112 @@ public abstract class TaskStoreContract {
     void an_unknown_task_is_not_cancelled() {
       assertThat(store().cancel(UNKNOWN, ALICE, at(11))).isFalse();
       assertThat(store().get(UNKNOWN)).isEmpty();
+    }
+  }
+
+  /** The behaviour of {@link TaskStore#countActive}. */
+  @Nested
+  class Count_active {
+
+    private static final String CAROL = "carol";
+
+    /** A working task of {@code owner} whose ttl is a minute: it has expired at {@code at(60)}. */
+    private TaskRecord shortLived(String taskId, String owner) {
+      TaskRecord task = working(taskId, owner);
+      TaskRequest request = task.request();
+      return TaskRecord.of(
+              taskId,
+              task.executionId(),
+              new TaskRequest(
+                  request.toolName(),
+                  request.arguments(),
+                  request.clientCapabilities(),
+                  owner,
+                  request.attributes(),
+                  request.onTakeover(),
+                  request.createdAt(),
+                  Duration.ofMinutes(1)),
+              task.journal())
+          .withAttempts(1);
+    }
+
+    private ActiveCounts counts(long owner, long total) {
+      return new ActiveCounts(owner, total);
+    }
+
+    /** An empty store counts nothing. */
+    @Test
+    void an_empty_store_counts_nothing() {
+      assertThat(store().countActive(ALICE, at(10))).isEqualTo(counts(0, 0));
+      assertThat(store().countActive(null, at(10))).isEqualTo(counts(0, 0));
+    }
+
+    /**
+     * Working and waiting tasks count, for their owner and in the total; terminal and expired ones
+     * do not. The anonymous tasks count as one owner, apart from the empty owner.
+     */
+    @Test
+    void count_active_counts_owner_and_total() {
+      stored(working("alice-working"));
+      stored(working("alice-leased").withLease(own()));
+      stored(waiting("alice-waiting", ALICE, KEY));
+      stored(working("alice-completed").settle(TaskState.COMPLETED, result(), at(1)));
+      stored(working("alice-failed").settle(TaskState.FAILED, error(), at(1)));
+      stored(working("alice-cancelled").cancel(at(1)));
+      stored(shortLived("alice-expired", ALICE));
+      stored(working("bob-working", BOB));
+      stored(shortLived("bob-expired", BOB));
+      stored(working(ANONYMOUS_TASK_ID, null));
+      stored(working("empty-working", EMPTY));
+      Instant now = at(120);
+
+      assertThat(store().countActive(ALICE, now)).isEqualTo(counts(3, 6));
+      assertThat(store().countActive(BOB, now)).isEqualTo(counts(1, 6));
+      assertThat(store().countActive(null, now)).isEqualTo(counts(1, 6));
+      assertThat(store().countActive(EMPTY, now)).isEqualTo(counts(1, 6));
+      assertThat(store().countActive(CAROL, now)).isEqualTo(counts(0, 6));
+    }
+
+    /** A task stops counting once it expires: the count is judged at {@code now}. */
+    @Test
+    void a_task_counts_until_it_expires() {
+      stored(shortLived("alice-short", ALICE));
+
+      assertThat(store().countActive(ALICE, at(59))).isEqualTo(counts(1, 1));
+      assertThat(store().countActive(ALICE, at(60))).isEqualTo(counts(0, 0));
+    }
+
+    /**
+     * Settling, failing an abandoned task and cancelling stop a task counting; waiting for input
+     * and resuming do not.
+     */
+    @Test
+    void terminal_transitions_stop_counting_and_others_do_not() {
+      stored(working("settled").withLease(own()));
+      stored(working("abandoned").withLease(new Lease(NODE_A, at(5))));
+      stored(waiting("cancelled", ALICE, KEY));
+      stored(working("asking").withLease(own()));
+      stored(working("untouched"));
+      assertThat(store().countActive(ALICE, at(10))).isEqualTo(counts(5, 5));
+
+      assertThat(store().settle("settled", own(), TaskState.COMPLETED, result(), at(10))).isTrue();
+      assertThat(store().failAbandoned("abandoned", error(), at(10))).isPresent();
+      assertThat(store().cancel("cancelled", ALICE, at(10))).isTrue();
+      assertThat(store().awaitInput("asking", own(), KEY, pendingRequest(), journal(ASKED), at(10)))
+          .isTrue();
+      assertThat(store().resume("asking", ALICE, responses(KEY), null, at(11))).isPresent();
+
+      assertThat(store().countActive(ALICE, at(12))).isEqualTo(counts(2, 2));
+    }
+
+    /** Counting changes no task. */
+    @Test
+    void counting_changes_nothing() {
+      TaskRecord before = stored(leased(own()));
+
+      store().countActive(ALICE, at(10));
+
+      assertStored(before);
     }
   }
 

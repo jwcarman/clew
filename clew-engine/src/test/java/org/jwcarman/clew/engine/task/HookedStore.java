@@ -221,6 +221,11 @@ final class HookedStore implements TaskStore {
     return writes(taskId) && delegate.cancel(taskId, owner, now);
   }
 
+  @Override
+  public ActiveCounts countActive(String owner, Instant now) {
+    return delegate.countActive(owner, now);
+  }
+
   /**
    * Counts a call of {@code write} and makes it, throwing before or after it reaches the store if
    * the call is to fail.

@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
+import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
@@ -279,6 +280,23 @@ public final class JdbcTaskStore implements TaskStore {
             : new Object[] {millis(now), text(taskId), millis(now), text(owner)};
     String statement = owner == null ? sql.cancelAnonymous : sql.cancelNamed;
     return applied(inTransaction(() -> jdbc.update(statement, values)));
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>One {@code SELECT} over the rows that are neither terminal nor expired, which counts them
+   * and, with a conditional sum, the owner's among them.
+   */
+  @Override
+  public ActiveCounts countActive(String owner, Instant now) {
+    Objects.requireNonNull(now, "now");
+    String statement = owner == null ? sql.countActiveAnonymous : sql.countActiveNamed;
+    Object[] values =
+        owner == null ? new Object[] {millis(now)} : new Object[] {text(owner), millis(now)};
+    return inTransaction(() ->
+        jdbc.queryForObject(
+            statement, (row, _) -> new ActiveCounts(row.getLong(2), row.getLong(1)), values));
   }
 
   /** Inserts the task's row, again after each deadlock while tries are left. */

@@ -275,7 +275,12 @@ public class ClewEngineAutoConfiguration {
         tasks.heartbeatInterval(),
         tasks.maxJournalBytes(),
         tasks.nodeId() != null ? tasks.nodeId() : TaskSettings.randomNodeId(),
-        new TaskSettings.Limits(tasks.maxRunning(), tasks.statusInterval(), tasks.maxAttempts()));
+        new TaskSettings.Limits(
+            tasks.maxRunning(),
+            tasks.statusInterval(),
+            tasks.maxAttempts(),
+            tasks.maxActive(),
+            tasks.maxActivePerOwner()));
   }
 
   /**

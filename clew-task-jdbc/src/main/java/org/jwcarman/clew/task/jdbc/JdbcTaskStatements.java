@@ -114,6 +114,8 @@ final class JdbcTaskStatements {
   final String cancelNamed;
   final String cancelAnonymous;
   final String deleteExpired;
+  final String countActiveNamed;
+  final String countActiveAnonymous;
 
   /**
    * Builds the statements for a table.
@@ -258,6 +260,11 @@ final class JdbcTaskStatements {
     cancelNamed = cancel + NAMED;
     cancelAnonymous = cancel + ANONYMOUS;
     deleteExpired = "DELETE FROM " + tableName + WHERE + EXPIRES_AT + " <= ?";
+    // One pass over the active rows: the total, and the owner's among them.
+    String active = " ELSE 0 END), 0) FROM " + tableName + WHERE + NOT_TERMINAL + AND + LIVE;
+    String counts = "SELECT COUNT(*), COALESCE(SUM(CASE WHEN ";
+    countActiveNamed = counts + NAMED + " THEN 1" + active;
+    countActiveAnonymous = counts + ANONYMOUS + " THEN 1" + active;
   }
 
   /** Matches the given state. */
