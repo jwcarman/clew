@@ -148,6 +148,7 @@ A completed `tasks/get` has `result` holding the tool's result: its `structuredC
   ../../mvnw verify -Dexamples.skipITs=false
   ```
 
-On macOS the Redis runs log a Netty warning about `MacOSDnsServerAddressStreamProvider`. It comes
-from the platform-specific Netty resolver that Lettuce can use, and it is harmless; Linux does not
-log it.
+On macOS every run, memory and PostgreSQL included, logs a Netty warning about
+`MacOSDnsServerAddressStreamProvider`. It comes from the platform-specific Netty resolver that
+Lettuce can use (the Redis client is on the classpath whichever store runs), and it is harmless;
+Linux does not log it.
