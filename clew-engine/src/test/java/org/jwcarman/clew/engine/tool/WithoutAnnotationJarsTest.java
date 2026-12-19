@@ -50,6 +50,12 @@ class WithoutAnnotationJarsTest {
     public Annotated annotated(Annotated value) {
       return value;
     }
+
+    @ClewTool
+    public String direct(
+        @NotBlank @Size(max = 4) @Schema(description = "A name", example = "Ann") String name) {
+      return name;
+    }
   }
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
@@ -82,5 +88,17 @@ class WithoutAnnotationJarsTest {
         .isEqualTo("{\"age\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"}}");
     assertThat(annotated.get("required").toString()).isEqualTo("[\"age\",\"name\"]");
     assertThat(output.at("/properties/name").toString()).isEqualTo("{\"type\":\"string\"}");
+  }
+
+  @Test
+  void annotated_tool_parameters_get_no_keywords_either() {
+    Method method =
+        Arrays.stream(Tools.class.getMethods())
+            .filter(m -> m.getName().equals("direct"))
+            .findFirst()
+            .orElseThrow();
+    ObjectNode input = generator.inputSchema(ToolSignature.of(method, Tools.class));
+
+    assertThat(input.at("/properties/name").toString()).isEqualTo("{\"type\":\"string\"}");
   }
 }

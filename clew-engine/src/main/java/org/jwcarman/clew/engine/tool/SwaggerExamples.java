@@ -46,11 +46,12 @@ final class SwaggerExamples {
     if (schema == null || schema.example().isEmpty()) {
       return;
     }
-    node.putArray("examples").add(typed(field.getType().getErasedType(), schema.example(), mapper));
+    node.putArray("examples")
+        .add(typed(isNumberOrBoolean(field.getType().getErasedType()), schema.example(), mapper));
   }
 
-  private static JsonNode typed(Class<?> type, String example, ObjectMapper mapper) {
-    if (isNumberOrBoolean(type)) {
+  static JsonNode typed(boolean scalar, String example, ObjectMapper mapper) {
+    if (scalar) {
       try {
         JsonNode parsed = mapper.readTree(example);
         if (parsed.isNumber() || parsed.isBoolean()) {

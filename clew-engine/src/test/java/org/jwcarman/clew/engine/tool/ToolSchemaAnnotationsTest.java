@@ -24,6 +24,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Negative;
+import jakarta.validation.constraints.NegativeOrZero;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -43,6 +44,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewTool;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -67,6 +69,7 @@ class ToolSchemaAnnotationsTest {
       @Positive int positive,
       @PositiveOrZero int positiveOrZero,
       @Negative int negative,
+      @NegativeOrZero int negativeOrZero,
       @Pattern(regexp = "[a-z]+") String slug,
       @Email String email,
       @NotNull String must) {}
@@ -109,6 +112,33 @@ class ToolSchemaAnnotationsTest {
   record Component(@Size(min = 4) String code, Bean bean) {}
 
   static class Tools {
+    @ClewTool
+    public String parameters(
+        @NotBlank String blank,
+        @NotEmpty String notEmpty,
+        @Size(min = 2, max = 10) String sized,
+        @Size(min = 1, max = 3) List<String> tags,
+        @Min(1) int atLeast,
+        @Max(9) int atMost,
+        @DecimalMin("0.5") BigDecimal decimalMin,
+        @DecimalMax("9.5") BigDecimal decimalMax,
+        @Positive int positive,
+        @PositiveOrZero int positiveOrZero,
+        @Negative int negative,
+        @NegativeOrZero int negativeOrZero,
+        @Pattern(regexp = "[a-z]+") String slug,
+        @Email String email,
+        @NotNull String must,
+        @NotNull Optional<String> maybe,
+        @Size(max = 4) Optional<String> shortish,
+        @Schema(description = "The city", title = "City", example = "Paris") String city,
+        @Schema(minimum = "1", maximum = "10", example = "7") int rating,
+        @Schema(pattern = "[A-Z]{2}") String country,
+        @Schema(allowableValues = {"metric", "imperial"}) String units,
+        @Schema(defaultValue = "metric") String preferred) {
+      return "";
+    }
+
     @ClewTool
     public Constrained constrained(Constrained value) {
       return value;
@@ -171,6 +201,7 @@ class ToolSchemaAnnotationsTest {
       "positive, exclusiveMinimum, 0",
       "positiveOrZero, minimum, 0",
       "negative, exclusiveMaximum, 0",
+      "negativeOrZero, maximum, 0",
       "slug, pattern, [a-z]+",
       "email, format, email",
     })
@@ -250,6 +281,66 @@ class ToolSchemaAnnotationsTest {
       assertThat(bean.at("/properties/name/minLength").asInt()).isEqualTo(1);
       assertThat(bean.at("/properties/level/minimum").asInt()).isEqualTo(3);
       assertThat(bean.at("/properties/level/description").asString()).isEqualTo("How deep");
+    }
+  }
+
+  @Nested
+  class Tool_parameters {
+
+    private final JsonNode schema = generator.inputSchema(signature("parameters"));
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "blank",
+          "notEmpty",
+          "sized",
+          "tags",
+          "atLeast",
+          "atMost",
+          "decimalMin",
+          "decimalMax",
+          "positive",
+          "positiveOrZero",
+          "negative",
+          "negativeOrZero",
+          "slug",
+          "email",
+          "must"
+        })
+    void jakarta_constraints_on_tool_parameters_become_keywords(String name) {
+      JsonNode parameter = schema.at("/properties/" + name);
+      JsonNode component = properties("constrained").get(name);
+
+      assertThat(parameter.propertyNames()).hasSizeGreaterThanOrEqualTo(1);
+      assertThat(parameter).isEqualTo(component);
+    }
+
+    @Test
+    void a_parameter_constraint_gives_the_keywords_a_component_gets() {
+      assertThat(schema.at("/properties/blank/minLength").asInt()).isEqualTo(1);
+      assertThat(schema.at("/properties/tags/maxItems").asInt()).isEqualTo(3);
+      assertThat(schema.at("/properties/email/format").asString()).isEqualTo("email");
+    }
+
+    @Test
+    void swagger_schema_on_tool_parameters_becomes_keywords() {
+      JsonNode documented = properties("documented");
+
+      for (String name : List.of("city", "rating", "country", "units", "preferred")) {
+        assertThat(schema.at("/properties/" + name)).as(name).isEqualTo(documented.get(name));
+      }
+      assertThat(schema.at("/properties/rating/examples/0").isNumber()).isTrue();
+    }
+
+    @Test
+    void not_null_leaves_required_to_clew_and_keywords_survive_nullability() {
+      assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .contains("must")
+          .doesNotContain("maybe", "shortish");
+      assertThat(schema.at("/properties/shortish/maxLength").asInt()).isEqualTo(4);
+      assertThat(schema.at("/properties/shortish/type").valueStream().map(JsonNode::asString))
+          .containsExactly("string", "null");
     }
   }
 }

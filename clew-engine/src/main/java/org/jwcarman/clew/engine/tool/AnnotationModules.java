@@ -19,7 +19,10 @@ import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationModule;
 import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationOption;
 import com.github.victools.jsonschema.module.swagger2.Swagger2Module;
+import java.lang.reflect.Parameter;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Registers the victools modules that turn Jakarta Validation constraints and Swagger
@@ -46,17 +49,43 @@ final class AnnotationModules {
   private static final String JAKARTA_MARKER = "jakarta.validation.constraints.NotNull";
   private static final String SWAGGER_MARKER = "io.swagger.v3.oas.annotations.media.Schema";
 
+  private static final boolean JAKARTA = present(JAKARTA_MARKER);
+  private static final boolean SWAGGER = present(SWAGGER_MARKER);
+
   private AnnotationModules() {}
 
   /** Adds the module of each annotation library that is on the class path. */
   static void register(SchemaGeneratorConfigBuilder config, ObjectMapper mapper) {
-    if (present(JAKARTA_MARKER)) {
+    if (JAKARTA) {
       config.with(new JakartaValidationModule(JakartaValidationOption.INCLUDE_PATTERN_EXPRESSIONS));
     }
-    if (present(SWAGGER_MARKER)) {
+    if (SWAGGER) {
       config.with(new Swagger2Module());
       SwaggerExamples.register(config, mapper);
     }
+  }
+
+  /**
+   * Writes into {@code schema}, a tool method parameter's schema, the keywords of the parameter's
+   * Jakarta Validation and Swagger annotations, for each library that is on the class path. Done
+   * once, when the schema is built.
+   */
+  static void applyToParameter(Parameter parameter, ObjectNode schema, ObjectMapper mapper) {
+    if (parameter.getAnnotations().length == 0) {
+      return;
+    }
+    if (JAKARTA) {
+      JakartaParameterKeywords.apply(parameter, schema);
+    }
+    if (SWAGGER) {
+      SwaggerParameterKeywords.apply(parameter, schema, mapper);
+    }
+  }
+
+  /** The schema's single {@code type}, or null when it states none or several. */
+  static String typeOf(ObjectNode schema) {
+    JsonNode type = schema.get("type");
+    return type != null && type.isString() ? type.asString() : null;
   }
 
   private static boolean present(String className) {
