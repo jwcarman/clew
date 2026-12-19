@@ -1,0 +1,76 @@
+#
+# Copyright © 2026 James Carman
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+# Runs the JMH benchmarks of the request path on pushes to main and by hand, and keeps their history
+# on the benchmarks branch. A benchmark more than 20% slower than the last run on main comments on
+# the commit and fails the job. Shared runners are noisy, so the budget catches large regressions,
+# not drift.
+#
+# Never run on pull_request: a fork's code must not reach the job that can push, and nothing here
+# needs a pull request's code.
+name: Benchmarks
+
+on:
+  push:
+    branches:
+      - "main"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmarks
+  cancel-in-progress: false
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Pushes the history to the benchmarks branch, which is why it, and only it, may write.
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'liberica'
+          cache: maven
+
+      - name: Build the benchmarks
+        run: ./mvnw -B -ntp -pl clew-benchmarks -am -DskipTests -DskipITs package
+
+      - name: Run the benchmarks
+        run: java -jar clew-benchmarks/target/clew-benchmarks.jar -rf json -rff jmh-result.json
+
+      - name: Store the results and compare them with the last run
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: Clew request path
+          tool: jmh
+          output-file-path: jmh-result.json
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          gh-pages-branch: benchmarks
+          auto-push: true
+          alert-threshold: '120%'
+          fail-on-alert: true
+          comment-on-alert: true
