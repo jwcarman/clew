@@ -60,11 +60,19 @@ import tools.jackson.databind.node.ObjectNode;
  * ({@code OptionalInt}, {@code OptionalLong} and {@code OptionalDouble} too), a {@code @Nullable}
  * (JSpecify, Jakarta or Spring, matched by simple name) or {@code @JsonProperty(isRequired =
  * OptBoolean.FALSE)}, on the field, getter, setter or creator parameter as the mapper introspects
- * them, so mixins count. A result's schema also leaves out of {@code required} what the mapper may
- * omit: a property is required there only when its effective {@code @JsonInclude} (mapper default,
- * class, then property) is {@code ALWAYS}, or it is a primitive under {@code NON_NULL}, {@code
+ * them, so mixins count; a mixin must use a declaration annotation, since Jackson does not merge a
+ * mixin's type-use annotations (a type-use {@code @Nullable} there is not seen). A result's schema
+ * also leaves out of {@code required} what the mapper may omit: a property is required there only
+ * when its effective {@code @JsonInclude} (mapper default, class, the property type's config
+ * override, then property) is {@code ALWAYS}, or it is a primitive under {@code NON_NULL}, {@code
  * NON_ABSENT} or {@code NON_EMPTY}. A bean property with a field initialiser is still required on
  * input.
+ *
+ * <p>Nullable: an {@code Optional} (of any kind) or {@code @Nullable} field that is not a primitive
+ * may be read or written as {@code null}, so its schema admits {@code null} ({@code "type":
+ * ["string", "null"]}, or a {@code -nullable} definition under {@code $defs}) in both the input and
+ * the output schema. A field opted out only by {@code isRequired = OptBoolean.FALSE} is not made
+ * nullable.
  *
  * <p>Known gaps, where the schema can disagree with binding: {@code @JsonUnwrapped} is not handled,
  * so an unwrapped child may get a wrong {@code required} set; a {@code @Nullable} on a type
@@ -175,6 +183,7 @@ public final class ToolSchemaGenerator {
     config.forFields().withPropertyNameOverrideResolver(name::apply);
     config.forFields().withIgnoreCheck(dropped);
     config.forFields().withRequiredCheck(required::isRequired);
+    config.forFields().withNullableCheck(required::isNullable);
     return new SchemaGenerator(
         config
             .with(

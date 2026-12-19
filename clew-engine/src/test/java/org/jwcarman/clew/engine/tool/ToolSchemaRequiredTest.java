@@ -22,6 +22,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.OptBoolean;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -31,14 +34,19 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.jwcarman.clew.api.ClewTool;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
@@ -164,6 +172,37 @@ class ToolSchemaRequiredTest {
   record Lean(String a, int n) {}
 
   record Homes(Optional<Address> home, @Nullable Address work) {}
+
+  /** Each way a field may hold null, and two that may not. */
+  record Maybe(
+      Optional<String> nick,
+      @Nullable String alert,
+      @Spring.Nullable String spring,
+      Optional<Address> home,
+      @Nullable Address work,
+      @Nullable Integer boxed,
+      @Spring.Nullable int score,
+      int count) {}
+
+  record Outer(Maybe inner) {}
+
+  record Wide(OptionalLong big, OptionalDouble ratio) {}
+
+  record Kinds(int primitive, Integer wrapper) {}
+
+  /** The odd-cased getter Jackson links to its field by fixing the upper-case prefix. */
+  public static class OddCased {
+    private String aField;
+
+    @Nullable
+    public String getAField() {
+      return aField;
+    }
+
+    public void setAField(String aField) {
+      this.aField = aField;
+    }
+  }
 
   abstract static class AddressMixin {
     @Spring.Nullable String city;
@@ -303,6 +342,31 @@ class ToolSchemaRequiredTest {
     public Child child(Child child) {
       return child;
     }
+
+    @ClewTool
+    public Maybe maybe(Maybe maybe) {
+      return maybe;
+    }
+
+    @ClewTool
+    public Outer outer(Outer outer) {
+      return outer;
+    }
+
+    @ClewTool
+    public Wide wide(Wide wide) {
+      return wide;
+    }
+
+    @ClewTool
+    public Kinds kinds(Kinds kinds) {
+      return kinds;
+    }
+
+    @ClewTool
+    public OddCased oddCased(OddCased oddCased) {
+      return oddCased;
+    }
   }
 
   private static ToolSignature signature(String name) {
@@ -325,6 +389,21 @@ class ToolSchemaRequiredTest {
       return List.of();
     }
     return required.valueStream().map(JsonNode::asString).toList();
+  }
+
+  private static final SchemaRegistry REGISTRY =
+      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
+
+  private static Schema compiled(JsonNode schema) {
+    return REGISTRY.getSchema(schema);
+  }
+
+  /** The property's types, after following a {@code $ref}. */
+  private static List<String> types(JsonNode root, JsonNode property) {
+    JsonNode type = deref(root, property).get("type");
+    return type.isArray()
+        ? type.valueStream().map(JsonNode::asString).toList()
+        : List.of(type.asString());
   }
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
@@ -557,6 +636,150 @@ class ToolSchemaRequiredTest {
       var output = generator.outputSchema(signature("lean")).orElseThrow();
 
       assertThat(required(deref(output, output))).containsExactlyInAnyOrder("n");
+    }
+  }
+
+  @Nested
+  class Nullable_fields_accept_null {
+
+    private final Maybe empty =
+        new Maybe(Optional.empty(), null, null, Optional.empty(), null, null, 0, 0);
+
+    @Test
+    void an_output_schema_types_optional_and_nullable_fields_as_nullable() {
+      var schema = generator.outputSchema(signature("maybe")).orElseThrow();
+      var maybe = deref(schema, schema);
+
+      for (String name : List.of("nick", "alert", "spring", "boxed", "home", "work")) {
+        assertThat(types(schema, maybe.at("/properties/" + name))).as(name).contains("null");
+      }
+      assertThat(types(schema, maybe.at("/properties/alert"))).containsExactly("string", "null");
+      assertThat(types(schema, maybe.at("/properties/boxed"))).containsExactly("integer", "null");
+      assertThat(types(schema, maybe.at("/properties/work"))).containsExactly("object", "null");
+    }
+
+    @Test
+    void a_primitive_stays_non_null_even_with_a_nullable() {
+      var schema = generator.outputSchema(signature("maybe")).orElseThrow();
+      var maybe = deref(schema, schema);
+
+      assertThat(types(schema, maybe.at("/properties/score"))).containsExactly("integer");
+      assertThat(types(schema, maybe.at("/properties/count"))).containsExactly("integer");
+      assertThat(required(maybe)).containsExactlyInAnyOrder("count");
+    }
+
+    @Test
+    void what_the_default_mapper_writes_for_null_fields_validates_against_the_output_schema() {
+      var schema = generator.outputSchema(signature("maybe")).orElseThrow();
+      JsonNode written = mapper.valueToTree(empty);
+
+      assertThat(written.get("alert").isNull()).isTrue();
+      assertThat(written.get("work").isNull()).isTrue();
+      assertThat(compiled(schema).validate(written)).isEmpty();
+    }
+
+    @Test
+    void null_validates_at_every_depth() {
+      var schema = generator.outputSchema(signature("outer")).orElseThrow();
+      var inner = deref(schema, deref(schema, schema).at("/properties/inner"));
+
+      assertThat(types(schema, inner.at("/properties/alert"))).containsExactly("string", "null");
+      assertThat(compiled(schema).validate(mapper.valueToTree(new Outer(empty)))).isEmpty();
+    }
+
+    @Test
+    void an_input_schema_accepts_null_for_optional_and_nullable_fields() {
+      var schema = input("maybe");
+      ObjectNode arguments = mapper.createObjectNode();
+      arguments.set("maybe", mapper.valueToTree(empty));
+
+      var maybe = deref(schema, schema.at("/properties/maybe"));
+      assertThat(types(schema, maybe.at("/properties/alert"))).containsExactly("string", "null");
+      assertThat(types(schema, maybe.at("/properties/work"))).containsExactly("object", "null");
+      assertThat(types(schema, maybe.at("/properties/count"))).containsExactly("integer");
+      assertThat(compiled(schema).validate(arguments)).isEmpty();
+    }
+
+    @Test
+    void null_is_still_rejected_where_the_field_is_not_nullable() {
+      var schema = generator.outputSchema(signature("maybe")).orElseThrow();
+      ObjectNode written = mapper.valueToTree(empty);
+      written.putNull("count");
+
+      assertThat(compiled(schema).validate(written)).isNotEmpty();
+    }
+  }
+
+  @Nested
+  class Inclusion_values {
+
+    private ToolSchemaGenerator under(JsonInclude.Include inclusion) {
+      return new ToolSchemaGenerator(
+          JsonMapper.builder()
+              .changeDefaultPropertyInclusion(v -> v.withValueInclusion(inclusion))
+              .build());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "ALWAYS, true, true",
+      "USE_DEFAULTS, true, true",
+      "NON_NULL, true, false",
+      "NON_ABSENT, true, false",
+      "NON_EMPTY, true, false",
+      "NON_DEFAULT, false, false",
+      "CUSTOM, false, false"
+    })
+    void each_inclusion_decides_what_an_output_requires(
+        JsonInclude.Include inclusion, boolean primitive, boolean wrapper) {
+      var output = under(inclusion).outputSchema(signature("kinds")).orElseThrow();
+
+      var required = required(deref(output, output));
+      assertThat(required.contains("primitive")).isEqualTo(primitive);
+      assertThat(required.contains("wrapper")).isEqualTo(wrapper);
+    }
+
+    @Test
+    void a_config_override_on_the_property_type_applies_as_in_binding() {
+      ObjectMapper overridden =
+          JsonMapper.builder()
+              .withConfigOverride(
+                  String.class,
+                  o ->
+                      o.setInclude(JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, null)))
+              .build();
+      var output =
+          new ToolSchemaGenerator(overridden).outputSchema(signature("counted")).orElseThrow();
+
+      assertThat(overridden.writeValueAsString(new Counted(null, 1))).isEqualTo("{\"count\":1}");
+      assertThat(required(deref(output, output))).containsExactlyInAnyOrder("count");
+    }
+  }
+
+  @Nested
+  class Every_optional_kind {
+
+    @Test
+    void optional_long_and_optional_double_are_not_required() {
+      var schema = input("wide");
+
+      var wide = deref(schema, schema.at("/properties/wide"));
+      assertThat(wide.get("properties").propertyNames()).containsExactlyInAnyOrder("big", "ratio");
+      assertThat(required(wide)).isEmpty();
+    }
+
+    @Test
+    void a_nullable_on_an_odd_cased_getter_is_honoured() {
+      var schema = input("oddCased");
+
+      var odd = deref(schema, schema.at("/properties/oddCased"));
+      assertThat(odd.get("properties").propertyNames()).containsExactly("aField");
+      assertThat(required(odd)).isEmpty();
+      assertThat(
+              JsonMapper.builder()
+                  .build()
+                  .isEnabled(MapperFeature.FIX_FIELD_NAME_UPPER_CASE_PREFIX))
+          .isTrue();
     }
   }
 }
