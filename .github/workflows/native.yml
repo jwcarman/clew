@@ -123,3 +123,35 @@ jobs:
           path: clew-native-smoke/target/native-smoke.log
           if-no-files-found: ignore
           retention-days: 5
+
+  native-stdio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up GraalVM (Liberica NIK 25)
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+        with:
+          distribution: 'liberica'
+          java-version: '25'
+          cache: 'maven'
+
+      # The image is built in package, so failsafe's StdioProcessIT runs against it in the same
+      # command; -Dtest=none and the it.test filter keep every other test out of the reactor.
+      - name: Build the native stdio image and run the subprocess tests against it
+        run: |
+          native-image --version
+          ./mvnw -B -Pnative -pl clew-stdio-it -am verify -Dit.test=StdioProcessIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dclew.stdio.binary="$PWD/clew-stdio-it/target/clew-stdio-it"
+
+      - name: Upload the subprocess test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-stdio-reports
+          path: clew-stdio-it/target/failsafe-reports
+          if-no-files-found: ignore
+          retention-days: 5

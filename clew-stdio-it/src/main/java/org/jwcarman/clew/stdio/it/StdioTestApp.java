@@ -20,15 +20,18 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Progress;
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
 /**
- * The server {@link StdioProcessIT} launches as a subprocess: the stdio starter and a few tools. It
- * lives with the tests because one of its tools writes to {@code System.out} on purpose.
+ * The server {@code StdioProcessIT} launches as a subprocess, on the JVM or as a native image: the
+ * stdio starter and a few tools, one of which writes to {@code System.out} on purpose. It is a main
+ * class so Spring AOT can process it; the module is not published.
  */
 @SpringBootApplication
+@RegisterReflectionForBinding(StdioTestApp.Name.class) // elicited only in a handler body
 public class StdioTestApp {
 
   /** What {@code ask} asks for. */

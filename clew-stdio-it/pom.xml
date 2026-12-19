@@ -33,7 +33,7 @@
     <description>An MCP server on the stdio starter, driven as a subprocess over real pipes (not published)</description>
 
     <properties>
-        <!-- Test-only module: it neither deploys nor leaves an SBOM, sources or Javadoc for the
+        <!-- Fixture module: it neither deploys nor leaves an SBOM, sources or Javadoc for the
              release files to pick up. -->
         <maven.deploy.skip>true</maven.deploy.skip>
         <skipPublishing>true</skipPublishing>
@@ -41,49 +41,60 @@
         <maven.source.skip>true</maven.source.skip>
         <maven.javadoc.skip>true</maven.javadoc.skip>
         <maven.install.skip>true</maven.install.skip>
+        <!-- The fixture app the subprocess tests drive: nothing here is shipped, so it does not
+             count toward coverage. This leaves out coverage only; Sonar still analyzes its issues. -->
+        <sonar.coverage.exclusions>**/*</sonar.coverage.exclusions>
     </properties>
 
     <dependencies>
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
-            <artifactId>clew-stdio-spring-boot-starter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-api</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.jwcarman.clew</groupId>
-            <artifactId>clew-model</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
-            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-core</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>clew-stdio-spring-boot-starter</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- A web stack on the class path (Decision 18): the app serves stdio only because the
+             stdout guard defaults spring.main.web-application-type to none. Without a web stack
+             that default would go untested, natively above all, where AOT fixes the context type
+             at build time. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- The tests read these too, but the app needs them at run time: a test scope here would
+             take them off its class path (and Spring AOT's). -->
+        <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>clew-model</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <scope>test</scope>
+            <scope>runtime</scope>
         </dependency>
-        <dependency>
-            <groupId>ch.qos.logback</groupId>
-            <artifactId>logback-classic</artifactId>
-            <scope>test</scope>
-        </dependency>
+
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
@@ -99,23 +110,6 @@
     <build>
         <plugins>
             <plugin>
-                <!-- With no main classes there is no target/classes, which incremental compilation
-                     warns it cannot read; this module compiles its tests in full every time. -->
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <useIncrementalCompilation>false</useIncrementalCompilation>
-                </configuration>
-            </plugin>
-            <plugin>
-                <!-- Everything here is a test: there is no jar to build. -->
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-jar-plugin</artifactId>
-                <configuration>
-                    <skipIfEmpty>true</skipIfEmpty>
-                </configuration>
-            </plugin>
-            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
                 <executions>
@@ -123,11 +117,11 @@
                         <id>analyze-dependencies</id>
                         <configuration>
                             <ignoredUnusedDeclaredDependencies combine.children="append">
-                                <!-- The server under test runs from these in a subprocess: the
-                                     starter brings the transport and auto-configuration, logback
-                                     the logs it writes to standard error. -->
+                                <!-- No class names these: the starter brings the transport and
+                                     auto-configuration, and the web starter is there only to be
+                                     switched off (see above). -->
                                 <ignoredUnusedDeclaredDependency>org.jwcarman.clew:clew-stdio-spring-boot-starter</ignoredUnusedDeclaredDependency>
-                                <ignoredUnusedDeclaredDependency>ch.qos.logback:logback-classic</ignoredUnusedDeclaredDependency>
+                                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-starter-webmvc</ignoredUnusedDeclaredDependency>
                             </ignoredUnusedDeclaredDependencies>
                         </configuration>
                     </execution>
@@ -135,4 +129,47 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <!-- The native stdio image (native.yml): Spring AOT, then a GraalVM native image named
+                 clew-stdio-it, built in package so StdioProcessIT can run against it in
+                 integration-test (-Dclew.stdio.binary=<path>). -->
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <version>${spring-boot.version}</version>
+                        <executions>
+                            <execution>
+                                <id>process-aot</id>
+                                <goals>
+                                    <goal>process-aot</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <configuration>
+                            <imageName>clew-stdio-it</imageName>
+                            <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>build-native</id>
+                                <goals>
+                                    <goal>compile-no-fork</goal>
+                                </goals>
+                                <phase>package</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

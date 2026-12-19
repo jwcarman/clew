@@ -44,8 +44,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Runs {@link StdioTestApp} as a subprocess, with the test JVM's {@code java} and classpath, and
- * talks to it over its real standard input and output, reading standard error on the side.
+ * Runs {@link StdioTestApp} as a subprocess, with the test JVM's {@code java} and classpath or,
+ * when the system property {@code clew.stdio.binary} names one, as a native image, and talks to it
+ * over its real standard input and output, reading standard error on the side.
  */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StdioProcessIT {
@@ -53,6 +54,9 @@ class StdioProcessIT {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Duration DEADLINE = Duration.ofSeconds(60);
   private static final String TASKS = "io.modelcontextprotocol/tasks";
+
+  /** Names a native image of {@link StdioTestApp} to launch instead of {@code java}. */
+  private static final String BINARY = "clew.stdio.binary";
 
   private final List<Server> servers = new ArrayList<>();
 
@@ -219,6 +223,7 @@ class StdioProcessIT {
 
       assertThat(server.result(1).has("capabilities")).isTrue();
       assertThat(server.awaitExit()).isZero();
+      assertThat(server.stderr()).contains("· stdio").doesNotContain("Tomcat started");
     }
 
     @Test
@@ -249,11 +254,16 @@ class StdioProcessIT {
 
     Server(String... args) {
       List<String> command = new ArrayList<>();
-      command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
-      command.add("-XX:TieredStopAtLevel=1");
-      command.add("-cp");
-      command.add(System.getProperty("java.class.path"));
-      command.add(StdioTestApp.class.getName());
+      String binary = System.getProperty(BINARY);
+      if (binary != null) {
+        command.add(binary);
+      } else {
+        command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        command.add("-XX:TieredStopAtLevel=1");
+        command.add("-cp");
+        command.add(System.getProperty("java.class.path"));
+        command.add(StdioTestApp.class.getName());
+      }
       command.addAll(List.of(args));
       try {
         process = new ProcessBuilder(command).start();
