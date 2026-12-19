@@ -15,7 +15,7 @@
 #
 
 # The examples' fast tests already run in maven.yml. This workflow adds their Docker-backed
-# integration tests (Redis, PostgreSQL), which the main build skips.
+# integration tests (Redis, PostgreSQL, Keycloak), which the main build skips.
 # Branch protection can require the check named by the job, "examples".
 
 name: Examples
@@ -50,7 +50,7 @@ jobs:
 
       # -am installs every clew module the listed examples use; name each example module here.
       - name: Install the clew modules the examples use
-        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio -am
+        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio,examples/secured -am
 
       - name: Build the examples and run their container ITs
         run: ./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false

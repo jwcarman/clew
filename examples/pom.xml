@@ -38,6 +38,7 @@
         <module>http</module>
         <module>tasks</module>
         <module>stdio</module>
+        <module>secured</module>
     </modules>
 
     <properties>

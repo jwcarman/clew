@@ -1,0 +1,104 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.examples.secured;
+
+import java.util.stream.Collectors;
+import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.Hint;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+
+/**
+ * Trail tools guarded by Spring's own {@code @PreAuthorize}. Spring Security turns each scope in
+ * the token into a {@code SCOPE_} authority, and clew checks the annotations itself: no
+ * {@code @EnableMethodSecurity} is needed.
+ */
+@Component
+public class RangerTools {
+
+  /** Any client with {@code trails:read}. The report names the client that asked for it. */
+  @PreAuthorize("hasAuthority('SCOPE_trails:read')")
+  @ClewTool(
+      name = "trail_report",
+      description = "Reports a trail's condition",
+      readOnly = Hint.TRUE)
+  public String trailReport(
+      @ClewParam(description = "A trail id, such as fernhollow-loop") String trailId,
+      ClewContext ctx) {
+    return "%s: clear and dry. Reported to %s"
+        .formatted(trailId, ctx.identity().claims().get("azp"));
+  }
+
+  /**
+   * Rangers only. A caller without {@code trails:write} does not see it in {@code tools/list}, and
+   * calling it gets the same error as a tool that does not exist.
+   */
+  @PreAuthorize("hasAuthority('SCOPE_trails:write')")
+  @ClewTool(name = "close_trail", description = "Closes a trail")
+  public String closeTrail(
+      @ClewParam(description = "A trail id") String trailId,
+      @ClewParam(description = "Why the trail is closed") String reason) {
+    return "%s is closed: %s".formatted(trailId, reason);
+  }
+
+  /**
+   * Depends on an argument: a client may sign only as itself. An expression that uses an argument
+   * cannot be decided for a list, so every caller sees this tool, and a call that signs as someone
+   * else is refused with -32001 Forbidden.
+   */
+  @PreAuthorize("#signer == principal.claims['azp']")
+  @ClewTool(name = "sign_logbook", description = "Signs a trail's logbook in your own name")
+  public String signLogbook(
+      @ClewParam(description = "A trail id") String trailId,
+      @ClewParam(description = "Your client id") String signer) {
+    return "%s signed the logbook at %s".formatted(signer, trailId);
+  }
+
+  /**
+   * Rangers only, as a task. Access is decided once, when the task is accepted. The run has no
+   * request, so clew rebuilds the caller from the claims in {@code clew.oauth2.identity-claims} and
+   * puts it in the {@code SecurityContextHolder}; with {@code scope} listed there, the run holds
+   * the same {@code SCOPE_} authorities as the call.
+   */
+  @ClewTask
+  @PreAuthorize("hasAuthority('SCOPE_trails:write')")
+  @ClewTool(name = "survey_trail", description = "Surveys a trail, as a task")
+  public String surveyTrail(
+      @ClewParam(description = "A trail id") String trailId, ClewContext ctx) {
+    Object client = ctx.identity().claims().get("azp");
+    return ctx.step(
+        "survey",
+        String.class,
+        () -> "%s surveyed by %s with %s".formatted(trailId, client, scopes()));
+  }
+
+  /** The {@code SCOPE_} authorities of the caller in the current security context. */
+  private static String scopes() {
+    Authentication caller = SecurityContextHolder.getContext().getAuthentication();
+    return caller.getAuthorities().stream()
+        .map(GrantedAuthority::getAuthority)
+        .filter(authority -> authority.startsWith("SCOPE_"))
+        .sorted()
+        .collect(Collectors.joining(", "));
+  }
+}
