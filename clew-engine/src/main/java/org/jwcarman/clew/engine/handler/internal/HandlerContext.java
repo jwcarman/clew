@@ -71,6 +71,7 @@ public final class HandlerContext implements ClewContext {
   private final String handlerLabel;
   private final ObjectMapper wire;
   private final Round round;
+  private final boolean taskRun;
   private final Thread owner = Thread.currentThread();
   private double last = Double.NaN;
   private boolean warned;
@@ -92,12 +93,40 @@ public final class HandlerContext implements ClewContext {
       String handlerLabel,
       ObjectMapper wire,
       Round round) {
+    this(identity, progressToken, sink, handlerLabel, wire, round, false);
+  }
+
+  /**
+   * Creates the context on the handler's thread.
+   *
+   * @param identity the caller's identity, {@link ClewIdentity#ANONYMOUS} when unauthenticated
+   * @param progressToken the request's {@code _meta.progressToken}, or null if it has none
+   * @param sink the request's sink
+   * @param handlerLabel names the handler in the log, such as {@code "Tool 'import'"}
+   * @param wire clew's own mapper, which writes the notification params
+   * @param round the request's round, in which steps and elicits run
+   * @param taskRun true if the handler runs as a step of a task, not for a live request
+   */
+  public HandlerContext(
+      ClewIdentity identity,
+      JsonNode progressToken,
+      ResponseSink sink,
+      String handlerLabel,
+      ObjectMapper wire,
+      Round round,
+      boolean taskRun) {
     this.identity = Objects.requireNonNull(identity, "identity");
     this.progressToken = progressToken;
     this.sink = Objects.requireNonNull(sink, "sink");
     this.handlerLabel = Objects.requireNonNull(handlerLabel, "handlerLabel");
     this.wire = Objects.requireNonNull(wire, "wire");
     this.round = Objects.requireNonNull(round, "round");
+    this.taskRun = taskRun;
+  }
+
+  /** Whether the handler runs as a step of a task (a run, a resume or a takeover). */
+  public boolean taskRun() {
+    return taskRun;
   }
 
   /** The round this context's steps and elicits run in. */

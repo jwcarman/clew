@@ -51,7 +51,11 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.access.GatedCall;
+import org.jwcarman.clew.engine.access.RecordingGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.HandlerInvoker;
+import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
@@ -88,6 +92,12 @@ class TaskRunnerTest {
   static final ObjectNode RESULT = object("{\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}");
 
   record Name(String name) {}
+
+  public static class Gated {
+    public String run() {
+      return "ran";
+    }
+  }
 
   private final ManualClock clock = new ManualClock(T0);
   private final HookedStore store = new HookedStore(new InMemoryTaskStore(clock));
@@ -420,6 +430,27 @@ class TaskRunnerTest {
 
   @Nested
   class Outcomes {
+
+    @Test
+    void task_runner_contexts_are_task_runs() throws InterruptedException, NoSuchMethodException {
+      RecordingGate gate = new RecordingGate();
+      HandlerInvoker invoker =
+          new HandlerInvoker(
+                  HandlerMethod.of(Gated.class.getMethod("run"), Gated.class, "Handler method"),
+                  new Gated(),
+                  JSON)
+              .withGate(gate);
+
+      startTask(
+          runner,
+          (task, ctx) -> {
+            invoker.invoke(null, ctx);
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(gate.calls()).extracting(GatedCall::taskRun).containsExactly(true);
+    }
 
     @Test
     void a_returned_value_completes_with_the_tool_result() throws InterruptedException {

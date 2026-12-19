@@ -15,9 +15,16 @@
  */
 package org.jwcarman.clew.engine.handler;
 
+import java.util.Objects;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.engine.access.GatedCall;
+import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.internal.ArgumentResolver;
+import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.handler.internal.Invocation;
+import org.jwcarman.methodical.MethodInterceptor;
+import org.jwcarman.methodical.MethodInvocation;
 import org.jwcarman.methodical.MethodInvoker;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -31,6 +38,10 @@ import tools.jackson.databind.ObjectMapper;
  */
 public final class HandlerInvoker {
 
+  private final HandlerMethod handler;
+  private final Object bean;
+  private final ArgumentResolver resolver;
+  private final HandlerGate gate;
   private final MethodInvoker<Invocation> invoker;
 
   /**
@@ -65,13 +76,66 @@ public final class HandlerInvoker {
   }
 
   private HandlerInvoker(HandlerMethod handler, Object bean, ArgumentResolver resolver) {
+    this(handler, bean, resolver, HandlerGate.OPEN);
+  }
+
+  private HandlerInvoker(
+      HandlerMethod handler, Object bean, ArgumentResolver resolver, HandlerGate gate) {
     if (!handler.beanClass().isInstance(bean)) {
       throw new IllegalArgumentException(
           "Bean %s is not an instance of %s"
               .formatted(bean.getClass().getName(), handler.beanClass().getName()));
     }
-    this.invoker =
-        MethodInvoker.builder(handler.method(), bean, Invocation.class).resolver(resolver).build();
+    this.handler = handler;
+    this.bean = bean;
+    this.resolver = resolver;
+    this.gate = Objects.requireNonNull(gate, "gate");
+    var builder =
+        MethodInvoker.builder(handler.method(), bean, Invocation.class).resolver(resolver);
+    if (!gate.isOpen()) {
+      builder.interceptor(gateInterceptor(gate));
+    }
+    this.invoker = builder.build();
+  }
+
+  /** Builds a gated call from what methodical bound and the request's context. */
+  private static MethodInterceptor<Invocation> gateInterceptor(HandlerGate gate) {
+    return (MethodInvocation<? extends Invocation> invocation) -> {
+      ClewContext context = invocation.argument().context();
+      boolean taskRun =
+          context instanceof HandlerContext handlerContext && handlerContext.taskRun();
+      ClewIdentity caller = context == null ? ClewIdentity.ANONYMOUS : context.identity();
+      return gate.invoke(
+          new GatedCall(
+              invocation.method(),
+              invocation.target(),
+              invocation.resolvedParameters(),
+              caller,
+              taskRun),
+          invocation::proceed);
+    };
+  }
+
+  /**
+   * Returns an invoker for the same handler, bean and argument binding that runs under {@code
+   * gate}. An open gate adds no interceptor; a closed one is called around the handler once its
+   * arguments are bound.
+   */
+  public HandlerInvoker withGate(HandlerGate gate) {
+    return new HandlerInvoker(handler, bean, resolver, gate);
+  }
+
+  /** The gate this invoker runs under; {@link HandlerGate#OPEN} unless one was set. */
+  public HandlerGate gate() {
+    return gate;
+  }
+
+  /**
+   * The argument-free check: whether {@code caller} may use this handler at all. True for an open
+   * gate.
+   */
+  public boolean permits(ClewIdentity caller) {
+    return gate.permits(caller);
   }
 
   /**
