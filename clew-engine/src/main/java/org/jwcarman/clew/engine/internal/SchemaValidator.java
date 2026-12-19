@@ -193,9 +193,9 @@ public final class SchemaValidator {
     BudgetedPatterns.Budget outer = BudgetedPatterns.begin(budget);
     try {
       schema.validate(context, instance, OutputFormat.DEFAULT, AS_IS);
-    } catch (TooManyErrors e) {
+    } catch (TooManyErrors _) {
       stopped = true;
-    } catch (StackOverflowError e) {
+    } catch (StackOverflowError _) {
       // Thrown by networknt's own recursive format checks (hostname, uri-template) on a huge value.
       return List.of(new SchemaViolation("", TOO_LARGE));
     } finally {
@@ -210,18 +210,12 @@ public final class SchemaValidator {
       errors = errors.subList(0, MAX_ERRORS);
       stopped = true;
     }
-    Set<String> alternatives = new HashSet<>();
-    for (Error error : errors) {
-      if (ALTERNATIVES.contains(error.getKeyword())) {
-        alternatives.add(error.getEvaluationPath().toString() + "/");
-      }
-    }
+    Set<String> alternatives = alternativePaths(errors);
     List<SchemaViolation> violations = new ArrayList<>(errors.size() + 2);
-    String costly = null;
     for (Error error : errors) {
-      if (exhausted && PATTERN.equals(error.getKeyword())) {
-        costly = costly == null ? pointer(error) : costly;
-      } else if (!underAlternative(error, alternatives) && !nonFiniteType(error)) {
+      if (!(exhausted && PATTERN.equals(error.getKeyword()))
+          && !underAlternative(error, alternatives)
+          && !nonFiniteType(error)) {
         violations.add(new SchemaViolation(pointer(error), error.getMessage()));
       }
     }
@@ -232,9 +226,34 @@ public final class SchemaValidator {
       violations.addFirst(new SchemaViolation("", TOO_MANY));
     }
     if (exhausted) {
-      violations.addFirst(new SchemaViolation(costly == null ? "" : costly, TOO_COSTLY));
+      violations.addFirst(new SchemaViolation(firstPatternPointer(errors), TOO_COSTLY));
     }
     return List.copyOf(violations);
+  }
+
+  /**
+   * The evaluation paths of the failed {@code oneOf} and {@code anyOf} keywords in {@code errors}.
+   */
+  private static Set<String> alternativePaths(List<Error> errors) {
+    Set<String> alternatives = new HashSet<>();
+    for (Error error : errors) {
+      if (ALTERNATIVES.contains(error.getKeyword())) {
+        alternatives.add(error.getEvaluationPath().toString() + "/");
+      }
+    }
+    return alternatives;
+  }
+
+  /**
+   * The pointer of the first pattern mismatch in {@code errors}, or the root when there is none.
+   */
+  private static String firstPatternPointer(List<Error> errors) {
+    for (Error error : errors) {
+      if (PATTERN.equals(error.getKeyword())) {
+        return pointer(error);
+      }
+    }
+    return "";
   }
 
   /** Whether {@code node} is, or holds, a number that is not finite. */

@@ -856,9 +856,9 @@ final class ElicitationShape {
   }
 
   private ObjectNode schema(List<Property> properties, ElicitOptions options) {
-    ObjectNode schema = NODES.objectNode();
-    schema.put(TYPE, OBJECT);
-    ObjectNode members = schema.putObject(PROPERTIES);
+    ObjectNode root = NODES.objectNode();
+    root.put(TYPE, OBJECT);
+    ObjectNode members = root.putObject(PROPERTIES);
     ArrayNode required = NODES.arrayNode();
     for (Property property : properties) {
       members.set(property.name(), propertySchema(property, options));
@@ -867,9 +867,9 @@ final class ElicitationShape {
       }
     }
     if (!required.isEmpty()) {
-      schema.set("required", required);
+      root.set("required", required);
     }
-    return schema;
+    return root;
   }
 
   /** The keywords that do not go with a list of choices, which fix the values on offer. */

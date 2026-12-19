@@ -162,7 +162,9 @@ class ElicitationFormTest {
   }
 
   private static String rejection(Class<?> type, String content) {
-    return assertThatThrownBy(() -> shape(type).read(json(content)))
+    ElicitationShape shape = shape(type);
+    JsonNode answer = json(content);
+    return assertThatThrownBy(() -> shape.read(answer))
         .isExactlyInstanceOf(IllegalArgumentException.class)
         .actual()
         .getMessage();
@@ -451,9 +453,9 @@ class ElicitationFormTest {
             throw new IllegalArgumentException("no value for form.title");
           };
 
-      assertThatThrownBy(() ->
-              ElicitationShape.of(
-                  Placeheld.class, BINDING, failing, new ToolSchemaGenerator(BINDING)))
+      ToolSchemaGenerator generator = new ToolSchemaGenerator(BINDING);
+
+      assertThatThrownBy(() -> ElicitationShape.of(Placeheld.class, BINDING, failing, generator))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessageContaining(Placeheld.class.getName())
           .hasMessageContaining("@ClewParam title of component 'name'")

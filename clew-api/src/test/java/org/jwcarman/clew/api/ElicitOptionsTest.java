@@ -102,8 +102,10 @@ class ElicitOptionsTest {
       ElicitOptions second =
           ElicitOptions.create().choices(CITY, List.of(CLE)).defaultValue("count", 3);
 
-      assertThat(first).isEqualTo(second).hasSameHashCodeAs(second);
-      assertThat(first).isNotEqualTo(first.defaultValue("count", 5));
+      assertThat(first)
+          .isEqualTo(second)
+          .hasSameHashCodeAs(second)
+          .isNotEqualTo(first.defaultValue("count", 5));
     }
 
     @Test
@@ -114,9 +116,13 @@ class ElicitOptionsTest {
       mine.add(Choice.of("cin"));
 
       assertThat(options.choices().get(CITY)).containsExactly(CLE);
-      assertThatThrownBy(() -> options.choices().put("x", List.of()))
+      Map<String, List<Choice>> choices = options.choices();
+      Map<String, Object> defaults = options.defaults();
+      List<Choice> none = List.of();
+
+      assertThatThrownBy(() -> choices.put("x", none))
           .isInstanceOf(UnsupportedOperationException.class);
-      assertThatThrownBy(() -> options.defaults().put("x", 1))
+      assertThatThrownBy(() -> defaults.put("x", 1))
           .isInstanceOf(UnsupportedOperationException.class);
     }
 

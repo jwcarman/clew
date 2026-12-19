@@ -374,7 +374,9 @@ class ElicitationShapeTest {
 
     @Test
     void list_of_string_is_rejected_without_choices() {
-      assertThatThrownBy(() -> shape(Tags.class).requestedSchema())
+      ElicitationShape tags = shape(Tags.class);
+
+      assertThatThrownBy(() -> tags.requestedSchema())
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining(Tags.class.getName() + ".tags: a java.util.List<java.lang.String>")
           .hasMessageContaining("only with choices");

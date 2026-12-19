@@ -419,7 +419,7 @@ class ToolSchemaAnnotationsTest {
     void a_pattern_must_match_the_whole_value() {
       SchemaValidator parameter = SchemaValidator.compile(parameters);
       JsonNode component = generator.inputSchema(signature("anchored"));
-      SchemaValidator record = SchemaValidator.compile(component);
+      SchemaValidator wrapper = SchemaValidator.compile(component);
 
       assertThat(parameter.validate(json("{\"airport\": \"xxABCxx\"}")))
           .extracting(SchemaViolation::pointer)
@@ -427,7 +427,7 @@ class ToolSchemaAnnotationsTest {
       assertThat(parameter.validate(json("{\"airport\": \"ABC\"}")))
           .extracting(SchemaViolation::pointer)
           .doesNotContain("/airport");
-      assertThat(record.validate(json("{\"value\": {\"airport\": \"xxABCxx\"}}")))
+      assertThat(wrapper.validate(json("{\"value\": {\"airport\": \"xxABCxx\"}}")))
           .extracting(SchemaViolation::pointer)
           .contains("/value/airport");
       assertThat(parameter.validate(json("{\"word\": \"MiXeD\"}")))
@@ -439,7 +439,7 @@ class ToolSchemaAnnotationsTest {
     @ValueSource(strings = {"ABC\n", "ABC\r", "ABC ", "ABC\r\n", "ABC\u2028"})
     void a_trailing_line_terminator_or_space_does_not_pass(String airport) {
       SchemaValidator parameter = SchemaValidator.compile(parameters);
-      SchemaValidator record =
+      SchemaValidator wrapper =
           SchemaValidator.compile(generator.inputSchema(signature("anchored")));
       ObjectNode argument = mapper.createObjectNode().put("airport", airport);
       ObjectNode wrapped = mapper.createObjectNode();
@@ -448,7 +448,7 @@ class ToolSchemaAnnotationsTest {
       assertThat(parameter.validate(argument))
           .extracting(SchemaViolation::pointer)
           .contains("/airport");
-      assertThat(record.validate(wrapped))
+      assertThat(wrapper.validate(wrapped))
           .extracting(SchemaViolation::pointer)
           .contains("/value/airport");
     }
@@ -472,16 +472,19 @@ class ToolSchemaAnnotationsTest {
 
     @Test
     void a_flag_json_schema_cannot_express_fails_naming_the_tool() {
-      assertThatThrownBy(() -> generator.inputSchema(signature("commentedParameter")))
+      ToolSignature commentedParameter = signature("commentedParameter");
+      ToolSignature commented = signature("commented");
+
+      assertThatThrownBy(() -> generator.inputSchema(commentedParameter))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("commentedParameter")
           .hasMessageContaining("COMMENTS");
-      assertThatThrownBy(() -> generator.inputSchema(signature("commented")))
+      assertThatThrownBy(() -> generator.inputSchema(commented))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("commented")
           .hasMessageContaining("Commented.spaced")
           .hasMessageContaining("COMMENTS");
-      assertThatThrownBy(() -> generator.outputSchema(signature("commented")))
+      assertThatThrownBy(() -> generator.outputSchema(commented))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("COMMENTS");
       assertThatThrownBy(() -> generator.argumentSchema(Commented.class))

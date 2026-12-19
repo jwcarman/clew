@@ -107,12 +107,14 @@ public final class ToolResultMapper {
     if (violations.isEmpty()) {
       return result;
     }
-    LOG.warn(
-        "Tool '{}' returned a result that does not match its output schema; the client was told"
-            + " \"{}\":\n{}",
-        toolName,
-        OUTPUT_MISMATCH,
-        SchemaValidator.describe(violations));
+    LOG.atWarn()
+        .setMessage(
+            "Tool '{}' returned a result that does not match its output schema; the client was told"
+                + " \"{}\":\n{}")
+        .addArgument(toolName)
+        .addArgument(OUTPUT_MISMATCH)
+        .addArgument(() -> SchemaValidator.describe(violations))
+        .log();
     return error(OUTPUT_MISMATCH);
   }
 

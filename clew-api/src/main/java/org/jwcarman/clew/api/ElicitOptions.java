@@ -66,6 +66,7 @@ import java.util.Objects;
  */
 public record ElicitOptions(Map<String, Object> defaults, Map<String, List<Choice>> choices) {
 
+  private static final String COMPONENT = "component";
   private static final ElicitOptions EMPTY = new ElicitOptions(Map.of(), Map.of());
 
   /** Copies both maps, so the options cannot change under the caller. Prefer {@link #create()}. */
@@ -73,10 +74,10 @@ public record ElicitOptions(Map<String, Object> defaults, Map<String, List<Choic
     defaults = Collections.unmodifiableMap(new LinkedHashMap<>(defaults));
     Map<String, List<Choice>> copy = new LinkedHashMap<>();
     choices.forEach((component, list) ->
-        copy.put(Objects.requireNonNull(component, "component"), List.copyOf(list)));
+        copy.put(Objects.requireNonNull(component, COMPONENT), List.copyOf(list)));
     choices = Collections.unmodifiableMap(copy);
     defaults.forEach((component, value) -> {
-      Objects.requireNonNull(component, "component");
+      Objects.requireNonNull(component, COMPONENT);
       Objects.requireNonNull(value, "default of " + component);
     });
   }
@@ -110,7 +111,7 @@ public record ElicitOptions(Map<String, Object> defaults, Map<String, List<Choic
    * @return the new options
    */
   public ElicitOptions defaultValue(String component, Object value) {
-    Objects.requireNonNull(component, "component");
+    Objects.requireNonNull(component, COMPONENT);
     Objects.requireNonNull(value, "value");
     Map<String, Object> next = new LinkedHashMap<>(defaults);
     next.put(component, value);
@@ -132,7 +133,7 @@ public record ElicitOptions(Map<String, Object> defaults, Map<String, List<Choic
    * @return the new options
    */
   public ElicitOptions choices(String component, List<Choice> options) {
-    Objects.requireNonNull(component, "component");
+    Objects.requireNonNull(component, COMPONENT);
     Objects.requireNonNull(options, "options");
     Map<String, List<Choice>> next = new LinkedHashMap<>(choices);
     next.put(component, options);

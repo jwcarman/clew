@@ -379,8 +379,10 @@ class ToolValidationTest {
               schema("{\"type\": \"object\", \"pattern\": \"(\"}"),
               sum.invoker());
 
-      assertThatThrownBy(() ->
-              register(new ToolResultMapper(json, true), ToolHandlers.Options.of(null), broken))
+      ToolResultMapper mapper = new ToolResultMapper(json, true);
+      ToolHandlers.Options options = ToolHandlers.Options.of(null);
+
+      assertThatThrownBy(() -> register(mapper, options, broken))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("Tool 'sum'")
           .hasMessageContaining("output schema");

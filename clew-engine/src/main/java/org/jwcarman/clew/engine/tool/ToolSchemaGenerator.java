@@ -384,9 +384,7 @@ public final class ToolSchemaGenerator {
       ObjectNode reference = builder.createSchemaReference(schemaType(parameter.type()));
       AnnotationModules.applyTo(declared[i], reference, mapper);
       references.put(parameter, reference);
-      if (Nullability.isNullable(declared[i])
-          || (!declared[i].getType().isPrimitive()
-              && AnnotationModules.nullableByAnnotation(declared[i]))) {
+      if (nullableParameter(declared[i])) {
         nullable.add(parameter);
       }
       if (parameter.required() || AnnotationModules.requiredByAnnotation(declared[i])) {
@@ -398,21 +396,10 @@ public final class ToolSchemaGenerator {
     ObjectNode schema = mapper.createObjectNode();
     schema.put(TYPE, "object");
     ObjectNode properties = schema.putObject("properties");
-    references.forEach((parameter, reference) -> {
-      ObjectNode property;
-      if (parameter.header() != null) {
-        // Mirrored into a header, which cannot carry null: the argument is omitted instead.
-        property = headerProperty(sig, parameter, reference, defs);
-      } else if (nullable.contains(parameter)) {
-        property = withNull(reference);
-      } else {
-        property = reference;
-      }
-      if (parameter.description() != null) {
-        property.put("description", parameter.description());
-      }
-      properties.set(parameter.name(), property);
-    });
+    references.forEach((parameter, reference) ->
+        properties.set(
+            parameter.name(),
+            propertyOf(sig, parameter, reference, defs, nullable.contains(parameter))));
     if (!required.isEmpty()) {
       schema.set("required", required);
     }
@@ -420,6 +407,32 @@ public final class ToolSchemaGenerator {
       schema.set(DEFS, defs);
     }
     return schema;
+  }
+
+  private static boolean nullableParameter(Parameter declared) {
+    return Nullability.isNullable(declared)
+        || (!declared.getType().isPrimitive() && AnnotationModules.nullableByAnnotation(declared));
+  }
+
+  private ObjectNode propertyOf(
+      ToolSignature sig,
+      HandlerParameter parameter,
+      ObjectNode reference,
+      ObjectNode defs,
+      boolean nullable) {
+    ObjectNode property;
+    if (parameter.header() != null) {
+      // Mirrored into a header, which cannot carry null: the argument is omitted instead.
+      property = headerProperty(sig, parameter, reference, defs);
+    } else if (nullable) {
+      property = withNull(reference);
+    } else {
+      property = reference;
+    }
+    if (parameter.description() != null) {
+      property.put("description", parameter.description());
+    }
+    return property;
   }
 
   /**

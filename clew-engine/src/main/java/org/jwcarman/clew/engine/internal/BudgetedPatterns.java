@@ -88,7 +88,7 @@ final class BudgetedPatterns implements RegularExpressionFactory {
   private static Pattern compile(String regex) {
     try {
       return Pattern.compile(regex);
-    } catch (StackOverflowError e) {
+    } catch (StackOverflowError _) {
       throw new PatternSyntaxException("too deeply nested", "", -1);
     }
   }
@@ -145,7 +145,7 @@ final class BudgetedPatterns implements RegularExpressionFactory {
     }
     try {
       return pattern.matcher(new Budgeted(value, budget)).find();
-    } catch (BudgetExhausted | StackOverflowError e) {
+    } catch (BudgetExhausted | StackOverflowError _) {
       budget.exhausted = true;
       return false;
     }

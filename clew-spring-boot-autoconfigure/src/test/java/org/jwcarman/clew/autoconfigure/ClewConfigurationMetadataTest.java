@@ -134,6 +134,12 @@ class ClewConfigurationMetadataTest {
           .isEqualTo(10_000);
       assertThat(properties.get("clew.tasks.max-active-per-owner").get("defaultValue").asInt())
           .isEqualTo(100);
+    }
+
+    @Test
+    void the_server_http_replay_and_tools_defaults_are_listed() throws Exception {
+      Map<String, JsonNode> properties = properties();
+
       assertThat(properties.get("clew.replay.token-ttl").get("defaultValue").asString())
           .isEqualTo("10m");
       assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())

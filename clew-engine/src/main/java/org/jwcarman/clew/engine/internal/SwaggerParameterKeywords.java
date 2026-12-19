@@ -117,6 +117,19 @@ final class SwaggerParameterKeywords {
     if (annotation.multipleOf() != 0) {
       putIfAbsent(schema, MULTIPLE_OF, BigDecimal.valueOf(annotation.multipleOf()));
     }
+    applyStringKeywords(annotation, schema);
+    if (annotation.allowableValues().length > 0) {
+      ArrayNode values = schema.putArray(ENUM);
+      for (String value : annotation.allowableValues()) {
+        values.add(SwaggerExamples.typed(scalar, value, mapper));
+      }
+    }
+    if (!annotation.defaultValue().isEmpty()) {
+      schema.set(DEFAULT, SwaggerExamples.typed(scalar, annotation.defaultValue(), mapper));
+    }
+  }
+
+  private static void applyStringKeywords(Schema annotation, ObjectNode schema) {
     if (annotation.minLength() > 0) {
       putIfAbsent(schema, MIN_LENGTH, annotation.minLength());
     }
@@ -128,15 +141,6 @@ final class SwaggerParameterKeywords {
     }
     if (!annotation.pattern().isEmpty() && !schema.has(PATTERN)) {
       schema.put(PATTERN, annotation.pattern());
-    }
-    if (annotation.allowableValues().length > 0) {
-      ArrayNode values = schema.putArray(ENUM);
-      for (String value : annotation.allowableValues()) {
-        values.add(SwaggerExamples.typed(scalar, value, mapper));
-      }
-    }
-    if (!annotation.defaultValue().isEmpty()) {
-      schema.set(DEFAULT, SwaggerExamples.typed(scalar, annotation.defaultValue(), mapper));
     }
   }
 

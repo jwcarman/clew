@@ -84,10 +84,10 @@ class WithoutAnnotationJarsTest {
     ObjectNode output = generator.outputSchema(signature()).orElseThrow();
     JsonNode annotated = input.at("/properties/value");
 
-    assertThat(annotated.get("properties").toString())
-        .isEqualTo("{\"age\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"}}");
-    assertThat(annotated.get("required").toString()).isEqualTo("[\"age\",\"name\"]");
-    assertThat(output.at("/properties/name").toString()).isEqualTo("{\"type\":\"string\"}");
+    assertThat(annotated.get("properties"))
+        .hasToString("{\"age\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"}}");
+    assertThat(annotated.get("required")).hasToString("[\"age\",\"name\"]");
+    assertThat(output.at("/properties/name")).hasToString("{\"type\":\"string\"}");
   }
 
   @Test
@@ -99,6 +99,6 @@ class WithoutAnnotationJarsTest {
             .orElseThrow();
     ObjectNode input = generator.inputSchema(ToolSignature.of(method, Tools.class));
 
-    assertThat(input.at("/properties/name").toString()).isEqualTo("{\"type\":\"string\"}");
+    assertThat(input.at("/properties/name")).hasToString("{\"type\":\"string\"}");
   }
 }

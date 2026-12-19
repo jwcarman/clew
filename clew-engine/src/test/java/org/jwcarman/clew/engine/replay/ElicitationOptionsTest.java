@@ -95,14 +95,16 @@ class ElicitationOptionsTest {
   }
 
   private static String rejection(ElicitationShape shape, String content, ElicitOptions options) {
-    return assertThatThrownBy(() -> shape.read(json(content), options))
+    JsonNode answer = json(content);
+    return assertThatThrownBy(() -> shape.read(answer, options))
         .isExactlyInstanceOf(IllegalArgumentException.class)
         .actual()
         .getMessage();
   }
 
   private static String failure(Class<?> type, ElicitOptions options) {
-    return assertThatThrownBy(() -> shape(type).requestedSchema(options))
+    ElicitationShape shape = shape(type);
+    return assertThatThrownBy(() -> shape.requestedSchema(options))
         .isExactlyInstanceOf(IllegalArgumentException.class)
         .actual()
         .getMessage();
@@ -359,7 +361,9 @@ class ElicitationOptionsTest {
       assertThat(failure(Trip.class, ElicitOptions.create().choices("city", CITIES)))
           .contains(Trip.class.getName() + ".extras")
           .contains("only with choices");
-      assertThatThrownBy(() -> shape(Trip.class).requestedSchema())
+      ElicitationShape trip = shape(Trip.class);
+
+      assertThatThrownBy(() -> trip.requestedSchema())
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("extras");
     }
