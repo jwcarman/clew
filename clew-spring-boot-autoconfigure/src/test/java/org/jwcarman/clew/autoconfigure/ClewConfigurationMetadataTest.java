@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties;
 import org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties;
 import org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -152,6 +153,21 @@ class ClewConfigurationMetadataTest {
     }
 
     @Test
+    void the_oauth2_properties_are_listed_without_defaults() throws Exception {
+      Map<String, JsonNode> properties = properties();
+
+      assertThat(properties)
+          .containsKeys(
+              "clew.oauth2.resource",
+              "clew.oauth2.authorization-servers",
+              "clew.oauth2.scopes",
+              "clew.oauth2.identity-claims");
+      assertThat(properties.get("clew.oauth2.resource").has("defaultValue")).isFalse();
+      assertThat(properties.get("clew.oauth2.authorization-servers").get("description").asString())
+          .contains("spring.security.oauth2.resourceserver.jwt.issuer-uri");
+    }
+
+    @Test
     void the_jdbc_table_name_default_is_listed() throws Exception {
       assertThat(properties().get("clew.tasks.jdbc.table-name").get("defaultValue").asString())
           .isEqualTo("clew_task");
@@ -167,6 +183,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
       addComponents(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addComponents(expected, "clew.banner.", ClewProperties.Banner.class);
+      addComponents(expected, "clew.oauth2.", ClewOAuth2Properties.class);
 
       assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
     }
@@ -247,6 +264,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
       addTypes(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addTypes(expected, "clew.banner.", ClewProperties.Banner.class);
+      addTypes(expected, "clew.oauth2.", ClewOAuth2Properties.class);
 
       Map<String, String> listed = new HashMap<>();
       properties().forEach((name, property) -> listed.put(name, property.get("type").asString()));

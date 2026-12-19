@@ -28,6 +28,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -43,6 +44,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -63,7 +65,6 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -147,8 +148,8 @@ class TaskRunnerTest {
             "job",
             JSON.createObjectNode(),
             object(FORM),
-            "alice",
-            JsonNodeFactory.instance.objectNode(),
+            TaskFixtures.ALICE,
+            TaskFixtures.aliceAttributes(),
             policy,
             T0,
             Duration.ofHours(1));
@@ -266,7 +267,7 @@ class TaskRunnerTest {
                     ProtocolVersion.CURRENT,
                     object("{\"extensions\":{\"io.modelcontextprotocol/tasks\":{}}}"),
                     null))
-            .withPrincipal("alice");
+            .withIdentity(TaskFixtures.ALICE_IDENTITY);
     RecordingSink sink = new RecordingSink();
     new ClewEngine(methods)
         .handle(
@@ -514,7 +515,7 @@ class TaskRunnerTest {
       threads.joinAll();
 
       Optional<TaskRecord> resumed =
-          runner.resume(stored(), "alice", ANSWER, tool -> (task, ctx) -> RESULT);
+          runner.resume(stored(), TaskFixtures.ALICE, ANSWER, tool -> (task, ctx) -> RESULT);
       threads.joinAll();
 
       assertThat(resumed).isPresent();
@@ -531,7 +532,7 @@ class TaskRunnerTest {
 
       runner.resume(
           stored(),
-          "alice",
+          TaskFixtures.ALICE,
           object("{\"name\":{\"action\":\"maybe\"}}"),
           tool ->
               (task, ctx) -> {
@@ -604,7 +605,8 @@ class TaskRunnerTest {
       threads.joinAll();
 
       Optional<TaskRecord> resumed =
-          runner.resume(stored(), "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
+          runner.resume(
+              stored(), TaskFixtures.ALICE, ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
       threads.joinAll();
 
       assertThat(resumed).isPresent();
@@ -623,7 +625,7 @@ class TaskRunnerTest {
       Optional<TaskRecord> resumed =
           runner.resume(
               stored(),
-              "alice",
+              TaskFixtures.ALICE,
               object("{\"other\":{\"action\":\"decline\"}}"),
               tool -> parkAfterOneStep());
 
@@ -669,14 +671,20 @@ class TaskRunnerTest {
               .start(() ->
                   outcomes.add(
                       runner.resume(
-                          stored(), "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns))));
+                          stored(),
+                          TaskFixtures.ALICE,
+                          ANSWER,
+                          tool -> parkAfterOneStep(stepTwoRuns))));
       firstIn.await();
       Thread second =
           Thread.ofVirtual()
               .start(() ->
                   outcomes.add(
                       nodeB.resume(
-                          stored(), "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns))));
+                          stored(),
+                          TaskFixtures.ALICE,
+                          ANSWER,
+                          tool -> parkAfterOneStep(stepTwoRuns))));
       first.join();
       second.join();
       store.beforeUpdate(id -> {});
@@ -722,7 +730,7 @@ class TaskRunnerTest {
       int parkedWrites = store.statusWrites();
       clock.advance(STATUS_INTERVAL);
 
-      runner.resume(stored(), "alice", ANSWER, tool -> work);
+      runner.resume(stored(), TaskFixtures.ALICE, ANSWER, tool -> work);
       threads.joinAll();
 
       assertThat(store.statusWrites() - parkedWrites).isEqualTo(1);
@@ -899,7 +907,7 @@ class TaskRunnerTest {
       startTask(runner, work);
       work.started.await();
 
-      store.cancel(ID, "alice", clock.instant());
+      store.cancel(ID, TaskFixtures.ALICE, clock.instant());
       assertThat(threads.threads()).allMatch(Thread::isAlive);
       assertThat(work.interrupted).isFalse();
       heartbeat.beat();
@@ -918,7 +926,7 @@ class TaskRunnerTest {
       startTask(runner, work);
       work.started.await();
 
-      store.cancel(ID, "alice", clock.instant());
+      store.cancel(ID, TaskFixtures.ALICE, clock.instant());
       heartbeat.beat();
       threads.joinAll();
 
@@ -1052,7 +1060,7 @@ class TaskRunnerTest {
       TaskRecord parked = stored();
       // No heartbeat has run on A, so its stale execution was never told to stop.
       Optional<TaskRecord> resumed =
-          runner.resume(parked, "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
+          runner.resume(parked, TaskFixtures.ALICE, ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
       threads.threads().get(2).join();
 
       assertThat(taken).isPresent();
@@ -1220,7 +1228,7 @@ class TaskRunnerTest {
 
       runner.resume(
           stored(),
-          "alice",
+          TaskFixtures.ALICE,
           object("{\"name\":{\"action\":\"maybe\"}}"),
           tool ->
               (task, ctx) -> {
@@ -1425,7 +1433,8 @@ class TaskRunnerTest {
 
       TaskRecord waiting = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
 
-      assertThatThrownBy(() -> runner.resume(waiting, "alice", notAnObject, tool -> null))
+      assertThatThrownBy(
+              () -> runner.resume(waiting, TaskFixtures.ALICE, notAnObject, tool -> null))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("inputResponses");
     }
@@ -1435,7 +1444,7 @@ class TaskRunnerTest {
       runner.close();
       TaskRecord waiting = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
 
-      assertThatThrownBy(() -> runner.resume(waiting, "alice", ANSWER, tool -> null))
+      assertThatThrownBy(() -> runner.resume(waiting, TaskFixtures.ALICE, ANSWER, tool -> null))
           .isInstanceOf(IllegalStateException.class);
     }
 
@@ -1447,7 +1456,7 @@ class TaskRunnerTest {
       clock.advance(Duration.ofHours(2));
 
       Optional<TaskRecord> resumed =
-          runner.resume(parked, "alice", ANSWER, tool -> (t, ctx) -> RESULT);
+          runner.resume(parked, TaskFixtures.ALICE, ANSWER, tool -> (t, ctx) -> RESULT);
 
       assertThat(resumed).isEmpty();
       clock.advance(Duration.ofHours(-2));
@@ -1535,7 +1544,8 @@ class TaskRunnerTest {
       threads.joinAll();
       TaskRecord parked = stored();
 
-      Optional<TaskRecord> resumed = runner.resume(parked, "alice", ANSWER, tool -> null);
+      Optional<TaskRecord> resumed =
+          runner.resume(parked, TaskFixtures.ALICE, ANSWER, tool -> null);
 
       assertThat(resumed).isPresent();
       assertThat(stored()).isEqualTo(resumed.get());
@@ -1592,7 +1602,7 @@ class TaskRunnerTest {
       Stale stale = new Stale();
       startTask(runner, stale);
       stale.started.await();
-      store.cancel(ID, "alice", clock.instant());
+      store.cancel(ID, TaskFixtures.ALICE, clock.instant());
       heartbeat.beat();
       AtomicInteger updates = new AtomicInteger();
       store.beforeUpdate(id -> updates.incrementAndGet());
@@ -1620,7 +1630,7 @@ class TaskRunnerTest {
       Stale stale = new Stale();
       startTask(runner, stale);
       stale.started.await();
-      store.cancel(ID, "alice", clock.instant());
+      store.cancel(ID, TaskFixtures.ALICE, clock.instant());
       heartbeat.beat();
 
       stale.release.countDown();
@@ -1720,7 +1730,7 @@ class TaskRunnerTest {
       fill();
 
       Optional<TaskRecord> resumed =
-          full.resume(stored(), "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
+          full.resume(stored(), TaskFixtures.ALICE, ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
 
       assertThat(resumed).isPresent();
       assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
@@ -1748,7 +1758,9 @@ class TaskRunnerTest {
       full.start(task, parkAfterOneStep(stepTwoRuns));
       threads.joinAll();
       fill();
-      assertThat(full.resume(stored(), "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns)))
+      assertThat(
+              full.resume(
+                  stored(), TaskFixtures.ALICE, ANSWER, tool -> parkAfterOneStep(stepTwoRuns)))
           .isPresent();
     }
 
@@ -2186,7 +2198,7 @@ class TaskRunnerTest {
 
       runner.resume(
           stored(),
-          "alice",
+          TaskFixtures.ALICE,
           object("{\"name\":{\"action\":\"maybe\"}}"),
           tool ->
               (task, ctx) -> {
@@ -2201,6 +2213,115 @@ class TaskRunnerTest {
       assertThat(stored().phase().outcome())
           .isEqualTo(error(-32602, "Invalid input response 'name'"));
       assertThat(stored().phase().statusMessage()).isEqualTo("Invalid input response 'name'");
+    }
+  }
+
+  @Nested
+  class Identity_of_a_task {
+
+    private final AtomicReference<ClewIdentity> seen = new AtomicReference<>();
+
+    /** Stores a task with the given owner and attributes, then runs it as read from the store. */
+    private void runOwned(String owner, ObjectNode attributes) throws InterruptedException {
+      TaskRecord base = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      TaskRequest request = base.request().toBuilder().owner(owner).attributes(attributes).build();
+      store.create(base.toBuilder().request(request).build());
+      runner.start(
+          stored(),
+          (task, ctx) -> {
+            seen.set(ctx.identity());
+            return RESULT;
+          });
+      threads.joinAll();
+    }
+
+    private void runAs(ClewIdentity caller) throws InterruptedException {
+      runOwned(caller.key(), TaskIdentity.attributes(caller, JSON));
+    }
+
+    private void assertFailedUnrun(String message) {
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
+      assertThat(seen).hasNullValue();
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo(message);
+    }
+
+    @Test
+    void a_task_sees_the_callers_issuer_and_claims() throws InterruptedException {
+      ClewIdentity caller =
+          new ClewIdentity(
+              "https://kc/realms/a",
+              "u\"1\",[x]",
+              Map.of("email", "u@x", "level", 3L, "admin", true, "groups", List.of("a", "b")));
+
+      runAs(caller);
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(seen.get()).isEqualTo(caller);
+      assertThat(seen.get().claims()).isEqualTo(caller.claims());
+    }
+
+    @Test
+    void a_node_that_takes_over_the_task_sees_the_creators_issuer_and_claims()
+        throws InterruptedException {
+      ClewIdentity creator =
+          new ClewIdentity(
+              "https://kc/realms/a",
+              "alice",
+              Map.of("tenant", 5_000_000_000L, "level", 3L, "score", 0.5, "groups", List.of("a")));
+      SerializingTaskStore durable = new SerializingTaskStore(clock);
+      TaskRecord base = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
+      TaskRequest request =
+          base.request().toBuilder()
+              .owner(creator.key())
+              .attributes(TaskIdentity.attributes(creator, JSON))
+              .build();
+      durable.create(base.toBuilder().request(request).build());
+      clock.advance(LEASE);
+      TaskRunner nodeB =
+          new TaskRunner(durable, settings(NODE_B, 1_048_576), SERVICES, clock, threads, heartbeat);
+
+      Optional<TaskRecord> taken =
+          nodeB.takeOverIfAbandoned(
+              durable.get(ID).orElseThrow(),
+              tool ->
+                  (task, ctx) -> {
+                    seen.set(ctx.identity());
+                    return RESULT;
+                  });
+      threads.joinAll();
+      nodeB.close();
+
+      assertThat(taken).isPresent();
+      assertThat(durable.get(ID).orElseThrow().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(seen.get()).isEqualTo(creator);
+      assertThat(seen.get().claims()).isEqualTo(creator.claims());
+    }
+
+    @Test
+    void an_anonymous_task_runs_anonymously() throws InterruptedException {
+      runAs(ClewIdentity.ANONYMOUS);
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(seen.get()).isSameAs(ClewIdentity.ANONYMOUS);
+    }
+
+    @Test
+    void a_rebuilt_identity_must_match_the_stored_owner() throws InterruptedException {
+      ClewIdentity bob = new ClewIdentity(null, "bob", Map.of());
+
+      runOwned(TaskFixtures.ALICE, TaskIdentity.attributes(bob, JSON));
+
+      assertFailedUnrun("The task's identity does not match its owner");
+    }
+
+    @Test
+    void malformed_identity_attributes_fail_the_task_without_running_it()
+        throws InterruptedException {
+      runOwned(TaskFixtures.ALICE, object("{\"identity\":{\"subject\":7}}"));
+
+      assertFailedUnrun("The task's identity attributes are malformed");
     }
   }
 
@@ -2374,7 +2495,7 @@ class TaskRunnerTest {
       store.failAlways(Write.RECORD_JOURNAL);
       // The heartbeat finds the task cancelled during the first pause.
       onSleep.set(() -> {
-        store.cancel(ID, "alice", clock.instant());
+        store.cancel(ID, TaskFixtures.ALICE, clock.instant());
         clock.advance(HEARTBEAT);
         heartbeat.beat();
       });
@@ -2450,7 +2571,7 @@ class TaskRunnerTest {
     void a_failing_settle_refused_after_a_throw_because_of_a_cancel_does_not_warn()
         throws InterruptedException {
       store.failNext(Write.SETTLE, 1);
-      onSleep.set(() -> store.cancel(ID, "alice", clock.instant()));
+      onSleep.set(() -> store.cancel(ID, TaskFixtures.ALICE, clock.instant()));
       startTask(
           runner,
           (task, ctx) -> {
@@ -2512,7 +2633,8 @@ class TaskRunnerTest {
       store.applyThenThrowNext(Write.RESUME, 1);
 
       Optional<TaskRecord> resumed =
-          runner.resume(stored(), "alice", ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
+          runner.resume(
+              stored(), TaskFixtures.ALICE, ANSWER, tool -> parkAfterOneStep(stepTwoRuns));
       threads.joinAll();
 
       assertThat(resumed).isPresent();
@@ -2554,7 +2676,8 @@ class TaskRunnerTest {
 
       TaskRecord waiting = stored();
 
-      assertThatThrownBy(() -> runner.resume(waiting, "alice", ANSWER, tool -> (t, ctx) -> RESULT))
+      assertThatThrownBy(
+              () -> runner.resume(waiting, TaskFixtures.ALICE, ANSWER, tool -> (t, ctx) -> RESULT))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage(HookedStore.STORE_DOWN);
 
@@ -2806,7 +2929,8 @@ class TaskRunnerTest {
       runner.start(task, parkAfterOneStep());
       threads.joinAll();
 
-      assertThat(runner.resume(stored(), "alice", ANSWER, tool -> parkAfterOneStep())).isPresent();
+      assertThat(runner.resume(stored(), TaskFixtures.ALICE, ANSWER, tool -> parkAfterOneStep()))
+          .isPresent();
       threads.joinAll();
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);

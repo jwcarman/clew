@@ -1023,6 +1023,7 @@ public final class TaskRunner implements AutoCloseable {
       // The task ID stands in for a progress token, so every report reaches the sink.
       HandlerContext ctx =
           new HandlerContext(
+              TaskIdentity.of(claimed.request()),
               JsonNodeFactory.instance.stringNode(taskId),
               sink,
               "Tool '" + tool + "'",

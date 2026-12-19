@@ -137,6 +137,7 @@ public final class CompletionHandlers {
             .formatted(signature.argument(), signature.ref().describe());
     HandlerContext context =
         new HandlerContext(
+            ctx.identity(),
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             Character.toUpperCase(label.charAt(0)) + label.substring(1),

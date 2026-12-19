@@ -21,6 +21,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectReader;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Converts between {@link JsonNode} bodies and JSON-RPC 2.0 messages; never binds params. */
@@ -30,6 +31,16 @@ public final class JsonRpcCodec {
 
   private final ObjectMapper mapper;
   private final ObjectReader strictReader;
+
+  /**
+   * Returns a new mapper configured as clew's wire mapper: the one mapper that writes the MCP wire
+   * and the identity a task carries, never the application's.
+   *
+   * @return a new wire mapper
+   */
+  public static JsonMapper wireMapper() {
+    return JsonMapper.builder().build();
+  }
 
   /** Creates a codec that builds output nodes with the given mapper. */
   public JsonRpcCodec(ObjectMapper mapper) {

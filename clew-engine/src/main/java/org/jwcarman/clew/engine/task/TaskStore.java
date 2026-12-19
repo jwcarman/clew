@@ -39,7 +39,8 @@ import tools.jackson.databind.node.ArrayNode;
  * <p>The store never mutates a JSON tree it is given or hands back. A record it returns is the
  * stored state, so compare content, never identity: a durable store returns decoded trees. The
  * request's {@linkplain TaskRequest#attributes attributes} are stored and returned untouched; the
- * store never reads them.
+ * store never reads them. They hold caller data (the creator's identity, claims included, under
+ * {@code identity}), so they sit in the store in plain text until the task expires.
  *
  * <p>A task's owner is an opaque key: a store compares it exactly, character for character (no case
  * folding, trimming or accent folding), and null, the anonymous owner, matches only null.

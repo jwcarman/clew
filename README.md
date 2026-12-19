@@ -31,7 +31,8 @@ resources, resource templates and completions, with progress notifications and c
 handler can ask the user a question mid-call (elicitation) and run journaled steps that replay
 safely. Long-running tasks (the `io.modelcontextprotocol/tasks` extension) run on one node with
 the default in-memory store, or on many nodes with a Redis or JDBC store (see
-[Durable tasks](#durable-tasks)). Caps bound the active tasks per owner and in all, never passed on
+[Durable tasks](#durable-tasks)). With `clew-oauth2` the endpoint is an OAuth2 resource server (see
+[Securing a server](#securing-a-server)). Caps bound the active tasks per owner and in all, never passed on
 one node; still put task tools behind authentication or rate limiting. The other pieces of the
 roadmap are still to come.
 
@@ -48,6 +49,7 @@ roadmap are still to come.
 | `clew-streamable-http-spring-boot-starter` | The one dependency to add |
 | `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |
 | `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL, MariaDB and H2, with a Liquibase changelog that migratory applies at startup and the plain schema scripts; public API: `JdbcTaskStore` |
+| `clew-oauth2` | OAuth2 resource server for the HTTP transport: JWT bearer tokens bound by audience, RFC 9728 metadata, `ClewIdentity` from the token; public API: `ClewOAuth2Configurer`, `ClewOAuth2Settings`, `JwtIdentityResolver` |
 | `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
 | `clew-conformance` | Conformance suite (not published) |
 
@@ -183,6 +185,21 @@ running it again, so a step that crashes its node, ends it gracefully (an out-of
 killed pod) or always outlives its lease is not replayed for the task's whole ttl. Size the limit
 for the restarts and rolling deploys a task may live through.
 
+**Identity.** A task belongs to the caller that created it. Its owner is the caller's
+`ClewIdentity.key()`, the JSON array text `["<issuer>","<subject>"]` (`[null,"<subject>"]` with no
+issuer, null when anonymous), and only that owner may `tasks/get`, `tasks/update` or `tasks/cancel`
+it. Its attributes hold the whole identity, written through clew's wire mapper as
+`{"identity":{"issuer":...,"subject":...,"claims":{...}}}`, with no `identity` for an anonymous
+caller. On every node, takeovers included, the handler's `ctx.identity()` is rebuilt from them,
+claims and all (null claims are dropped), with one Java type per JSON kind on every store: `String`,
+`Boolean`, `Long` for an integral number (`BigInteger` past its range), `Double` for a fraction
+(`2.0` included) and `List<String>` for an array of strings. The claims are a snapshot taken when the task is created and never refreshed, so a handler
+that authorizes on them inside a task acts on the authority of that moment. A task whose rebuilt key
+is not exactly its owner fails with `-32603` and its handler never runs; that check catches an
+inconsistent record, not tampering, since the store is trusted. The claims sit in the store in plain
+text until the task expires, so copy only the claims tasks need. No access token is stored, so a
+tool that needs the caller's credentials is not a task tool.
+
 **Active-task caps.** A task is active until it is completed, failed, cancelled or past its ttl.
 `clew.tasks.max-active-per-owner` (default `100`, at least 1) caps one owner's active tasks, with
 every anonymous caller counted as one owner, and `clew.tasks.max-active` (default `10000`, at
@@ -248,6 +265,177 @@ through their builders, such as `TaskRecord.builder()`, which check what the con
 the builders are the stable construction path, and the canonical constructors may gain components
 after 1.0. A component added then has a builder default (null or zero), so an existing store keeps
 compiling; data a store need not know about can travel in the attributes instead.
+
+## Securing a server
+
+`clew-oauth2` makes the HTTP transport an OAuth2 resource server, as the MCP authorization spec
+asks. Spring Security does the work (JWT validation, the RFC 9728 metadata filter, the bearer
+challenges). clew adds what MCP needs on top: the audience check, the metadata and challenge
+contents, header-only tokens, a fail-closed startup check and the caller's `ClewIdentity`. Boot 4.2.1
+brings Spring Security 7.2.1. Only JWT access tokens are supported, not opaque ones.
+
+```xml
+<dependency>
+  <groupId>org.jwcarman.clew</groupId>
+  <artifactId>clew-oauth2</artifactId>
+</dependency>
+```
+
+```properties
+spring.security.oauth2.resourceserver.jwt.issuer-uri=https://auth.example.com/realms/clew
+clew.oauth2.resource=https://mcp.example.com/mcp
+clew.oauth2.scopes=mcp:read,mcp:write
+```
+
+Boot builds the `JwtDecoder` from `issuer-uri` (or `jwk-set-uri`), or declare your own bean. With no
+`SecurityFilterChain` of your own, clew registers one: the metadata URLs are open and everything
+else needs a token.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `clew.oauth2.resource` | none, required | This server's resource identifier: an absolute `https` URI (`http` only on `localhost` or `127.0.0.1`), with no user information, query or fragment. Every token's `aud` must contain it exactly |
+| `clew.oauth2.authorization-servers` | the `issuer-uri` | The servers listed in the metadata; at least one is required |
+| `clew.oauth2.scopes` | none | Scopes the metadata and challenges advertise; never `offline_access` |
+| `clew.oauth2.identity-claims` | none | Token claims copied into `ClewIdentity.claims()` |
+
+A value that breaks its rule fails startup, naming the property.
+
+### What a token must have
+
+- A valid signature and the `JwtDecoder`'s own checks (the issuer when `issuer-uri` is set).
+- `exp` and `nbf` windows, with 60 seconds of clock skew. clew checks them itself, so they hold even
+  when your decoder's own validator replaced Spring's defaults.
+- `exp`, `iss` and `sub`, the last two non-blank strings.
+- `clew.oauth2.resource` in `aud`, matched exactly: no case folding, no trailing-slash matching.
+  The check is always on and has no property to turn it off.
+
+Anything else gets 401 `invalid_token`. The token comes from the `Authorization` header only. A
+token in `?access_token=` is not read (the request has no token, so 401), and a token in both the
+header and the query gets 400 `invalid_request`.
+
+### Metadata and challenges
+
+The metadata is served at `/.well-known/oauth-protected-resource` and at the same URL suffixed
+with `clew.http.path`, such as `/.well-known/oauth-protected-resource/mcp`. It names the
+`resource`, the `authorization_servers` and the `scopes_supported` (when there are scopes), with
+`bearer_methods_supported: ["header"]` and `tls_client_certificate_bound_access_tokens: false`.
+
+```
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp", scope="mcp:read mcp:write"
+```
+
+A 403 for a token that lacks a scope your rules require is `error="insufficient_scope"` with the same
+`resource_metadata` and `scope`. A 401 for a bad token also carries `error="invalid_token"`.
+
+`resource_metadata` comes from `clew.oauth2.resource` and the servlet context path, never from
+request headers, so a forged `Host` or `X-Forwarded-Prefix` cannot point a client elsewhere. It is
+the RFC 9728 §3.1 URL: the well-known segment goes between the host and the resource's path. Under
+a servlet context path (`/app`) it names where the application serves the metadata,
+`https://mcp.example.com/app/.well-known/oauth-protected-resource/mcp`. A client that skips the
+header and builds the §3.1 URL itself then needs a proxy that maps the host-root URL to that one.
+With a servlet path (`spring.mvc.servlet.path`, or the path of a `DispatcherServlet` registration of
+your own), the endpoint is `clew.http.path` below it.
+
+Behind a proxy, set Boot 4.2's `server.request.header.forwarded.*` properties (for example
+`strategy=framework`, and `use-prefix=true` for `X-Forwarded-Prefix`) so the application sees the
+request as the client sent it. They change how requests are routed and matched, not the URLs above.
+
+### Your own filter chain
+
+Apply the configurer to your own chain. Inject it from the auto-configuration:
+
+```java
+@Bean
+SecurityFilterChain security(HttpSecurity http, ClewOAuth2Configurer clew) {
+  return http.with(clew, withDefaults())
+      .csrf(csrf -> csrf.ignoringRequestMatchers("/mcp"))
+      .authorizeHttpRequests(authorize -> authorize
+          .requestMatchers("/.well-known/oauth-protected-resource/**").permitAll()
+          .anyRequest().authenticated())
+      .build();
+}
+```
+
+- **Authentication is required on the MCP path by construction.** The configurer adds a filter that
+  gives an anonymous request to `clew.http.path`, and to every path below it such as `/mcp/`, the
+  401 challenge, so `permitAll()`, no rules at all, or a later filter that strips a trailing slash
+  (Spring's `UrlHandlerFilter`) cannot open it. Open the metadata URLs yourself, as above.
+- **Any authentication satisfies that filter.** Session login, HTTP Basic or remember-me on the same
+  chain pass it too, and give an identity with no issuer, keyed `[null,"<name>"]`. With session
+  login, exempting `/mcp` from CSRF leans on the transport's required headers and JSON content type.
+  Prefer a stateless chain for `/mcp` that takes bearer tokens only.
+- **Startup fails closed.** It fails, naming the fix, when:
+  - no Spring Security filter chain is registered: keep `spring-boot-security` and its
+    auto-configuration, or register the chain with `@EnableWebSecurity`
+    (`@EnableWebSecurity(debug = true)` hides the chain from the check);
+  - no chain matches the MCP path or the MCP path with a trailing `/` (`/mcp/`), or the first one
+    that does has not applied the configurer: apply it with
+    `http.with(clewOAuth2Configurer, withDefaults())` to a chain that matches `/mcp/**`, or order
+    that chain first;
+  - a chain's request matcher cannot be evaluated at startup: the message names it. Narrow it by
+    path.
+- **To run without any of this**, such as in some tests, exclude the auto-configuration with
+  `spring.autoconfigure.exclude=org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2AutoConfiguration`.
+  The endpoint is then open.
+- **CSRF.** Spring exempts requests that carry a bearer token, but a `POST` with none fails CSRF
+  with a plain 403 before it can get the 401 challenge. Exempt the MCP path in your chain, as above
+  (`/mcp/**` also covers `/mcp/` and the other paths below it that clew guards). The default chain
+  exempts the MCP path and every path below it.
+
+### Scopes are your decision
+
+clew advertises scopes; it does not decide which tool needs which. Make that decision in your own
+authorization rules or with method security. The MCP spec's rule to account for scope hierarchies
+binds whoever makes that decision, which is the application.
+
+### The caller
+
+`ctx.identity()` returns a `ClewIdentity`: the token's `iss` as `issuer()`, its `sub` as
+`subject()`, and a snapshot of the claims named in `clew.oauth2.identity-claims`.
+
+```java
+@ClewTool(description = "Who am I")
+public String whoami(ClewContext ctx) {
+  ClewIdentity me = ctx.identity();
+  return me.subject() + " at " + me.issuer() + ", " + me.claims().get("email");
+}
+```
+
+A claim is copied when it has one of these kinds: `String`, `Boolean`, `Long` (`BigInteger` past its
+range), `Double`, `List<String>`. An `Instant` such as `exp`, `iat` or `nbf` becomes its epoch
+second as a `Long`. Anything else, `null` included, is left out. Claims are copied once, when the
+request arrives; the token itself is never copied. The caller is the request's user principal or,
+without one, the authenticated `Authentication` in Spring Security's context.
+
+These kinds are `ClewIdentity`'s own contract, so a `ClewIdentityResolver` of your own gets the same
+claims on a plain call and in a task. Its constructor turns `Integer`, `Short` and `Byte` into
+`Long` and `Float` into `Double`, copies a `List<String>` into an immutable list, and rejects any
+other value with `IllegalArgumentException`. It also rejects a blank subject or issuer (no issuer is
+null), and claims or an issuer without a subject.
+
+A task belongs to the caller's issuer and subject, so a second user cannot read, update or cancel
+it. A task's `ctx.identity()` is the snapshot taken when it was created, claims included, on every
+node. Those claims stay in the task store in plain text until the task expires, so name only the
+claims your task tools need. No token is stored: a tool that needs the caller's credentials is not
+a task tool. See [Durable tasks](#durable-tasks).
+
+Never forward the incoming access token to another service. It was issued for this server's
+audience. To call an upstream API, use your own client credentials (Spring's OAuth2 client).
+
+### Keycloak
+
+clew is tested against Keycloak 26. Keycloak needs a few settings:
+
+- **Audience.** Keycloak ignores the RFC 8707 `resource` parameter, so a token has no `aud` for your
+  server by default. Add an Audience mapper (`oidc-audience-mapper`) to the client, with the
+  included custom audience set to `clew.oauth2.resource`.
+- **Stable issuer.** Without `KC_HOSTNAME`, the `iss` follows the host of each token request and the
+  `issuer-uri` check fails. Set it in production.
+- **Keep the `basic` client scope.** It carries `sub`, which clew requires. A realm import that
+  lists `clientScopes` replaces Keycloak's defaults, `basic` included.
+- **Token type.** Access tokens have header `typ: JWT`, not RFC 9068's `at+jwt`. clew does not
+  check `typ`.
 
 ## Prompt templates
 

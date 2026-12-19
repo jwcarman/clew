@@ -31,6 +31,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -45,6 +46,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
@@ -94,8 +96,10 @@ class ToolHandlersTaskTest {
   private static final String TASKS = "\"extensions\":{\"io.modelcontextprotocol/tasks\":{}}";
   private static final String DECLARING = "{" + TASKS + ",\"elicitation\":{\"form\":{}}}";
   private static final String NOT_DECLARING = "{\"elicitation\":{\"form\":{}}}";
-  private static final String ALICE = "alice";
-  private static final String BOB = "bob";
+  private static final ClewIdentity ALICE_ID = new ClewIdentity(null, "alice", Map.of());
+  private static final ClewIdentity BOB_ID = new ClewIdentity(null, "bob", Map.of());
+  private static final String ALICE = ALICE_ID.key();
+  private static final String BOB = BOB_ID.key();
   private static final String SLOW = "{\"name\":\"slow\"}";
   private static final String ADA =
       "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}";
@@ -122,6 +126,14 @@ class ToolHandlersTaskTest {
       ElicitResult<Name> answer = ctx.elicit("user_name", "What is your name?", Name.class);
       String name = answer instanceof Accepted<Name> accepted ? accepted.value().name() : "nobody";
       return ctx.step("work", String.class, () -> "Hello " + name + " " + work.incrementAndGet());
+    }
+
+    @ClewTool
+    @ClewTask
+    public String whoAmI(ClewContext ctx) {
+      String before = ctx.identity() + " " + ctx.identity().claims();
+      ctx.step("work", Integer.class, work::incrementAndGet);
+      return before + " then " + ctx.identity() + " " + ctx.identity().claims();
     }
 
     @ClewTool
@@ -416,14 +428,14 @@ class ToolHandlersTaskTest {
   }
 
   private RequestContext client(String capabilities) {
-    return client(capabilities, ALICE);
+    return client(capabilities, ALICE_ID);
   }
 
-  private RequestContext client(String capabilities, String principal) {
+  private RequestContext client(String capabilities, ClewIdentity identity) {
     return RequestContext.of(
             new RequestMeta(
                 ProtocolVersion.CURRENT, (ObjectNode) json.readTree(capabilities), null))
-        .withPrincipal(principal);
+        .withIdentity(identity);
   }
 
   private JsonNode call(String capabilities, String params) {
@@ -468,6 +480,51 @@ class ToolHandlersTaskTest {
   }
 
   @Nested
+  class Identity {
+
+    @Test
+    void the_task_handler_sees_the_callers_identity_before_and_after_the_hand_off()
+        throws Exception {
+      JsonNode result = call(DECLARING, "{\"name\":\"who-am-i\"}");
+
+      TaskRecord done = settled(result.get("taskId").asString());
+      assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(text(done.phase().outcome())).isEqualTo(ALICE_ID + " {} then " + ALICE_ID + " {}");
+      assertThat(done.request().owner()).isEqualTo(ALICE);
+    }
+
+    @Test
+    void a_task_sees_the_callers_issuer_and_claims() throws Exception {
+      ClewIdentity caller =
+          new ClewIdentity("https://kc/realms/a", "alice", Map.of("email", "alice@example.com"));
+
+      JsonNode result = call(client(DECLARING, caller), "{\"name\":\"who-am-i\"}");
+
+      TaskRecord done = settled(result.get("taskId").asString());
+      String seen = caller + " " + caller.claims();
+      assertThat(text(done.phase().outcome())).isEqualTo(seen + " then " + seen);
+      assertThat(done.request().owner()).isEqualTo(caller.key());
+      assertThat(done.request().attributes())
+          .isEqualTo(
+              json.readTree(
+                  "{\"identity\":{\"issuer\":\"https://kc/realms/a\",\"subject\":\"alice\","
+                      + "\"claims\":{\"email\":\"alice@example.com\"}}}"));
+    }
+
+    @Test
+    void an_anonymous_task_has_no_owner_and_no_identity() throws Exception {
+      JsonNode result = call(client(DECLARING, ClewIdentity.ANONYMOUS), "{\"name\":\"who-am-i\"}");
+
+      TaskRecord done = settled(result.get("taskId").asString());
+      assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(text(done.phase().outcome()))
+          .isEqualTo(ClewIdentity.ANONYMOUS + " {} then " + ClewIdentity.ANONYMOUS + " {}");
+      assertThat(done.request().owner()).isNull();
+      assertThat(done.request().attributes()).isEmpty();
+    }
+  }
+
+  @Nested
   class Declaring_client {
 
     @Test
@@ -485,8 +542,11 @@ class ToolHandlersTaskTest {
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(text(done.phase().outcome())).isEqualTo("done 1");
       assertThat(bean.work).hasValue(1);
-      assertThat(done.request().owner()).isEqualTo(ALICE);
-      assertThat(done.request().attributes()).isEmpty();
+      assertThat(done.request().owner()).isEqualTo("[null,\"alice\"]");
+      assertThat(done.request().attributes())
+          .isEqualTo(
+              json.readTree(
+                  "{\"identity\":{\"issuer\":null,\"subject\":\"alice\",\"claims\":{}}}"));
       assertThat(done.request().toolName()).isEqualTo("slow");
       assertThat(done.request().clientCapabilities()).isEqualTo(json.readTree(DECLARING));
     }
@@ -685,10 +745,11 @@ class ToolHandlersTaskTest {
   @Nested
   class Active_caps {
 
-    private void assertRefused(String principal) {
+    private void assertRefused(ClewIdentity caller) {
+      String principal = caller.key();
       ActiveCounts before = memory.countActive(principal, T0);
 
-      JsonRpcError error = callForError(client(DECLARING, principal), SLOW);
+      JsonRpcError error = callForError(client(DECLARING, caller), SLOW);
 
       assertThat(error.code()).isEqualTo(-32000);
       assertThat(error.message()).isEqualTo("Too many active tasks");
@@ -701,9 +762,9 @@ class ToolHandlersTaskTest {
     void the_per_owner_cap_refuses_the_next_task() throws Exception {
       storeActive(ALICE, 100);
 
-      assertRefused(ALICE);
+      assertRefused(ALICE_ID);
 
-      JsonNode created = call(client(DECLARING, BOB), SLOW);
+      JsonNode created = call(client(DECLARING, BOB_ID), SLOW);
       assertThat(created.get("resultType").asString()).isEqualTo("task");
       assertThat(store.created).hasSize(1);
       assertThat(settled(store.created.getFirst()).request().owner()).isEqualTo(BOB);
@@ -715,14 +776,14 @@ class ToolHandlersTaskTest {
         storeActive("owner-" + owner, 100);
       }
 
-      assertRefused(BOB);
+      assertRefused(BOB_ID);
     }
 
     @Test
     void anonymous_callers_share_one_owner_cap() {
       storeActive(null, 100);
 
-      assertRefused(null);
+      assertRefused(ClewIdentity.ANONYMOUS);
     }
 
     @Test
@@ -732,7 +793,7 @@ class ToolHandlersTaskTest {
 
       JsonRpcError error =
           callForError(
-              client(DECLARING, ALICE),
+              client(DECLARING, ALICE_ID),
               "{\"name\":\"ask-then-work\",\"requestState\":\""
                   + state
                   + "\",\"inputResponses\":"
@@ -749,7 +810,7 @@ class ToolHandlersTaskTest {
     void a_task_tool_without_a_context_is_refused_over_the_cap() {
       storeActive(ALICE, 100);
 
-      JsonRpcError error = callForError(client(DECLARING, ALICE), "{\"name\":\"bare\"}");
+      JsonRpcError error = callForError(client(DECLARING, ALICE_ID), "{\"name\":\"bare\"}");
 
       assertThat(error.code()).isEqualTo(-32000);
       assertThat(error.message()).isEqualTo("Too many active tasks");
@@ -794,7 +855,7 @@ class ToolHandlersTaskTest {
           Thread.ofVirtual().start(() -> stalledResponses.addAll(callAfter(open)));
       store.stalled.await();
 
-      JsonNode created = call(client(DECLARING, BOB), SLOW);
+      JsonNode created = call(client(DECLARING, BOB_ID), SLOW);
 
       assertThat(created.get("resultType").asString()).isEqualTo("task");
       assertThat(store.created).hasSize(1);
@@ -821,7 +882,7 @@ class ToolHandlersTaskTest {
               json.getNodeFactory().numberNode(7),
               "tools/call",
               json.readTree("{\"name\":\"work-then-ask\"}")),
-          client(DECLARING, ALICE),
+          client(DECLARING, ALICE_ID),
           own);
       return own.responses();
     }
@@ -835,7 +896,7 @@ class ToolHandlersTaskTest {
       }
       storeActive(ALICE, 99);
 
-      JsonNode created = call(client(DECLARING, ALICE), SLOW);
+      JsonNode created = call(client(DECLARING, ALICE_ID), SLOW);
 
       assertThat(created.get("resultType").asString()).isEqualTo("task");
       assertThat(settled(store.created.getFirst()).phase().state()).isEqualTo(TaskState.COMPLETED);

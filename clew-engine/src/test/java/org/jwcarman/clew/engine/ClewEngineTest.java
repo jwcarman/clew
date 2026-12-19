@@ -24,6 +24,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -578,12 +580,12 @@ class ClewEngineTest {
 
     private static RequestContext notificationAs(String principal) {
       return RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT))
-          .withPrincipal(principal);
+          .withIdentity(new ClewIdentity(null, principal, Map.of()));
     }
 
     @Test
     void a_cancel_from_the_requests_own_principal_leaves_the_request_running() throws Exception {
-      RequestContext alice = CTX.withPrincipal("alice");
+      RequestContext alice = CTX.withIdentity(new ClewIdentity(null, "alice", Map.of()));
       Thread thread = Thread.ofVirtual().start(() -> engine.handle(request("wait"), alice, sink));
       assertThat(started.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
@@ -617,6 +619,7 @@ class ClewEngineTest {
           (p, ctx, s) -> {
             HandlerContext context =
                 new HandlerContext(
+                    ClewIdentity.ANONYMOUS,
                     null,
                     s,
                     "Handler 'check'",

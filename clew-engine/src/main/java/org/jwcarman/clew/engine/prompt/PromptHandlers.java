@@ -142,6 +142,7 @@ public final class PromptHandlers {
     Round round = replay.begin(request, ctx);
     HandlerContext context =
         new HandlerContext(
+            ctx.identity(),
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
             "Prompt '" + promptName + "'",

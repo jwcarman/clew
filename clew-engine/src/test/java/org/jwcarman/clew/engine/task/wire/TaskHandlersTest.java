@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -44,6 +45,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -60,6 +62,7 @@ import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIdentity;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskRunner;
@@ -70,7 +73,6 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -185,11 +187,20 @@ class TaskHandlersTest {
     logs.stop();
   }
 
+  /** The identity of the caller named {@code name}, or anonymous for null. */
+  private static ClewIdentity identity(String name) {
+    return name == null ? ClewIdentity.ANONYMOUS : new ClewIdentity(null, name, Map.of());
+  }
+
   private static RequestContext ctx(String capabilities, String principal) {
+    return ctxAs(capabilities, identity(principal));
+  }
+
+  private static RequestContext ctxAs(String capabilities, ClewIdentity identity) {
     return RequestContext.of(
             new RequestMeta(
                 ProtocolVersion.CURRENT, (ObjectNode) JSON.readTree(capabilities), null))
-        .withPrincipal(principal);
+        .withIdentity(identity);
   }
 
   private JsonRpcResponse send(String method, String params, RequestContext ctx) {
@@ -226,13 +237,17 @@ class TaskHandlersTest {
   }
 
   private static TaskRecord taskRecord(String taskId, String principal) {
+    return ownedBy(taskId, identity(principal));
+  }
+
+  private static TaskRecord ownedBy(String taskId, ClewIdentity identity) {
     TaskRequest request =
         new TaskRequest(
             "slow",
             JSON.createObjectNode(),
             JSON.createObjectNode(),
-            principal,
-            JsonNodeFactory.instance.objectNode(),
+            identity.key(),
+            TaskIdentity.attributes(identity, JSON),
             TakeoverPolicy.RESUME,
             T0,
             TTL);
@@ -247,8 +262,8 @@ class TaskHandlersTest {
             old.toolName(),
             old.arguments(),
             old.clientCapabilities(),
-            principal,
-            JsonNodeFactory.instance.objectNode(),
+            old.owner(),
+            old.attributes(),
             old.onTakeover(),
             T0.plus(TTL),
             TTL);
@@ -365,6 +380,33 @@ class TaskHandlersTest {
       assertThat(errorOf(update).message()).isEqualTo("Task not found");
       assertThat(errorOf(cancel).message()).isEqualTo("Task not found");
       assertThat(stored()).isEqualTo(waiting);
+    }
+
+    @Test
+    void same_subject_other_issuer_is_a_stranger() {
+      ClewIdentity atA = new ClewIdentity("https://a.example", "alice", Map.of());
+      ClewIdentity atB = new ClewIdentity("https://b.example", "alice", Map.of());
+      TaskRecord waiting =
+          store.create(
+              ownedBy(ID, atA)
+                  .awaitInput("name", JSON.readTree(ELICIT), JSON.createArrayNode(), T0));
+      String update = "{\"taskId\":\"" + ID + "\",\"inputResponses\":{\"name\":{}}}";
+
+      JsonRpcResponse get = send("tasks/get", params(ID), ctxAs(DECLARED, atB));
+      JsonRpcResponse updated = send("tasks/update", update, ctxAs(DECLARED, atB));
+      JsonRpcResponse cancel = send("tasks/cancel", params(ID), ctxAs(DECLARED, atB));
+      JsonRpcResponse unknown =
+          send("tasks/get", params("unknown-00000000000000"), ctxAs(DECLARED, atB));
+
+      assertThat(get).isEqualTo(unknown);
+      assertThat(errorOf(updated).message()).isEqualTo("Task not found");
+      assertThat(errorOf(cancel).message()).isEqualTo("Task not found");
+      assertThat(stored()).isEqualTo(waiting);
+      assertThat(
+              resultOf(send("tasks/get", params(ID), ctxAs(DECLARED, atA)))
+                  .get("taskId")
+                  .asString())
+          .isEqualTo(ID);
     }
 
     @Test

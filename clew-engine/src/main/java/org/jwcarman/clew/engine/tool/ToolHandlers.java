@@ -55,6 +55,7 @@ import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.replay.TaskHandoff;
 import org.jwcarman.clew.engine.task.ActiveCounts;
+import org.jwcarman.clew.engine.task.TaskIdentity;
 import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
@@ -75,7 +76,6 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The {@code tools/list} and {@code tools/call} method handlers. */
@@ -323,8 +323,9 @@ public final class ToolHandlers {
    * Creates the task a round handed off to and starts it on this node. The record is stored before
    * the result is built, so a {@code tasks/get} for it resolves as soon as the client has the ID.
    * The task keeps the round's execution ID, bound arguments and journal, and takes everything else
-   * it needs (the caller's principal as its owner, the client's capabilities) from the request now,
-   * since a node that takes it over has no request. Its attributes are empty.
+   * it needs (the caller's identity key as its owner, the caller's whole identity in its
+   * attributes, the client's capabilities) from the request now, since a node that takes it over
+   * has no request.
    *
    * <p>The active-task caps are checked first, so a refused call stores nothing. Each start is
    * reserved on this node before the count and released once the create returns or throws, and the
@@ -342,7 +343,7 @@ public final class ToolHandlers {
             round.arguments(),
             clientCapabilities(ctx),
             ctx.principal(),
-            JsonNodeFactory.instance.objectNode(),
+            TaskIdentity.attributes(ctx.identity(), wire),
             options.onTakeover(),
             now,
             settings.ttl());
@@ -426,6 +427,7 @@ public final class ToolHandlers {
   private HandlerContext context(
       RegisteredTool tool, Round round, RequestContext ctx, ResponseSink sink) {
     return new HandlerContext(
+        ctx.identity(),
         ctx.meta() == null ? null : ctx.meta().progressToken(),
         sink,
         "Tool '" + tool.signature().name() + "'",

@@ -99,13 +99,14 @@ import tools.jackson.databind.json.JsonMapper;
  * Prompt arguments, resource template variables and completion values are strings, converted by the
  * {@link StringConverter}, not by Jackson.
  *
- * <p>Exactly six beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * <p>Exactly seven beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
  * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
  * classes for what users may rely on, since they live in internal packages), as does a {@link
  * ClewPromptTemplates} bean, which swaps the prompt template engine, and a {@code ClewHttpSettings}
- * bean for the HTTP transport. Every other bean is internal and is not an extension point: a plain
- * user bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException}, and a
- * {@code @Primary} one, which Spring would silently prefer, is unsupported.
+ * or {@code ClewIdentityResolver} bean for the HTTP transport. Every other bean is internal and is
+ * not an extension point: a plain user bean of another clew type fails startup with {@code
+ * NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which Spring would silently prefer,
+ * is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -120,7 +121,7 @@ public class ClewEngineAutoConfiguration {
   static final String TASK_THREAD_PREFIX = "clew-task-";
 
   /** Clew's own mapper, for the MCP wire only. */
-  private static final JsonMapper WIRE = JsonMapper.builder().build();
+  private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
 
   /** The binding mapper when the application has no {@code JsonMapper} bean; never the wire's. */
   private static final JsonMapper DEFAULT_BINDING = JsonMapper.builder().build();

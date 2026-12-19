@@ -33,6 +33,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.TestReplays;
@@ -157,6 +158,7 @@ class HandlerInvokerTest {
   /** A context a handler can receive: clew's own, over a sink nothing reads. */
   private ClewContext stubContext() {
     return new HandlerContext(
+        ClewIdentity.ANONYMOUS,
         null,
         new RecordingSink(),
         "Handler 'stub'",

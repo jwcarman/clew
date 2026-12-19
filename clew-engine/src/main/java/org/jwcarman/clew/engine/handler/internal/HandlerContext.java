@@ -20,6 +20,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewElicitationDeclinedException;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ElicitResult.Cancelled;
@@ -52,7 +53,8 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Only the creating thread may report progress (the sink is not thread-safe) or make a journaled
  * call (the round is not thread-safe), so the state needs no lock: every method but {@link
- * #isCancelled} throws {@link IllegalStateException} on any other thread.
+ * #isCancelled} and {@link #identity}, which reads an immutable value, throws {@link
+ * IllegalStateException} on any other thread.
  */
 public final class HandlerContext implements ClewContext {
 
@@ -62,6 +64,7 @@ public final class HandlerContext implements ClewContext {
   private static final String ELICIT = "elicit";
   private static final String ELICIT_OR_THROW = "elicitOrThrow";
 
+  private final ClewIdentity identity;
   private final JsonNode progressToken;
   private final ResponseSink sink;
   private final String handlerLabel;
@@ -74,6 +77,7 @@ public final class HandlerContext implements ClewContext {
   /**
    * Creates the context on the handler's thread.
    *
+   * @param identity the caller's identity, {@link ClewIdentity#ANONYMOUS} when unauthenticated
    * @param progressToken the request's {@code _meta.progressToken}, or null if it has none
    * @param sink the request's sink
    * @param handlerLabel names the handler in the log, such as {@code "Tool 'import'"}
@@ -81,11 +85,13 @@ public final class HandlerContext implements ClewContext {
    * @param round the request's round, in which steps and elicits run
    */
   public HandlerContext(
+      ClewIdentity identity,
       JsonNode progressToken,
       ResponseSink sink,
       String handlerLabel,
       ObjectMapper wire,
       Round round) {
+    this.identity = Objects.requireNonNull(identity, "identity");
     this.progressToken = progressToken;
     this.sink = Objects.requireNonNull(sink, "sink");
     this.handlerLabel = Objects.requireNonNull(handlerLabel, "handlerLabel");
@@ -96,6 +102,11 @@ public final class HandlerContext implements ClewContext {
   /** The round this context's steps and elicits run in. */
   public Round round() {
     return round;
+  }
+
+  @Override
+  public ClewIdentity identity() {
+    return identity;
   }
 
   @Override

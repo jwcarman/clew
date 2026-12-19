@@ -38,6 +38,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewElicitationDeclinedException;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ElicitResult.Declined;
@@ -93,7 +94,8 @@ class HandlerContextTest {
   }
 
   private HandlerContext context(JsonNode token) {
-    return new HandlerContext(token, sink, LABEL, wire, replay.ephemeral("tools/call"));
+    return new HandlerContext(
+        ClewIdentity.ANONYMOUS, token, sink, LABEL, wire, replay.ephemeral("tools/call"));
   }
 
   /** A journaled round of a fresh execution, answering with {@code inputResponses}. */
@@ -108,7 +110,7 @@ class HandlerContextTest {
   }
 
   private HandlerContext journaled(Round round) {
-    return new HandlerContext(null, sink, LABEL, wire, round);
+    return new HandlerContext(ClewIdentity.ANONYMOUS, null, sink, LABEL, wire, round);
   }
 
   private static String answer(String key, String action, String content) {
@@ -130,6 +132,40 @@ class HandlerContextTest {
 
   private List<ILoggingEvent> warnings() {
     return logs.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+  }
+
+  @Nested
+  class Identity {
+
+    @Test
+    void the_context_carries_the_identity_it_was_given() {
+      ClewIdentity identity =
+          new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "u1@example.com"));
+      HandlerContext context =
+          new HandlerContext(identity, null, sink, LABEL, wire, replay.ephemeral("tools/call"));
+
+      assertThat(context.identity()).isSameAs(identity);
+    }
+
+    @Test
+    void a_null_identity_is_rejected() {
+      Round round = replay.ephemeral("tools/call");
+
+      assertThatThrownBy(() -> new HandlerContext(null, null, sink, LABEL, wire, round))
+          .isExactlyInstanceOf(NullPointerException.class)
+          .hasMessage("identity");
+    }
+
+    @Test
+    void the_identity_is_readable_on_any_thread() throws Exception {
+      HandlerContext context = context(null);
+      AtomicReference<ClewIdentity> seen = new AtomicReference<>();
+
+      Thread other = Thread.ofVirtual().start(() -> seen.set(context.identity()));
+      other.join();
+
+      assertThat(seen.get()).isSameAs(ClewIdentity.ANONYMOUS);
+    }
   }
 
   @Nested
@@ -267,7 +303,12 @@ class HandlerContextTest {
       GuardedSink cancelled = new GuardedSink(sink);
       HandlerContext context =
           new HandlerContext(
-              NODES.stringNode("t1"), cancelled, LABEL, wire, replay.ephemeral("tools/call"));
+              ClewIdentity.ANONYMOUS,
+              NODES.stringNode("t1"),
+              cancelled,
+              LABEL,
+              wire,
+              replay.ephemeral("tools/call"));
 
       context.progress(Progress.of(1));
 
@@ -281,7 +322,12 @@ class HandlerContextTest {
       GuardedSink running = new GuardedSink(sink);
       HandlerContext context =
           new HandlerContext(
-              NODES.stringNode("t1"), running, LABEL, wire, replay.ephemeral("tools/call"));
+              ClewIdentity.ANONYMOUS,
+              NODES.stringNode("t1"),
+              running,
+              LABEL,
+              wire,
+              replay.ephemeral("tools/call"));
 
       context.progress(Progress.of(1));
 
@@ -355,7 +401,13 @@ class HandlerContextTest {
     @Test
     void a_step_works_in_a_round_without_a_carrier() {
       HandlerContext context =
-          new HandlerContext(null, sink, LABEL, wire, replay.ephemeral("completion/complete"));
+          new HandlerContext(
+              ClewIdentity.ANONYMOUS,
+              null,
+              sink,
+              LABEL,
+              wire,
+              replay.ephemeral("completion/complete"));
 
       assertThat(context.step("lookup", String.class, () -> "x")).isEqualTo("x");
     }
@@ -560,7 +612,13 @@ class HandlerContextTest {
     @Test
     void elicit_in_a_round_without_a_carrier_is_illegal_state() {
       HandlerContext context =
-          new HandlerContext(null, sink, LABEL, wire, replay.ephemeral("completion/complete"));
+          new HandlerContext(
+              ClewIdentity.ANONYMOUS,
+              null,
+              sink,
+              LABEL,
+              wire,
+              replay.ephemeral("completion/complete"));
 
       assertThatThrownBy(() -> context.elicit(MESSAGE, Name.class))
           .isInstanceOf(IllegalStateException.class)

@@ -51,6 +51,10 @@
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
+            <artifactId>spring-beans</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
         </dependency>
         <dependency>
@@ -65,12 +69,11 @@
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
-
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-api</artifactId>
-            <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-model</artifactId>

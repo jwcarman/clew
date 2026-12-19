@@ -100,9 +100,17 @@ import org.jwcarman.specular.TypeRef;
  *
  * <p>Clew implements this interface; do not implement it yourself, since later versions add methods
  * to it. Use it only on the thread that called the handler: every method but {@link #isCancelled}
- * throws {@link IllegalStateException} on any other thread.
+ * and {@link #identity} throws {@link IllegalStateException} on any other thread.
  */
 public interface ClewContext {
+
+  /**
+   * Returns who is calling. An unauthenticated request gives {@link ClewIdentity#ANONYMOUS}. The
+   * identity never holds the caller's credentials. It can be read on any thread.
+   *
+   * @return the caller's identity; never null
+   */
+  ClewIdentity identity();
 
   /**
    * Reports progress to the client, if the request asked for it with a {@code progressToken};

@@ -441,7 +441,8 @@ interface TaskStore {
   - the task ID and the execution ID;
   - the request: tool name, arguments, client capabilities, owner (an
     opaque string compared exactly, null for anonymous), attributes (a JSON
-    object the store keeps and returns untouched, for M7's identity),
+    object the store keeps and returns untouched; it carries the caller's
+    identity, below),
     takeover policy, created-at and TTL;
   - the phase: status (`working`, `input_required`, `completed`, `failed`
     or `cancelled`), status message, last-updated-at, and the outcome (the
@@ -577,7 +578,7 @@ store before execution continues.
 - A node that reads a `working` task with an expired lease may claim it,
   atomically.
 - Claiming means replaying the handler from the journal under the
-  persisted principal.
+  persisted identity.
 - Recorded steps and answers return instantly. Real work resumes at the
   first unfinished step.
 - Takeover is triggered lazily, by `tasks/get` or `tasks/update` landing
@@ -613,8 +614,19 @@ task's status message is its error's message.
   subject**, and it's stored in the `requestState` token and the task
   record. On an unauthenticated server, it's an explicit anonymous
   identity. Access tokens are never stored, and the OAuth2 module never
-  persists bearer tokens. Until M7 adds issuer and subject, the principal
-  name stands in.
+  persists bearer tokens. A plain servlet `Principal` gives a subject (its
+  name) and no issuer.
+  - The task's owner is `ClewIdentity.key()`: the JSON array text
+    `["<issuer>","<subject>"]`, `[null,"<subject>"]` without an issuer,
+    null when anonymous.
+  - The task's attributes hold the whole identity under one key, written
+    through the wire mapper: `{"identity":{"issuer":...,"subject":...,
+    "claims":{...}}}` (issuer null when none, claims in key order). An
+    anonymous task has no `identity` attribute.
+  - The runner rebuilds the `ClewIdentity` from the attributes, dropping
+    null claims, and fails the task (-32603) without running the handler
+    if the attribute is malformed or the rebuilt key is not exactly the
+    stored owner.
 - **Ownership check.** `tasks/get`, `tasks/update` and `tasks/cancel`
   require the caller's issuer and subject to equal the stored ones. A
   mismatch returns exactly the same error as an unknown task (-32602), so
@@ -728,14 +740,51 @@ The `Mcp-Name: <taskId>` routing header for task methods sits in
 
 ## 11. Slim OAuth2 (`clew-oauth2`)
 
-- Spring Security validates bearer tokens as a resource server.
-- clew adds two pieces:
-  - the RFC 9728 protected-resource metadata endpoint, configured through
-    properties;
-  - the `WWW-Authenticate` challenge with `resource_metadata` that MCP
-    requires on `401` and `403`.
-- No Dynamic Client Registration, and no guards in 1.0.
-- The authenticated principal flows into `RequestContext`.
+Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
+
+- Spring Security validates bearer tokens as a resource server and serves the RFC 9728
+  protected-resource metadata. clew adds what MCP asks for beyond that:
+  - the metadata contents (`resource`, `authorization_servers`, `scopes_supported`,
+    header-only bearer methods, no certificate-bound tokens), at `/.well-known/oauth-protected-resource`
+    and suffixed with `clew.http.path`;
+  - `resource_metadata` and `scope` on the `401` and `403` challenges;
+  - an exact audience check, with `exp`, `iss` and `sub` required, and the `exp` and `nbf` windows
+    always checked (60 s skew), whatever the application's decoder validates;
+  - `Authorization`-header tokens only: a query token is not read, and one in both places is `400`;
+  - the caller's `ClewIdentity` from the token, in `RequestContext`;
+  - a startup check that fails closed.
+- Decisions:
+  1. JWT access tokens only. Opaque tokens need introspection, whose audience binding depends on the
+     authorization server; an application that wants them writes its own chain, unsupported.
+  2. No scope guards. The application's own authorization rules decide which scope a call needs;
+     clew advertises scopes. The MCP rule on scope hierarchies binds that application code.
+  3. The audience check has no opt-out.
+  4. `ClewIdentity.key()` is the ownership key: the JSON array `["<iss>","<sub>"]`
+     (`[null,"<sub>"]` with no issuer), null when anonymous.
+  5. A task persists the identity, so a takeover sees the same one.
+  6. Claims are a snapshot of the names in `clew.oauth2.identity-claims`, in the kinds `String`,
+     `Boolean`, `Long`, `Double`, `List<String>` (and `BigInteger` past `Long`); an `Instant`
+     becomes epoch seconds. They sit in the task store in plain text until the task expires.
+     The kinds are `ClewIdentity`'s contract, not the JWT resolver's: its constructor normalizes
+     (`Integer`, `Short`, `Byte` to `Long`, `Float` to `Double`, lists copied immutably) and
+     rejects anything else, a blank subject or issuer, and claims without a subject. The JWT resolver and
+     the task attributes share that one rule by building identities through that constructor
+     (no public per-value helper), so a custom resolver's handlers see the same claims on a plain
+     call and in a task.
+- The MCP path requires authentication by construction: a filter in the configurer challenges an
+  anonymous request to the path or any path below it (`/mcp/`, which a later `UrlHandlerFilter`
+  could map onto the endpoint) whatever the chain's rules say. It asks only for an authentication,
+  so session login or HTTP Basic on the same chain pass it too, with an issuer-less identity; a
+  stateless bearer-only chain for the endpoint is the recommendation. The endpoint path is
+  `clew.http.path` below Boot's `DispatcherServletPath`, or `spring.mvc.servlet.path` without one.
+  The JWT resolver reads the request principal, or Spring Security's context when there is none.
+  Startup fails, naming the fix, when no filter chain is registered or the chain serving the path,
+  or the path with a trailing `/`, lacks the configurer. Excluding the
+  auto-configuration is the way to run without it.
+- `resource_metadata` is built from `clew.oauth2.resource` and the servlet context path, never from
+  request headers. `clew.oauth2.resource` may hold no user information, query or fragment.
+- Not in 1.0: Dynamic Client Registration, scope guards, opaque tokens, DPoP, and acting as an
+  OAuth2 client for upstream APIs (use Spring's OAuth2 client, never the incoming token).
 
 ## 12. Observability
 
@@ -862,5 +911,6 @@ These are candidates for 1.x, roughly in order (guards moved into 1.0 as milesto
 - an actuator endpoint;
 - store-synced clocks: a `Clock` that tracks Redis or database time, so
   nodes agree on "now" without relying on NTP (James, 2026-12-18);
+- opaque-token introspection for `clew-oauth2`, with an audience-checking introspector;
 - the March 2027 spec, if adopted, which is additive under the 12-month
   deprecation policy.
