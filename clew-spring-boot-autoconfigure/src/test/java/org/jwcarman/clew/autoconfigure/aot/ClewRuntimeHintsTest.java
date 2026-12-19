@@ -25,7 +25,6 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccess;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.model.CallToolResult;
@@ -33,11 +32,13 @@ import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.ServerCapabilities;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.TypeReference;
 import org.springframework.aot.hint.predicate.ReflectionHintsPredicates;
 import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.io.support.SpringFactoriesLoader;
 import org.springframework.util.ClassUtils;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -45,6 +46,7 @@ class ClewRuntimeHintsTest {
 
   private static final ReflectionHintsPredicates REFLECTION = RuntimeHintsPredicates.reflection();
   private static final ClassLoader LOADER = ClewRuntimeHintsTest.class.getClassLoader();
+  private static final String AOT_FACTORIES = "META-INF/spring/aot.factories";
 
   private static RuntimeHints hints() {
     RuntimeHints hints = new RuntimeHints();
@@ -114,14 +116,10 @@ class ClewRuntimeHintsTest {
       RuntimeHints hints = hints();
       List<String> names = new ArrayList<>(Nullability.KNOWN_ANNOTATIONS);
       names.addAll(AnnotationModules.MARKERS);
-      names.add(MethodSecurityHandlerAccess.ROLES_ALLOWED);
       List<String> present = names.stream().filter(n -> ClassUtils.isPresent(n, LOADER)).toList();
 
       assertThat(present)
-          .contains(
-              MethodSecurityHandlerAccess.ROLES_ALLOWED,
-              "jakarta.annotation.Nullable",
-              "org.springframework.lang.Nullable");
+          .contains("jakarta.annotation.Nullable", "org.springframework.lang.Nullable");
       assertThat(present)
           .allSatisfy(name ->
               assertThat(hints).as(name).matches(REFLECTION.onType(TypeReference.of(name))));
@@ -141,6 +139,27 @@ class ClewRuntimeHintsTest {
               assertThat(hints)
                   .as(name)
                   .matches(REFLECTION.onType(TypeReference.of(name)).negate()));
+    }
+  }
+
+  @Nested
+  class Registration {
+
+    @Test
+    void every_registrar_is_listed_in_aot_factories() {
+      assertThat(
+              SpringFactoriesLoader.forResourceLocation(AOT_FACTORIES, LOADER)
+                  .load(RuntimeHintsRegistrar.class)
+                  .stream()
+                  .map(registrar -> registrar.getClass().getName())
+                  .filter(name -> name.startsWith("org.jwcarman.clew."))
+                  .toList())
+          .containsExactlyInAnyOrder(
+              ClewRuntimeHints.class.getName(),
+              "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2RuntimeHints",
+              "org.jwcarman.clew.autoconfigure.security.MethodSecurityRuntimeHints",
+              "org.jwcarman.clew.autoconfigure.stdio.StdioRuntimeHints",
+              "org.jwcarman.clew.autoconfigure.task.TaskStoreRuntimeHints");
     }
   }
 

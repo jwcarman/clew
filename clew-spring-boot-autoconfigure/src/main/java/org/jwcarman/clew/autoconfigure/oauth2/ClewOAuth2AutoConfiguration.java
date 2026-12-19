@@ -98,7 +98,9 @@ public class ClewOAuth2AutoConfiguration {
   static final String JWK_SET_URI = "spring.security.oauth2.resourceserver.jwt.jwk-set-uri";
 
   private static final String METADATA_PATH = "/.well-known/oauth-protected-resource";
-  private static final String DISPATCHER_SERVLET_PATH =
+
+  /** Probed by name; {@link ClewOAuth2RuntimeHints} registers it for a native image. */
+  static final String DISPATCHER_SERVLET_PATH =
       "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath";
 
   /** The resource server's settings, unless the application has its own. */

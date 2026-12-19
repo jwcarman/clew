@@ -1064,9 +1064,10 @@ Native is a first-class target, not a follow-up.
   metadata. Any gaps become upstream fixes for those libraries, handed to
   their stewardship sessions. clew must not paper over them with its own
   hints for library internals.
-- Model types and token and journal payloads get explicit runtime hints.
-- Each module owns its hints. A hint test asserts registration for every
-  model type and payload.
+- Model types get explicit runtime hints, and a hint test asserts registration for every model
+  type. Token and journal payloads get hints only once a native run shows they need them (M9
+  plan Decision 20).
+- Each module owns its hints.
 - **CI** builds a native image on every push to main, then runs the MCP
   conformance suite and a smoke test of tasks against the native binary.
   Pull requests run the JVM build.

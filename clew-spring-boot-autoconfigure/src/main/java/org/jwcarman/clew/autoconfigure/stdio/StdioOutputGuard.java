@@ -60,8 +60,10 @@ import org.springframework.util.ClassUtils;
  */
 public final class StdioOutputGuard implements EnvironmentPostProcessor, Ordered {
 
-  private static final String TRANSPORT = "org.jwcarman.clew.stdio.StdioTransport";
-  private static final String HTTP = "org.jwcarman.clew.http.ClewHttpController";
+  /** Probed by name, as is {@link #HTTP}; {@link StdioRuntimeHints} registers both. */
+  static final String TRANSPORT = "org.jwcarman.clew.stdio.StdioTransport";
+
+  static final String HTTP = "org.jwcarman.clew.http.ClewHttpController";
   private static final String WEB_TYPE = "spring.main.web-application-type";
 
   private static final Lock LOCK = new ReentrantLock();

@@ -18,7 +18,6 @@ package org.jwcarman.clew.autoconfigure.aot;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccess;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.model.Implementation;
@@ -37,9 +36,10 @@ import org.springframework.util.ClassUtils;
  * <ul>
  *   <li>binding hints for every type in {@code org.jwcarman.clew.model}, found by scanning the
  *       package, so a new model type needs no list kept in step;
- *   <li>a type hint for each class name clew probes with {@code Class.forName}, when it is present:
- *       the known {@code @Nullable} annotations, the annotation-module markers and {@code
- *       RolesAllowed}. A missing one would fail silently (Decision 8);
+ *   <li>a type hint for each class name the engine probes with {@code Class.forName}, when it is
+ *       present: the known {@code @Nullable} annotations and the annotation-module markers. A
+ *       missing one would fail silently (Decision 8). Autoconfigure's own probes are registered by
+ *       a registrar in each probing package;
  *   <li>the conventional prompt-template location {@code prompts/**} (Decision 7).
  * </ul>
  */
@@ -60,11 +60,13 @@ public final class ClewRuntimeHints implements RuntimeHintsRegistrar {
     hints.resources().registerPattern(PROMPTS);
   }
 
-  /** The class names clew loads with {@code Class.forName} to see whether a library is present. */
+  /**
+   * The class names the engine loads with {@code Class.forName} to see whether a library is
+   * present. Autoconfigure's own probes are registered beside them, by each package's registrar.
+   */
   static List<String> probedNames() {
     List<String> names = new ArrayList<>(Nullability.KNOWN_ANNOTATIONS);
     names.addAll(AnnotationModules.MARKERS);
-    names.add(MethodSecurityHandlerAccess.ROLES_ALLOWED);
     return names;
   }
 

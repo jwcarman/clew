@@ -79,16 +79,14 @@ import org.springframework.util.ClassUtils;
  * <p>A refused call is published through the application's {@link AuthorizationEventPublisher},
  * when it has exactly one.
  */
-public final class MethodSecurityHandlerAccess implements HandlerAccess {
+final class MethodSecurityHandlerAccess implements HandlerAccess {
 
-  private static final String GRANTED_AUTHORITY_DEFAULTS =
+  /** Probed by name; {@link MethodSecurityRuntimeHints} registers it for a native image. */
+  static final String GRANTED_AUTHORITY_DEFAULTS =
       "org.springframework.security.config.core.GrantedAuthorityDefaults";
 
-  /**
-   * The JSR-250 annotation whose presence switches JSR-250 checks on; clew's AOT hints register it,
-   * so a native image finds it too.
-   */
-  public static final String ROLES_ALLOWED = "jakarta.annotation.security.RolesAllowed";
+  /** Probed by name; {@link MethodSecurityRuntimeHints} registers it for a native image. */
+  static final String ROLES_ALLOWED = "jakarta.annotation.security.RolesAllowed";
 
   /** The JSR-250 annotations, by type name: Jakarta Annotations is optional. */
   private static final List<String> JSR_250 =
