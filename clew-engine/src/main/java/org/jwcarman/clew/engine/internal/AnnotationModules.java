@@ -32,14 +32,14 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Jakarta: {@code @Size}, {@code @Min}, {@code @Max}, {@code @DecimalMin}, {@code @DecimalMax},
  * {@code @Positive}, {@code @Negative}, {@code @NotBlank}, {@code @NotEmpty}, {@code @Email} and
  * the rest the module knows become keywords, and {@code @Pattern} (or {@code @Email(regexp)})
- * becomes a {@code pattern} anchored as {@code ^(?:<regexp>)$}, since Jakarta matches the whole
- * value and a JSON Schema pattern is found anywhere in it (see {@link AnchoredJakartaModule}).
- * {@code NOT_NULLABLE_FIELD_IS_REQUIRED} and {@code NOT_NULLABLE_METHOD_IS_REQUIRED} are left off
- * on purpose: victools combines required checks with "any", so a {@code @NotNull} would override
- * {@code RequiredFields}, which already makes every field required except an {@code Optional}, a
- * {@code @Nullable} or {@code @JsonProperty(isRequired = FALSE)}, and on a result also leaves out
- * what the mapper may omit. A {@code @NotNull} field is required anyway; one that was opted out
- * stays opted out.
+ * becomes a {@code pattern} anchored as {@code ^(?:<regexp>)$(?![\s\S])}, since Jakarta matches the
+ * whole value and a JSON Schema pattern is found anywhere in it (see {@link
+ * AnchoredJakartaModule}). {@code NOT_NULLABLE_FIELD_IS_REQUIRED} and {@code
+ * NOT_NULLABLE_METHOD_IS_REQUIRED} are left off on purpose: victools combines required checks with
+ * "any", so a {@code @NotNull} would override {@code RequiredFields}, which already makes every
+ * field required except an {@code Optional}, a {@code @Nullable} or {@code @JsonProperty(isRequired
+ * = FALSE)}, and on a result also leaves out what the mapper may omit. A {@code @NotNull} field is
+ * required anyway; one that was opted out stays opted out.
  *
  * <p>Swagger: the module's defaults, so {@code @Schema} gives title, description, example, bounds,
  * lengths, format, {@code multipleOf}, pattern (left unanchored, as OpenAPI means it), allowable

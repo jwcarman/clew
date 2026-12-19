@@ -586,11 +586,12 @@ a record component get the same keywords from the same annotations. Neither jar 
 of clew: add the ones you use, and with neither on the classpath the schemas are what they were.
 
 - `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
-  is written `"pattern": "^(?:[A-Z]{3})$"`, so `"xxABCxx"` is rejected. `@Email(regexp)` is
+  is written `"pattern": "^(?:[A-Z]{3})$(?![\\s\\S])"`, so `"xxABCxx"` and `"ABC\n"` are
+  rejected: the lookahead ends the input under JDK and ECMA-262 regex alike. `@Email(regexp)` is
   anchored the same way. The flags `CASE_INSENSITIVE`, `MULTILINE` and `DOTALL` become a modifier
-  group (`^(?i:[a-z]+)$`); `UNICODE_CASE` is dropped, leaving case folding ASCII-only; `UNIX_LINES`,
-  `COMMENTS` and `CANON_EQ` fail startup naming the tool. A `@Schema(pattern)` is written as given,
-  unanchored, as OpenAPI means it.
+  group (`^(?i:[a-z]+)$(?![\s\S])`); `UNICODE_CASE` is dropped, leaving case folding ASCII-only;
+  `UNIX_LINES`, `COMMENTS` and `CANON_EQ` fail startup naming the tool. A `@Schema(pattern)` is
+  written as given, unanchored, as OpenAPI means it.
 
 - The annotations are metadata. No Bean Validation provider runs, and `@NotNull` leaves `required`
   to clew (see [Required fields](#required-fields)). `@Schema(requiredMode = REQUIRED)` and

@@ -54,6 +54,7 @@ import org.jwcarman.clew.engine.internal.SchemaViolation;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Jakarta Validation constraints and Swagger {@code @Schema} annotations on a tool's argument and
@@ -326,7 +327,7 @@ class ToolSchemaAnnotationsTest {
       "positiveOrZero, minimum, 0",
       "negative, exclusiveMaximum, 0",
       "negativeOrZero, maximum, 0",
-      "slug, pattern, ^(?:[a-z]+)$",
+      "slug, pattern, ^(?:[a-z]+)$(?![\\s\\S])",
       "email, format, email",
     })
     void jakarta_constraints_become_keywords(String property, String keyword, String expected) {
@@ -352,7 +353,8 @@ class ToolSchemaAnnotationsTest {
       JsonNode constrained = deref(schema, schema);
 
       assertThat(constrained.at("/properties/blank/minLength").asInt()).isEqualTo(1);
-      assertThat(constrained.at("/properties/slug/pattern").asString()).isEqualTo("^(?:[a-z]+)$");
+      assertThat(constrained.at("/properties/slug/pattern").asString())
+          .isEqualTo("^(?:[a-z]+)$(?![\\s\\S])");
     }
 
     @Test
@@ -402,10 +404,10 @@ class ToolSchemaAnnotationsTest {
     @CsvSource(
         delimiter = '|',
         value = {
-          "airport | ^(?:[A-Z]{3})$",
-          "word    | ^(?i:[a-z]+)$",
-          "loose   | ^(?sm:a.b)$",
-          "work    | ^(?:.+@example\\.com)$"
+          "airport | ^(?:[A-Z]{3})$(?![\\s\\S])",
+          "word    | ^(?i:[a-z]+)$(?![\\s\\S])",
+          "loose   | ^(?sm:a.b)$(?![\\s\\S])",
+          "work    | ^(?:.+@example\\.com)$(?![\\s\\S])"
         })
     void a_pattern_is_anchored_with_its_flags_on_parameters_and_components(
         String name, String expected) {
@@ -431,6 +433,36 @@ class ToolSchemaAnnotationsTest {
       assertThat(parameter.validate(json("{\"word\": \"MiXeD\"}")))
           .extracting(SchemaViolation::pointer)
           .doesNotContain("/word");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ABC\n", "ABC\r", "ABC ", "ABC\r\n", "ABC\u2028"})
+    void a_trailing_line_terminator_or_space_does_not_pass(String airport) {
+      SchemaValidator parameter = SchemaValidator.compile(parameters);
+      SchemaValidator record =
+          SchemaValidator.compile(generator.inputSchema(signature("anchored")));
+      ObjectNode argument = mapper.createObjectNode().put("airport", airport);
+      ObjectNode wrapped = mapper.createObjectNode();
+      wrapped.set("value", argument);
+
+      assertThat(parameter.validate(argument))
+          .extracting(SchemaViolation::pointer)
+          .contains("/airport");
+      assertThat(record.validate(wrapped))
+          .extracting(SchemaViolation::pointer)
+          .contains("/value/airport");
+    }
+
+    @Test
+    void the_advertised_pattern_is_ecma_compatible_and_ends_the_input() {
+      String pattern = parameters.at("/properties/airport/pattern").asString();
+
+      // \\z and \\A are JDK-only; a lookahead for any character is read alike by ECMA-262.
+      assertThat(pattern)
+          .endsWith("$(?![\\s\\S])")
+          .doesNotContain("\\z")
+          .doesNotContain("\\Z")
+          .doesNotContain("\\A");
     }
 
     @Test
