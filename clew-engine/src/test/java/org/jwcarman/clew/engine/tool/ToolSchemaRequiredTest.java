@@ -21,6 +21,8 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.OptBoolean;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
@@ -185,6 +187,20 @@ class ToolSchemaRequiredTest {
       int count) {}
 
   record Outer(Maybe inner) {}
+
+  record Weather(@Nullable Sky sky) {}
+
+  /** A polymorphic type, which the Jackson module describes with a type-less {@code anyOf}. */
+  @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
+  @JsonSubTypes({
+    @JsonSubTypes.Type(value = Circle.class, name = "circle"),
+    @JsonSubTypes.Type(value = Square.class, name = "square")
+  })
+  public sealed interface Shape permits Circle, Square {}
+
+  public record Circle(double radius) implements Shape {}
+
+  public record Square(double side) implements Shape {}
 
   record Wide(OptionalLong big, OptionalDouble ratio) {}
 
@@ -370,6 +386,16 @@ class ToolSchemaRequiredTest {
 
     @ClewTool
     public String shared(@Nullable Address home, Optional<Address> work, @Nullable Object any) {
+      return "";
+    }
+
+    @ClewTool
+    public Weather weather(Weather weather) {
+      return weather;
+    }
+
+    @ClewTool
+    public String draw(@Nullable Shape shape) {
       return "";
     }
 
@@ -759,6 +785,7 @@ class ToolSchemaRequiredTest {
           .containsExactly(
               "{\"type\":\"string\",\"enum\":[\"CLEAR\",\"CLOUDY\"]}", "{\"type\":\"null\"}");
       assertThat(types(schema, schema.at("/properties/count"))).containsExactly("integer");
+      assertThat(required(schema)).containsExactly("count");
       assertThat(compiled(schema).validate(nulls)).isEmpty();
       nulls.putNull("count");
       assertThat(compiled(schema).validate(nulls)).isNotEmpty();
@@ -774,6 +801,27 @@ class ToolSchemaRequiredTest {
       assertThat(schema.at("/properties/any").has("type")).isFalse();
       assertThat(schema.at("/properties/any").has("anyOf")).isFalse();
       assertThat(compiled(schema).validate(nulls)).isEmpty();
+    }
+
+    @Test
+    void a_nullable_enum_field_admits_null_and_its_constants_only() {
+      var schema = generator.outputSchema(signature("weather")).orElseThrow();
+      var validator = compiled(schema);
+
+      assertThat(validator.validate(mapper.valueToTree(new Weather(null)))).isEmpty();
+      assertThat(validator.validate(mapper.valueToTree(new Weather(Sky.CLEAR)))).isEmpty();
+      assertThat(validator.validate(mapper.createObjectNode().put("sky", "FOGGY"))).isNotEmpty();
+    }
+
+    @Test
+    void a_nullable_polymorphic_parameter_admits_null() {
+      var schema = input("draw");
+      ObjectNode circle = mapper.createObjectNode();
+      circle.putObject("shape").put("kind", "circle").put("radius", 1.0);
+
+      assertThat(schema.at("/properties/shape").has("$ref")).isFalse();
+      assertThat(compiled(schema).validate(mapper.createObjectNode().putNull("shape"))).isEmpty();
+      assertThat(compiled(schema).validate(circle)).isEmpty();
     }
 
     @Test

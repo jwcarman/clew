@@ -184,7 +184,8 @@ public record HandlerMethod(
                   .formatted(subject, position, type.type().getTypeName())
               + " ClewContext parameter");
     }
-    boolean optional = type.erasure() == Optional.class;
+    // An Optional of any kind or a non-primitive @Nullable may be left out or sent as null.
+    boolean optional = Nullability.isNullable(parameter);
     String name = parameterName(parameter, position, clewParam, subject);
     return new HandlerParameter(
         name,

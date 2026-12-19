@@ -28,12 +28,12 @@ import java.lang.annotation.Target;
  * annotation ({@link ClewTool}, {@link ClewPrompt}, {@link ClewResource} or {@link
  * ClewResourceTemplate}); on any other method it is ignored.
  *
- * <p>The {@link #src()} must be an {@code https:} URI with a host and neither user information nor
- * a port above 65535, or a {@code data:} URI of an image ({@code data:image/<type>[;parameters],
- * <data>}, the data not empty) of at most 64 KiB in UTF-8, because it rides on every list result;
- * anything else, including a plain {@code http:} one, fails startup naming the handler and the
- * reason. A handler may have at most 8 icons, or startup fails. The server's own icons are set with
- * {@code clew.server.icons}.
+ * <p>The {@link #src()} must be an {@code https:} URI with a host, no user information and a port,
+ * if any, from 1 to 65535, or a {@code data:} URI of an image ({@code
+ * data:image/<type>[;parameters], <data>}, the data not empty) of at most 64 KiB in UTF-8, because
+ * it rides on every list result; anything else, including a plain {@code http:} one, fails startup
+ * naming the handler and the reason. A handler may have at most 8 icons, or startup fails. The
+ * server's own icons are set with {@code clew.server.icons}.
  *
  * <p>An SVG icon ({@code image/svg+xml}) can carry script. Clients render it, and clew does not
  * sanitise it: embed only images you trust.

@@ -207,7 +207,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument it does not have, with a parameter (other than a `ClewContext`) that is not one of its
   arguments, or of an argument another completer already completes (naming both beans) fails
   startup. The parameter named `argument` receives the partial value; the others receive
-  `context.arguments`, which clients need not send, so each must be `Optional` or
+  `context.arguments`, which clients need not send, so each must be `Optional`, `@Nullable` or
   `@ClewParam(required = false)` on a reference type (a required or primitive one fails startup
   naming it); all are converted by the `StringConverter`. A completer returns a
   `List<String>` or a `CompleteResult` (sent as it is, a null `resultType` becoming `complete`);
@@ -736,8 +736,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Jakarta or Spring, matched by simple name) or has `@JsonProperty(isRequired = OptBoolean.FALSE)`,
   on the field, getter, setter or creator parameter. An `Optional` or non-primitive `@Nullable`
   field, or top-level parameter not mirrored into a header, also admits `null`; `OptionalInt` and
-  `OptionalLong` are `integer`, `OptionalDouble` is `number`. A result's schema lists a property
-  as required only when the mapper always writes it, by Jackson's inclusion rules.
+  `OptionalLong` are `integer`, `OptionalDouble` is `number`. A handler parameter of any `Optional`
+  kind, or a non-primitive `@Nullable` one, is optional: left out or sent as `null`, it receives
+  the empty `Optional` or `null`. A result's schema lists a property as required only when the
+  mapper always writes it, by Jackson's inclusion rules.
 - `clew.server.instructions`: what `server/discover` tells clients about using the server. None
   by default; a blank value counts as none.
 - `serverInfo` on every response: results and errors, over JSON and SSE, carry the server's name,

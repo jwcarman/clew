@@ -162,9 +162,10 @@ public final class IconSources {
                   + " remove it")
               .formatted(subject));
     }
-    if (uri.getPort() > MAX_PORT) {
+    // getPort() is -1 when no port is given.
+    if (uri.getPort() == 0 || uri.getPort() > MAX_PORT) {
       throw new IllegalStateException(
-          "%s has an https: src with a port above %d".formatted(subject, MAX_PORT));
+          "%s has an https: src with a port outside 1 to %d".formatted(subject, MAX_PORT));
     }
   }
 

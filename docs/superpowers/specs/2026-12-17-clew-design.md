@@ -275,7 +275,8 @@ clew needs none of them as a dependency), or has `@JsonProperty(isRequired = Opt
 on the field, getter, setter or creator parameter as the mapper introspects them, so mixins
 count (a mixin's `@Nullable` must be a declaration annotation). An `Optional` or non-primitive
 `@Nullable` field also admits `null`, in input and output schemas, so what the mapper writes for
-it validates; so does such a top-level parameter, unless it is mirrored into a header.
+it validates; so does such a top-level parameter, unless it is mirrored into a header, and such a
+parameter is optional, binding to the empty `Optional` or `null` when left out or null.
 `OptionalInt`/`OptionalLong` are `integer` and `OptionalDouble` is `number`. An output schema lists
 a property as required only when the mapper always writes it: the effective `@JsonInclude`,
 resolved in Jackson's order (a class's config override beats its annotation), is `ALWAYS`, or it
@@ -302,7 +303,7 @@ every response.
 is omitted. A repeatable `@ClewIcon(src, mimeType, sizes, theme)` goes on tool, prompt, resource
 and resource-template methods; `theme` is a `Theme` (`DEFAULT` = not stated, `LIGHT`, `DARK`), an
 enum like `Hint` so that adding a spec theme later stays compatible. A `src` is an `https:` URI with
-a host, no user information and a port no higher than 65535, or a
+a host, no user information and a port, if any, from 1 to 65535, or a
 `data:image/<subtype>[;params],<data>` URI with data, of at most 64 KiB in UTF-8; the
 `clew.server.icons[n].theme` property binds to the same `Theme`; each size is `<W>x<H>` or `any`; a
 handler, and the server, have at most 8 icons. An invalid icon fails startup, with a message

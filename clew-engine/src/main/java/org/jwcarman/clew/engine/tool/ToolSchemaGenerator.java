@@ -29,6 +29,7 @@ import java.lang.reflect.Type;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -39,6 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
+import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
@@ -69,10 +71,10 @@ import tools.jackson.databind.node.ObjectNode;
  * them, so mixins count; a mixin must use a declaration annotation, since Jackson does not merge a
  * mixin's type-use annotations (a type-use {@code @Nullable} there is not seen). A result's schema
  * also leaves out of {@code required} what the mapper may omit: a property is required there only
- * when its effective {@code @JsonInclude} (mapper default, class, the property type's config
- * override, then property) is {@code ALWAYS}, or it is a primitive under {@code NON_NULL}, {@code
- * NON_ABSENT} or {@code NON_EMPTY}. A bean property with a field initialiser is still required on
- * input.
+ * when its effective {@code @JsonInclude} (mapper default, the class's {@code @JsonInclude}
+ * overridden by the class's config override, the property type's config override, then property) is
+ * {@code ALWAYS}, or it is a primitive under {@code NON_NULL}, {@code NON_ABSENT} or {@code
+ * NON_EMPTY}. A bean property with a field initialiser is still required on input.
  *
  * <p>Nullable: an {@code Optional} (of any kind) or {@code @Nullable} field that is not a primitive
  * may be read or written as {@code null}, so its schema admits {@code null} ({@code "type":
@@ -100,22 +102,22 @@ public final class ToolSchemaGenerator {
   private static final String REF = "$ref";
   private static final String TYPE = "type";
   private static final String NULL = "null";
+  private static final String INTEGER = "integer";
+
+  /** The keywords after which a schema's own {@code type} cannot simply be widened to null. */
+  private static final List<String> CONSTRAINING =
+      List.of(REF, "allOf", "anyOf", "oneOf", "enum", "const");
 
   /** The JSON type each primitive {@code Optional} holds, which the generator does not know. */
   private static final Map<Class<?>, String> OPTIONAL_PRIMITIVES =
       Map.of(
-          OptionalInt.class,
-          "integer",
-          OptionalLong.class,
-          "integer",
-          OptionalDouble.class,
-          "number");
+          OptionalInt.class, INTEGER, OptionalLong.class, INTEGER, OptionalDouble.class, "number");
 
   /** The property name SEP-2243 uses to mirror an argument into an {@code Mcp-Param-*} header. */
   public static final String X_MCP_HEADER = "x-mcp-header";
 
   /** The schema types SEP-2243 allows an {@code x-mcp-header} argument to have. */
-  static final Set<String> HEADER_TYPES = Set.of("string", "integer", "boolean");
+  static final Set<String> HEADER_TYPES = Set.of("string", INTEGER, "boolean");
 
   private final ObjectMapper mapper;
 
@@ -271,7 +273,7 @@ public final class ToolSchemaGenerator {
         continue;
       }
       references.put(parameter, builder.createSchemaReference(schemaType(parameter.type())));
-      if (RequiredFields.isNullable(declared[i])) {
+      if (Nullability.isNullable(declared[i])) {
         nullable.add(parameter);
       }
     }
@@ -327,20 +329,22 @@ public final class ToolSchemaGenerator {
   }
 
   /**
-   * {@code property} admitting {@code null} too: {@code "type": [<t>, "null"]} when it states one
-   * type and no {@code enum} or {@code const}, else {@code anyOf} the property and {@code null}. A
-   * property with no {@code type}, such as one for {@code Object}, admits null already.
+   * {@code property} admitting {@code null} too, by victools' own rule: {@code "type": [<t>,
+   * "null"]} when it states one type and none of {@code $ref}, {@code allOf}, {@code anyOf}, {@code
+   * oneOf}, {@code enum} or {@code const}; else, when it has any of those, {@code anyOf} the
+   * property and {@code null}. A property with none of them and no {@code type}, such as one for
+   * {@code Object}, already admits anything, null included.
    */
   private ObjectNode withNull(ObjectNode property) {
+    boolean constrained = CONSTRAINING.stream().anyMatch(property::has);
     JsonNode type = property.get(TYPE);
-    boolean restricted = property.has("enum") || property.has("const");
-    if (type != null && type.isString() && !restricted) {
+    if (!constrained && type != null && type.isString()) {
       ArrayNode types = property.putArray(TYPE);
       types.add(type.asString());
       types.add(NULL);
       return property;
     }
-    if (type == null && !property.has(REF) && !restricted) {
+    if (!constrained && type == null) {
       return property;
     }
     ObjectNode wrapped = mapper.createObjectNode();

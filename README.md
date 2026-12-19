@@ -458,10 +458,14 @@ public record Address(String street, String city, @Nullable String line2) {}
 
 An optional field that is not a primitive (an `Optional` or a `@Nullable`) may also be `null`: its
 schema admits `null` (`"type": ["string", "null"]`, say), in input and output schemas alike, so a
-result the mapper writes with `"line2": null` still validates. A top-level `Optional` or `@Nullable`
-tool parameter admits `null` too, unless it is mirrored into a header. `OptionalInt` and
-`OptionalLong` are described as `integer`, `OptionalDouble` as `number`. A field opted out only by
-`isRequired = OptBoolean.FALSE` is not made nullable.
+result the mapper writes with `"line2": null` still validates. A top-level tool parameter of any
+`Optional` kind, or a non-primitive `@Nullable` one, is optional: left out or sent as `null`, it
+receives the empty `Optional` or `null`, and its schema admits `null` unless it is mirrored into a
+header. `OptionalInt` and `OptionalLong` are described as `integer`, `OptionalDouble` as `number`.
+
+A field opted out only by `isRequired = OptBoolean.FALSE` is not made nullable, so a result field
+the mapper may write as `null` (under the default `ALWAYS` inclusion, any reference field that is
+`null`) should be `@Nullable` or `Optional`, or its `null` will not match the output schema.
 
 A result's schema is stricter about what it promises. A property is `required` there only if the
 mapper always writes it: the effective `@JsonInclude` (resolved in Jackson's order) is `ALWAYS`, or
@@ -535,9 +539,9 @@ clew.server.icons[0].theme=light
 
 Startup fails, naming the handler or property, when an icon is invalid:
 
-- `src` must be an `https:` URI with a host, no user information and a port no higher than 65535,
-  or a `data:image/<subtype>[;params],<data>` URI with data, of at most 64 KiB in UTF-8 (it rides
-  on every list result); a server icon's `src` is required;
+- `src` must be an `https:` URI with a host, no user information and a port, if any, from 1 to
+  65535, or a `data:image/<subtype>[;params],<data>` URI with data, of at most 64 KiB in UTF-8 (it
+  rides on every list result); a server icon's `src` is required;
 - a handler, and the server, may have at most 8 icons;
 - `theme` is a `Theme`: `DEFAULT` (not stated, not sent), `LIGHT` or `DARK`; the
   `clew.server.icons[n].theme` property binds to it in any case (`light`, `DARK`, `default`);

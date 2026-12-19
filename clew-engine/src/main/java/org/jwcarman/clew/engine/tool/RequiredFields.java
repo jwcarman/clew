@@ -19,24 +19,18 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.OptBoolean;
 import com.github.victools.jsonschema.generator.FieldScope;
-import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.AnnotatedType;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
-import java.util.OptionalLong;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.ObjectMapper;
@@ -70,9 +64,6 @@ import tools.jackson.databind.introspect.BeanPropertyDefinition;
  * NON_EMPTY}. Otherwise a null field would be omitted while its name is listed as required.
  */
 final class RequiredFields {
-
-  private static final Set<Class<?>> OPTIONALS =
-      Set.of(Optional.class, OptionalInt.class, OptionalLong.class, OptionalDouble.class);
 
   private final ObjectMapper binding;
   private final boolean writing;
@@ -114,35 +105,7 @@ final class RequiredFields {
   }
 
   private static boolean isOptionalType(FieldScope field) {
-    return isOptional(field.getType().getErasedType());
-  }
-
-  /**
-   * Whether {@code type} is an {@code Optional}, {@code OptionalInt}, {@code OptionalLong} or
-   * {@code OptionalDouble}.
-   */
-  static boolean isOptional(Class<?> type) {
-    return OPTIONALS.contains(type);
-  }
-
-  /**
-   * Whether a handler parameter admits {@code null}: an {@code Optional} of any kind, or a
-   * non-primitive parameter with a {@code @Nullable}, as a declaration or type-use annotation.
-   */
-  static boolean isNullable(Parameter parameter) {
-    Class<?> type = parameter.getType();
-    if (isOptional(type)) {
-      return true;
-    }
-    if (type.isPrimitive()) {
-      return false;
-    }
-    for (Annotation annotation : parameter.getAnnotations()) {
-      if (isNullable(annotation)) {
-        return true;
-      }
-    }
-    return nullable(parameter.getAnnotatedType());
+    return Nullability.isOptional(field.getType().getErasedType());
   }
 
   private Introspected introspected(Class<?> type) {
@@ -167,12 +130,13 @@ final class RequiredFields {
 
   /** Whether any member, or the raw field's type-use annotations, carries a {@code @Nullable}. */
   private static boolean nullable(FieldScope field, List<Annotated> members) {
-    return nullable(field.getRawMember().getAnnotatedType())
+    return Nullability.isNullable(field.getRawMember().getAnnotatedType())
         || members.stream().anyMatch(RequiredFields::nullable);
   }
 
   private static boolean nullable(Annotated member) {
-    return member.annotations().anyMatch(RequiredFields::isNullable) || nullable(typeUse(member));
+    return member.annotations().anyMatch(Nullability::isNullable)
+        || Nullability.isNullable(typeUse(member));
   }
 
   private static boolean notRequired(Annotated member) {
@@ -196,22 +160,6 @@ final class RequiredFields {
       return owner.getAnnotatedParameterTypes()[parameter.getIndex()];
     }
     return null;
-  }
-
-  private static boolean nullable(AnnotatedType type) {
-    if (type == null) {
-      return false;
-    }
-    for (Annotation annotation : type.getAnnotations()) {
-      if (isNullable(annotation)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private static boolean isNullable(Annotation annotation) {
-    return annotation.annotationType().getSimpleName().equals("Nullable");
   }
 
   /** Whether the mapper writes the field even when it is null (or, for a primitive, always). */

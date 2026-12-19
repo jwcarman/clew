@@ -33,6 +33,8 @@ import org.jwcarman.clew.model.Icon;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class IconSourcesTest {
 
+  private static final List<String> NONE = List.of();
+
   static class Annotated {
     @ClewIcon(
         src = "https://example.com/a.png",
@@ -116,7 +118,7 @@ class IconSourcesTest {
         "data:image/,x"
       })
   void a_src_that_is_not_a_https_with_host_or_an_image_data_uri_is_rejected(String src) {
-    assertThatThrownBy(() -> IconSources.icon("Tool method x.y", src, "", List.of(), Theme.DEFAULT))
+    assertThatThrownBy(() -> IconSources.icon("Tool method x.y", src, "", NONE, Theme.DEFAULT))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Tool method x.y")
         .hasMessageContaining(" src")
@@ -127,7 +129,7 @@ class IconSourcesTest {
   @Test
   void a_src_that_is_not_a_uri_is_rejected_without_echoing_it_or_a_cause() {
     assertThatThrownBy(() ->
-            IconSources.icon("Tool method x.y", "not a secret-token", "", List.of(), Theme.DEFAULT))
+            IconSources.icon("Tool method x.y", "not a secret-token", "", NONE, Theme.DEFAULT))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("not a valid URI")
         .hasMessageNotContaining("secret-token")
@@ -175,8 +177,10 @@ class IconSourcesTest {
   @ParameterizedTest
   @ValueSource(strings = {"0x10", "10x0", "10", "axb", "48X48", "48x48x48", "-1x4", "ANY", ""})
   void malformed_sizes_are_rejected(String size) {
-    assertThatThrownBy(() ->
-            IconSources.icon("Tool method x.y", "https://a.test/i", null, List.of(size), null))
+    List<String> sizes = List.of(size);
+
+    assertThatThrownBy(
+            () -> IconSources.icon("Tool method x.y", "https://a.test/i", null, sizes, null))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Tool method x.y")
         .hasMessageContaining("<width>x<height>");
@@ -184,8 +188,9 @@ class IconSourcesTest {
 
   @Test
   void a_size_is_cleaned_in_the_message() {
-    assertThatThrownBy(
-            () -> IconSources.icon("s", "https://a.test/i", null, List.of("bad\nsize"), null))
+    List<String> sizes = List.of("bad\nsize");
+
+    assertThatThrownBy(() -> IconSources.icon("s", "https://a.test/i", null, sizes, null))
         .hasMessageNotContaining("\n");
   }
 
@@ -246,7 +251,8 @@ class IconSourcesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"https://a.test:65536/x", "https://a.test:99999/x"})
+    @ValueSource(
+        strings = {"https://a.test:65536/x", "https://a.test:99999/x", "https://a.test:0/x"})
     void a_port_out_of_range_is_rejected(String src) {
       assertThatThrownBy(() -> IconSources.icon("Tool method x.y", src, null, null, null))
           .isInstanceOf(IllegalStateException.class)
