@@ -27,10 +27,10 @@ Items left open when 7a (Spring method security) landed on 2026-12-19.
 
 ## Later
 
-- Switch to Spring's AOP Alliance interceptors (`AuthorizationManagerBeforeMethodInterceptor`,
-  `PreFilter`/`PostFilterAuthorizationMethodInterceptor`) once methodical ships an aopalliance
-  bridge, which centralizes the `Throwable` policy. Then delete clew's copy of the `@PreFilter`
-  target lookup.
+- Dropped (2026-12-19): switching to Spring's AOP Alliance interceptors. methodical declined the
+  bridge (methodical#35), and carrying an adapter in clew would add three classes and a
+  `Throwable` bridge to save one copied `@PreFilter` target lookup. Recheck that lookup against
+  Spring's on Spring Security upgrades.
 - Consider refusing `SecurityContextHolder` `MODE_GLOBAL` at startup instead of documenting it.
 - Apply `@AuthorizeReturnObject` instead of failing startup, through Spring's
   `AuthorizationProxyFactory` on the handler's result.
