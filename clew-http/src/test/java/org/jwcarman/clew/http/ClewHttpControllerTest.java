@@ -365,6 +365,47 @@ class ClewHttpControllerTest {
       assertThat(body(response).path("result").path("_meta").path(KEY)).isEqualTo(info);
     }
 
+    private JsonNode stampedBy(MockHttpServletRequestBuilder request) throws Exception {
+      return body(exchange(stamping(), request)).path("error").path("data").path("_meta").path(KEY);
+    }
+
+    @Test
+    void a_parse_error_carries_server_info() throws Exception {
+      assertThat(stampedBy(mcp("tools/list", "{not json"))).isEqualTo(info);
+    }
+
+    @Test
+    void a_header_validation_error_carries_server_info() throws Exception {
+      assertThat(stampedBy(mcp("tools/call", requestBody("tools/list", META)))).isEqualTo(info);
+    }
+
+    @Test
+    void a_meta_validation_error_carries_server_info() throws Exception {
+      assertThat(stampedBy(mcp("tools/list", requestBody("tools/list", "")))).isEqualTo(info);
+    }
+
+    @Test
+    void an_error_escaping_the_engine_carries_server_info() throws Exception {
+      assertThat(stampedBy(call("test/error"))).isEqualTo(info);
+    }
+
+    @Test
+    void errors_the_http_layer_writes_carry_nothing_when_the_engine_has_no_server_info()
+        throws Exception {
+      assertThat(body(exchange(mcp("tools/list", "{not json"))).path("error").has("data"))
+          .isFalse();
+    }
+
+    @Test
+    void a_rejection_with_only_a_status_has_no_body() throws Exception {
+      MockHttpServletResponse response =
+          exchange(
+              stamping(), mcp("tools/list", requestBody("tools/list", META)).accept("text/plain"));
+
+      assertThat(response.getStatus()).isEqualTo(406);
+      assertThat(response.getContentAsString()).isEmpty();
+    }
+
     @Test
     void server_info_rides_on_sse_final_responses_only() throws Exception {
       MockHttpServletResponse response = exchange(stamping(), call("test/notify"));

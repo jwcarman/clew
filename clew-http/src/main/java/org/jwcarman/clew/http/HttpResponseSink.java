@@ -20,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -31,7 +30,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
-import tools.jackson.databind.JsonNode;
 
 /**
  * Writes one POST's response, choosing its shape from whichever call comes first.
@@ -139,10 +137,9 @@ final class HttpResponseSink implements ResponseSink {
    * Ends a request that failed unexpectedly: sends an internal error unless a response already went
    * out, then completes.
    */
-  void abort(JsonNode id) {
+  void abort(JsonRpcResponse error) {
     if (!responded) {
-      respond(
-          new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null));
+      respond(error);
     }
     complete();
   }

@@ -63,7 +63,9 @@ import tools.jackson.databind.node.ObjectNode;
  * _meta["io.modelcontextprotocol/serverInfo"]}, to every final response. A result gets it in its
  * own {@code _meta}; an error gets it in {@code data._meta}, since a JSON-RPC error has no {@code
  * _meta} of its own. It is merged into what is there and never replaces it, and a response whose
- * result, data or {@code _meta} is not an object is left as it is. Notifications never carry it.
+ * result, data or {@code _meta} is not an object is left as it is, unstamped, since there is
+ * nowhere to put it. Notifications never carry it. The one-argument constructor makes an engine
+ * that sends no server info.
  */
 public final class ClewEngine {
 
@@ -192,7 +194,13 @@ public final class ClewEngine {
         request.id(), ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
   }
 
-  private JsonRpcResponse withServerInfo(JsonRpcResponse response) {
+  /**
+   * Returns {@code response} with the server info added as described in the class comment, or
+   * {@code response} itself if this engine has none. A transport that writes a JSON-RPC body of its
+   * own, such as an error for a message that never reached the engine, passes it through here so
+   * that every body carries the same server info.
+   */
+  public JsonRpcResponse withServerInfo(JsonRpcResponse response) {
     if (serverInfo == null) {
       return response;
     }

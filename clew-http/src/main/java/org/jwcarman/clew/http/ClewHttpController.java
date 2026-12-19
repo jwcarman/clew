@@ -34,6 +34,7 @@ import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ProtocolVersions;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -264,7 +265,7 @@ public class ClewHttpController {
       lifecycle.finish();
     }
     if (failure != null) {
-      sink.abort(request.id());
+      sink.abort(engine.withServerInfo(internalError(request.id())));
     } else if (!sink.responded() && !lifecycle.isClosed()) {
       // The engine sends nothing for a request it judges cancelled, but only the transport knows
       // whether the client really went away. It is still here, so answer it rather than end the
@@ -274,7 +275,7 @@ public class ClewHttpController {
           "Request {} ended without a response while its client was still connected; sent an"
               + " internal error",
           LogSafe.clientString(request.method()));
-      sink.abort(request.id());
+      sink.abort(engine.withServerInfo(internalError(request.id())));
     } else {
       sink.complete();
     }
@@ -300,17 +301,26 @@ public class ClewHttpController {
     }
   }
 
+  private static JsonRpcError internalError(JsonNode id) {
+    return new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
+  }
+
   private static DeferredResult<ResponseEntity<ResponseBodyEmitter>> reject(
       HttpServletResponse response, int status) {
     response.setStatus(status);
     return null;
   }
 
-  /** Writes an error for a message that never reached the engine; a null id is omitted. */
+  /**
+   * Writes an error for a message that never reached the engine; a null id is omitted. Like every
+   * JSON-RPC body this layer writes, it carries the engine's server info. The rejections that are a
+   * bare status with no body (406, 403, 415 and 413) have nowhere to carry it.
+   */
   private DeferredResult<ResponseEntity<ResponseBodyEmitter>> writeError(
       HttpServletResponse response, int status, JsonNode id, JsonRpcException e)
       throws IOException {
-    JsonRpcError error = new JsonRpcError(id, e.code(), e.getMessage(), e.data());
+    JsonRpcResponse error =
+        engine.withServerInfo(new JsonRpcError(id, e.code(), e.getMessage(), e.data()));
     response.setStatus(status);
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response
