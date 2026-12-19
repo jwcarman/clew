@@ -169,6 +169,28 @@ public final class ResourceRegistry {
   }
 
   /**
+   * Returns what an observation names a read of {@code uri} by: the URI of the static resource at
+   * exactly that URI, else the URI template of the first template that matches it, whatever the
+   * caller may see; never the URI itself when a template matches, since its variables are the
+   * read's arguments. Empty if nothing is registered for it.
+   */
+  public Optional<String> registeredTarget(String uri) {
+    RegisteredResource resource = byUri.get(uri);
+    if (resource != null) {
+      return Optional.of(resource.signature().uri());
+    }
+    if (uri.length() > MAX_TEMPLATE_URI_LENGTH) {
+      return Optional.empty();
+    }
+    for (RegisteredResourceTemplate template : templates.get()) {
+      if (template.signature().template().match(uri).isPresent()) {
+        return Optional.of(template.signature().uriTemplate());
+      }
+    }
+    return Optional.empty();
+  }
+
+  /**
    * Returns whether the registry holds nothing a client could list or read: no resource and no
    * template. This is the one test of whether the resource methods and capability exist, so it must
    * cover every kind of entry the registry holds.

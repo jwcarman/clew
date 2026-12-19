@@ -40,6 +40,7 @@ import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -53,6 +54,7 @@ import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.observe.ClewMdc;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
@@ -76,6 +78,7 @@ import org.jwcarman.clew.model.Tool;
 import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -262,7 +265,16 @@ public final class ToolHandlers {
               ? listResult
               : VisibleList.of(listResult, "tools", invokers, ctx.identity());
         });
-    registry.register("tools/call", this::call);
+    registry.register("tools/call", MethodHandler.withTarget(this::call, this::observedTarget));
+  }
+
+  /** The registered tool a {@code tools/call} names, whether or not its caller may call it. */
+  private Optional<String> observedTarget(JsonNode params) {
+    JsonNode name = params == null ? null : params.get("name");
+    if (name == null || !name.isString()) {
+      return Optional.empty();
+    }
+    return tools.find(name.asString()).map(tool -> tool.signature().name());
   }
 
   /**
@@ -328,6 +340,8 @@ public final class ToolHandlers {
             .orElseThrow(() ->
                 new JsonRpcException.InvalidParams(
                     "Unknown tool: " + LogSafe.clientString(name.asString())));
+    // The engine's MDC scope around the request puts back what was there before.
+    MDC.put(ClewMdc.TOOL, tool.signature().name());
     JsonNode arguments = params.get("arguments");
     if (arguments == null) {
       arguments = wire.createObjectNode();

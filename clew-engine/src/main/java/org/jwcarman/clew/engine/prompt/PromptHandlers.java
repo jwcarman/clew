@@ -23,6 +23,7 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
@@ -101,7 +102,16 @@ public final class PromptHandlers {
               ? listResult
               : VisibleList.of(listResult, "prompts", invokers, ctx.identity());
         });
-    registry.register("prompts/get", this::get);
+    registry.register("prompts/get", MethodHandler.withTarget(this::get, this::observedTarget));
+  }
+
+  /** The registered prompt a {@code prompts/get} names, whether or not its caller may get it. */
+  private Optional<String> observedTarget(JsonNode params) {
+    JsonNode name = params == null ? null : params.get("name");
+    if (name == null || !name.isString()) {
+      return Optional.empty();
+    }
+    return prompts.find(name.asString()).map(prompt -> prompt.signature().name());
   }
 
   private ListPromptsResult listPromptsResult() {

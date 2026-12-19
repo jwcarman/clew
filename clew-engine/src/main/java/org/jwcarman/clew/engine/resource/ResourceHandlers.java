@@ -22,6 +22,7 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
@@ -124,7 +125,16 @@ public final class ResourceHandlers {
               : VisibleList.of(
                   templatesResult, "resourceTemplates", templateInvokers, ctx.identity());
         });
-    registry.register(READ_METHOD, this::read);
+    registry.register(
+        READ_METHOD,
+        MethodHandler.withTarget(
+            this::read,
+            params -> {
+              JsonNode uri = params == null ? null : params.get("uri");
+              return uri != null && uri.isString()
+                  ? resources.registeredTarget(uri.asString())
+                  : Optional.empty();
+            }));
   }
 
   private ListResourcesResult listResourcesResult() {

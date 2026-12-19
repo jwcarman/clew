@@ -15,6 +15,8 @@
  */
 package org.jwcarman.clew.engine.dispatch;
 
+import java.util.Optional;
+import java.util.function.Function;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import tools.jackson.databind.JsonNode;
@@ -37,4 +39,38 @@ public interface MethodHandler {
    * @return the JSON-RPC {@code result}, never null
    */
   JsonNode handle(JsonNode params, RequestContext ctx, ResponseSink sink);
+
+  /**
+   * Returns the registered target a request names, for its observation: a tool or prompt name, or a
+   * resource's URI or URI template. Only what is registered is returned, never what the client
+   * sent, so an observation's tags stay bounded. It is asked only when the request is observed, and
+   * before the handler runs, so it must not fail: params of any shape give empty.
+   *
+   * @param params the request params, or null if the request had none
+   * @return the registered target; empty for none, the default
+   */
+  default Optional<String> observedTarget(JsonNode params) {
+    return Optional.empty();
+  }
+
+  /**
+   * Returns {@code handler} with {@code target} as its {@link #observedTarget}.
+   *
+   * @param handler handles the request
+   * @param target finds the registered target the params name
+   */
+  static MethodHandler withTarget(
+      MethodHandler handler, Function<JsonNode, Optional<String>> target) {
+    return new MethodHandler() {
+      @Override
+      public JsonNode handle(JsonNode params, RequestContext ctx, ResponseSink sink) {
+        return handler.handle(params, ctx, sink);
+      }
+
+      @Override
+      public Optional<String> observedTarget(JsonNode params) {
+        return target.apply(params);
+      }
+    };
+  }
 }

@@ -24,6 +24,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 
 /**
  * One task running on this node: its thread, the lease it runs under, and whether it has been told
@@ -47,6 +48,7 @@ final class TaskExecution {
   private final AtomicReference<List<Lease>> pending = new AtomicReference<>(List.of());
   private final AtomicReference<Instant> lastStatus = new AtomicReference<>();
   private final AtomicReference<Instant> lastStatusFailureLogged = new AtomicReference<>();
+  private final AtomicReference<Outcome> stopReason = new AtomicReference<>();
   private volatile boolean stopped;
 
   /**
@@ -208,14 +210,31 @@ final class TaskExecution {
     return stopped;
   }
 
-  /** Tells the execution to stop and interrupts its thread. */
+  /**
+   * Why the execution stopped, as its round's outcome; null while it has not. The first reason
+   * given wins.
+   */
+  Outcome stopReason() {
+    return stopReason.get();
+  }
+
+  /**
+   * Tells the execution to stop, because it no longer holds the task, and interrupts its thread.
+   */
   void stop() {
+    stop(Outcome.LEASE_LOST);
+  }
+
+  /** Tells the execution to stop for {@code reason} and interrupts its thread. */
+  void stop(Outcome reason) {
+    stopReason.compareAndSet(null, reason);
     stopped = true;
     thread.interrupt();
   }
 
   /** Marks the execution stopped without interrupting it: it is on its own thread. */
   void abandon() {
+    stopReason.compareAndSet(null, Outcome.LEASE_LOST);
     stopped = true;
   }
 }

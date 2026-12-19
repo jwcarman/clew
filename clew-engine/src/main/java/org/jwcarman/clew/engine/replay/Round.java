@@ -34,6 +34,7 @@ import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
 import org.jwcarman.clew.model.ElicitRequest;
 import org.jwcarman.clew.model.ElicitRequestFormParams;
@@ -119,9 +120,14 @@ public final class Round {
    * @param binding the application's mapper: it writes and reads step results and elicited answers
    * @param wire clew's own mapper, for the protocol wire and the journal's encoding
    * @param settings the replay limits
+   * @param observations where executed steps and task rounds are observed
    */
   public record Services(
-      ElicitationShapes shapes, ObjectMapper binding, ObjectMapper wire, ReplaySettings settings) {
+      ElicitationShapes shapes,
+      ObjectMapper binding,
+      ObjectMapper wire,
+      ReplaySettings settings,
+      ClewObservations observations) {
 
     /** Checks that every service is present. */
     public Services {
@@ -129,6 +135,16 @@ public final class Round {
       Objects.requireNonNull(binding, "binding");
       Objects.requireNonNull(wire, "wire");
       Objects.requireNonNull(settings, "settings");
+      Objects.requireNonNull(observations, "observations");
+    }
+
+    /** Services that observe nothing. */
+    public Services(
+        ElicitationShapes shapes,
+        ObjectMapper binding,
+        ObjectMapper wire,
+        ReplaySettings settings) {
+      this(shapes, binding, wire, settings, ClewObservations.NOOP);
     }
   }
 
@@ -660,10 +676,11 @@ public final class Round {
   /** The latest fresh step whose work threw in this round. */
   private record FailedStep(String name, String fingerprint, int position) {}
 
+  /** Runs a step's work, observed as an executed step. */
   private <T> T run(StepKey key, Function<StepKey, T> work) {
     inStep = true;
     try {
-      return work.apply(key);
+      return services.observations().observeStep(key.name(), () -> work.apply(key));
     } finally {
       inStep = false;
     }
