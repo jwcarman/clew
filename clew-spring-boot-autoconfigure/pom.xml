@@ -81,6 +81,10 @@
             <artifactId>spring-core</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-expression</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot</artifactId>
         </dependency>
@@ -125,6 +129,12 @@
             <artifactId>spring-boot-security</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- Optional: handler method security (autoconfigure.security) runs only when it is present. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-core</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-config</artifactId>
@@ -138,6 +148,18 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-oauth2-jose</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-resource-server</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- Optional and at compile scope: JwtIdentityAuthentications builds a Jwt, whose supertypes
+             live here, though only the tests call them. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-core</artifactId>
             <optional>true</optional>
         </dependency>
         <dependency>
@@ -177,6 +199,12 @@
             <optional>true</optional>
         </dependency>
 
+        <dependency>
+            <!-- The JSR-250 annotations the method-security tests put on handlers. -->
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
@@ -255,6 +283,8 @@
                             <ignoredNonTestScopedDependencies combine.children="append">
                                 <!-- Needed at compile scope; see its declaration above. -->
                                 <ignoredNonTestScopedDependency>org.springframework:spring-web</ignoredNonTestScopedDependency>
+                                <!-- Needed at compile scope; see its declaration above. -->
+                                <ignoredNonTestScopedDependency>org.springframework.security:spring-security-oauth2-core</ignoredNonTestScopedDependency>
                             </ignoredNonTestScopedDependencies>
                         </configuration>
                     </execution>

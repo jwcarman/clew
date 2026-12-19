@@ -1,0 +1,49 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.autoconfigure.security;
+
+import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.api.TranslatedError;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
+
+/**
+ * Turns an {@link AccessDeniedException} thrown during a call, by clew's own checks of the call's
+ * arguments or result, a method-security proxy or a downstream secured bean, into the JSON-RPC
+ * error -32001 {@code Forbidden}, with no data. The exception's message never reaches the client;
+ * it is logged at DEBUG by class only.
+ */
+final class AccessDeniedTranslator implements ClewExceptionTranslator<AccessDeniedException> {
+
+  private static final Logger LOG = LoggerFactory.getLogger(AccessDeniedTranslator.class);
+
+  private static final ProtocolError FORBIDDEN =
+      ProtocolError.of(ErrorCodes.FORBIDDEN, ErrorCodes.FORBIDDEN_MESSAGE);
+
+  @Override
+  public Class<AccessDeniedException> exceptionType() {
+    return AccessDeniedException.class;
+  }
+
+  @Override
+  public TranslatedError translate(AccessDeniedException exception) {
+    LOG.debug("Call refused: {}", exception.getClass().getName());
+    return FORBIDDEN;
+  }
+}

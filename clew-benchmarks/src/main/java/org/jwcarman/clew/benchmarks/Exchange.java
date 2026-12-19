@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.benchmarks;
 
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -31,8 +32,9 @@ import tools.jackson.databind.JsonNode;
  * bytes with the wire codec. Only what a real request does not build per call is prepared up front:
  * the engine, the request bytes and the reusable sink.
  *
- * <p>Left out, as small and constant costs of the HTTP layer: resolving the caller's identity,
- * reading the {@code Mcp-Param-*} headers and validating the headers against the body.
+ * <p>Left out, as small and constant costs of the HTTP layer: resolving the caller's identity (the
+ * caller is given), reading the {@code Mcp-Param-*} headers and validating the headers against the
+ * body.
  */
 final class Exchange {
 
@@ -40,10 +42,17 @@ final class Exchange {
   private final JsonRpcCodec codec = Fixtures.codec();
   private final CapturingSink sink = new CapturingSink();
   private final byte[] request;
+  private final ClewIdentity caller;
 
   Exchange(ClewEngine engine, byte[] request) {
+    this(engine, request, ClewIdentity.ANONYMOUS);
+  }
+
+  /** As the plain constructor, for a request made by {@code caller}. */
+  Exchange(ClewEngine engine, byte[] request, ClewIdentity caller) {
     this.engine = engine;
     this.request = request;
+    this.caller = caller;
   }
 
   /** Runs the request once and returns the response as it would go on the wire. */
@@ -52,7 +61,8 @@ final class Exchange {
     if (!(message instanceof JsonRpcRequest r)) {
       throw new IllegalStateException("The benchmarked message is not a request");
     }
-    engine.handle(message, RequestContext.of(RequestMeta.parse(r.params())), sink);
+    engine.handle(
+        message, RequestContext.of(RequestMeta.parse(r.params())).withIdentity(caller), sink);
     JsonRpcResponse response = sink.take();
     if (response == null) {
       throw new IllegalStateException("The engine sent no response");

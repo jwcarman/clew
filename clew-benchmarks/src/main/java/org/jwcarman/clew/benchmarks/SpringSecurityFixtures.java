@@ -1,0 +1,122 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.benchmarks;
+
+import java.util.List;
+import java.util.function.Supplier;
+import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.security.IdentityAuthentications;
+import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.jwcarman.clew.engine.tool.RegisteredTool;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.core.context.SecurityContextImpl;
+
+/**
+ * The method-security gates, built as Spring Boot builds them: the auto-configuration in a bare
+ * application context, with an {@link IdentityAuthentications} that gives every caller the {@code
+ * SCOPE_read} authority.
+ *
+ * <p>The caller's authentication is either rebuilt from its identity on every use ({@link
+ * #rebuilding()}, which is a task run, or a transport that sets no authentication) or already in
+ * the holder, as Spring Security's filter chain leaves it on a live HTTP request ({@link #live()}).
+ */
+final class SpringSecurityFixtures implements AutoCloseable {
+
+  /** The caller of every guarded request. */
+  static final ClewIdentity CALLER = new ClewIdentity(null, "alice", null);
+
+  private static final Authentication AUTHENTICATION =
+      UsernamePasswordAuthenticationToken.authenticated(
+          "alice", null, AuthorityUtils.createAuthorityList("SCOPE_read"));
+
+  private final AnnotationConfigApplicationContext context =
+      new AnnotationConfigApplicationContext();
+
+  private SpringSecurityFixtures(Supplier<SecurityContextHolderStrategy> holder) {
+    context.registerBean(
+        "benchmarkIdentities",
+        IdentityAuthentications.class,
+        () -> SpringSecurityFixtures::rebuilt);
+    if (holder != null) {
+      context.registerBean("benchmarkHolder", SecurityContextHolderStrategy.class, holder);
+    }
+    context.register(ClewMethodSecurityAutoConfiguration.class);
+    context.refresh();
+  }
+
+  /** Builds the caller's token afresh, as a rebuild from the identity does. */
+  private static Authentication rebuilt(ClewIdentity identity) {
+    return UsernamePasswordAuthenticationToken.authenticated(
+        identity.subject(), null, AuthorityUtils.createAuthorityList("SCOPE_read"));
+  }
+
+  /** Gates whose caller has no authentication in the holder, so each use rebuilds it. */
+  static SpringSecurityFixtures rebuilding() {
+    return new SpringSecurityFixtures(null);
+  }
+
+  /** Gates whose caller is already authenticated in the holder, as on a live HTTP request. */
+  static SpringSecurityFixtures live() {
+    return new SpringSecurityFixtures(Fixed::new);
+  }
+
+  /** Returns the gates the auto-configuration gives each handler. */
+  HandlerAccess access() {
+    return context.getBean(HandlerAccess.class);
+  }
+
+  /** Returns {@code tools}, each behind its gate. */
+  List<RegisteredTool> gated(List<RegisteredTool> tools) {
+    return tools.stream().map(tool -> Fixtures.gated(tool, access())).toList();
+  }
+
+  @Override
+  public void close() {
+    context.close();
+  }
+
+  /** A holder that always holds the authenticated caller, and keeps no other context. */
+  private static final class Fixed implements SecurityContextHolderStrategy {
+
+    private final SecurityContext held = new SecurityContextImpl(AUTHENTICATION);
+
+    @Override
+    public void clearContext() {
+      // The held context is the one every call sees.
+    }
+
+    @Override
+    public SecurityContext getContext() {
+      return held;
+    }
+
+    @Override
+    public void setContext(SecurityContext context) {
+      // A live caller's context is never replaced.
+    }
+
+    @Override
+    public SecurityContext createEmptyContext() {
+      return new SecurityContextImpl();
+    }
+  }
+}

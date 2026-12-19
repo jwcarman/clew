@@ -28,6 +28,7 @@ import org.jwcarman.clew.autoconfigure.prompt.PlaceholderPromptTemplates;
 import org.jwcarman.clew.autoconfigure.task.ClewTaskRunnerLifecycle;
 import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -103,14 +104,14 @@ import tools.jackson.databind.json.JsonMapper;
  * Prompt arguments, resource template variables and completion values are strings, converted by the
  * {@link StringConverter}, not by Jackson.
  *
- * <p>Exactly seven beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * <p>Exactly eight beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
  * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
  * classes for what users may rely on, since they live in internal packages), as does a {@link
- * ClewPromptTemplates} bean, which swaps the prompt template engine, and a {@code ClewHttpSettings}
- * or {@code ClewIdentityResolver} bean for the HTTP transport. Every other bean is internal and is
- * not an extension point: a plain user bean of another clew type fails startup with {@code
- * NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which Spring would silently prefer,
- * is unsupported.
+ * ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code ClewHttpSettings} or
+ * {@code ClewIdentityResolver} bean for the HTTP transport, and, with Spring Security, an {@code
+ * IdentityAuthentications} bean. Every other bean is internal and is not an extension point: a
+ * plain user bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException},
+ * and a {@code @Primary} one, which Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -389,10 +390,22 @@ public class ClewEngineAutoConfiguration {
       CompletionRegistry completions,
       HandlerFailures failures,
       StringConverter strings,
-      Replay replay,
-      ObjectProvider<ToolHandlers.Tasks> tasks) {
+      ClewHandlerScanner.Execution execution) {
     return new ClewHandlerScanner.HandlerServices(
-        tools, prompts, resources, completions, failures, strings, replay, tasks);
+        tools, prompts, resources, completions, failures, strings, execution);
+  }
+
+  /**
+   * How handlers run: the replay, the task services, and the method-security access when Spring
+   * Security supplies one, else every handler open.
+   */
+  @Bean
+  ClewHandlerScanner.Execution clewHandlerExecution(
+      Replay replay,
+      ObjectProvider<ToolHandlers.Tasks> tasks,
+      ObjectProvider<HandlerAccess> access) {
+    return new ClewHandlerScanner.Execution(
+        replay, tasks, access.getIfAvailable(() -> HandlerAccess.OPEN));
   }
 
   /** The heartbeat's executor, shut down with the runner that uses it. */

@@ -1,0 +1,27 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+/**
+ * Spring Security's method security for clew handlers: {@code @PreAuthorize},
+ * {@code @PostAuthorize}, {@code @PreFilter}, {@code @PostFilter}, {@code @Secured} and JSR-250
+ * decide who sees a handler in a list, who may call it and what it returns, evaluated by Spring's
+ * own authorization managers with the application's method-security beans.
+ *
+ * <p>{@link org.jwcarman.clew.autoconfigure.security.IdentityAuthentications} is the one type here
+ * an application may implement, to rebuild a stored caller as an {@code Authentication}. The rest
+ * is <strong>internal</strong>: it is not part of clew's API and may change in any minor version,
+ * without notice.
+ */
+package org.jwcarman.clew.autoconfigure.security;

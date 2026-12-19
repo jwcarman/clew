@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.completion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.jwcarman.clew.api.ClewIdentity.ANONYMOUS;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -196,9 +197,10 @@ class CompletionRegistryTest {
     void a_static_resource_uri_is_recognised_but_not_known() {
       assertThat(
               registry.namesStaticResource(
-                  CompletionRef.resourceTemplate("files://{bucket}/{+path}")))
+                  CompletionRef.resourceTemplate("files://{bucket}/{+path}"), ANONYMOUS))
           .isFalse();
-      assertThat(registry.namesStaticResource(CompletionRef.prompt("greeting"))).isFalse();
+      assertThat(registry.namesStaticResource(CompletionRef.prompt("greeting"), ANONYMOUS))
+          .isFalse();
     }
 
     @Test
@@ -305,7 +307,7 @@ class CompletionRegistryTest {
     void knows_every_argument_of_a_registered_prompt_whether_or_not_it_has_a_completer() {
       registry.register(completer("names"));
 
-      assertThat(registry.knows(CompletionRef.prompt("greeting"))).isTrue();
+      assertThat(registry.knows(CompletionRef.prompt("greeting"), ANONYMOUS)).isTrue();
       assertThat(registry.knows(CompletionRef.prompt("greeting"), "name")).isTrue();
       assertThat(registry.knows(CompletionRef.prompt("greeting"), "tone")).isTrue();
     }
@@ -319,21 +321,23 @@ class CompletionRegistryTest {
     void knows_the_variables_of_a_template() {
       CompletionRef ref = CompletionRef.resourceTemplate("files://{bucket}/{+path}");
 
-      assertThat(registry.knows(ref)).isTrue();
+      assertThat(registry.knows(ref, ANONYMOUS)).isTrue();
       assertThat(registry.knows(ref, "bucket")).isTrue();
       assertThat(registry.knows(ref, "name")).isFalse();
     }
 
     @Test
     void does_not_know_an_unknown_prompt_or_template() {
-      assertThat(registry.knows(CompletionRef.prompt("farewell"))).isFalse();
+      assertThat(registry.knows(CompletionRef.prompt("farewell"), ANONYMOUS)).isFalse();
       assertThat(registry.knows(CompletionRef.prompt("farewell"), "name")).isFalse();
-      assertThat(registry.knows(CompletionRef.resourceTemplate("files://{id}"))).isFalse();
+      assertThat(registry.knows(CompletionRef.resourceTemplate("files://{id}"), ANONYMOUS))
+          .isFalse();
     }
 
     @Test
     void a_template_is_known_only_by_its_text_as_written() {
-      assertThat(registry.knows(CompletionRef.resourceTemplate("files://{a}/{+b}"))).isFalse();
+      assertThat(registry.knows(CompletionRef.resourceTemplate("files://{a}/{+b}"), ANONYMOUS))
+          .isFalse();
     }
   }
 }

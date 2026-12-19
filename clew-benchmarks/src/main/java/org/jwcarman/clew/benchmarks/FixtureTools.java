@@ -18,6 +18,7 @@ package org.jwcarman.clew.benchmarks;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * The tools the benchmarks call: one without arguments, and one that binds a nested record and
@@ -52,5 +53,19 @@ public final class FixtureTools {
   @ClewIcon(src = "https://example.com/order.png", mimeType = "image/png", sizes = "48x48")
   public Confirmation placeOrder(Order order) {
     return new Confirmation(order.id(), order.customer().name(), order.quantity());
+  }
+
+  /** A tool guarded by the authority the guarded benchmarks' caller holds. */
+  @ClewTool(description = "Answers a constant to a caller with the read scope")
+  @PreAuthorize("hasAuthority('SCOPE_read')")
+  public String guardedRead() {
+    return "pong";
+  }
+
+  /** A tool guarded by an authority the guarded benchmarks' caller lacks. */
+  @ClewTool(description = "Answers a constant to a caller with the write scope")
+  @PreAuthorize("hasAuthority('SCOPE_write')")
+  public String guardedWrite() {
+    return "pong";
   }
 }

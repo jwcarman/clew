@@ -856,3 +856,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   headers, so header requirements apply only to transports that carry headers.
 - `clew-stdio-it`, never published: a server on the stdio starter, driven as a subprocess over
   real pipes.
+- Spring method security on handlers (`clew-spring-boot-autoconfigure`). `@PreAuthorize`,
+  `@PostAuthorize`, `@PreFilter`, `@PostFilter`, `@Secured` and JSR-250 work on tools, prompts,
+  resources, templates and completers, enforced by clew with Spring's authorization managers; no
+  proxy is needed. Lists leave out what the caller may not use, and a hidden handler gives the
+  unknown-name error. A denial during a call is -32001 `Forbidden` (`ErrorCodes.FORBIDDEN`). Access
+  to a task is decided once, at acceptance. `@AuthorizeReturnObject` on a handler fails startup.
+- `IdentityAuthentications`, a replaceable bean that rebuilds a Spring `Authentication` from a
+  `ClewIdentity` for task runs and stdio: anonymous, a synthetic `Jwt` converted by the
+  application's `JwtAuthenticationConverter` (authorities from `clew.oauth2.identity-claims`), or a
+  plain token.
