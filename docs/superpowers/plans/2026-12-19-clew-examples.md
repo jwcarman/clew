@@ -42,7 +42,11 @@ JetBrains HTTP Client `.http` files.
    - Docker ITs (`*IT`, failsafe) are skipped by `<examples.skipITs>true</examples.skipITs>`. The
      aggregator's failsafe config is `<skipITs>${examples.skipITs}</skipITs>`.
    - `.github/workflows/examples.yml` (job `examples`) has two steps:
-     - `./mvnw -B -ntp install -DskipTests -pl examples -am`;
+     - `./mvnw -B -ntp install -DskipTests -pl examples/example-test-support,examples/http,`
+       `examples/tasks,... -am`, an explicit list of every example module. `-pl examples -am`
+       installs only the aggregator's parent chain, never its children's clew dependencies, so
+       step 2 would fail to resolve the store modules on a clean runner. Task 5 checks that every
+       `<module>` in `examples/pom.xml` is in this list;
      - `./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false`.
    - So `-Pci clean verify` gains no container start, and the ITs stay off the main CI path. The
      gate asks James to make `examples` a required check; this plan does not change repo settings.
@@ -125,8 +129,9 @@ JetBrains HTTP Client `.http` files.
 - CHANGELOG `[Unreleased]`: Added only, present tense, lines ≤100 characters.
 - mocapi is prior art only; ripcurl is never opened.
 - SonarCloud: zero issues on the PR, so example code must be as clean as library code.
-- Dev-only secrets (Keycloak client secrets) live only in the realm file, `compose.yaml` and
-  `http-client.env.json`, each with a comment saying they are local-only values.
+- Dev-only secrets (Keycloak client secrets) live only in the realm file, `compose.yaml`,
+  `http-client.env.json` and `SecuredExampleIT` (which needs them for its token requests), each
+  with a comment saying they are local-only values.
 
 ## Review Focus
 
@@ -229,7 +234,7 @@ JetBrains HTTP Client `.http` files.
     (runtime, optional);
   - `compose.yaml`: `redis:7` on 6390 and `postgres:17` on 5442, each under a Compose
     `profiles:` entry of the same name;
-  - `src/main/java/org/jwcarman/clew/examples/tasks/`: `TrailSurveyApp.java` and
+  - `src/main/java/org/jwcarman/clew/examples/tasks/`: `TrailheadTasksApp.java` and
     `SurveyTools.java`;
   - `src/main/resources/`: `application.properties` (`server.port=8094`,
     `clew.tasks.store=memory`, `spring.docker.compose.enabled=false`),
@@ -292,7 +297,7 @@ JetBrains HTTP Client `.http` files.
     `<testResource>`;
   - `compose.yaml`: Keycloak `26.8.3` (the `KeycloakIT` image) on 8096 with `--import-realm` and
     `KC_HOSTNAME=http://localhost:8096`;
-  - `src/main/java/org/jwcarman/clew/examples/secured/`: `SecuredTrailheadApp.java` and
+  - `src/main/java/org/jwcarman/clew/examples/secured/`: `TrailheadSecuredApp.java` and
     `RangerTools.java`;
   - `src/main/resources/application.properties`:
     - `server.port=8095`;
@@ -399,6 +404,7 @@ JetBrains HTTP Client `.http` files.
 - [ ] **Step 3: Gate, verify.**
   - In a detached worktree of the branch head: `./mvnw -Pci clean verify`. Expected: BUILD
     SUCCESS, 0 noise lines.
+  - Check that every `<module>` in `examples/pom.xml` appears in `examples.yml`'s step 1 list.
   - Then the two `examples.yml` commands. Expected: all ITs pass.
   - Copy `examples/http` to a temp dir with its README's standalone pom and run `mvn -q verify`
     against the installed snapshot. Expected: PASS (Review Focus 1).

@@ -1,0 +1,162 @@
+# Trailhead rangers over MCP. Run these in IntelliJ IDEA (or any JetBrains IDE) with the app running:
+# pick the "dev" environment. Run one of the two token requests first: it saves the access token as
+# {{token}}, and every MCP request below sends it. Run the other one to switch callers.
+
+### No token: 401, and WWW-Authenticate points at the protected resource metadata
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/list",
+  "params": {
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### The protected resource metadata: where to get a token, and which scopes there are
+GET http://localhost:{{port}}/.well-known/oauth-protected-resource/mcp
+
+### Token for trailhead-hiker (scope trails:read)
+POST {{keycloak}}/realms/trailhead/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials&client_id=trailhead-hiker&client_secret={{hikerSecret}}
+
+> {%
+  client.global.set("token", response.body.access_token);
+%}
+
+### Token for trailhead-ranger (scopes trails:read and trails:write)
+POST {{keycloak}}/realms/trailhead/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials&client_id=trailhead-ranger&client_secret={{rangerSecret}}
+
+> {%
+  client.global.set("token", response.body.access_token);
+%}
+
+### tools/list: the hiker sees trail_report and sign_logbook; the ranger also sees close_trail and survey_trail
+POST http://localhost:{{port}}/mcp
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/list",
+  "params": {
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### trail_report: any token with trails:read. The report names the client (azp)
+POST http://localhost:{{port}}/mcp
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: trail_report
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "trail_report",
+    "arguments": {"trailId": "fernhollow-loop"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### sign_logbook as the hiker (signer is the hiker's sub): allowed with the hiker's token, -32001 Forbidden with the ranger's
+POST http://localhost:{{port}}/mcp
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: sign_logbook
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "sign_logbook",
+    "arguments": {"trailId": "fernhollow-loop", "signer": "7c0a8f3e-5b1d-4a2e-9f60-1d2c3b4a5e01"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### close_trail: the ranger closes it; the hiker gets -32602 Unknown tool, as for a tool that does not exist
+POST http://localhost:{{port}}/mcp
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: close_trail
+
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "tools/call",
+  "params": {
+    "name": "close_trail",
+    "arguments": {"trailId": "fernhollow-loop", "reason": "washout"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### survey_trail: rangers only, accepted as a task. The reply's taskId is saved for the next request
+POST http://localhost:{{port}}/mcp
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: survey_trail
+
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "survey_trail",
+    "arguments": {"trailId": "fernhollow-loop"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+> {%
+  client.global.set("taskId", response.body.result.taskId);
+%}
+
+### tasks/get: the survey's result, written by a run that saw the rebuilt caller's SCOPE_ authorities
+POST http://localhost:{{port}}/mcp
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tasks/get
+Mcp-Name: {{taskId}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tasks/get",
+  "params": {
+    "taskId": "{{taskId}}",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}

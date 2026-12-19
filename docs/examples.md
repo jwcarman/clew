@@ -1,0 +1,80 @@
+# Examples
+
+Four runnable apps under `examples/` in the repository. Each has its own README, a requests file to
+send by hand, and tests. They are built with the repo but not published. Build the clew modules an
+example needs once with `./mvnw install -DskipTests -pl examples/<name> -am`, then run it from its
+directory.
+
+| Example | Shows | Port | Needs |
+|---------|-------|------|-------|
+| [http](https://github.com/jwcarman/clew/tree/main/examples/http) | Tools, steps, elicitation, resources, a prompt | 8093 | nothing |
+| [tasks](https://github.com/jwcarman/clew/tree/main/examples/tasks) | A `@ClewTask` on a memory, Redis or PostgreSQL store | 8094 | Docker for Redis and PostgreSQL |
+| [secured](https://github.com/jwcarman/clew/tree/main/examples/secured) | OAuth2 resource server, Keycloak, `@PreAuthorize` | 8095 | Docker |
+| [stdio](https://github.com/jwcarman/clew/tree/main/examples/stdio) | A server a client launches as a subprocess | none | nothing |
+
+## http
+
+Trailhead, a small trail guide, over Streamable HTTP: a validated tool, a tool that journals its
+steps, a tool that asks the user a question, two resources and a prompt.
+
+```shell
+cd examples/http
+../../mvnw spring-boot:run
+```
+
+Requests: `requests.http`.
+
+## tasks
+
+A long-running survey tool as an MCP task. The same code runs on all three stores; a Spring profile
+picks one, and Boot's Compose support starts Redis or PostgreSQL for you.
+
+| Store | Command |
+|-------|---------|
+| memory | `../../mvnw spring-boot:run` |
+| Redis | `../../mvnw spring-boot:run -Dspring-boot.run.profiles=redis` |
+| PostgreSQL | `../../mvnw spring-boot:run -Dspring-boot.run.profiles=jdbc` |
+
+Requests: `requests.http`.
+
+## secured
+
+An OAuth2 resource server with Keycloak and Spring's `@PreAuthorize`: a hiker sees fewer tools than
+a ranger, and a task runs as the ranger who started it. `spring-boot:run` starts Keycloak through
+Compose and stops it on exit.
+
+```shell
+cd examples/secured
+../../mvnw spring-boot:run
+```
+
+Requests: `requests.http` (it fetches the tokens itself).
+
+## stdio
+
+The same handlers over standard input and output, with the logs on standard error.
+
+```shell
+./mvnw package -DskipTests -pl examples/stdio -am
+cd examples/stdio
+cat requests.jsonl | java -Xlog:disable -Xlog:all=warning:stderr -jar target/example-stdio.jar
+```
+
+Requests: `requests.jsonl`, one JSON-RPC request per line.
+
+## Ports
+
+| Port | Used by |
+|------|---------|
+| 8093 | http |
+| 8094 | tasks |
+| 8095 | secured |
+| 8096 | Keycloak (secured) |
+| 6390 | Redis (tasks, `redis` profile) |
+| 5442 | PostgreSQL (tasks, `jdbc` profile) |
+
+## Tests
+
+`./mvnw -Pci verify` runs every example's fast tests. The Docker-backed integration tests (Redis,
+PostgreSQL, Keycloak) are skipped there; run them with `-Dexamples.skipITs=false`, as the Examples
+workflow does.

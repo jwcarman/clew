@@ -1,0 +1,3 @@
+Brief me on a day hike on ${trail}: ${miles} miles, rated ${difficulty}.
+I will hike at a ${pace:steady} pace.
+Tell me what to pack, when to start, and where to turn around if the weather changes.

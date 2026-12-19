@@ -1,0 +1,82 @@
+# Trailhead surveys over MCP. Run these in IntelliJ IDEA (or any JetBrains IDE) with the app running:
+# pick the "dev" environment, then run each request. These requests declare the tasks extension in
+# _meta, which is what lets survey_trail come back as a task instead of running in the call.
+
+### survey_trail: accepted as a task. The reply carries a taskId, saved for the next request.
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: survey_trail
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "survey_trail",
+    "arguments": {"trailId": "fernhollow-loop", "checkpoints": 3},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+> {%
+  client.global.set("taskId", response.body.result.taskId);
+%}
+
+### tasks/get: poll the task. Run it again until status is "completed"; the report is in result.
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tasks/get
+Mcp-Name: {{taskId}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tasks/get",
+  "params": {
+    "taskId": "{{taskId}}",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### survey_trail: checkpoints over the limit is a tool error, and no task is created
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: survey_trail
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "survey_trail",
+    "arguments": {"trailId": "fernhollow-loop", "checkpoints": 11},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### trail_status: an ordinary tool, answered in the same request
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: trail_status
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "trail_status",
+    "arguments": {"trailId": "heron-marsh"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
