@@ -52,6 +52,7 @@
         <module>clew-task-redis</module>
         <module>clew-task-jdbc</module>
         <module>clew-http</module>
+        <module>clew-oauth2</module>
         <module>clew-spring-boot-autoconfigure</module>
         <module>clew-streamable-http-spring-boot-starter</module>
         <module>clew-conformance</module>
@@ -71,6 +72,9 @@
         <testcontainers-redis.version>3.0.1</testcontainers-redis.version>
 
         <migratory.version>0.2.0</migratory.version>
+
+        <!-- The version spring-security-oauth2-jose depends on; Boot's BOM does not manage it. -->
+        <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
 
         <!-- SonarQube Cloud -->
         <sonar.organization>jwcarman</sonar.organization>
@@ -97,6 +101,12 @@
                 <groupId>org.jwcarman.migratory</groupId>
                 <artifactId>migratory-spring-boot-starter</artifactId>
                 <version>${migratory.version}</version>
+            </dependency>
+            <dependency>
+                <!-- Signs the test tokens of clew-oauth2 and the auto-configuration. -->
+                <groupId>com.nimbusds</groupId>
+                <artifactId>nimbus-jose-jwt</artifactId>
+                <version>${nimbus-jose-jwt.version}</version>
             </dependency>
             <!--
                 Liquibase (through migratory) and its own dependencies disagree on these Apache Commons
@@ -192,6 +202,11 @@
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-http</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-oauth2</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

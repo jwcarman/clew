@@ -1,0 +1,302 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.autoconfigure.oauth2;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import jakarta.servlet.Filter;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.security.interfaces.RSAPublicKey;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.ClewTestRunners;
+import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
+import org.jwcarman.clew.http.ClewIdentityResolver;
+import org.jwcarman.clew.oauth2.ClewOAuth2Configurer;
+import org.jwcarman.clew.oauth2.ClewOAuth2Settings;
+import org.jwcarman.clew.oauth2.JwtIdentityResolver;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
+import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ClewOAuth2AutoConfigurationTest {
+
+  private static final String RESOURCE = "https://mcp.example.com/mcp";
+  private static final String ISSUER = "https://issuer.example.com/realms/clew";
+  private static final String DEFAULT_CHAIN = "clewSecurityFilterChain";
+
+  private final WebApplicationContextRunner web =
+      ClewTestRunners.webApplicationContext()
+          .withConfiguration(
+              AutoConfigurations.of(
+                  ClewEngineAutoConfiguration.class,
+                  ClewHttpAutoConfiguration.class,
+                  ClewOAuth2AutoConfiguration.class,
+                  ServletWebSecurityAutoConfiguration.class,
+                  DispatcherServletAutoConfiguration.class,
+                  WebMvcAutoConfiguration.class))
+          .withUserConfiguration(Decoder.class);
+
+  private final WebApplicationContextRunner configured =
+      web.withPropertyValues(
+          "clew.oauth2.resource=" + RESOURCE,
+          "clew.oauth2.authorization-servers=" + ISSUER,
+          "clew.oauth2.scopes=mcp:tools,mcp:read",
+          "clew.oauth2.identity-claims=email");
+
+  /** The application's decoder, which trusts a key no test token is signed with. */
+  @Configuration(proxyBeanMethods = false)
+  static class Decoder {
+    @Bean
+    JwtDecoder jwtDecoder() throws NoSuchAlgorithmException {
+      KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+      generator.initialize(2048);
+      return NimbusJwtDecoder.withPublicKey((RSAPublicKey) generator.generateKeyPair().getPublic())
+          .build();
+    }
+  }
+
+  /** An application chain of its own. */
+  @Configuration(proxyBeanMethods = false)
+  static class OwnChain {
+    @Bean
+    SecurityFilterChain ownChain(HttpSecurity http) {
+      return http.authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll()).build();
+    }
+  }
+
+  /** An application identity resolver of its own. */
+  @Configuration(proxyBeanMethods = false)
+  static class OwnResolver {
+    @Bean
+    ClewIdentityResolver ownResolver() {
+      return request -> new ClewIdentity(null, "own", Map.of());
+    }
+  }
+
+  private static MockMvc mvc(AssertableWebApplicationContext context) {
+    return MockMvcBuilders.webAppContextSetup(context)
+        .addFilters(context.getBean("springSecurityFilterChain", Filter.class))
+        .build();
+  }
+
+  @Nested
+  class Conditions {
+
+    @Test
+    void with_clew_oauth2_the_security_beans_exist() {
+      configured.run(context -> {
+        assertThat(context).hasNotFailed();
+        assertThat(context).hasSingleBean(ClewOAuth2Settings.class);
+        assertThat(context).hasSingleBean(ClewOAuth2Configurer.class);
+        assertThat(context).hasBean(DEFAULT_CHAIN);
+        assertThat(context.getBean(ClewIdentityResolver.class))
+            .isInstanceOf(JwtIdentityResolver.class);
+      });
+    }
+
+    @Test
+    void without_clew_oauth2_no_security_bean_exists() {
+      web.withClassLoader(new FilteredClassLoader(ClewOAuth2Configurer.class))
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(ClewOAuth2Settings.class);
+            assertThat(context).doesNotHaveBean(ClewOAuth2Properties.class);
+            assertThat(context).doesNotHaveBean(DEFAULT_CHAIN);
+            assertThat(context.getBean(ClewIdentityResolver.class))
+                .isNotInstanceOf(JwtIdentityResolver.class);
+          });
+    }
+
+    @Test
+    void a_user_security_filter_chain_disables_the_default_one() {
+      configured
+          .withUserConfiguration(OwnChain.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(DEFAULT_CHAIN);
+            assertThat(context.getBeansOfType(SecurityFilterChain.class))
+                .containsOnlyKeys("ownChain");
+            assertThat(context).hasSingleBean(ClewOAuth2Configurer.class);
+          });
+    }
+
+    @Test
+    void a_user_identity_resolver_wins() {
+      configured
+          .withUserConfiguration(OwnResolver.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(ClewIdentityResolver.class);
+            assertThat(context).hasBean("ownResolver");
+          });
+    }
+  }
+
+  @Nested
+  class Settings {
+
+    @Test
+    void the_properties_and_the_http_path_bind() {
+      configured
+          .withPropertyValues("clew.http.path=/api/mcp")
+          .run(context -> {
+            ClewOAuth2Settings settings = context.getBean(ClewOAuth2Settings.class);
+            assertThat(settings.resource()).isEqualTo(RESOURCE);
+            assertThat(settings.authorizationServers()).containsExactly(ISSUER);
+            assertThat(settings.scopes()).containsExactly("mcp:tools", "mcp:read");
+            assertThat(settings.identityClaims()).containsExactly("email");
+            assertThat(settings.mcpPath()).isEqualTo("/api/mcp");
+          });
+    }
+
+    @Test
+    void the_authorization_servers_default_to_the_issuer_uri() {
+      web.withPropertyValues(
+              "clew.oauth2.resource=" + RESOURCE,
+              "spring.security.oauth2.resourceserver.jwt.issuer-uri=" + ISSUER)
+          .run(context ->
+              assertThat(context.getBean(ClewOAuth2Settings.class).authorizationServers())
+                  .containsExactly(ISSUER));
+    }
+
+    @Test
+    void configured_authorization_servers_win_over_the_issuer_uri() {
+      configured
+          .withPropertyValues(
+              "spring.security.oauth2.resourceserver.jwt.issuer-uri=https://other.example.com")
+          .run(context ->
+              assertThat(context.getBean(ClewOAuth2Settings.class).authorizationServers())
+                  .containsExactly(ISSUER));
+    }
+
+    @Test
+    void scopes_and_identity_claims_default_to_none() {
+      web.withPropertyValues(
+              "clew.oauth2.resource=" + RESOURCE, "clew.oauth2.authorization-servers=" + ISSUER)
+          .run(context -> {
+            ClewOAuth2Settings settings = context.getBean(ClewOAuth2Settings.class);
+            assertThat(settings.scopes()).isEmpty();
+            assertThat(settings.identityClaims()).isEmpty();
+          });
+    }
+
+    @Test
+    void a_missing_resource_fails_startup() {
+      web.withPropertyValues("clew.oauth2.authorization-servers=" + ISSUER)
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessageContaining("clew.oauth2.resource"));
+    }
+
+    @Test
+    void no_authorization_server_fails_startup() {
+      web.withPropertyValues("clew.oauth2.resource=" + RESOURCE)
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessageContaining("clew.oauth2.authorization-servers"));
+    }
+
+    @Test
+    void offline_access_fails_startup() {
+      configured
+          .withPropertyValues("clew.oauth2.scopes=offline_access")
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .isInstanceOf(IllegalStateException.class)
+                  .hasMessageContaining("clew.oauth2.scopes"));
+    }
+  }
+
+  @Nested
+  class The_default_chain {
+
+    @Test
+    void serves_the_metadata_to_anyone() {
+      configured.run(context -> {
+        MvcResult result =
+            mvc(context).perform(get("/.well-known/oauth-protected-resource/mcp")).andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(result.getResponse().getContentAsString()).contains(RESOURCE).contains(ISSUER);
+      });
+    }
+
+    @Test
+    void challenges_a_call_without_a_token() {
+      configured.run(context -> {
+        MvcResult result = mvc(context).perform(post("/mcp").content("{}")).andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(401);
+        assertThat(result.getResponse().getHeader("WWW-Authenticate"))
+            .isEqualTo(
+                "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/mcp\", scope=\"mcp:tools mcp:read\"");
+      });
+    }
+
+    @Test
+    void follows_the_http_path() {
+      configured
+          .withPropertyValues("clew.http.path=/api/mcp")
+          .run(context -> {
+            MvcResult result = mvc(context).perform(post("/api/mcp").content("{}")).andReturn();
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(401);
+            assertThat(result.getResponse().getHeader("WWW-Authenticate"))
+                .contains("/.well-known/oauth-protected-resource/api/mcp\"");
+          });
+    }
+
+    @Test
+    void authenticates_every_other_request() {
+      configured.run(context -> {
+        MvcResult result = mvc(context).perform(get("/anything")).andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(401);
+      });
+    }
+  }
+}

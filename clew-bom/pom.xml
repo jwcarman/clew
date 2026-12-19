@@ -72,6 +72,11 @@
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-oauth2</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-spring-boot-autoconfigure</artifactId>
                 <version>${project.version}</version>
             </dependency>

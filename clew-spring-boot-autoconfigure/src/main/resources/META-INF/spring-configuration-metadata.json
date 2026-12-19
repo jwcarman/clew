@@ -34,6 +34,11 @@
       "name": "clew.banner",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
+      "name": "clew.oauth2",
+      "type": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
     }
   ],
   "properties": [
@@ -211,6 +216,30 @@
       "description": "Whether to log the startup banner when the application is ready.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
       "defaultValue": true
+    },
+    {
+      "name": "clew.oauth2.resource",
+      "type": "java.lang.String",
+      "description": "This server's resource identifier (RFC 8707), which every token's aud must contain exactly: an absolute https URI, or http on localhost or 127.0.0.1. Required with clew-oauth2.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
+    },
+    {
+      "name": "clew.oauth2.authorization-servers",
+      "type": "java.util.List<java.lang.String>",
+      "description": "The authorization servers whose tokens this server accepts, listed in the protected resource metadata; when unset, spring.security.oauth2.resourceserver.jwt.issuer-uri.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
+    },
+    {
+      "name": "clew.oauth2.scopes",
+      "type": "java.util.List<java.lang.String>",
+      "description": "The scopes the protected resource metadata and the WWW-Authenticate challenges advertise; never offline_access.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
+    },
+    {
+      "name": "clew.oauth2.identity-claims",
+      "type": "java.util.List<java.lang.String>",
+      "description": "The token claims copied into the caller's ClewIdentity; none when unset.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
     }
   ],
   "hints": []
