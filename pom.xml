@@ -73,6 +73,9 @@
 
         <migratory.version>0.2.0</migratory.version>
 
+        <!-- 4.x is built on Testcontainers 2.0.5, the version Spring Boot manages. -->
+        <testcontainers-keycloak.version>4.4.1</testcontainers-keycloak.version>
+
         <!-- SonarQube Cloud -->
         <sonar.organization>jwcarman</sonar.organization>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
@@ -93,6 +96,11 @@
                 <groupId>com.redis</groupId>
                 <artifactId>testcontainers-redis</artifactId>
                 <version>${testcontainers-redis.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.dasniko</groupId>
+                <artifactId>testcontainers-keycloak</artifactId>
+                <version>${testcontainers-keycloak.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.migratory</groupId>
