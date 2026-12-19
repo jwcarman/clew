@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.internal;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.UnaryOperator;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
@@ -29,16 +30,33 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
  * throw {@link IllegalStateException}. That keeps the delegate single-threaded, so the contract
  * need not require a thread-safe sink, and it makes a check-then-act race between {@code notify}
  * and {@code respond} impossible without locks.
+ *
+ * <p>Every response it passes on goes through its {@code finish} step first, whoever sends it, the
+ * engine or a handler, so a final response is finished (stamped with the server info, say) once and
+ * in one place.
  */
 public final class GuardedSink implements ResponseSink {
 
   private final ResponseSink delegate;
+  private final UnaryOperator<JsonRpcResponse> finish;
   private final Thread owner = Thread.currentThread();
   private final AtomicBoolean responded = new AtomicBoolean();
 
-  /** Wraps the transport's sink for one request; must be created on the request thread. */
+  /**
+   * Wraps the transport's sink for one request, passing responses on as they are; must be created
+   * on the request thread.
+   */
   public GuardedSink(ResponseSink delegate) {
+    this(delegate, UnaryOperator.identity());
+  }
+
+  /**
+   * Wraps the transport's sink for one request, passing each response on as {@code finish} returns
+   * it; must be created on the request thread.
+   */
+  public GuardedSink(ResponseSink delegate, UnaryOperator<JsonRpcResponse> finish) {
     this.delegate = delegate;
+    this.finish = finish;
   }
 
   @Override
@@ -64,7 +82,7 @@ public final class GuardedSink implements ResponseSink {
     if (!responded.compareAndSet(false, true)) {
       return false;
     }
-    delegate.respond(r);
+    delegate.respond(finish.apply(r));
     return true;
   }
 

@@ -811,6 +811,37 @@ class ClewEngineTest {
     }
 
     @Test
+    void a_response_the_handler_sends_through_its_sink_carries_server_info() {
+      registry.register(
+          "self",
+          (p, ctx, s) -> {
+            s.respond(new JsonRpcResult(NODES.numberNode(7), NODES.objectNode().put("ok", true)));
+            return NODES.objectNode();
+          });
+
+      stamping.handle(request("self"), CTX, sink);
+
+      assertThat(sink.responses()).hasSize(1);
+      JsonNode result = ((JsonRpcResult) sink.responses().get(0)).result();
+      assertThat(result.get("ok").asBoolean()).isTrue();
+      assertThat(result.get("_meta").get(KEY)).isEqualTo(info);
+    }
+
+    @Test
+    void an_error_the_handler_sends_through_its_sink_carries_server_info() {
+      registry.register(
+          "self",
+          (p, ctx, s) -> {
+            s.respond(new JsonRpcError(NODES.numberNode(7), -1, "own", null));
+            return NODES.objectNode();
+          });
+
+      stamping.handle(request("self"), CTX, sink);
+
+      assertThat(onlyError().data().get("_meta").get(KEY)).isEqualTo(info);
+    }
+
+    @Test
     void an_engine_without_server_info_adds_nothing() {
       JsonNode result = NODES.objectNode().put("ok", true);
       registry.register("ping", (p, ctx, s) -> result);

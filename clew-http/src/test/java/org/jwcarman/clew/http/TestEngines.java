@@ -170,7 +170,8 @@ final class TestEngines {
   /**
    * Returns an engine with the tools, {@code test/notify}, {@code test/principal} (echoes the
    * context's principal), {@code test/param-headers} (echoes the context's {@code Mcp-Param-*}
-   * headers), {@code test/fail}, {@code test/error} and the extras.
+   * headers), {@code test/fail}, {@code test/error}, {@code test/notify-then-error} (notifies, then
+   * fails with an {@link Error}) and the extras.
    */
   static ClewEngine create(Consumer<MethodRegistry> extras) {
     return create(extras, null);
@@ -222,6 +223,13 @@ final class TestEngines {
         "test/error",
         (params, ctx, sink) -> {
           throw new AssertionError("an Error, not an Exception");
+        });
+    methods.register(
+        "test/notify-then-error",
+        (params, ctx, sink) -> {
+          sink.notify(
+              new JsonRpcNotification("notifications/progress", JSON.readTree("{\"progress\":1}")));
+          throw new AssertionError("an Error after the stream switched to SSE");
         });
     extras.accept(methods);
     return new ClewEngine(methods, serverInfo);

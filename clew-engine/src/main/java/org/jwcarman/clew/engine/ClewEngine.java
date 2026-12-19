@@ -60,12 +60,13 @@ import tools.jackson.databind.node.ObjectNode;
  * rule.
  *
  * <p>When the engine has a server info it adds it, under {@code
- * _meta["io.modelcontextprotocol/serverInfo"]}, to every final response. A result gets it in its
- * own {@code _meta}; an error gets it in {@code data._meta}, since a JSON-RPC error has no {@code
- * _meta} of its own. It is merged into what is there and never replaces it, and a response whose
- * result, data or {@code _meta} is not an object is left as it is, unstamped, since there is
- * nowhere to put it. Notifications never carry it. The one-argument constructor makes an engine
- * that sends no server info.
+ * _meta["io.modelcontextprotocol/serverInfo"]}, to every final response, whether the engine sends
+ * it or a handler sends it through its sink. A result gets it in its own {@code _meta}; an error
+ * gets it in {@code data._meta}, since a JSON-RPC error has no {@code _meta} of its own. It is
+ * merged into what is there and never replaces it, and a response whose result, data or {@code
+ * _meta} is not an object is left as it is, unstamped, since there is nowhere to put it.
+ * Notifications never carry it. The one-argument constructor makes an engine that sends no server
+ * info.
  */
 public final class ClewEngine {
 
@@ -137,14 +138,14 @@ public final class ClewEngine {
   }
 
   private void handleRequest(JsonRpcRequest request, RequestContext ctx, ResponseSink transport) {
-    GuardedSink sink = new GuardedSink(transport);
+    GuardedSink sink = new GuardedSink(transport, this::withServerInfo);
     JsonRpcResponse response;
     try {
       response = dispatch(request, ctx, sink);
     } catch (RuntimeException e) {
       response = failureResponse(request, e, sink);
     }
-    if (response != null && !sink.tryRespond(withServerInfo(response)) && LOG.isWarnEnabled()) {
+    if (response != null && !sink.tryRespond(response) && LOG.isWarnEnabled()) {
       LOG.warn(
           "Handler for {} already responded; engine response dropped",
           LogSafe.clientString(request.method()));
@@ -198,7 +199,11 @@ public final class ClewEngine {
    * Returns {@code response} with the server info added as described in the class comment, or
    * {@code response} itself if this engine has none. A transport that writes a JSON-RPC body of its
    * own, such as an error for a message that never reached the engine, passes it through here so
-   * that every body carries the same server info.
+   * that every body carries the same server info. A reply that is only an HTTP status with no body
+   * (such as a 403, 406, 413 or 415) has nowhere to carry it and is sent without it. Calling this
+   * again on its own result changes nothing.
+   *
+   * <p>The returned tree shares the server info node with every other response: do not modify it.
    */
   public JsonRpcResponse withServerInfo(JsonRpcResponse response) {
     if (serverInfo == null) {

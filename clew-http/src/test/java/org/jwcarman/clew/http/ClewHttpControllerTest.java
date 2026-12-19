@@ -407,6 +407,23 @@ class ClewHttpControllerTest {
     }
 
     @Test
+    void an_internal_error_for_a_request_left_unanswered_carries_server_info() throws Exception {
+      assertThat(stampedBy(tool("stray-interrupt"))).isEqualTo(info);
+    }
+
+    @Test
+    void an_error_after_the_stream_switched_to_sse_carries_server_info() throws Exception {
+      MockHttpServletResponse response = exchange(stamping(), call("test/notify-then-error"));
+
+      assertThat(response.getContentType()).startsWith("text/event-stream");
+      List<String> events = List.of(response.getContentAsString().split("\n\n"));
+      assertThat(events).hasSize(2);
+      JsonNode error = TestEngines.JSON.readTree(events.get(1).substring(EVENT_PREFIX.length()));
+      assertThat(error.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.path("error").path("data").path("_meta").path(KEY)).isEqualTo(info);
+    }
+
+    @Test
     void server_info_rides_on_sse_final_responses_only() throws Exception {
       MockHttpServletResponse response = exchange(stamping(), call("test/notify"));
 
