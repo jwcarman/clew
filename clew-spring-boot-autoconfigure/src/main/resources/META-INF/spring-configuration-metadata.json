@@ -76,8 +76,32 @@
     {
       "name": "clew.server.icons",
       "type": "java.util.List<org.jwcarman.clew.autoconfigure.ClewProperties$Icon>",
-      "description": "The server's icons, sent in the server's identity (serverInfo.icons); none by default. Each src must be an https: or data: URI, or startup fails.",
+      "description": "The server's icons, sent in the server's identity (serverInfo.icons); none by default. They appear in the server/discover result only. Each src must be an https: URI or a data:image/ URI, or startup fails.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
+    },
+    {
+      "name": "clew.server.icons[].src",
+      "type": "java.lang.String",
+      "description": "The icon's location: an https: URI with a host, or a data:image/... URI that embeds the image, at most 64 KiB. Clients render an SVG image, which can carry script; clew does not sanitise it.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
+    },
+    {
+      "name": "clew.server.icons[].mime-type",
+      "type": "java.lang.String",
+      "description": "The icon's MIME type, such as image/png; none by default.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
+    },
+    {
+      "name": "clew.server.icons[].sizes",
+      "type": "java.util.List<java.lang.String>",
+      "description": "The sizes the icon is available in, each <width>x<height> in positive whole numbers, such as 48x48, or any; none by default.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
+    },
+    {
+      "name": "clew.server.icons[].theme",
+      "type": "java.lang.String",
+      "description": "The theme the icon is meant for, light or dark; none by default.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
     },
     {
       "name": "clew.http.path",

@@ -74,29 +74,86 @@ class IconSourcesTest {
         "file:///etc/passwd",
         "javascript:alert(1)",
         "//a.test/x",
-        ""
+        "",
+        "https:foo",
+        "https:///x",
+        "https:/x",
+        "data:foo",
+        "data:text/plain,hi",
+        "data:image/png;base64",
+        "data:image/,x"
       })
-  void a_src_that_is_not_https_or_data_is_rejected(String src) {
+  void a_src_that_is_not_a_https_with_host_or_an_image_data_uri_is_rejected(String src) {
     assertThatThrownBy(() -> IconSources.icon("Tool method x.y", src, "", List.of(), ""))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Tool method x.y")
-        .hasMessageContaining("https: or data:");
+        .hasMessageContaining(" src")
+        .hasMessageNotContaining("'" + src + "'")
+        .hasNoCause();
   }
 
   @Test
-  void a_src_that_is_not_a_uri_is_rejected() {
-    assertThatThrownBy(() -> IconSources.icon("Tool method x.y", "not a uri", "", List.of(), ""))
+  void a_src_that_is_not_a_uri_is_rejected_without_echoing_it_or_a_cause() {
+    assertThatThrownBy(
+            () -> IconSources.icon("Tool method x.y", "not a secret-token", "", List.of(), ""))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("not a valid URI");
+        .hasMessageContaining("not a valid URI")
+        .hasMessageNotContaining("secret-token")
+        .hasNoCause();
   }
 
   @Test
-  void a_hostile_src_is_cleaned_and_cut_in_the_message() {
-    String src = "ftp://a.test/\n" + "x".repeat(200);
+  void a_rejected_src_is_never_in_the_message() {
+    assertThatThrownBy(
+            () -> IconSources.icon("Tool method x.y", "ftp://a.test/\nsecret", null, null, null))
+        .hasMessageNotContaining("secret")
+        .hasMessageNotContaining("ftp");
+  }
 
-    assertThatThrownBy(() -> IconSources.icon("Tool method x.y", src, null, null, null))
-        .hasMessageNotContaining("\n" + "x")
-        .hasMessageContaining("...");
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://a.test/i.png",
+        "HTTPS://a.test/i.png",
+        "Data:image/png;base64,AAAA",
+        "data:image/svg+xml,%3Csvg%2F%3E",
+        "data:image/svg+xml;charset=utf-8;base64,AAAA"
+      })
+  void https_with_a_host_and_image_data_uris_are_accepted(String src) {
+    assertThat(IconSources.icon("s", src, null, null, null).src()).isEqualTo(src);
+  }
+
+  @Test
+  void a_data_uri_over_64_kib_is_rejected_and_one_at_the_limit_is_not() {
+    String prefix = "data:image/png;base64,";
+    String atLimit = prefix + "A".repeat(64 * 1024 - prefix.length());
+
+    assertThat(IconSources.icon("s", atLimit, null, null, null).src()).isEqualTo(atLimit);
+    assertThatThrownBy(() -> IconSources.icon("s", atLimit + "A", null, null, null))
+        .hasMessageContaining("64 KiB");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"48x48", "any", "1x1", "512x256"})
+  void well_formed_sizes_are_accepted(String size) {
+    assertThat(IconSources.icon("s", "https://a.test/i", null, List.of(size), null).sizes())
+        .containsExactly(size);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0x10", "10x0", "10", "axb", "48X48", "48x48x48", "-1x4", "ANY", ""})
+  void malformed_sizes_are_rejected(String size) {
+    assertThatThrownBy(() ->
+            IconSources.icon("Tool method x.y", "https://a.test/i", null, List.of(size), null))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Tool method x.y")
+        .hasMessageContaining("<width>x<height>");
+  }
+
+  @Test
+  void a_theme_is_cleaned_in_the_message() {
+    assertThatThrownBy(() -> IconSources.icon("s", "https://a.test/i", null, null, "bad\ntheme"))
+        .hasMessageNotContaining("\n");
   }
 
   @Test
@@ -104,11 +161,5 @@ class IconSourcesTest {
     assertThatThrownBy(() ->
             IconSources.icon("Tool method x.y", "https://a.test/i.png", "", List.of(), "sepia"))
         .hasMessageContaining("sepia");
-  }
-
-  @Test
-  void the_scheme_is_matched_ignoring_case() {
-    assertThat(IconSources.icon("s", "HTTPS://a.test/i.png", null, null, null).src())
-        .isEqualTo("HTTPS://a.test/i.png");
   }
 }

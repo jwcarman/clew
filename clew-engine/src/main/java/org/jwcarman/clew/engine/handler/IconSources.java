@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.model.Icon;
 
@@ -30,8 +31,17 @@ import org.jwcarman.clew.model.Icon;
  */
 public final class IconSources {
 
-  private static final Set<String> SAFE_SCHEMES = Set.of("https", "data");
   private static final Set<String> THEMES = Set.of("light", "dark");
+
+  /** The most characters a {@code data:} URI may have: it rides on every list result. */
+  private static final int MAX_DATA_URI = 64 * 1024;
+
+  /** {@code data:image/<subtype>[;parameter...],<payload>}: an image media type and a comma. */
+  private static final Pattern IMAGE_DATA =
+      Pattern.compile(
+          "data:image/[^/;,\\s]+(;[^,]*)?,.*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+  private static final Pattern SIZE = Pattern.compile("[1-9]\\d*x[1-9]\\d*|any");
 
   private IconSources() {}
 
@@ -56,7 +66,8 @@ public final class IconSources {
 
   /**
    * Returns one validated wire icon; an empty {@code mimeType}, {@code sizes} or {@code theme} is
-   * left out.
+   * left out. A rejection names {@code subject} and the reason but never the {@code src}, which may
+   * be hostile or very large.
    *
    * @param subject starts the startup error, naming what declared the icon
    * @throws IllegalStateException as {@link #of(String, ClewIcon[])}
@@ -66,7 +77,11 @@ public final class IconSources {
     requireSafe(subject, src);
     if (theme != null && !theme.isEmpty() && !THEMES.contains(theme)) {
       throw new IllegalStateException(
-          "%s has the theme '%s', but a theme is 'light' or 'dark'".formatted(subject, theme));
+          "%s has the theme '%s', but a theme is 'light' or 'dark'"
+              .formatted(subject, printable(theme)));
+    }
+    if (sizes != null) {
+      sizes.forEach(size -> requireSize(subject, size));
     }
     return new Icon(
         src,
@@ -75,27 +90,56 @@ public final class IconSources {
         theme == null || theme.isEmpty() ? null : theme);
   }
 
-  private static void requireSafe(String subject, String src) {
-    String scheme;
-    try {
-      scheme = new URI(src).getScheme();
-    } catch (URISyntaxException e) {
+  private static void requireSize(String subject, String size) {
+    if (!SIZE.matcher(size).matches()) {
       throw new IllegalStateException(
-          "%s has the src '%s', which is not a valid URI: %s"
-              .formatted(subject, printable(src), e.getReason()),
-          e);
-    }
-    if (scheme == null || !SAFE_SCHEMES.contains(scheme.toLowerCase(Locale.ROOT))) {
-      throw new IllegalStateException(
-          "%s has the src '%s', but an icon src must be an https: or data: URI"
-              .formatted(subject, printable(src)));
+          "%s has the size '%s', but a size is <width>x<height> in positive whole numbers, or 'any'"
+              .formatted(subject, printable(size)));
     }
   }
 
-  /** The text with control characters replaced, so a hostile value cannot forge a log line. */
+  private static void requireSafe(String subject, String src) {
+    URI uri;
+    try {
+      uri = new URI(src);
+    } catch (URISyntaxException ignored) {
+      // Not chained: the exception's message repeats the raw input.
+      throw new IllegalStateException("%s has a src that is not a valid URI".formatted(subject));
+    }
+    String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+    switch (scheme) {
+      case "https" -> {
+        if (uri.getHost() == null) {
+          throw new IllegalStateException(
+              ("%s has an https: src with no host; give an absolute URI such as"
+                      + " https://example.com/icon.png")
+                  .formatted(subject));
+        }
+      }
+      case "data" -> requireImageData(subject, src);
+      default ->
+          throw new IllegalStateException(
+              "%s has a src that is not an https: or data: URI".formatted(subject));
+    }
+  }
+
+  private static void requireImageData(String subject, String src) {
+    if (src.length() > MAX_DATA_URI) {
+      throw new IllegalStateException(
+          ("%s has a data: src over 64 KiB, which would ride on every list result; serve the"
+                  + " image over https: instead")
+              .formatted(subject));
+    }
+    if (!IMAGE_DATA.matcher(src).matches()) {
+      throw new IllegalStateException(
+          "%s has a data: src that is not data:image/<type>[;parameters],<data>"
+              .formatted(subject));
+    }
+  }
+
+  /** The text with control characters replaced and cut short, so it cannot forge a log line. */
   private static String printable(String text) {
-    return text.length() > 80
-        ? text.substring(0, 80).replaceAll("\\p{Cntrl}", "?") + "..."
-        : text.replaceAll("\\p{Cntrl}", "?");
+    String cut = text.length() > 40 ? text.substring(0, 40) + "..." : text;
+    return cut.replaceAll("\\p{Cntrl}", "?");
   }
 }

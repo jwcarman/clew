@@ -29,12 +29,15 @@ import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
+import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
@@ -169,6 +172,20 @@ class ClewHintsAndIconsTest {
     @Override
     public void respond(JsonRpcResponse r) {
       // nothing is sent in these tests
+    }
+  }
+
+  private static final class CapturingSink implements ResponseSink {
+    private JsonRpcResponse response;
+
+    @Override
+    public void notify(JsonRpcNotification n) {
+      // only the final response is looked at
+    }
+
+    @Override
+    public void respond(JsonRpcResponse r) {
+      response = r;
     }
   }
 
@@ -311,6 +328,30 @@ class ClewHintsAndIconsTest {
     }
 
     @Test
+    void server_icons_are_not_stamped_on_other_responses() {
+      runner
+          .withBean(Hinted.class)
+          .withPropertyValues("clew.server.name=orders", "clew.server.icons[0].src=" + PNG)
+          .run(context -> {
+            CapturingSink sink = new CapturingSink();
+            context
+                .getBean(ClewEngine.class)
+                .handle(
+                    new JsonRpcRequest(
+                        JsonNodeFactory.instance.numberNode(1), "tools/list", JSON.readTree("{}")),
+                    CTX,
+                    sink);
+            JsonNode info =
+                ((JsonRpcResult) sink.response)
+                    .result()
+                    .get("_meta")
+                    .get("io.modelcontextprotocol/serverInfo");
+            assertThat(info.get("name").asString()).isEqualTo("orders");
+            assertThat(info.has("icons")).isFalse();
+          });
+    }
+
+    @Test
     void no_server_icons_omits_the_field() {
       runner.run(context ->
           assertThat(
@@ -325,7 +366,7 @@ class ClewHintsAndIconsTest {
     void an_unsafe_icon_src_fails_startup() {
       assertThat(startupFailure(runner.withBean(HttpIcon.class)))
           .contains(HttpIcon.class.getName() + ".insecure")
-          .contains("http://example.com/plain.png");
+          .doesNotContain("http://example.com/plain.png");
       assertThat(startupFailure(runner.withBean(ScriptIcon.class)))
           .contains(ScriptIcon.class.getName() + ".script");
       assertThat(startupFailure(runner.withBean(BrokenIcon.class)))

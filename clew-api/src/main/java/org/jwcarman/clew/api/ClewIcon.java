@@ -28,9 +28,13 @@ import java.lang.annotation.Target;
  * annotation ({@link ClewTool}, {@link ClewPrompt}, {@link ClewResource} or {@link
  * ClewResourceTemplate}); on any other method it is ignored.
  *
- * <p>The {@link #src()} must be an {@code https:} or a {@code data:} URI; anything else, including
- * a plain {@code http:} one, fails startup naming the handler. The server's own icons are set with
- * {@code clew.server.icons}.
+ * <p>The {@link #src()} must be an {@code https:} URI with a host, or a {@code data:} URI of an
+ * image ({@code data:image/<type>[;parameters],<data>}) of at most 64 KiB, because it rides on
+ * every list result; anything else, including a plain {@code http:} one, fails startup naming the
+ * handler and the reason. The server's own icons are set with {@code clew.server.icons}.
+ *
+ * <p>An SVG icon ({@code image/svg+xml}) can carry script. Clients render it, and clew does not
+ * sanitise it: embed only images you trust.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -38,14 +42,18 @@ import java.lang.annotation.Target;
 @Repeatable(ClewIcons.class)
 public @interface ClewIcon {
 
-  /** The icon's location: an {@code https:} URI, or a {@code data:} URI that embeds the image. */
+  /**
+   * The icon's location: an {@code https:} URI with a host, or a {@code data:image/...} URI that
+   * embeds the image, at most 64 KiB.
+   */
   String src();
 
   /** The icon's MIME type, such as {@code image/png}; empty means not stated. */
   String mimeType() default "";
 
   /**
-   * The sizes the icon is available in, such as {@code 48x48}, or {@code any}; empty means none.
+   * The sizes the icon is available in, each {@code <width>x<height>} in positive whole numbers
+   * (such as {@code 48x48}) or {@code any}; empty means none.
    */
   String[] sizes() default {};
 

@@ -181,6 +181,7 @@ class ClewConfigurationMetadataTest {
     void the_metadata_lists_exactly_the_record_components() throws Exception {
       Set<String> expected = new TreeSet<>();
       addComponents(expected, "clew.server.", ClewProperties.Server.class);
+      addComponents(expected, "clew.server.icons[].", ClewProperties.Icon.class);
       addComponents(expected, "clew.http.", ClewProperties.Http.class);
       addComponents(expected, "clew.replay.", ClewProperties.Replay.class);
       addComponents(expected, "clew.tasks.", ClewProperties.Tasks.class);
@@ -268,6 +269,7 @@ class ClewConfigurationMetadataTest {
     void each_listed_type_is_the_record_components_type() throws Exception {
       Map<String, String> expected = new HashMap<>();
       addTypes(expected, "clew.server.", ClewProperties.Server.class);
+      addTypes(expected, "clew.server.icons[].", ClewProperties.Icon.class);
       addTypes(expected, "clew.http.", ClewProperties.Http.class);
       addTypes(expected, "clew.replay.", ClewProperties.Replay.class);
       addTypes(expected, "clew.tasks.", ClewProperties.Tasks.class);

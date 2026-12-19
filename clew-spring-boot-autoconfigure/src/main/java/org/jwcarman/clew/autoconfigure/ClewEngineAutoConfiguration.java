@@ -346,7 +346,9 @@ public class ClewEngineAutoConfiguration {
 
   /**
    * The engine. Unless {@code clew.server.include-server-info} is {@code false} it adds the server
-   * info, the same value {@code server/discover} reports, to every final response.
+   * info to every final response: the name, version and title that {@code server/discover} reports,
+   * without the icons, which only {@code server/discover} carries so that an embedded image never
+   * rides on every response.
    */
   @Bean
   ClewEngine clewEngine(
@@ -354,7 +356,11 @@ public class ClewEngineAutoConfiguration {
     if (!properties.server().includeServerInfo()) {
       return new ClewEngine(methods);
     }
-    return new ClewEngine(methods, WIRE.valueToTree(identity.serverInfo()));
+    Implementation info = identity.serverInfo();
+    Implementation withoutIcons =
+        new Implementation(
+            info.name(), info.title(), info.version(), info.description(), info.websiteUrl(), null);
+    return new ClewEngine(methods, WIRE.valueToTree(withoutIcons));
   }
 
   @Bean
