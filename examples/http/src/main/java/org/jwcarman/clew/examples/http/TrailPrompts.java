@@ -54,6 +54,7 @@ public class TrailPrompts {
     values.put("trail", trail.name());
     values.put("miles", trail.miles());
     values.put("difficulty", trail.difficulty());
+    // Left out when absent, so the template's ${pace:steady} default applies.
     pace.ifPresent(value -> values.put("pace", value));
     return briefing.render(values);
   }

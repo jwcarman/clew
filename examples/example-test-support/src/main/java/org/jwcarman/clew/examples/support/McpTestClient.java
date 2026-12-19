@@ -46,7 +46,7 @@ public final class McpTestClient {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String TASKS = "io.modelcontextprotocol/tasks";
-  private static final String META = "io.modelcontextprotocol/";
+  private static final String META_PREFIX = "io.modelcontextprotocol/";
   private static final Set<String> TERMINAL = Set.of("completed", "failed", "cancelled");
   private static final Duration TASK_DEADLINE = Duration.ofSeconds(30);
 
@@ -81,8 +81,8 @@ public final class McpTestClient {
     capabilities.putObject("elicitation");
     capabilities.putObject("extensions").putObject(TASKS);
     ObjectNode meta = params.putObject("_meta");
-    meta.put(META + "protocolVersion", ProtocolVersion.CURRENT);
-    meta.set(META + "clientCapabilities", capabilities);
+    meta.put(META_PREFIX + "protocolVersion", ProtocolVersion.CURRENT);
+    meta.set(META_PREFIX + "clientCapabilities", capabilities);
     ObjectNode body = JSON.createObjectNode();
     body.put("jsonrpc", "2.0");
     body.put("id", 1);
@@ -126,10 +126,7 @@ public final class McpTestClient {
 
   /** Sends {@code tools/call} for {@code tool} with {@code arguments}. */
   public McpResponse callTool(String tool, Map<String, Object> arguments) {
-    ObjectNode params = JSON.createObjectNode();
-    params.put("name", tool);
-    params.set("arguments", JSON.valueToTree(arguments));
-    return send("tools/call", tool, params);
+    return send("tools/call", tool, toolParams(tool, arguments));
   }
 
   /**
@@ -141,12 +138,17 @@ public final class McpTestClient {
       Map<String, Object> arguments,
       String requestState,
       Map<String, Object> inputResponses) {
-    ObjectNode params = JSON.createObjectNode();
-    params.put("name", tool);
-    params.set("arguments", JSON.valueToTree(arguments));
+    ObjectNode params = toolParams(tool, arguments);
     params.put("requestState", requestState);
     params.set("inputResponses", JSON.valueToTree(inputResponses));
     return send("tools/call", tool, params);
+  }
+
+  private static ObjectNode toolParams(String tool, Map<String, Object> arguments) {
+    ObjectNode params = JSON.createObjectNode();
+    params.put("name", tool);
+    params.set("arguments", JSON.valueToTree(arguments));
+    return params;
   }
 
   /**

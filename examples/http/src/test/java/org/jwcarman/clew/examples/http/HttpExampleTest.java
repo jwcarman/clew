@@ -34,7 +34,14 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.databind.JsonNode;
 
 /** Drives the running Trailhead server with real MCP requests over HTTP. */
-@SpringBootTest(webEnvironment = RANDOM_PORT, properties = "spring.main.banner-mode=off")
+@SpringBootTest(
+    webEnvironment = RANDOM_PORT,
+    properties = {
+      "spring.main.banner-mode=off",
+      "logging.level.root=WARN",
+      // A fixed key for the test only: real apps generate their own (openssl rand -base64 32).
+      "clew.replay.active-key=ACV4YqiQ6/Jo8fQZFeHDQFWqX538EydlODrKpQhHR2U="
+    })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class HttpExampleTest {
 
@@ -86,6 +93,35 @@ class HttpExampleTest {
           .contains("Heron Marsh")
           .contains("Forecast: clear")
           .contains("Route: 4 miles");
+    }
+  }
+
+  @Nested
+  class UnknownTrails {
+
+    @Test
+    void plan_hike_for_an_unknown_trail_is_a_tool_error() {
+      JsonNode result = client.callTool("plan_hike", Map.of("trailId", "nowhere")).result();
+
+      assertThat(result.path("isError").asBoolean()).isTrue();
+      assertThat(text(result)).contains("trails://index");
+    }
+
+    @Test
+    void a_resource_for_an_unknown_trail_is_not_found() {
+      assertThat(client.readResource("trails://nowhere").error().path("message").asString())
+          .isEqualTo("Resource not found");
+    }
+
+    @Test
+    void a_briefing_for_an_unknown_trail_is_invalid_params() {
+      assertThat(
+              client
+                  .getPrompt("hike_briefing", Map.of("trailId", "nowhere"))
+                  .error()
+                  .path("code")
+                  .asInt())
+          .isEqualTo(-32602);
     }
   }
 
@@ -146,7 +182,20 @@ class HttpExampleTest {
 
       JsonNode result = client.callTool(TOOL, Map.of(), requestState, answer).result();
 
-      assertThat(text(result)).contains("Lantern Gap").contains("3");
+      assertThat(text(result)).isEqualTo("Permit requested for 3 at Lantern Gap on 2027-05-01.");
+    }
+
+    @Test
+    void declining_the_form_requests_no_permit() {
+      String requestState =
+          client.callTool(TOOL, Map.of()).result().path("requestState").asString();
+
+      JsonNode result =
+          client
+              .callTool(TOOL, Map.of(), requestState, Map.of("permit", Map.of("action", "decline")))
+              .result();
+
+      assertThat(text(result)).isEqualTo("No permit requested.");
     }
   }
 

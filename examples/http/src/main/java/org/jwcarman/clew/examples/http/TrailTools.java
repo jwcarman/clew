@@ -37,7 +37,10 @@ public class TrailTools {
     this.catalog = catalog;
   }
 
-  /** A tool is a public method on a bean. Its record parameter becomes the input schema. */
+  /**
+   * A tool is a public method on a bean. Each parameter is an argument named after it, so the
+   * record nests under {@code query}: {@code {"query": {"difficulty": "EASY"}}}.
+   */
   @ClewTool(
       name = "find_trails",
       description = "Finds trails by region, length or difficulty; every filter is optional",
@@ -48,7 +51,8 @@ public class TrailTools {
 
   /**
    * Each {@code ctx.step} runs once and is journaled, so if the request is replayed the finished
-   * steps are not repeated. {@code ctx.progress} tells the client how far along the work is.
+   * steps are not repeated. {@code ctx.progress} tells the client how far along the work is, when
+   * it asked with a progress token.
    */
   @ClewTool(name = "plan_hike", description = "Plans a day hike: the forecast and the route")
   public String planHike(

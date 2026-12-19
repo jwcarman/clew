@@ -7,13 +7,16 @@ Docker or any other service.
 
 ## Run it
 
-From this directory:
+From the root of a fresh clone, build the clew modules this example needs once, then run it:
 
 ```shell
+./mvnw install -DskipTests -pl examples/http -am
+cd examples/http
 ../../mvnw spring-boot:run
 ```
 
-The server listens on <http://localhost:8093/mcp>. Run its tests with `../../mvnw test`.
+The server listens on <http://localhost:8093/mcp>. Run its tests, from this directory, with
+`../../mvnw test`.
 
 ## The pom, outside this repo
 
@@ -70,16 +73,6 @@ project, this standalone `pom.xml` builds the same app:
       <artifactId>jspecify</artifactId>
     </dependency>
 
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.assertj</groupId>
-      <artifactId>assertj-core</artifactId>
-      <scope>test</scope>
-    </dependency>
   </dependencies>
 
   <build>
@@ -93,8 +86,9 @@ project, this standalone `pom.xml` builds the same app:
 </project>
 ```
 
-Use the clew version you built, or the release once 0.1.0 is out. The tests also use
-`example-test-support`, a small MCP client that lives in this repo's `examples/` folder.
+Use the clew version you built, or the release once 0.1.0 is out. This pom leaves out the test
+dependencies: the tests use `example-test-support`, a small MCP client that lives in this repo's
+`examples/` folder, so they stay in the repo.
 
 ## What each handler shows
 
@@ -102,14 +96,16 @@ Handlers are public methods on Spring beans. There is no registration code.
 
 | File | What it shows |
 |------|---------------|
-| `TrailTools.findTrails` | `@ClewTool`. The `TrailQuery` record is the input schema. Its Jakarta annotations (`@Size`, `@Positive`, `@Max`) become schema keywords, and clew returns an error result when an argument breaks one. The `List<Trail>` result is structured content. |
-| `TrailTools.planHike` | `ctx.step` runs a piece of work once and journals it, so a replayed request does not repeat it. `ctx.progress` reports how far along the work is. |
+| `TrailTools.findTrails` | `@ClewTool`. Each parameter is an argument named after it, so the `TrailQuery` record nests under `query`: `{"query": {"difficulty": "EASY"}}`, never `{"difficulty": "EASY"}`. The record's fields are its schema, and its Jakarta annotations (`@Size`, `@Positive`, `@Max`) become schema keywords, and clew returns an error result when an argument breaks one. The `List<Trail>` result is structured content. |
+| `TrailTools.planHike` | `ctx.step` runs a piece of work once and journals it, so a replayed request does not repeat it. `ctx.progress` reports how far along the work is; a client sees it only when the request carries a `progressToken` in `_meta`, which these examples do not send. |
 | `TrailTools.requestPermit` | `ctx.elicit` asks the user to fill in a form built from the `PermitRequest` record. `@ClewParam` gives each field a title and description, and `ElicitOptions` fills the trailhead menu and sets a default party size. |
 | `TrailResources` | `@ClewResource` for a fixed URI, `@ClewResourceTemplate` for `trails://{id}`. |
 | `TrailPrompts` | `@ClewPrompt`, rendered from `src/main/resources/prompts/briefing.txt` through `ClewPromptTemplates`. An `Optional` parameter is an optional argument, and the template supplies the default. |
 
 `application.properties` sets the port, the server name (from `spring.application.name`) and the
-instructions clients read from `server/discover`.
+instructions clients read from `server/discover`. In that reply the server's identity is under
+`_meta["io.modelcontextprotocol/serverInfo"]`, not a top-level `serverInfo`; `instructions` is top
+level.
 
 `request_permit` waits for an answer without holding a thread: the reply carries a `requestState`
 token, and the client sends it back with the user's answer. The server seals that token with a key
