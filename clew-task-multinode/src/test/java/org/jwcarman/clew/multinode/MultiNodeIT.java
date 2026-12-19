@@ -380,10 +380,16 @@ class MultiNodeIT {
   @Nested
   class Method_security {
 
+    /**
+     * Both nodes read an empty context as bob's, so a run that took its caller from the holder
+     * would see bob. Node A's death leaves the task to B once its lease lapses, and only B can
+     * finish it.
+     */
     @OverEachStore
     void takeover_runs_with_the_rebuilt_owner(String store) {
-      Node a = start(store, NODE_A);
-      Node b = start(store, NODE_B);
+      String stale = MultiNodeApp.STALE_CONTEXT + "=true";
+      Node a = start(store, NODE_A, stale);
+      Node b = start(store, NODE_B, stale);
       Gate secured = Probe.gate(SECURED);
 
       String taskId = created(call(a, SECURED));
@@ -391,9 +397,6 @@ class MultiNodeIT {
       a.close();
       assertThat(secured.awaitInterrupted(DEADLINE)).isTrue();
       secured.open();
-      // Bob's request lands on B while it takes the task over: nothing of it may reach the run.
-      HttpResponse<String> bobs = task(b, BOB, TASKS_GET, taskId);
-      assertThat(JSON.readTree(bobs.body()).get("error").get("code").asInt()).isEqualTo(-32602);
       JsonNode task = awaitStatus(b, taskId, COMPLETED);
 
       assertThat(Probe.owner(NODE_A, SECURED)).isEqualTo(ALICE);

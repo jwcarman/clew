@@ -63,7 +63,12 @@ public class ToolCallBenchmark {
   public void setUp() {
     ClewEngine engine =
         Fixtures.engine(List.of(Fixtures.tool("ping"), Fixtures.tool("placeOrder")));
-    noArguments = new Exchange(engine, Fixtures.toolsCall("ping", null));
+    // Alone and as the same caller as its Spring Security counterparts below, so they compare.
+    noArguments =
+        new Exchange(
+            Fixtures.engine(List.of(Fixtures.tool("ping"))),
+            Fixtures.toolsCall("ping", null),
+            SpringSecurityFixtures.CALLER);
     recordArgument = new Exchange(engine, Fixtures.toolsCall("place-order", ORDER));
     noArguments.requireText("pong");
     recordArgument.requireStructured("customer", "Ada");
