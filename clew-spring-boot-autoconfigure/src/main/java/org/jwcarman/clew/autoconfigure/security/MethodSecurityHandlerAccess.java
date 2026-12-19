@@ -288,8 +288,8 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
             argumentDependent ? preAuthorize : null,
             postFilter == null ? null : parse(postFilter.value()),
             post == null ? null : postAuthorize);
-    MethodInvocation listInvocation =
-        new SimpleMethodInvocation(bean, method, new Object[method.getParameterCount()]);
+    Object[] noValues = new Object[method.getParameterCount()];
+    MethodInvocation listInvocation = new SimpleMethodInvocation(bean, method, noValues);
     return new MethodSecurityGate(
         name, argumentDependent, listInvocation, argumentFree, checks, callers);
   }

@@ -1082,8 +1082,10 @@ class ToolHandlersTaskTest {
 
     @Test
     void argument_dependent_task_tool_fails_startup() {
-      assertThatThrownBy(
-              () -> gated("slow", SubjectGate.dependingOnArguments(), new MethodRegistry()))
+      HandlerGate argumentDependent = SubjectGate.dependingOnArguments();
+      MethodRegistry registered = new MethodRegistry();
+
+      assertThatThrownBy(() -> gated("slow", argumentDependent, registered))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith("Tool 'slow' (")
           .hasMessageContaining("is a task tool whose access depends on its arguments")

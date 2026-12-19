@@ -22,7 +22,6 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -260,7 +259,7 @@ class HandlerGateTest {
 
       RegisteredTool gated = tool.withGate(gate);
 
-      assertThat(gated.taskOptions()).isEqualTo(Optional.empty());
+      assertThat(gated.taskOptions()).isEmpty();
       assertThat(gated.inputSchema()).isSameAs(tool.inputSchema());
     }
 
@@ -324,8 +323,8 @@ class HandlerGateTest {
 
     @Test
     void forbidden_is_in_the_server_error_range() {
-      assertThat(ErrorCodes.FORBIDDEN).isEqualTo(-32001);
-      assertThat(ErrorCodes.FORBIDDEN_MESSAGE).isEqualTo("Forbidden");
+      assertThat(-32001).isEqualTo(ErrorCodes.FORBIDDEN);
+      assertThat("Forbidden").isEqualTo(ErrorCodes.FORBIDDEN_MESSAGE);
     }
   }
 }

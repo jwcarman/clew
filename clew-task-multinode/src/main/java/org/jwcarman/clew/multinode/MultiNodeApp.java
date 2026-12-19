@@ -48,6 +48,8 @@ import org.springframework.security.core.context.SecurityContextImpl;
 public class MultiNodeApp {
 
   /** The test header a filter turns into the request's {@link Principal}. */
+  private static final String SECURED_STEP = "secured";
+
   public static final String USER_HEADER = "X-Test-User";
 
   /** The property that makes every thread without a context read as signed in as bob. */
@@ -174,12 +176,12 @@ public class MultiNodeApp {
     @PreAuthorize("isAuthenticated()")
     public String secured(ClewContext ctx) {
       return ctx.step(
-          "secured",
+          SECURED_STEP,
           String.class,
           () -> {
             Authentication caller = holder.getContext().getAuthentication();
-            Probe.sawOwner(node, "secured", caller == null ? null : caller.getName());
-            return Probe.ranThroughGate(node, "secured");
+            Probe.sawOwner(node, SECURED_STEP, caller == null ? null : caller.getName());
+            return Probe.ranThroughGate(node, SECURED_STEP);
           });
     }
 

@@ -24,7 +24,6 @@ import org.jwcarman.clew.engine.handler.internal.ArgumentResolver;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.handler.internal.Invocation;
 import org.jwcarman.methodical.MethodInterceptor;
-import org.jwcarman.methodical.MethodInvocation;
 import org.jwcarman.methodical.MethodInvoker;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -100,7 +99,7 @@ public final class HandlerInvoker {
 
   /** Builds a gated call from what methodical bound and the request's context. */
   private static MethodInterceptor<Invocation> gateInterceptor(HandlerGate gate) {
-    return (MethodInvocation<? extends Invocation> invocation) -> {
+    return invocation -> {
       ClewContext context = invocation.argument().context();
       boolean taskRun =
           context instanceof HandlerContext handlerContext && handlerContext.taskRun();
