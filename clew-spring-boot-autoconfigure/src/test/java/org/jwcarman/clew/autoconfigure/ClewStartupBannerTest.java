@@ -37,7 +37,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.boot.context.event.ApplicationStartedEvent;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -193,14 +193,14 @@ class ClewStartupBannerTest {
   }
 
   /**
-   * Starts {@code runner}, then publishes the {@code ApplicationReadyEvent} that a context runner
+   * Starts {@code runner}, then publishes the {@code ApplicationStartedEvent} that a context runner
    * does not publish itself, and returns what the banner logged.
    */
   private static List<ILoggingEvent> bannerLogs(ApplicationContextRunner runner) {
     return capture(() ->
         runner.run(context -> {
           assertThat(context).hasNotFailed();
-          ready(context.getSourceApplicationContext());
+          started(context.getSourceApplicationContext());
         }));
   }
 
@@ -208,13 +208,14 @@ class ClewStartupBannerTest {
     return capture(() ->
         runner.run(context -> {
           assertThat(context).hasNotFailed();
-          ready(context.getSourceApplicationContext());
+          started(context.getSourceApplicationContext());
         }));
   }
 
-  private static void ready(ConfigurableApplicationContext context) {
+  private static void started(ConfigurableApplicationContext context) {
     context.publishEvent(
-        new ApplicationReadyEvent(new SpringApplication(), new String[0], context, Duration.ZERO));
+        new ApplicationStartedEvent(
+            new SpringApplication(), new String[0], context, Duration.ZERO));
   }
 
   private static List<ILoggingEvent> capture(Runnable run) {
@@ -329,7 +330,7 @@ class ClewStartupBannerTest {
     }
 
     @Test
-    void is_not_logged_before_the_application_is_ready() {
+    void is_not_logged_before_the_application_has_started() {
       List<ILoggingEvent> events = capture(() -> engine.run(context -> {}));
 
       assertThat(events).isEmpty();
@@ -344,7 +345,7 @@ class ClewStartupBannerTest {
     }
 
     @Test
-    void is_not_logged_for_a_child_contexts_ready_event() {
+    void is_not_logged_for_a_child_contexts_started_event() {
       List<ILoggingEvent> events =
           capture(() ->
               engine.run(parent -> {
@@ -352,7 +353,7 @@ class ClewStartupBannerTest {
                     new AnnotationConfigApplicationContext()) {
                   child.setParent(parent.getSourceApplicationContext());
                   child.refresh();
-                  ready(child);
+                  started(child);
                 }
               }));
 
@@ -360,7 +361,7 @@ class ClewStartupBannerTest {
     }
 
     @Test
-    void is_logged_for_its_own_contexts_ready_event_even_with_a_child() {
+    void is_logged_for_its_own_contexts_started_event_even_with_a_child() {
       List<ILoggingEvent> events =
           capture(() ->
               engine.run(parent -> {
@@ -368,9 +369,9 @@ class ClewStartupBannerTest {
                     new AnnotationConfigApplicationContext()) {
                   child.setParent(parent.getSourceApplicationContext());
                   child.refresh();
-                  ready(child);
+                  started(child);
                 }
-                ready(parent.getSourceApplicationContext());
+                started(parent.getSourceApplicationContext());
               }));
 
       assertThat(events).hasSize(1);

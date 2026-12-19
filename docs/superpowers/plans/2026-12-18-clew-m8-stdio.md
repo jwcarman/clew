@@ -87,9 +87,15 @@ is done (`…autoconfigure.http`, `.task`, and so on).
    - Then the runner returns and the context closes.
 6. **Limits and errors.**
    - `clew.stdio.max-message-bytes` defaults to 4 MiB, the same as HTTP. A longer line is skipped
-     without buffering it whole, and answered with -32600 and `id: null`.
-   - A line that is not JSON gets -32700 with `id: null`. A blank line is ignored.
+     without buffering it whole, and answered with -32600 and no id.
+   - A line that is not JSON gets -32700 with no id. A JSON line that is not a valid request gets
+     -32600 with its id when the id is readable (a string or an integer), and no id otherwise.
+     A blank line is ignored.
    - Parsing failures never end the loop.
+   - **Changed after approval (final review I5, 2026-12-19):** James approved `id: null`. The
+     error omits `id` instead, because the MCP schema's `RequestId` is a string or an integer and
+     never null (the codec already omits it, as HTTP does), and it echoes a readable id, because
+     over stdio the id is the client's only link to the error. Needs James's acknowledgment.
 7. **Headers.**
    - `Mcp-Param-*` headers (SEP-2243) are an HTTP-only mechanism. `RequestContext` gains
      `boolean carriesHeaders`: true for HTTP, false for stdio. Header requirements are enforced

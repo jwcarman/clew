@@ -29,21 +29,23 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.boot.context.event.ApplicationStartedEvent;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationListener;
 
 /**
- * Logs a one-shot summary of the server at INFO once the application is ready: the clew version,
+ * Logs a one-shot summary of the server at INFO once the application has started: the clew version,
  * the MCP version and the transport on a header line, then the primitives that were registered,
  * with their names when there are few, the task tools if there are any, and how the replay key is
  * set. It is one log call, so lines from other threads cannot interleave with it.
  *
- * <p>It listens for {@link ApplicationReadyEvent}, which every {@code SpringApplication} publishes,
- * with or without a web server, and ignores the event of another context, such as a child's. It
- * never prints a key, a key ID or any other secret.
+ * <p>It listens for {@link ApplicationStartedEvent}, which every {@code SpringApplication}
+ * publishes, with or without a web server, and ignores the event of another context, such as a
+ * child's. That event comes before the application runners, so the banner also shows for the stdio
+ * transport, whose runner serves standard input until it ends and then closes the context, so that
+ * no ready event ever follows. It never prints a key, a key ID or any other secret.
  */
-final class ClewStartupBanner implements ApplicationListener<ApplicationReadyEvent> {
+final class ClewStartupBanner implements ApplicationListener<ApplicationStartedEvent> {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewStartupBanner.class);
 
@@ -78,7 +80,7 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationReadyEve
   }
 
   @Override
-  public void onApplicationEvent(ApplicationReadyEvent event) {
+  public void onApplicationEvent(ApplicationStartedEvent event) {
     if (event.getApplicationContext() == context && LOG.isInfoEnabled()) {
       LOG.info("{}", banner());
     }

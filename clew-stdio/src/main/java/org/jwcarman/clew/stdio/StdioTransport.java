@@ -1,0 +1,319 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.stdio;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.LogSafe;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.stdio.LineReader.End;
+import org.jwcarman.clew.stdio.LineReader.Line;
+import org.jwcarman.clew.stdio.LineReader.Message;
+import org.jwcarman.clew.stdio.LineReader.Oversized;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * MCP's stdio transport: reads newline-delimited JSON-RPC messages from one stream and writes the
+ * output of each, a line per message, to another.
+ *
+ * <p>{@link #run()} reads on the calling thread. Each request or notification runs on its own
+ * virtual thread named {@code clew-request-N}, so a slow handler never stalls the reader, and the
+ * lines of concurrent requests never interleave. A line that is not JSON gets -32700, and one that
+ * is not a valid request, or is longer than {@link StdioSettings#maxMessageBytes()}, gets -32600;
+ * both without an id, since none could be read. A blank line is ignored, and a JSON-RPC response
+ * from the client is dropped, since this server sends no requests of its own.
+ *
+ * <p>Every request is anonymous: one process serves the one client that launched it, and there is
+ * no credential to resolve. stdio carries no headers, so a tool's {@code Mcp-Param-*} header
+ * requirements are not enforced ({@link RequestContext#withoutHeaders()}). A {@code
+ * notifications/cancelled} is accepted and ignored, as everywhere in clew.
+ *
+ * <p>When the input ends, reading stops and the requests still running may finish and answer for up
+ * to {@link StdioSettings#shutdownGrace()}; then each one left is cancelled: its sink reports
+ * {@code cancelRequested()}, its thread is interrupted, and it writes nothing more. The set of
+ * running requests is the transport's only state, and it holds only their threads.
+ */
+public final class StdioTransport {
+
+  private static final Logger LOG = LoggerFactory.getLogger(StdioTransport.class);
+
+  private final ClewEngine engine;
+  private final JsonRpcCodec codec;
+  private final InputStream in;
+  private final LineWriter writer;
+  private final StdioSettings settings;
+  private final ThreadFactory threads = Thread.ofVirtual().name("clew-request-", 0).factory();
+  private final Map<Thread, AtomicBoolean> inFlight = new ConcurrentHashMap<>();
+  private final AtomicBoolean closed = new AtomicBoolean();
+
+  /**
+   * Creates a transport.
+   *
+   * @param engine the engine that handles each message
+   * @param wire the clew wire mapper, which reads and writes the protocol messages
+   * @param in the stream to read messages from, usually standard input
+   * @param out the stream to write messages to, usually the real standard output
+   * @param settings the line limit and shutdown grace
+   */
+  public StdioTransport(
+      ClewEngine engine,
+      JsonMapper wire,
+      InputStream in,
+      OutputStream out,
+      StdioSettings settings) {
+    this.engine = Objects.requireNonNull(engine, "engine");
+    this.codec = new JsonRpcCodec(Objects.requireNonNull(wire, "wire"));
+    this.in = Objects.requireNonNull(in, "in");
+    this.writer = new LineWriter(Objects.requireNonNull(out, "out"), wire);
+    this.settings = Objects.requireNonNull(settings, "settings");
+  }
+
+  /**
+   * Serves messages until the input ends or {@link #close()} is called, then lets the requests
+   * still running answer for up to the shutdown grace and cancels the rest. Blocks the calling
+   * thread throughout; if that thread is interrupted while waiting, every request is cancelled at
+   * once.
+   */
+  public void run() {
+    read();
+    if (!closed.get()) {
+      awaitInFlight();
+    }
+    cancelInFlight();
+    writer.seal();
+  }
+
+  /**
+   * Stops reading and cancels every request still running; nothing more is written. Safe to call
+   * from any thread, and more than once.
+   */
+  public void close() {
+    if (closed.getAndSet(true)) {
+      return;
+    }
+    cancelInFlight();
+    writer.seal();
+    try {
+      in.close();
+    } catch (IOException e) {
+      LOG.debug("Closing the input failed: {}", e.toString());
+    }
+  }
+
+  private void read() {
+    LineReader reader = new LineReader(in, settings.maxMessageBytes());
+    while (!closed.get()) {
+      Line line;
+      try {
+        line = reader.next();
+      } catch (IOException e) {
+        if (!closed.get()) {
+          LOG.warn("Reading the input failed; treating it as ended: {}", e.toString());
+        }
+        return;
+      }
+      switch (line) {
+        case End _ -> {
+          return;
+        }
+        case Oversized _ ->
+            writeError(
+                null,
+                new JsonRpcException.InvalidRequest(
+                    "Message exceeds the %d-byte limit".formatted(settings.maxMessageBytes())));
+        case Message(byte[] bytes) -> accept(bytes);
+      }
+    }
+  }
+
+  private void accept(byte[] bytes) {
+    if (isBlank(bytes)) {
+      return;
+    }
+    JsonNode body;
+    try {
+      body = codec.readTree(bytes);
+    } catch (JsonRpcException e) {
+      writeError(null, e);
+      return;
+    }
+    if (isResponse(body)) {
+      LOG.debug("Dropped a JSON-RPC response from the client; this server sends no requests");
+      return;
+    }
+    JsonRpcMessage message;
+    try {
+      message = codec.parse(body);
+    } catch (JsonRpcException e) {
+      // Over stdio the id is the only link between an error and its request, so echo it if valid.
+      writeError(readableId(body), e);
+      return;
+    }
+    switch (message) {
+      case JsonRpcRequest request -> start(() -> serve(request));
+      case JsonRpcNotification notification -> start(() -> notice(notification));
+      case JsonRpcResponse _ ->
+          throw new IllegalStateException("The codec never parses a response");
+    }
+  }
+
+  /** Runs {@code task} on a new virtual thread, tracked as in flight until it ends. */
+  private void start(Runnable task) {
+    AtomicBoolean cancelled = new AtomicBoolean();
+    Thread thread =
+        threads.newThread(() -> {
+          try {
+            task.run();
+          } finally {
+            inFlight.remove(Thread.currentThread());
+          }
+        });
+    inFlight.put(thread, cancelled);
+    thread.start();
+  }
+
+  private void serve(JsonRpcRequest request) {
+    StdioResponseSink sink = new StdioResponseSink(writer, codec, cancelledFlag());
+    RequestContext context;
+    try {
+      context = RequestContext.of(RequestMeta.parse(request.params())).withoutHeaders();
+    } catch (JsonRpcException e) {
+      sink.respond(engine.withServerInfo(errorOf(request.id(), e)));
+      return;
+    }
+    Throwable failure = null;
+    try {
+      engine.handle(request, context, sink);
+    } catch (RuntimeException | Error e) {
+      // A tool's Error (an assertion, OutOfMemoryError, a linkage failure) arrives here by design.
+      failure = e;
+      LOG.error(
+          "Request {} failed with an Error or an exception the engine did not handle",
+          LogSafe.clientString(request.method()),
+          e);
+    }
+    if (!sink.responded() && !sink.cancelRequested()) {
+      // The engine sends nothing for a request it judges cancelled, but only the transport knows
+      // whether it cancelled it. It did not, so the client still waits for an answer.
+      Thread.interrupted();
+      if (failure == null) {
+        LOG.warn(
+            "Request {} ended without a response although it was not cancelled; sent an internal"
+                + " error",
+            LogSafe.clientString(request.method()));
+      }
+      sink.respond(
+          engine.withServerInfo(
+              new JsonRpcError(
+                  request.id(),
+                  ErrorCodes.INTERNAL_ERROR,
+                  ErrorCodes.INTERNAL_ERROR_MESSAGE,
+                  null)));
+    }
+    if (failure instanceof VirtualMachineError fatal) {
+      throw fatal;
+    }
+  }
+
+  private void notice(JsonRpcNotification notification) {
+    String version = RequestMeta.protocolVersionOf(notification.params());
+    RequestMeta meta = version == null ? null : RequestMeta.notification(version);
+    engine.handleNotification(notification, RequestContext.of(meta).withoutHeaders());
+  }
+
+  /** Returns the cancel flag of the request running on the calling thread. */
+  private AtomicBoolean cancelledFlag() {
+    return inFlight.get(Thread.currentThread());
+  }
+
+  /** Waits up to the shutdown grace for every request still running to end. */
+  private void awaitInFlight() {
+    long deadline = System.nanoTime() + settings.shutdownGrace().toNanos();
+    for (Thread thread : List.copyOf(inFlight.keySet())) {
+      long left = Math.max(1L, deadline - System.nanoTime());
+      try {
+        if (!thread.join(Duration.ofNanos(left))) {
+          return;
+        }
+      } catch (InterruptedException _) {
+        Thread.currentThread().interrupt();
+        return;
+      }
+    }
+  }
+
+  /** Cancels every request still running; it writes nothing more. */
+  private void cancelInFlight() {
+    inFlight.forEach((thread, cancelled) -> {
+      cancelled.set(true);
+      thread.interrupt();
+      LOG.info("Cancelled request on {} at shutdown", thread.getName());
+    });
+  }
+
+  /**
+   * Writes an error for a line that never became a request. It carries the line's id when one could
+   * be read, and no id otherwise: MCP's request id is a string or an integer, never null.
+   */
+  private void writeError(JsonNode id, JsonRpcException e) {
+    LOG.debug("Rejected a line: {}", e.getMessage());
+    writer.write(codec.write(engine.withServerInfo(errorOf(id, e))));
+  }
+
+  /** Returns the message's id if it is a valid request id (a string or an integer), else null. */
+  private static JsonNode readableId(JsonNode body) {
+    JsonNode id = body.path("id");
+    return id.isString() || id.isIntegralNumber() ? id : null;
+  }
+
+  private static JsonRpcResponse errorOf(JsonNode id, JsonRpcException e) {
+    return new JsonRpcError(id, e.code(), e.getMessage(), e.data());
+  }
+
+  private static boolean isResponse(JsonNode body) {
+    return body.isObject() && !body.has("method") && (body.has("result") || body.has("error"));
+  }
+
+  private static boolean isBlank(byte[] bytes) {
+    for (byte b : bytes) {
+      if (b != ' ' && b != '\t' && b != '\r') {
+        return false;
+      }
+    }
+    return true;
+  }
+}

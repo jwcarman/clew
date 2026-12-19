@@ -77,12 +77,22 @@
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-stdio</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-spring-boot-autoconfigure</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-stdio-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

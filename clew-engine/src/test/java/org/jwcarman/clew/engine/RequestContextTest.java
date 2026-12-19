@@ -123,6 +123,37 @@ class RequestContextTest {
   }
 
   @Nested
+  class Headers {
+
+    @Test
+    void contexts_carry_headers_by_default() {
+      assertThat(RequestContext.of(META).carriesHeaders()).isTrue();
+      assertThat(new RequestContext(META, null, null, null).carriesHeaders()).isTrue();
+    }
+
+    @Test
+    void without_headers_returns_a_copy_that_carries_none() {
+      RequestContext ctx =
+          RequestContext.of(META).withIdentity(ADA).withParamHeaders(Map.of("r", "us"));
+
+      RequestContext bare = ctx.withoutHeaders();
+
+      assertThat(bare.carriesHeaders()).isFalse();
+      assertThat(bare.paramHeaders()).isEmpty();
+      assertThat(bare.identity()).isSameAs(ADA);
+      assertThat(bare.meta()).isSameAs(META);
+      assertThat(ctx.carriesHeaders()).isTrue();
+    }
+
+    @Test
+    void copies_keep_whether_headers_are_carried() {
+      RequestContext bare = RequestContext.of(META).withoutHeaders();
+
+      assertThat(bare.withIdentity(ADA).carriesHeaders()).isFalse();
+    }
+  }
+
+  @Nested
   class Protocol_version {
 
     @Test

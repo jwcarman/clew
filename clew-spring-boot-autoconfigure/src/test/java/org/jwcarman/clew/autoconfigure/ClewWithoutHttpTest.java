@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.boot.context.event.ApplicationStartedEvent;
 
 /**
  * Runs in the {@code without-http} surefire execution, whose test classpath has neither {@code
@@ -85,7 +85,7 @@ class ClewWithoutHttpTest {
                     .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
                     .run(context ->
                         context.publishEvent(
-                            new ApplicationReadyEvent(
+                            new ApplicationStartedEvent(
                                 new SpringApplication(),
                                 new String[0],
                                 context.getSourceApplicationContext(),

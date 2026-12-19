@@ -371,14 +371,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against clew on the JVM. Every scenario of its active suite passes and none is listed as an
   expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'
   remaining gaps and their reasons are in the module's README.
-- A startup banner, logged once at INFO when the application is ready (so with or without a web
-  server), as a single log event: a header line with the clew version, the MCP version and the
-  transport (`Streamable HTTP at /mcp`, or `engine only` without `clew-http`), then one row each
+- A startup banner, logged once at INFO when the application has started (before its runners, so
+  with or without a web server, and over stdio), as a single log event: a header line with the
+  clew version, the MCP version and the transport (`Streamable HTTP at /mcp`, `stdio`, or
+  `engine only` without a transport), then one row each
   for tools, prompts, resources, templates and completions with the count and, when there are
   ten or fewer, their names in registration order, and a replay row (`ephemeral key`, or `N keys
   configured`; a key and its ID are never printed). The clew version is the jar's
   `Implementation-Version`, or `dev` when the jar carries none. A completion is named
-  `<prompt name or URI template>:<argument>`. A child context's ready event does not log it
+  `<prompt name or URI template>:<argument>`. A child context's started event does not log it
   again. Set `clew.banner.enabled=false` to silence it. The ephemeral-key warning stays a
   separate WARN.
 - Each handler registration logs one DEBUG line from the handler scanner, `Registered tool
@@ -833,3 +834,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default that does not fit its type, bounds or choices fail with the record and component named.
   Each distinct options value costs one schema compile, so options built from per-call data are
   compiled on every request.
+- `clew-stdio` and `clew-stdio-spring-boot-starter`: the MCP stdio transport, newline-delimited
+  JSON-RPC on standard input and output, for clients that launch the server as a subprocess. The
+  same handlers serve it and HTTP. Adding the starter turns it on; `clew.stdio.enabled=false`
+  turns it off. It brings no web stack and defaults `spring.main.web-application-type` to `none`.
+  A web application (for example one with both clew starters) serves HTTP only and logs one INFO
+  line saying stdio is off. In a `@SpringBootTest` it stays off unless `clew.stdio.enabled=true`.
+- The stdout guard: before logging starts, clew captures the real standard output for the stdio
+  transport and points `System.out` at standard error, so console logs, the banner and stray
+  `println` calls reach standard error. JVM logging and logback status messages bypass it; the
+  README lists the `-Xlog` options and logging-file name that keep them off standard output.
+- `clew.stdio.max-message-bytes` (`4MB`): a longer line is skipped without being buffered whole
+  and gets -32600 with no id. A line that is not JSON gets -32700 with no id; an invalid request
+  gets -32600 with its id when the id is a string or an integer. A blank line is ignored, and a
+  JSON-RPC response from the client is dropped.
+- `clew.stdio.shutdown-grace` (`10s`): when standard input ends, requests still running may
+  answer for this long, then are cancelled; the context then closes and the JVM exits.
+- Every stdio request is anonymous (`ClewIdentity.ANONYMOUS`) and carries no `Mcp-Param-*`
+  headers, so header requirements apply only to transports that carry headers.
+- `clew-stdio-it`, never published: a server on the stdio starter, driven as a subprocess over
+  real pipes.

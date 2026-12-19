@@ -52,9 +52,12 @@
         <module>clew-task-redis</module>
         <module>clew-task-jdbc</module>
         <module>clew-http</module>
+        <module>clew-stdio</module>
         <module>clew-oauth2</module>
         <module>clew-spring-boot-autoconfigure</module>
         <module>clew-streamable-http-spring-boot-starter</module>
+        <module>clew-stdio-spring-boot-starter</module>
+        <module>clew-stdio-it</module>
         <module>clew-conformance</module>
         <module>clew-benchmarks</module>
         <module>clew-task-multinode</module>
@@ -227,12 +230,22 @@
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-stdio</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-spring-boot-autoconfigure</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-stdio-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>
@@ -257,6 +270,20 @@
                         <compilerArgs combine.children="append">
                             <arg>-parameters</arg>
                         </compilerArgs>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <!-- In a reactor run the engine's main classes are on the test path, and PIT's
+                         default targetTests (org.jwcarman.clew.*) would try each as a test class,
+                         failing on those whose optional annotation jars are absent. Every module
+                         downstream of the engine skips them; clew-engine, which owns its tests in
+                         that package, replaces this list with its own excludedTestClasses. -->
+                    <groupId>org.pitest</groupId>
+                    <artifactId>pitest-maven</artifactId>
+                    <configuration>
+                        <excludedTestClasses>
+                            <excludedTestClass>org.jwcarman.clew.engine.*</excludedTestClass>
+                        </excludedTestClasses>
                     </configuration>
                 </plugin>
             </plugins>
