@@ -24,7 +24,10 @@ import org.jwcarman.clew.examples.support.McpResponse;
 import org.jwcarman.clew.examples.support.McpTestClient;
 import tools.jackson.databind.JsonNode;
 
-/** The assertions every store must pass, written once and run against each. */
+/**
+ * The assertions every store must pass, written once and run against each: they know the wire, not
+ * the store.
+ */
 final class TaskScenarios {
 
   private TaskScenarios() {}
@@ -49,6 +52,16 @@ final class TaskScenarios {
     assertThat(report.path("notes")).hasSize(3);
   }
 
+  static void survey_over_the_limit_is_a_tool_error(McpTestClient client) {
+    McpResponse response =
+        client.callTool("survey_trail", Map.of("trailId", "fernhollow-loop", "checkpoints", 11));
+
+    assertThat(response.result().path("resultType").asString()).isNotEqualTo("task");
+    assertThat(response.result().path("isError").asBoolean()).isTrue();
+    assertThat(response.result().path("content").path(0).path("text").asString())
+        .contains("checkpoints");
+  }
+
   static void trail_status_answers_synchronously(McpTestClient client) {
     McpResponse response = client.callTool("trail_status", Map.of("trailId", "heron-marsh"));
 
@@ -57,7 +70,8 @@ final class TaskScenarios {
         .isEqualTo("heron-marsh is open");
   }
 
-  private static McpResponse survey(McpTestClient client) {
+  /** Starts a survey of three checkpoints and returns the reply, which carries the task. */
+  static McpResponse survey(McpTestClient client) {
     return client.callTool("survey_trail", Map.of("trailId", "fernhollow-loop", "checkpoints", 3));
   }
 }

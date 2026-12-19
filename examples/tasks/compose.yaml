@@ -26,6 +26,7 @@ services:
     profiles: [jdbc]
     ports:
       - "5442:5432"
+    # Local-only values for a throwaway development database: never reuse them.
     environment:
       POSTGRES_DB: trailhead
       POSTGRES_USER: trailhead

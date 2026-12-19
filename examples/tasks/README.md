@@ -23,10 +23,7 @@ Then pick a store. The server listens on <http://localhost:8094/mcp> in every ca
 
 The Redis and PostgreSQL runs start their service for you. `spring-boot-docker-compose` reads
 `compose.yaml`, starts the service of the active profile (Redis on port 6390, PostgreSQL on
-5442), points the app's connection at it, and stops it when the app exits. A packaged jar does
-the same with `java -jar target/example-tasks-*.jar --spring.profiles.active=redis`, because
-`spring-boot-docker-compose` is on the classpath (it is optional, so left out of an app that
-does not want it).
+5442), points the app's connection at it, and stops it when the app exits.
 
 Each run logs one warning: the app has no `clew.replay.active-key`, so it seals request state
 with a key it generates at startup. Tasks need no key, but a tool that takes a `ClewContext` can
@@ -35,16 +32,16 @@ also elicit, and the key is what lets a waiting request survive a restart. Set o
 
 ## What survives a restart
 
-| Store | A finished task | A task still running |
-|-------|-----------------|----------------------|
-| memory | lost | lost |
-| Redis | kept until its ttl | kept; resumes from its journal once its lease runs out |
-| PostgreSQL | kept until its ttl | kept; resumes from its journal once its lease runs out |
+On memory, every task is lost when the app stops. On Redis and PostgreSQL a finished task is
+kept until its ttl, and any app on the same store can read it: `RedisTasksIT` and `JdbcTasksIT`
+start a second app on the same container and fetch a finished task with `tasks/get`. Compose stops
+a service when the app exits but keeps its data, so the same holds across your own restarts. What
+happens to a task that is still running when a node is lost is in the
+[Durable tasks](../../README.md#durable-tasks) section of the clew README.
 
 Try it: start a survey (`requests.http`), stop the app, start it again on the same store and run
-`tasks/get` with the saved `taskId`. On memory the task is gone ("unknown task"); on Redis and
-PostgreSQL it is still there, because Compose stops the service on exit but keeps its data. The
-journal is why a resumed survey does not redo the checkpoints it finished.
+`tasks/get` with the saved `taskId`. On memory it is gone; on Redis and PostgreSQL it is still
+there.
 
 ## The pom, outside this repo
 
@@ -127,7 +124,7 @@ the call, like any other tool.
 ## Try it
 
 `requests.http` has the requests in the order of the tests: start a survey, poll it with
-`tasks/get`, a validation error, and `trail_status`. In IntelliJ IDEA choose the `dev`
+`tasks/get`, a validation error (`checkpoints` over 10) and `trail_status`. In IntelliJ IDEA choose the `dev`
 environment (`http-client.env.json` sets the port to 8094). The first request saves the
 `taskId` for the second.
 
@@ -150,3 +147,7 @@ A completed `tasks/get` has `result` holding the tool's result: its `structuredC
   ```shell
   ../../mvnw verify -Dexamples.skipITs=false
   ```
+
+On macOS the Redis runs log a Netty warning about `MacOSDnsServerAddressStreamProvider`. It comes
+from the platform-specific Netty resolver that Lettuce can use, and it is harmless; Linux does not
+log it.

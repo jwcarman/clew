@@ -101,11 +101,6 @@
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
@@ -133,10 +128,12 @@
                                 <ignoredUnusedDeclaredDependency>org.postgresql:postgresql</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-docker-compose</ignoredUnusedDeclaredDependency>
                             </ignoredUnusedDeclaredDependencies>
-                            <!-- Only the tests inject the TaskStore, which comes with the starter. -->
+                            <!-- Only the tests use the templates and inject beans; they come with the starters. -->
                             <ignoredNonTestScopedDependencies combine.children="append">
                                 <ignoredNonTestScopedDependency>org.springframework:spring-beans</ignoredNonTestScopedDependency>
-                                <ignoredNonTestScopedDependency>org.jwcarman.clew:clew-engine</ignoredNonTestScopedDependency>
+                                <ignoredNonTestScopedDependency>org.springframework:spring-core</ignoredNonTestScopedDependency>
+                                <ignoredNonTestScopedDependency>org.springframework:spring-jdbc</ignoredNonTestScopedDependency>
+                                <ignoredNonTestScopedDependency>org.springframework.data:spring-data-redis</ignoredNonTestScopedDependency>
                             </ignoredNonTestScopedDependencies>
                         </configuration>
                     </execution>

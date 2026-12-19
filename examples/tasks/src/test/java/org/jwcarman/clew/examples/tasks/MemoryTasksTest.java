@@ -20,16 +20,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 import java.net.URI;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.examples.support.McpTestClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationContext;
+import org.springframework.core.env.Environment;
 
 /** The default profile: tasks live in memory, so nothing outside the JVM is needed. */
 @SpringBootTest(
@@ -45,11 +47,15 @@ class MemoryTasksTest {
 
   @LocalServerPort private int port;
 
-  @Autowired private TaskStore store;
+  @Autowired private Environment environment;
+
+  @Autowired private ApplicationContext context;
 
   @Test
   void default_profile_runs_on_the_memory_store() {
-    assertThat(store.getClass().getSimpleName()).isEqualTo("InMemoryTaskStore");
+    // Both store modules are on the classpath: memory is chosen by name, and no database is set up.
+    assertThat(environment.getProperty("clew.tasks.store")).isEqualTo("memory");
+    assertThat(context.getBeanNamesForType(DataSource.class)).isEmpty();
   }
 
   @Nested
@@ -70,6 +76,11 @@ class MemoryTasksTest {
     @Test
     void survey_completes_with_a_report() {
       TaskScenarios.survey_completes_with_a_report(client);
+    }
+
+    @Test
+    void survey_over_the_limit_is_a_tool_error() {
+      TaskScenarios.survey_over_the_limit_is_a_tool_error(client);
     }
 
     @Test

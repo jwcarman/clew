@@ -42,7 +42,11 @@ JetBrains HTTP Client `.http` files.
    - Docker ITs (`*IT`, failsafe) are skipped by `<examples.skipITs>true</examples.skipITs>`. The
      aggregator's failsafe config is `<skipITs>${examples.skipITs}</skipITs>`.
    - `.github/workflows/examples.yml` (job `examples`) has two steps:
-     - `./mvnw -B -ntp install -DskipTests -pl examples -am`;
+     - `./mvnw -B -ntp install -DskipTests -pl examples/example-test-support,examples/http,`
+       `examples/tasks,... -am`, an explicit list of every example module. `-pl examples -am`
+       installs only the aggregator's parent chain, never its children's clew dependencies, so
+       step 2 would fail to resolve the store modules on a clean runner. Task 5 checks that every
+       `<module>` in `examples/pom.xml` is in this list;
      - `./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false`.
    - So `-Pci clean verify` gains no container start, and the ITs stay off the main CI path. The
      gate asks James to make `examples` a required check; this plan does not change repo settings.
@@ -399,6 +403,7 @@ JetBrains HTTP Client `.http` files.
 - [ ] **Step 3: Gate, verify.**
   - In a detached worktree of the branch head: `./mvnw -Pci clean verify`. Expected: BUILD
     SUCCESS, 0 noise lines.
+  - Check that every `<module>` in `examples/pom.xml` appears in `examples.yml`'s step 1 list.
   - Then the two `examples.yml` commands. Expected: all ITs pass.
   - Copy `examples/http` to a temp dir with its README's standalone pom and run `mvn -q verify`
     against the installed snapshot. Expected: PASS (Review Focus 1).

@@ -26,26 +26,28 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.engine.task.TaskStore;
+import org.jwcarman.clew.examples.support.McpResponse;
 import org.jwcarman.clew.examples.support.McpTestClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
-/** The redis profile against a real redis in a container. */
-@Testcontainers
+/** The redis profile against a real Redis in a container. */
 @ActiveProfiles("redis")
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
     properties = {
       "spring.main.banner-mode=off",
       "logging.level.root=WARN",
-      // The containers here replace the compose.yaml services.
+      // The container below replaces the compose.yaml service.
       "spring.docker.compose.enabled=false",
       // A fixed key for the test only: real apps generate their own (openssl rand -base64 32).
       "clew.replay.active-key=ACV4YqiQ6/Jo8fQZFeHDQFWqX538EydlODrKpQhHR2U="
@@ -53,16 +55,61 @@ import org.testcontainers.utility.DockerImageName;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class RedisTasksIT {
 
-  @Container @ServiceConnection
-  static final RedisContainer REDIS = new RedisContainer(DockerImageName.parse("redis:7"));
+  /** The Spring context owns the container: it stops it after it closes the connections. */
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Containers {
+
+    @Bean
+    @ServiceConnection
+    RedisContainer redis() {
+      return new RedisContainer(DockerImageName.parse("redis:7"));
+    }
+  }
 
   @LocalServerPort private int port;
 
-  @Autowired private TaskStore store;
+  @Autowired private StringRedisTemplate redis;
+
+  @Autowired private RedisContainer container;
 
   @Test
   void the_store_is_redis() {
-    assertThat(store.getClass().getSimpleName()).isEqualTo("RedisTaskStore");
+    String taskId = taskId(TaskScenarios.survey(client(port)));
+
+    assertThat(redis.keys("*" + taskId + "*")).isNotEmpty();
+  }
+
+  @Test
+  void a_finished_task_survives_a_restart() {
+    String taskId = taskId(TaskScenarios.survey(client(port)));
+    assertThat(client(port).awaitTask(taskId).path("status").asString()).isEqualTo("completed");
+
+    try (ConfigurableApplicationContext restarted =
+        new SpringApplicationBuilder(TrailSurveyApp.class)
+            .profiles("redis")
+            .properties(
+                "server.port=0",
+                "spring.main.banner-mode=off",
+                "logging.level.root=WARN",
+                "spring.docker.compose.enabled=false",
+                "clew.replay.active-key=ACV4YqiQ6/Jo8fQZFeHDQFWqX538EydlODrKpQhHR2U=",
+                "spring.data.redis.host=" + container.getRedisHost(),
+                "spring.data.redis.port=" + container.getRedisPort())
+            .run()) {
+      int restartedPort =
+          restarted.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+
+      assertThat(client(restartedPort).awaitTask(taskId).path("status").asString())
+          .isEqualTo("completed");
+    }
+  }
+
+  private static String taskId(McpResponse reply) {
+    return reply.result().path("taskId").asString();
+  }
+
+  private static McpTestClient client(int port) {
+    return new McpTestClient(URI.create("http://localhost:" + port + "/mcp"));
   }
 
   @Nested
@@ -72,7 +119,7 @@ class RedisTasksIT {
 
     @BeforeEach
     void connect() {
-      client = new McpTestClient(URI.create("http://localhost:" + port + "/mcp"));
+      client = client(port);
     }
 
     @Test
@@ -83,6 +130,11 @@ class RedisTasksIT {
     @Test
     void survey_completes_with_a_report() {
       TaskScenarios.survey_completes_with_a_report(client);
+    }
+
+    @Test
+    void survey_over_the_limit_is_a_tool_error() {
+      TaskScenarios.survey_over_the_limit_is_a_tool_error(client);
     }
 
     @Test
