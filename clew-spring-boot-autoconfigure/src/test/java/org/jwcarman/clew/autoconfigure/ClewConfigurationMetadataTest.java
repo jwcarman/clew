@@ -89,6 +89,7 @@ class ClewConfigurationMetadataTest {
               "clew.server.version",
               "clew.server.title",
               "clew.server.instructions",
+              "clew.server.include-server-info",
               "clew.http.path",
               "clew.http.allowed-origins",
               "clew.http.max-request-bytes",
@@ -137,8 +138,10 @@ class ClewConfigurationMetadataTest {
           .isEqualTo("64KB");
       assertThat(properties.get("clew.replay.active-key").get("description").asString())
           .contains("ephemeral");
-      assertThat(properties.get("clew.server.version").get("defaultValue").asString())
-          .isEqualTo("0.0.0");
+      assertThat(properties.get("clew.server.version").has("defaultValue")).isFalse();
+      assertThat(properties.get("clew.server.instructions").has("defaultValue")).isFalse();
+      assertThat(properties.get("clew.server.include-server-info").get("defaultValue").asBoolean())
+          .isTrue();
       assertThat(properties.get("clew.http.path").get("defaultValue").asString()).isEqualTo("/mcp");
       assertThat(properties.get("clew.banner.enabled").get("defaultValue").asBoolean()).isTrue();
       assertThat(properties.get("clew.http.max-request-bytes").get("defaultValue").asString())
@@ -200,8 +203,14 @@ class ClewConfigurationMetadataTest {
           .withConfiguration(AutoConfigurations.of(ClewEngineAutoConfiguration.class))
           .run(context -> {
             ClewProperties bound = context.getBean(ClewProperties.class);
-            assertThat(properties.get("clew.server.version").get("defaultValue").asString())
-                .isEqualTo(bound.server().version());
+            assertThat(properties.get("clew.server.version").has("defaultValue")).isFalse();
+            assertThat(bound.server().version()).isNull();
+            assertThat(
+                    properties
+                        .get("clew.server.include-server-info")
+                        .get("defaultValue")
+                        .asBoolean())
+                .isEqualTo(bound.server().includeServerInfo());
             assertThat(properties.get("clew.http.path").get("defaultValue").asString())
                 .isEqualTo(bound.http().path());
             assertThat(

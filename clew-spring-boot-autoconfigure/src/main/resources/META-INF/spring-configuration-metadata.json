@@ -51,9 +51,8 @@
     {
       "name": "clew.server.version",
       "type": "java.lang.String",
-      "description": "The server version.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server",
-      "defaultValue": "0.0.0"
+      "description": "The server version. When unset, the version of the application's build-info (Spring Boot's BuildProperties) if there is one, else 0.0.0.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
     },
     {
       "name": "clew.server.title",
@@ -66,6 +65,13 @@
       "type": "java.lang.String",
       "description": "What server/discover tells clients about using this server; none by default, and a blank value counts as none.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
+    },
+    {
+      "name": "clew.server.include-server-info",
+      "type": "boolean",
+      "description": "Whether every response carries the server's identity in _meta[\"io.modelcontextprotocol/serverInfo\"].",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server",
+      "defaultValue": true
     },
     {
       "name": "clew.http.path",

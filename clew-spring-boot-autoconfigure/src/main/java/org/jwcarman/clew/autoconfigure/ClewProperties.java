@@ -53,13 +53,20 @@ public record ClewProperties(
    *
    * @param name the server name; when unset, {@code spring.application.name}, or {@code
    *     clew-server} if that is unset too
-   * @param version the server version; {@code 0.0.0} by default
+   * @param version the server version. When unset, the version of the application's {@code
+   *     build-info} (Spring Boot's {@code BuildProperties}) if there is one, else {@code 0.0.0}
    * @param title an optional human-readable title
    * @param instructions what {@code server/discover} tells clients about using this server; none by
    *     default, and a blank value counts as none
+   * @param includeServerInfo whether every response carries the server's identity in {@code
+   *     _meta["io.modelcontextprotocol/serverInfo"]}; {@code true} by default
    */
   public record Server(
-      String name, @DefaultValue("0.0.0") String version, String title, String instructions) {}
+      String name,
+      String version,
+      String title,
+      String instructions,
+      @DefaultValue("true") boolean includeServerInfo) {}
 
   /**
    * The HTTP transport.

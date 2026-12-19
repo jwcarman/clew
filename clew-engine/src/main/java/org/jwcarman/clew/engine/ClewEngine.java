@@ -31,6 +31,8 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Transport-agnostic core: dispatches one parsed JSON-RPC message to its handler.
@@ -56,16 +58,41 @@ import tools.jackson.databind.JsonNode;
  * requests concurrently. It calls {@code sink.respond} at most once per request and never calls
  * {@code notify} afterwards; handlers receive a guarded view of the sink that enforces the same
  * rule.
+ *
+ * <p>When the engine has a server info it adds it, under {@code
+ * _meta["io.modelcontextprotocol/serverInfo"]}, to every final response. A result gets it in its
+ * own {@code _meta}; an error gets it in {@code data._meta}, since a JSON-RPC error has no {@code
+ * _meta} of its own. It is merged into what is there and never replaces it, and a response whose
+ * result, data or {@code _meta} is not an object is left as it is. Notifications never carry it.
  */
 public final class ClewEngine {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewEngine.class);
 
-  private final MethodRegistry registry;
+  private static final String META = "_meta";
+  private static final String SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo";
 
-  /** Creates an engine over the given registry. Transports own the JSON codec. */
+  private final MethodRegistry registry;
+  private final JsonNode serverInfo;
+
+  /**
+   * Creates an engine over the given registry that adds nothing to its responses. Transports own
+   * the JSON codec.
+   */
   public ClewEngine(MethodRegistry registry) {
+    this(registry, null);
+  }
+
+  /**
+   * Creates an engine over the given registry that adds {@code serverInfo} to the {@code _meta} of
+   * every final response it sends. Transports own the JSON codec.
+   *
+   * @param serverInfo the server's identity as it is written on the wire, shared by every response
+   *     and never modified; null to add nothing
+   */
+  public ClewEngine(MethodRegistry registry, JsonNode serverInfo) {
     this.registry = Objects.requireNonNull(registry, "registry");
+    this.serverInfo = serverInfo;
   }
 
   /**
@@ -115,7 +142,7 @@ public final class ClewEngine {
     } catch (RuntimeException e) {
       response = failureResponse(request, e, sink);
     }
-    if (response != null && !sink.tryRespond(response) && LOG.isWarnEnabled()) {
+    if (response != null && !sink.tryRespond(withServerInfo(response)) && LOG.isWarnEnabled()) {
       LOG.warn(
           "Handler for {} already responded; engine response dropped",
           LogSafe.clientString(request.method()));
@@ -163,5 +190,44 @@ public final class ClewEngine {
     }
     return new JsonRpcError(
         request.id(), ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
+  }
+
+  private JsonRpcResponse withServerInfo(JsonRpcResponse response) {
+    if (serverInfo == null) {
+      return response;
+    }
+    return switch (response) {
+      case JsonRpcResult(var id, var result) -> new JsonRpcResult(id, withServerInfo(result));
+      case JsonRpcError(var id, var code, var message, var data) ->
+          new JsonRpcError(
+              id,
+              code,
+              message,
+              withServerInfo(data == null ? JsonNodeFactory.instance.objectNode() : data));
+    };
+  }
+
+  /**
+   * Returns a copy of {@code holder} whose {@code _meta} also has the server info, or {@code
+   * holder} itself if it, or its {@code _meta}, is not an object. The copy is shallow: handlers may
+   * return one node for every request, so it is never written to.
+   */
+  private JsonNode withServerInfo(JsonNode holder) {
+    if (!(holder instanceof ObjectNode object)) {
+      return holder;
+    }
+    JsonNode existing = object.get(META);
+    if (existing != null && !(existing instanceof ObjectNode)) {
+      return holder;
+    }
+    ObjectNode meta = JsonNodeFactory.instance.objectNode();
+    if (existing != null) {
+      meta.setAll((ObjectNode) existing);
+    }
+    meta.putIfAbsent(SERVER_INFO_KEY, serverInfo);
+    ObjectNode stamped = JsonNodeFactory.instance.objectNode();
+    stamped.setAll(object);
+    stamped.set(META, meta);
+    return stamped;
   }
 }

@@ -55,7 +55,9 @@ class ClewPropertiesTest {
       runner.run(context -> {
         ClewProperties properties = context.getBean(ClewProperties.class);
         assertThat(properties.server().name()).isNull();
-        assertThat(properties.server().version()).isEqualTo("0.0.0");
+        assertThat(properties.server().version()).isNull();
+        assertThat(properties.server().instructions()).isNull();
+        assertThat(properties.server().includeServerInfo()).isTrue();
         assertThat(properties.server().title()).isNull();
         assertThat(properties.http().path()).isEqualTo("/mcp");
         assertThat(properties.http().allowedOrigins()).isEmpty();

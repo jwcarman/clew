@@ -48,6 +48,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewEngineTest {
@@ -682,6 +683,141 @@ class ClewEngineTest {
 
       assertThat(cancelledSeen).isFalse();
       assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+    }
+  }
+
+  @Nested
+  class ServerInfo {
+
+    private static final String KEY = "io.modelcontextprotocol/serverInfo";
+
+    private final JsonNode info = NODES.objectNode().put("name", "demo").put("version", "1.2.3");
+    private final ClewEngine stamping = new ClewEngine(registry, info);
+
+    @Test
+    void every_result_carries_server_info() {
+      JsonNode shared = NODES.objectNode().put("ok", true);
+      registry.register("ping", (p, ctx, s) -> shared);
+
+      stamping.handle(request("ping"), CTX, sink);
+
+      JsonNode result = ((JsonRpcResult) sink.responses().get(0)).result();
+      assertThat(result.get("ok").asBoolean()).isTrue();
+      assertThat(result.get("_meta").get(KEY)).isEqualTo(info);
+      // A handler may hand every request the same node, so the engine must not write into it.
+      assertThat(shared.has("_meta")).isFalse();
+    }
+
+    @Test
+    void existing_result_meta_is_kept() {
+      ObjectNode shared = NODES.objectNode();
+      shared.putObject("_meta").put("org.example/trace", "t-1");
+      registry.register("ping", (p, ctx, s) -> shared);
+
+      stamping.handle(request("ping"), CTX, sink);
+
+      JsonNode meta = ((JsonRpcResult) sink.responses().get(0)).result().get("_meta");
+      assertThat(meta.get("org.example/trace").asString()).isEqualTo("t-1");
+      assertThat(meta.get(KEY)).isEqualTo(info);
+      assertThat(shared.get("_meta").has(KEY)).isFalse();
+    }
+
+    @Test
+    void a_server_info_the_handler_set_is_not_replaced() {
+      JsonNode own = NODES.objectNode().put("name", "own");
+      ObjectNode result = NODES.objectNode();
+      result.putObject("_meta").set(KEY, own);
+      registry.register("ping", (p, ctx, s) -> result);
+
+      stamping.handle(request("ping"), CTX, sink);
+
+      JsonNode meta = ((JsonRpcResult) sink.responses().get(0)).result().get("_meta");
+      assertThat(meta.get(KEY)).isEqualTo(own);
+    }
+
+    @Test
+    void a_result_that_is_not_an_object_is_left_alone() {
+      JsonNode result = NODES.arrayNode();
+      registry.register("ping", (p, ctx, s) -> result);
+
+      stamping.handle(request("ping"), CTX, sink);
+
+      assertThat(((JsonRpcResult) sink.responses().get(0)).result()).isSameAs(result);
+    }
+
+    @Test
+    void a_meta_that_is_not_an_object_is_left_alone() {
+      JsonNode result = NODES.objectNode().put("_meta", "odd");
+      registry.register("ping", (p, ctx, s) -> result);
+
+      stamping.handle(request("ping"), CTX, sink);
+
+      assertThat(((JsonRpcResult) sink.responses().get(0)).result()).isSameAs(result);
+    }
+
+    @Test
+    void errors_carry_server_info() {
+      stamping.handle(request("missing"), CTX, sink);
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.METHOD_NOT_FOUND);
+      assertThat(error.data().get("_meta").get(KEY)).isEqualTo(info);
+    }
+
+    @Test
+    void error_data_is_kept_and_extended() {
+      registry.register(
+          "bad",
+          (p, ctx, s) -> {
+            throw new JsonRpcException.InvalidParams("nope", NODES.objectNode().put("field", "x"));
+          });
+
+      stamping.handle(request("bad"), CTX, sink);
+
+      JsonNode data = onlyError().data();
+      assertThat(data.get("field").asString()).isEqualTo("x");
+      assertThat(data.get("_meta").get(KEY)).isEqualTo(info);
+    }
+
+    @Test
+    void error_data_that_is_not_an_object_is_left_alone() {
+      JsonNode data = NODES.stringNode("plain");
+      registry.register(
+          "bad",
+          (p, ctx, s) -> {
+            throw new JsonRpcException.InvalidParams("nope", data);
+          });
+
+      stamping.handle(request("bad"), CTX, sink);
+
+      assertThat(onlyError().data()).isSameAs(data);
+    }
+
+    @Test
+    void notifications_do_not_carry_server_info() {
+      JsonNode params = NODES.objectNode().put("progress", 1);
+      registry.register(
+          "slow",
+          (p, ctx, s) -> {
+            s.notify(new JsonRpcNotification("notifications/progress", params));
+            return NODES.objectNode();
+          });
+
+      stamping.handle(request("slow"), CTX, sink);
+
+      JsonRpcNotification notification = (JsonRpcNotification) sink.events().get(0);
+      assertThat(notification.params()).isSameAs(params);
+      assertThat(params.has("_meta")).isFalse();
+    }
+
+    @Test
+    void an_engine_without_server_info_adds_nothing() {
+      JsonNode result = NODES.objectNode().put("ok", true);
+      registry.register("ping", (p, ctx, s) -> result);
+
+      engine.handle(request("ping"), CTX, sink);
+
+      assertThat(((JsonRpcResult) sink.responses().get(0)).result()).isSameAs(result);
     }
   }
 }

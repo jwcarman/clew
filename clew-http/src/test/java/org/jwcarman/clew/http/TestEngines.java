@@ -47,6 +47,7 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Builds engines for the transport tests: a few tools plus hand-registered methods. */
@@ -172,6 +173,15 @@ final class TestEngines {
    * headers), {@code test/fail}, {@code test/error} and the extras.
    */
   static ClewEngine create(Consumer<MethodRegistry> extras) {
+    return create(extras, null);
+  }
+
+  /** Like {@link #create(Consumer)}, with an engine that adds {@code serverInfo} to responses. */
+  static ClewEngine create(JsonNode serverInfo) {
+    return create(methods -> {}, serverInfo);
+  }
+
+  private static ClewEngine create(Consumer<MethodRegistry> extras, JsonNode serverInfo) {
     MethodRegistry methods = new MethodRegistry();
     ToolRegistry tools = new ToolRegistry();
     ToolSchemaGenerator schemas = new ToolSchemaGenerator(JSON);
@@ -214,7 +224,7 @@ final class TestEngines {
           throw new AssertionError("an Error, not an Exception");
         });
     extras.accept(methods);
-    return new ClewEngine(methods);
+    return new ClewEngine(methods, serverInfo);
   }
 
   static ClewEngine create() {

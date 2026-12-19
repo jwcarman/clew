@@ -338,7 +338,7 @@ class TasksIT {
       JsonNode request = waiting.get("inputRequests").get("confirm");
       assertThat(request.get("method").asString()).isEqualTo("elicitation/create");
       assertThat(request.get("params").get("message").asString()).isEqualTo("Delete a.txt?");
-      assertThat(ack.propertyNames()).containsExactly("resultType");
+      assertThat(ack.propertyNames()).containsExactly("resultType", "_meta");
       assertThat(ack.get("resultType").asString()).isEqualTo("complete");
       assertThat(task.get("status").asString()).isEqualTo("completed");
       assertThat(text(task)).isEqualTo("Deleted a.txt");
@@ -353,7 +353,7 @@ class TasksIT {
       JsonNode cancelled = get(taskId);
       boolean interrupted = await(INTERRUPTED.get());
 
-      assertThat(ack.propertyNames()).containsExactly("resultType");
+      assertThat(ack.propertyNames()).containsExactly("resultType", "_meta");
       assertThat(cancelled.get("status").asString()).isEqualTo("cancelled");
       assertThat(interrupted).isTrue();
       Instant until = Instant.now().plus(WATCH);

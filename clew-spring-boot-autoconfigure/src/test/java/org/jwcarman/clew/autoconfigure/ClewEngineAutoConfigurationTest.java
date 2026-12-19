@@ -25,10 +25,12 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.lang.reflect.Type;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
@@ -61,8 +63,10 @@ import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
@@ -77,6 +81,7 @@ import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -93,6 +98,7 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.MissingNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewEngineAutoConfigurationTest {
@@ -102,6 +108,7 @@ class ClewEngineAutoConfigurationTest {
       RequestContext.of(
           new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
   private static final AtomicInteger ADVISED_CALLS = new AtomicInteger();
+  private static final String SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo";
   private static final String ERROR_DETAILS = "/_meta/org.jwcarman.clew~1error/details";
 
   private final ApplicationContextRunner runner =
@@ -696,6 +703,46 @@ class ClewEngineAutoConfigurationTest {
     }
   }
 
+  /** Collects what the engine sends. */
+  private static final class CapturingSink implements ResponseSink {
+    private final List<JsonRpcResponse> responses = new ArrayList<>();
+
+    @Override
+    public void notify(JsonRpcNotification n) {
+      // only final responses are looked at
+    }
+
+    @Override
+    public void respond(JsonRpcResponse r) {
+      responses.add(r);
+    }
+
+    JsonRpcResponse only() {
+      assertThat(responses).hasSize(1);
+      return responses.get(0);
+    }
+  }
+
+  private static JsonRpcResponse send(
+      AssertableApplicationContext context, String method, String params) {
+    CapturingSink sink = new CapturingSink();
+    JsonNode id = JsonNodeFactory.instance.numberNode(1);
+    context
+        .getBean(ClewEngine.class)
+        .handle(new JsonRpcRequest(id, method, JSON.readTree(params)), CTX, sink);
+    return sink.only();
+  }
+
+  private static JsonNode serverInfoOf(JsonRpcResponse response) {
+    return switch (response) {
+      case JsonRpcResult result -> result.result().path("_meta").path(SERVER_INFO_KEY);
+      case JsonRpcError error ->
+          error.data() == null
+              ? MissingNode.getInstance()
+              : error.data().path("_meta").path(SERVER_INFO_KEY);
+    };
+  }
+
   private static Throwable rootCause(Throwable failure) {
     Throwable current = failure;
     while (current.getCause() != null) {
@@ -768,6 +815,74 @@ class ClewEngineAutoConfigurationTest {
   @BeforeEach
   void reset_counters() {
     ADVISED_CALLS.set(0);
+  }
+
+  @Nested
+  class ServerInfo {
+
+    private static final String LIST_TOOLS = "tools/list";
+
+    @Test
+    void every_result_carries_server_info() {
+      runner
+          .withBean(Greeter.class)
+          .withPropertyValues("clew.server.name=orders", "clew.server.version=2.1.0")
+          .run(context -> {
+            JsonNode info = serverInfoOf(send(context, LIST_TOOLS, "{}"));
+            assertThat(info.get("name").asString()).isEqualTo("orders");
+            assertThat(info.get("version").asString()).isEqualTo("2.1.0");
+            assertThat(serverInfoOf(send(context, "server/discover", "{}"))).isEqualTo(info);
+          });
+    }
+
+    @Test
+    void errors_carry_server_info() {
+      runner.run(context -> {
+        JsonRpcResponse response = send(context, "no/such/method", "{}");
+        assertThat(response).isInstanceOf(JsonRpcError.class);
+        assertThat(serverInfoOf(response).get("name").asString()).isEqualTo("clew-server");
+      });
+    }
+
+    @Test
+    void include_server_info_false_omits_it() {
+      runner
+          .withBean(Greeter.class)
+          .withPropertyValues("clew.server.include-server-info=false")
+          .run(context -> {
+            assertThat(serverInfoOf(send(context, LIST_TOOLS, "{}")).isMissingNode()).isTrue();
+            assertThat(serverInfoOf(send(context, "no/such/method", "{}")).isMissingNode())
+                .isTrue();
+          });
+    }
+
+    @Test
+    void version_falls_back_in_order() {
+      Properties build = new Properties();
+      build.setProperty("version", "3.4.5");
+      BuildProperties buildProperties = new BuildProperties(build);
+
+      runner.run(
+          context -> assertThat(versionOf(context)).as("nothing configured").isEqualTo("0.0.0"));
+      runner
+          .withBean(BuildProperties.class, () -> buildProperties)
+          .run(context -> assertThat(versionOf(context)).as("build-info").isEqualTo("3.4.5"));
+      runner
+          .withBean(BuildProperties.class, () -> buildProperties)
+          .withPropertyValues("clew.server.version=9.9.9")
+          .run(context -> assertThat(versionOf(context)).as("property").isEqualTo("9.9.9"));
+    }
+
+    @Test
+    void a_build_info_without_a_version_falls_through_to_the_default() {
+      runner
+          .withBean(BuildProperties.class, () -> new BuildProperties(new Properties()))
+          .run(context -> assertThat(versionOf(context)).isEqualTo("0.0.0"));
+    }
+
+    private static String versionOf(AssertableApplicationContext context) {
+      return serverInfoOf(send(context, "server/discover", "{}")).get("version").asString();
+    }
   }
 
   @Nested

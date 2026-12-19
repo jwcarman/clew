@@ -58,6 +58,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.convert.ApplicationConversionService;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
@@ -113,6 +114,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class ClewEngineAutoConfiguration {
 
   private static final String DEFAULT_SERVER_NAME = "clew-server";
+  private static final String DEFAULT_SERVER_VERSION = "0.0.0";
 
   /** The name of the heartbeat thread. */
   static final String HEARTBEAT_THREAD = "clew-task-heartbeat";
@@ -339,9 +341,17 @@ public class ClewEngineAutoConfiguration {
     return new ToolHandlers.Tasks(store, runner, settings, clock(applicationClock));
   }
 
+  /**
+   * The engine. Unless {@code clew.server.include-server-info} is {@code false} it adds the server
+   * info, the same value {@code server/discover} reports, to every final response.
+   */
   @Bean
-  ClewEngine clewEngine(MethodRegistry methods) {
-    return new ClewEngine(methods);
+  ClewEngine clewEngine(
+      MethodRegistry methods, ClewHandlerScanner.Identity identity, ClewProperties properties) {
+    if (!properties.server().includeServerInfo()) {
+      return new ClewEngine(methods);
+    }
+    return new ClewEngine(methods, WIRE.valueToTree(identity.serverInfo()));
   }
 
   @Bean
@@ -389,10 +399,12 @@ public class ClewEngineAutoConfiguration {
   /** What {@code server/discover} reports: the identity, built once, and the instructions. */
   @Bean
   ClewHandlerScanner.Identity clewServerIdentity(
-      ClewProperties properties, Environment environment) {
+      ClewProperties properties,
+      Environment environment,
+      ObjectProvider<BuildProperties> buildProperties) {
     ClewProperties.Server server = properties.server();
     return new ClewHandlerScanner.Identity(
-        serverInfo(server, environment),
+        serverInfo(server, environment, buildProperties.getIfAvailable()),
         StringUtils.hasText(server.instructions()) ? server.instructions() : null);
   }
 
@@ -446,11 +458,23 @@ public class ClewEngineAutoConfiguration {
     return applicationMapper.getIfAvailable(() -> DEFAULT_BINDING);
   }
 
-  private static Implementation serverInfo(ClewProperties.Server server, Environment environment) {
+  private static Implementation serverInfo(
+      ClewProperties.Server server, Environment environment, BuildProperties build) {
     String name =
         StringUtils.hasText(server.name())
             ? server.name()
             : environment.getProperty("spring.application.name", DEFAULT_SERVER_NAME);
-    return new Implementation(name, server.title(), server.version(), null, null, null);
+    return new Implementation(name, server.title(), version(server, build), null, null, null);
+  }
+
+  /** The configured version, else the build-info's, else {@code 0.0.0}. */
+  private static String version(ClewProperties.Server server, BuildProperties build) {
+    if (StringUtils.hasText(server.version())) {
+      return server.version();
+    }
+    if (build != null && StringUtils.hasText(build.getVersion())) {
+      return build.getVersion();
+    }
+    return DEFAULT_SERVER_VERSION;
   }
 }
