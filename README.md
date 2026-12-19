@@ -48,7 +48,7 @@ roadmap are still to come.
 | `clew-http` | Streamable HTTP transport (internal) |
 | `clew-stdio` | stdio transport (internal) |
 | `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal) |
-| `clew-streamable-http-spring-boot-starter` | The one dependency to add for a server over HTTP |
+| `clew-streamable-http-spring-boot-starter` | The one dependency to add for a server over HTTP; it brings Spring MVC on Tomcat |
 | `clew-stdio-spring-boot-starter` | The one dependency to add for a server a client launches over stdio |
 | `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |
 | `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL, MariaDB and H2, with a Liquibase changelog that migratory applies at startup and the plain schema scripts; public API: `JdbcTaskStore` |

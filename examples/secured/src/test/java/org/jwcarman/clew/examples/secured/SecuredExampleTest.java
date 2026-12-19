@@ -32,8 +32,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.examples.support.McpResponse;
 import org.jwcarman.clew.examples.support.McpTestClient;
+import org.jwcarman.clew.examples.support.TestKeys;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -44,13 +47,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
-    properties = {
-      "spring.main.banner-mode=off",
-      "logging.level.root=WARN",
-      "spring.docker.compose.enabled=false",
-      // A fixed key for the test only: real apps generate their own (openssl rand -base64 32).
-      "clew.replay.active-key=ACV4YqiQ6/Jo8fQZFeHDQFWqX538EydlODrKpQhHR2U="
-    })
+    properties = {"spring.main.banner-mode=off", "logging.level.root=WARN"})
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class SecuredExampleTest {
 
@@ -58,8 +55,13 @@ class SecuredExampleTest {
 
   @LocalServerPort private int port;
 
+  @DynamicPropertySource
+  static void replayKey(DynamicPropertyRegistry registry) {
+    registry.add(TestKeys.REPLAY_KEY_PROPERTY, () -> TestKeys.REPLAY_KEY);
+  }
+
   @Nested
-  class Without_a_token {
+  class WithoutAToken {
 
     @Test
     void an_anonymous_call_is_challenged() {

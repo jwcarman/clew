@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class TrailTools {
 
-  private static final Logger log = LoggerFactory.getLogger(TrailTools.class);
+  private static final Logger LOG = LoggerFactory.getLogger(TrailTools.class);
 
   /** One hiking trail. */
   public record Trail(String id, String name, int miles) {}
@@ -54,14 +54,14 @@ public class TrailTools {
       readOnly = Hint.TRUE)
   public List<Trail> findTrails(
       @ClewParam(description = "The longest trail to list, in miles") int maxMiles) {
-    log.info("find_trails: up to {} miles", maxMiles);
+    LOG.info("find_trails: up to {} miles", maxMiles);
     return TRAILS.stream().filter(trail -> trail.miles() <= maxMiles).toList();
   }
 
   /** The form goes to the client as an elicitation; the answer comes back on a retry. */
   @ClewTool(name = "request_permit", description = "Asks the hiker for the details of a permit")
   public String requestPermit(ClewContext ctx) {
-    log.info("request_permit: asking the hiker");
+    LOG.info("request_permit: asking the hiker");
     return ctx.elicit("permit", "Where would you like to hike?", PermitRequest.class)
         .accepted()
         .map(request ->

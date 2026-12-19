@@ -80,14 +80,16 @@ public final class McpTestClient {
     ObjectNode capabilities = JSON.createObjectNode();
     capabilities.putObject("elicitation");
     capabilities.putObject("extensions").putObject(TASKS);
-    ObjectNode meta = params.putObject("_meta");
+    // A copy, so the caller's params are left as they were.
+    ObjectNode sent = params.deepCopy();
+    ObjectNode meta = sent.putObject("_meta");
     meta.put(META_PREFIX + "protocolVersion", ProtocolVersion.CURRENT);
     meta.set(META_PREFIX + "clientCapabilities", capabilities);
     ObjectNode body = JSON.createObjectNode();
     body.put("jsonrpc", "2.0");
     body.put("id", 1);
     body.put("method", method);
-    body.set("params", params);
+    body.set("params", sent);
     HttpRequest.Builder request =
         HttpRequest.newBuilder(endpoint)
             .header("Content-Type", "application/json")

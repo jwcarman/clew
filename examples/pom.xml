@@ -33,6 +33,7 @@
     <name>Clew Examples</name>
     <description>Runnable example apps for Clew (not published)</description>
 
+    <!-- .github/workflows/examples.yml lists these modules too: keep the two in step. -->
     <modules>
         <module>example-test-support</module>
         <module>http</module>
@@ -69,6 +70,15 @@
     </dependencyManagement>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -112,11 +122,13 @@
                                 <ignoredUsedUndeclaredDependency>org.springframework*:*</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>tools.jackson.core:*</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>jakarta.*:*</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.slf4j:*</ignoredUsedUndeclaredDependency>
                             </ignoredUsedUndeclaredDependencies>
                             <!-- Jackson comes with the starter, and only the tests read replies
-                                 with it. -->
+                                 with it (and catch its JacksonException). -->
                             <ignoredNonTestScopedDependencies combine.children="append">
                                 <ignoredNonTestScopedDependency>tools.jackson.core:jackson-databind</ignoredNonTestScopedDependency>
+                                <ignoredNonTestScopedDependency>tools.jackson.core:jackson-core</ignoredNonTestScopedDependency>
                             </ignoredNonTestScopedDependencies>
                         </configuration>
                     </execution>

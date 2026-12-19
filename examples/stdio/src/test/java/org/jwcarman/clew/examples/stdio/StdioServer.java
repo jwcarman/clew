@@ -27,16 +27,20 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.MissingNode;
 
 /**
  * The Trailhead server as a subprocess, the way an MCP client launches it: its pipes, and a thread
@@ -48,6 +52,8 @@ final class StdioServer {
   static final JsonMapper JSON = JsonMapper.builder().build();
 
   private static final Duration DEADLINE = Duration.ofSeconds(60);
+
+  private static final String REPLAY_KEY = randomKey();
 
   private final Process process;
   private final OutputStream stdin;
@@ -77,10 +83,12 @@ final class StdioServer {
     command.add("-Xlog:disable");
     command.add("-Xlog:all=warning:stderr");
     command.addAll(List.of(launch));
-    // A fixed key for the test only: real apps generate their own (openssl rand -base64 32).
-    command.add("--clew.replay.active-key=ACV4YqiQ6/Jo8fQZFeHDQFWqX538EydlODrKpQhHR2U=");
+    ProcessBuilder builder = new ProcessBuilder(command);
+    // CLEW_REPLAY_ACTIVEKEY is clew.replay.active-key: an environment variable stays out of the
+    // process list, and the key is random for each test JVM, so none is committed.
+    builder.environment().put("CLEW_REPLAY_ACTIVEKEY", REPLAY_KEY);
     try {
-      process = new ProcessBuilder(command).start();
+      process = builder.start();
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -107,9 +115,25 @@ final class StdioServer {
         });
   }
 
+  private static String randomKey() {
+    byte[] key = new byte[32];
+    new SecureRandom().nextBytes(key);
+    return Base64.getEncoder().encodeToString(key);
+  }
+
+  /** Parses a line of standard output; a line that is not JSON is the missing node. */
+  static JsonNode parse(String line) {
+    try {
+      return JSON.readTree(line);
+    } catch (JacksonException _) {
+      return MissingNode.getInstance();
+    }
+  }
+
+  /** Keeps every line, so a stray non-JSON one is reported by the test rather than lost. */
   private synchronized void stdoutLine(String line) {
     stdout.add(line);
-    JsonNode message = JSON.readTree(line);
+    JsonNode message = parse(line);
     if (message.has("id")) {
       responses.put(message.path("id").asInt(), message);
     }

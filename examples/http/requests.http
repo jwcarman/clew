@@ -28,7 +28,7 @@ Mcp-Name: find_trails
 
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 2,
   "method": "tools/call",
   "params": {
     "name": "find_trails",
@@ -47,7 +47,7 @@ Mcp-Name: find_trails
 
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 3,
   "method": "tools/call",
   "params": {
     "name": "find_trails",
@@ -66,7 +66,7 @@ Mcp-Name: plan_hike
 
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 4,
   "method": "tools/call",
   "params": {
     "name": "plan_hike",
@@ -85,7 +85,7 @@ Mcp-Name: trails://index
 
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 5,
   "method": "resources/read",
   "params": {
     "uri": "trails://index",
@@ -103,7 +103,7 @@ Mcp-Name: trails://cinder-ridge
 
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 6,
   "method": "resources/read",
   "params": {
     "uri": "trails://cinder-ridge",
@@ -121,7 +121,7 @@ Mcp-Name: hike_briefing
 
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 7,
   "method": "prompts/get",
   "params": {
     "name": "hike_briefing",
@@ -140,7 +140,7 @@ Mcp-Name: request_permit
 
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 8,
   "method": "tools/call",
   "params": {
     "name": "request_permit",
@@ -163,7 +163,7 @@ Mcp-Name: request_permit
 
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 9,
   "method": "tools/call",
   "params": {
     "name": "request_permit",

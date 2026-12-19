@@ -331,7 +331,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accepted, request bodies are limited to 4 MiB, and requests time out after 5 minutes.
 - Spring Boot auto-configuration and `clew-streamable-http-spring-boot-starter`, the one
   dependency to add for a server over Streamable HTTP. Both clew starters depend on
-  `spring-boot-starter`, as Boot's own starters do. In `clew-spring-boot-autoconfigure`,
+  `spring-boot-starter`, as Boot's own starters do; the HTTP one also brings
+  `spring-boot-starter-webmvc` (Spring MVC on Tomcat). In `clew-spring-boot-autoconfigure`,
   `clew-http` and Spring MVC are optional: without them the engine still starts. A user bean
   replaces clew's `ToolRegistry`, `ExceptionTranslators`, `StringConverter` or `ClewHttpSettings`
   (the first three live in internal packages, `org.jwcarman.clew.engine.tool` and

@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.examples.support.McpResponse;
 import org.jwcarman.clew.examples.support.McpTestClient;
+import org.jwcarman.clew.examples.support.TestKeys;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,20 +38,15 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** The jdbc profile against a real PostgreSQL in a container. */
 @ActiveProfiles("jdbc")
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
-    properties = {
-      "spring.main.banner-mode=off",
-      "logging.level.root=WARN",
-      // The container below replaces the compose.yaml service.
-      "spring.docker.compose.enabled=false",
-      // A fixed key for the test only: real apps generate their own (openssl rand -base64 32).
-      "clew.replay.active-key=ACV4YqiQ6/Jo8fQZFeHDQFWqX538EydlODrKpQhHR2U="
-    })
+    properties = {"spring.main.banner-mode=off", "logging.level.root=WARN"})
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class JdbcTasksIT {
 
@@ -71,6 +67,11 @@ class JdbcTasksIT {
 
   @Autowired private PostgreSQLContainer container;
 
+  @DynamicPropertySource
+  static void replayKey(DynamicPropertyRegistry registry) {
+    registry.add(TestKeys.REPLAY_KEY_PROPERTY, () -> TestKeys.REPLAY_KEY);
+  }
+
   @Test
   void the_store_is_jdbc() {
     String taskId = taskId(TaskScenarios.survey(client(port)));
@@ -82,27 +83,26 @@ class JdbcTasksIT {
   }
 
   @Test
-  void a_finished_task_survives_a_restart() {
+  void a_second_app_on_the_same_store_reads_a_finished_task() {
     String taskId = taskId(TaskScenarios.survey(client(port)));
     assertThat(client(port).awaitTask(taskId).path("status").asString()).isEqualTo("completed");
 
-    try (ConfigurableApplicationContext restarted =
-        new SpringApplicationBuilder(TrailSurveyApp.class)
+    try (ConfigurableApplicationContext second =
+        new SpringApplicationBuilder(TrailheadTasksApp.class)
             .profiles("jdbc")
             .properties(
                 "server.port=0",
                 "spring.main.banner-mode=off",
                 "logging.level.root=WARN",
-                "spring.docker.compose.enabled=false",
-                "clew.replay.active-key=ACV4YqiQ6/Jo8fQZFeHDQFWqX538EydlODrKpQhHR2U=",
+                TestKeys.REPLAY_KEY_PROPERTY + "=" + TestKeys.REPLAY_KEY,
                 "spring.datasource.url=" + container.getJdbcUrl(),
                 "spring.datasource.username=" + container.getUsername(),
                 "spring.datasource.password=" + container.getPassword())
             .run()) {
-      int restartedPort =
-          restarted.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+      int secondPort =
+          second.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
 
-      assertThat(client(restartedPort).awaitTask(taskId).path("status").asString())
+      assertThat(client(secondPort).awaitTask(taskId).path("status").asString())
           .isEqualTo("completed");
     }
   }

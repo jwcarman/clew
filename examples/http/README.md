@@ -18,10 +18,10 @@ cd examples/http
 The server listens on <http://localhost:8093/mcp>. Run its tests, from this directory, with
 `../../mvnw test`.
 
-## The pom, outside this repo
+## Use it outside this repo
 
-Inside the clew repo this module's parent is `clew-examples`. To use it as the start of your own
-project, this standalone `pom.xml` builds the same app:
+Inside the clew repo this module's parent is `clew-examples`. To start your own project from it,
+this standalone `pom.xml` builds the same app:
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -54,14 +54,10 @@ project, this standalone `pom.xml` builds the same app:
   </dependencyManagement>
 
   <dependencies>
+    <!-- The one clew dependency: it brings Spring MVC on Tomcat. -->
     <dependency>
       <groupId>org.jwcarman.clew</groupId>
       <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
-    </dependency>
-    <!-- The clew starter does not choose a web stack for you: this is Tomcat and Spring MVC. -->
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-webmvc</artifactId>
     </dependency>
     <!-- Jakarta Validation: the annotations on TrailQuery and PermitRequest. -->
     <dependency>
@@ -72,7 +68,6 @@ project, this standalone `pom.xml` builds the same app:
       <groupId>org.jspecify</groupId>
       <artifactId>jspecify</artifactId>
     </dependency>
-
   </dependencies>
 
   <build>
@@ -86,9 +81,9 @@ project, this standalone `pom.xml` builds the same app:
 </project>
 ```
 
-Use the clew version you built, or the release once 0.1.0 is out. This pom leaves out the test
-dependencies: the tests use `example-test-support`, a small MCP client that lives in this repo's
-`examples/` folder, so they stay in the repo.
+Use the clew version you built, or the release once 0.1.0 is out. The pom leaves out the test
+dependencies: the tests use `example-test-support`, a small MCP client in this repo's `examples/`
+folder, so they stay in the repo.
 
 ## What each handler shows
 
@@ -115,7 +110,8 @@ waiting requests across a restart, set `clew.replay.active-key` (`openssl rand -
 ## Try it
 
 `requests.http` has one request for each of the above, in the same order as the tests, and the
-two rounds of the `request_permit` form.
+two rounds of the `request_permit` form. The tests are the source of truth: no test runs
+`requests.http` itself.
 
 - **IntelliJ IDEA:** open `requests.http`, choose the `dev` environment (`http-client.env.json`
   sets the port to 8093) and run a request. The first `request_permit` request stores its

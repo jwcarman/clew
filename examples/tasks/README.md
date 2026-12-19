@@ -25,10 +25,107 @@ The Redis and PostgreSQL runs start their service for you. `spring-boot-docker-c
 `compose.yaml`, starts the service of the active profile (Redis on port 6390, PostgreSQL on
 5442), points the app's connection at it, and stops it when the app exits.
 
-Each run logs one warning: the app has no `clew.replay.active-key`, so it seals request state
+Each run logs a warning that the app has no `clew.replay.active-key`: it seals request state
 with a key it generates at startup. Tasks need no key, but a tool that takes a `ClewContext` can
 also elicit, and the key is what lets a waiting request survive a restart. Set one with
 `openssl rand -base64 32` for real use.
+
+## Use it outside this repo
+
+Inside the clew repo this module's parent is `clew-examples`. To start your own project from it,
+this standalone `pom.xml` builds the same app:
+
+```xml
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+  </parent>
+
+  <groupId>com.example</groupId>
+  <artifactId>trailhead-tasks</artifactId>
+  <version>0.0.1-SNAPSHOT</version>
+
+  <properties>
+    <java.version>25</java.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.jwcarman.clew</groupId>
+        <artifactId>clew-bom</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <!-- The one clew dependency: it brings Spring MVC on Tomcat. -->
+    <dependency>
+      <groupId>org.jwcarman.clew</groupId>
+      <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- The stores. You need only the one you use. -->
+    <dependency>
+      <groupId>org.jwcarman.clew</groupId>
+      <artifactId>clew-task-redis</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-redis</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jwcarman.clew</groupId>
+      <artifactId>clew-task-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- Starts the services in compose.yaml on spring-boot:run. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-docker-compose</artifactId>
+      <scope>runtime</scope>
+      <optional>true</optional>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+```
+
+Use the clew version you built, or the release once 0.1.0 is out. The pom leaves out the test
+dependencies: the tests use `example-test-support`, a small MCP client in this repo's `examples/`
+folder, so they stay in the repo.
+
+With both store modules on the classpath, `clew.tasks.store` has to name the store. With only one
+of them, it is chosen for you, and the `spring.autoconfigure.exclude` lines in this example's
+properties files are not needed.
 
 ## What survives a restart
 
@@ -43,71 +140,16 @@ Try it: start a survey (`requests.http`), stop the app, start it again on the sa
 `tasks/get` with the saved `taskId`. On memory it is gone; on Redis and PostgreSQL it is still
 there.
 
-## The pom, outside this repo
-
-Inside the clew repo this module's parent is `clew-examples`. To start your own project from it,
-use `spring-boot-starter-parent` 4.2.1 and import `clew-bom`. These are the dependencies:
-
-```xml
-<dependencies>
-  <dependency>
-    <groupId>org.jwcarman.clew</groupId>
-    <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-webmvc</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-validation</artifactId>
-  </dependency>
-
-  <!-- The stores. You need only the one you use. -->
-  <dependency>
-    <groupId>org.jwcarman.clew</groupId>
-    <artifactId>clew-task-redis</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-data-redis</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.jwcarman.clew</groupId>
-    <artifactId>clew-task-jdbc</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-jdbc</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.postgresql</groupId>
-    <artifactId>postgresql</artifactId>
-    <scope>runtime</scope>
-  </dependency>
-
-  <!-- Starts the services in compose.yaml on spring-boot:run. -->
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-docker-compose</artifactId>
-    <scope>runtime</scope>
-    <optional>true</optional>
-  </dependency>
-</dependencies>
-```
-
-With both store modules on the classpath, `clew.tasks.store` has to name the store. With only one
-of them, it is chosen for you.
-
 ## How the store is chosen
 
 `application.properties` sets `clew.tasks.store=memory`, turns Compose off, and excludes
-`DataSourceAutoConfiguration` (no database is configured on the memory run, and the JDBC starter
-would otherwise fail looking for one). `application-redis.properties` and
-`application-jdbc.properties` each set `clew.tasks.store`, turn Compose on and name the Compose
-profile. The `jdbc` profile also clears the exclusion and sets `spring.liquibase.enabled=false`:
-clew's task table is created by migratory, and Boot's own Liquibase would look for a changelog of
-yours. Compose supplies the connection, so there is no `spring.data.redis.*` or
+`DataSourceAutoConfiguration` and `DataRedisAutoConfiguration`: both store starters are on the
+classpath, and on the memory run the JDBC starter would fail looking for a database and the Redis
+starter would build a client it never uses. `application-redis.properties` and
+`application-jdbc.properties` each set `clew.tasks.store`, turn Compose on, name the Compose
+profile and exclude only the other store's auto-configuration. The `jdbc` profile also sets
+`spring.liquibase.enabled=false`: clew's task table is created by migratory, and Boot's own
+Liquibase would look for a changelog of yours. Compose supplies the connection, so there is no `spring.data.redis.*` or
 `spring.datasource.*` setting anywhere.
 
 ## What the handlers show
@@ -124,9 +166,10 @@ the call, like any other tool.
 ## Try it
 
 `requests.http` has the requests in the order of the tests: start a survey, poll it with
-`tasks/get`, a validation error (`checkpoints` over 10) and `trail_status`. In IntelliJ IDEA choose the `dev`
-environment (`http-client.env.json` sets the port to 8094). The first request saves the
-`taskId` for the second.
+`tasks/get`, a validation error (`checkpoints` over 10) and `trail_status`. The tests are the
+source of truth: no test runs `requests.http` itself. In IntelliJ IDEA choose the `dev`
+environment (`http-client.env.json` sets the port to 8094). The first request saves the `taskId`
+for the second.
 
 A task reply looks like this (`pollIntervalMs` says how often to poll):
 
@@ -141,14 +184,13 @@ A completed `tasks/get` has `result` holding the tool's result: its `structuredC
 
 - `MemoryTasksTest` runs with the default profile and needs nothing: `../../mvnw test`.
 - `RedisTasksIT` and `JdbcTasksIT` run the same scenarios against a Testcontainers Redis and
-  PostgreSQL (`@ServiceConnection`), with Compose off. They need Docker, and are skipped unless
-  you pass `-Dexamples.skipITs=false` to `verify`:
+  PostgreSQL (`@ServiceConnection`); Boot skips Compose in tests. They need Docker, and are
+  skipped unless you pass `-Dexamples.skipITs=false` to `verify`:
 
   ```shell
   ../../mvnw verify -Dexamples.skipITs=false
   ```
 
-On macOS every run, memory and PostgreSQL included, logs a Netty warning about
-`MacOSDnsServerAddressStreamProvider`. It comes from the platform-specific Netty resolver that
-Lettuce can use (the Redis client is on the classpath whichever store runs), and it is harmless;
-Linux does not log it.
+On macOS the `redis` run, and `RedisTasksIT`, also log a Netty warning about
+`MacOSDnsServerAddressStreamProvider`: Lettuce, the Redis client, falls back to the system DNS
+defaults. The memory and PostgreSQL runs build no Redis client, so they do not log it.

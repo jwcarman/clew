@@ -29,25 +29,28 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.examples.support.McpResponse;
 import org.jwcarman.clew.examples.support.McpTestClient;
+import org.jwcarman.clew.examples.support.TestKeys;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 
 /** Drives the running Trailhead server with real MCP requests over HTTP. */
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
-    properties = {
-      "spring.main.banner-mode=off",
-      "logging.level.root=WARN",
-      // A fixed key for the test only: real apps generate their own (openssl rand -base64 32).
-      "clew.replay.active-key=ACV4YqiQ6/Jo8fQZFeHDQFWqX538EydlODrKpQhHR2U="
-    })
+    properties = {"spring.main.banner-mode=off", "logging.level.root=WARN"})
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class HttpExampleTest {
 
   @LocalServerPort private int port;
 
   private McpTestClient client;
+
+  @DynamicPropertySource
+  static void replayKey(DynamicPropertyRegistry registry) {
+    registry.add(TestKeys.REPLAY_KEY_PROPERTY, () -> TestKeys.REPLAY_KEY);
+  }
 
   @BeforeEach
   void connect() {

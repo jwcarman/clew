@@ -24,6 +24,67 @@ JSON-RPC request per line. Each carries the protocol version and the client's ca
 question (`resultType: input_required`) with a `requestState` token. A client answers by sending the
 request again with that token and `inputResponses`; `StdioExampleTest` shows the retry.
 
+## Use it outside this repo
+
+Inside the clew repo this module's parent is `clew-examples`. To start your own project from it,
+this standalone `pom.xml` builds the same app:
+
+```xml
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+  </parent>
+
+  <groupId>com.example</groupId>
+  <artifactId>trailhead-stdio</artifactId>
+  <version>0.0.1-SNAPSHOT</version>
+
+  <properties>
+    <java.version>25</java.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.jwcarman.clew</groupId>
+        <artifactId>clew-bom</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <!-- The one clew dependency. It brings no web stack. -->
+    <dependency>
+      <groupId>org.jwcarman.clew</groupId>
+      <artifactId>clew-stdio-spring-boot-starter</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+```
+
+With `spring-boot-starter-parent`, `package` makes the executable jar, so there is no `repackage`
+execution to add. It is `target/trailhead-stdio-0.0.1-SNAPSHOT.jar` (`<artifactId>-<version>.jar`),
+not `target/example-stdio.jar`: use that path in the client config below.
+
+Use the clew version you built, or the release once 0.1.0 is out. The pom leaves out the test
+dependencies: they start the app as a subprocess, and they stay in the repo.
+
 ## Use it from a client
 
 A client names the command to launch. For Claude Desktop (`claude_desktop_config.json`) or Claude
@@ -53,7 +114,7 @@ standard error, where they cannot corrupt the protocol stream.
 |------|---------------|
 | `pom.xml` | `clew-stdio-spring-boot-starter` alone. It brings no web stack; Logback comes with it through `spring-boot-starter`, so no logging dependency is needed. |
 | `TrailheadStdioApp` | A plain `@SpringBootApplication`. The transport runs because the starter is on the classpath and the app is not a web app. |
-| `TrailTools` | `@ClewTool` methods, as over HTTP. Each logs one line with `log.info`. |
+| `TrailTools` | `@ClewTool` methods, as over HTTP. Each logs one line with `LOG.info`. |
 | `application.properties` | The server name and instructions. It leaves `spring.main.banner-mode` alone, to show the guard. |
 
 Standard output is protocol-only, and clew guards it for you. Before logging starts it takes the

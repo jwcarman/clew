@@ -30,13 +30,18 @@
     <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
 
     <name>Clew Streamable HTTP Spring Boot Starter</name>
-    <description>Starter for an MCP server over the Streamable HTTP transport: brings Clew's API, engine, HTTP transport and auto-configuration onto the classpath</description>
+    <description>Starter for an MCP server over the Streamable HTTP transport: brings Clew's API, engine, HTTP transport and auto-configuration, plus Spring MVC on Tomcat, onto the classpath</description>
 
     <dependencies>
         <!-- Boot's starter convention: auto-configuration, logging (Logback) and SnakeYAML. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+        <!-- clew-http is servlet/WebMVC only, so the starter brings the web stack (Tomcat). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
@@ -69,6 +74,7 @@
                                 <!-- A starter has no code: it exists to bring these onto the classpath. -->
                                 <ignoredUnusedDeclaredDependency>org.jwcarman.clew:*</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-starter</ignoredUnusedDeclaredDependency>
+                                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-starter-webmvc</ignoredUnusedDeclaredDependency>
                             </ignoredUnusedDeclaredDependencies>
                         </configuration>
                     </execution>

@@ -14,19 +14,16 @@
  * limitations under the License.
  */
 
-package org.jwcarman.clew.examples.secured;
+package org.jwcarman.clew.examples.tasks;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-/**
- * Trailhead rangers: an MCP server that is an OAuth2 resource server. clew-oauth2 registers the
- * security filter chain, so there is none here.
- */
+/** Trailhead surveys: long-running tool calls that survive on the memory, Redis or JDBC store. */
 @SpringBootApplication
-public class SecuredTrailheadApp {
+public class TrailheadTasksApp {
 
   public static void main(String[] args) {
-    SpringApplication.run(SecuredTrailheadApp.class, args);
+    SpringApplication.run(TrailheadTasksApp.class, args);
   }
 }

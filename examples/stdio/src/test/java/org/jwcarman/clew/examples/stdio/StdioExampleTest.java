@@ -119,8 +119,10 @@ class StdioExampleTest {
       assertThat(server.awaitExit()).isZero();
       assertThat(server.stdout())
           .isNotEmpty()
-          .allSatisfy(
-              line -> assertThat(JSON.readTree(line).path("jsonrpc").asString()).isEqualTo("2.0"));
+          .allSatisfy(line ->
+              assertThat(StdioServer.parse(line).path("jsonrpc").asString())
+                  .as("a stdout line: %s", line)
+                  .isEqualTo("2.0"));
       assertThat(server.stderr()).contains("find_trails: up to 20 miles");
     }
 

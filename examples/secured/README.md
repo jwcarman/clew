@@ -27,6 +27,82 @@ realm that already exists, so after editing `trailhead-realm.json`, run `docker 
 The app logs one warning: it has no `clew.replay.active-key`, so it seals request state with a key
 it generates at startup. Set one with `openssl rand -base64 32` for real use.
 
+## Use it outside this repo
+
+Inside the clew repo this module's parent is `clew-examples`. To start your own project from it,
+this standalone `pom.xml` builds the same app:
+
+```xml
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+  </parent>
+
+  <groupId>com.example</groupId>
+  <artifactId>trailhead-secured</artifactId>
+  <version>0.0.1-SNAPSHOT</version>
+
+  <properties>
+    <java.version>25</java.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.jwcarman.clew</groupId>
+        <artifactId>clew-bom</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <!-- The one clew dependency: it brings Spring MVC on Tomcat. -->
+    <dependency>
+      <groupId>org.jwcarman.clew</groupId>
+      <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jwcarman.clew</groupId>
+      <artifactId>clew-oauth2</artifactId>
+    </dependency>
+    <!-- Spring Security's resource server and Boot's auto-configuration for it. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+    </dependency>
+    <!-- Starts Keycloak from compose.yaml on spring-boot:run. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-docker-compose</artifactId>
+      <scope>runtime</scope>
+      <optional>true</optional>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+```
+
+Use the clew version you built, or the release once 0.1.0 is out. The pom leaves out the test
+dependencies: the tests use `example-test-support`, a small MCP client in this repo's `examples/`
+folder, so they stay in the repo.
+
+Copy `compose.yaml` and the `keycloak/` folder too: Compose starts Keycloak from them.
+
 ## The realm
 
 `keycloak/trailhead-realm.json` has two machine clients, both using the client credentials grant:
@@ -122,48 +198,12 @@ open and everything else needs a token. To add your own rules, see
 ## Try it
 
 `requests.http` has the requests in a useful order: the challenge, the metadata, a token request
-for each client, then the tools. In IntelliJ IDEA choose the `dev` environment
+for each client, then the tools. The tests are the source of truth: no test runs `requests.http`
+itself. In IntelliJ IDEA choose the `dev` environment
 (`http-client.env.json` holds the port, the Keycloak URL and the realm's local-only secrets). A
 token request saves its `access_token` as `{{token}}`, and every MCP request sends it: run the
 hiker's token request, then the ranger's, to see both columns of the table above. The survey
 request saves its `taskId` for the `tasks/get` after it.
-
-## The pom, outside this repo
-
-Inside the clew repo this module's parent is `clew-examples`. To start your own project from it,
-use `spring-boot-starter-parent` 4.2.1 and import `clew-bom`. These are the dependencies:
-
-```xml
-<dependencies>
-  <dependency>
-    <groupId>org.jwcarman.clew</groupId>
-    <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-webmvc</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.jwcarman.clew</groupId>
-    <artifactId>clew-oauth2</artifactId>
-  </dependency>
-  <!-- Spring Security's resource server and Boot's auto-configuration for it. -->
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
-  </dependency>
-  <!-- Starts Keycloak from compose.yaml on spring-boot:run. -->
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-docker-compose</artifactId>
-    <scope>runtime</scope>
-    <optional>true</optional>
-  </dependency>
-</dependencies>
-```
-
-The tests use `example-test-support`, a small MCP client in this repo's `examples/` folder, so they
-stay in the repo.
 
 ## Tests
 
@@ -171,8 +211,8 @@ stay in the repo.
   metadata. Boot's JWT decoder contacts the issuer only when the first token arrives, so no
   Keycloak is needed.
 - `SecuredExampleIT` runs every cell of the table above against Keycloak in a Testcontainers
-  container, which the Spring context owns, with Compose off. It needs Docker and is skipped
-  unless you pass `-Dexamples.skipITs=false` to `verify`:
+  container, which the Spring context owns; Boot skips Compose in tests. It needs Docker and is
+  skipped unless you pass `-Dexamples.skipITs=false` to `verify`:
 
   ```shell
   ../../mvnw verify -Dexamples.skipITs=false

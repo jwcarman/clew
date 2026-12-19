@@ -27,21 +27,20 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.examples.support.McpTestClient;
+import org.jwcarman.clew.examples.support.TestKeys;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 /** The default profile: tasks live in memory, so nothing outside the JVM is needed. */
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
-    properties = {
-      "spring.main.banner-mode=off",
-      "logging.level.root=WARN",
-      // A fixed key for the test only: real apps generate their own (openssl rand -base64 32).
-      "clew.replay.active-key=ACV4YqiQ6/Jo8fQZFeHDQFWqX538EydlODrKpQhHR2U="
-    })
+    properties = {"spring.main.banner-mode=off", "logging.level.root=WARN"})
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class MemoryTasksTest {
 
@@ -51,11 +50,18 @@ class MemoryTasksTest {
 
   @Autowired private ApplicationContext context;
 
+  @DynamicPropertySource
+  static void replayKey(DynamicPropertyRegistry registry) {
+    registry.add(TestKeys.REPLAY_KEY_PROPERTY, () -> TestKeys.REPLAY_KEY);
+  }
+
   @Test
   void default_profile_runs_on_the_memory_store() {
-    // Both store modules are on the classpath: memory is chosen by name, and no database is set up.
+    // Both store modules are on the classpath: memory is chosen by name, and neither a database
+    // nor a Redis client is set up.
     assertThat(environment.getProperty("clew.tasks.store")).isEqualTo("memory");
     assertThat(context.getBeanNamesForType(DataSource.class)).isEmpty();
+    assertThat(context.getBeanNamesForType(RedisConnectionFactory.class)).isEmpty();
   }
 
   @Nested

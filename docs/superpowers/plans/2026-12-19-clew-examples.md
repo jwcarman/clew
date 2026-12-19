@@ -129,8 +129,9 @@ JetBrains HTTP Client `.http` files.
 - CHANGELOG `[Unreleased]`: Added only, present tense, lines ≤100 characters.
 - mocapi is prior art only; ripcurl is never opened.
 - SonarCloud: zero issues on the PR, so example code must be as clean as library code.
-- Dev-only secrets (Keycloak client secrets) live only in the realm file, `compose.yaml` and
-  `http-client.env.json`, each with a comment saying they are local-only values.
+- Dev-only secrets (Keycloak client secrets) live only in the realm file, `compose.yaml`,
+  `http-client.env.json` and `SecuredExampleIT` (which needs them for its token requests), each
+  with a comment saying they are local-only values.
 
 ## Review Focus
 
@@ -233,7 +234,7 @@ JetBrains HTTP Client `.http` files.
     (runtime, optional);
   - `compose.yaml`: `redis:7` on 6390 and `postgres:17` on 5442, each under a Compose
     `profiles:` entry of the same name;
-  - `src/main/java/org/jwcarman/clew/examples/tasks/`: `TrailSurveyApp.java` and
+  - `src/main/java/org/jwcarman/clew/examples/tasks/`: `TrailheadTasksApp.java` and
     `SurveyTools.java`;
   - `src/main/resources/`: `application.properties` (`server.port=8094`,
     `clew.tasks.store=memory`, `spring.docker.compose.enabled=false`),
@@ -296,7 +297,7 @@ JetBrains HTTP Client `.http` files.
     `<testResource>`;
   - `compose.yaml`: Keycloak `26.8.3` (the `KeycloakIT` image) on 8096 with `--import-realm` and
     `KC_HOSTNAME=http://localhost:8096`;
-  - `src/main/java/org/jwcarman/clew/examples/secured/`: `SecuredTrailheadApp.java` and
+  - `src/main/java/org/jwcarman/clew/examples/secured/`: `TrailheadSecuredApp.java` and
     `RangerTools.java`;
   - `src/main/resources/application.properties`:
     - `server.port=8095`;
