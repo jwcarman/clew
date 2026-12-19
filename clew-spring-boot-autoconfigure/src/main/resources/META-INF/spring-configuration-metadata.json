@@ -194,9 +194,9 @@
     {
       "name": "clew.tasks.redis.key-prefix",
       "type": "java.lang.String",
-      "description": "What every task's Redis key starts with, when clew-task-redis keeps the tasks; the task ID follows it.",
+      "description": "What every Redis key of the task store starts with, when clew-task-redis keeps the tasks: tasks are at <prefix>task:<id>. It carries a Redis Cluster hash tag, so all the store's keys share one slot; a prefix without a non-empty {...} is wrapped in braces.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewRedisTaskStoreProperties",
-      "defaultValue": "clew:task:"
+      "defaultValue": "{clew:tasks}:"
     },
     {
       "name": "clew.tasks.jdbc.table-name",

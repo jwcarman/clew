@@ -16,9 +16,14 @@
 package org.jwcarman.clew.task.redis;
 
 import com.redis.testcontainers.RedisContainer;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.testcontainers.containers.Container.ExecResult;
+import org.testcontainers.containers.output.WaitingConsumer;
 import org.testcontainers.utility.DockerImageName;
 
 /** A Redis in a container, and a template that talks to it. */
@@ -35,6 +40,40 @@ final class RedisFixture {
    */
   static RedisContainer container() {
     return new RedisContainer(DockerImageName.parse("redis:8-alpine"));
+  }
+
+  /**
+   * Returns a container for a one-node Redis Cluster; once it is started, {@link #ownAllSlots}
+   * makes the cluster usable. It enforces the slot rules of any cluster: a script whose keys hash
+   * to different slots is refused.
+   */
+  static RedisContainer clusterContainer() {
+    // The cluster bus port is never mapped out of the container, so no peer can reach it.
+    return container()
+        .withCommand(
+            "redis-server", "--cluster-enabled", "yes", "--cluster-bus-port-protected-mode", "no");
+  }
+
+  /** Gives the started one-node cluster every slot and waits until it serves them. */
+  static void ownAllSlots(RedisContainer container) {
+    try {
+      ExecResult result =
+          container.execInContainer("redis-cli", "cluster", "addslotsrange", "0", "16383");
+      if (result.getExitCode() != 0 || !result.getStdout().contains("OK")) {
+        throw new IllegalStateException("Could not assign the slots: " + result);
+      }
+      WaitingConsumer output = new WaitingConsumer();
+      container.followOutput(output);
+      output.waitUntil(
+          frame -> frame.getUtf8String().contains("Cluster state changed: ok"),
+          30,
+          TimeUnit.SECONDS);
+    } catch (IOException | TimeoutException e) {
+      throw new IllegalStateException("The cluster did not come up", e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Interrupted while the cluster came up", e);
+    }
   }
 
   /** Returns a started connection factory for the container's Redis. */

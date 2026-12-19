@@ -287,7 +287,8 @@ public final class JdbcTaskStore implements TaskStore {
    * {@inheritDoc}
    *
    * <p>One {@code SELECT} over the rows that are neither terminal nor expired, which counts them
-   * and, with a conditional sum, the owner's among them.
+   * and, with a conditional sum, the owner's among them. The schemas' index on {@code (state,
+   * expires_at)} serves it.
    */
   @Override
   public ActiveCounts countActive(String owner, Instant now) {

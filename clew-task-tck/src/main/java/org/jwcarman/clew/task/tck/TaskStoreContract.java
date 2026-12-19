@@ -1950,9 +1950,12 @@ public abstract class TaskStoreContract {
       TaskRecord before = stored(leased(own()));
       String nul = "before\u0000after";
       AtomicBoolean applied = new AtomicBoolean();
+      TaskStore store = store();
+      Lease held = own();
+      Instant now = at(5);
 
       Throwable refused =
-          catchThrowable(() -> applied.set(store().reportStatus(TASK_ID, own(), nul, at(5))));
+          catchThrowable(() -> applied.set(store.reportStatus(TASK_ID, held, nul, now)));
 
       if (refused == null) {
         assertThat(applied).isTrue();

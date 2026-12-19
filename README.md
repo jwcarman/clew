@@ -90,12 +90,21 @@ set the property. If a module is present but its `RedisConnectionFactory` or `Da
 missing, startup fails and names the cause, rather than quietly falling back to memory; set
 `clew.tasks.store=memory` to choose memory on purpose.
 
-**Redis.** Each task is one hash at `<prefix><taskId>`. `clew.tasks.redis.key-prefix` sets the
-prefix (default `clew:task:`). For the active-task caps the store also keeps sorted sets beside the
-tasks: `<prefix>active` and one per owner, `<prefix>active:<SHA-256 hex of the owner>` (the owner's
-text never appears in a key), so stores with different prefixes on one Redis count apart. A script
-that ends a task reads its owner's set from the task, so the store runs on standalone or replicated
-Redis, not Redis Cluster.
+**Redis.** Each task is one hash at `<prefix>task:<taskId>`. `clew.tasks.redis.key-prefix` sets the
+prefix (default `{clew:tasks}:`). For the active-task caps the store also keeps sorted sets beside
+the tasks: `<prefix>active` and one per owner, `<prefix>active:<SHA-256 hex of the owner>` (the
+owner's text never appears in a key), so stores with different prefixes on one Redis count apart.
+A count drops the set members that have expired by the counting node's clock, so a node whose clock
+runs ahead drops the tasks within its skew of expiry from every node's counts. Redis must keep
+these keys until they expire: use the `noeviction` policy, or a `volatile-*` one, never
+`allkeys-*`, which may evict tasks and skew the counts.
+
+**Redis Cluster.** The store runs on standalone, replicated and clustered Redis alike. The prefix
+carries a hash tag, so every key of the store hashes to one slot and every script's keys sit on
+one node: a prefix with a non-empty `{...}` is used as it is, and any other is wrapped in braces
+(`app:` becomes `{app:}`). Every script declares every key it touches. One slot means one node
+holds all of a store's tasks; to spread tasks across a cluster, run several applications with
+different prefixes.
 
 **JDBC.** The table appears by itself. `clew-task-jdbc` brings
 [migratory](https://jwcarman.org/migratory/), which runs clew's Liquibase changelog at startup,

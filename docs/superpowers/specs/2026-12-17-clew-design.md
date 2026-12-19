@@ -479,8 +479,13 @@ interface TaskStore {
     guard and writes only the fields it changes. The key expires at the
     task's deadline, as garbage collection only. Active tasks are also kept
     in sorted sets under the key prefix, `<prefix>active` and one per owner
-    named by the SHA-256 hex of the owner, scored by expiry; standalone or
-    replicated Redis only, not Redis Cluster.
+    named by the SHA-256 hex of the owner, scored by expiry. Tasks sit at
+    `<prefix>task:<id>`, and the prefix carries a hash tag (`{clew:tasks}:`
+    by default; one without is wrapped in braces), so every key of a store
+    shares one Redis Cluster slot. Every script declares every key it
+    touches: the store reads a task's owner before a script that may end it.
+    Standalone, replicated and clustered Redis alike; Redis must not evict
+    the keys (`noeviction` or `volatile-*`).
   - JDBC, in `clew-task-jdbc`: one table, keyed by task ID, with a column
     for each part of the record. Every operation is one conditional
     `UPDATE` whose `WHERE` clause holds the guard and which sets only the
@@ -496,8 +501,8 @@ interface TaskStore {
     the JSON trees, with exact numbers. A store may hand back decoded
     trees, so compare records by content, never identity.
   - `clew-task-tck` holds `TaskStoreContract`, which a custom store
-    extends to prove itself: every guard, exact comparison, races run 200
-    times, expiry, the sweep, the active counts and payload extremes. A
+    extends to prove itself: every guard, exact comparison, races (four of
+    them run 200 times each), expiry, the sweep, the active counts and payload extremes. A
     store that cannot hold NUL must refuse it loudly; the engine strips NUL
     from status messages before they reach a store.
 - Store selection: `clew.tasks.store` takes `memory`, `redis` or `jdbc`.

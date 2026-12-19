@@ -23,3 +23,4 @@ CREATE TABLE clew_task (
   journal             CLOB NOT NULL
 );
 CREATE INDEX clew_task_expires_at ON clew_task (expires_at);
+CREATE INDEX clew_task_active ON clew_task (state, expires_at);

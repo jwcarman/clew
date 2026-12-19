@@ -33,7 +33,7 @@ class RedisTaskStoreContractIT extends TaskStoreContract {
   private static LettuceConnectionFactory factory;
 
   private final TaskStore store =
-      new RedisTaskStore(RedisFixture.emptyTemplate(factory), "clew:task:", Clock.systemUTC());
+      new RedisTaskStore(RedisFixture.emptyTemplate(factory), "{clew:tasks}:", Clock.systemUTC());
 
   @BeforeAll
   static void connect() {

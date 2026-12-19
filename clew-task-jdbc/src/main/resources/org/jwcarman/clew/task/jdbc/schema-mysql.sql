@@ -23,3 +23,4 @@ CREATE TABLE clew_task (
   journal             LONGTEXT NOT NULL
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 CREATE INDEX clew_task_expires_at ON clew_task (expires_at);
+CREATE INDEX clew_task_active ON clew_task (state, expires_at);

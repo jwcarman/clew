@@ -51,8 +51,12 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class RedisTaskStoreTest {
 
-  private static final String PREFIX = "clew:task:";
+  private static final String PREFIX = "{clew:tasks}:";
   private static final String TASK_ID = "task-1";
+
+  /** The key of the task {@link #TASK_ID}. */
+  private static final String KEY = PREFIX + "task:" + TASK_ID;
+
   private static final Instant CREATED_AT = Instant.parse("2030-01-01T00:00:00Z");
 
   /** Reads the time the tasks are created at: every one of them is live. */
@@ -68,7 +72,7 @@ class RedisTaskStoreTest {
 
   /** The active set of the owner {@code alice}: named by the SHA-256 hex of the name. */
   private static final String ALICE_SET =
-      "clew:task:active:2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90";
+      "{clew:tasks}:active:2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90";
 
   private static final JsonNode RESULT = JsonNodeFactory.instance.objectNode().put("answer", 42);
 
@@ -103,7 +107,7 @@ class RedisTaskStoreTest {
   }
 
   private Map<Object, Object> hash() {
-    return redis.opsForHash().entries(PREFIX + TASK_ID);
+    return redis.opsForHash().entries(KEY);
   }
 
   private Long expireTimeMillis(String key) {
@@ -119,7 +123,7 @@ class RedisTaskStoreTest {
     void the_key_expires_at_created_plus_ttl() {
       new RedisTaskStore(redis, PREFIX, CLOCK).create(task());
 
-      Long expiresAt = expireTimeMillis(PREFIX + TASK_ID);
+      Long expiresAt = expireTimeMillis(KEY);
 
       assertThat(expiresAt).isNotNull();
       assertThat(Math.abs(expiresAt - CREATED_AT.plus(TTL).toEpochMilli())).isLessThan(1000);
@@ -137,7 +141,7 @@ class RedisTaskStoreTest {
       assertThat(
               new RedisTaskStore(redis, PREFIX, Clock.fixed(expiry, ZoneOffset.UTC)).get(TASK_ID))
           .isEmpty();
-      assertThat(redis.hasKey(PREFIX + TASK_ID)).isTrue();
+      assertThat(redis.hasKey(KEY)).isTrue();
     }
 
     @Test
@@ -148,7 +152,7 @@ class RedisTaskStoreTest {
       assertThat(store.renewLease(TASK_ID, OWN, NEXT)).isTrue();
       assertThat(store.settle(TASK_ID, NEXT, TaskState.COMPLETED, RESULT, CREATED_AT)).isTrue();
 
-      assertThat(expireTimeMillis(PREFIX + TASK_ID)).isEqualTo(CREATED_AT.plus(TTL).toEpochMilli());
+      assertThat(expireTimeMillis(KEY)).isEqualTo(CREATED_AT.plus(TTL).toEpochMilli());
     }
   }
 
@@ -182,8 +186,8 @@ class RedisTaskStoreTest {
       new RedisTaskStore(redis, PREFIX, CLOCK).create(task());
       double expiry = CREATED_AT.plus(TTL).toEpochMilli();
 
-      assertThat(redis.opsForZSet().score(ACTIVE, PREFIX + TASK_ID)).isEqualTo(expiry);
-      assertThat(redis.opsForZSet().score(ALICE_SET, PREFIX + TASK_ID)).isEqualTo(expiry);
+      assertThat(redis.opsForZSet().score(ACTIVE, KEY)).isEqualTo(expiry);
+      assertThat(redis.opsForZSet().score(ALICE_SET, KEY)).isEqualTo(expiry);
     }
 
     @Test
@@ -223,7 +227,6 @@ class RedisTaskStoreTest {
 
       assertThat(redis.hasKey(ACTIVE)).isFalse();
       assertThat(redis.hasKey(ALICE_SET)).isFalse();
-      assertThat(hash()).doesNotContainKey("active_key");
     }
 
     @Test
@@ -236,7 +239,7 @@ class RedisTaskStoreTest {
 
       assertThat(other.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(100, 100));
       assertThat(store.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(0, 0));
-      assertThat(redis.hasKey("other:active")).isTrue();
+      assertThat(redis.hasKey("{other:}active")).isTrue();
       assertThat(redis.hasKey(ACTIVE)).isFalse();
     }
 
@@ -255,14 +258,67 @@ class RedisTaskStoreTest {
   }
 
   @Nested
+  class Drift {
+
+    @Test
+    void a_lost_active_set_never_makes_the_total_less_than_the_owners() {
+      RedisTaskStore store = new RedisTaskStore(redis, PREFIX, CLOCK);
+      store.create(task());
+      redis.delete(ACTIVE);
+
+      assertThat(store.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(1, 1));
+    }
+
+    @Test
+    void a_settled_task_leaves_its_owners_set_though_settling_names_no_owner() {
+      RedisTaskStore store = new RedisTaskStore(redis, PREFIX, CLOCK);
+      store.create(task().withLease(OWN));
+
+      assertThat(store.settle(TASK_ID, OWN, TaskState.COMPLETED, RESULT, CREATED_AT)).isTrue();
+
+      assertThat(redis.opsForZSet().zCard(ALICE_SET)).isZero();
+      assertThat(redis.opsForZSet().zCard(ACTIVE)).isZero();
+    }
+  }
+
+  @Nested
   class Key_prefix {
+
+    @Test
+    void a_prefix_without_a_hash_tag_is_wrapped_in_braces() {
+      assertThat(RedisTaskStore.hashTagged("clew:tasks:")).isEqualTo("{clew:tasks:}");
+      assertThat(RedisTaskStore.hashTagged("app:{}:")).isEqualTo("{app:{}:}");
+      assertThat(RedisTaskStore.hashTagged("app:}{")).isEqualTo("{app:}{}");
+    }
+
+    @Test
+    void a_prefix_with_a_hash_tag_is_kept() {
+      assertThat(RedisTaskStore.hashTagged("{clew:tasks}:")).isEqualTo("{clew:tasks}:");
+      assertThat(RedisTaskStore.hashTagged("app:{t}:")).isEqualTo("app:{t}:");
+    }
+
+    @Test
+    void a_blank_prefix_is_refused() {
+      assertThatThrownBy(() -> new RedisTaskStore(redis, " ", CLOCK))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("The key prefix must not be blank");
+    }
+
+    @Test
+    void task_keys_cannot_collide_with_the_active_sets() {
+      RedisTaskStore store = new RedisTaskStore(redis, PREFIX, CLOCK);
+      store.create(Active_sets.taskOf("active", "alice", CREATED_AT));
+
+      assertThat(redis.type(PREFIX + "task:active").code()).isEqualTo("hash");
+      assertThat(redis.opsForZSet().score(ACTIVE, PREFIX + "task:active")).isNotNull();
+    }
 
     @Test
     void the_key_prefix_is_configurable() {
       new RedisTaskStore(redis, "other:", CLOCK).create(task());
 
-      assertThat(redis.hasKey("other:" + TASK_ID)).isTrue();
-      assertThat(redis.hasKey(PREFIX + TASK_ID)).isFalse();
+      assertThat(redis.hasKey("{other:}task:" + TASK_ID)).isTrue();
+      assertThat(redis.hasKey(KEY)).isFalse();
     }
 
     @Test
@@ -278,7 +334,7 @@ class RedisTaskStoreTest {
 
     @Test
     void a_record_with_a_missing_field_fails_reads_loudly() {
-      redis.opsForHash().put(PREFIX + TASK_ID, "task_id", TASK_ID);
+      redis.opsForHash().put(KEY, "task_id", TASK_ID);
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX, CLOCK);
 
       assertThatThrownBy(() -> store.get(TASK_ID)).isInstanceOf(IllegalArgumentException.class);
@@ -288,7 +344,7 @@ class RedisTaskStoreTest {
     void a_record_with_an_unknown_state_fails_reads_loudly() {
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX, CLOCK);
       store.create(task());
-      redis.opsForHash().put(PREFIX + TASK_ID, "state", "DANCING");
+      redis.opsForHash().put(KEY, "state", "DANCING");
 
       assertThatThrownBy(() -> store.get(TASK_ID)).isInstanceOf(IllegalArgumentException.class);
     }
@@ -322,7 +378,7 @@ class RedisTaskStoreTest {
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX, CLOCK);
       ArrayNode journal = JsonNodeFactory.instance.arrayNode().add("step");
       store.create(task().withJournal(journal).withLease(OWN));
-      redis.opsForHash().put(PREFIX + TASK_ID, JOURNAL, PLANTED);
+      redis.opsForHash().put(KEY, JOURNAL, PLANTED);
       return store;
     }
 
@@ -359,12 +415,10 @@ class RedisTaskStoreTest {
     }
 
     @Test
-    void a_task_has_a_field_per_part_and_the_name_of_its_owners_active_set() {
+    void a_task_has_a_field_per_part_and_no_other() {
       new RedisTaskStore(redis, PREFIX, CLOCK).create(task().withLease(OWN));
 
-      assertThat(hash().keySet())
-          .allMatch(name -> RedisTaskFields.NAMES.contains(name) || name.equals("active_key"));
-      assertThat(hash()).containsEntry("active_key", ALICE_SET);
+      assertThat(hash().keySet()).allMatch(RedisTaskFields.NAMES::contains);
     }
   }
 }

@@ -91,8 +91,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and writes them. clew's own mapper writes only the MCP wire (the JSON-RPC envelope and the
   `clew-model` records) and the data of errors clew raises itself (the `{"uri": ...}` of
   "Resource not found"), so an application Jackson setting never changes the protocol's field
-  names. A tool's text block repeats its structured content's JSON exactly. There is no property for this and no override seam: configure Jackson as usual.
-  The mapper's settings are the application's own, including ones that change a value's shape:
+  names. A tool's text block repeats its structured content's JSON exactly. There is no property for
+  this and no override seam: configure Jackson as usual. The mapper's settings are the application's
+  own, including ones that change a value's shape:
   with `WRAP_ROOT_VALUE` a structured result is wrapped, so its `structuredContent` does not
   match the generated `outputSchema`.
   Prompt arguments, template variables and completion values are still converted from strings
@@ -116,8 +117,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `params.name` or `params.uri`, as SEP-2243 requires, so a non-ASCII resource URI can be read.
 - Startup checks for tools: a `@ClewTool` method that is not public, is static, or is final on a
   proxied bean fails startup, as does a tool name with a control or non-ASCII character or
-  with leading or trailing whitespace (it travels in the `Mcp-Name` header). A prototype or scoped bean, or a `FactoryBean` product, with
-  `@ClewTool` methods is skipped with a startup WARN naming the bean.
+  with leading or trailing whitespace (it travels in the `Mcp-Name` header). A prototype or scoped
+  bean, or a `FactoryBean` product, with `@ClewTool` methods is skipped with a startup WARN naming
+  the bean.
 - Safe-by-default tool errors: a tool's exception becomes an `isError` result reading "Tool
   execution failed", so internal details never reach the client, unless the tool throws
   `ClewToolException` (message, and optional code and details, sent as written) or a
@@ -217,15 +219,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prompt rules: -32603 and a WARN unless the completer throws `ClewProtocolException`; returning
   `null`, or a list holding `null`, gets -32603 and a WARN. `completion/complete` carries no
   `Mcp-Name` header.
-- `StringConverter` (`clew-engine`, a supported override seam): converts prompt arguments,
-  resource template variables and completer arguments from their strings. The engine's `DefaultStringConverter` handles
-  `String`, primitives and wrappers, enums (by constant name), `UUID`, `URI`, `BigInteger`,
-  `BigDecimal`, the `java.time` value types (ISO-8601) and an `Optional` of any of them. Under
-  Spring Boot the auto-configured converter is Spring's: Boot's `ApplicationConversionService`
-  with every `Converter`, `GenericConverter` and `Formatter` bean added, so an application type
-  with a converter works as for a `@PathVariable`. Spring's conversion is used as it is, so it
-  is looser than the default (`yes`/`on`/`1` booleans, trimming, comma-separated collections). A
-  `StringConverter` bean of your own replaces it.
+- `StringConverter` (`clew-engine`, a supported override seam): converts prompt arguments, resource
+  template variables and completer arguments from their strings. The engine's
+  `DefaultStringConverter` handles `String`, primitives and wrappers, enums (by constant name),
+  `UUID`, `URI`, `BigInteger`, `BigDecimal`, the `java.time` value types (ISO-8601) and an
+  `Optional` of any of them. Under Spring Boot the auto-configured converter is Spring's: Boot's
+  `ApplicationConversionService` with every `Converter`, `GenericConverter` and `Formatter` bean
+  added, so an application type with a converter works as for a `@PathVariable`. Spring's conversion
+  is used as it is, so it is looser than the default (`yes`/`on`/`1` booleans, trimming,
+  comma-separated collections). A `StringConverter` bean of your own replaces it.
 - A tool that declares a structured result (and so an `outputSchema`) but returns `null` is
   reported as "Tool execution failed" with a WARN naming the tool, since an empty result would
   not match its schema. So is a returned `CallToolResult` whose `content` is `null` or holds a
@@ -308,16 +310,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a distinct name (unnamed ones are keyed by position, so they are fine in loops). Elicitation
   works in `tools/call`, `prompts/get` and `resources/read` only.
 - `requestState` tokens: the journal travels to the client as an opaque token sealed with
-  AES-256-GCM, bound to the request's method, target, arguments and principal, valid for the TTL (10 minutes
-  by default) and capped at 64 KiB of journal by default. A token is reusable within its TTL and
-  is not single-use: a client that sends it again replays the execution again, and a step not yet
-  recorded in it runs again, so the stable `StepKey` is the protection; exactly-once side effects
-  without downstream idempotency keys need a task. Keys rotate through `clew.replay.previous-keys`
-  (a token sealed under a previous key still opens). The arguments are compared as JSON trees,
-  strictly: `1` and `1.0` differ, and so do a `null` and a missing property; a number too large
-  for a `double` is the string `"Infinity"` in every round, so it still matches on retry. A
-  token that is not a string or does not open gets -32602 "Invalid requestState"; one that opened
-  but expired, or belongs to another request, gets -32602 "requestState has expired" or
+  AES-256-GCM, bound to the request's method, target, arguments and principal, valid for the TTL (10
+  minutes by default) and capped at 64 KiB of journal by default. A token is reusable within its TTL
+  and is not single-use: a client that sends it again replays the execution again, and a step not
+  yet recorded in it runs again, so the stable `StepKey` is the protection; exactly-once side
+  effects without downstream idempotency keys need a task. Keys rotate through
+  `clew.replay.previous-keys` (a token sealed under a previous key still opens). The arguments are
+  compared as JSON trees, strictly: `1` and `1.0` differ, and so do a `null` and a missing property;
+  a number too large for a `double` is the string `"Infinity"` in every round, so it still matches
+  on retry. A token that is not a string or does not open gets -32602 "Invalid requestState"; one
+  that opened but expired, or belongs to another request, gets -32602 "requestState has expired" or
   "requestState does not match this request". A token or a key is never logged.
 - Context propagation: each request runs on a virtual thread named `clew-request-N` inside a
   Micrometer context-propagation snapshot of the servlet thread, so registered thread-local
@@ -329,9 +331,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew-http` and Spring MVC are optional: without them the engine still starts. A user bean
   replaces clew's `ToolRegistry`, `ExceptionTranslators`, `StringConverter` or `ClewHttpSettings`
   (the first three live in internal packages, `org.jwcarman.clew.engine.tool` and
-  `org.jwcarman.clew.engine.handler`; their Javadoc says what users may rely on); clew's other beans are
-  internal and not extension points, and a `@Primary` bean of another clew type is unsupported. Every package outside `clew-api` and `clew-model` is documented as
-  internal. The properties:
+  `org.jwcarman.clew.engine.handler`; their Javadoc says what users may rely on); clew's other beans
+  are internal and not extension points, and a `@Primary` bean of another clew type is unsupported.
+  Every package outside `clew-api` and `clew-model` is documented as internal. The properties:
   - `clew.server.name`, `clew.server.version`, `clew.server.title`: the server identity;
   - `clew.http.path`: the endpoint path (default `/mcp`);
   - `clew.http.allowed-origins`: the exact `Origin` values to accept, each `scheme://host` with
@@ -552,18 +554,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reason), and `TasksIT` runs the task lifecycle over HTTP.
 - `clew-task-redis`: a Redis `TaskStore` (`org.jwcarman.clew.task.redis.RedisTaskStore`, public
   API) that shares tasks between nodes and keeps them across restarts. Each task is one hash at
-  `<prefix><taskId>` with a field for every part of the task; every operation is one Lua script
+  `<prefix>task:<taskId>` with a field for every part of the task; every operation is one Lua script
   that checks its guard and writes only the fields it changes, so a lease renewal does not
   rewrite the journal. Redis expires a task's key at its creation time plus its ttl, as garbage
   collection only: a read judges expiry by the store's clock, so a task past its ttl is absent
   before Redis deletes it. The active tasks are kept in sorted sets beside the tasks,
   `<prefix>active` and one per owner at `<prefix>active:<SHA-256 hex of the owner>`, scored by
   expiry, joined on create and left on every terminal transition; the owner's text never appears
-  in a key. A script that ends a task reads its owner's set from the task, so the store needs
-  standalone or replicated Redis, not Redis Cluster. With `clew-task-redis` on the
-  classpath and a `RedisConnectionFactory` bean, it is the task store. `clew.tasks.redis.key-prefix`
-  sets the key prefix (default `clew:task:`). Without a connection factory, startup fails naming
-  the cause unless `clew.tasks.store=memory`.
+  in a key. A count drops the members expired by the counting node's clock, and its counts never
+  go below zero or put the total below the owner's. Redis must not evict the store's keys
+  (`noeviction`, or a `volatile-*` policy). The store runs on standalone, replicated and clustered
+  Redis: the prefix carries a hash tag, so all of a store's keys share one Redis Cluster slot, and
+  every script declares every key it touches. With `clew-task-redis` on the classpath and a
+  `RedisConnectionFactory` bean, it is the task store. `clew.tasks.redis.key-prefix` sets the key
+  prefix (default `{clew:tasks}:`; a prefix without a non-empty `{...}` is wrapped in braces).
+  Without a connection factory, startup fails naming the cause unless `clew.tasks.store=memory`.
 - `clew-task-jdbc`: a JDBC `TaskStore` (`org.jwcarman.clew.task.jdbc.JdbcTaskStore`, public API)
   that shares tasks between nodes and keeps them across restarts. Each task is one row with a column
   for every part of the task; times are epoch milliseconds and the JSON trees are text. Every
@@ -577,8 +582,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MariaDB (InnoDB, SQLState 40001) are tried again, at most five times in all, so the losers fail
   as "Task already exists" rather than with a deadlock. A task whose ttl is up reads as absent,
   and expired rows are deleted after a task is created, at most once a minute; a failed sweep is
-  logged and does not fail the create. With `clew-task-jdbc` on the classpath and a `DataSource`
-  bean, it is the task store.
+  logged and does not fail the create. Two indexes serve the queries that scan: one on
+  `expires_at` for the sweep, and one on `(state, expires_at)` for the active-task count. With
+  `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the task store.
   `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier, optionally
   schema-qualified). Without a `DataSource`, startup fails naming the cause unless
   `clew.tasks.store=memory`.

@@ -43,9 +43,9 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A {@link TaskStore} in Redis. Each task is one hash at {@code <prefix><taskId>} with a field for
- * each part of the task ({@link RedisTaskFields}). Every operation is one Lua script that checks
- * its guard against the stored fields and writes only the fields its effect changes: a lease
+ * A {@link TaskStore} in Redis. Each task is one hash at {@code <prefix>task:<taskId>} with a field
+ * for each part of the task ({@link RedisTaskFields}). Every operation is one Lua script that
+ * checks its guard against the stored fields and writes only the fields its effect changes: a lease
  * renewal writes the lease and leaves the journal alone. Nothing is read first and nothing is
  * retried. Redis expires the key when the task's ttl is up, by Redis's clock; a read judges expiry
  * by the store's own clock, so a task whose ttl is up reads as absent even before Redis deletes it.
@@ -54,11 +54,20 @@ import tools.jackson.databind.node.ObjectNode;
  * <prefix>active} holds every active task's key, and {@code <prefix>active:<SHA-256 hex of the
  * owner>} (or {@code <prefix>active:anonymous}) the owner's, each scored by the task's expiry. The
  * owner's text never appears in a key name, whose length stays bounded. Creating an active task
- * adds it to both, and the task keeps its owner's set's name in the hidden field {@code
- * active_key}; settling, failing and cancelling remove it from both. The sets follow the key
- * prefix, so stores with different prefixes on one Redis count, and cap, apart. Because a script
- * that ends a task reads the owner's set's name from the task, the scripts touch keys they do not
- * declare: the store runs on a standalone or replicated Redis, not on Redis Cluster.
+ * adds it to both; settling, failing and cancelling remove it from both. The sets follow the key
+ * prefix, so stores with different prefixes on one Redis count, and cap, apart. A count drops the
+ * members that have expired by the counting node's clock, so a node whose clock runs ahead of the
+ * others drops from every node's counts the tasks within its skew of expiry.
+ *
+ * <p>The store runs on standalone, replicated and clustered Redis alike. The prefix carries a hash
+ * tag, so every key of a store hashes to one Redis Cluster slot: a prefix with a non-empty {@code
+ * {...}} is used as it is, and any other is wrapped in braces ({@code app:} becomes {@code
+ * {app:}}). Every script declares every key it touches; the store computes the name of the owner's
+ * set and passes it, reading a task's owner first when only the task ID is given. Redis must keep
+ * these keys until they expire: an eviction policy that may evict them ({@code allkeys-*}) loses
+ * tasks and skews the counts, so use {@code noeviction} or a {@code volatile-*} policy with no
+ * other keys of the store's at risk. Should the sets drift anyway, the counts are kept consistent:
+ * never below zero, and the total never below the owner's.
  */
 public final class RedisTaskStore implements TaskStore {
 
@@ -67,9 +76,11 @@ public final class RedisTaskStore implements TaskStore {
   private static final String UNNAMED = "0";
 
   /**
-   * What every script starts with: {@code key}, and functions over the task's fields. {@code held}
-   * is the fence of a running task's writes; {@code abandoned} is the guard of a claim, and {@code
-   * lost} of a failed takeover.
+   * What every script over one task starts with: {@code key}, the task's key and its first key, and
+   * functions over the task's fields. {@code held} is the fence of a running task's writes; {@code
+   * abandoned} is the guard of a claim, and {@code lost} of a failed takeover. {@code deactivate}
+   * removes the task from the active set and its owner's, which a script that calls it takes as its
+   * second and third keys.
    */
   private static final String PRELUDE =
       """
@@ -110,24 +121,21 @@ public final class RedisTaskStore implements TaskStore {
       end
       local function fields() return cjson.encode(redis.call('HGETALL', key)) end
       local function deactivate()
-        local owned = field('active_key')
-        if owned then redis.call('ZREM', owned, key) end
         redis.call('ZREM', KEYS[2], key)
+        redis.call('ZREM', KEYS[3], key)
       end
       """;
 
   /**
    * Takes the task's key, the active set and the owner's active set; then the expiry, 1 if the task
    * is active (not terminal), and the fields and values. Refuses if the key exists. An active task
-   * joins both sets, scored by its expiry, and keeps the name of its owner's set in {@code
-   * active_key}; each set expires with its last member.
+   * joins both sets, scored by its expiry; each set expires with its last member.
    */
   private static final DefaultRedisScript<Long> CREATE =
       new DefaultRedisScript<>(
           """
           if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
           redis.call('HSET', KEYS[1], unpack(ARGV, 3))
-          if ARGV[2] == '1' then redis.call('HSET', KEYS[1], 'active_key', KEYS[3]) end
           -- Last: an expiry already past deletes the key at once, and nothing may recreate it.
           redis.call('PEXPIREAT', KEYS[1], ARGV[1])
           if ARGV[2] == '1' then
@@ -302,17 +310,57 @@ public final class RedisTaskStore implements TaskStore {
   private final String active;
 
   /**
-   * Creates a store over the given template, keeping each task at {@code keyPrefix + taskId}.
+   * Creates a store over the given template, keeping each task at {@code <prefix>task:<taskId>},
+   * where the prefix is {@code keyPrefix} with a hash tag ({@link #hashTagged}).
    *
    * @param redis the template whose connection holds the tasks
-   * @param keyPrefix what every task's key starts with
+   * @param keyPrefix what every key of the store starts with, wrapped in braces unless it has a
+   *     hash tag; not blank
    * @param clock what reads judge a task's expiry by
+   * @throws IllegalArgumentException if {@code keyPrefix} is blank
    */
   public RedisTaskStore(StringRedisTemplate redis, String keyPrefix, Clock clock) {
     this.redis = Objects.requireNonNull(redis, "redis");
-    this.keyPrefix = Objects.requireNonNull(keyPrefix, "keyPrefix");
+    this.keyPrefix = hashTagged(Objects.requireNonNull(keyPrefix, "keyPrefix"));
     this.clock = Objects.requireNonNull(clock, "clock");
-    this.active = keyPrefix + "active";
+    this.active = this.keyPrefix + "active";
+  }
+
+  /**
+   * The prefix with a Redis Cluster hash tag: as given if it has one (a {@code '{'} followed later
+   * by a {@code '}'} with at least one character between them), and otherwise wrapped in braces.
+   *
+   * @throws IllegalArgumentException if {@code keyPrefix} is blank
+   */
+  static String hashTagged(String keyPrefix) {
+    if (keyPrefix.isBlank()) {
+      throw new IllegalArgumentException("The key prefix must not be blank");
+    }
+    int open = keyPrefix.indexOf('{');
+    if (open >= 0) {
+      int close = keyPrefix.indexOf('}', open + 1);
+      if (close > open + 1) {
+        return keyPrefix;
+      }
+    }
+    return "{" + keyPrefix + "}";
+  }
+
+  /** Every script of the store, for tests that check them all. */
+  static List<DefaultRedisScript<?>> scripts() {
+    return List.of(
+        CREATE,
+        COUNT_ACTIVE,
+        CLAIM,
+        FAIL_ABANDONED,
+        RENEW_LEASE,
+        RELEASE_LEASE,
+        RECORD_JOURNAL,
+        REPORT_STATUS,
+        SETTLE,
+        AWAIT_INPUT,
+        RESUME,
+        CANCEL);
   }
 
   /** A script that answers 1 if it applied and 0 if not. */
@@ -364,7 +412,7 @@ public final class RedisTaskStore implements TaskStore {
   public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
     return fetch(
         CLAIM,
-        taskId,
+        only(taskId),
         List.of(
             RedisTaskFields.millis(now), lease.owner(), RedisTaskFields.millis(lease.expiresAt())));
   }
@@ -374,7 +422,7 @@ public final class RedisTaskStore implements TaskStore {
     String status = TaskRecord.failedStatus(error);
     return fetch(
         FAIL_ABANDONED,
-        taskId,
+        keysOf(taskId),
         List.of(
             RedisTaskFields.millis(now),
             RedisTaskFields.text(error),
@@ -385,25 +433,27 @@ public final class RedisTaskStore implements TaskStore {
   @Override
   public boolean renewLease(String taskId, Lease held, Lease next) {
     return run(
-        RENEW_LEASE, taskId, fenced(held, next.owner(), RedisTaskFields.millis(next.expiresAt())));
+        RENEW_LEASE,
+        only(taskId),
+        fenced(held, next.owner(), RedisTaskFields.millis(next.expiresAt())));
   }
 
   @Override
   public boolean releaseLease(String taskId, Lease held, Instant now) {
     Objects.requireNonNull(now, "now");
-    return run(RELEASE_LEASE, taskId, fenced(held, RedisTaskFields.millis(now)));
+    return run(RELEASE_LEASE, only(taskId), fenced(held, RedisTaskFields.millis(now)));
   }
 
   @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
-    return run(RECORD_JOURNAL, taskId, fenced(held, RedisTaskFields.text(journal)));
+    return run(RECORD_JOURNAL, only(taskId), fenced(held, RedisTaskFields.text(journal)));
   }
 
   @Override
   public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
     return run(
         REPORT_STATUS,
-        taskId,
+        only(taskId),
         fenced(held, RedisTaskFields.millis(now), orEmpty(message), named(message)));
   }
 
@@ -416,7 +466,7 @@ public final class RedisTaskStore implements TaskStore {
     String status = TaskRecord.failedStatus(outcome);
     return run(
         SETTLE,
-        taskId,
+        keysOf(taskId),
         fenced(
             held,
             RedisTaskFields.millis(now),
@@ -436,7 +486,7 @@ public final class RedisTaskStore implements TaskStore {
       Instant now) {
     return run(
         AWAIT_INPUT,
-        taskId,
+        only(taskId),
         fenced(
             held,
             RedisTaskFields.millis(now),
@@ -460,19 +510,21 @@ public final class RedisTaskStore implements TaskStore {
       arguments.add(response.getKey());
       arguments.add(RedisTaskFields.text(kept));
     }
-    return fetch(RESUME, taskId, arguments);
+    return fetch(RESUME, only(taskId), arguments);
   }
 
   @Override
   public boolean cancel(String taskId, String owner, Instant now) {
-    return run(CANCEL, taskId, owned(now, owner));
+    return run(CANCEL, keysOf(taskId, owner), owned(now, owner));
   }
 
   /**
    * {@inheritDoc}
    *
    * <p>One script over the active set and the owner's: it drops the members that have expired at
-   * {@code now}, then counts both. The anonymous tasks share one set.
+   * {@code now}, by the caller's clock, then counts both. The anonymous tasks share one set. Sets
+   * that drifted apart (one evicted or deleted by hand) still give consistent counts: the total is
+   * never less than the owner's.
    */
   @Override
   public ActiveCounts countActive(String owner, Instant now) {
@@ -481,8 +533,9 @@ public final class RedisTaskStore implements TaskStore {
         redis.execute(COUNT_ACTIVE, List.of(active, ownerSet(owner)), RedisTaskFields.millis(now));
     String counts = Objects.requireNonNull(reply, "reply");
     int colon = counts.indexOf(':');
-    return new ActiveCounts(
-        Long.parseLong(counts.substring(0, colon)), Long.parseLong(counts.substring(colon + 1)));
+    long owned = Math.max(0, Long.parseLong(counts.substring(0, colon)));
+    long total = Math.max(owned, Long.parseLong(counts.substring(colon + 1)));
+    return new ActiveCounts(owned, total);
   }
 
   /**
@@ -528,16 +581,39 @@ public final class RedisTaskStore implements TaskStore {
     return value == null ? UNNAMED : NAMED;
   }
 
+  /** The keys of a script that touches only the task: its key. */
+  private List<String> only(String taskId) {
+    return List.of(key(taskId));
+  }
+
+  /**
+   * The keys of a script that may end a task whose owner the caller does not give: the task's key,
+   * the active set, and the set of the owner read from the task. An owner never changes, so the
+   * read cannot go stale; a missing task names the anonymous set, which its script never touches.
+   */
+  private List<String> keysOf(String taskId) {
+    String key = key(taskId);
+    Object owner = redis.opsForHash().get(key, RedisTaskFields.OWNER);
+    return List.of(key, active, ownerSet((String) owner));
+  }
+
+  /**
+   * The keys of a script that may end a task of {@code owner}: its key, the active set and the
+   * owner's.
+   */
+  private List<String> keysOf(String taskId, String owner) {
+    return List.of(key(taskId), active, ownerSet(owner));
+  }
+
   /** Runs a script that answers 1 if it applied and 0 if not. */
-  private boolean run(DefaultRedisScript<Long> script, String taskId, List<String> arguments) {
-    Long applied = redis.execute(script, List.of(key(taskId), active), arguments.toArray());
-    return APPLIED.equals(applied);
+  private boolean run(DefaultRedisScript<Long> script, List<String> keys, List<String> arguments) {
+    return APPLIED.equals(redis.execute(script, keys, arguments.toArray()));
   }
 
   /** Runs a script that answers the task's fields if it applied, and nothing if not. */
   private Optional<TaskRecord> fetch(
-      DefaultRedisScript<String> script, String taskId, List<String> arguments) {
-    String reply = redis.execute(script, List.of(key(taskId), active), arguments.toArray());
+      DefaultRedisScript<String> script, List<String> keys, List<String> arguments) {
+    String reply = redis.execute(script, keys, arguments.toArray());
     if (reply == null) {
       return Optional.empty();
     }
@@ -550,6 +626,6 @@ public final class RedisTaskStore implements TaskStore {
   }
 
   private String key(String taskId) {
-    return keyPrefix + Objects.requireNonNull(taskId, "taskId");
+    return keyPrefix + "task:" + Objects.requireNonNull(taskId, "taskId");
   }
 }

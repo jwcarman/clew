@@ -146,7 +146,7 @@ class ClewConfigurationMetadataTest {
     @Test
     void the_redis_key_prefix_default_is_listed() throws Exception {
       assertThat(properties().get("clew.tasks.redis.key-prefix").get("defaultValue").asString())
-          .isEqualTo("clew:task:");
+          .isEqualTo("{clew:tasks}:");
     }
 
     @Test
