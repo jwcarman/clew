@@ -18,16 +18,26 @@ package org.jwcarman.clew.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
+import org.jwcarman.clew.engine.task.TaskRecord;
+import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Runs with clew-task-jdbc on the classpath and clew-task-redis hidden, so that JDBC is the only
@@ -36,6 +46,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewJdbcTaskStoreAutoConfigurationTest {
 
+  private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String STORE = "clew.tasks.store=";
   private static final String TABLE_NAME = "clew.tasks.jdbc.table-name=";
 
@@ -112,6 +123,33 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
                   .isExactlyInstanceOf(IllegalArgumentException.class)
                   .hasMessageContaining("clew.tasks.jdbc.table-name")
                   .hasMessageContaining("clew_task; DROP TABLE users"));
+    }
+
+    @Test
+    void the_jdbc_store_judges_expiry_by_the_application_clock() {
+      Instant created = Instant.parse("2020-06-01T00:00:00Z");
+      withDataSource
+          .withBean(Clock.class, () -> Clock.fixed(created.plusSeconds(60), ZoneOffset.UTC))
+          .run(context -> {
+            new ResourceDatabasePopulator(
+                    new ClassPathResource("org/jwcarman/clew/task/jdbc/schema-h2.sql"))
+                .execute(context.getBean(DataSource.class));
+            TaskRequest request =
+                new TaskRequest(
+                    "slow",
+                    JSON.createObjectNode(),
+                    null,
+                    null,
+                    TakeoverPolicy.RESUME,
+                    created,
+                    Duration.ofHours(1));
+            TaskStore store = context.getBean(TaskStore.class);
+            store.create(TaskRecord.of("t1", "e1", request, JSON.createArrayNode()));
+
+            // Live a minute after creation by the application clock; the system clock would
+            // find the task's ttl long up.
+            assertThat(store.get("t1")).isPresent();
+          });
     }
 
     @Test

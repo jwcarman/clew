@@ -472,9 +472,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   defaults), and startup fails when the heartbeat interval is over half the lease duration.
   Redis deletes a task key when its own clock passes the expiry the node computed, and the JDBC
   store sweeps expired tasks by the node's clock.
-- A pluggable clock. Replay, tasks and the JDBC store read time from the application's
-  `java.time.Clock` bean when exactly one exists, and from the system UTC clock otherwise (no
-  bean, or more than one). clew registers no `Clock` bean of its own, so a test can fix or
+- A pluggable clock. Every time clew reads (replay tokens, leases, task timestamps and expiry, the
+  task stores) comes from the application's `java.time.Clock` bean when exactly one exists (or
+  one is `@Primary`), and from the system UTC clock otherwise. clew registers no `Clock` bean of its own, so a test can fix or
   advance task time and a skew-correcting clock can be supplied.
 - Task configuration, nine properties:
   - `clew.tasks.ttl`: how long a task lives, from creation (default `1h`, positive, at most 365

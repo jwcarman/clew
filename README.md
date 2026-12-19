@@ -179,8 +179,11 @@ use the node's clock. The JDBC store sweeps expired tasks by the node's clock.
 
 Every time clew reads (replay tokens, leases, task timestamps and expiry, the JDBC sweep) comes
 from the application's `java.time.Clock` bean when exactly one exists, else from the system UTC
-clock. A test can control task timing with a fixed or mutable `Clock`, and a clock that corrects
-for skew can be supplied the same way. clew registers no `Clock` bean of its own.
+clock; one marked `@Primary` counts as the one. A test can control task timing with a fixed or
+mutable `Clock` (a fixed clock freezes lease expiry and status throttling), and a clock that
+corrects for skew can be supplied the same way. Keep the clock near real time: Redis judges
+the expiry the node computes by its own wall clock, so a clock far behind deletes task keys at
+once and one far ahead keeps them. clew registers no `Clock` bean of its own.
 
 **Your own store.** `TaskStore` is a set of typed operations, each with a guard that the store
 checks and applies as one atomic step. Declare a `TaskStore` bean to use one, and run

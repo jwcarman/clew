@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
@@ -264,6 +265,34 @@ class TaskConfigurationTest {
         .handle(JSON.readTree(params), tasksClient(), new NoSink());
   }
 
+  /** A clock a test moves by hand. */
+  private static final class MutableClock extends Clock {
+    private final AtomicReference<Instant> now;
+
+    MutableClock(Instant start) {
+      this.now = new AtomicReference<>(start);
+    }
+
+    void advance(Duration by) {
+      now.updateAndGet(t -> t.plus(by));
+    }
+
+    @Override
+    public ZoneOffset getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return now.get();
+    }
+  }
+
   @Nested
   class Clocks {
 
@@ -280,6 +309,24 @@ class TaskConfigurationTest {
           .withBean(Slow.class)
           .withBean(Clock.class, () -> Clock.fixed(FIXED, ZoneOffset.UTC))
           .run(context -> assertThat(createdAt(context)).isEqualTo(FIXED));
+    }
+
+    @Test
+    void the_store_and_the_handlers_share_the_application_clock() {
+      MutableClock clock = new MutableClock(FIXED);
+      runner
+          .withBean(Slow.class)
+          .withBean(Clock.class, () -> clock)
+          .run(context -> {
+            JsonNode created = call(context, "tools/call", "{\"name\":\"slow\",\"arguments\":{}}");
+            String get = "{\"taskId\":\"" + created.get("taskId").asString() + "\"}";
+            assertThat(call(context, "tasks/get", get).get("taskId")).isNotNull();
+
+            clock.advance(context.getBean(TaskSettings.class).ttl().plusSeconds(1));
+
+            assertThatThrownBy(() -> call(context, "tasks/get", get))
+                .hasMessageContaining("Task not found");
+          });
     }
 
     @Test
