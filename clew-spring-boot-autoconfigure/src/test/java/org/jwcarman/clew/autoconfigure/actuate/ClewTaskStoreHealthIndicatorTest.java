@@ -99,6 +99,25 @@ class ClewTaskStoreHealthIndicatorTest {
     }
 
     @Test
+    void an_anonymous_failure_is_named_by_its_class() {
+      ProbeStore store =
+          new ProbeStore(_ -> {
+            throw new IllegalStateException("secret") {};
+          });
+      List<Health> checked = new ArrayList<>();
+
+      LogCapture.capture(
+          ClewTaskStoreHealthIndicator.class,
+          Level.WARN,
+          () -> checked.add(new ClewTaskStoreHealthIndicator(store).health()));
+
+      assertThat(checked.getFirst().getDetails().get("error"))
+          .asString()
+          .startsWith(ClewTaskStoreHealthIndicatorTest.class.getName() + "$")
+          .doesNotContain("secret");
+    }
+
+    @Test
     void a_failure_reports_the_class_not_the_message() {
       ProbeStore store =
           new ProbeStore(_ -> {

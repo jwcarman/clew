@@ -50,8 +50,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 import org.jwcarman.clew.engine.task.Lease;
@@ -193,6 +195,7 @@ class ObservationTest {
       assertThat(error.code()).isEqualTo(-32602);
       ClewRequestObservationContext context = last(server);
       assertThat(context.getErrorCode()).isEqualTo(-32602);
+      assertThat(context.isResponded()).isTrue();
       assertThat(low(context, "error.type")).isEqualTo("-32602");
       assertThat(low(context, "rpc.response.status_code")).isEqualTo("-32602");
       assertThat(low(context, "gen_ai.tool.name")).isEqualTo("refusing");
@@ -209,6 +212,7 @@ class ObservationTest {
       assertThat(result.get("isError").asBoolean()).isTrue();
       ClewRequestObservationContext context = last(server);
       assertThat(context.isError()).isTrue();
+      assertThat(context.isResponded()).isTrue();
       assertThat(low(context, "error.type")).isEqualTo("tool_error");
       assertThat(low(context, "rpc.response.status_code")).isEqualTo("none");
       // No exception reached the engine, so the span's status is left unset.
@@ -245,9 +249,40 @@ class ObservationTest {
           .isInstanceOf(StackOverflowError.class);
 
       ClewRequestObservationContext context = last(server);
+      assertThat(context.isResponded()).isFalse();
       assertThat(context.getError()).isInstanceOf(StackOverflowError.class);
       assertThat(low(context, "error.type")).isEqualTo(StackOverflowError.class.getName());
       assertThat(low(context, "rpc.response.status_code")).isEqualTo("none");
+    }
+
+    @Test
+    void a_cancelled_request_is_not_responded() {
+      ObservedServer server = server(TestObservationRegistry.create());
+      server.methods.register(
+          "test/cancelled",
+          (params, ctx, sink) -> {
+            throw new IllegalStateException(new InterruptedException("cancelled"));
+          });
+      RecordingSink sink = new RecordingSink();
+
+      try {
+        server.engine.handle(
+            new JsonRpcRequest(
+                server.json.getNodeFactory().numberNode(7),
+                "test/cancelled",
+                server.json.readTree("{}")),
+            server.client(ObservedServer.PLAIN),
+            sink);
+      } finally {
+        // The engine re-asserts the interrupt of a cancelled request.
+        assertThat(Thread.interrupted()).isTrue();
+      }
+
+      assertThat(sink.responses()).isEmpty();
+      ClewRequestObservationContext context = last(server);
+      assertThat(context.isResponded()).isFalse();
+      assertThat(context.getErrorCode()).isNull();
+      assertThat(context.getError()).isNull();
     }
 
     @Test

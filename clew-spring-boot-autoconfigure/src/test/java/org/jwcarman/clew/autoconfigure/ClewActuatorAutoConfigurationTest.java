@@ -30,6 +30,7 @@ import org.springframework.boot.actuate.audit.listener.AuditApplicationEvent;
 import org.springframework.boot.actuate.autoconfigure.audit.AuditAutoConfiguration;
 import org.springframework.boot.actuate.info.InfoContributor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -119,6 +120,47 @@ class ClewActuatorAutoConfigurationTest {
               assertThat(context)
                   .hasSingleBean(ClewTaskStoreHealthIndicator.class)
                   .hasSingleBean(ClewInfoContributor.class));
+    }
+  }
+
+  @Nested
+  class Application_beans {
+
+    @Test
+    void an_application_health_indicator_replaces_clews() {
+      HealthIndicator own = () -> Health.up().withDetail("own", true).build();
+      runner
+          .withBean("clewTaskStoreHealthIndicator", HealthIndicator.class, () -> own)
+          .run(context -> {
+            assertThat(context).hasNotFailed().doesNotHaveBean(ClewTaskStoreHealthIndicator.class);
+            assertThat(context.getBean("clewTaskStoreHealthIndicator")).isSameAs(own);
+          });
+    }
+
+    @Test
+    void an_application_info_contributor_replaces_clews() {
+      InfoContributor own = builder -> builder.withDetail("own", true);
+      runner
+          .withBean("clewInfoContributor", InfoContributor.class, () -> own)
+          .run(context -> {
+            assertThat(context).hasNotFailed().doesNotHaveBean(ClewInfoContributor.class);
+            assertThat(context.getBean("clewInfoContributor")).isSameAs(own);
+          });
+    }
+
+    @Test
+    void an_application_audit_handler_is_the_only_one() {
+      runner
+          .withBean(AuditEventRepository.class, InMemoryAuditEventRepository::new)
+          .withBean(
+              "ownAuditing",
+              AuditingObservationHandler.class,
+              () -> new AuditingObservationHandler(_ -> {}))
+          .run(context -> {
+            assertThat(context).hasSingleBean(AuditingObservationHandler.class);
+            assertThat(context.getBeansOfType(AuditingObservationHandler.class))
+                .containsOnlyKeys("ownAuditing");
+          });
     }
   }
 

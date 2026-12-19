@@ -100,10 +100,10 @@ public final class ClewInfoContributor implements InfoContributor {
     details.put("completions", registries.completions().all().size());
     details.put(
         "taskTools",
-        registries.tools().all().stream()
-            .filter(tool -> tool.taskOptions().isPresent())
-            .toList()
-            .size());
+        Math.toIntExact(
+            registries.tools().all().stream()
+                .filter(tool -> tool.taskOptions().isPresent())
+                .count()));
     details.put("transport", transport);
     details.put("auth", auth);
     details.put("tasks", Map.of("store", store));

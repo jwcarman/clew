@@ -66,11 +66,14 @@ public final class ClewTaskStoreHealthIndicator implements HealthIndicator {
       return Health.up().withDetail(STORE, name).build();
     } catch (RuntimeException e) {
       LOG.warn("The {} task store failed its health check", name, e);
-      return Health.down()
-          .withDetail(STORE, name)
-          .withDetail(ERROR, e.getClass().getSimpleName())
-          .build();
+      return Health.down().withDetail(STORE, name).withDetail(ERROR, className(e)).build();
     }
+  }
+
+  /** The failure's simple class name, or its whole name for an anonymous class, which has none. */
+  private static String className(RuntimeException e) {
+    String simple = e.getClass().getSimpleName();
+    return simple.isEmpty() ? e.getClass().getName() : simple;
   }
 
   /**

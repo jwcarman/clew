@@ -42,7 +42,9 @@ public final class ClewAuditEvents {
    */
   public static final String NAME = "name";
 
-  /** How a call ended: {@link #SUCCESS}, {@link #TOOL_ERROR} or {@link #ERROR}. */
+  /**
+   * How a call ended: {@link #SUCCESS}, {@link #TOOL_ERROR}, {@link #ERROR} or {@link #INCOMPLETE}.
+   */
   public static final String OUTCOME = "outcome";
 
   /** The JSON-RPC error code of a call whose outcome is {@link #ERROR}, when it has one. */
@@ -66,8 +68,14 @@ public final class ClewAuditEvents {
   /** The call returned a tool result with {@code isError: true}. */
   public static final String TOOL_ERROR = "tool_error";
 
-  /** The call failed with a JSON-RPC error. */
+  /** The call failed with a JSON-RPC error, or with an {@code Error} that escaped the engine. */
   public static final String ERROR = "error";
+
+  /**
+   * The call got no response: the client cancelled it, or the transport did (a disconnect). Its
+   * handler may have run, in part or in full.
+   */
+  public static final String INCOMPLETE = "incomplete";
 
   /** The principal of an anonymous caller: Spring Security's anonymous name. */
   public static final String ANONYMOUS = "anonymousUser";

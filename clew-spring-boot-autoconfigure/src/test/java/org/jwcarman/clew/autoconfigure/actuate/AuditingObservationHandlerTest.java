@@ -16,12 +16,14 @@
 package org.jwcarman.clew.autoconfigure.actuate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -95,6 +97,24 @@ class AuditingObservationHandlerTest {
     @ClewTool
     public String broken() {
       throw new ClewProtocolException(ProtocolError.of(-32050, "Broken"));
+    }
+
+    /** Stops as a cancelled call does: its work was interrupted. */
+    @ClewTool
+    public String cancelled() {
+      throw new IllegalStateException(new InterruptedException("cancelled"));
+    }
+
+    /** Fails as a call whose client went away does: the transport interrupted its thread. */
+    @ClewTool
+    public String abandoned() {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("The connection is gone");
+    }
+
+    @ClewTool
+    public String overflow() {
+      throw new StackOverflowError("deep");
     }
 
     @ClewPrompt(name = "greeting")
@@ -220,6 +240,46 @@ class AuditingObservationHandlerTest {
     }
 
     @Test
+    void a_cancelled_call_is_incomplete() {
+      runner.run(context -> {
+        assertThat(sendUnanswered(context, ALICE, new Responses(), "cancelled")).isEmpty();
+
+        assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
+            .containsEntry("name", "cancelled")
+            .containsEntry("outcome", "incomplete")
+            .doesNotContainKey("code");
+      });
+    }
+
+    @Test
+    void a_call_whose_client_went_away_is_incomplete() {
+      runner.run(context -> {
+        Responses disconnected = new Responses();
+        disconnected.cancelRequested = true;
+
+        assertThat(sendUnanswered(context, ALICE, disconnected, "abandoned")).isEmpty();
+
+        assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
+            .containsEntry("name", "abandoned")
+            .containsEntry("outcome", "incomplete");
+      });
+    }
+
+    @Test
+    void an_escaping_error_is_outcome_error() {
+      runner.run(context -> {
+        assertThatThrownBy(
+                () -> send(context, ALICE, PLAIN, "tools/call", "{\"name\":\"overflow\"}"))
+            .isInstanceOf(StackOverflowError.class);
+
+        assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
+            .containsEntry("name", "overflow")
+            .containsEntry("outcome", "error")
+            .doesNotContainKey("code");
+      });
+    }
+
+    @Test
     void prompts_and_resources_have_their_own_types() {
       runner.run(context -> {
         send(
@@ -298,6 +358,8 @@ class AuditingObservationHandlerTest {
         assertThat(states)
             .extracting(event -> event.getData().get("state"))
             .containsExactly("working", "completed");
+        assertThat(states.getFirst().getTimestamp())
+            .isBeforeOrEqualTo(states.get(1).getTimestamp());
         assertThat(states)
             .allSatisfy(event -> {
               assertThat(event.getPrincipal()).isEqualTo("alice");
@@ -319,7 +381,14 @@ class AuditingObservationHandlerTest {
       runner.run(context -> {
         send(context, ALICE, TASKS, "tools/call", "{\"name\":\"crash\"}");
 
-        assertThat(awaitStates(context, 2))
+        // The round runs at once on its own thread, so it may publish failed before the request
+        // ends and publishes working; the repository's order is publication order. The timestamps
+        // carry the real order.
+        List<AuditEvent> states = awaitStates(context, 2);
+        assertThat(states)
+            .extracting(event -> event.getData().get("state"))
+            .containsExactlyInAnyOrder("working", "failed");
+        assertThat(byTimestamp(states))
             .extracting(event -> event.getData().get("state"))
             .containsExactly("working", "failed");
       });
@@ -369,6 +438,36 @@ class AuditingObservationHandlerTest {
     return sink.responses.getFirst();
   }
 
+  /**
+   * Calls the tool {@code name}, which the engine leaves unanswered, and returns what was sent;
+   * clears the interrupt the engine re-asserts on this thread.
+   */
+  private static List<JsonRpcResponse> sendUnanswered(
+      AssertableApplicationContext context, ClewIdentity identity, Responses sink, String name) {
+    RequestContext ctx =
+        RequestContext.of(
+                new RequestMeta(ProtocolVersion.CURRENT, (ObjectNode) JSON.readTree(PLAIN), null))
+            .withIdentity(identity);
+    try {
+      context
+          .getBean(ClewEngine.class)
+          .handle(
+              new JsonRpcRequest(
+                  JSON.getNodeFactory().numberNode(1),
+                  "tools/call",
+                  JSON.readTree("{\"name\":\"" + name + "\"}")),
+              ctx,
+              sink);
+    } finally {
+      assertThat(Thread.interrupted()).isTrue();
+    }
+    return sink.responses;
+  }
+
+  private static List<AuditEvent> byTimestamp(List<AuditEvent> events) {
+    return events.stream().sorted(Comparator.comparing(AuditEvent::getTimestamp)).toList();
+  }
+
   private static JsonNode result(JsonRpcResponse response) {
     assertThat(response).isInstanceOf(JsonRpcResult.class);
     return ((JsonRpcResult) response).result();
@@ -398,6 +497,12 @@ class AuditingObservationHandlerTest {
   /** Collects the responses. */
   private static final class Responses implements ResponseSink {
     private final List<JsonRpcResponse> responses = new ArrayList<>();
+    private boolean cancelRequested;
+
+    @Override
+    public boolean cancelRequested() {
+      return cancelRequested;
+    }
 
     @Override
     public void notify(JsonRpcNotification n) {

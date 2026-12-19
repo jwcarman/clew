@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.observe;
 
 import io.micrometer.observation.transport.Kind;
 import io.micrometer.observation.transport.ReceiverContext;
+import java.time.Instant;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.task.TaskState;
 import tools.jackson.databind.JsonNode;
@@ -46,11 +47,13 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   private final String protocolVersion;
   private final ClewIdentity identity;
   private final String networkTransport;
+  private boolean responded;
   private Integer errorCode;
   private boolean isError;
   private String shortTaskId;
   private String taskToolName;
   private TaskState taskState;
+  private Instant taskChangedAt;
 
   /**
    * Creates the context of one request.
@@ -129,6 +132,20 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
     return networkTransport;
   }
 
+  /**
+   * Whether a final response was sent. False when the request was cancelled, by the client or by
+   * the transport (a disconnect), or when an {@code Error} escaped the engine: the handler may have
+   * run, in part or in full, but the client was told nothing.
+   */
+  public boolean isResponded() {
+    return responded;
+  }
+
+  /** Records that a final response was sent. */
+  public void setResponded(boolean responded) {
+    this.responded = responded;
+  }
+
   /** The JSON-RPC error code of the response; null for a result, or no response. */
   public Integer getErrorCode() {
     return errorCode;
@@ -159,6 +176,14 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
     return taskToolName;
   }
 
+  /**
+   * When this request moved its task, which is earlier than the request's end: the task's own
+   * rounds may run, and be reported, before the request ends. Null if it changed none.
+   */
+  public Instant getTaskChangedAt() {
+    return taskChangedAt;
+  }
+
   /** The state this request moved its task to; null if it changed none. */
   public TaskState getTaskState() {
     return taskState;
@@ -175,5 +200,6 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
     this.shortTaskId = shortTaskId;
     this.taskToolName = toolName;
     this.taskState = state;
+    this.taskChangedAt = Instant.now();
   }
 }

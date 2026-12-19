@@ -254,6 +254,7 @@ public final class ClewEngine {
    */
   private static JsonRpcResponse recordResponse(
       ClewRequestObservationContext context, JsonRpcResponse response) {
+    context.setResponded(true);
     switch (response) {
       case JsonRpcError error -> context.setErrorCode(error.code());
       case JsonRpcResult result ->

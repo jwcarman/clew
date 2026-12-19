@@ -29,6 +29,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.health.autoconfigure.contributor.ConditionalOnEnabledHealthIndicator;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.context.ApplicationEventPublisher;
@@ -52,6 +53,10 @@ import org.springframework.context.annotation.Configuration;
  *       stored. Boot adds the handler to its {@code ObservationRegistry}; without one, nothing is
  *       observed and nothing is audited.
  * </ul>
+ *
+ * <p>Each bean backs off to the application's own: a bean named {@code
+ * clewTaskStoreHealthIndicator} or {@code clewInfoContributor}, as Boot's own indicators back off
+ * by name, or an {@link AuditingObservationHandler} bean.
  */
 // By name: Actuator's auto-configuration module is optional.
 @AutoConfiguration(
@@ -64,6 +69,7 @@ public class ClewActuatorAutoConfiguration {
   static class Health {
 
     @Bean
+    @ConditionalOnMissingBean(name = "clewTaskStoreHealthIndicator")
     @ConditionalOnEnabledHealthIndicator("clewtaskstore")
     ClewTaskStoreHealthIndicator clewTaskStoreHealthIndicator(TaskStore store) {
       return new ClewTaskStoreHealthIndicator(store);
@@ -79,6 +85,7 @@ public class ClewActuatorAutoConfiguration {
      * server/discover} reports, and the transport and authentication are what is configured.
      */
     @Bean
+    @ConditionalOnMissingBean(name = "clewInfoContributor")
     @ConditionalOnEnabledInfoContributor("clew")
     ClewInfoContributor clewInfoContributor(
         ClewHandlerScanner.HandlerServices services,
@@ -106,6 +113,7 @@ public class ClewActuatorAutoConfiguration {
   static class Audit {
 
     @Bean
+    @ConditionalOnMissingBean
     AuditingObservationHandler clewAuditingObservationHandler(ApplicationEventPublisher publisher) {
       return new AuditingObservationHandler(publisher);
     }
