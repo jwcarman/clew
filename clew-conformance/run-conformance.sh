@@ -20,6 +20,10 @@
 # against it (the active pass, the draft pass, then the tasks extension pass), stops it, and exits
 # non-zero if any pass fails. Run it from anywhere.
 #
+# With CLEW_CONFORMANCE_BINARY set to a native image of the app (./mvnw -Pnative -pl
+# clew-conformance -am package), it skips the jar build and starts that binary instead, with the
+# same arguments.
+#
 # To list the scenarios:
 #   npx @modelcontextprotocol/conformance@0.2.0 list --server --spec-version 2026-07-28
 
@@ -59,23 +63,31 @@ stop_app() {
 }
 trap stop_app EXIT
 
-echo "Building the conformance app..."
-./mvnw -q -pl clew-conformance -am package -DskipTests
+if [[ -n "${CLEW_CONFORMANCE_BINARY:-}" ]]; then
+  if [[ ! -x "${CLEW_CONFORMANCE_BINARY}" ]]; then
+    echo "CLEW_CONFORMANCE_BINARY is not an executable file: ${CLEW_CONFORMANCE_BINARY}" >&2
+    exit 1
+  fi
+  APP=("${CLEW_CONFORMANCE_BINARY}")
+else
+  echo "Building the conformance app..."
+  ./mvnw -q -pl clew-conformance -am package -DskipTests
 
-# The Spring Boot repackaged jar, whatever the version; the plain jar is kept beside it as
-# *.jar.original, and attached sources, javadoc or test jars are skipped.
-JARS=()
-for candidate in "${ROOT}"/clew-conformance/target/clew-conformance-*.jar; do
-  case "${candidate}" in
-    *-sources.jar | *-javadoc.jar | *-tests.jar) ;;
-    *) [[ -f "${candidate}" ]] && JARS+=("${candidate}") ;;
-  esac
-done
-if [[ "${#JARS[@]}" -ne 1 ]]; then
-  echo "Expected one clew-conformance jar in clew-conformance/target, found ${#JARS[@]}" >&2
-  exit 1
+  # The Spring Boot repackaged jar, whatever the version; the plain jar is kept beside it as
+  # *.jar.original, and attached sources, javadoc or test jars are skipped.
+  JARS=()
+  for candidate in "${ROOT}"/clew-conformance/target/clew-conformance-*.jar; do
+    case "${candidate}" in
+      *-sources.jar | *-javadoc.jar | *-tests.jar) ;;
+      *) [[ -f "${candidate}" ]] && JARS+=("${candidate}") ;;
+    esac
+  done
+  if [[ "${#JARS[@]}" -ne 1 ]]; then
+    echo "Expected one clew-conformance jar in clew-conformance/target, found ${#JARS[@]}" >&2
+    exit 1
+  fi
+  APP=(java -jar "${JARS[0]}")
 fi
-JAR="${JARS[0]}"
 
 if curl -s --max-time 2 -o /dev/null "http://127.0.0.1:${PORT}/"; then
   echo "Port ${PORT} is already in use; stop whatever is listening there first." >&2
@@ -94,7 +106,7 @@ fi
 export CLEW_REPLAY_ACTIVE_KEY
 
 echo "Starting the conformance app on port ${PORT} (log: ${LOG})..."
-java -jar "${JAR}" --server.port="${PORT}" --server.address=127.0.0.1 >"${LOG}" 2>&1 &
+"${APP[@]}" --server.port="${PORT}" --server.address=127.0.0.1 >"${LOG}" 2>&1 &
 APP_PID=$!
 
 # Any HTTP answer means the server is up: a bare GET on the endpoint gets 405.

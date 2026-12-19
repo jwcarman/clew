@@ -287,6 +287,19 @@
                         </excludedTestClasses>
                     </configuration>
                 </plugin>
+                <plugin>
+                    <!-- Native images, built only by the modules' native profiles (never by -Pci).
+                         The GraalVM reachability-metadata repository supplies third-party
+                         libraries' metadata, so clew carries no hints for library internals. -->
+                    <groupId>org.graalvm.buildtools</groupId>
+                    <artifactId>native-maven-plugin</artifactId>
+                    <version>1.1.21</version>
+                    <configuration>
+                        <metadataRepository>
+                            <enabled>true</enabled>
+                        </metadataRepository>
+                    </configuration>
+                </plugin>
             </plugins>
         </pluginManagement>
     </build>
