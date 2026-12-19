@@ -71,6 +71,11 @@
             <artifactId>spring-core</artifactId>
         </dependency>
         <dependency>
+            <!-- SmokeApp's InMemoryAuditEventRepository. -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-actuator</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-core</artifactId>
         </dependency>
@@ -104,6 +109,12 @@
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-oauth2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <!-- Health, info, metrics and audit events, which the smoke scenarios read. -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>

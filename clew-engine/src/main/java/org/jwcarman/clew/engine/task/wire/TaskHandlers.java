@@ -114,7 +114,10 @@ public final class TaskHandlers {
     TaskRecord read = owned(params, ctx);
     // Guarded inside the store's atomic cancel, as resume is, so the owner check cannot be raced.
     if (store.cancel(read.taskId(), ctx.principal(), clock.instant())) {
-      runner.observations().taskChanged(TaskIds.shortId(read.taskId()), TaskState.CANCELLED);
+      runner
+          .observations()
+          .taskChanged(
+              TaskIds.shortId(read.taskId()), read.request().toolName(), TaskState.CANCELLED);
       runner.cancelled(read.taskId());
     }
     return ack();

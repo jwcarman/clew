@@ -22,4 +22,8 @@ package org.jwcarman.clew.autoconfigure;
  *
  * @param description the transport and where it is served, such as {@code Streamable HTTP at /mcp}
  */
-public record BannerTransport(String description) {}
+public record BannerTransport(String description) {
+
+  /** The description when no transport contributes one. */
+  static final BannerTransport ENGINE_ONLY = new BannerTransport("engine only");
+}

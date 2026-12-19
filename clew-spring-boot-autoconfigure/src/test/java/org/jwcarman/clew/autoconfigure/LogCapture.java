@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
  * writing them to the console. It depends only on SLF4J and Logback, so it works on the
  * without-http classpath too.
  */
-final class LogCapture {
+public final class LogCapture {
 
   private LogCapture() {}
 
@@ -36,7 +36,7 @@ final class LogCapture {
    * Runs {@code task} with the logger of {@code source} at {@code level} and detached from its
    * parents' appenders, and returns the events it logged. The logger is restored afterwards.
    */
-  static List<ILoggingEvent> capture(Class<?> source, Level level, Runnable task) {
+  public static List<ILoggingEvent> capture(Class<?> source, Level level, Runnable task) {
     Logger logger = (Logger) LoggerFactory.getLogger(source);
     ListAppender<ILoggingEvent> logs = new ListAppender<>();
     Level before = logger.getLevel();

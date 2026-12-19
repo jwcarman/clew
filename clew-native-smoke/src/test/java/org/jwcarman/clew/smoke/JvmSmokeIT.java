@@ -66,7 +66,8 @@ class JvmSmokeIT {
   private SmokeScenarios scenarios() {
     return new SmokeScenarios(
         URI.create("http://127.0.0.1:" + port + "/mcp"),
-        SmokeScenarios.signer((RSAPrivateKey) KEY.getPrivate()));
+        SmokeScenarios.signer((RSAPrivateKey) KEY.getPrivate()),
+        "memory");
   }
 
   @Nested
@@ -114,6 +115,30 @@ class JvmSmokeIT {
     @Test
     void an_invalid_elicitation_answer_is_refused() {
       scenarios().an_invalid_elicitation_answer_is_refused();
+    }
+  }
+
+  @Nested
+  class Actuator {
+
+    @Test
+    void health_reports_the_store() {
+      scenarios().health_reports_the_store();
+    }
+
+    @Test
+    void info_has_clew_counts() {
+      scenarios().info_has_clew_counts();
+    }
+
+    @Test
+    void a_call_records_an_observation_metric() {
+      scenarios().a_call_records_an_observation_metric();
+    }
+
+    @Test
+    void a_call_is_audited() {
+      scenarios().a_call_is_audited();
     }
   }
 

@@ -113,4 +113,5 @@ fi
   -Dsurefire.failIfNoSpecifiedTests=false \
   -Dclew.smoke.url="${URL}" \
   -Dclew.smoke.private-key="${KEYS}/private.pem" \
-  -Dclew.smoke.log="${LOG}"
+  -Dclew.smoke.log="${LOG}" \
+  -Dclew.smoke.store="${STORE}"

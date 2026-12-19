@@ -51,8 +51,9 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * @param mcp the MCP endpoint, such as {@code http://127.0.0.1:8093/mcp}
  * @param bearerFor signs a token whose {@code scope} is the argument (space-separated)
+ * @param store the task store the app runs with: {@code memory}, {@code jdbc} or {@code redis}
  */
-record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
+record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store) {
 
   /** The resource identifier tokens are issued for (application.properties). */
   static final String RESOURCE = "https://smoke.example.com/mcp";
@@ -293,6 +294,74 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
         .doesNotContain("SCOPE_");
   }
 
+  void health_reports_the_store() {
+    JsonNode health = actuator("/actuator/health");
+
+    JsonNode store = health.path("components").path("clewTaskStore");
+    assertThat(store.path(STATUS).asString()).as(health.toString()).isEqualTo("UP");
+    assertThat(store.path("details").path("store").asString()).isEqualTo(this.store);
+  }
+
+  void info_has_clew_counts() {
+    JsonNode info = actuator("/actuator/info");
+
+    JsonNode clew = info.path("clew");
+    assertThat(clew.path("protocolVersion").asString())
+        .as(info.toString())
+        .isEqualTo(PROTOCOL_VERSION);
+    assertThat(clew.path("server").path("name").asString()).isEqualTo("clew-native-smoke");
+    // Every tool, so more than a read-only token is shown: its list hides the guarded ones.
+    assertThat(clew.path("tools").asInt()).isGreaterThan(toolNames(READ).size());
+    assertThat(clew.path("prompts").asInt()).isEqualTo(1);
+    assertThat(clew.path("taskTools").asInt()).isPositive();
+    assertThat(clew.path("transport").asString()).isEqualTo("Streamable HTTP at /mcp");
+    assertThat(clew.path("auth").asString()).isEqualTo("oauth2");
+    assertThat(clew.path("tasks").path("store").asString()).isEqualTo(store);
+    // Counts, never names.
+    assertThat(info.toString()).doesNotContain("check_in", "write_note", "greeting");
+  }
+
+  void a_call_records_an_observation_metric() {
+    result(callTool(READ, "whoami", Map.of()));
+
+    JsonNode metric = actuator("/actuator/metrics/mcp.server.operation.duration");
+
+    assertThat(metric.path("name").asString())
+        .as(metric.toString())
+        .isEqualTo("mcp.server.operation.duration");
+    assertThat(metric.path("baseUnit").asString()).isEqualTo("seconds");
+    JsonNode count = MissingNode.getInstance();
+    for (JsonNode measurement : metric.path("measurements")) {
+      if ("COUNT".equals(measurement.path("statistic").asString())) {
+        count = measurement;
+      }
+    }
+    assertThat(count.path("value").asDouble()).as(metric.toString()).isPositive();
+  }
+
+  void a_call_is_audited() {
+    JsonNode passed =
+        result(callTool(READ, "check_in", Map.of("code", "AUDIT", "label", "hush1234")));
+    assertThat(text(passed)).isEqualTo("checked in AUDIT as hush1234 (null)");
+
+    JsonNode audit = actuator("/actuator/auditevents?type=MCP_TOOL_CALL&principal=" + SUBJECT);
+
+    List<JsonNode> checkIns = new ArrayList<>();
+    for (JsonNode event : audit.path("events")) {
+      if ("check_in".equals(event.path("data").path("name").asString())) {
+        checkIns.add(event);
+      }
+    }
+    assertThat(checkIns).as(audit.toString()).isNotEmpty();
+    JsonNode event = checkIns.getLast();
+    assertThat(event.path("type").asString()).isEqualTo("MCP_TOOL_CALL");
+    assertThat(event.path("principal").asString()).isEqualTo(SUBJECT);
+    assertThat(event.path("data").path("outcome").asString()).isEqualTo("success");
+    assertThat(event.path("data").path("issuer").asString()).isEqualTo(ISSUER);
+    // No argument value is ever audited.
+    assertThat(audit.toString()).doesNotContain("hush1234", "AUDIT");
+  }
+
   // ------------------------------------------------------------------------------------------
   // Requests
   // ------------------------------------------------------------------------------------------
@@ -315,6 +384,18 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
     params.put("name", tool);
     params.set("arguments", JSON.valueToTree(arguments));
     return params;
+  }
+
+  /** GETs an Actuator endpoint with a token, as every endpoint but the metadata needs one. */
+  private JsonNode actuator(String path) {
+    HttpRequest request =
+        HttpRequest.newBuilder(mcp.resolve(path))
+            .header("Authorization", "Bearer " + bearerFor.apply(READ))
+            .GET()
+            .build();
+    HttpResponse<String> response = send(request);
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    return JSON.readTree(response.body());
   }
 
   private JsonNode tool(String scope, String name) {

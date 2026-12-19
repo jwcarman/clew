@@ -17,6 +17,7 @@
 package org.jwcarman.clew.smoke;
 
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.actuate.audit.InMemoryAuditEventRepository;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -25,7 +26,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 /**
  * The native smoke app: an OAuth2 resource server (a static public key) whose tools exercise what
  * the conformance app does not: Jakarta and Swagger keywords, method security, task stores and
- * types a handler names only in its body. Each task store is a separate native image.
+ * types a handler names only in its body, and Actuator's health, info, metrics and audit events.
+ * Each task store is a separate native image.
  */
 @SpringBootApplication
 public class SmokeApp {
@@ -47,6 +49,12 @@ public class SmokeApp {
     JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
     converter.setJwtGrantedAuthoritiesConverter(authorities);
     return converter;
+  }
+
+  /** Stores audit events, clew's among them, for {@code /actuator/auditevents}. */
+  @Bean
+  InMemoryAuditEventRepository auditEventRepository() {
+    return new InMemoryAuditEventRepository();
   }
 
   /** The bean {@code write_note}'s expression refers to as {@code @smokePolicy}. */

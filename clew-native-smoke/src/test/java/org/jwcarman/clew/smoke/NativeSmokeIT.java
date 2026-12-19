@@ -38,7 +38,8 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 /**
  * The smoke scenarios against a running native image, which {@code native-smoke.sh} starts. It
  * passes the MCP endpoint ({@code clew.smoke.url}), the PKCS#8 PEM private key whose public half
- * the image trusts ({@code clew.smoke.private-key}) and the image's log ({@code clew.smoke.log}).
+ * the image trusts ({@code clew.smoke.private-key}), the image's log ({@code clew.smoke.log}) and
+ * the task store it was built for ({@code clew.smoke.store}).
  */
 @EnabledIfSystemProperty(named = "clew.smoke.url", matches = ".+")
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -49,7 +50,8 @@ class NativeSmokeIT {
   private static SmokeScenarios scenarios() {
     return new SmokeScenarios(
         URI.create(System.getProperty("clew.smoke.url")),
-        SmokeScenarios.signer(privateKey(Path.of(System.getProperty("clew.smoke.private-key")))));
+        SmokeScenarios.signer(privateKey(Path.of(System.getProperty("clew.smoke.private-key")))),
+        System.getProperty("clew.smoke.store"));
   }
 
   @Nested
@@ -97,6 +99,30 @@ class NativeSmokeIT {
     @Test
     void an_invalid_elicitation_answer_is_refused() {
       scenarios().an_invalid_elicitation_answer_is_refused();
+    }
+  }
+
+  @Nested
+  class Actuator {
+
+    @Test
+    void health_reports_the_store() {
+      scenarios().health_reports_the_store();
+    }
+
+    @Test
+    void info_has_clew_counts() {
+      scenarios().info_has_clew_counts();
+    }
+
+    @Test
+    void a_call_records_an_observation_metric() {
+      scenarios().a_call_records_an_observation_metric();
+    }
+
+    @Test
+    void a_call_is_audited() {
+      scenarios().a_call_is_audited();
     }
   }
 

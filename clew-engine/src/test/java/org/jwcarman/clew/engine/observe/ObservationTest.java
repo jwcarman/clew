@@ -495,6 +495,7 @@ class ObservationTest {
       ClewRequestObservationContext call = last(server);
       assertThat(call.getTaskState()).isEqualTo(TaskState.WORKING);
       assertThat(call.getShortTaskId()).isEqualTo(TaskIds.shortId(taskId));
+      assertThat(call.getTaskToolName()).isEqualTo("survey");
       assertThat(high(call, "clew.task.id")).isEqualTo(TaskIds.shortId(taskId));
 
       server.awaitTasks();
@@ -509,6 +510,7 @@ class ObservationTest {
       ClewRequestObservationContext update = last(server);
       assertThat(update.getTaskState()).isEqualTo(TaskState.WORKING);
       assertThat(update.getShortTaskId()).isEqualTo(TaskIds.shortId(taskId));
+      assertThat(update.getTaskToolName()).isEqualTo("survey");
 
       server.awaitTasks();
       assertThat(rounds(server))
@@ -533,6 +535,7 @@ class ObservationTest {
 
       assertThat(cancel.getTaskState()).isEqualTo(TaskState.CANCELLED);
       assertThat(cancel.getShortTaskId()).isEqualTo(TaskIds.shortId(taskId));
+      assertThat(cancel.getTaskToolName()).isEqualTo("blocking");
       assertThat(again.getTaskState()).isNull();
       assertThat(again.getShortTaskId()).isNull();
       assertThat(rounds(server))

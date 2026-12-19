@@ -49,6 +49,7 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   private Integer errorCode;
   private boolean isError;
   private String shortTaskId;
+  private String taskToolName;
   private TaskState taskState;
 
   /**
@@ -153,6 +154,11 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
     return shortTaskId;
   }
 
+  /** The tool of the task this request changed; null if it changed none. */
+  public String getTaskToolName() {
+    return taskToolName;
+  }
+
   /** The state this request moved its task to; null if it changed none. */
   public TaskState getTaskState() {
     return taskState;
@@ -162,10 +168,12 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
    * Records that this request moved a task to {@code state}, where the store's guard held.
    *
    * @param shortTaskId the task's short ID, never its whole ID
+   * @param toolName the task's tool, which a {@code tasks/*} request does not name itself
    * @param state the state the task is in now
    */
-  public void setTaskChange(String shortTaskId, TaskState state) {
+  public void setTaskChange(String shortTaskId, String toolName, TaskState state) {
     this.shortTaskId = shortTaskId;
+    this.taskToolName = toolName;
     this.taskState = state;
   }
 }

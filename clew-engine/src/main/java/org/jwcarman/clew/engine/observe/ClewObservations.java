@@ -132,12 +132,13 @@ public record ClewObservations(
    * does nothing if no request is observed.
    *
    * @param shortTaskId the task's short ID, never its whole ID
+   * @param toolName the task's tool
    * @param state the state the task is in now
    */
-  public void taskChanged(String shortTaskId, TaskState state) {
+  public void taskChanged(String shortTaskId, String toolName, TaskState state) {
     ClewRequestObservationContext current = currentRequest();
     if (current != null) {
-      current.setTaskChange(shortTaskId, state);
+      current.setTaskChange(shortTaskId, toolName, state);
     }
   }
 

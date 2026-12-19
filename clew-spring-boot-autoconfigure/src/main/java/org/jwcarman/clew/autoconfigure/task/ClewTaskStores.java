@@ -27,7 +27,7 @@ public final class ClewTaskStores {
   /** The property that selects the store. */
   public static final String PROPERTY = "clew.tasks.store";
 
-  static final String MEMORY = "memory";
+  public static final String MEMORY = "memory";
   public static final String REDIS = "redis";
   public static final String JDBC = "jdbc";
 
