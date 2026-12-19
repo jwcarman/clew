@@ -57,6 +57,7 @@ roadmap are still to come.
 | `clew-conformance` | Conformance suite (not published) |
 | `clew-benchmarks` | JMH benchmarks of the request path (not published) |
 | `clew-stdio-it` | Subprocess tests of a server on the stdio starter, over real pipes (not published) |
+| `examples/` | Runnable example apps (not published) |
 
 ## Durable tasks
 
@@ -270,6 +271,18 @@ through their builders, such as `TaskRecord.builder()`, which check what the con
 the builders are the stable construction path, and the canonical constructors may gain components
 after 1.0. A component added then has a builder default (null or zero), so an existing store keeps
 compiling; data a store need not know about can travel in the attributes instead.
+
+## Examples
+
+Four runnable apps under [`examples/`](examples), each with a README and requests to send. Build what
+one needs with `./mvnw install -DskipTests -pl examples/<name> -am`, then run it from its directory.
+
+| Example | Shows | Port |
+|---------|-------|------|
+| [`http`](examples/http) | Tools, steps, elicitation, resources and a prompt over Streamable HTTP | 8093 |
+| [`tasks`](examples/tasks) | A `@ClewTask` on a memory, Redis or PostgreSQL store | 8094 |
+| [`secured`](examples/secured) | OAuth2 resource server with Keycloak and `@PreAuthorize` | 8095 |
+| [`stdio`](examples/stdio) | A server a client launches over stdio | none |
 
 ## Serving over stdio
 

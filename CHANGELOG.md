@@ -866,3 +866,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ClewIdentity` for task runs and stdio: anonymous, a synthetic `Jwt` converted by the
   application's `JwtAuthenticationConverter` (authorities from `clew.oauth2.identity-claims`), or a
   plain token.
+- Example apps under `examples/`: http, tasks, secured and stdio, each with a README and
+  requests.

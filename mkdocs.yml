@@ -77,5 +77,6 @@ extra_css:
 
 nav:
   - Home: index.md
+  - Examples: examples.md
   - Reference:
       - Changelog: https://github.com/jwcarman/clew/blob/main/CHANGELOG.md
