@@ -576,15 +576,26 @@ public Booking book(@ClewParam(description = "Where to send the receipt") @Email
 }
 ```
 
-`@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Positive`, `@NotBlank`, `@NotEmpty`,
-`@Email` and `@Pattern` become `minLength`, `maxLength`, `minItems`, `minimum`, `exclusiveMinimum`,
-`format` and `pattern`. `@Schema` gives `title`, `description`, `examples`, bounds, `pattern`,
-allowable values and `default`. Neither jar is a dependency of clew: add the ones you use, and
-with neither on the classpath the schemas are what they were.
+`@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Positive`, `@Negative`, `@NotBlank`,
+`@NotEmpty`, `@Email` and `@Pattern` become `minLength`, `maxLength`, `minItems`, `maxItems`,
+`minProperties`, `maxProperties`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`,
+`format` and `pattern`. `@Schema` gives `title`, `description`, `examples`, inclusive and
+exclusive bounds, `multipleOf`, `minLength`, `maxLength`, `format`, `pattern`, allowable values
+and `default`, and `@ArraySchema` gives `minItems`, `maxItems` and `uniqueItems`. A parameter and
+a record component get the same keywords from the same annotations. Neither jar is a dependency
+of clew: add the ones you use, and with neither on the classpath the schemas are what they were.
+
+- `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
+  is written `"pattern": "^(?:[A-Z]{3})$"`, so `"xxABCxx"` is rejected. `@Email(regexp)` is
+  anchored the same way. The flags `CASE_INSENSITIVE`, `MULTILINE` and `DOTALL` become a modifier
+  group (`^(?i:[a-z]+)$`); `UNICODE_CASE` is dropped, leaving case folding ASCII-only; `UNIX_LINES`,
+  `COMMENTS` and `CANON_EQ` fail startup naming the tool. A `@Schema(pattern)` is written as given,
+  unanchored, as OpenAPI means it.
 
 - The annotations are metadata. No Bean Validation provider runs, and `@NotNull` leaves `required`
   to clew (see [Required fields](#required-fields)). `@Schema(requiredMode = REQUIRED)` and
-  `@Schema(nullable = true)` add to clew's rule rather than replace it. On a result field the
+  `@Schema(nullable = true)` add to clew's rule rather than replace it, on a parameter as on a
+  component; `nullable` on a primitive parameter changes nothing. On a result field the
   mapper may leave out, `requiredMode = REQUIRED` makes output validation reject a valid result.
 - `@ClewParam(required = true)` on an `Optional` or a `@Nullable` parameter changes nothing: the
   `Optional` or `@Nullable` wins.

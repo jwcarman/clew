@@ -763,14 +763,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `main` and flags a slowdown.
 - Jakarta Validation and Swagger `@Schema` annotations on a tool's parameters and on its argument
   and result types shape its schemas: `@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`,
-  `@Positive`, `@NotBlank`, `@NotEmpty`, `@Email` and `@Pattern` become keywords, and `@Schema`
-  gives title, description, examples, bounds, pattern, allowable values and default. The
-  annotations are metadata only: no Bean Validation provider runs, `@NotNull` leaves `required` to
-  clew, and an application without the annotation jars gets the schemas it got before.
-  `@Schema(requiredMode = REQUIRED)` and `nullable = true` add to clew's required and nullable
-  rule; on a result field the mapper may omit, `REQUIRED` makes output validation reject a valid
-  result. `@ClewParam(required = true)` on an `Optional` or `@Nullable` changes nothing: the
-  `Optional` or `@Nullable` wins.
+  `@Positive`, `@NotBlank`, `@NotEmpty`, `@Email` and `@Pattern` become keywords. `@Schema` gives
+  title, description, examples, inclusive and exclusive bounds, `multipleOf`, `minLength`,
+  `maxLength`, `format`, pattern, allowable values and default, and `@ArraySchema` gives
+  `minItems`, `maxItems` and `uniqueItems`, alike on a parameter and on a component. `@Pattern`
+  and `@Email(regexp)` keep Jakarta's whole-value meaning: the pattern is written
+  `^(?:<regexp>)$`, with `CASE_INSENSITIVE`, `MULTILINE` and `DOTALL` as `(?i:`, `(?m:` and `(?s:`;
+  `UNIX_LINES`, `COMMENTS` or `CANON_EQ` fail startup naming the tool. A `@Schema(pattern)` stays
+  unanchored, as OpenAPI means it. The annotations are metadata only: no Bean Validation provider
+  runs, `@NotNull` leaves `required` to clew, and an application without the annotation jars gets
+  the schemas it got before. `@Schema(requiredMode = REQUIRED)` and `nullable = true` (on a
+  non-primitive) add to clew's required and nullable rule; on a result field the mapper may omit,
+  `REQUIRED` makes output validation reject a valid result. `@ClewParam(required = true)` on an
+  `Optional` or `@Nullable` changes nothing: the `Optional` or `@Nullable` wins.
 - `Map<String, V>` schemas describe `V` under `additionalProperties`.
 - A known `@Nullable` on a primitive parameter, record component or field fails startup, naming
   the tool and the member. A result field marked `isRequired = FALSE` follows what the mapper

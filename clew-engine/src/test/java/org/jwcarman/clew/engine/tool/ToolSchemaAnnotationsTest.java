@@ -16,7 +16,9 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -47,6 +49,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.internal.SchemaValidator;
+import org.jwcarman.clew.engine.internal.SchemaViolation;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -84,6 +88,31 @@ class ToolSchemaAnnotationsTest {
       @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String loose) {}
 
   record Opted(@NotNull Optional<String> maybe, @NotNull @Nullable String nullable) {}
+
+  record Anchored(
+      @Pattern(regexp = "[A-Z]{3}") String airport,
+      @Pattern(regexp = "[a-z]+", flags = Pattern.Flag.CASE_INSENSITIVE) String word,
+      @Pattern(
+              regexp = "a.b",
+              flags = {Pattern.Flag.DOTALL, Pattern.Flag.MULTILINE, Pattern.Flag.UNICODE_CASE})
+          String loose,
+      @Email(regexp = ".+@example\\.com") String work) {}
+
+  record Commented(@Pattern(regexp = "a b", flags = Pattern.Flag.COMMENTS) String spaced) {}
+
+  record Bounds(
+      @Schema(minimum = "0", exclusiveMinimum = true) int above,
+      @Schema(maximum = "10", exclusiveMaximum = true) int below,
+      @Schema(minLength = 2, maxLength = 10) String text,
+      @Schema(format = "hostname") String host,
+      @Schema(multipleOf = 0.5) double half,
+      @ArraySchema(minItems = 1, maxItems = 3, uniqueItems = true) List<String> tags,
+      @ArraySchema(arraySchema = @Schema(description = "Some codes")) List<String> codes,
+      @Min(5) @Schema(minimum = "1") int jakartaFirst) {}
+
+  record Flagged(
+      @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Optional<String> forced,
+      @Schema(nullable = true) String maybeNull) {}
 
   /** A bean whose constraints sit on the getters. */
   public static class Bean {
@@ -174,6 +203,67 @@ class ToolSchemaAnnotationsTest {
     }
 
     @ClewTool
+    public Anchored anchored(Anchored value) {
+      return value;
+    }
+
+    @ClewTool
+    public String anchoredParameters(
+        @Pattern(regexp = "[A-Z]{3}") String airport,
+        @Pattern(regexp = "[a-z]+", flags = Pattern.Flag.CASE_INSENSITIVE) String word,
+        @Pattern(
+                regexp = "a.b",
+                flags = {Pattern.Flag.DOTALL, Pattern.Flag.MULTILINE, Pattern.Flag.UNICODE_CASE})
+            String loose,
+        @Email(regexp = ".+@example\\.com") String work,
+        @Pattern(regexp = "[0-9]+") int notAString) {
+      return airport;
+    }
+
+    @ClewTool
+    public Commented commented(Commented value) {
+      return value;
+    }
+
+    @ClewTool
+    public String commentedParameter(
+        @Pattern(regexp = "a b", flags = Pattern.Flag.COMMENTS) String spaced) {
+      return spaced;
+    }
+
+    @ClewTool
+    public Bounds bounds(Bounds value) {
+      return value;
+    }
+
+    @ClewTool
+    public String boundParameters(
+        @Schema(minimum = "0", exclusiveMinimum = true) int above,
+        @Schema(maximum = "10", exclusiveMaximum = true) int below,
+        @Schema(minLength = 2, maxLength = 10) String text,
+        @Schema(format = "hostname") String host,
+        @Schema(multipleOf = 0.5) double half,
+        @ArraySchema(minItems = 1, maxItems = 3, uniqueItems = true) List<String> tags,
+        @ArraySchema(arraySchema = @Schema(description = "Some codes")) List<String> codes,
+        @Min(5) @Schema(minimum = "1") int jakartaFirst,
+        @Schema(minimum = "lots", maximum = "10") int notANumber) {
+      return text;
+    }
+
+    @ClewTool
+    public Flagged flagged(Flagged value) {
+      return value;
+    }
+
+    @ClewTool
+    public String flaggedParameters(
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Optional<String> forced,
+        @Schema(nullable = true) String maybeNull,
+        @Schema(nullable = true) int primitive) {
+      return maybeNull;
+    }
+
+    @ClewTool
     public Constrained constrained(Constrained value) {
       return value;
     }
@@ -236,7 +326,7 @@ class ToolSchemaAnnotationsTest {
       "positiveOrZero, minimum, 0",
       "negative, exclusiveMaximum, 0",
       "negativeOrZero, maximum, 0",
-      "slug, pattern, [a-z]+",
+      "slug, pattern, ^(?:[a-z]+)$",
       "email, format, email",
     })
     void jakarta_constraints_become_keywords(String property, String keyword, String expected) {
@@ -262,7 +352,7 @@ class ToolSchemaAnnotationsTest {
       JsonNode constrained = deref(schema, schema);
 
       assertThat(constrained.at("/properties/blank/minLength").asInt()).isEqualTo(1);
-      assertThat(constrained.at("/properties/slug/pattern").asString()).isEqualTo("[a-z]+");
+      assertThat(constrained.at("/properties/slug/pattern").asString()).isEqualTo("^(?:[a-z]+)$");
     }
 
     @Test
@@ -300,6 +390,156 @@ class ToolSchemaAnnotationsTest {
 
       assertThat(documented.get("required").valueStream().map(JsonNode::asString))
           .contains("loose");
+    }
+  }
+
+  @Nested
+  class Jakarta_patterns {
+
+    private final JsonNode parameters = generator.inputSchema(signature("anchoredParameters"));
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = {
+          "airport | ^(?:[A-Z]{3})$",
+          "word    | ^(?i:[a-z]+)$",
+          "loose   | ^(?sm:a.b)$",
+          "work    | ^(?:.+@example\\.com)$"
+        })
+    void a_pattern_is_anchored_with_its_flags_on_parameters_and_components(
+        String name, String expected) {
+      assertThat(parameters.at("/properties/" + name + "/pattern").asString()).isEqualTo(expected);
+      assertThat(parameters.at("/properties/" + name)).isEqualTo(properties("anchored").get(name));
+    }
+
+    @Test
+    void a_pattern_must_match_the_whole_value() {
+      SchemaValidator parameter = SchemaValidator.compile(parameters);
+      JsonNode component = generator.inputSchema(signature("anchored"));
+      SchemaValidator record = SchemaValidator.compile(component);
+
+      assertThat(parameter.validate(json("{\"airport\": \"xxABCxx\"}")))
+          .extracting(SchemaViolation::pointer)
+          .contains("/airport");
+      assertThat(parameter.validate(json("{\"airport\": \"ABC\"}")))
+          .extracting(SchemaViolation::pointer)
+          .doesNotContain("/airport");
+      assertThat(record.validate(json("{\"value\": {\"airport\": \"xxABCxx\"}}")))
+          .extracting(SchemaViolation::pointer)
+          .contains("/value/airport");
+      assertThat(parameter.validate(json("{\"word\": \"MiXeD\"}")))
+          .extracting(SchemaViolation::pointer)
+          .doesNotContain("/word");
+    }
+
+    @Test
+    void a_pattern_on_a_non_string_parameter_writes_nothing() {
+      assertThat(parameters.at("/properties/notAString").has("pattern")).isFalse();
+    }
+
+    @Test
+    void a_flag_json_schema_cannot_express_fails_naming_the_tool() {
+      assertThatThrownBy(() -> generator.inputSchema(signature("commentedParameter")))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("commentedParameter")
+          .hasMessageContaining("COMMENTS");
+      assertThatThrownBy(() -> generator.inputSchema(signature("commented")))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("commented")
+          .hasMessageContaining("Commented.spaced")
+          .hasMessageContaining("COMMENTS");
+      assertThatThrownBy(() -> generator.outputSchema(signature("commented")))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("COMMENTS");
+      assertThatThrownBy(() -> generator.argumentSchema(Commented.class))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(Commented.class.getName())
+          .hasMessageContaining("COMMENTS");
+    }
+
+    private JsonNode json(String text) {
+      return mapper.readTree(text);
+    }
+  }
+
+  @Nested
+  class Swagger_parameters {
+
+    private final JsonNode parameters = generator.inputSchema(signature("boundParameters"));
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {"above", "below", "text", "host", "half", "tags", "codes", "jakartaFirst"})
+    void swagger_schema_gives_a_parameter_the_keywords_a_component_gets(String name) {
+      assertThat(parameters.at("/properties/" + name)).isEqualTo(properties("bounds").get(name));
+    }
+
+    @Test
+    void every_attribute_reaches_the_parameter() {
+      JsonNode properties = parameters.get("properties");
+
+      assertThat(properties.at("/above/exclusiveMinimum").asInt()).isZero();
+      assertThat(properties.at("/above").has("minimum")).isFalse();
+      assertThat(properties.at("/below/exclusiveMaximum").asInt()).isEqualTo(10);
+      assertThat(properties.at("/text/minLength").asInt()).isEqualTo(2);
+      assertThat(properties.at("/text/maxLength").asInt()).isEqualTo(10);
+      assertThat(properties.at("/host/format").asString()).isEqualTo("hostname");
+      assertThat(properties.at("/half/multipleOf").asDouble()).isEqualTo(0.5);
+      assertThat(properties.at("/tags/minItems").asInt()).isEqualTo(1);
+      assertThat(properties.at("/tags/maxItems").asInt()).isEqualTo(3);
+      assertThat(properties.at("/tags/uniqueItems").asBoolean()).isTrue();
+      assertThat(properties.at("/codes/description").asString()).isEqualTo("Some codes");
+      assertThat(properties.at("/jakartaFirst/minimum").asInt()).isEqualTo(5);
+    }
+
+    @Test
+    void an_exclusive_bound_rejects_the_bound_itself() {
+      SchemaValidator validator = SchemaValidator.compile(parameters);
+
+      assertThat(validator.validate(mapper.readTree("{\"above\": 0}")))
+          .extracting(SchemaViolation::pointer)
+          .contains("/above");
+      assertThat(validator.validate(mapper.readTree("{\"text\": \"" + "x".repeat(11) + "\"}")))
+          .extracting(SchemaViolation::pointer)
+          .contains("/text");
+    }
+
+    @Test
+    void a_bound_that_is_not_a_number_is_no_bound() {
+      JsonNode notANumber = parameters.at("/properties/notANumber");
+
+      assertThat(notANumber.has("minimum")).isFalse();
+      assertThat(notANumber.get("maximum").asInt()).isEqualTo(10);
+    }
+  }
+
+  @Nested
+  class Swagger_required_and_nullable {
+
+    private final JsonNode parameters = generator.inputSchema(signature("flaggedParameters"));
+    private final JsonNode schema = generator.inputSchema(signature("flagged"));
+    private final JsonNode component = deref(schema, schema.at("/properties/value"));
+
+    @Test
+    void required_mode_required_adds_to_the_required_rule() {
+      assertThat(component.get("required").valueStream().map(JsonNode::asString))
+          .contains("forced");
+      assertThat(parameters.get("required").valueStream().map(JsonNode::asString))
+          .contains("forced");
+    }
+
+    @Test
+    void nullable_adds_null_to_the_type() {
+      assertThat(component.at("/properties/maybeNull/type").valueStream().map(JsonNode::asString))
+          .containsExactlyInAnyOrder("string", "null");
+      assertThat(parameters.at("/properties/maybeNull/type").valueStream().map(JsonNode::asString))
+          .containsExactlyInAnyOrder("string", "null");
+    }
+
+    @Test
+    void nullable_on_a_primitive_parameter_changes_nothing() {
+      assertThat(parameters.at("/properties/primitive/type").asString()).isEqualTo("integer");
     }
   }
 

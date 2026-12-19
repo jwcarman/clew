@@ -78,6 +78,11 @@ class ToolSchemaCarryOversTest {
 
   static class Tools {
     @ClewTool
+    public String labels(Map<String, String> labels) {
+      return labels.toString();
+    }
+
+    @ClewTool
     public Directory directory(Directory directory) {
       return directory;
     }
@@ -157,6 +162,20 @@ class ToolSchemaCarryOversTest {
                   .get("properties")
                   .propertyNames())
           .containsExactlyInAnyOrder("street", "number");
+    }
+
+    @Test
+    void a_map_of_scalars_describes_its_values_under_additional_properties() {
+      ObjectNode schema = generator.inputSchema(signature("labels"));
+      JsonNode labels = deref(schema, schema.at("/properties/labels"));
+
+      assertThat(labels.get("type").asString()).isEqualTo("object");
+      assertThat(labels.get("additionalProperties"))
+          .isEqualTo(mapper.readTree("{\"type\": \"string\"}"));
+      assertThat(compiled(schema).validate(mapper.readTree("{\"labels\": {\"a\": \"b\"}}")))
+          .isEmpty();
+      assertThat(compiled(schema).validate(mapper.readTree("{\"labels\": {\"a\": 1}}")))
+          .isNotEmpty();
     }
 
     @Test

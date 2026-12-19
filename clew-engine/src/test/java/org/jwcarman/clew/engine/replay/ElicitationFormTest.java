@@ -410,6 +410,12 @@ class ElicitationFormTest {
     }
 
     @Test
+    void a_pattern_must_match_the_whole_answer() {
+      assertThat(rejection(Hard.class, "{\"slug\":\"ABCabcABC\",\"positive\":1," + UNITS_OK + "}"))
+          .contains("/slug");
+    }
+
+    @Test
     void a_present_value_of_an_optional_component_is_held_to_the_full_schema() {
       assertThat(rejection(Slugged.class, "{\"slug\":\"ABC\"}")).contains("/slug");
       assertThat(rejection(Slugged.class, "{\"count\":0}")).contains("/count");

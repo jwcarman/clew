@@ -54,6 +54,7 @@ import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
+import org.jwcarman.clew.engine.internal.UnsupportedAnnotationException;
 import org.jwcarman.clew.model.CallToolResult;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.specular.TypeRef;
@@ -364,7 +365,7 @@ public final class ToolSchemaGenerator {
   public ObjectNode inputSchema(ToolSignature sig) {
     try {
       return buildInputSchema(sig);
-    } catch (RequiredFields.PrimitiveNullable e) {
+    } catch (RequiredFields.PrimitiveNullable | UnsupportedAnnotationException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }
   }
@@ -373,6 +374,7 @@ public final class ToolSchemaGenerator {
     SchemaBuilder builder = inputGenerator.buildMultipleSchemaDefinitions();
     Map<HandlerParameter, ObjectNode> references = new LinkedHashMap<>();
     Set<HandlerParameter> nullable = new HashSet<>();
+    ArrayNode required = mapper.createArrayNode();
     Parameter[] declared = sig.handler().method().getParameters();
     for (int i = 0; i < sig.parameters().size(); i++) {
       HandlerParameter parameter = sig.parameters().get(i);
@@ -382,8 +384,13 @@ public final class ToolSchemaGenerator {
       ObjectNode reference = builder.createSchemaReference(schemaType(parameter.type()));
       AnnotationModules.applyTo(declared[i], reference, mapper);
       references.put(parameter, reference);
-      if (Nullability.isNullable(declared[i])) {
+      if (Nullability.isNullable(declared[i])
+          || (!declared[i].getType().isPrimitive()
+              && AnnotationModules.nullableByAnnotation(declared[i]))) {
         nullable.add(parameter);
+      }
+      if (parameter.required() || AnnotationModules.requiredByAnnotation(declared[i])) {
+        required.add(parameter.name());
       }
     }
     ObjectNode defs = builder.collectDefinitions(DEFS);
@@ -391,7 +398,6 @@ public final class ToolSchemaGenerator {
     ObjectNode schema = mapper.createObjectNode();
     schema.put(TYPE, "object");
     ObjectNode properties = schema.putObject("properties");
-    ArrayNode required = mapper.createArrayNode();
     references.forEach((parameter, reference) -> {
       ObjectNode property;
       if (parameter.header() != null) {
@@ -406,9 +412,6 @@ public final class ToolSchemaGenerator {
         property.put("description", parameter.description());
       }
       properties.set(parameter.name(), property);
-      if (parameter.required()) {
-        required.add(parameter.name());
-      }
     });
     if (!required.isEmpty()) {
       schema.set("required", required);
@@ -436,7 +439,7 @@ public final class ToolSchemaGenerator {
         schema.set(DEFS, defs);
       }
       return schema;
-    } catch (RequiredFields.PrimitiveNullable e) {
+    } catch (RequiredFields.PrimitiveNullable | UnsupportedAnnotationException e) {
       throw new IllegalArgumentException(type.getName() + ": " + e.getMessage(), e);
     }
   }
@@ -452,7 +455,7 @@ public final class ToolSchemaGenerator {
     }
     try {
       return Optional.of(buildOutputSchema(sig));
-    } catch (RequiredFields.PrimitiveNullable e) {
+    } catch (RequiredFields.PrimitiveNullable | UnsupportedAnnotationException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }
   }

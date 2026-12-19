@@ -16,8 +16,6 @@
 package org.jwcarman.clew.engine.internal;
 
 import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
-import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationModule;
-import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationOption;
 import com.github.victools.jsonschema.module.swagger2.Swagger2Module;
 import java.lang.reflect.AnnotatedElement;
 import tools.jackson.databind.JsonNode;
@@ -33,16 +31,20 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Jakarta: {@code @Size}, {@code @Min}, {@code @Max}, {@code @DecimalMin}, {@code @DecimalMax},
  * {@code @Positive}, {@code @Negative}, {@code @NotBlank}, {@code @NotEmpty}, {@code @Email} and
- * the rest the module knows become keywords; {@code INCLUDE_PATTERN_EXPRESSIONS} also turns
- * {@code @Pattern} into {@code pattern}. {@code NOT_NULLABLE_FIELD_IS_REQUIRED} and {@code
- * NOT_NULLABLE_METHOD_IS_REQUIRED} are left off on purpose: victools combines required checks with
- * "any", so a {@code @NotNull} would override {@code RequiredFields}, which already makes every
- * field required except an {@code Optional}, a {@code @Nullable} or {@code @JsonProperty(isRequired
- * = FALSE)}, and on a result also leaves out what the mapper may omit. A {@code @NotNull} field is
- * required anyway; one that was opted out stays opted out.
+ * the rest the module knows become keywords, and {@code @Pattern} (or {@code @Email(regexp)})
+ * becomes a {@code pattern} anchored as {@code ^(?:<regexp>)$}, since Jakarta matches the whole
+ * value and a JSON Schema pattern is found anywhere in it (see {@link AnchoredJakartaModule}).
+ * {@code NOT_NULLABLE_FIELD_IS_REQUIRED} and {@code NOT_NULLABLE_METHOD_IS_REQUIRED} are left off
+ * on purpose: victools combines required checks with "any", so a {@code @NotNull} would override
+ * {@code RequiredFields}, which already makes every field required except an {@code Optional}, a
+ * {@code @Nullable} or {@code @JsonProperty(isRequired = FALSE)}, and on a result also leaves out
+ * what the mapper may omit. A {@code @NotNull} field is required anyway; one that was opted out
+ * stays opted out.
  *
  * <p>Swagger: the module's defaults, so {@code @Schema} gives title, description, example, bounds,
- * pattern, allowable values and default, and {@link SwaggerExamples} adds {@code example}.
+ * lengths, format, {@code multipleOf}, pattern (left unanchored, as OpenAPI means it), allowable
+ * values and default, {@code @ArraySchema} gives item counts, and {@link SwaggerExamples} adds
+ * {@code example}.
  */
 public final class AnnotationModules {
 
@@ -57,7 +59,7 @@ public final class AnnotationModules {
   /** Adds the module of each annotation library that is on the class path. */
   public static void register(SchemaGeneratorConfigBuilder config, ObjectMapper mapper) {
     if (JAKARTA) {
-      config.with(new JakartaValidationModule(JakartaValidationOption.INCLUDE_PATTERN_EXPRESSIONS));
+      config.with(new AnchoredJakartaModule());
     }
     if (SWAGGER) {
       config.with(new Swagger2Module());
@@ -85,6 +87,22 @@ public final class AnnotationModules {
     if (SWAGGER) {
       SwaggerParameterKeywords.apply(element, schema, mapper);
     }
+  }
+
+  /**
+   * Whether the element's Swagger {@code @Schema(requiredMode = REQUIRED)} makes it required, which
+   * adds to clew's own rule, as on a record component.
+   */
+  public static boolean requiredByAnnotation(AnnotatedElement element) {
+    return SWAGGER && SwaggerParameterKeywords.required(element);
+  }
+
+  /**
+   * Whether the element's Swagger {@code @Schema(nullable = true)} lets it be null, which adds to
+   * clew's own rule, as on a record component.
+   */
+  public static boolean nullableByAnnotation(AnnotatedElement element) {
+    return SWAGGER && SwaggerParameterKeywords.nullable(element);
   }
 
   /** The schema's single {@code type}, or null when it states none or several. */
