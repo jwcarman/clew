@@ -112,7 +112,7 @@ public final class PromptHandlers {
         sig.title(),
         sig.description(),
         arguments.isEmpty() ? null : arguments,
-        null,
+        sig.icons().isEmpty() ? null : sig.icons(),
         null);
   }
 

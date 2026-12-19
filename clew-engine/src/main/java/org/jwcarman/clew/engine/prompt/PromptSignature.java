@@ -18,15 +18,18 @@ package org.jwcarman.clew.engine.prompt;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
+import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
+import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.handler.StringSourced;
 import org.jwcarman.clew.model.ContentBlock;
 import org.jwcarman.clew.model.GetPromptResult;
+import org.jwcarman.clew.model.Icon;
 import org.jwcarman.clew.model.PromptArgument;
 import org.jwcarman.clew.model.PromptMessage;
 import org.jwcarman.specular.TypeRef;
@@ -39,7 +42,7 @@ import org.jwcarman.specular.TypeRef;
  * <p>{@code title} and {@code description} are null when the annotation leaves them empty.
  */
 public record PromptSignature(
-    String name, String title, String description, HandlerMethod handler) {
+    String name, String title, String description, List<Icon> icons, HandlerMethod handler) {
 
   private static final String LABEL = "Prompt method";
 
@@ -47,6 +50,7 @@ public record PromptSignature(
   public PromptSignature {
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(handler, "handler");
+    icons = List.copyOf(icons);
   }
 
   /** Returns the prompt's arguments, in method parameter order; a context parameter is not one. */
@@ -103,6 +107,7 @@ public record PromptSignature(
             : emptyToNull(
                 AnnotationText.resolve(
                     text, subject, "@ClewPrompt description", prompt.description())),
+        IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
         handler);
   }
 

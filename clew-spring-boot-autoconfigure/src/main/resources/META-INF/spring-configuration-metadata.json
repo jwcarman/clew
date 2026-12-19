@@ -74,6 +74,12 @@
       "defaultValue": true
     },
     {
+      "name": "clew.server.icons",
+      "type": "java.util.List<org.jwcarman.clew.autoconfigure.ClewProperties$Icon>",
+      "description": "The server's icons, sent in the server's identity (serverInfo.icons); none by default. Each src must be an https: or data: URI, or startup fails.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Server"
+    },
+    {
       "name": "clew.http.path",
       "type": "java.lang.String",
       "description": "The endpoint path; must start with a slash. The controller maps clew.http.path itself.",

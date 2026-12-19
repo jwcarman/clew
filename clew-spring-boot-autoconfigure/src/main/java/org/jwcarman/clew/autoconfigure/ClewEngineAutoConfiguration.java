@@ -17,6 +17,7 @@
 package org.jwcarman.clew.autoconfigure;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -31,6 +32,7 @@ import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
@@ -49,6 +51,7 @@ import org.jwcarman.clew.engine.tool.ToolHandlers;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import org.jwcarman.clew.model.Icon;
 import org.jwcarman.clew.model.Implementation;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -464,7 +467,25 @@ public class ClewEngineAutoConfiguration {
         StringUtils.hasText(server.name())
             ? server.name()
             : environment.getProperty("spring.application.name", DEFAULT_SERVER_NAME);
-    return new Implementation(name, server.title(), version(server, build), null, null, null);
+    List<Icon> icons = icons(server);
+    return new Implementation(
+        name, server.title(), version(server, build), null, null, icons.isEmpty() ? null : icons);
+  }
+
+  /** The server's icons, each {@code src} checked and named by its property if it is unsafe. */
+  private static List<Icon> icons(ClewProperties.Server server) {
+    List<Icon> icons = new ArrayList<>();
+    for (int i = 0; i < server.icons().size(); i++) {
+      ClewProperties.Icon icon = server.icons().get(i);
+      icons.add(
+          IconSources.icon(
+              "The server icon clew.server.icons[%d].src".formatted(i),
+              String.valueOf(icon.src()),
+              icon.mimeType(),
+              icon.sizes(),
+              icon.theme()));
+    }
+    return icons;
   }
 
   /** The configured version, else the build-info's, else {@code 0.0.0}. */

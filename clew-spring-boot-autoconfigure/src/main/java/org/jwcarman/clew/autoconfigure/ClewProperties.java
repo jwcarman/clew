@@ -60,13 +60,29 @@ public record ClewProperties(
    *     default, and a blank value counts as none
    * @param includeServerInfo whether every response carries the server's identity in {@code
    *     _meta["io.modelcontextprotocol/serverInfo"]}; {@code true} by default
+   * @param icons the server's icons, sent in the server's identity ({@code serverInfo.icons}); none
+   *     by default. Each {@code src} must be an {@code https:} or {@code data:} URI, or startup
+   *     fails
    */
   public record Server(
       String name,
       String version,
       String title,
       String instructions,
-      @DefaultValue("true") boolean includeServerInfo) {}
+      @DefaultValue("true") boolean includeServerInfo,
+      @DefaultValue List<Icon> icons) {}
+
+  /**
+   * One icon of the server.
+   *
+   * @param src the icon's location: an {@code https:} URI, or a {@code data:} URI that embeds the
+   *     image
+   * @param mimeType the icon's MIME type, such as {@code image/png}; none by default
+   * @param sizes the sizes the icon is available in, such as {@code 48x48}, or {@code any}; none by
+   *     default
+   * @param theme the theme the icon is meant for, {@code light} or {@code dark}; none by default
+   */
+  public record Icon(String src, String mimeType, @DefaultValue List<String> sizes, String theme) {}
 
   /**
    * The HTTP transport.

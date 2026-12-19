@@ -240,8 +240,8 @@ public final class ToolHandlers {
         sig.description(),
         schema(tool.inputSchema()),
         schema(tool.outputSchema()),
-        null,
-        null,
+        sig.annotations(),
+        sig.icons().isEmpty() ? null : sig.icons(),
         null);
   }
 

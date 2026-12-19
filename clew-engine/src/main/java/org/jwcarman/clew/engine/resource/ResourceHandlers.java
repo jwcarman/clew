@@ -137,7 +137,7 @@ public final class ResourceHandlers {
         sig.description(),
         sig.mimeType(),
         null,
-        null,
+        sig.icons().isEmpty() ? null : sig.icons(),
         null);
   }
 
@@ -151,7 +151,7 @@ public final class ResourceHandlers {
         sig.mimeType(),
         null,
         null,
-        null,
+        sig.icons().isEmpty() ? null : sig.icons(),
         null);
   }
 
