@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Instant;
 import java.util.Optional;
+import org.jwcarman.clew.api.TakeoverPolicy;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 
@@ -36,7 +37,20 @@ import tools.jackson.databind.node.ArrayNode;
  * store keeps no clock of its own for these.
  *
  * <p>The store never mutates a JSON tree it is given or hands back. A record it returns is the
- * stored state, so compare content, never identity: a durable store returns decoded trees.
+ * stored state, so compare content, never identity: a durable store returns decoded trees. The
+ * request's {@linkplain TaskRequest#attributes attributes} are stored and returned untouched; the
+ * store never reads them.
+ *
+ * <p>A task's owner is an opaque key: a store compares it exactly, character for character (no case
+ * folding, trimming or accent folding), and null, the anonymous owner, matches only null.
+ *
+ * <p>The names of {@link TaskState} and {@link TakeoverPolicy} are stored, so they are frozen: a
+ * store may keep them as text.
+ *
+ * <p>Evolution: this interface gains no abstract method after 1.0. An operation added later arrives
+ * as a {@code default} method that either keeps the behaviour stores have today or throws {@link
+ * UnsupportedOperationException}, so a store written against an earlier version keeps compiling and
+ * keeps working.
  */
 public interface TaskStore {
 
@@ -65,9 +79,9 @@ public interface TaskStore {
    * Takes the lease of an abandoned task.
    *
    * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds no lease or
-   * one that has expired at {@code now}. Effect: the lease becomes {@code lease}, and the phase's
-   * {@code lastUpdatedAt} becomes {@code now}. The status message, journal and input are kept. This
-   * is {@link TaskRecord#claim}.
+   * one that has expired at {@code now}. Effect: the lease becomes {@code lease}, the phase's
+   * {@code lastUpdatedAt} becomes {@code now}, and {@code attempts} grows by one. The status
+   * message, journal and input are kept. This is {@link TaskRecord#claim}.
    *
    * @param taskId the task
    * @param lease the new lease
@@ -105,6 +119,20 @@ public interface TaskStore {
    * @return whether the guard held and the lease was renewed
    */
   boolean renewLease(String taskId, Lease held, Lease next);
+
+  /**
+   * Releases the lease of a running task, so that any node may {@linkplain #claim claim} it at
+   * once: a node shutting down gracefully hands its tasks over without waiting for the leases to
+   * expire.
+   *
+   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
+   * Effect: the lease is cleared. Nothing else changes, not even {@code lastUpdatedAt}.
+   *
+   * @param taskId the task
+   * @param held the lease the caller runs under
+   * @return whether the guard held and the lease was released
+   */
+  boolean releaseLease(String taskId, Lease held);
 
   /**
    * Records the journal of a running task.
@@ -182,35 +210,35 @@ public interface TaskStore {
   /**
    * Resumes a task waiting for input with the client's answer, under a new lease or none.
    *
-   * <p>Guard: the task is {@code INPUT_REQUIRED}, has an input pending, belongs to {@code
-   * principal} (null matches only a task with no principal), has not expired at {@code now}, and
-   * {@code inputResponses} has a member named by the pending key. Effect: the state becomes {@code
+   * <p>Guard: the task is {@code INPUT_REQUIRED}, has an input pending, belongs to {@code owner}
+   * (null matches only a task with no owner), has not expired at {@code now}, and {@code
+   * inputResponses} has a member named by the pending key. Effect: the state becomes {@code
    * WORKING} with {@code lastUpdatedAt} {@code now}; the status message and journal are kept; the
    * input keeps its key and request, and its responses become an object holding only the pending
    * key's member; the lease becomes {@code lease}. This is {@link TaskRecord#resume}.
    *
    * @param taskId the task
-   * @param principal the caller's principal, or null for anonymous
+   * @param owner the caller's owner key, or null for anonymous
    * @param inputResponses the client's {@code inputResponses} object
    * @param lease the new lease, or null for none: the task then waits for a node to claim it
    * @param now when the task resumes
    * @return the task after it resumed, if the guard held
    */
   Optional<TaskRecord> resume(
-      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now);
+      String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now);
 
   /**
    * Cancels a task.
    *
-   * <p>Guard: the task is not terminal, belongs to {@code principal} (null matches only a task with
-   * no principal), and has not expired at {@code now}. Effect: the state becomes {@code CANCELLED}
-   * with {@code lastUpdatedAt} {@code now}; the status message and journal are kept; the input and
-   * the lease are cleared. This is {@link TaskRecord#cancel}.
+   * <p>Guard: the task is not terminal, belongs to {@code owner} (null matches only a task with no
+   * owner), and has not expired at {@code now}. Effect: the state becomes {@code CANCELLED} with
+   * {@code lastUpdatedAt} {@code now}; the status message and journal are kept; the input and the
+   * lease are cleared. This is {@link TaskRecord#cancel}.
    *
    * @param taskId the task
-   * @param principal the caller's principal, or null for anonymous
+   * @param owner the caller's owner key, or null for anonymous
    * @param now when the task is cancelled
    * @return whether the guard held and the task was cancelled
    */
-  boolean cancel(String taskId, String principal, Instant now);
+  boolean cancel(String taskId, String owner, Instant now);
 }

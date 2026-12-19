@@ -27,6 +27,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.TakeoverPolicy;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StoreRetryTest {
@@ -40,6 +41,7 @@ class StoreRetryTest {
           "task-1",
           T0.plus(Duration.ofHours(1)),
           OWN,
+          TakeoverPolicy.RESUME,
           threads,
           running -> {},
           (thread, thrown) -> {});

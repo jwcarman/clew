@@ -38,6 +38,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 /**
  * Runs with clew-task-jdbc on the classpath and clew-task-redis hidden, so that JDBC is the only
@@ -140,6 +141,7 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
                     JSON.createObjectNode(),
                     null,
                     null,
+                    JsonNodeFactory.instance.objectNode(),
                     TakeoverPolicy.RESUME,
                     created,
                     Duration.ofHours(1));

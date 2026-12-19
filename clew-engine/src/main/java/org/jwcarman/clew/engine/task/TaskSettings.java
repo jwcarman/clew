@@ -48,12 +48,18 @@ public record TaskSettings(
    * @param maxRunning the most executions this node runs at once ({@code max-running}); at least 1
    * @param statusInterval the least time between an execution's progress status writes ({@code
    *     status-interval})
+   * @param maxAttempts the most times a task is started ({@code max-attempts}); at least 1. The
+   *     execution a task is created under counts, and so does each claim; a claim past the limit
+   *     fails the task instead of running it
    */
-  public record Limits(int maxRunning, Duration statusInterval) {
+  public record Limits(int maxRunning, Duration statusInterval, int maxAttempts) {
 
-    /** Returns the defaults: 256 executions at once, and a status write at most every second. */
+    /**
+     * Returns the defaults: 256 executions at once, a status write at most every second, and 5
+     * attempts per task.
+     */
     public static Limits defaults() {
-      return new Limits(256, Duration.ofSeconds(1));
+      return new Limits(256, Duration.ofSeconds(1), 5);
     }
   }
 
@@ -69,8 +75,8 @@ public record TaskSettings(
    *
    * @throws IllegalArgumentException if a duration is not positive, the ttl is over {@link
    *     TaskRequest#MAX_TTL}, the heartbeat is over half the lease, the journal cap is not
-   *     positive, the node ID is blank or over 255 characters, the running cap is below 1, or the
-   *     status interval is not positive
+   *     positive, the node ID is blank or over 255 characters, the running cap is below 1, the
+   *     status interval is not positive, or the attempt limit is below 1
    */
   public TaskSettings {
     Objects.requireNonNull(ttl, "ttl");
@@ -118,12 +124,16 @@ public record TaskSettings(
     }
     Objects.requireNonNull(limits.statusInterval(), "statusInterval");
     requirePositive("status-interval", limits.statusInterval());
+    if (limits.maxAttempts() < 1) {
+      throw new IllegalArgumentException(
+          PREFIX + "max-attempts must be at least 1, but was " + limits.maxAttempts());
+    }
   }
 
   /**
    * Returns the defaults: a one-hour ttl, a one-second poll interval, 30-second leases renewed
    * every 10 seconds, a 1 MiB journal, 256 executions at once, a status write at most every second,
-   * and a new random node ID on each call, so no two runners share one.
+   * 5 attempts per task, and a new random node ID on each call, so no two runners share one.
    */
   public static TaskSettings defaults() {
     return new TaskSettings(
@@ -144,6 +154,11 @@ public record TaskSettings(
   /** Returns the least time between an execution's progress status writes. */
   public Duration statusInterval() {
     return limits.statusInterval();
+  }
+
+  /** Returns the most times a task is started: its first execution and each claim. */
+  public int maxAttempts() {
+    return limits.maxAttempts();
   }
 
   /** Returns a new random node ID: 64 random bits as 16 lowercase hex characters. */

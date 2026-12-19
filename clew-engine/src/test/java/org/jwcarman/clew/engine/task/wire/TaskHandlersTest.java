@@ -70,6 +70,7 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -231,6 +232,7 @@ class TaskHandlersTest {
             JSON.createObjectNode(),
             JSON.createObjectNode(),
             principal,
+            JsonNodeFactory.instance.objectNode(),
             TakeoverPolicy.RESUME,
             T0,
             TTL);
@@ -246,11 +248,12 @@ class TaskHandlersTest {
             old.arguments(),
             old.clientCapabilities(),
             principal,
+            JsonNodeFactory.instance.objectNode(),
             old.onTakeover(),
             T0.plus(TTL),
             TTL);
     return new TaskRecord(
-        taskId, base.executionId(), request, base.phase(), base.journal(), null, null);
+        taskId, base.executionId(), request, base.phase(), base.journal(), null, null, 0);
   }
 
   private TaskRecord waitingForName() {

@@ -31,7 +31,7 @@ class TaskSettingsTest {
   private static final Duration SECOND = Duration.ofSeconds(1);
   private static final Duration LEASE = Duration.ofSeconds(30);
   private static final Duration BEAT = Duration.ofSeconds(10);
-  private static final TaskSettings.Limits LIMITS = new TaskSettings.Limits(256, SECOND);
+  private static final TaskSettings.Limits LIMITS = new TaskSettings.Limits(256, SECOND, 5);
 
   @Nested
   class Defaults {
@@ -48,6 +48,7 @@ class TaskSettingsTest {
       assertThat(defaults.nodeId()).matches("[0-9a-f]{16}");
       assertThat(defaults.maxRunning()).isEqualTo(256);
       assertThat(defaults.statusInterval()).isEqualTo(SECOND);
+      assertThat(defaults.maxAttempts()).isEqualTo(5);
     }
 
     @Test
@@ -139,7 +140,7 @@ class TaskSettingsTest {
 
     @Test
     void the_running_cap_must_be_at_least_one() {
-      TaskSettings.Limits none = new TaskSettings.Limits(0, SECOND);
+      TaskSettings.Limits none = new TaskSettings.Limits(0, SECOND, 5);
 
       assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", none))
           .isInstanceOf(IllegalArgumentException.class)
@@ -147,8 +148,25 @@ class TaskSettingsTest {
     }
 
     @Test
+    void the_attempt_limit_must_be_at_least_one() {
+      TaskSettings.Limits none = new TaskSettings.Limits(1, SECOND, 0);
+
+      assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", none))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.tasks.max-attempts must be at least 1, but was 0");
+    }
+
+    @Test
+    void one_attempt_is_allowed() {
+      TaskSettings.Limits once = new TaskSettings.Limits(1, SECOND, 1);
+
+      assertThat(new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", once).maxAttempts())
+          .isEqualTo(1);
+    }
+
+    @Test
     void the_status_interval_must_be_positive() {
-      TaskSettings.Limits never = new TaskSettings.Limits(1, Duration.ZERO);
+      TaskSettings.Limits never = new TaskSettings.Limits(1, Duration.ZERO, 5);
 
       assertThatThrownBy(() -> new TaskSettings(HOUR, SECOND, LEASE, BEAT, 1024, "n", never))
           .isInstanceOf(IllegalArgumentException.class)

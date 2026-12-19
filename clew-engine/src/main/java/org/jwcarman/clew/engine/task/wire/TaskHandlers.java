@@ -131,7 +131,7 @@ public final class TaskHandlers {
     TaskRecord task = TaskIds.wellFormed(taskId) ? store.get(taskId).orElse(null) : null;
     if (task == null
         || task.expired(clock.instant())
-        || !Objects.equals(task.request().principal(), ctx.principal())) {
+        || !Objects.equals(task.request().owner(), ctx.principal())) {
       throw new JsonRpcException.InvalidParams(NOT_FOUND);
     }
     return task;

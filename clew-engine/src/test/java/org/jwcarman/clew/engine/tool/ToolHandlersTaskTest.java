@@ -231,6 +231,11 @@ class ToolHandlersTaskTest {
     }
 
     @Override
+    public boolean releaseLease(String taskId, Lease held) {
+      return delegate.releaseLease(taskId, held);
+    }
+
+    @Override
     public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
       return delegate.recordJournal(taskId, held, journal);
     }
@@ -259,13 +264,13 @@ class ToolHandlersTaskTest {
 
     @Override
     public Optional<TaskRecord> resume(
-        String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
-      return delegate.resume(taskId, principal, inputResponses, lease, now);
+        String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
+      return delegate.resume(taskId, owner, inputResponses, lease, now);
     }
 
     @Override
-    public boolean cancel(String taskId, String principal, Instant now) {
-      return delegate.cancel(taskId, principal, now);
+    public boolean cancel(String taskId, String owner, Instant now) {
+      return delegate.cancel(taskId, owner, now);
     }
   }
 
@@ -426,7 +431,8 @@ class ToolHandlersTaskTest {
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(text(done.phase().outcome())).isEqualTo("done 1");
       assertThat(bean.work).hasValue(1);
-      assertThat(done.request().principal()).isEqualTo("alice");
+      assertThat(done.request().owner()).isEqualTo("alice");
+      assertThat(done.request().attributes()).isEmpty();
       assertThat(done.request().toolName()).isEqualTo("slow");
       assertThat(done.request().clientCapabilities()).isEqualTo(json.readTree(DECLARING));
     }

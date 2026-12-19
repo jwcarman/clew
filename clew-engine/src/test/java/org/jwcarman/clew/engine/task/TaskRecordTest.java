@@ -58,6 +58,16 @@ class TaskRecordTest {
       assertThat(task.phase().outcome()).isNull();
       assertThat(task.input()).isNull();
       assertThat(task.lease()).isNull();
+      assertThat(task.attempts()).isZero();
+    }
+
+    @Test
+    void attempts_are_never_negative() {
+      TaskRecord task = TaskFixtures.working("t1");
+
+      assertThatThrownBy(() -> task.withAttempts(-1))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("attempts must not be negative, but was -1");
     }
 
     @Test
@@ -258,6 +268,28 @@ class TaskRecordTest {
       assertThat(free.claim(other, NOW).lease()).isEqualTo(other);
       assertThat(live.claim(other, NOW)).isSameAs(live);
       assertThat(lapsed.claim(other, NOW).lease()).isEqualTo(other);
+    }
+
+    @Test
+    void claim_counts_one_more_attempt() {
+      TaskRecord twice = TaskFixtures.working("t1").withAttempts(1).claim(LEASE, NOW);
+
+      assertThat(twice.attempts()).isEqualTo(2);
+    }
+
+    @Test
+    void every_other_transition_keeps_the_attempts() {
+      TaskRecord task = TaskFixtures.working("t1").withAttempts(3).withLease(LEASE);
+      TaskRecord waiting = task.awaitInput("k", NODES.objectNode(), NODES.arrayNode(), NOW);
+
+      assertThat(waiting.attempts()).isEqualTo(3);
+      assertThat(waiting.resume(answers("k"), LEASE, NOW).attempts()).isEqualTo(3);
+      assertThat(task.settle(TaskState.COMPLETED, NODES.objectNode(), NOW).attempts()).isEqualTo(3);
+      assertThat(task.cancel(NOW).attempts()).isEqualTo(3);
+      assertThat(task.withPhase(task.phase()).attempts()).isEqualTo(3);
+      assertThat(task.withJournal(NODES.arrayNode()).attempts()).isEqualTo(3);
+      assertThat(task.withInput(null).attempts()).isEqualTo(3);
+      assertThat(task.withLease(null).attempts()).isEqualTo(3);
     }
 
     @Test

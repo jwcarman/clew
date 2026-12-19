@@ -72,9 +72,9 @@ public final class RedisTaskStore implements TaskStore {
         return not expires or tonumber(expires) <= tonumber(now)
       end
       local function lost(now) return field('lease_expires_at') and abandoned(now) end
-      local function owns(principal, named)
+      local function owns(owner, named)
         local stored = field('principal')
-        if named == '1' then return stored == principal end
+        if named == '1' then return stored == owner end
         return not stored
       end
       local function lease(owner, expires)
@@ -106,13 +106,17 @@ public final class RedisTaskStore implements TaskStore {
           """,
           Long.class);
 
-  /** Takes now, the lease owner and its deadline; returns the task's fields, or none. */
+  /**
+   * Takes now, the lease owner and its deadline; counts one more attempt. Returns the task's
+   * fields, or none.
+   */
   private static final DefaultRedisScript<String> CLAIM =
       fetching(
           """
           if not abandoned(ARGV[1]) then return false end
           lease(ARGV[2], ARGV[3])
           redis.call('HSET', key, 'last_updated_at', ARGV[1])
+          redis.call('HINCRBY', key, 'attempts', 1)
           return fields()
           """);
 
@@ -138,6 +142,15 @@ public final class RedisTaskStore implements TaskStore {
           """
           if not held(ARGV[1], ARGV[2]) then return 0 end
           lease(ARGV[3], ARGV[4])
+          return 1
+          """);
+
+  /** Takes the held lease's owner and deadline. */
+  private static final DefaultRedisScript<Long> RELEASE_LEASE =
+      script(
+          """
+          if not held(ARGV[1], ARGV[2]) then return 0 end
+          release()
           return 1
           """);
 
@@ -193,9 +206,9 @@ public final class RedisTaskStore implements TaskStore {
           """);
 
   /**
-   * Takes now, the principal, 1 if there is a principal, the lease owner and its deadline (both
-   * empty for no lease), and then pairs of a response key and the text of the responses that keep
-   * only that key. Returns the task's fields, or none.
+   * Takes now, the owner, 1 if there is an owner, the lease owner and its deadline (both empty for
+   * no lease), and then pairs of a response key and the text of the responses that keep only that
+   * key. Returns the task's fields, or none.
    */
   private static final DefaultRedisScript<String> RESUME =
       fetching(
@@ -215,7 +228,7 @@ public final class RedisTaskStore implements TaskStore {
           return fields()
           """);
 
-  /** Takes now, the principal, and 1 if there is a principal. */
+  /** Takes now, the owner, and 1 if there is an owner. */
   private static final DefaultRedisScript<Long> CANCEL =
       script(
           """
@@ -311,6 +324,11 @@ public final class RedisTaskStore implements TaskStore {
   }
 
   @Override
+  public boolean releaseLease(String taskId, Lease held) {
+    return run(RELEASE_LEASE, taskId, fenced(held));
+  }
+
+  @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
     return run(RECORD_JOURNAL, taskId, fenced(held, RedisTaskFields.text(journal)));
   }
@@ -363,8 +381,8 @@ public final class RedisTaskStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> resume(
-      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
-    List<String> arguments = new ArrayList<>(principal(now, principal));
+      String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
+    List<String> arguments = new ArrayList<>(owned(now, owner));
     // No lease is an empty owner and deadline: the task resumes held by no one.
     arguments.add(lease == null ? "" : lease.owner());
     arguments.add(lease == null ? "" : RedisTaskFields.millis(lease.expiresAt()));
@@ -380,8 +398,8 @@ public final class RedisTaskStore implements TaskStore {
   }
 
   @Override
-  public boolean cancel(String taskId, String principal, Instant now) {
-    return run(CANCEL, taskId, principal(now, principal));
+  public boolean cancel(String taskId, String owner, Instant now) {
+    return run(CANCEL, taskId, owned(now, owner));
   }
 
   /** The held lease's owner and deadline, followed by {@code rest}. */
@@ -393,9 +411,9 @@ public final class RedisTaskStore implements TaskStore {
     return arguments;
   }
 
-  /** Now, the principal (empty if none), and whether there is one. */
-  private static List<String> principal(Instant now, String principal) {
-    return List.of(RedisTaskFields.millis(now), orEmpty(principal), named(principal));
+  /** Now, the owner (empty if none), and whether there is one. */
+  private static List<String> owned(Instant now, String owner) {
+    return List.of(RedisTaskFields.millis(now), orEmpty(owner), named(owner));
   }
 
   /** The value, or empty for none. */

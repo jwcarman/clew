@@ -23,6 +23,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.SQLTransactionRollbackException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,6 +44,7 @@ import org.jwcarman.clew.engine.task.TaskPhase;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskState;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -158,6 +160,43 @@ class JdbcTaskStoreTest {
     }
   }
 
+  /**
+   * A data source whose connections reject the next {@code failures} INSERTs with {@code sqlState},
+   * as a database that chose them as deadlock victims would, and count every INSERT.
+   */
+  private record RejectedInserts(
+      DataSource target, String sqlState, AtomicInteger failures, AtomicInteger inserts) {
+
+    DataSource dataSource() {
+      return (DataSource)
+          Proxy.newProxyInstance(
+              DataSource.class.getClassLoader(),
+              new Class<?>[] {DataSource.class},
+              (_, method, arguments) -> {
+                Object result = FailingDeletes.invoke(target, method, arguments);
+                return result instanceof Connection connection ? rejecting(connection) : result;
+              });
+    }
+
+    private Connection rejecting(Connection connection) {
+      return (Connection)
+          Proxy.newProxyInstance(
+              Connection.class.getClassLoader(),
+              new Class<?>[] {Connection.class},
+              (_, method, arguments) -> {
+                if (method.getName().equals("prepareStatement")
+                    && arguments[0] instanceof String sql
+                    && sql.startsWith("INSERT")) {
+                  inserts.incrementAndGet();
+                  if (failures.getAndDecrement() > 0) {
+                    throw new SQLTransactionRollbackException("Deadlock found", sqlState, 1213);
+                  }
+                }
+                return FailingDeletes.invoke(connection, method, arguments);
+              });
+    }
+  }
+
   /** A clock a test moves forward by hand. */
   private static final class MovableClock extends Clock {
 
@@ -206,6 +245,17 @@ class JdbcTaskStoreTest {
 
       assertThat(column(JOURNAL, String.class)).isEqualTo(PLANTED);
       assertThat(column("lease_expires_at", Long.class)).isEqualTo(NEXT.expiresAt().toEpochMilli());
+    }
+
+    @Test
+    void a_lease_release_leaves_the_journal_untouched_and_clears_the_lease_columns() {
+      plantJournal();
+
+      assertThat(store.releaseLease(TASK_ID, OWN)).isTrue();
+
+      assertThat(column(JOURNAL, String.class)).isEqualTo(PLANTED);
+      assertThat(column("lease_owner", String.class)).isNull();
+      assertThat(column("lease_expires_at", Long.class)).isNull();
     }
 
     @Test
@@ -501,11 +551,20 @@ class JdbcTaskStoreTest {
           new TaskRecord(
               TASK_ID,
               "exec-bare",
-              new TaskRequest("slow", null, null, null, TakeoverPolicy.FAIL, NOW, TTL),
+              new TaskRequest(
+                  "slow",
+                  null,
+                  null,
+                  null,
+                  JsonNodeFactory.instance.objectNode(),
+                  TakeoverPolicy.FAIL,
+                  NOW,
+                  TTL),
               new TaskPhase(TaskState.WORKING, null, NOW, null),
               JsonNodeFactory.instance.arrayNode(),
               null,
-              null);
+              null,
+              0);
       store.create(bare);
 
       TaskRecord read = store.get(TASK_ID).orElseThrow();
@@ -514,7 +573,7 @@ class JdbcTaskStoreTest {
       assertThat(column("principal", String.class)).isNull();
       assertThat(read.request().clientCapabilities()).isNull();
       assertThat(read.request().arguments()).isNull();
-      assertThat(read.request().principal()).isNull();
+      assertThat(read.request().owner()).isNull();
       assertThat(read.request().onTakeover()).isEqualTo(TakeoverPolicy.FAIL);
     }
 
@@ -530,6 +589,89 @@ class JdbcTaskStoreTest {
       assertThat(column("created_at", Long.class)).isEqualTo(NOW.toEpochMilli());
       assertThat(column("ttl_ms", Long.class)).isEqualTo(TTL.toMillis());
       assertThat(column("lease_owner", String.class)).isEqualTo(OWN.owner());
+      assertThat(column("attributes", String.class)).isEqualTo("{}");
+      assertThat(column("attempts", Integer.class)).isZero();
+    }
+
+    @Test
+    void a_row_whose_attributes_are_not_an_object_fails_reads_loudly() {
+      store.create(task(TASK_ID));
+      jdbc.update(UPDATE + "attributes = '[]'");
+
+      assertThatThrownBy(() -> store.get(TASK_ID))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("The task's 'attributes' is not an object");
+    }
+
+    @Test
+    void a_claim_counts_its_attempt_in_the_row() {
+      store.create(task(TASK_ID));
+
+      store.claim(TASK_ID, OWN, NOW);
+
+      assertThat(column("attempts", Integer.class)).isOne();
+    }
+  }
+
+  @Nested
+  class Deadlocks {
+
+    private static final String DEADLOCK = "40001";
+
+    private final AtomicInteger failures = new AtomicInteger();
+    private final AtomicInteger inserts = new AtomicInteger();
+
+    private JdbcTaskStore rejecting(String sqlState) {
+      return new JdbcTaskStore(
+          new RejectedInserts(DATA_SOURCE, sqlState, failures, inserts).dataSource(), TABLE, clock);
+    }
+
+    @Test
+    void a_create_chosen_as_a_deadlock_victim_is_made_again() {
+      JdbcTaskStore deadlocking = rejecting(DEADLOCK);
+      failures.set(2);
+
+      deadlocking.create(task(TASK_ID));
+
+      assertThat(inserts).hasValue(3);
+      assertThat(jdbc.queryForList(TASK_IDS, String.class)).containsExactly(TASK_ID);
+    }
+
+    @Test
+    void a_retry_that_finds_the_winners_row_fails_as_already_existing() {
+      store.create(task(TASK_ID));
+      JdbcTaskStore deadlocking = rejecting(DEADLOCK);
+      failures.set(1);
+      TaskRecord again = task(TASK_ID);
+
+      assertThatThrownBy(() -> deadlocking.create(again))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage("Task already exists: task-1");
+      assertThat(inserts).hasValue(2);
+    }
+
+    @Test
+    void a_create_that_keeps_deadlocking_gives_up_after_five_tries() {
+      JdbcTaskStore deadlocking = rejecting(DEADLOCK);
+      failures.set(Integer.MAX_VALUE);
+      TaskRecord task = task(TASK_ID);
+
+      assertThatThrownBy(() -> deadlocking.create(task))
+          .isInstanceOf(DataAccessException.class)
+          .hasRootCauseInstanceOf(SQLTransactionRollbackException.class);
+      assertThat(inserts).hasValue(JdbcTaskStore.INSERT_TRIES).hasValue(5);
+      assertThat(rows(TABLE)).isZero();
+    }
+
+    @Test
+    void another_failure_is_not_retried() {
+      JdbcTaskStore failing = rejecting("HY000");
+      failures.set(1);
+      TaskRecord task = task(TASK_ID);
+
+      assertThatThrownBy(() -> failing.create(task)).isInstanceOf(DataAccessException.class);
+      assertThat(inserts).hasValue(1);
+      assertThat(rows(TABLE)).isZero();
     }
   }
 }

@@ -74,6 +74,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The {@code tools/list} and {@code tools/call} method handlers. */
@@ -318,8 +319,8 @@ public final class ToolHandlers {
    * Creates the task a round handed off to and starts it on this node. The record is stored before
    * the result is built, so a {@code tasks/get} for it resolves as soon as the client has the ID.
    * The task keeps the round's execution ID, bound arguments and journal, and takes everything else
-   * it needs (the principal, the client's capabilities) from the request now, since a node that
-   * takes it over has no request.
+   * it needs (the caller's principal as its owner, the client's capabilities) from the request now,
+   * since a node that takes it over has no request. Its attributes are empty.
    */
   private JsonNode startTask(
       RegisteredTool tool, ClewTask options, Round round, RequestContext ctx) {
@@ -331,6 +332,7 @@ public final class ToolHandlers {
             round.arguments(),
             clientCapabilities(ctx),
             ctx.principal(),
+            JsonNodeFactory.instance.objectNode(),
             options.onTakeover(),
             now,
             settings.ttl());

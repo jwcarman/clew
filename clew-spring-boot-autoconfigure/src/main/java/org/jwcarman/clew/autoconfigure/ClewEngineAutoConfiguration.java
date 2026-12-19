@@ -275,7 +275,7 @@ public class ClewEngineAutoConfiguration {
         tasks.heartbeatInterval(),
         tasks.maxJournalBytes(),
         tasks.nodeId() != null ? tasks.nodeId() : TaskSettings.randomNodeId(),
-        new TaskSettings.Limits(tasks.maxRunning(), tasks.statusInterval()));
+        new TaskSettings.Limits(tasks.maxRunning(), tasks.statusInterval(), tasks.maxAttempts()));
   }
 
   /**
@@ -288,9 +288,17 @@ public class ClewEngineAutoConfiguration {
     return new TaskHeartbeat();
   }
 
+  /** Closes the task runner, if it was created, as the context stops; see the class. */
+  @Bean
+  ClewTaskRunnerLifecycle clewTaskRunnerLifecycle() {
+    return new ClewTaskRunnerLifecycle();
+  }
+
   /**
-   * Runs task executions, each on its own virtual thread. It is closed with the context: executions
-   * are interrupted, not settled, so another node takes them over when their leases lapse.
+   * Runs task executions, each on its own virtual thread. It is closed as the context stops, while
+   * the store can still release its leases, and again (doing nothing) when it is destroyed:
+   * executions are interrupted, not settled, and the leases of tasks that may be replayed are
+   * released, so another node takes them over at once.
    */
   @Bean(destroyMethod = "close")
   @Lazy
@@ -299,10 +307,14 @@ public class ClewEngineAutoConfiguration {
       TaskSettings settings,
       Round.Services services,
       TaskHeartbeat heartbeat,
-      ObjectProvider<Clock> applicationClock) {
+      ObjectProvider<Clock> applicationClock,
+      ClewTaskRunnerLifecycle lifecycle) {
     ThreadFactory threads = Thread.ofVirtual().name(TASK_THREAD_PREFIX, 0).factory();
-    return new TaskRunner(
-        store, settings, services, clock(applicationClock), threads, heartbeat.executor());
+    TaskRunner runner =
+        new TaskRunner(
+            store, settings, services, clock(applicationClock), threads, heartbeat.executor());
+    lifecycle.manage(runner);
+    return runner;
   }
 
   /**

@@ -19,6 +19,7 @@ import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.json;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.millis;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.text;
 
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -76,6 +77,12 @@ public final class JdbcTaskStore implements TaskStore {
   private static final Duration SWEEP_INTERVAL = Duration.ofMinutes(1);
   private static final String TASK_ID_ARG = "taskId";
 
+  /** How many times a create is made in all, when the database keeps choosing it as a victim. */
+  static final int INSERT_TRIES = 5;
+
+  /** The SQLState of a transaction rolled back as a deadlock or serialization victim. */
+  private static final String DEADLOCK = "40001";
+
   private final JdbcTaskStatements sql;
   private final JdbcTemplate jdbc;
   private final TransactionTemplate transactions;
@@ -102,15 +109,22 @@ public final class JdbcTaskStore implements TaskStore {
     this.lastSweep = new AtomicReference<>(clock.instant());
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>The task is one {@code INSERT}; a duplicate key is the existing task, and nothing is read
+   * first. On MySQL and MariaDB (InnoDB), concurrent inserts of one ID can deadlock: each takes a
+   * shared lock on the duplicate index record (a row an earlier delete left delete-marked, until it
+   * is purged), and each then needs an exclusive lock to insert. The database rolls one back with
+   * SQLState {@code 40001} and the other goes on. The rolled-back insert stored nothing, so it is
+   * made again, at most five times in all: it then either stores the task or finds the winner's row
+   * and fails as the task already existing.
+   */
   @Override
   public TaskRecord create(TaskRecord initial) {
     Objects.requireNonNull(initial, "initial");
     Object[] values = JdbcTaskColumns.values(initial);
-    try {
-      inTransaction(() -> jdbc.update(sql.insert, values));
-    } catch (DuplicateKeyException _) {
-      throw new IllegalStateException("Task already exists: " + TaskIds.shortId(initial.taskId()));
-    }
+    insert(initial.taskId(), values);
     sweepIfDue();
     return initial;
   }
@@ -155,6 +169,11 @@ public final class JdbcTaskStore implements TaskStore {
   public boolean renewLease(String taskId, Lease held, Lease next) {
     Objects.requireNonNull(next, "next");
     return fenced(sql.renewLease, taskId, held, text(next.owner()), millis(next.expiresAt()));
+  }
+
+  @Override
+  public boolean releaseLease(String taskId, Lease held) {
+    return fenced(sql.releaseLease, taskId, held);
   }
 
   @Override
@@ -212,11 +231,11 @@ public final class JdbcTaskStore implements TaskStore {
    */
   @Override
   public Optional<TaskRecord> resume(
-      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+      String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
     Objects.requireNonNull(taskId, TASK_ID_ARG);
     Objects.requireNonNull(inputResponses, "inputResponses");
     Objects.requireNonNull(now, "now");
-    String statement = principal == null ? sql.resumeAnonymous : sql.resumeNamed;
+    String statement = owner == null ? sql.resumeAnonymous : sql.resumeNamed;
     return inTransaction(() -> {
       List<String> pending =
           jdbc.queryForList(sql.pendingKey, String.class, text(taskId), millis(now));
@@ -240,8 +259,8 @@ public final class JdbcTaskStore implements TaskStore {
                   text(taskId),
                   text(key),
                   millis(now)));
-      if (principal != null) {
-        values.add(text(principal));
+      if (owner != null) {
+        values.add(text(owner));
       }
       return jdbc.update(statement, values.toArray()) == 1
           ? read(sql.select, text(taskId))
@@ -250,15 +269,45 @@ public final class JdbcTaskStore implements TaskStore {
   }
 
   @Override
-  public boolean cancel(String taskId, String principal, Instant now) {
+  public boolean cancel(String taskId, String owner, Instant now) {
     Objects.requireNonNull(taskId, TASK_ID_ARG);
     Objects.requireNonNull(now, "now");
     Object[] values =
-        principal == null
+        owner == null
             ? new Object[] {millis(now), text(taskId), millis(now)}
-            : new Object[] {millis(now), text(taskId), millis(now), text(principal)};
-    String statement = principal == null ? sql.cancelAnonymous : sql.cancelNamed;
+            : new Object[] {millis(now), text(taskId), millis(now), text(owner)};
+    String statement = owner == null ? sql.cancelAnonymous : sql.cancelNamed;
     return applied(inTransaction(() -> jdbc.update(statement, values)));
+  }
+
+  /** Inserts the task's row, again after each deadlock while tries are left. */
+  private void insert(String taskId, Object[] values) {
+    for (int tries = 1; ; tries++) {
+      try {
+        inTransaction(() -> jdbc.update(sql.insert, values));
+        return;
+      } catch (DuplicateKeyException _) {
+        throw new IllegalStateException("Task already exists: " + TaskIds.shortId(taskId));
+      } catch (DataAccessException e) {
+        if (tries == INSERT_TRIES || !deadlocked(e)) {
+          throw e;
+        }
+        LOG.debug(
+            "Creating task {} deadlocked with a concurrent create; trying again",
+            TaskIds.shortId(taskId));
+      }
+    }
+  }
+
+  /** Whether the database rolled the statement back as a deadlock victim (SQLState 40001). */
+  private static boolean deadlocked(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof SQLException sqlException
+          && DEADLOCK.equals(sqlException.getSQLState())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

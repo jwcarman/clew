@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.task.jdbc;
 
+import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.ATTEMPTS;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.EXPIRES_AT;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.INPUT_RESPONSES;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.JOURNAL;
@@ -101,6 +102,7 @@ final class JdbcTaskStatements {
   final String claim;
   final String failAbandoned;
   final String renewLease;
+  final String releaseLease;
   final String recordJournal;
   final String reportStatus;
   final String complete;
@@ -150,6 +152,11 @@ final class JdbcTaskStatements {
             + COMMA
             + LAST_UPDATED_AT
             + SET
+            + COMMA
+            + ATTEMPTS
+            + " = "
+            + ATTEMPTS
+            + " + 1"
             + BY_ID
             + ABANDONED;
     failAbandoned =
@@ -166,6 +173,7 @@ final class JdbcTaskStatements {
             + BY_ID
             + LOST;
     renewLease = update + LEASE_OWNER + SET + COMMA + LEASE_EXPIRES_AT + SET + BY_ID + HELD;
+    releaseLease = update + RELEASE + BY_ID + HELD;
     recordJournal = update + JOURNAL + SET + BY_ID + HELD;
     reportStatus = update + STATUS_MESSAGE + SET + COMMA + LAST_UPDATED_AT + SET + BY_ID + HELD;
     complete =

@@ -135,8 +135,9 @@ checksums cover the scripts and the table name, so a database migrated with one 
 it.
 
 **The schema.** Times are epoch milliseconds, and `expires_at` is `created_at + ttl_ms`; the JSON
-columns hold `TaskJson` text. On MySQL the table uses `utf8mb4_0900_bin`, so that IDs, principals
-and keys compare exactly, as on the other databases, rather than ignoring case and accents. One
+columns hold `TaskJson` text. The `principal` column holds the task's owner key and `attributes`
+its free-form JSON; `attempts` counts how often the task was started. On MySQL the table uses
+`utf8mb4_0900_bin`, so that IDs, owners and keys compare exactly, as on the other databases, rather than ignoring case and accents. One
 MariaDB schema serves every version from 10.6: it uses `utf8mb4_nopad_bin`, so MariaDB compares
 exactly like MySQL and PostgreSQL.
 
@@ -155,7 +156,10 @@ second connection to a thread that already holds one.
 once. A task created or resumed on a full node is stored without a lease; the next `tasks/get` or
 `tasks/update` on a node with room claims and runs it. `clew.tasks.status-interval` (default `1s`)
 is the least time between an execution's progress status messages. A failed task's status message
-is its error's message.
+is its error's message. `clew.tasks.max-attempts` (default `5`, at least 1) is the most times a task
+is started: its first execution counts, and so does every takeover. A takeover past the limit
+fails the task with `-32603` "Task exceeded its attempts" instead of running it again, so a step
+that crashes its node or always outlives its lease is not replayed for the task's whole ttl.
 
 **Running several nodes.** All nodes share one store and the same `clew.replay` keys. Every node
 needs its own `clew.tasks.node-id`, unique across the cluster and at most 255 characters (a random
@@ -164,7 +168,10 @@ resumes its tasks from the journal when a client next reads them; a task whose t
 `@ClewTask(onTakeover = FAIL)` is failed instead of resumed. A takeover is logged at INFO and a
 failure by `FAIL` at WARN. A node that does not have a task's tool, as during a rolling deploy that
 adds one, runs nothing of the task: it keeps an answer from `tasks/update`, and a node that has
-the tool claims and runs the task on its next read. Keep the store client's command
+the tool claims and runs the task on its next read. A node that shuts down gracefully releases
+the leases of its `RESUME` tasks, so the next read on any node takes them over at once; a `FAIL`
+task keeps its lease until it expires and is then failed, since its work must not be replayed.
+Keep the store client's command
 timeout shorter than `clew.tasks.lease-duration`, so that a hung store call ends before the lease
 it renews runs out.
 
@@ -187,7 +194,12 @@ once and one far ahead keeps them. clew registers no `Clock` bean of its own.
 
 **Your own store.** `TaskStore` is a set of typed operations, each with a guard that the store
 checks and applies as one atomic step. Declare a `TaskStore` bean to use one, and run
-`TaskStoreContract` from `clew-task-tck` against it.
+`TaskStoreContract` from `clew-task-tck` against it. A task's owner is an opaque string, compared
+exactly (null is anonymous); its `attributes` are a JSON object the store keeps and returns
+untouched. `claim` counts one more attempt, and `releaseLease` clears a running task's lease.
+Store the names of `TaskState` and `TakeoverPolicy` freely: they are frozen. After 1.0,
+`TaskStore` gains no abstract method: a new operation arrives as a `default` method that keeps
+today's behaviour or throws `UnsupportedOperationException`, so an existing store keeps working.
 
 ## Prompt templates
 

@@ -112,6 +112,7 @@ final class JdbcFixture {
             JsonNodeFactory.instance.objectNode(),
             JsonNodeFactory.instance.objectNode(),
             principal,
+            JsonNodeFactory.instance.objectNode(),
             TakeoverPolicy.RESUME,
             createdAt,
             ttl);

@@ -41,7 +41,8 @@ final class HookedStore implements TaskStore {
     SETTLE,
     AWAIT_INPUT,
     CLAIM,
-    RESUME
+    RESUME,
+    RELEASE_LEASE
   }
 
   private final InMemoryTaskStore delegate;
@@ -164,6 +165,12 @@ final class HookedStore implements TaskStore {
   }
 
   @Override
+  public boolean releaseLease(String taskId, Lease held) {
+    return attempt(
+        Write.RELEASE_LEASE, () -> writes(taskId) && delegate.releaseLease(taskId, held));
+  }
+
+  @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
     return attempt(
         Write.RECORD_JOURNAL,
@@ -200,18 +207,18 @@ final class HookedStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> resume(
-      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+      String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
     return attempt(
         Write.RESUME,
         () ->
             writes(taskId)
-                ? delegate.resume(taskId, principal, inputResponses, lease, now)
+                ? delegate.resume(taskId, owner, inputResponses, lease, now)
                 : Optional.empty());
   }
 
   @Override
-  public boolean cancel(String taskId, String principal, Instant now) {
-    return writes(taskId) && delegate.cancel(taskId, principal, now);
+  public boolean cancel(String taskId, String owner, Instant now) {
+    return writes(taskId) && delegate.cancel(taskId, owner, now);
   }
 
   /**

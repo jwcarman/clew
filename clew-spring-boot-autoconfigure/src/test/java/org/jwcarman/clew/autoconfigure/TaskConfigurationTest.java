@@ -54,10 +54,12 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -132,6 +134,11 @@ class TaskConfigurationTest {
     }
 
     @Override
+    public boolean releaseLease(String taskId, Lease held) {
+      return delegate.releaseLease(taskId, held);
+    }
+
+    @Override
     public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
       return delegate.recordJournal(taskId, held, journal);
     }
@@ -160,13 +167,58 @@ class TaskConfigurationTest {
 
     @Override
     public Optional<TaskRecord> resume(
-        String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
-      return delegate.resume(taskId, principal, inputResponses, lease, now);
+        String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
+      return delegate.resume(taskId, owner, inputResponses, lease, now);
     }
 
     @Override
-    public boolean cancel(String taskId, String principal, Instant now) {
-      return delegate.cancel(taskId, principal, now);
+    public boolean cancel(String taskId, String owner, Instant now) {
+      return delegate.cancel(taskId, owner, now);
+    }
+  }
+
+  /**
+   * Stands in for a store's connection factory: a lifecycle bean that stops in phase 0, as Spring
+   * Data Redis's Lettuce connection factory does.
+   */
+  public static class Connection implements SmartLifecycle {
+    private volatile boolean running;
+
+    @Override
+    public void start() {
+      running = true;
+    }
+
+    @Override
+    public void stop() {
+      running = false;
+    }
+
+    @Override
+    public boolean isRunning() {
+      return running;
+    }
+
+    @Override
+    public int getPhase() {
+      return 0;
+    }
+  }
+
+  /** A store whose lease releases fail once its {@link Connection} has stopped. */
+  public static class ConnectedStore extends CountingStore {
+    private final Connection connection;
+
+    public ConnectedStore(Connection connection) {
+      this.connection = connection;
+    }
+
+    @Override
+    public boolean releaseLease(String taskId, Lease held) {
+      if (!connection.isRunning()) {
+        throw new IllegalStateException("The connection has stopped");
+      }
+      return super.releaseLease(taskId, held);
     }
   }
 
@@ -198,6 +250,11 @@ class TaskConfigurationTest {
     @Override
     public boolean renewLease(String taskId, Lease held, Lease next) {
       return delegate.renewLease(taskId, held, next);
+    }
+
+    @Override
+    public boolean releaseLease(String taskId, Lease held) {
+      return delegate.releaseLease(taskId, held);
     }
 
     @Override
@@ -233,13 +290,13 @@ class TaskConfigurationTest {
 
     @Override
     public Optional<TaskRecord> resume(
-        String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
-      return delegate.resume(taskId, principal, inputResponses, lease, now);
+        String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
+      return delegate.resume(taskId, owner, inputResponses, lease, now);
     }
 
     @Override
-    public boolean cancel(String taskId, String principal, Instant now) {
-      return delegate.cancel(taskId, principal, now);
+    public boolean cancel(String taskId, String owner, Instant now) {
+      return delegate.cancel(taskId, owner, now);
     }
   }
 
@@ -367,12 +424,14 @@ class TaskConfigurationTest {
         assertThat(tasks.nodeId()).isNull();
         assertThat(tasks.maxRunning()).isEqualTo(256);
         assertThat(tasks.statusInterval()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(tasks.maxAttempts()).isEqualTo(5);
         TaskSettings settings = context.getBean(TaskSettings.class);
         assertThat(settings.ttl()).isEqualTo(Duration.ofHours(1));
         assertThat(settings.maxJournalBytes()).isEqualTo(1_048_576);
         assertThat(settings.nodeId()).matches("[0-9a-f]{16}");
         assertThat(settings.maxRunning()).isEqualTo(256);
         assertThat(settings.statusInterval()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(settings.maxAttempts()).isEqualTo(5);
       });
     }
 
@@ -387,7 +446,8 @@ class TaskConfigurationTest {
               "clew.tasks.max-journal-size=2KB",
               "clew.tasks.node-id=node-a",
               "clew.tasks.max-running=8",
-              "clew.tasks.status-interval=250ms")
+              "clew.tasks.status-interval=250ms",
+              "clew.tasks.max-attempts=3")
           .run(context -> {
             TaskSettings settings = context.getBean(TaskSettings.class);
             assertThat(settings)
@@ -399,7 +459,7 @@ class TaskConfigurationTest {
                         Duration.ofSeconds(5),
                         2048,
                         "node-a",
-                        new TaskSettings.Limits(8, Duration.ofMillis(250))));
+                        new TaskSettings.Limits(8, Duration.ofMillis(250), 3)));
           });
     }
 
@@ -422,6 +482,18 @@ class TaskConfigurationTest {
       runner
           .withPropertyValues("clew.tasks.lease-duration=30s", "clew.tasks.heartbeat-interval=15s")
           .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void an_attempt_limit_below_one_fails_startup() {
+      runner
+          .withPropertyValues("clew.tasks.max-attempts=0")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(rootCause(context.getStartupFailure()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("clew.tasks.max-attempts must be at least 1, but was 0");
+          });
     }
 
     @Test
@@ -569,6 +641,48 @@ class TaskConfigurationTest {
           .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void the_runner_releases_its_leases_before_the_stores_connection_stops() {
+      CountDownLatch started = new CountDownLatch(1);
+      CountDownLatch never = new CountDownLatch(1);
+      AtomicReference<TaskStore> store = new AtomicReference<>();
+      runner
+          .withBean(Slow.class)
+          .withBean(Connection.class)
+          .withBean(ConnectedStore.class)
+          .run(context -> {
+            TaskRecord task = leasedTo(context.getBean(TaskSettings.class).nodeId(), "held");
+            store.set(context.getBean(TaskStore.class));
+            store.get().create(task);
+            context
+                .getBean(TaskRunner.class)
+                .start(
+                    task,
+                    (r, ctx) -> {
+                      started.countDown();
+                      try {
+                        never.await();
+                      } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                      }
+                      return RESULT;
+                    });
+            assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+          });
+
+      assertThat(store.get().get("held")).get().extracting(TaskRecord::lease).isNull();
+    }
+
+    @Test
+    void a_context_without_task_tools_stops_without_creating_a_runner() {
+      runner
+          .withBean(Plain.class)
+          .run(context -> {
+            context.stop();
+            assertThat(context.getBeanFactory().containsSingleton("clewTaskRunner")).isFalse();
+          });
+    }
+
     private TaskRecord leasedTo(String nodeId, String taskId) {
       Instant now = Instant.now();
       TaskRequest request =
@@ -577,6 +691,7 @@ class TaskConfigurationTest {
               JSON.createObjectNode(),
               null,
               null,
+              JsonNodeFactory.instance.objectNode(),
               TakeoverPolicy.RESUME,
               now,
               Duration.ofHours(1));

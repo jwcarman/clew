@@ -52,8 +52,11 @@ final class RedisTaskFields {
   /** The name of the tool the task runs. */
   static final String TOOL_NAME = "tool_name";
 
-  /** Who asked for the task; absent when unauthenticated. */
+  /** Who the task belongs to, its opaque owner key; absent when anonymous. */
   static final String PRINCIPAL = "principal";
+
+  /** The task's free-form attributes, as JSON object text. */
+  static final String ATTRIBUTES = "attributes";
 
   /** The takeover policy's name. */
   static final String ON_TAKEOVER = "on_takeover";
@@ -78,6 +81,9 @@ final class RedisTaskFields {
 
   /** When the lease ends, in epoch milliseconds; absent when there is no lease. */
   static final String LEASE_EXPIRES_AT = "lease_expires_at";
+
+  /** How many times the task has been started, in decimal. */
+  static final String ATTEMPTS = "attempts";
 
   /** The key of the input the task waits on; absent when there is none. */
   static final String PENDING_KEY = "pending_key";
@@ -107,6 +113,7 @@ final class RedisTaskFields {
           EXECUTION_ID,
           TOOL_NAME,
           PRINCIPAL,
+          ATTRIBUTES,
           ON_TAKEOVER,
           CREATED_AT,
           TTL_MS,
@@ -115,6 +122,7 @@ final class RedisTaskFields {
           LAST_UPDATED_AT,
           LEASE_OWNER,
           LEASE_EXPIRES_AT,
+          ATTEMPTS,
           PENDING_KEY,
           ARGUMENTS,
           CLIENT_CAPABILITIES,
@@ -141,7 +149,8 @@ final class RedisTaskFields {
     fields.put(TASK_ID, task.taskId());
     fields.put(EXECUTION_ID, task.executionId());
     fields.put(TOOL_NAME, request.toolName());
-    putIfPresent(fields, PRINCIPAL, request.principal());
+    putIfPresent(fields, PRINCIPAL, request.owner());
+    fields.put(ATTRIBUTES, text(request.attributes()));
     fields.put(ON_TAKEOVER, request.onTakeover().name());
     fields.put(CREATED_AT, millis(request.createdAt()));
     fields.put(TTL_MS, Long.toString(request.ttl().toMillis()));
@@ -152,6 +161,7 @@ final class RedisTaskFields {
       fields.put(LEASE_OWNER, task.lease().owner());
       fields.put(LEASE_EXPIRES_AT, millis(task.lease().expiresAt()));
     }
+    fields.put(ATTEMPTS, Integer.toString(task.attempts()));
     if (task.input() != null) {
       fields.put(PENDING_KEY, task.input().pendingKey());
       fields.put(PENDING_REQUEST, text(task.input().pendingRequest()));
@@ -180,8 +190,9 @@ final class RedisTaskFields {
           new TaskRequest(
               required(fields, TOOL_NAME),
               tree(fields.get(ARGUMENTS)),
-              capabilities == null ? null : object(capabilities),
+              capabilities == null ? null : object(CLIENT_CAPABILITIES, capabilities),
               fields.get(PRINCIPAL),
+              object(ATTRIBUTES, required(fields, ATTRIBUTES)),
               TakeoverPolicy.valueOf(required(fields, ON_TAKEOVER)),
               instant(fields, CREATED_AT),
               Duration.ofMillis(number(fields, TTL_MS)));
@@ -198,7 +209,8 @@ final class RedisTaskFields {
           phase,
           array(required(fields, JOURNAL)),
           inputOf(fields),
-          leaseOf(fields));
+          leaseOf(fields),
+          Math.toIntExact(number(fields, ATTEMPTS)));
     } catch (IllegalArgumentException e) {
       throw e;
     } catch (RuntimeException e) {
@@ -250,11 +262,11 @@ final class RedisTaskFields {
     return text == null ? null : TaskJson.read(text);
   }
 
-  private static ObjectNode object(String text) {
+  private static ObjectNode object(String name, String text) {
     if (TaskJson.read(text) instanceof ObjectNode object) {
       return object;
     }
-    throw new IllegalArgumentException("The task's '" + CLIENT_CAPABILITIES + "' is not an object");
+    throw new IllegalArgumentException("The task's '" + name + "' is not an object");
   }
 
   private static ArrayNode array(String text) {

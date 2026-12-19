@@ -60,6 +60,11 @@ final class SerializingTaskStore implements TaskStore {
   }
 
   @Override
+  public boolean releaseLease(String taskId, Lease held) {
+    return delegate.releaseLease(taskId, held);
+  }
+
+  @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
     return delegate.recordJournal(taskId, held, (ArrayNode) through(journal));
   }
@@ -88,15 +93,15 @@ final class SerializingTaskStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> resume(
-      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+      String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
     return delegate
-        .resume(taskId, principal, through(inputResponses), lease, now)
+        .resume(taskId, owner, through(inputResponses), lease, now)
         .map(SerializingTaskStore::roundTrip);
   }
 
   @Override
-  public boolean cancel(String taskId, String principal, Instant now) {
-    return delegate.cancel(taskId, principal, now);
+  public boolean cancel(String taskId, String owner, Instant now) {
+    return delegate.cancel(taskId, owner, now);
   }
 
   private static TaskRecord roundTrip(TaskRecord task) {
@@ -106,7 +111,8 @@ final class SerializingTaskStore implements TaskStore {
             request.toolName(),
             through(request.arguments()),
             (ObjectNode) through(request.clientCapabilities()),
-            request.principal(),
+            request.owner(),
+            (ObjectNode) through(request.attributes()),
             request.onTakeover(),
             request.createdAt(),
             request.ttl());
@@ -129,7 +135,8 @@ final class SerializingTaskStore implements TaskStore {
         sentPhase,
         (ArrayNode) through(task.journal()),
         sentInput,
-        task.lease());
+        task.lease(),
+        task.attempts());
   }
 
   private static JsonNode through(JsonNode tree) {

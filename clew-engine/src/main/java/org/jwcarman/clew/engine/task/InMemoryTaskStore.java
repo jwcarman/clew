@@ -84,6 +84,11 @@ public final class InMemoryTaskStore implements TaskStore {
   }
 
   @Override
+  public boolean releaseLease(String taskId, Lease held) {
+    return fenced(taskId, held, current -> current.withLease(null));
+  }
+
+  @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
     Objects.requireNonNull(journal, "journal");
     return fenced(taskId, held, current -> current.withJournal(journal));
@@ -123,7 +128,7 @@ public final class InMemoryTaskStore implements TaskStore {
 
   @Override
   public Optional<TaskRecord> resume(
-      String taskId, String principal, JsonNode inputResponses, Lease lease, Instant now) {
+      String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
     Objects.requireNonNull(inputResponses, "inputResponses");
     Objects.requireNonNull(now, "now");
     return apply(
@@ -131,20 +136,20 @@ public final class InMemoryTaskStore implements TaskStore {
         current ->
             current.phase().state() == TaskState.INPUT_REQUIRED
                 && current.input() != null
-                && owns(current, principal)
+                && owns(current, owner)
                 && !current.expired(now)
                 && inputResponses.has(current.input().pendingKey()),
         current -> current.resume(inputResponses, lease, now));
   }
 
   @Override
-  public boolean cancel(String taskId, String principal, Instant now) {
+  public boolean cancel(String taskId, String owner, Instant now) {
     Objects.requireNonNull(now, "now");
     return apply(
             taskId,
             current ->
                 !current.phase().state().terminal()
-                    && owns(current, principal)
+                    && owns(current, owner)
                     && !current.expired(now),
             current -> current.cancel(now))
         .isPresent();
@@ -195,8 +200,8 @@ public final class InMemoryTaskStore implements TaskStore {
     return task.lease() != null && abandoned(task, now);
   }
 
-  private static boolean owns(TaskRecord task, String principal) {
-    return Objects.equals(task.request().principal(), principal);
+  private static boolean owns(TaskRecord task, String owner) {
+    return Objects.equals(task.request().owner(), owner);
   }
 
   private void sweepIfDue() {

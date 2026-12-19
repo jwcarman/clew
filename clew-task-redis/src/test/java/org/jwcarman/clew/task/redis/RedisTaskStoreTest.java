@@ -80,6 +80,7 @@ class RedisTaskStoreTest {
             JsonNodeFactory.instance.objectNode(),
             JsonNodeFactory.instance.objectNode(),
             "alice",
+            JsonNodeFactory.instance.objectNode(),
             TakeoverPolicy.RESUME,
             CREATED_AT,
             TTL);

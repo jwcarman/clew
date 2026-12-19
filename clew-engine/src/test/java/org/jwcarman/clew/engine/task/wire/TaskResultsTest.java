@@ -31,6 +31,7 @@ import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -62,6 +63,7 @@ class TaskResultsTest {
             JSON.createObjectNode(),
             JSON.createObjectNode(),
             "alice",
+            JsonNodeFactory.instance.objectNode(),
             TakeoverPolicy.RESUME,
             T0,
             Duration.ofMinutes(5));

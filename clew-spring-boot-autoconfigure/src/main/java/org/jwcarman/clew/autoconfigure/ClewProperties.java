@@ -174,6 +174,9 @@ public record ClewProperties(
    *     read on a node with room claims it, whatever its takeover policy
    * @param statusInterval the least time between an execution's progress status messages, one
    *     second by default; must be positive
+   * @param maxAttempts the most times a task is started, 5 by default; at least 1. The execution a
+   *     task is created under counts, and so does each takeover; a takeover past the limit fails
+   *     the task with "Task exceeded its attempts" instead of running it
    */
   public record Tasks(
       @DefaultValue("1h") Duration ttl,
@@ -184,7 +187,8 @@ public record ClewProperties(
       String nodeId,
       String store,
       @DefaultValue("256") int maxRunning,
-      @DefaultValue("1s") Duration statusInterval) {
+      @DefaultValue("1s") Duration statusInterval,
+      @DefaultValue("5") int maxAttempts) {
 
     /**
      * Rejects a size that does not fit in an {@code int}, and a store that is not one of the three.

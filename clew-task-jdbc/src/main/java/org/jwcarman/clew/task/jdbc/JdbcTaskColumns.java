@@ -55,8 +55,11 @@ final class JdbcTaskColumns {
   /** The name of the tool the task runs. */
   static final String TOOL_NAME = "tool_name";
 
-  /** Who asked for the task; null when unauthenticated. */
+  /** Who the task belongs to, its opaque owner key; null when anonymous. */
   static final String PRINCIPAL = "principal";
+
+  /** The task's free-form attributes, as JSON object text. */
+  static final String ATTRIBUTES = "attributes";
 
   /** The takeover policy's name. */
   static final String ON_TAKEOVER = "on_takeover";
@@ -84,6 +87,9 @@ final class JdbcTaskColumns {
 
   /** When the lease ends, in epoch milliseconds; null when there is no lease. */
   static final String LEASE_EXPIRES_AT = "lease_expires_at";
+
+  /** How many times the task has been started. */
+  static final String ATTEMPTS = "attempts";
 
   /** The key of the input the task waits on; null when there is none. */
   static final String PENDING_KEY = "pending_key";
@@ -113,6 +119,7 @@ final class JdbcTaskColumns {
           EXECUTION_ID,
           TOOL_NAME,
           PRINCIPAL,
+          ATTRIBUTES,
           ON_TAKEOVER,
           CREATED_AT,
           TTL_MS,
@@ -122,6 +129,7 @@ final class JdbcTaskColumns {
           LAST_UPDATED_AT,
           LEASE_OWNER,
           LEASE_EXPIRES_AT,
+          ATTEMPTS,
           PENDING_KEY,
           PENDING_REQUEST,
           INPUT_RESPONSES,
@@ -148,7 +156,8 @@ final class JdbcTaskColumns {
       text(task.taskId()),
       text(task.executionId()),
       text(request.toolName()),
-      text(request.principal()),
+      text(request.owner()),
+      json(request.attributes()),
       text(request.onTakeover().name()),
       millis(request.createdAt()),
       number(request.ttl().toMillis()),
@@ -158,6 +167,7 @@ final class JdbcTaskColumns {
       millis(phase.lastUpdatedAt()),
       text(lease == null ? null : lease.owner()),
       millis(lease == null ? null : lease.expiresAt()),
+      new SqlParameterValue(Types.INTEGER, task.attempts()),
       text(input == null ? null : input.pendingKey()),
       json(input == null ? null : input.pendingRequest()),
       json(input == null ? null : input.inputResponses()),
@@ -182,8 +192,9 @@ final class JdbcTaskColumns {
         new TaskRequest(
             required(row, TOOL_NAME),
             tree(row.getString(ARGUMENTS)),
-            capabilities == null ? null : object(capabilities),
+            capabilities == null ? null : object(CLIENT_CAPABILITIES, capabilities),
             row.getString(PRINCIPAL),
+            object(ATTRIBUTES, required(row, ATTRIBUTES)),
             TakeoverPolicy.valueOf(required(row, ON_TAKEOVER)),
             instant(row, CREATED_AT),
             Duration.ofMillis(requiredNumber(row, TTL_MS)));
@@ -200,7 +211,8 @@ final class JdbcTaskColumns {
         phase,
         array(required(row, JOURNAL)),
         inputOf(row),
-        leaseOf(row));
+        leaseOf(row),
+        requiredInt(row, ATTEMPTS));
   }
 
   private static TaskInput inputOf(ResultSet row) throws SQLException {
@@ -243,11 +255,11 @@ final class JdbcTaskColumns {
     return text == null ? null : TaskJson.read(text);
   }
 
-  private static ObjectNode object(String text) {
+  private static ObjectNode object(String column, String text) {
     if (TaskJson.read(text) instanceof ObjectNode object) {
       return object;
     }
-    throw invalid(CLIENT_CAPABILITIES, "is not an object");
+    throw invalid(column, "is not an object");
   }
 
   private static ArrayNode array(String text) {
@@ -267,6 +279,14 @@ final class JdbcTaskColumns {
 
   private static long requiredNumber(ResultSet row, String column) throws SQLException {
     Long value = row.getObject(column, Long.class);
+    if (value == null) {
+      throw invalid(column, "is null");
+    }
+    return value;
+  }
+
+  private static int requiredInt(ResultSet row, String column) throws SQLException {
+    Integer value = row.getObject(column, Integer.class);
     if (value == null) {
       throw invalid(column, "is null");
     }

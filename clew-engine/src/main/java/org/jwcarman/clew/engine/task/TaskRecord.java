@@ -28,6 +28,16 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>The JSON trees it holds (arguments, journal, outcome and the rest) are shared between copies,
  * not deep-copied, so they must never be mutated. A change builds a new tree.
+ *
+ * @param taskId the task's ID, its bearer capability
+ * @param executionId the ID of the task's execution
+ * @param request the facts fixed when the task was created
+ * @param phase the task's state, status message, last update and outcome
+ * @param journal the journal of the task's replayable steps
+ * @param input the input the task waits on or was resumed with, or null for none
+ * @param lease the lease of the node that runs the task, or null for none
+ * @param attempts how many times the task has been started: the execution it was created under
+ *     counts, and so does every {@linkplain #claim claim}; never negative
  */
 public record TaskRecord(
     String taskId,
@@ -36,42 +46,58 @@ public record TaskRecord(
     TaskPhase phase,
     ArrayNode journal,
     TaskInput input,
-    Lease lease) {
+    Lease lease,
+    int attempts) {
 
-  /** Creates a record; the IDs, request, phase and journal are required. */
+  /**
+   * Creates a record; the IDs, request, phase and journal are required.
+   *
+   * @throws IllegalArgumentException if {@code attempts} is negative
+   */
   public TaskRecord {
     Objects.requireNonNull(taskId, "taskId");
     Objects.requireNonNull(executionId, "executionId");
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(phase, "phase");
     Objects.requireNonNull(journal, "journal");
+    if (attempts < 0) {
+      throw new IllegalArgumentException("attempts must not be negative, but was " + attempts);
+    }
   }
 
-  /** Returns a new working record, created at the request's creation time, with no lease. */
+  /**
+   * Returns a new working record, created at the request's creation time, with no lease and no
+   * attempts.
+   */
   public static TaskRecord of(
       String taskId, String executionId, TaskRequest request, ArrayNode journal) {
     TaskPhase working = new TaskPhase(TaskState.WORKING, null, request.createdAt(), null);
-    return new TaskRecord(taskId, executionId, request, working, journal, null, null);
+    return new TaskRecord(taskId, executionId, request, working, journal, null, null, 0);
   }
 
   /** Returns a copy with the given phase. */
   public TaskRecord withPhase(TaskPhase newPhase) {
-    return new TaskRecord(taskId, executionId, request, newPhase, journal, input, lease);
+    return new TaskRecord(taskId, executionId, request, newPhase, journal, input, lease, attempts);
   }
 
   /** Returns a copy with the given journal. */
   public TaskRecord withJournal(ArrayNode newJournal) {
-    return new TaskRecord(taskId, executionId, request, phase, newJournal, input, lease);
+    return new TaskRecord(taskId, executionId, request, phase, newJournal, input, lease, attempts);
   }
 
   /** Returns a copy with the given input state, or none. */
   public TaskRecord withInput(TaskInput newInput) {
-    return new TaskRecord(taskId, executionId, request, phase, journal, newInput, lease);
+    return new TaskRecord(taskId, executionId, request, phase, journal, newInput, lease, attempts);
   }
 
   /** Returns a copy with the given lease, or none. */
   public TaskRecord withLease(Lease newLease) {
-    return new TaskRecord(taskId, executionId, request, phase, journal, input, newLease);
+    return new TaskRecord(taskId, executionId, request, phase, journal, input, newLease, attempts);
+  }
+
+  /** Returns a copy with the given number of attempts. */
+  public TaskRecord withAttempts(int newAttempts) {
+    return new TaskRecord(taskId, executionId, request, phase, journal, input, lease, newAttempts);
   }
 
   /** Returns true once the task's time to live has run out. */
@@ -130,7 +156,8 @@ public record TaskRecord(
         waiting,
         newJournal,
         new TaskInput(key, pendingRequest, null),
-        null);
+        null,
+        attempts);
   }
 
   /**
@@ -149,19 +176,24 @@ public record TaskRecord(
     ObjectNode kept = JsonNodeFactory.instance.objectNode();
     kept.set(input.pendingKey(), inputResponses.get(input.pendingKey()));
     TaskInput answered = new TaskInput(input.pendingKey(), input.pendingRequest(), kept);
-    return new TaskRecord(taskId, executionId, request, working, journal, answered, newLease);
+    return new TaskRecord(
+        taskId, executionId, request, working, journal, answered, newLease, attempts);
   }
 
-  /** Takes the lease of a working task that has none, or whose lease has expired. */
+  /**
+   * Takes the lease of a working task that has none, or whose lease has expired, and counts one
+   * more attempt.
+   */
   public TaskRecord claim(Lease newLease, Instant now) {
     if (phase.state() != TaskState.WORKING || (lease != null && !lease.expired(now))) {
       return this;
     }
     TaskPhase touched = new TaskPhase(TaskState.WORKING, phase.statusMessage(), now, null);
-    return new TaskRecord(taskId, executionId, request, touched, journal, input, newLease);
+    return new TaskRecord(
+        taskId, executionId, request, touched, journal, input, newLease, attempts + 1);
   }
 
   private TaskRecord ended(TaskPhase endPhase) {
-    return new TaskRecord(taskId, executionId, request, endPhase, journal, null, null);
+    return new TaskRecord(taskId, executionId, request, endPhase, journal, null, null, attempts);
   }
 }

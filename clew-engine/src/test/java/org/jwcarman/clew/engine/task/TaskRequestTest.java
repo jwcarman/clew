@@ -24,12 +24,31 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class TaskRequestTest {
 
   private static TaskRequest withTtl(Duration ttl) {
-    return new TaskRequest("slow", null, null, null, TakeoverPolicy.RESUME, T0, ttl);
+    return new TaskRequest(
+        "slow",
+        null,
+        null,
+        null,
+        JsonNodeFactory.instance.objectNode(),
+        TakeoverPolicy.RESUME,
+        T0,
+        ttl);
+  }
+
+  @Test
+  void attributes_are_required() {
+    Duration ttl = Duration.ofHours(1);
+
+    assertThatThrownBy(
+            () -> new TaskRequest("slow", null, null, null, null, TakeoverPolicy.RESUME, T0, ttl))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("attributes");
   }
 
   @Test

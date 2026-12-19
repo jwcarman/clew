@@ -133,17 +133,39 @@ public abstract class TaskStoreContract {
     return new Lease(NODE_A, at(40));
   }
 
-  private TaskRecord working(String taskId, String principal) {
+  /** A working task with no lease, started once, whose attributes hold {@link #attributes()}. */
+  private TaskRecord working(String taskId, String owner) {
     ObjectNode arguments = JsonNodeFactory.instance.objectNode();
     arguments.putObject("nested").putArray("items").add(1).add(TWO).add(1.10);
     ObjectNode capabilities = JsonNodeFactory.instance.objectNode();
     capabilities.putObject("elicitation");
     TaskRequest request =
         new TaskRequest(
-            "slow", arguments, capabilities, principal, TakeoverPolicy.RESUME, start(), TTL);
+            "slow",
+            arguments,
+            capabilities,
+            owner,
+            attributes(),
+            TakeoverPolicy.RESUME,
+            start(),
+            TTL);
     ArrayNode journal = JsonNodeFactory.instance.arrayNode();
     journal.addObject().put(STEP, "one");
-    return TaskRecord.of(taskId, "exec-" + taskId, request, journal);
+    return TaskRecord.of(taskId, "exec-" + taskId, request, journal).withAttempts(1);
+  }
+
+  /** Attributes with nested objects, arrays, numbers, booleans, null, and text beyond ASCII. */
+  private static ObjectNode attributes() {
+    ObjectNode attributes = JsonNodeFactory.instance.objectNode();
+    ObjectNode identity = attributes.putObject("identity");
+    identity.put("issuer", "https://issuer.example");
+    identity.put("subject", "Zoë 李 \uD83D\uDE80");
+    identity.putArray("scopes").add("tasks:read").add("tasks:write");
+    ObjectNode claims = identity.putObject("claims");
+    claims.put("level", 3).put("ratio", 0.250).putNull("none").put("admin", false);
+    claims.putArray("nested").addArray().add(1).addObject().put("ключ", "значение");
+    attributes.put("", "empty key");
+    return attributes;
   }
 
   private TaskRecord working(String taskId) {
@@ -157,13 +179,13 @@ public abstract class TaskStoreContract {
   }
 
   /** A task waiting for input under {@code key}, with no lease. */
-  private TaskRecord waiting(String taskId, String principal, String key) {
-    return working(taskId, principal).awaitInput(key, pendingRequest(), journal(ASKED), at(2));
+  private TaskRecord waiting(String taskId, String owner, String key) {
+    return working(taskId, owner).awaitInput(key, pendingRequest(), journal(ASKED), at(2));
   }
 
   /** A task waiting for input under {@code key}, with no lease. */
-  private TaskRecord waiting(String principal, String key) {
-    return waiting(TASK_ID, principal, key);
+  private TaskRecord waiting(String owner, String key) {
+    return waiting(TASK_ID, owner, key);
   }
 
   private TaskRecord waiting() {
@@ -223,7 +245,8 @@ public abstract class TaskStoreContract {
     content.add(request.toolName());
     content.add(tree(request.arguments()));
     content.add(tree(request.clientCapabilities()));
-    content.add(request.principal());
+    content.add(request.owner());
+    content.add(tree(request.attributes()));
     content.add(request.onTakeover());
     content.add(request.createdAt());
     content.add(request.ttl());
@@ -236,6 +259,7 @@ public abstract class TaskStoreContract {
     content.add(input == null ? null : tree(input.pendingRequest()));
     content.add(input == null ? null : tree(input.inputResponses()));
     content.add(task.lease());
+    content.add(task.attempts());
     return content;
   }
 
@@ -338,15 +362,15 @@ public abstract class TaskStoreContract {
       assertThat(content(created)).isEqualTo(content(task));
     }
 
-    /** An empty principal is a principal, stored as itself and never as anonymous. */
+    /** An empty owner is an owner, stored as itself and never as anonymous. */
     @Test
-    void an_empty_principal_is_stored_as_itself() {
+    void an_empty_owner_is_stored_as_itself() {
       TaskRecord task = working(TASK_ID, EMPTY);
 
       store().create(task);
 
       assertStored(task);
-      assertThat(store().get(TASK_ID)).map(read -> read.request().principal()).contains(EMPTY);
+      assertThat(store().get(TASK_ID)).map(read -> read.request().owner()).contains(EMPTY);
     }
 
     /** An empty status message is stored as itself, not as none. */
@@ -364,11 +388,74 @@ public abstract class TaskStoreContract {
     /** Every part of a record survives, the input and the lease included. */
     @Test
     void every_part_of_a_record_is_stored() {
-      TaskRecord task = waiting(null, KEY).resume(responses(KEY), own(), at(3));
+      TaskRecord task = waiting(null, KEY).resume(responses(KEY), own(), at(3)).withAttempts(4);
 
       store().create(task);
 
       assertStored(task);
+    }
+  }
+
+  /** The request's attributes are stored and handed back untouched. */
+  @Nested
+  class Attributes {
+
+    /**
+     * Nested objects, arrays, integers and fractions, booleans, null, an empty key, and text beyond
+     * ASCII (accents, CJK, Cyrillic, an emoji outside the Basic Multilingual Plane) come back as
+     * they went in.
+     */
+    @Test
+    void attributes_round_trip() {
+      TaskRecord task = working(TASK_ID);
+
+      store().create(task);
+
+      TaskRecord read = store().get(TASK_ID).orElseThrow();
+      assertThat(tree(read.request().attributes())).isEqualTo(tree(attributes()));
+      assertThat(read.request().attributes().get("identity").get("subject").asString())
+          .isEqualTo("Zoë 李 \uD83D\uDE80");
+      assertStored(task);
+    }
+
+    /** Empty attributes come back empty, never as none. */
+    @Test
+    void empty_attributes_come_back_empty() {
+      TaskRecord working = working(TASK_ID);
+      TaskRequest request = working.request();
+      TaskRequest bare =
+          new TaskRequest(
+              request.toolName(),
+              request.arguments(),
+              request.clientCapabilities(),
+              request.owner(),
+              JsonNodeFactory.instance.objectNode(),
+              request.onTakeover(),
+              request.createdAt(),
+              request.ttl());
+      TaskRecord task = TaskRecord.of(TASK_ID, working.executionId(), bare, working.journal());
+
+      store().create(task);
+
+      assertStored(task);
+      assertThat(store().get(TASK_ID).orElseThrow().request().attributes()).isEmpty();
+    }
+
+    /** Every operation that changes a task leaves its attributes as they were. */
+    @Test
+    void no_operation_changes_the_attributes() {
+      TaskStore store = store();
+      store.create(waiting());
+      store.resume(TASK_ID, ALICE, responses(KEY), own(), at(10));
+      store.recordJournal(TASK_ID, own(), journal(TWO));
+      store.renewLease(TASK_ID, own(), next());
+      store.releaseLease(TASK_ID, next());
+      store.claim(TASK_ID, own(), at(11));
+      store.settle(TASK_ID, own(), TaskState.COMPLETED, result(), at(12));
+
+      TaskRecord read = store.get(TASK_ID).orElseThrow();
+      assertThat(read.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(tree(read.request().attributes())).isEqualTo(tree(attributes()));
     }
   }
 
@@ -407,6 +494,36 @@ public abstract class TaskStoreContract {
       Optional<TaskRecord> after = store().claim(TASK_ID, claim, at(5));
 
       assertApplied(after, before.claim(claim, at(5)));
+    }
+
+    /**
+     * Each claim counts one more attempt, the first included, and the count survives every other
+     * operation.
+     */
+    @Test
+    void claim_increments_attempts() {
+      TaskStore store = store();
+      store.create(working(TASK_ID).withAttempts(0));
+
+      TaskRecord first = store.claim(TASK_ID, own(), at(5)).orElseThrow();
+      assertThat(first.attempts()).isEqualTo(1);
+      assertThat(store.recordJournal(TASK_ID, own(), journal(TWO))).isTrue();
+      assertThat(store.reportStatus(TASK_ID, own(), STATUS, at(6))).isTrue();
+      TaskRecord second = store.claim(TASK_ID, claim, at(30)).orElseThrow();
+
+      assertThat(second.attempts()).isEqualTo(2);
+      assertThat(store.get(TASK_ID)).map(TaskRecord::attempts).contains(2);
+    }
+
+    /** A claim that does not apply counts no attempt. */
+    @Test
+    void a_refused_claim_counts_no_attempt() {
+      TaskRecord before = stored(leased(own()));
+
+      assertThat(store().claim(TASK_ID, claim, at(29))).isEmpty();
+
+      assertStored(before);
+      assertThat(store().get(TASK_ID)).map(TaskRecord::attempts).contains(before.attempts());
     }
 
     /** A lease that ends at {@code now} has expired, so the task is claimed. */
@@ -638,6 +755,75 @@ public abstract class TaskStoreContract {
     @Test
     void an_unknown_task_is_not_renewed() {
       assertThat(store().renewLease(UNKNOWN, own(), next())).isFalse();
+      assertThat(store().get(UNKNOWN)).isEmpty();
+    }
+  }
+
+  /** The behaviour of {@link TaskStore#releaseLease}. */
+  @Nested
+  class Release_lease {
+
+    private final Lease claim = new Lease(NODE_B, at(60));
+
+    /**
+     * Under the held lease, only the lease is cleared, so another node claims the task at once,
+     * long before the released lease would have expired.
+     */
+    @Test
+    void release_lease_frees_the_task_for_an_immediate_claim() {
+      TaskRecord before = stored(leased(own()));
+
+      assertThat(store().releaseLease(TASK_ID, own())).isTrue();
+
+      TaskRecord released = before.withLease(null);
+      assertStored(released);
+      assertApplied(store().claim(TASK_ID, claim, at(5)), released.claim(claim, at(5)));
+    }
+
+    /** The owner's earlier lease, renewed since, releases nothing. */
+    @Test
+    void release_with_a_stale_lease_is_refused() {
+      TaskRecord before = stored(leased(next()));
+
+      assertThat(store().releaseLease(TASK_ID, own())).isFalse();
+
+      assertStored(before);
+    }
+
+    /** Another node's lease releases nothing. */
+    @Test
+    void another_lease_releases_nothing() {
+      TaskRecord before = stored(leased(other()));
+
+      assertThat(store().releaseLease(TASK_ID, own())).isFalse();
+
+      assertStored(before);
+    }
+
+    /** A task with no lease has nothing to release. */
+    @Test
+    void a_task_with_no_lease_releases_nothing() {
+      TaskRecord before = stored(working(TASK_ID));
+
+      assertThat(store().releaseLease(TASK_ID, own())).isFalse();
+
+      assertStored(before);
+    }
+
+    /** A task that is not working keeps its lease, even under the held lease. */
+    @Test
+    void a_task_that_is_not_working_releases_nothing() {
+      TaskRecord before = stored(waiting().withLease(own()));
+
+      assertThat(store().releaseLease(TASK_ID, own())).isFalse();
+
+      assertStored(before);
+    }
+
+    /** Releasing a lease on an unknown task changes nothing. */
+    @Test
+    void an_unknown_task_releases_nothing() {
+      assertThat(store().releaseLease(UNKNOWN, own())).isFalse();
       assertThat(store().get(UNKNOWN)).isEmpty();
     }
   }
@@ -1104,9 +1290,9 @@ public abstract class TaskStoreContract {
       assertApplied(after, before.resume(responses(KEY), lease, at(10)));
     }
 
-    /** A task owned by the empty principal is resumed by that principal. */
+    /** A task owned by the empty owner is resumed by that owner. */
     @Test
-    void an_empty_principal_resumes_its_own_task() {
+    void an_empty_owner_resumes_its_own_task() {
       TaskRecord before = stored(waiting(EMPTY, KEY));
 
       Optional<TaskRecord> after = store().resume(TASK_ID, EMPTY, responses(KEY), lease, at(10));
@@ -1114,9 +1300,9 @@ public abstract class TaskStoreContract {
       assertApplied(after, before.resume(responses(KEY), lease, at(10)));
     }
 
-    /** The empty principal is not anonymous: neither resumes the other's task. */
+    /** The empty owner is not anonymous: neither resumes the other's task. */
     @Test
-    void the_empty_principal_and_anonymous_resume_nothing_of_each_other() {
+    void the_empty_owner_and_anonymous_resume_nothing_of_each_other() {
       TaskRecord owned = stored(waiting(EMPTY, KEY));
       TaskRecord anonymousTask = stored(waiting(ANONYMOUS_TASK_ID, null, KEY));
 
@@ -1147,9 +1333,9 @@ public abstract class TaskStoreContract {
       assertStored(before);
     }
 
-    /** Another principal's task is not resumed. */
+    /** Another owner's task is not resumed. */
     @Test
-    void another_principal_resumes_nothing() {
+    void another_owner_resumes_nothing() {
       TaskRecord before = stored(waiting());
 
       assertThat(store().resume(TASK_ID, BOB, responses(KEY), lease, at(10))).isEmpty();
@@ -1230,9 +1416,9 @@ public abstract class TaskStoreContract {
       assertStored(before.cancel(at(11)));
     }
 
-    /** A task owned by the empty principal is cancelled by that principal. */
+    /** A task owned by the empty owner is cancelled by that owner. */
     @Test
-    void an_empty_principal_cancels_its_own_task() {
+    void an_empty_owner_cancels_its_own_task() {
       TaskRecord before = stored(working(TASK_ID, EMPTY));
 
       assertThat(store().cancel(TASK_ID, EMPTY, at(11))).isTrue();
@@ -1240,9 +1426,9 @@ public abstract class TaskStoreContract {
       assertStored(before.cancel(at(11)));
     }
 
-    /** The empty principal is not anonymous: neither cancels the other's task. */
+    /** The empty owner is not anonymous: neither cancels the other's task. */
     @Test
-    void the_empty_principal_and_anonymous_cancel_nothing_of_each_other() {
+    void the_empty_owner_and_anonymous_cancel_nothing_of_each_other() {
       TaskRecord owned = stored(working(TASK_ID, EMPTY));
       TaskRecord anonymousTask = stored(working(ANONYMOUS_TASK_ID, null));
 
@@ -1263,9 +1449,9 @@ public abstract class TaskStoreContract {
       assertStored(before);
     }
 
-    /** Another principal's task is not cancelled. */
+    /** Another owner's task is not cancelled. */
     @Test
-    void another_principal_cancels_nothing() {
+    void another_owner_cancels_nothing() {
       TaskRecord before = stored(leased(own()));
 
       assertThat(store().cancel(TASK_ID, BOB, at(11))).isFalse();
@@ -1444,6 +1630,7 @@ public abstract class TaskStoreContract {
           List.of(
               task.request().arguments(),
               task.request().clientCapabilities(),
+              task.request().attributes(),
               task.journal(),
               task.input().pendingRequest(),
               responses,

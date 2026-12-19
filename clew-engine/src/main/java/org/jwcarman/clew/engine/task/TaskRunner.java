@@ -79,8 +79,18 @@ import tools.jackson.databind.node.ObjectNode;
  * task with no lease, as a full node does, and claims nothing, so a node of an older version in a
  * rolling deploy neither ends nor loses a task a newer node can run. A task whose lease expired
  * under the FAIL policy is failed by any node, with the tool or without it: its execution is lost
- * whichever node notices. Closing the runner stops every local execution without settling it; its
- * lease expires, and the next read on any node takes it over.
+ * whichever node notices.
+ *
+ * <p>A task is started at most {@link TaskSettings#maxAttempts()} times: the execution it is
+ * created under counts, and so does each claim. A claim past the limit fails the task with {@code
+ * -32603 "Task exceeded its attempts"}, under the lease it just took, instead of running it, logged
+ * at WARN; a step that kills its node or always outlives its lease is not replayed forever.
+ *
+ * <p>Closing the runner stops every local execution without settling it, and releases the lease of
+ * each task its policy lets be replayed, so the next read on any node takes it over at once. A
+ * FAIL-policy task keeps its lease: once the lease expires, a read fails it as lost, as its policy
+ * asks, rather than claiming it as a task that never ran. A release that fails is logged at WARN,
+ * and that lease simply expires.
  *
  * <p>Logs name a task by its {@linkplain TaskIds#shortId short ID}, never its whole ID, which is
  * the task's bearer capability.
@@ -103,6 +113,8 @@ public final class TaskRunner implements AutoCloseable {
   private static final String CAP = "clew.tasks.max-journal-size";
   private static final String OVER_CAP = "The journal is over " + CAP;
   private static final String MAX_RUNNING = "clew.tasks.max-running";
+  private static final String MAX_ATTEMPTS = "clew.tasks.max-attempts";
+  private static final String EXHAUSTED = "Task exceeded its attempts";
 
   private final TaskStore store;
   private final TaskSettings settings;
@@ -194,8 +206,9 @@ public final class TaskRunner implements AutoCloseable {
 
   /**
    * Stores a new task and runs it on this node. With room for another execution, the task is stored
-   * under a new lease of this node and started. On a node at its cap it is stored with no lease,
-   * and nothing runs here: the next read on any node with room claims it.
+   * under a new lease of this node, with that execution counted as one more attempt, and started.
+   * On a node at its cap it is stored with no lease, and nothing runs here: the next read on any
+   * node with room claims it, and that claim is the attempt.
    *
    * <p>If the task is stored but cannot start (the runner closed in between), it fails with {@code
    * -32603}, logged at WARN, rather than wait for a takeover.
@@ -222,7 +235,9 @@ public final class TaskRunner implements AutoCloseable {
     TaskRecord created;
     boolean stored = false;
     try {
-      created = store.create(initial.withLease(newLease(taskId, now)));
+      created =
+          store.create(
+              initial.withLease(newLease(taskId, now)).withAttempts(initial.attempts() + 1));
       stored = true;
     } finally {
       if (!stored) {
@@ -247,8 +262,8 @@ public final class TaskRunner implements AutoCloseable {
    * here: the next read on a node with room and the tool claims it.
    *
    * @param read the task as the caller read it, which names its tool
-   * @param principal the caller's principal, compared with the task's own inside the atomic resume;
-   *     null for anonymous
+   * @param owner the caller's owner key, compared exactly with the task's own inside the atomic
+   *     resume; null for anonymous
    * @param inputResponses the client's {@code inputResponses} object
    * @param workFor the work of a tool, by name; null if the tool is not registered here, which
    *     stores the answer and runs nothing here
@@ -257,10 +272,7 @@ public final class TaskRunner implements AutoCloseable {
    * @throws IllegalStateException if the runner is closed
    */
   public Optional<TaskRecord> resume(
-      TaskRecord read,
-      String principal,
-      JsonNode inputResponses,
-      Function<String, TaskWork> workFor) {
+      TaskRecord read, String owner, JsonNode inputResponses, Function<String, TaskWork> workFor) {
     Objects.requireNonNull(read, "read");
     Objects.requireNonNull(inputResponses, "inputResponses");
     Objects.requireNonNull(workFor, "workFor");
@@ -272,7 +284,7 @@ public final class TaskRunner implements AutoCloseable {
     TaskWork work = workOf(read, workFor);
     Instant now = clock.instant();
     if (work == null) {
-      return store.resume(taskId, principal, inputResponses, null, now);
+      return store.resume(taskId, owner, inputResponses, null, now);
     }
     if (!reserve()) {
       LOG.debug(
@@ -280,12 +292,12 @@ public final class TaskRunner implements AutoCloseable {
           settings.nodeId(),
           MAX_RUNNING,
           TaskIds.shortId(taskId));
-      return store.resume(taskId, principal, inputResponses, null, now);
+      return store.resume(taskId, owner, inputResponses, null, now);
     }
     Lease lease = newLease(taskId, now);
     return launch(
         taskId,
-        () -> store.resume(taskId, principal, inputResponses, lease, now),
+        () -> store.resume(taskId, owner, inputResponses, lease, now),
         lease,
         work,
         () -> LOG.debug("Task {} resumes on node {}", TaskIds.shortId(taskId), settings.nodeId()));
@@ -299,7 +311,8 @@ public final class TaskRunner implements AutoCloseable {
    * policy. A task with a live lease, one not working, one running here, or one claimed first by
    * another node is left alone, and so is a task to claim while this node is at its cap or lacks
    * the task's tool. A takeover is logged at INFO and a failure by policy at WARN, each naming the
-   * previous lease's owner and how long ago it expired.
+   * previous lease's owner and how long ago it expired. A claim past {@link
+   * TaskSettings#maxAttempts()} fails the task instead of running it, logged at WARN.
    *
    * @param read the task as the caller read it
    * @param workFor the work of a tool, by name; null if the tool is not registered here, which
@@ -368,14 +381,48 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /**
-   * Stops every local execution without settling it, and cancels the heartbeat. Their leases
-   * expire, and the tasks are taken over by the next read on any node.
+   * Stops every local execution without settling it, and cancels the heartbeat. The lease of each
+   * task that may be replayed is released, so the next read on any node takes it over at once; a
+   * FAIL-policy task keeps its lease until it expires, and is then failed as lost. A release that
+   * fails is logged at WARN, and that lease expires instead. Closing a closed runner does nothing.
    */
   @Override
   public void close() {
+    if (closed) {
+      return;
+    }
     closed = true;
     heartbeat.get().cancel(false);
-    executions.values().forEach(TaskExecution::stop);
+    executions.values().forEach(this::stopAndRelease);
+  }
+
+  /**
+   * Stops an execution as the runner closes and, unless its task's policy is FAIL, releases its
+   * lease: whichever lease it may hold, its own or one an unconfirmed renewal stored.
+   */
+  private void stopAndRelease(TaskExecution execution) {
+    execution.stop();
+    if (execution.onTakeover() == TakeoverPolicy.FAIL) {
+      return;
+    }
+    String taskId = execution.taskId();
+    try {
+      for (Lease held : execution.leases()) {
+        if (store.releaseLease(taskId, held)) {
+          LOG.debug(
+              "Node {} closed and released the lease of task {}",
+              settings.nodeId(),
+              TaskIds.shortId(taskId));
+          return;
+        }
+      }
+    } catch (RuntimeException e) {
+      LOG.warn(
+          "Releasing the lease of task {} as node {} closed failed; the lease expires instead",
+          TaskIds.shortId(taskId),
+          settings.nodeId(),
+          e);
+    }
   }
 
   /** Whether an execution of the task is on this node's map, stopped or not. */
@@ -449,7 +496,8 @@ public final class TaskRunner implements AutoCloseable {
   /**
    * Starts the task a claim or resume made {@code lease} for, on a slot already reserved. {@code
    * acquire} is that store call; empty if it did not apply. {@code onAcquired} runs once it
-   * applied, before the task starts. The slot is freed unless an execution takes it.
+   * applied, before the task starts. A task the call left past its attempt limit is failed instead
+   * of started. The slot is freed unless an execution takes it.
    */
   private Optional<TaskRecord> launch(
       String taskId,
@@ -462,6 +510,10 @@ public final class TaskRunner implements AutoCloseable {
       TaskRecord task = acquired(taskId, acquire, lease).orElse(null);
       if (task == null) {
         return Optional.empty();
+      }
+      // Only a claim counts an attempt, so only a claimed task can be past the limit.
+      if (task.attempts() > settings.maxAttempts()) {
+        return Optional.of(exhausted(task));
       }
       onAcquired.run();
       handed = true;
@@ -528,6 +580,7 @@ public final class TaskRunner implements AutoCloseable {
               taskId,
               claimed.request().createdAt().plus(claimed.request().ttl()),
               claimed.lease(),
+              claimed.request().onTakeover(),
               threads,
               body -> run(body, claimed, work),
               this::uncaught);
@@ -592,6 +645,40 @@ public final class TaskRunner implements AutoCloseable {
         cause);
     // Only this lease could have changed the task since it was created, so this is what is stored.
     return created.settle(TaskState.FAILED, error, now);
+  }
+
+  /**
+   * Fails a task this node has just claimed past {@link TaskSettings#maxAttempts()}, under the
+   * claimed lease, instead of running it; returns the task as this call left it. A failure that the
+   * store refuses or throws on leaves the task to its lease: once that expires, the next claim
+   * finds it past the limit again.
+   */
+  private TaskRecord exhausted(TaskRecord claimed) {
+    Instant now = clock.instant();
+    String taskId = claimed.taskId();
+    JsonNode error = error(ErrorCodes.INTERNAL_ERROR, EXHAUSTED, null);
+    try {
+      if (!store.settle(taskId, claimed.lease(), TaskState.FAILED, error, now)) {
+        return store.get(taskId).orElse(claimed);
+      }
+    } catch (RuntimeException e) {
+      LOG.warn(
+          "Failing task {}, past {}, failed; once its lease expires the next claim fails it",
+          TaskIds.shortId(taskId),
+          MAX_ATTEMPTS,
+          e);
+      return claimed;
+    }
+    LOG.warn(
+        "Task {} (tool '{}') was claimed for attempt {}, over {} ({}); the task failed with \"{}\"",
+        TaskIds.shortId(taskId),
+        claimed.request().toolName(),
+        claimed.attempts(),
+        MAX_ATTEMPTS,
+        settings.maxAttempts(),
+        EXHAUSTED);
+    // Only this lease could have changed the task since the claim, so this is what is stored.
+    return claimed.settle(TaskState.FAILED, error, now);
   }
 
   /** Takes a slot for one more execution, if this node is under its cap. */
