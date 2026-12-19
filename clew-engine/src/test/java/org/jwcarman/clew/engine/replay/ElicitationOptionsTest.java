@@ -363,7 +363,7 @@ class ElicitationOptionsTest {
           .contains("only with choices");
       ElicitationShape trip = shape(Trip.class);
 
-      assertThatThrownBy(() -> trip.requestedSchema())
+      assertThatThrownBy(trip::requestedSchema)
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("extras");
     }
