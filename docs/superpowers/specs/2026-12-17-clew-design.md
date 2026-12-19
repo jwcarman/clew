@@ -317,10 +317,15 @@ a host, no user information and a port, if any, from 1 to 65535, or a
 handler, and the server, have at most 8 icons. An invalid icon fails startup, with a message
 that names the handler or property and never echoes the `src`.
 
-**Build-time schemas.** Under Spring AOT, each tool's `ToolSignature` and
-JSON Schema are computed at build time and stored as generated code or
-resources, so the native binary never reflects for schemas. On the JVM,
-they are computed at startup.
+**Schemas at startup, native included** (amended in M9, plan Decision 1). Each tool's
+`ToolSignature` and JSON Schema are computed at startup, by the same `ToolSchemaGenerator`, on the
+JVM and in a native image. Under Spring AOT, `ClewHandlerAotProcessor` registers the reflection the
+generator needs instead: binding hints for every parameter and return type, which cover victools'
+and Jackson's field, record-component, getter and constructor reads. Schemas are not computed at
+build time, because that would freeze what is only known at run time: the `Environment` (`${...}`
+in descriptions, which can differ by profile), the application's `JsonMapper` bean, which AOT does
+not create, and `@ClewTool(inputSchema)` files. It would also be a second code path to keep in
+step with the generator. Generating at startup costs milliseconds.
 
 **Prompt templates and annotation placeholders.** `clew-api` has `ClewPromptTemplates` and
 `ClewPromptTemplate`, and auto-configuration supplies a default engine on Spring's
@@ -1038,15 +1043,21 @@ MDC logging keys (request ID, method, task ID) are set by the engine.
 
 Native is a first-class target, not a follow-up.
 
-- **An AOT processor** in autoconfigure registers, for each discovered
-  handler:
+- **An AOT processor** in autoconfigure (`ClewHandlerAotProcessor`) registers, for each handler
+  method the scanner will find:
   - an `INVOKE` hint on the method, since methodical calls it
     reflectively;
-  - binding hints for parameter and return types;
-  - binding hints for every step result type it can see. Steps whose type
-    the AOT processor can't see are covered by a documented
-    `@RegisterReflectionForBinding` route.
-- Generated tool schemas (§7) mean no runtime reflection for schemas.
+  - binding hints for parameter and return types, resolved against the bean's class;
+  - a resource hint for a `@ClewTool(inputSchema)` file.
+- Types a handler names only in its body (elicited records, step result types, error data) are
+  the application's to register, with Spring's `@RegisterReflectionForBinding`. In a native image,
+  a Jackson definition failure for one of them, or an elicited record that shows no components,
+  fails naming the type and that annotation.
+- Schemas are generated at startup in native too (§7, amended in M9): the binding hints above are
+  the reflection the generator needs, so there is no build-time schema path.
+- `ClewRuntimeHints` registers clew's own Spring-free types: every type in `clew-model` (found by
+  scanning the package), each class name clew probes with `Class.forName` when it is present, and
+  the prompt-template pattern `prompts/**`.
 - **Upstream readiness is the first spike.** Early in the plan, build a
   minimal native image using methodical 0.14.x and Specular 0.6.x.
   Methodical's own native-hints notes date from 0.3–0.5, when it shipped no

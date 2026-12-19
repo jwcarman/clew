@@ -39,6 +39,7 @@ import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ElicitResult.Cancelled;
 import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.StepKey;
+import org.jwcarman.clew.engine.internal.NativeImage;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
@@ -1956,6 +1957,55 @@ class RoundTest {
       catchThrowable(() -> round.step("work", Integer.class, key -> 1));
 
       assertThat(round.stopped()).isTrue();
+    }
+  }
+
+  @Nested
+  class In_a_native_image {
+
+    /** A record with nothing to ask for, as a native image without its hints sees any record. */
+    record Blank() {}
+
+    @Test
+    void a_step_type_without_binding_hints_is_named() {
+      Round round = fresh();
+      Opaque opaque = new Seven();
+      System.setProperty(NativeImage.IMAGE_CODE, "runtime");
+      try {
+        assertThatThrownBy(() -> round.step("opaque", Opaque.class, key -> opaque))
+            .isExactlyInstanceOf(IllegalStateException.class)
+            .hasMessageStartingWith(Opaque.class.getName() + " cannot be bound")
+            .hasMessageContaining(
+                "@RegisterReflectionForBinding(" + Opaque.class.getCanonicalName() + ".class)");
+      } finally {
+        System.clearProperty(NativeImage.IMAGE_CODE);
+      }
+    }
+
+    @Test
+    void an_elicited_record_with_no_components_is_named() {
+      Round round = fresh();
+      System.setProperty(NativeImage.IMAGE_CODE, "runtime");
+      try {
+        assertThatThrownBy(() -> round.elicit(KEY, MESSAGE, Blank.class))
+            .isExactlyInstanceOf(IllegalStateException.class)
+            .hasMessageStartingWith(Blank.class.getName() + " cannot be bound")
+            .hasNoCause();
+      } finally {
+        System.clearProperty(NativeImage.IMAGE_CODE);
+      }
+    }
+
+    @Test
+    void off_image_a_step_failure_is_unchanged() {
+      Round round = fresh();
+      Opaque opaque = new Seven();
+
+      assertThatThrownBy(() -> round.step("opaque", Opaque.class, key -> opaque))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "The result of step 'opaque' does not round-trip through the application's"
+                  + " JsonMapper");
     }
   }
 }

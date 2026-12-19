@@ -1,0 +1,211 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.ClewTool;
+import org.springframework.aot.generate.DefaultGenerationContext;
+import org.springframework.aot.generate.InMemoryGeneratedFiles;
+import org.springframework.aot.generate.NameGenerator;
+import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.predicate.ReflectionHintsPredicates;
+import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
+import org.springframework.beans.factory.aot.BeanRegistrationAotContribution;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.beans.factory.support.RegisteredBean;
+import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.javapoet.ClassName;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ClewHandlerAotProcessorTest {
+
+  private static final ReflectionHintsPredicates REFLECTION = RuntimeHintsPredicates.reflection();
+
+  record Address(String street) {}
+
+  record Customer(String name, Address address) {}
+
+  record Item(String sku) {}
+
+  record Note(String text) {}
+
+  record Receipt(String id) {}
+
+  record Total(long cents) {}
+
+  public static class Handlers {
+
+    @ClewTool
+    public Total order(
+        Customer customer,
+        List<Item> items,
+        Optional<Note> note,
+        @ClewParam(header = "Region") String region,
+        ClewContext context) {
+      return new Total(items.size());
+    }
+
+    @ClewPrompt
+    public String greeting(String name) {
+      return "Hello " + name;
+    }
+
+    @ClewResource(uri = "clew://readme")
+    public String readme() {
+      return "readme";
+    }
+
+    @ClewResourceTemplate(uriTemplate = "clew://items/{sku}")
+    public String item(String sku) {
+      return sku;
+    }
+
+    @ClewCompletion(prompt = "greeting", argument = "name")
+    public List<String> names(String value) {
+      return List.of(value);
+    }
+  }
+
+  public static class Base<T> {
+
+    @ClewTool
+    public T echo(T value) {
+      return value;
+    }
+  }
+
+  public static class Child extends Base<Receipt> {}
+
+  public static class WithSchemas {
+
+    @ClewTool(inputSchema = "schemas/register.json")
+    public String register(String name) {
+      return name;
+    }
+
+    @ClewTool(inputSchema = "/schemas/array.json")
+    public String array(List<String> names) {
+      return names.toString();
+    }
+  }
+
+  public static class Plain {
+
+    public String notAHandler(Customer customer) {
+      return customer.name();
+    }
+  }
+
+  private static BeanRegistrationAotContribution contribution(Class<?> beanClass) {
+    DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
+    beanFactory.registerBeanDefinition("bean", new RootBeanDefinition(beanClass));
+    return new ClewHandlerAotProcessor().processAheadOfTime(RegisteredBean.of(beanFactory, "bean"));
+  }
+
+  private static RuntimeHints hintsFor(Class<?> beanClass) {
+    DefaultGenerationContext generationContext =
+        new DefaultGenerationContext(
+            new NameGenerator(ClassName.get(ClewHandlerAotProcessorTest.class)),
+            new InMemoryGeneratedFiles());
+    contribution(beanClass).applyTo(generationContext, null);
+    return generationContext.getRuntimeHints();
+  }
+
+  @Nested
+  class Handler_methods {
+
+    @Test
+    void handler_methods_get_invoke_hints() {
+      RuntimeHints hints = hintsFor(Handlers.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "order"))
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "greeting"))
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "readme"))
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "item"))
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "names"));
+    }
+
+    @Test
+    void a_bean_with_no_handlers_contributes_nothing() {
+      assertThat(contribution(Plain.class)).isNull();
+    }
+  }
+
+  @Nested
+  class Binding_hints {
+
+    @Test
+    void parameter_and_return_types_get_binding_hints() {
+      RuntimeHints hints = hintsFor(Handlers.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onType(Customer.class))
+          .matches(REFLECTION.onMethodInvocation(Customer.class, "address"))
+          .matches(REFLECTION.onType(Address.class))
+          .matches(REFLECTION.onMethodInvocation(Address.class, "street"))
+          .matches(REFLECTION.onType(Item.class))
+          .matches(REFLECTION.onMethodInvocation(Item.class, "sku"))
+          .matches(REFLECTION.onType(Note.class))
+          .matches(REFLECTION.onMethodInvocation(Note.class, "text"))
+          .matches(REFLECTION.onType(Total.class))
+          .matches(REFLECTION.onMethodInvocation(Total.class, "cents"));
+    }
+
+    @Test
+    void the_context_gets_no_binding_hints() {
+      assertThat(hintsFor(Handlers.class)).matches(REFLECTION.onType(ClewContext.class).negate());
+    }
+
+    @Test
+    void inherited_generic_handler_gets_resolved_binding_hints() {
+      RuntimeHints hints = hintsFor(Child.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onMethodInvocation(Base.class, "echo"))
+          .matches(REFLECTION.onType(Receipt.class))
+          .matches(REFLECTION.onMethodInvocation(Receipt.class, "id"));
+    }
+  }
+
+  @Nested
+  class Input_schemas {
+
+    @Test
+    void input_schema_files_get_resource_hints() {
+      RuntimeHints hints = hintsFor(WithSchemas.class);
+
+      assertThat(hints)
+          .matches(RuntimeHintsPredicates.resource().forResource("schemas/register.json"))
+          .matches(RuntimeHintsPredicates.resource().forResource("schemas/array.json"))
+          .matches(RuntimeHintsPredicates.resource().forResource("schemas/partial.json").negate());
+    }
+  }
+}

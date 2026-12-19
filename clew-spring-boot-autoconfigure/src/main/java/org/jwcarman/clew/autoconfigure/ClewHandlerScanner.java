@@ -648,7 +648,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         .collect(Collectors.joining(", "));
   }
 
-  private static List<Method> handlerMethods(Class<?> type) {
+  /**
+   * The handler methods of {@code type}, in a stable order; also the methods {@link
+   * ClewHandlerAotProcessor} registers hints for, so the image holds exactly what this scanner
+   * finds.
+   */
+  static List<Method> handlerMethods(Class<?> type) {
     try {
       return MethodIntrospector.selectMethods(
               type, (MethodIntrospector.MetadataLookup<Method>) m -> isHandler(m) ? m : null)

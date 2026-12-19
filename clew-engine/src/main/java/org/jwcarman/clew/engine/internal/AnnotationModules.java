@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.internal;
 import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.module.swagger2.Swagger2Module;
 import java.lang.reflect.AnnotatedElement;
+import java.util.List;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -50,6 +51,12 @@ public final class AnnotationModules {
 
   private static final String JAKARTA_MARKER = "jakarta.validation.constraints.NotNull";
   private static final String SWAGGER_MARKER = "io.swagger.v3.oas.annotations.media.Schema";
+
+  /**
+   * The class names whose presence switches each module on; clew's AOT hints register each one, so
+   * a native image finds them too.
+   */
+  public static final List<String> MARKERS = List.of(JAKARTA_MARKER, SWAGGER_MARKER);
 
   private static final boolean JAKARTA = present(JAKARTA_MARKER);
   private static final boolean SWAGGER = present(SWAGGER_MARKER);

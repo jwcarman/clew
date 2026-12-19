@@ -29,6 +29,7 @@ import org.jwcarman.clew.api.ElicitResult.Cancelled;
 import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.LogSafe;
+import org.jwcarman.clew.engine.internal.NativeImage;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
@@ -42,6 +43,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.InvalidDefinitionException;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -435,7 +437,7 @@ public final class Round {
         JournalEntry entry = recorded.get();
         expect(entry, Kind.STEP, name, fingerprint);
         position++;
-        return read(name, entry.value(), javaType);
+        return read(name, entry.value(), javaType, type);
       }
       if (mode.handOff()) {
         handedOff = true;
@@ -447,8 +449,8 @@ public final class Round {
       boolean completed = false;
       try {
         // A result that does not round-trip fails the step as its work throwing does.
-        tree = write(name, run(new StepKey(executionId, name, at), work));
-        copy = read(name, tree, javaType);
+        tree = write(name, run(new StepKey(executionId, name, at), work), type);
+        copy = read(name, tree, javaType, type);
         completed = true;
       } finally {
         if (!completed) {
@@ -463,7 +465,7 @@ public final class Round {
     }
     T result = run(new StepKey(executionId, name, at), work);
     position++;
-    return read(name, write(name, result), javaType);
+    return read(name, write(name, result, type), javaType, type);
   }
 
   /**
@@ -671,26 +673,34 @@ public final class Round {
    * The value as the journal records it: written by the binding mapper, then passed through the
    * wire as a token carries it, so it is the tree every later round reads.
    */
-  private JsonNode write(String name, Object value) {
+  private JsonNode write(String name, Object value, Type type) {
     try {
       // A null value is written as JSON null.
       return exact.canonical(services.binding().valueToTree(value));
     } catch (JacksonException e) {
-      throw notRoundTripped(name, e);
+      throw notRoundTripped(name, type, e);
     }
   }
 
-  private <T> T read(String name, JsonNode tree, JavaType type) {
+  private <T> T read(String name, JsonNode tree, JavaType javaType, Type type) {
     // A tree type is returned as the tree itself, so the handler gets a copy of the journal's.
-    JsonNode source = type.isTypeOrSubTypeOf(JsonNode.class) ? tree.deepCopy() : tree;
+    JsonNode source = javaType.isTypeOrSubTypeOf(JsonNode.class) ? tree.deepCopy() : tree;
     try {
-      return services.binding().treeToValue(source, type);
+      return services.binding().treeToValue(source, javaType);
     } catch (JacksonException e) {
-      throw notRoundTripped(name, e);
+      throw notRoundTripped(name, type, e);
     }
   }
 
-  private static IllegalStateException notRoundTripped(String name, JacksonException cause) {
+  /**
+   * The step's result does not round-trip. In a native image, a type Jackson cannot describe is
+   * most likely one the handler names only in its body, so the error names it and the fix.
+   */
+  private static IllegalStateException notRoundTripped(
+      String name, Type type, JacksonException cause) {
+    if (NativeImage.inImage() && cause instanceof InvalidDefinitionException) {
+      return NativeImage.missingBinding(type, cause);
+    }
     return new IllegalStateException(
         "The result of step '"
             + name

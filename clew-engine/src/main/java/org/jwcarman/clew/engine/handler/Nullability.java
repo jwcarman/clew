@@ -43,8 +43,12 @@ public final class Nullability {
   private static final Set<Class<?>> OPTIONALS =
       Set.of(Optional.class, OptionalInt.class, OptionalLong.class, OptionalDouble.class);
 
-  private static final List<Class<?>> NULLABLES =
-      load(
+  /**
+   * The class names of the known {@code @Nullable} annotations, each loaded by name if it is on the
+   * class path; clew's AOT hints register each one, so a native image loads them too.
+   */
+  public static final List<String> KNOWN_ANNOTATIONS =
+      List.of(
           "org.jspecify.annotations.Nullable",
           "jakarta.annotation.Nullable",
           "javax.annotation.Nullable",
@@ -54,10 +58,12 @@ public final class Nullability {
           "androidx.annotation.Nullable",
           "edu.umd.cs.findbugs.annotations.Nullable");
 
+  private static final List<Class<?>> NULLABLES = load(KNOWN_ANNOTATIONS);
+
   private Nullability() {}
 
   /** The named annotations that are on the class path; an absent one is skipped. */
-  private static List<Class<?>> load(String... names) {
+  private static List<Class<?>> load(List<String> names) {
     List<Class<?>> found = new ArrayList<>();
     for (String name : names) {
       try {

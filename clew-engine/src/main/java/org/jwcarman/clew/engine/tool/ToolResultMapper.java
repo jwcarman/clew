@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.engine.handler.internal.UserValues;
+import org.jwcarman.clew.engine.internal.NativeImage;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.internal.SchemaViolation;
 import org.jwcarman.clew.model.CallToolResult;
@@ -32,6 +33,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.InvalidDefinitionException;
 
 /**
  * Maps a tool's return value to a {@link CallToolResult}; the one place that mapping lives.
@@ -150,12 +152,27 @@ public final class ToolResultMapper {
         body.put("code", error.code());
       }
       if (error.details() != null) {
-        body.put("details", binding.valueToTree(error.details()));
+        body.put("details", details(error.details()));
       }
       meta = Map.of(ERROR_META_KEY, body);
     }
     return new CallToolResult(
         meta, ResultType.COMPLETE, List.of(TextContent.of(error.message())), null, true);
+  }
+
+  /**
+   * The details written by the binding mapper. In a native image, details Jackson cannot describe
+   * are a type named only in the tool's body, so the failure names it and the fix.
+   */
+  private JsonNode details(Object details) {
+    try {
+      return binding.valueToTree(details);
+    } catch (InvalidDefinitionException e) {
+      if (NativeImage.inImage()) {
+        throw NativeImage.missingBinding(details.getClass(), e);
+      }
+      throw e;
+    }
   }
 
   /**
