@@ -104,14 +104,14 @@ public final class ResourceHandlers {
         resources.resources().stream().map(RegisteredResource::invoker).toList();
     List<HandlerInvoker> templateInvokers =
         resources.templates().stream().map(RegisteredResourceTemplate::invoker).toList();
-    // When every gate is open the one prebuilt node is the answer, as it always was.
-    boolean resourcesOpen = VisibleList.allOpen(resourceInvokers);
-    boolean templatesOpen = VisibleList.allOpen(templateInvokers);
+    // When every gate is visible to all the one prebuilt node is the answer, as it always was.
+    boolean resourcesVisible = VisibleList.allVisible(resourceInvokers);
+    boolean templatesVisible = VisibleList.allVisible(templateInvokers);
     registry.register(
         "resources/list",
         (params, ctx, sink) -> {
           Pagination.requireNoCursor(params);
-          return resourcesOpen
+          return resourcesVisible
               ? listResult
               : VisibleList.of(listResult, "resources", resourceInvokers, ctx.identity());
         });
@@ -119,7 +119,7 @@ public final class ResourceHandlers {
         "resources/templates/list",
         (params, ctx, sink) -> {
           Pagination.requireNoCursor(params);
-          return templatesOpen
+          return templatesVisible
               ? templatesResult
               : VisibleList.of(
                   templatesResult, "resourceTemplates", templateInvokers, ctx.identity());
@@ -183,7 +183,7 @@ public final class ResourceHandlers {
     // hidden static resource lets a template that matches its URI answer.
     ResourceMatch match =
         resources
-            .resolve(uri, invoker -> invoker.permits(ctx.identity()))
+            .resolve(uri, invoker -> invoker.admits(ctx.identity()))
             .orElseThrow(() -> notFound(READ_METHOD, uri));
     String label = match.label();
     ReplayRequest request = ReplayRequest.of(READ_METHOD, uri, wire.createObjectNode(), params);

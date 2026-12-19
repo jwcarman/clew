@@ -40,6 +40,7 @@ import org.springframework.security.access.prepost.PostFilter;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.access.prepost.PreFilter;
 import org.springframework.security.authorization.AuthoritiesAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationEventPublisher;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManagerFactory;
 import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
@@ -71,7 +72,11 @@ import org.springframework.util.ClassUtils;
  * <p>Everything a gate needs is worked out here, once per handler: which annotations apply (found
  * as Spring finds them, on the method, its class, interfaces and meta-annotations), and whether the
  * {@code @PreAuthorize} expression may read the arguments. A handler with no method-security
- * annotation gets {@link HandlerGate#OPEN}.
+ * annotation gets a gate that admits everyone, so its lists stay prebuilt, but still runs each call
+ * as its caller (see {@link Callers}).
+ *
+ * <p>A refused call is published through the application's {@link AuthorizationEventPublisher},
+ * when it has exactly one.
  */
 final class MethodSecurityHandlerAccess implements HandlerAccess {
 
@@ -109,9 +114,9 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   private final SecurityAnnotationScanner<Secured> securedScanner =
       SecurityAnnotationScanners.requireUnique(Secured.class);
 
-  private final IdentityAuthentications identities;
+  private final Callers callers;
 
-  private final SecurityContextHolderStrategy holder;
+  private final HandlerGate unannotated;
 
   /**
    * Configures the managers from {@code context}'s beans.
@@ -121,11 +126,14 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
    * @param identities rebuilds a caller with no live authentication
    */
   MethodSecurityHandlerAccess(ApplicationContext context, IdentityAuthentications identities) {
-    this.identities = identities;
-    this.holder =
-        context
-            .getBeanProvider(SecurityContextHolderStrategy.class)
-            .getIfUnique(SecurityContextHolder::getContextHolderStrategy);
+    this.callers =
+        new Callers(
+            context
+                .getBeanProvider(SecurityContextHolderStrategy.class)
+                .getIfUnique(SecurityContextHolder::getContextHolderStrategy),
+            identities,
+            context.getBeanProvider(AuthorizationEventPublisher.class).getIfUnique());
+    this.unannotated = new CallerGate(callers);
     RoleHierarchy roleHierarchy = context.getBeanProvider(RoleHierarchy.class).getIfUnique();
     String rolePrefix = rolePrefix(context);
     AnnotationTemplateExpressionDefaults templateDefaults =
@@ -229,8 +237,8 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   /**
    * Returns the gate of {@code handler}.
    *
-   * @throws IllegalStateException if a {@code @ClewTask} tool carries {@code @PostAuthorize} or
-   *     {@code @PostFilter}, which cannot be applied to a result that arrives through the task
+   * @throws IllegalStateException if a {@code @ClewTask} tool carries {@code @PostAuthorize},
+   *     {@code @PostFilter} or {@code @PreFilter}, which clew cannot apply to a task
    */
   @Override
   public HandlerGate gate(HandlerMethod handler, Object bean) {
@@ -248,15 +256,11 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
         && postFilter == null
         && roles == null
         && !jsr) {
-      return HandlerGate.OPEN;
+      return unannotated;
     }
     String name = HandlerMethod.describe("Handler", method, userClass);
-    if ((post != null || postFilter != null) && method.isAnnotationPresent(ClewTask.class)) {
-      throw new IllegalStateException(
-          ("%s is a task tool with @PostAuthorize or @PostFilter, which clew cannot apply: a"
-                  + " task's result reaches the caller later, through the task. Check the result"
-                  + " inside the tool instead.")
-              .formatted(name));
+    if (method.isAnnotationPresent(ClewTask.class)) {
+      requireTaskCompatible(name, post != null || postFilter != null, preFilter != null);
     }
     boolean argumentDependent = pre != null && ArgumentReferences.references(pre.value());
 
@@ -281,7 +285,31 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     MethodInvocation listInvocation =
         new SimpleMethodInvocation(bean, method, new Object[method.getParameterCount()]);
     return new MethodSecurityGate(
-        name, argumentDependent, listInvocation, argumentFree, checks, holder, identities);
+        name, argumentDependent, listInvocation, argumentFree, checks, callers);
+  }
+
+  /**
+   * Fails startup for a task tool with an annotation clew cannot apply to a task:
+   * {@code @PostAuthorize} and {@code @PostFilter} would judge a result that reaches the caller
+   * later, through the task, and {@code @PreFilter} would filter the arguments on every run of the
+   * task, as its rebuilt caller rather than the one who called.
+   */
+  private static void requireTaskCompatible(String name, boolean onResult, boolean preFilter) {
+    if (onResult) {
+      throw new IllegalStateException(
+          ("%s is a task tool with @PostAuthorize or @PostFilter, which clew cannot apply: a"
+                  + " task's result reaches the caller later, through the task. Check the result"
+                  + " inside the tool instead.")
+              .formatted(name));
+    }
+    if (preFilter) {
+      throw new IllegalStateException(
+          ("%s is a task tool with @PreFilter, which clew cannot apply: it would filter the"
+                  + " arguments again on every run of the task, as the task's rebuilt caller"
+                  + " rather than the one who called. Filter the arguments inside the tool"
+                  + " instead.")
+              .formatted(name));
+    }
   }
 
   private Expression parse(String expression) {

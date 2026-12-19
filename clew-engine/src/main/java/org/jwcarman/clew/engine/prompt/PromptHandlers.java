@@ -91,13 +91,13 @@ public final class PromptHandlers {
     // (the codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = wire.valueToTree(listPromptsResult());
     List<HandlerInvoker> invokers = prompts.all().stream().map(RegisteredPrompt::invoker).toList();
-    // When every gate is open the one prebuilt node is the answer, as it always was.
-    boolean allOpen = VisibleList.allOpen(invokers);
+    // When every gate is visible to all the one prebuilt node is the answer, as it always was.
+    boolean allVisible = VisibleList.allVisible(invokers);
     registry.register(
         "prompts/list",
         (params, ctx, sink) -> {
           Pagination.requireNoCursor(params);
-          return allOpen
+          return allVisible
               ? listResult
               : VisibleList.of(listResult, "prompts", invokers, ctx.identity());
         });
@@ -134,7 +134,7 @@ public final class PromptHandlers {
     RegisteredPrompt prompt =
         prompts
             .find(name.asString())
-            .filter(found -> found.invoker().permits(ctx.identity()))
+            .filter(found -> found.invoker().admits(ctx.identity()))
             .orElseThrow(() ->
                 new JsonRpcException.InvalidParams(
                     "Unknown prompt: " + LogSafe.clientString(name.asString())));

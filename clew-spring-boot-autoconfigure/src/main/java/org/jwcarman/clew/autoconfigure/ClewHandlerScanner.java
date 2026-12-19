@@ -35,6 +35,7 @@ import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionHandlers;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionResultMapper;
@@ -149,8 +150,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
    * Everything the scanner registers handlers with: the tool collaborators, the prompt, resource
    * and completion registries, the failure policy of prompts, resources and completions, {@code
    * strings}, which converts the arguments of prompts, resource templates and completers, and the
-   * replay that begins each round of a request that may ask for input, and what runs a task tool as
-   * a task, which is asked for only when some tool is one.
+   * replay that begins each round of a request that may ask for input, what runs a task tool as a
+   * task, which is asked for only when some tool is one, and the access that gives each handler its
+   * gate.
    */
   record HandlerServices(
       ToolServices tools,
@@ -160,7 +162,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       HandlerFailures failures,
       StringConverter strings,
       Replay replay,
-      ObjectProvider<ToolHandlers.Tasks> tasks) {}
+      ObjectProvider<ToolHandlers.Tasks> tasks,
+      HandlerAccess access) {}
 
   /**
    * The two mappers: {@code wire} is clew's own, which writes the MCP results; {@code binding} is
@@ -187,6 +190,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final StringConverter strings;
   private final Replay replay;
   private final ObjectProvider<ToolHandlers.Tasks> taskServices;
+  private final HandlerAccess access;
   private final MethodRegistry methods;
   private final ReplayKeys replayKeys;
   private final Identity identity;
@@ -220,6 +224,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.strings = services.strings();
     this.replay = services.replay();
     this.taskServices = services.tasks();
+    this.access = services.access();
     this.methods = methods;
     this.replayKeys = replayKeys;
     this.identity = identity;
@@ -318,7 +323,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       RegisteredTool registered =
           inputSchema.isEmpty() ? tool : withInputSchema(tool, handler, inputSchema);
       ClewTask task = handler.method().getAnnotation(ClewTask.class);
-      tools.register(task == null ? registered : registered.withTask(task));
+      RegisteredTool withTask = task == null ? registered : registered.withTask(task);
+      tools.register(withTask.withGate(access.gate(signature.handler(), handler.bean())));
       logRegistered("tool", signature.name(), handler);
     }
   }
@@ -364,7 +370,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       PromptSignature signature =
           PromptSignature.of(handler.method(), handler.userClass(), strings, annotationText);
       requireUnique("prompt name", signature.name(), handler, seen);
-      prompts.register(RegisteredPrompt.of(signature, handler.bean(), strings));
+      prompts.register(
+          RegisteredPrompt.of(signature, handler.bean(), strings)
+              .withGate(access.gate(signature.handler(), handler.bean())));
       logRegistered("prompt", signature.name(), handler);
     }
   }
@@ -375,7 +383,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ResourceSignature signature =
           ResourceSignature.of(handler.method(), handler.userClass(), annotationText);
       requireUnique("resource URI", signature.uri(), handler, seen);
-      resources.register(RegisteredResource.of(signature, handler.bean()));
+      resources.register(
+          RegisteredResource.of(signature, handler.bean())
+              .withGate(access.gate(signature.handler(), handler.bean())));
       logRegistered("resource", signature.name(), handler);
     }
   }
@@ -403,7 +413,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
                     current.uriTemplate(),
                     current.origin()));
       }
-      resources.register(RegisteredResourceTemplate.of(signature, handler.bean(), strings));
+      resources.register(
+          RegisteredResourceTemplate.of(signature, handler.bean(), strings)
+              .withGate(access.gate(signature.handler(), handler.bean())));
       logRegistered("resource template", signature.name(), handler);
     }
   }
@@ -425,7 +437,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
             "Duplicate completer of %s: declared by %s and by %s"
                 .formatted(target, earlier, handler.origin()));
       }
-      completions.register(RegisteredCompletion.of(signature, handler.bean(), strings));
+      completions.register(
+          RegisteredCompletion.of(signature, handler.bean(), strings)
+              .withGate(access.gate(signature.handler(), handler.bean())));
       logRegistered("completion", ClewStartupBanner.completionName(signature), handler);
     }
   }

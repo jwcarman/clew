@@ -252,13 +252,13 @@ public final class ToolHandlers {
     // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = wire.valueToTree(listToolsResult());
     List<HandlerInvoker> invokers = tools.all().stream().map(RegisteredTool::invoker).toList();
-    // When every gate is open the one prebuilt node is the answer, as it always was.
-    boolean allOpen = VisibleList.allOpen(invokers);
+    // When every gate is visible to all the one prebuilt node is the answer, as it always was.
+    boolean allVisible = VisibleList.allVisible(invokers);
     registry.register(
         "tools/list",
         (params, ctx, sink) -> {
           Pagination.requireNoCursor(params);
-          return allOpen
+          return allVisible
               ? listResult
               : VisibleList.of(listResult, "tools", invokers, ctx.identity());
         });
@@ -324,7 +324,7 @@ public final class ToolHandlers {
     RegisteredTool tool =
         tools
             .find(name.asString())
-            .filter(found -> found.invoker().permits(ctx.identity()))
+            .filter(found -> found.invoker().admits(ctx.identity()))
             .orElseThrow(() ->
                 new JsonRpcException.InvalidParams(
                     "Unknown tool: " + LogSafe.clientString(name.asString())));

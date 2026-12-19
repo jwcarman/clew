@@ -31,11 +31,11 @@ public final class VisibleList {
   private VisibleList() {}
 
   /**
-   * Returns whether every handler's gate is open, so every caller may see every entry and a list
-   * may return its prebuilt node as it is.
+   * Returns whether every handler's gate is visible to all, so every caller may see every entry and
+   * a list may return its prebuilt node as it is.
    */
-  public static boolean allOpen(List<HandlerInvoker> invokers) {
-    return invokers.stream().allMatch(invoker -> invoker.gate().isOpen());
+  public static boolean allVisible(List<HandlerInvoker> invokers) {
+    return invokers.stream().allMatch(invoker -> invoker.gate().visibleToAll());
   }
 
   /**

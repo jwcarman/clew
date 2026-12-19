@@ -141,9 +141,16 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
      cannot step hands off before its arguments are bound.
 8. **Spring Security absent.**
    - `ClewMethodSecurityAutoConfiguration` is `@ConditionalOnClass(PreAuthorizeAuthorizationManager)`
-     and runs before `ClewEngineAutoConfiguration`.
+     and runs after `ClewOAuth2AutoConfiguration`, whose `IdentityAuthentications` it must see
+     first. The scanner reads the access through an `ObjectProvider`, so its order against
+     `ClewEngineAutoConfiguration` does not matter (revised in Task 4; for James).
    - Without it, the scanner uses `HandlerAccess.OPEN`. Open gates add no interceptor, and the
      lists return their prebuilt node exactly as today.
+   - With it, a handler with no annotation gets a gate that is visible to all (`visibleToAll()`, a
+     new default method on `HandlerGate`), so its lists stay the prebuilt node, but that is not
+     open, so each call still installs its caller (Decision 5). Call starts ask `admits()`, lists
+     ask `permits()`, so only a refused call is published to an `AuthorizationEventPublisher`
+     (added in Task 4; for James).
    - Spring Security stays an optional dependency of autoconfigure.
    - The seam is internal engine API, not documented for users: users only write Spring's
      annotations.

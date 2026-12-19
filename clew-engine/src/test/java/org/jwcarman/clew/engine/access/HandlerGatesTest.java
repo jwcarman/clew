@@ -628,4 +628,128 @@ class HandlerGatesTest {
           .contains("has no arguments to complete");
     }
   }
+
+  /**
+   * A gate that says, per caller, what it was asked: {@code permits} for a list, {@code admits} for
+   * a call. It is visible to all or not as built, never open, and counts its calls.
+   */
+  private static final class AskedGate implements HandlerGate {
+    private final boolean visibleToAll;
+    private final List<String> asked = new ArrayList<>();
+    private int invoked;
+
+    AskedGate(boolean visibleToAll) {
+      this.visibleToAll = visibleToAll;
+    }
+
+    @Override
+    public boolean isOpen() {
+      return false;
+    }
+
+    @Override
+    public boolean visibleToAll() {
+      return visibleToAll;
+    }
+
+    @Override
+    public boolean argumentDependent() {
+      return false;
+    }
+
+    @Override
+    public boolean permits(ClewIdentity caller) {
+      asked.add("permits " + caller.subject());
+      return true;
+    }
+
+    @Override
+    public boolean admits(ClewIdentity caller) {
+      asked.add("admits " + caller.subject());
+      return true;
+    }
+
+    @Override
+    public Object invoke(GatedCall call, Supplier<Object> proceed) {
+      invoked++;
+      return proceed.get();
+    }
+  }
+
+  @Nested
+  class Visibility {
+
+    @Test
+    void a_gate_visible_to_all_keeps_the_prebuilt_list_and_still_runs_around_calls() {
+      AskedGate tool = new AskedGate(true);
+      AskedGate prompt = new AskedGate(true);
+      AskedGate resource = new AskedGate(true);
+      AskedGate template = new AskedGate(true);
+      Rig rig =
+          new Rig()
+              .tool("open", tool)
+              .prompt("openPrompt", prompt)
+              .resource("openDoc", resource)
+              .template("anyDoc", template)
+              .started();
+
+      assertThat(rig.result("tools/list", "{}", ALICE))
+          .isSameAs(rig.result("tools/list", "{}", BOB));
+      assertThat(rig.result("prompts/list", "{}", ALICE))
+          .isSameAs(rig.result("prompts/list", "{}", BOB));
+      assertThat(rig.result("resources/list", "{}", ALICE))
+          .isSameAs(rig.result("resources/list", "{}", BOB));
+      assertThat(rig.result("resources/templates/list", "{}", ALICE))
+          .isSameAs(rig.result("resources/templates/list", "{}", BOB));
+      assertThat(rig.result("tools/call", "{\"name\":\"open\"}", BOB).toString()).contains("open");
+      assertThat(tool.invoked).isEqualTo(1);
+      assertThat(tool.asked).containsExactly("admits bob");
+      assertThat(prompt.asked).isEmpty();
+      assertThat(resource.asked).isEmpty();
+      assertThat(template.asked).isEmpty();
+    }
+
+    @Test
+    void a_list_asks_permits_and_a_call_start_asks_admits() {
+      AskedGate tool = new AskedGate(false);
+      AskedGate prompt = new AskedGate(false);
+      AskedGate resource = new AskedGate(false);
+      AskedGate completer = new AskedGate(false);
+      Rig rig =
+          new Rig()
+              .tool("open", tool)
+              .prompt("openPrompt", prompt)
+              .resource("openDoc", resource)
+              .completer("openWho", completer)
+              .started();
+
+      rig.result("tools/list", "{}", ALICE);
+      rig.result("tools/call", "{\"name\":\"open\"}", BOB);
+      rig.result("prompts/list", "{}", ALICE);
+      rig.result("prompts/get", "{\"name\":\"open-prompt\",\"arguments\":{\"who\":\"a\"}}", BOB);
+      rig.result("resources/list", "{}", ALICE);
+      rig.result("resources/read", "{\"uri\":\"docs://open\"}", BOB);
+      rig.result(
+          "completion/complete",
+          "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"open-prompt\"},"
+              + "\"argument\":{\"name\":\"who\",\"value\":\"x\"}}",
+          BOB);
+
+      assertThat(tool.asked).containsExactly("permits alice", "admits bob");
+      assertThat(prompt.asked).containsExactly("permits alice", "admits bob", "permits bob");
+      assertThat(resource.asked).containsExactly("permits alice", "admits bob");
+      assertThat(completer.asked).containsExactly("admits bob");
+    }
+
+    @Test
+    void the_default_admits_is_permits_and_an_open_gate_is_visible_to_all() {
+      HandlerGate alice = SubjectGate.allowing("alice");
+
+      assertThat(alice.admits(ALICE)).isTrue();
+      assertThat(alice.admits(BOB)).isFalse();
+      assertThat(alice.visibleToAll()).isFalse();
+      assertThat(HandlerGate.OPEN.visibleToAll()).isTrue();
+      assertThat(HandlerGate.OPEN.admits(BOB)).isTrue();
+    }
+  }
 }

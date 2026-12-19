@@ -139,6 +139,15 @@ public final class HandlerInvoker {
   }
 
   /**
+   * The argument-free check at the start of a call: whether {@code caller} may call this handler.
+   * The same decision as {@link #permits}, which a gate may report as a refused call. True for an
+   * open gate.
+   */
+  public boolean admits(ClewIdentity caller) {
+    return gate.admits(caller);
+  }
+
+  /**
    * Binds {@code arguments} (null means none) and {@code context} (passed to every {@link
    * ClewContext} parameter) and invokes the handler, returning its value as-is, or null for a
    * {@code void} handler.

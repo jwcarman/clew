@@ -117,7 +117,7 @@ public final class CompletionHandlers {
     if (completer == null) {
       return empty;
     }
-    if (!completer.invoker().permits(caller)) {
+    if (!completer.invoker().admits(caller)) {
       // Looks exactly like an argument nobody completes, so a gated completer does not show.
       LOG.debug("Completion of {} refused: the caller may not use its completer", ref.describe());
       return empty;

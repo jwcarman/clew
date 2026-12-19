@@ -25,12 +25,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.expression.EvaluationContext;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationResult;
 import org.springframework.security.authorization.method.MethodInvocationResult;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.security.util.SimpleMethodInvocation;
 
 /**
@@ -38,23 +38,26 @@ import org.springframework.security.util.SimpleMethodInvocation;
  * decided at startup, so a call only evaluates.
  *
  * <ul>
- *   <li>{@link #permits} asks every argument-free manager ({@code @Secured}, the JSR-250
- *       annotations and an argument-free {@code @PreAuthorize}) with an invocation built at startup
- *       whose arguments are all null.
+ *   <li>{@link #permits} (for a list) and {@link #admits} (at the start of a call) ask every
+ *       argument-free manager ({@code @Secured}, the JSR-250 annotations and an argument-free
+ *       {@code @PreAuthorize}) with an invocation built at startup whose arguments are all null.
  *   <li>{@link #invoke} applies the {@link CallChecks}, which need the arguments or the result, to
- *       the bound call; it does not repeat what {@link #permits} decided.
+ *       the bound call; it does not repeat what {@link #admits} decided.
  * </ul>
  *
- * <p>The caller is the live {@link Authentication} of the holder for a live request that has one,
- * and otherwise, as for every task run, the {@link ClewIdentity} rebuilt by {@link
- * IdentityAuthentications}. A manager that returns no decision for an annotation clew found counts
- * as a refusal: the two lookups disagree, and clew fails closed.
+ * <p>Who the caller is, and when its authentication is installed for the call, is {@link Callers}'s
+ * rule. A refused call, at its start or around it, is reported through {@link Callers#refused}; an
+ * entry hidden from a list is not. A manager that returns no decision for an annotation clew found
+ * counts as a refusal: the two lookups disagree, and clew fails closed.
  */
 final class MethodSecurityGate implements HandlerGate {
 
   private static final Logger LOG = LoggerFactory.getLogger(MethodSecurityGate.class);
 
   private static final String ACCESS_DENIED = "Access Denied";
+
+  /** The refusal of a manager that returned no decision. */
+  private static final AuthorizationResult UNDECIDED = new AuthorizationDecision(false);
 
   private final String name;
 
@@ -66,9 +69,7 @@ final class MethodSecurityGate implements HandlerGate {
 
   private final CallChecks checks;
 
-  private final SecurityContextHolderStrategy holder;
-
-  private final IdentityAuthentications identities;
+  private final Callers callers;
 
   /**
    * Creates the gate of one handler.
@@ -78,8 +79,7 @@ final class MethodSecurityGate implements HandlerGate {
    * @param listInvocation the handler's method on its bean, with null arguments
    * @param argumentFree the managers {@link #permits} asks, every one of which must grant
    * @param checks what {@link #invoke} applies around the call
-   * @param holder where the live authentication is
-   * @param identities rebuilds a caller with no live authentication
+   * @param callers who the caller is, and where refusals are reported
    */
   MethodSecurityGate(
       String name,
@@ -87,15 +87,13 @@ final class MethodSecurityGate implements HandlerGate {
       MethodInvocation listInvocation,
       List<AuthorizationManager<MethodInvocation>> argumentFree,
       CallChecks checks,
-      SecurityContextHolderStrategy holder,
-      IdentityAuthentications identities) {
+      Callers callers) {
     this.name = name;
     this.argumentDependent = argumentDependent;
     this.listInvocation = listInvocation;
     this.argumentFree = List.copyOf(argumentFree);
     this.checks = checks;
-    this.holder = holder;
-    this.identities = identities;
+    this.callers = callers;
   }
 
   @Override
@@ -110,31 +108,62 @@ final class MethodSecurityGate implements HandlerGate {
 
   @Override
   public boolean permits(ClewIdentity caller) {
+    return decide(caller, false);
+  }
+
+  @Override
+  public boolean admits(ClewIdentity caller) {
+    return decide(caller, true);
+  }
+
+  /** The argument-free decision; {@code reported} says whether a refusal is a refused call. */
+  private boolean decide(ClewIdentity caller, boolean reported) {
     if (argumentFree.isEmpty()) {
       return true;
     }
-    Authentication authentication = authentication(caller, false);
+    Authentication authentication = callers.live(caller);
     Supplier<Authentication> supplier = () -> authentication;
+    AuthorizationResult refusal;
     try {
-      for (AuthorizationManager<MethodInvocation> manager : argumentFree) {
-        if (!granted(manager.authorize(supplier, listInvocation))) {
-          LOG.debug("{} is not available to the caller", name);
-          return false;
-        }
+      refusal = firstRefusal(supplier);
+      if (refusal == null) {
+        return true;
       }
-      return true;
+      LOG.debug("{} is not available to the caller", name);
     } catch (AccessDeniedException e) {
       LOG.debug("{} is not available to the caller: {}", name, e.getClass().getName());
-      return false;
+      refusal = e instanceof AuthorizationDeniedException denied ? denied : null;
     }
+    if (reported) {
+      callers.refused(supplier, listInvocation, refusal);
+    }
+    return false;
+  }
+
+  /**
+   * Asks each argument-free manager in turn, and returns the first refusal, or null when every one
+   * grants. A manager with no decision refuses with {@link #UNDECIDED}.
+   */
+  private AuthorizationResult firstRefusal(Supplier<Authentication> supplier) {
+    for (AuthorizationManager<MethodInvocation> manager : argumentFree) {
+      AuthorizationResult result = manager.authorize(supplier, listInvocation);
+      if (!granted(result)) {
+        return result == null ? UNDECIDED : result;
+      }
+    }
+    return null;
   }
 
   @Override
   public Object invoke(GatedCall call, Supplier<Object> proceed) {
+    return callers.runAs(call, authentication -> check(call, authentication, proceed));
+  }
+
+  /** Applies the call checks around the body, as {@code authentication}. */
+  private Object check(GatedCall call, Authentication authentication, Supplier<Object> proceed) {
     if (checks.isEmpty()) {
       return proceed.get();
     }
-    Authentication authentication = authentication(call.caller(), call.taskRun());
     Supplier<Authentication> supplier = () -> authentication;
     MethodInvocation invocation =
         new SimpleMethodInvocation(call.bean(), call.method(), call.arguments());
@@ -146,7 +175,11 @@ final class MethodSecurityGate implements HandlerGate {
           .filter(preFilterTarget(context, invocation), checks.preFilter(), context);
     }
     if (checks.preAuthorize() != null) {
-      require(checks.preAuthorize().authorize(supplier, invocation), "the call's arguments");
+      require(
+          checks.preAuthorize().authorize(supplier, invocation),
+          supplier,
+          invocation,
+          "the call's arguments");
     }
     Object result = proceed.get();
     if (checks.postFilter() != null) {
@@ -155,10 +188,11 @@ final class MethodSecurityGate implements HandlerGate {
       result = checks.expressions().filter(result, checks.postFilter(), context);
     }
     if (checks.postAuthorize() != null) {
+      MethodInvocationResult returned = new MethodInvocationResult(invocation, result);
       require(
-          checks
-              .postAuthorize()
-              .authorize(supplier, new MethodInvocationResult(invocation, result)),
+          checks.postAuthorize().authorize(supplier, returned),
+          supplier,
+          returned,
           "the call's result");
     }
     return result;
@@ -166,11 +200,12 @@ final class MethodSecurityGate implements HandlerGate {
 
   /**
    * The collection {@code @PreFilter} filters in place, found as Spring's interceptor finds it: the
-   * parameter its {@code filterTarget} names, or else the method's only parameter.
+   * parameter its {@code filterTarget} names, or else, when that has no text, the method's only
+   * parameter.
    */
   private Object preFilterTarget(EvaluationContext context, MethodInvocation invocation) {
     Object target;
-    if (checks.preFilterTarget().isEmpty()) {
+    if (checks.preFilterTarget().isBlank()) {
       Object[] arguments = invocation.getArguments();
       if (arguments.length != 1) {
         throw new IllegalStateException(
@@ -187,9 +222,14 @@ final class MethodSecurityGate implements HandlerGate {
     return target;
   }
 
-  private void require(AuthorizationResult result, String what) {
+  private void require(
+      AuthorizationResult result,
+      Supplier<Authentication> authentication,
+      Object secured,
+      String what) {
     if (!granted(result)) {
       LOG.debug("{} refused {}", name, what);
+      callers.refused(authentication, secured, result);
       throw result == null
           ? new AuthorizationDeniedException(ACCESS_DENIED)
           : new AuthorizationDeniedException(ACCESS_DENIED, result);
@@ -202,15 +242,5 @@ final class MethodSecurityGate implements HandlerGate {
       return false;
     }
     return result.isGranted();
-  }
-
-  private Authentication authentication(ClewIdentity caller, boolean taskRun) {
-    if (!taskRun) {
-      Authentication live = holder.getContext().getAuthentication();
-      if (live != null) {
-        return live;
-      }
-    }
-    return identities.rebuild(caller);
   }
 }
