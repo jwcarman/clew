@@ -304,7 +304,7 @@ public final class JdbcTaskStore implements TaskStore {
     return inTransaction(() -> {
       long total = count(sql.countActive, millis(now));
       long owners = count(ownerStatement, ownerValues);
-      return new ActiveCounts(Math.min(owners, total), total);
+      return ActiveCounts.builder().owner(Math.min(owners, total)).total(total).build();
     });
   }
 

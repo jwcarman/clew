@@ -135,16 +135,37 @@ public abstract class TaskStoreContract {
     return start().plusSeconds(seconds);
   }
 
+  /** A lease, built as a store builds one. */
+  private static Lease lease(String owner, Instant expiresAt) {
+    return Lease.builder().owner(owner).expiresAt(expiresAt).build();
+  }
+
+  /** A phase, built as a store builds one. */
+  private static TaskPhase phase(
+      TaskState state, String statusMessage, Instant lastUpdatedAt, JsonNode outcome) {
+    return TaskPhase.builder()
+        .state(state)
+        .statusMessage(statusMessage)
+        .lastUpdatedAt(lastUpdatedAt)
+        .outcome(outcome)
+        .build();
+  }
+
+  /** Active counts, built as a store builds them. */
+  private static ActiveCounts counts(long owner, long total) {
+    return ActiveCounts.builder().owner(owner).total(total).build();
+  }
+
   private Lease own() {
-    return new Lease(NODE_A, at(30));
+    return lease(NODE_A, at(30));
   }
 
   private Lease other() {
-    return new Lease(NODE_B, at(30));
+    return lease(NODE_B, at(30));
   }
 
   private Lease next() {
-    return new Lease(NODE_A, at(40));
+    return lease(NODE_A, at(40));
   }
 
   /** A working task with no lease, started once, whose attributes hold {@link #attributes()}. */
@@ -154,18 +175,26 @@ public abstract class TaskStoreContract {
     ObjectNode capabilities = JsonNodeFactory.instance.objectNode();
     capabilities.putObject("elicitation");
     TaskRequest request =
-        new TaskRequest(
-            "slow",
-            arguments,
-            capabilities,
-            owner,
-            attributes(),
-            TakeoverPolicy.RESUME,
-            start(),
-            TTL);
+        TaskRequest.builder()
+            .toolName("slow")
+            .arguments(arguments)
+            .clientCapabilities(capabilities)
+            .owner(owner)
+            .attributes(attributes())
+            .onTakeover(TakeoverPolicy.RESUME)
+            .createdAt(start())
+            .ttl(TTL)
+            .build();
     ArrayNode journal = JsonNodeFactory.instance.arrayNode();
     journal.addObject().put(STEP, "one");
-    return TaskRecord.of(taskId, "exec-" + taskId, request, journal).withAttempts(1);
+    return TaskRecord.builder()
+        .taskId(taskId)
+        .executionId("exec-" + taskId)
+        .request(request)
+        .phase(phase(TaskState.WORKING, null, request.createdAt(), null))
+        .journal(journal)
+        .attempts(1)
+        .build();
   }
 
   /** Attributes with nested objects, arrays, numbers, booleans, null, and text beyond ASCII. */
@@ -189,7 +218,7 @@ public abstract class TaskStoreContract {
   /** A working task with a status message and the given lease. */
   private TaskRecord leased(Lease lease) {
     TaskRecord task = working(TASK_ID).withLease(lease);
-    return task.withPhase(new TaskPhase(TaskState.WORKING, STATUS, at(1), null));
+    return task.withPhase(phase(TaskState.WORKING, STATUS, at(1), null));
   }
 
   /** A task waiting for input under {@code key}, with no lease. */
@@ -390,8 +419,7 @@ public abstract class TaskStoreContract {
     /** An empty status message is stored as itself, not as none. */
     @Test
     void an_empty_status_message_is_stored_as_itself() {
-      TaskRecord task =
-          working(TASK_ID).withPhase(new TaskPhase(TaskState.WORKING, EMPTY, at(1), null));
+      TaskRecord task = working(TASK_ID).withPhase(phase(TaskState.WORKING, EMPTY, at(1), null));
 
       store().create(task);
 
@@ -438,16 +466,8 @@ public abstract class TaskStoreContract {
       TaskRecord working = working(TASK_ID);
       TaskRequest request = working.request();
       TaskRequest bare =
-          new TaskRequest(
-              request.toolName(),
-              request.arguments(),
-              request.clientCapabilities(),
-              request.owner(),
-              JsonNodeFactory.instance.objectNode(),
-              request.onTakeover(),
-              request.createdAt(),
-              request.ttl());
-      TaskRecord task = TaskRecord.of(TASK_ID, working.executionId(), bare, working.journal());
+          request.toBuilder().attributes(JsonNodeFactory.instance.objectNode()).build();
+      TaskRecord task = working.toBuilder().request(bare).attempts(0).build();
 
       store().create(task);
 
@@ -498,7 +518,7 @@ public abstract class TaskStoreContract {
   @Nested
   class Claim {
 
-    private final Lease claim = new Lease(NODE_B, at(60));
+    private final Lease claim = lease(NODE_B, at(60));
 
     /** A working task with no lease is claimed, and its phase is touched. */
     @Test
@@ -779,7 +799,7 @@ public abstract class TaskStoreContract {
     void the_owners_lease_with_another_deadline_is_not_renewed() {
       TaskRecord before = stored(leased(next()));
 
-      assertThat(store().renewLease(TASK_ID, own(), new Lease(NODE_A, at(50)))).isFalse();
+      assertThat(store().renewLease(TASK_ID, own(), lease(NODE_A, at(50)))).isFalse();
 
       assertStored(before);
     }
@@ -816,7 +836,7 @@ public abstract class TaskStoreContract {
   @Nested
   class Release_lease {
 
-    private final Lease claim = new Lease(NODE_B, at(60));
+    private final Lease claim = lease(NODE_B, at(60));
 
     /**
      * Under the held lease, only the lease's deadline changes, to {@code now}: the lease has
@@ -828,7 +848,7 @@ public abstract class TaskStoreContract {
 
       assertThat(store().releaseLease(TASK_ID, own(), at(5))).isTrue();
 
-      TaskRecord released = before.withLease(new Lease(NODE_A, at(5)));
+      TaskRecord released = before.withLease(lease(NODE_A, at(5)));
       assertStored(released);
       assertApplied(store().claim(TASK_ID, claim, at(5)), released.claim(claim, at(5)));
     }
@@ -845,18 +865,18 @@ public abstract class TaskStoreContract {
       TaskRecord after = store().claim(TASK_ID, claim, at(5)).orElseThrow();
 
       assertThat(after.attempts()).isEqualTo(before.attempts() + 1);
-      assertStored(before.withLease(new Lease(NODE_A, at(5))).claim(claim, at(5)));
+      assertStored(before.withLease(lease(NODE_A, at(5))).claim(claim, at(5)));
     }
 
     /** The lease's deadline is not checked: a held lease that has already expired is released. */
     @Test
     void a_held_lease_that_has_expired_is_still_released() {
-      Lease expired = new Lease(NODE_A, start().minusSeconds(1));
+      Lease expired = lease(NODE_A, start().minusSeconds(1));
       TaskRecord before = stored(leased(expired));
 
       assertThat(store().releaseLease(TASK_ID, expired, at(5))).isTrue();
 
-      assertStored(before.withLease(new Lease(NODE_A, at(5))));
+      assertStored(before.withLease(lease(NODE_A, at(5))));
     }
 
     /**
@@ -866,24 +886,24 @@ public abstract class TaskStoreContract {
     @Test
     void a_release_on_a_task_past_its_ttl_never_extends_it() {
       TaskRequest request = working(TASK_ID).request();
-      TaskRequest old =
-          new TaskRequest(
-              request.toolName(),
-              request.arguments(),
-              request.clientCapabilities(),
-              request.owner(),
-              request.attributes(),
-              request.onTakeover(),
-              start().minus(TTL).minusSeconds(1),
-              TTL);
-      Lease held = new Lease(NODE_A, start().minusSeconds(1));
-      store().create(TaskRecord.of(TASK_ID, "exec-old", old, journal(TWO)).withLease(held));
+      TaskRequest old = request.toBuilder().createdAt(start().minus(TTL).minusSeconds(1)).build();
+      Lease held = lease(NODE_A, start().minusSeconds(1));
+      store()
+          .create(
+              TaskRecord.builder()
+                  .taskId(TASK_ID)
+                  .executionId("exec-old")
+                  .request(old)
+                  .phase(phase(TaskState.WORKING, null, old.createdAt(), null))
+                  .journal(journal(TWO))
+                  .lease(held)
+                  .build());
 
       store().releaseLease(TASK_ID, held, start());
 
       Optional<TaskRecord> after = store().get(TASK_ID);
       assertThat(after.map(TaskRecord::lease))
-          .isIn(Optional.empty(), Optional.of(held), Optional.of(new Lease(NODE_A, start())));
+          .isIn(Optional.empty(), Optional.of(held), Optional.of(lease(NODE_A, start())));
       assertThat(after.map(task -> task.request().createdAt()))
           .isIn(Optional.empty(), Optional.of(old.createdAt()));
     }
@@ -1011,7 +1031,7 @@ public abstract class TaskStoreContract {
 
       assertThat(store().reportStatus(TASK_ID, own(), REPORTED, at(7))).isTrue();
 
-      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, REPORTED, at(7), null)));
+      assertStored(before.withPhase(phase(TaskState.WORKING, REPORTED, at(7), null)));
     }
 
     /** An empty message is stored as an empty message, not as none. */
@@ -1021,7 +1041,7 @@ public abstract class TaskStoreContract {
 
       assertThat(store().reportStatus(TASK_ID, own(), "", at(7))).isTrue();
 
-      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, "", at(7), null)));
+      assertStored(before.withPhase(phase(TaskState.WORKING, "", at(7), null)));
       assertThat(store().get(TASK_ID)).map(task -> task.phase().statusMessage()).contains("");
     }
 
@@ -1032,7 +1052,7 @@ public abstract class TaskStoreContract {
 
       assertThat(store().reportStatus(TASK_ID, own(), null, at(7))).isTrue();
 
-      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, null, at(7), null)));
+      assertStored(before.withPhase(phase(TaskState.WORKING, null, at(7), null)));
     }
 
     /** The task's ttl is not checked. */
@@ -1043,7 +1063,7 @@ public abstract class TaskStoreContract {
 
       assertThat(store().reportStatus(TASK_ID, own(), REPORTED, late)).isTrue();
 
-      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, REPORTED, late, null)));
+      assertStored(before.withPhase(phase(TaskState.WORKING, REPORTED, late, null)));
     }
 
     /** Under another node's lease, nothing is reported. */
@@ -1349,7 +1369,7 @@ public abstract class TaskStoreContract {
   @Nested
   class Resume {
 
-    private final Lease lease = new Lease(NODE_B, at(60));
+    private final Lease lease = lease(NODE_B, at(60));
 
     /** The answer to the pending key resumes the task; answers to other keys are dropped. */
     @Test
@@ -1614,25 +1634,9 @@ public abstract class TaskStoreContract {
     /** A working task of {@code owner} whose ttl is a minute: it has expired at {@code at(60)}. */
     private TaskRecord shortLived(String taskId, String owner) {
       TaskRecord task = working(taskId, owner);
-      TaskRequest request = task.request();
-      return TaskRecord.of(
-              taskId,
-              task.executionId(),
-              new TaskRequest(
-                  request.toolName(),
-                  request.arguments(),
-                  request.clientCapabilities(),
-                  owner,
-                  request.attributes(),
-                  request.onTakeover(),
-                  request.createdAt(),
-                  Duration.ofMinutes(1)),
-              task.journal())
-          .withAttempts(1);
-    }
-
-    private ActiveCounts counts(long owner, long total) {
-      return new ActiveCounts(owner, total);
+      return task.toBuilder()
+          .request(task.request().toBuilder().ttl(Duration.ofMinutes(1)).build())
+          .build();
     }
 
     /** An empty store counts nothing. */
@@ -1684,7 +1688,7 @@ public abstract class TaskStoreContract {
     @Test
     void terminal_transitions_stop_counting_and_others_do_not() {
       stored(working("settled").withLease(own()));
-      stored(working("abandoned").withLease(new Lease(NODE_A, at(5))));
+      stored(working("abandoned").withLease(lease(NODE_A, at(5))));
       stored(waiting("cancelled", ALICE, KEY));
       stored(working("asking").withLease(own()));
       stored(working("untouched"));
@@ -1728,7 +1732,7 @@ public abstract class TaskStoreContract {
     /** The same name with the accent as a combining mark after a plain {@code e}. */
     private static final String DECOMPOSED = "jose\u0301";
 
-    private final Lease lease = new Lease(NODE_B, at(60));
+    private final Lease lease = lease(NODE_B, at(60));
 
     /** Every variant of {@link #OWNER} that a folding collation would match to it. */
     private static final List<String> VARIANTS = List.of(OTHER_CASE, TRAILING_SPACE, DECOMPOSED);
@@ -1747,7 +1751,7 @@ public abstract class TaskStoreContract {
         assertStored(before);
       }
       assertThat(store().countActive(OWNER, at(10)))
-          .isEqualTo(new ActiveCounts(VARIANTS.size(), VARIANTS.size()));
+          .isEqualTo(counts(VARIANTS.size(), VARIANTS.size()));
     }
 
     /**
@@ -1759,8 +1763,8 @@ public abstract class TaskStoreContract {
       for (String variant : VARIANTS) {
         int index = VARIANTS.indexOf(variant);
         String leased = "leased-" + index;
-        Lease held = new Lease(OWNER, at(30));
-        Lease impostor = new Lease(variant, at(30));
+        Lease held = lease(OWNER, at(30));
+        Lease impostor = lease(variant, at(30));
         TaskRecord running = stored(working(leased).withLease(held));
         String asking = "asking-" + index;
         TaskRecord waiting = stored(waiting(asking, ALICE, OWNER));
@@ -1834,8 +1838,8 @@ public abstract class TaskStoreContract {
       stored(waiting("variant-1", variant, KEY));
       stored(working("variant-2", variant));
 
-      assertThat(store().countActive(OWNER, at(10))).isEqualTo(new ActiveCounts(1, 3));
-      assertThat(store().countActive(variant, at(10))).isEqualTo(new ActiveCounts(2, 3));
+      assertThat(store().countActive(OWNER, at(10))).isEqualTo(counts(1, 3));
+      assertThat(store().countActive(variant, at(10))).isEqualTo(counts(2, 3));
     }
 
     @Test
@@ -1862,18 +1866,8 @@ public abstract class TaskStoreContract {
     private TaskRecord expired(String taskId) {
       TaskRecord task = waiting(taskId, ALICE, KEY);
       TaskRequest request = task.request();
-      TaskRequest old =
-          new TaskRequest(
-              request.toolName(),
-              request.arguments(),
-              request.clientCapabilities(),
-              request.owner(),
-              request.attributes(),
-              request.onTakeover(),
-              start().minus(TTL).minusSeconds(60),
-              TTL);
-      return new TaskRecord(
-          taskId, task.executionId(), old, task.phase(), task.journal(), task.input(), null, 1);
+      TaskRequest old = request.toBuilder().createdAt(start().minus(TTL).minusSeconds(60)).build();
+      return task.toBuilder().request(old).lease(null).attempts(1).build();
     }
 
     /**
@@ -1960,7 +1954,7 @@ public abstract class TaskStoreContract {
       assertThat(store().reportStatus(TASK_ID, own(), UNUSUAL, at(5))).isTrue();
       assertThat(store().settle("failing", own(), TaskState.FAILED, failure, at(5))).isTrue();
 
-      assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, UNUSUAL, at(5), null)));
+      assertStored(before.withPhase(phase(TaskState.WORKING, UNUSUAL, at(5), null)));
       assertThat(store().get("failing").orElseThrow().phase().statusMessage()).isEqualTo(UNUSUAL);
     }
 
@@ -1984,7 +1978,7 @@ public abstract class TaskStoreContract {
 
       if (refused == null) {
         assertThat(applied).isTrue();
-        assertStored(before.withPhase(new TaskPhase(TaskState.WORKING, nul, at(5), null)));
+        assertStored(before.withPhase(phase(TaskState.WORKING, nul, at(5), null)));
       } else {
         assertStored(before);
       }
@@ -2075,10 +2069,10 @@ public abstract class TaskStoreContract {
     @Test
     void claim_versus_fail_abandoned() {
       TaskStore store = store();
-      Lease claimed = new Lease(NODE_B, at(60));
+      Lease claimed = lease(NODE_B, at(60));
       for (int run = 0; run < RUNS; run++) {
         String taskId = "claim-fail-" + run;
-        store.create(working(taskId).withLease(new Lease(NODE_A, at(5))));
+        store.create(working(taskId).withLease(lease(NODE_A, at(5))));
 
         List<Boolean> applied =
             race(
@@ -2104,7 +2098,7 @@ public abstract class TaskStoreContract {
     @Test
     void claim_versus_stale_renew() {
       TaskStore store = store();
-      Lease claimed = new Lease(NODE_B, at(90));
+      Lease claimed = lease(NODE_B, at(90));
       for (int run = 0; run < RUNS; run++) {
         String taskId = "claim-renew-" + run;
         store.create(working(taskId).withLease(own()));
@@ -2160,9 +2154,7 @@ public abstract class TaskStoreContract {
                       THREADS,
                       () ->
                           store.claim(
-                              TASK_ID,
-                              new Lease(NODE_PREFIX + nodes.incrementAndGet(), at(90)),
-                              now)));
+                              TASK_ID, lease(NODE_PREFIX + nodes.incrementAndGet(), at(90)), now)));
 
       List<TaskRecord> winners = outcomes.stream().flatMap(Optional::stream).toList();
       assertThat(winners).hasSize(1);
@@ -2189,7 +2181,7 @@ public abstract class TaskStoreContract {
                               TASK_ID,
                               ALICE,
                               responses,
-                              new Lease(NODE_PREFIX + nodes.incrementAndGet(), at(90)),
+                              lease(NODE_PREFIX + nodes.incrementAndGet(), at(90)),
                               now)));
 
       List<TaskRecord> winners = outcomes.stream().flatMap(Optional::stream).toList();

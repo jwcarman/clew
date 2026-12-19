@@ -470,6 +470,13 @@ interface TaskStore {
 - Evolution: after 1.0 `TaskStore` gains no abstract method. A new operation
   arrives as a `default` method that keeps today's behaviour or throws
   `UnsupportedOperationException`.
+- Records: a store builds `TaskRecord`, `TaskRequest`, `TaskPhase`,
+  `TaskInput`, `Lease` and `ActiveCounts` through their builders
+  (`TaskRecord.builder()` and the rest), which check what the constructors
+  check. The builders are the stable construction path; the canonical
+  constructors may gain components after 1.0. A component added then has a
+  builder default (null or zero), so an existing store keeps compiling; data
+  a store need not know about can travel in the attributes instead.
 - `create` returns only once a `get` for the task would resolve
   (SEP-2663's strong create).
 - Implementations:
@@ -597,7 +604,10 @@ task's status message is its error's message.
 - **`FAIL`**: mark the task `failed` with a "node lost" error. For tools
   whose authors don't trust replay. It applies only to a lease that
   expired, where an execution ran and was lost; a task stored with no lease
-  is claimed and run.
+  is claimed and run. Whether a claim took over an expired lease is read
+  from the store's answer (the attempts it counted), not the caller's read,
+  which may be stale: a claim that did take one over fails a `FAIL` task
+  instead of running it, and is checked against `max-attempts`.
 
 **Identity and ownership** (decided by James):
 - **Stored identity.** It is the authenticated token's **issuer plus
@@ -774,7 +784,9 @@ Native is a first-class target, not a follow-up.
   `@modelcontextprotocol/conformance` in CI, on both JVM and native.
 - **Store contract:** `clew-task-tck` runs the same tests against every
   store, and each store module runs them against its real backend in
-  Testcontainers.
+  Testcontainers. The TCK and the shipped stores build the SPI records
+  through their builders, the stable construction path (§9.2), never the
+  canonical constructors.
 - **Multi-node:** `clew-task-multinode` runs two engines sharing one
   store, over Redis and over PostgreSQL. It proves:
   - takeover after a simulated node death resumes at the first unfinished

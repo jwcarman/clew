@@ -242,7 +242,12 @@ when the task has no lease; `releaseLease` expires a running task's lease at `no
 claim counts.
 Store the names of `TaskState` and `TakeoverPolicy` freely: they are frozen. After 1.0, `TaskStore`
 gains no abstract method: a new operation arrives as a `default` method that keeps today's behaviour
-or throws `UnsupportedOperationException`, so an existing store keeps working.
+or throws `UnsupportedOperationException`, so an existing store keeps working. Build the records a
+store returns (`TaskRecord`, `TaskRequest`, `TaskPhase`, `TaskInput`, `Lease`, `ActiveCounts`)
+through their builders, such as `TaskRecord.builder()`, which check what the constructors check:
+the builders are the stable construction path, and the canonical constructors may gain components
+after 1.0. A component added then has a builder default (null or zero), so an existing store keeps
+compiling; data a store need not know about can travel in the attributes instead.
 
 ## Prompt templates
 

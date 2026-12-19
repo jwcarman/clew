@@ -51,6 +51,16 @@ import tools.jackson.databind.node.ArrayNode;
  * as a {@code default} method that either keeps the behaviour stores have today or throws {@link
  * UnsupportedOperationException}, so a store written against an earlier version keeps compiling and
  * keeps working.
+ *
+ * <p>The records a store builds, {@link TaskRecord}, {@link TaskRequest}, {@link TaskPhase}, {@link
+ * TaskInput}, {@link Lease} and {@link ActiveCounts}, are built through their builders ({@code
+ * TaskRecord.builder()} and the rest), the stable construction path; each builder checks what its
+ * record's constructor checks. The canonical constructors are not part of this contract: after 1.0
+ * a record may gain a component, which a store that decodes through the constructor would no longer
+ * compile against. A component added then has a builder default (null or zero), so a store that
+ * never sets it keeps compiling and building, and reads the default back for its tasks; data a
+ * store need not know about can travel in the request's {@linkplain TaskRequest#attributes
+ * attributes} instead, which every store keeps untouched.
  */
 public interface TaskStore {
 

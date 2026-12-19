@@ -503,6 +503,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stored, so they are frozen, and a test pins them. After 1.0, `TaskStore` gains no abstract method:
   a new operation arrives as a `default` method that keeps today's behaviour or throws
   `UnsupportedOperationException`.
+- Builders for the task store records. `TaskRecord`, `TaskRequest`, `TaskPhase`, `TaskInput`,
+  `Lease` and `ActiveCounts` each have a `builder()` (and `TaskRecord` and `TaskRequest` a
+  `toBuilder()`) that checks what the constructor checks. They are the stable way for a store to
+  build the records: the canonical constructors may gain components after 1.0, and a component
+  added then has a builder default (null or zero), so an existing store keeps compiling.
 - Clock bounds for tasks. Each node judges a lease by its own clock, so the nodes' clocks agree
   within `clew.tasks.lease-duration` minus `clew.tasks.heartbeat-interval` (20 seconds at the
   defaults), and startup fails when the heartbeat interval is over half the lease duration.

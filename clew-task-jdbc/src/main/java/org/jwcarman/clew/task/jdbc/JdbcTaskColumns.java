@@ -201,30 +201,34 @@ final class JdbcTaskColumns {
   static TaskRecord task(ResultSet row) throws SQLException {
     String capabilities = row.getString(CLIENT_CAPABILITIES);
     TaskRequest request =
-        new TaskRequest(
-            required(row, TOOL_NAME),
-            tree(row.getString(ARGUMENTS)),
-            capabilities == null ? null : object(CLIENT_CAPABILITIES, capabilities),
-            row.getString(OWNER),
-            object(ATTRIBUTES, required(row, ATTRIBUTES)),
-            TakeoverPolicy.valueOf(required(row, ON_TAKEOVER)),
-            instant(row, CREATED_AT),
-            Duration.ofMillis(requiredNumber(row, TTL_MS)));
+        TaskRequest.builder()
+            .toolName(required(row, TOOL_NAME))
+            .arguments(tree(row.getString(ARGUMENTS)))
+            .clientCapabilities(
+                capabilities == null ? null : object(CLIENT_CAPABILITIES, capabilities))
+            .owner(row.getString(OWNER))
+            .attributes(object(ATTRIBUTES, required(row, ATTRIBUTES)))
+            .onTakeover(TakeoverPolicy.valueOf(required(row, ON_TAKEOVER)))
+            .createdAt(instant(row, CREATED_AT))
+            .ttl(Duration.ofMillis(requiredNumber(row, TTL_MS)))
+            .build();
     TaskPhase phase =
-        new TaskPhase(
-            TaskState.valueOf(required(row, STATE)),
-            row.getString(STATUS_MESSAGE),
-            instant(row, LAST_UPDATED_AT),
-            tree(row.getString(OUTCOME)));
-    return new TaskRecord(
-        required(row, TASK_ID),
-        required(row, EXECUTION_ID),
-        request,
-        phase,
-        array(required(row, JOURNAL)),
-        inputOf(row),
-        leaseOf(row),
-        requiredInt(row, ATTEMPTS));
+        TaskPhase.builder()
+            .state(TaskState.valueOf(required(row, STATE)))
+            .statusMessage(row.getString(STATUS_MESSAGE))
+            .lastUpdatedAt(instant(row, LAST_UPDATED_AT))
+            .outcome(tree(row.getString(OUTCOME)))
+            .build();
+    return TaskRecord.builder()
+        .taskId(required(row, TASK_ID))
+        .executionId(required(row, EXECUTION_ID))
+        .request(request)
+        .phase(phase)
+        .journal(array(required(row, JOURNAL)))
+        .input(inputOf(row))
+        .lease(leaseOf(row))
+        .attempts(requiredInt(row, ATTEMPTS))
+        .build();
   }
 
   private static TaskInput inputOf(ResultSet row) throws SQLException {
@@ -232,8 +236,11 @@ final class JdbcTaskColumns {
     if (key == null) {
       return null;
     }
-    return new TaskInput(
-        key, tree(required(row, PENDING_REQUEST)), tree(row.getString(INPUT_RESPONSES)));
+    return TaskInput.builder()
+        .pendingKey(key)
+        .pendingRequest(tree(required(row, PENDING_REQUEST)))
+        .inputResponses(tree(row.getString(INPUT_RESPONSES)))
+        .build();
   }
 
   private static Lease leaseOf(ResultSet row) throws SQLException {
@@ -241,7 +248,7 @@ final class JdbcTaskColumns {
     if (owner == null) {
       return null;
     }
-    return new Lease(owner, instant(row, LEASE_EXPIRES_AT));
+    return Lease.builder().owner(owner).expiresAt(instant(row, LEASE_EXPIRES_AT)).build();
   }
 
   /**

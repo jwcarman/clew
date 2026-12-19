@@ -535,7 +535,7 @@ public final class RedisTaskStore implements TaskStore {
     int colon = counts.indexOf(':');
     long owned = Math.max(0, Long.parseLong(counts.substring(0, colon)));
     long total = Math.max(owned, Long.parseLong(counts.substring(colon + 1)));
-    return new ActiveCounts(owned, total);
+    return ActiveCounts.builder().owner(owned).total(total).build();
   }
 
   /**

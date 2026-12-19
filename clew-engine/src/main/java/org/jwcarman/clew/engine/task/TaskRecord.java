@@ -29,6 +29,11 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>The JSON trees it holds (arguments, journal, outcome and the rest) are shared between copies,
  * not deep-copied, so they must never be mutated. A change builds a new tree.
  *
+ * <p>Construction: a store builds this record through {@link #builder()}, the stable construction
+ * path, which checks what the constructor checks. The canonical constructor is not part of the
+ * store contract: it may gain components after 1.0. A component added then has a default in the
+ * builder (null or zero), so a store that never sets it keeps compiling and building.
+ *
  * @param taskId the task's ID, its bearer capability
  * @param executionId the ID of the task's execution
  * @param request the facts fixed when the task was created
@@ -218,5 +223,146 @@ public record TaskRecord(
 
   private TaskRecord ended(TaskPhase endPhase) {
     return new TaskRecord(taskId, executionId, request, endPhase, journal, null, null, attempts);
+  }
+
+  /**
+   * Returns a builder of a {@code TaskRecord}, the stable way for a store to construct one.
+   *
+   * @return a new builder
+   */
+  public static Builder builder() {
+    return new Builder();
+  }
+
+  /**
+   * Returns a builder that starts from this record's components.
+   *
+   * @return a new builder holding this record's components
+   */
+  public Builder toBuilder() {
+    return new Builder()
+        .taskId(taskId)
+        .executionId(executionId)
+        .request(request)
+        .phase(phase)
+        .journal(journal)
+        .input(input)
+        .lease(lease)
+        .attempts(attempts);
+  }
+
+  /**
+   * Builds a {@link TaskRecord}. {@link #build()} checks what the constructor checks. A component
+   * left unset is null, or zero for a number.
+   */
+  public static final class Builder {
+
+    private String taskId;
+    private String executionId;
+    private TaskRequest request;
+    private TaskPhase phase;
+    private ArrayNode journal;
+    private TaskInput input;
+    private Lease lease;
+    private int attempts;
+
+    private Builder() {}
+
+    /**
+     * Sets the task's ID; required.
+     *
+     * @param taskId the value
+     * @return this builder
+     */
+    public Builder taskId(String taskId) {
+      this.taskId = taskId;
+      return this;
+    }
+
+    /**
+     * Sets the ID of the task's execution; required.
+     *
+     * @param executionId the value
+     * @return this builder
+     */
+    public Builder executionId(String executionId) {
+      this.executionId = executionId;
+      return this;
+    }
+
+    /**
+     * Sets the facts fixed when the task was created; required.
+     *
+     * @param request the value
+     * @return this builder
+     */
+    public Builder request(TaskRequest request) {
+      this.request = request;
+      return this;
+    }
+
+    /**
+     * Sets the task's phase; required.
+     *
+     * @param phase the value
+     * @return this builder
+     */
+    public Builder phase(TaskPhase phase) {
+      this.phase = phase;
+      return this;
+    }
+
+    /**
+     * Sets the journal of the task's replayable steps; required.
+     *
+     * @param journal the value
+     * @return this builder
+     */
+    public Builder journal(ArrayNode journal) {
+      this.journal = journal;
+      return this;
+    }
+
+    /**
+     * Sets the input the task waits on or was resumed with; null, the default, for none.
+     *
+     * @param input the value
+     * @return this builder
+     */
+    public Builder input(TaskInput input) {
+      this.input = input;
+      return this;
+    }
+
+    /**
+     * Sets the lease of the node that runs the task; null, the default, for none.
+     *
+     * @param lease the value
+     * @return this builder
+     */
+    public Builder lease(Lease lease) {
+      this.lease = lease;
+      return this;
+    }
+
+    /**
+     * Sets how many times the task was started again after it had run; 0 by default.
+     *
+     * @param attempts the value
+     * @return this builder
+     */
+    public Builder attempts(int attempts) {
+      this.attempts = attempts;
+      return this;
+    }
+
+    /**
+     * Builds the {@code TaskRecord}, checking what its constructor checks.
+     *
+     * @return the {@code TaskRecord}
+     */
+    public TaskRecord build() {
+      return new TaskRecord(taskId, executionId, request, phase, journal, input, lease, attempts);
+    }
   }
 }

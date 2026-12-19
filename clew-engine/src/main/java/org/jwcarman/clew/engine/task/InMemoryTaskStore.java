@@ -87,7 +87,10 @@ public final class InMemoryTaskStore implements TaskStore {
   @Override
   public boolean releaseLease(String taskId, Lease held, Instant now) {
     Objects.requireNonNull(now, "now");
-    return fenced(taskId, held, current -> current.withLease(new Lease(held.owner(), now)));
+    return fenced(
+        taskId,
+        held,
+        current -> current.withLease(Lease.builder().owner(held.owner()).expiresAt(now).build()));
   }
 
   @Override
@@ -98,7 +101,12 @@ public final class InMemoryTaskStore implements TaskStore {
 
   @Override
   public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
-    TaskPhase reported = new TaskPhase(TaskState.WORKING, message, now, null);
+    TaskPhase reported =
+        TaskPhase.builder()
+            .state(TaskState.WORKING)
+            .statusMessage(message)
+            .lastUpdatedAt(now)
+            .build();
     return fenced(taskId, held, current -> current.withPhase(reported));
   }
 
@@ -175,7 +183,7 @@ public final class InMemoryTaskStore implements TaskStore {
         }
       }
     }
-    return new ActiveCounts(owned, total);
+    return ActiveCounts.builder().owner(owned).total(total).build();
   }
 
   /**

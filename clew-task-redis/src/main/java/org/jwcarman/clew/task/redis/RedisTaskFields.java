@@ -187,30 +187,34 @@ final class RedisTaskFields {
     try {
       String capabilities = fields.get(CLIENT_CAPABILITIES);
       TaskRequest request =
-          new TaskRequest(
-              required(fields, TOOL_NAME),
-              tree(fields.get(ARGUMENTS)),
-              capabilities == null ? null : object(CLIENT_CAPABILITIES, capabilities),
-              fields.get(OWNER),
-              object(ATTRIBUTES, required(fields, ATTRIBUTES)),
-              TakeoverPolicy.valueOf(required(fields, ON_TAKEOVER)),
-              instant(fields, CREATED_AT),
-              Duration.ofMillis(number(fields, TTL_MS)));
+          TaskRequest.builder()
+              .toolName(required(fields, TOOL_NAME))
+              .arguments(tree(fields.get(ARGUMENTS)))
+              .clientCapabilities(
+                  capabilities == null ? null : object(CLIENT_CAPABILITIES, capabilities))
+              .owner(fields.get(OWNER))
+              .attributes(object(ATTRIBUTES, required(fields, ATTRIBUTES)))
+              .onTakeover(TakeoverPolicy.valueOf(required(fields, ON_TAKEOVER)))
+              .createdAt(instant(fields, CREATED_AT))
+              .ttl(Duration.ofMillis(number(fields, TTL_MS)))
+              .build();
       TaskPhase phase =
-          new TaskPhase(
-              TaskState.valueOf(required(fields, STATE)),
-              fields.get(STATUS_MESSAGE),
-              instant(fields, LAST_UPDATED_AT),
-              tree(fields.get(OUTCOME)));
-      return new TaskRecord(
-          required(fields, TASK_ID),
-          required(fields, EXECUTION_ID),
-          request,
-          phase,
-          array(required(fields, JOURNAL)),
-          inputOf(fields),
-          leaseOf(fields),
-          Math.toIntExact(number(fields, ATTEMPTS)));
+          TaskPhase.builder()
+              .state(TaskState.valueOf(required(fields, STATE)))
+              .statusMessage(fields.get(STATUS_MESSAGE))
+              .lastUpdatedAt(instant(fields, LAST_UPDATED_AT))
+              .outcome(tree(fields.get(OUTCOME)))
+              .build();
+      return TaskRecord.builder()
+          .taskId(required(fields, TASK_ID))
+          .executionId(required(fields, EXECUTION_ID))
+          .request(request)
+          .phase(phase)
+          .journal(array(required(fields, JOURNAL)))
+          .input(inputOf(fields))
+          .lease(leaseOf(fields))
+          .attempts(Math.toIntExact(number(fields, ATTEMPTS)))
+          .build();
     } catch (IllegalArgumentException e) {
       throw e;
     } catch (RuntimeException e) {
@@ -224,8 +228,11 @@ final class RedisTaskFields {
     if (key == null) {
       return null;
     }
-    return new TaskInput(
-        key, tree(required(fields, PENDING_REQUEST)), tree(fields.get(INPUT_RESPONSES)));
+    return TaskInput.builder()
+        .pendingKey(key)
+        .pendingRequest(tree(required(fields, PENDING_REQUEST)))
+        .inputResponses(tree(fields.get(INPUT_RESPONSES)))
+        .build();
   }
 
   private static Lease leaseOf(Map<String, String> fields) {
@@ -233,7 +240,7 @@ final class RedisTaskFields {
     if (owner == null) {
       return null;
     }
-    return new Lease(owner, instant(fields, LEASE_EXPIRES_AT));
+    return Lease.builder().owner(owner).expiresAt(instant(fields, LEASE_EXPIRES_AT)).build();
   }
 
   private static void putIfPresent(Map<String, String> fields, String name, String value) {
