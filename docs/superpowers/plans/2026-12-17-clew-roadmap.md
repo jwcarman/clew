@@ -30,8 +30,8 @@ is built as a sequence of milestone plans.
 | 9b | **Simplification review** | A critical whole-codebase review for overengineering before 0.1.0, the last point where removal is free. A fresh reviewer argues for deletion without reading the rationale ledgers. Every defence must name its attacker, input and trust boundary: keep it if it guards untrusted network input, cut or merge it if it guards against our own code or a misconfiguration that already fails loudly. It also flags one-implementation abstractions and layered mechanisms one would cover. Configuration properties are not bloat: they are startup-only escape hatches and stay, provided each has a sensible default and documented metadata. James, 2026-12-19. Judged for agentic coding: one obvious way to do each thing, explicit over clever, errors that name the exact fix, small focused files, tests as the spec. Measured by lines per feature and public types per module. Output: a ranked cut, simplify or keep list for James to rule on; no edits before his rulings. James, 2026-12-19 | all |
 | 10 | **0.1.0, then 1.0** | Docs site with the clew brand kit, README, CHANGELOG (no "coming from mocapi" guide: James, 2026-12-19); startup banner rows for auth and the task store, and a startup warning for tools and prompts with no description (mocapi sweep items 14–15); a docs section on rate limiting with Spring or the gateway (clew adds none); 0.1.0 released via `cutting-oss-release`; 0.1.x releases work out the kinks found in real use; 1.0 follows, with the one-line pointer added to mocapi's README | 18, 19 |
 
-**Parallel track:** the brand kit (`oss-brand-kit` skill, design §18) can
-be made at any time before milestone 10. It shares no files with the code.
+**Brand kit:** done. The square labyrinth mark, lockups and favicon are in `docs/assets/logo/`, and
+the docs site already uses them (`mkdocs.yml`).
 
 ## After 1.0
 
