@@ -101,6 +101,15 @@ final class MethodSecurityGate implements HandlerGate {
     return false;
   }
 
+  /**
+   * True when nothing is decided without arguments, as for a handler whose only check reads them or
+   * its result: every caller may see it, so its lists stay prebuilt.
+   */
+  @Override
+  public boolean visibleToAll() {
+    return argumentFree.isEmpty();
+  }
+
   @Override
   public boolean argumentDependent() {
     return argumentDependent;

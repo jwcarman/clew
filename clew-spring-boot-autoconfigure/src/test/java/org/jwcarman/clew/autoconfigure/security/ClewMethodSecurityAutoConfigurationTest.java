@@ -161,6 +161,15 @@ class ClewMethodSecurityAutoConfigurationTest {
   }
 
   @Configuration(proxyBeanMethods = false)
+  static class UnorderedTranslator {
+    @Bean
+    ClewExceptionTranslator<AccessDeniedException> appTranslator() {
+      return ClewExceptionTranslator.of(
+          AccessDeniedException.class, _ -> ProtocolError.of(-32098, "Unordered"));
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
   static class OwnIdentities {
     @Bean
     IdentityAuthentications identities() {
@@ -434,6 +443,17 @@ class ClewMethodSecurityAutoConfigurationTest {
 
             assertThat(error.code()).isEqualTo(-32099);
             assertThat(error.message()).isEqualTo("Not for you");
+          });
+    }
+
+    @Test
+    void an_unordered_application_translator_outranks_clews() {
+      runner
+          .withUserConfiguration(ToolsConfig.class, UnorderedTranslator.class)
+          .run(context -> {
+            JsonRpcError error = (JsonRpcError) callTool(context, "refuses");
+
+            assertThat(error.code()).isEqualTo(-32098);
           });
     }
 

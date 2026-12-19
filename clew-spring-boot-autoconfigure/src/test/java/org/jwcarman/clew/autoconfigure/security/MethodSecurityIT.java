@@ -381,8 +381,13 @@ class MethodSecurityIT {
 
     @Test
     void gets_unknown_tool_when_calling_it() {
-      JsonNode error = message(call(plain, "admin")).get("error");
+      HttpResponse<String> response = call(plain, "admin");
+      HttpResponse<String> unknown = call(plain, "nimda");
+      JsonNode error = message(response).get("error");
 
+      // Status and body are those of a name that was never registered.
+      assertThat(response.statusCode()).isEqualTo(unknown.statusCode());
+      assertThat(response.body()).isEqualTo(unknown.body().replace("nimda", "admin"));
       assertThat(error.get("code").asInt()).isEqualTo(-32602);
       assertThat(error.get("message").asString()).isEqualTo("Unknown tool: admin");
     }

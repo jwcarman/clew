@@ -517,8 +517,9 @@ class HandlerGatesTest {
       // vault:// has more literal characters, so it is tried first, and does not match.
       rig.result("resources/read", "{\"uri\":\"docs://1\"}", ALICE);
 
+      // The match is asked twice: whether the caller may see it, then whether it admits the call.
       assertThat(vault.asked).isZero();
-      assertThat(docs.asked).isEqualTo(1);
+      assertThat(docs.asked).isEqualTo(2);
     }
 
     @Test
@@ -635,11 +636,17 @@ class HandlerGatesTest {
    */
   private static final class AskedGate implements HandlerGate {
     private final boolean visibleToAll;
+    private final boolean permitting;
     private final List<String> asked = new ArrayList<>();
     private int invoked;
 
     AskedGate(boolean visibleToAll) {
+      this(visibleToAll, true);
+    }
+
+    AskedGate(boolean visibleToAll, boolean permitting) {
       this.visibleToAll = visibleToAll;
+      this.permitting = permitting;
     }
 
     @Override
@@ -660,13 +667,13 @@ class HandlerGatesTest {
     @Override
     public boolean permits(ClewIdentity caller) {
       asked.add("permits " + caller.subject());
-      return true;
+      return permitting;
     }
 
     @Override
     public boolean admits(ClewIdentity caller) {
       asked.add("admits " + caller.subject());
-      return true;
+      return permitting;
     }
 
     @Override
@@ -737,8 +744,20 @@ class HandlerGatesTest {
 
       assertThat(tool.asked).containsExactly("permits alice", "admits bob");
       assertThat(prompt.asked).containsExactly("permits alice", "admits bob", "permits bob");
-      assertThat(resource.asked).containsExactly("permits alice", "admits bob");
+      assertThat(resource.asked).containsExactly("permits alice", "permits bob", "admits bob");
       assertThat(completer.asked).containsExactly("admits bob");
+    }
+
+    @Test
+    void a_hidden_static_resource_a_template_serves_is_not_asked_to_admit() {
+      AskedGate hidden = new AskedGate(false, false);
+      AskedGate template = new AskedGate(false);
+      Rig rig = new Rig().resource("secretDoc", hidden).template("anyDoc", template).started();
+
+      assertThat(rig.result("resources/read", "{\"uri\":\"docs://secret\"}", BOB).toString())
+          .contains("template secret");
+      assertThat(hidden.asked).containsExactly("permits bob");
+      assertThat(template.asked).containsExactly("permits bob", "admits bob");
     }
 
     @Test

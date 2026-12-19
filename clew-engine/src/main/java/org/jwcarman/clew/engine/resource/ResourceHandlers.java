@@ -179,11 +179,13 @@ public final class ResourceHandlers {
     }
     String uri = requested.asString();
     // The gate comes first: a resource the caller may not read is as absent as an unknown one, and
-    // a
-    // hidden static resource lets a template that matches its URI answer.
+    // a hidden static resource lets a template that matches its URI answer. Matching asks what the
+    // caller may see; only the match that answers is asked to admit the call, so a hidden resource
+    // a template stands in for is not reported as a refused call.
     ResourceMatch match =
         resources
-            .resolve(uri, invoker -> invoker.admits(ctx.identity()))
+            .resolve(uri, invoker -> invoker.permits(ctx.identity()))
+            .filter(found -> found.invoker().admits(ctx.identity()))
             .orElseThrow(() -> notFound(READ_METHOD, uri));
     String label = match.label();
     ReplayRequest request = ReplayRequest.of(READ_METHOD, uri, wire.createObjectNode(), params);

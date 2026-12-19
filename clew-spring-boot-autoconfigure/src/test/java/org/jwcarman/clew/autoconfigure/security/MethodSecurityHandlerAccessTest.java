@@ -953,6 +953,19 @@ class MethodSecurityHandlerAccessTest {
   }
 
   @Nested
+  class Visibility {
+
+    @Test
+    void a_gate_with_only_call_checks_is_visible_to_all() {
+      ApplicationContext context = context(Handlers.class, AdminHandlers.class);
+
+      assertThat(gate(context, Handlers.class, "owned").visibleToAll()).isTrue();
+      assertThat(gate(context, Handlers.class, "postFiltered").visibleToAll()).isTrue();
+      assertThat(gate(context, AdminHandlers.class, "anything").visibleToAll()).isFalse();
+    }
+  }
+
+  @Nested
   class Denial_events {
 
     @Test
