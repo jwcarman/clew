@@ -358,6 +358,12 @@ it as he went, and followed it back out. That is the library's design:
 | Following the thread back | After a node is lost, another replays the journal and resumes the task at its first unfinished step |
 | Ariadne's ball, held outside the labyrinth | The shared task store (Redis or JDBC), which outlives any one node |
 
+## Acknowledgements
+
+Mutation testing runs on [PIT](https://pitest.org) with [Arcmutate](https://www.arcmutate.com),
+which reports surviving mutants on every pull request. Arcmutate provides clew's licence free of
+charge. Thank you.
+
 ## License
 
 [Apache License 2.0](LICENSE)
