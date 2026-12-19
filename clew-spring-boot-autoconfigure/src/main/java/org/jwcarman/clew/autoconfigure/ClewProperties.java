@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure;
 
 import java.time.Duration;
 import java.util.List;
+import org.jwcarman.clew.api.Theme;
 import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -83,9 +84,10 @@ public record ClewProperties(
    * @param mimeType the icon's MIME type, such as {@code image/png}; none by default
    * @param sizes the sizes the icon is available in, each {@code <width>x<height>} in positive
    *     whole numbers, such as {@code 48x48}, or {@code any}; none by default
-   * @param theme the theme the icon is meant for, {@code light} or {@code dark}; none by default
+   * @param theme the theme the icon is meant for, a {@link Theme}: {@code light}, {@code dark} or
+   *     {@code default} (not stated), in any case; not stated by default
    */
-  public record Icon(String src, String mimeType, @DefaultValue List<String> sizes, String theme) {}
+  public record Icon(String src, String mimeType, @DefaultValue List<String> sizes, Theme theme) {}
 
   /**
    * The HTTP transport.

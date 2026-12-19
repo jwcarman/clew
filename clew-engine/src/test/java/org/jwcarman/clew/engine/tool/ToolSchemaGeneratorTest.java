@@ -356,10 +356,11 @@ class ToolSchemaGeneratorTest {
     }
 
     @Test
-    void optional_parameter_is_described_by_its_element_type() {
+    void optional_parameter_is_described_by_its_element_type_or_null() {
       var schema = input("mixed");
 
-      assertThat(schema.at("/properties/units/type").asString()).isEqualTo("string");
+      assertThat(schema.at("/properties/units/type").valueStream().map(JsonNode::asString))
+          .containsExactly("string", "null");
     }
 
     @Test

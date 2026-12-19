@@ -116,7 +116,7 @@ class IconSourcesTest {
         "data:image/,x"
       })
   void a_src_that_is_not_a_https_with_host_or_an_image_data_uri_is_rejected(String src) {
-    assertThatThrownBy(() -> IconSources.icon("Tool method x.y", src, "", List.of(), ""))
+    assertThatThrownBy(() -> IconSources.icon("Tool method x.y", src, "", List.of(), Theme.DEFAULT))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Tool method x.y")
         .hasMessageContaining(" src")
@@ -126,8 +126,8 @@ class IconSourcesTest {
 
   @Test
   void a_src_that_is_not_a_uri_is_rejected_without_echoing_it_or_a_cause() {
-    assertThatThrownBy(
-            () -> IconSources.icon("Tool method x.y", "not a secret-token", "", List.of(), ""))
+    assertThatThrownBy(() ->
+            IconSources.icon("Tool method x.y", "not a secret-token", "", List.of(), Theme.DEFAULT))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("not a valid URI")
         .hasMessageNotContaining("secret-token")
@@ -183,20 +183,23 @@ class IconSourcesTest {
   }
 
   @Test
-  void a_theme_is_cleaned_in_the_message() {
-    assertThatThrownBy(() -> IconSources.icon("s", "https://a.test/i", null, null, "bad\ntheme"))
+  void a_size_is_cleaned_in_the_message() {
+    assertThatThrownBy(
+            () -> IconSources.icon("s", "https://a.test/i", null, List.of("bad\nsize"), null))
         .hasMessageNotContaining("\n");
-  }
-
-  @Test
-  void a_theme_other_than_light_or_dark_is_rejected() {
-    assertThatThrownBy(() ->
-            IconSources.icon("Tool method x.y", "https://a.test/i.png", "", List.of(), "sepia"))
-        .hasMessageContaining("sepia");
   }
 
   @Nested
   class Themes {
+
+    @Test
+    void a_property_theme_is_sent_as_its_wire_value_and_default_or_null_as_none() {
+      assertThat(IconSources.icon("s", "https://a.test/i", null, null, Theme.LIGHT).theme())
+          .isEqualTo("light");
+      assertThat(IconSources.icon("s", "https://a.test/i", null, null, Theme.DEFAULT).theme())
+          .isNull();
+      assertThat(IconSources.icon("s", "https://a.test/i", null, null, null).theme()).isNull();
+    }
 
     @Test
     void each_theme_constant_maps_to_its_wire_value_and_default_to_none() throws Exception {

@@ -458,15 +458,17 @@ public record Address(String street, String city, @Nullable String line2) {}
 
 An optional field that is not a primitive (an `Optional` or a `@Nullable`) may also be `null`: its
 schema admits `null` (`"type": ["string", "null"]`, say), in input and output schemas alike, so a
-result the mapper writes with `"line2": null` still validates. A field opted out only by
+result the mapper writes with `"line2": null` still validates. A top-level `Optional` or `@Nullable`
+tool parameter admits `null` too, unless it is mirrored into a header. `OptionalInt` and
+`OptionalLong` are described as `integer`, `OptionalDouble` as `number`. A field opted out only by
 `isRequired = OptBoolean.FALSE` is not made nullable.
 
 A result's schema is stricter about what it promises. A property is `required` there only if the
-mapper always writes it: the effective `@JsonInclude` is `ALWAYS`, or the field is a primitive
-under `NON_NULL`, `NON_ABSENT` or `NON_EMPTY`. A field the mapper may leave out is never listed.
-A bean property with a field initialiser is still required on input. `@JsonUnwrapped` is not
-handled; where the generated schema is wrong for a type, supply your own with
-`@ClewTool(inputSchema = "schemas/my-tool.json")`.
+mapper always writes it: the effective `@JsonInclude` (resolved in Jackson's order) is `ALWAYS`, or
+the field is a primitive under `NON_NULL`, `NON_ABSENT` or `NON_EMPTY`. A field the mapper may
+leave out is never listed. A bean property with a field initialiser is still required on input.
+`@JsonUnwrapped` is not handled; where the generated schema is wrong for a type, supply your own
+with `@ClewTool(inputSchema = "schemas/my-tool.json")`.
 
 ### Server identity and instructions
 
@@ -537,8 +539,8 @@ Startup fails, naming the handler or property, when an icon is invalid:
   or a `data:image/<subtype>[;params],<data>` URI with data, of at most 64 KiB in UTF-8 (it rides
   on every list result); a server icon's `src` is required;
 - a handler, and the server, may have at most 8 icons;
-- `@ClewIcon(theme)` is a `Theme`: `DEFAULT` (not stated, not sent), `LIGHT` or `DARK`; the
-  `clew.server.icons[n].theme` property is `light` or `dark`;
+- `theme` is a `Theme`: `DEFAULT` (not stated, not sent), `LIGHT` or `DARK`; the
+  `clew.server.icons[n].theme` property binds to it in any case (`light`, `DARK`, `default`);
 - each `sizes` entry is `<width>x<height>` in positive whole numbers, or `any`.
 
 Clients render an SVG image, which can carry script, and clew does not sanitise it. The server's

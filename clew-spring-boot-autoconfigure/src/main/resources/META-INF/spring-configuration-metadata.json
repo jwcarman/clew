@@ -99,8 +99,8 @@
     },
     {
       "name": "clew.server.icons[].theme",
-      "type": "java.lang.String",
-      "description": "The theme the icon is meant for, light or dark; none by default.",
+      "type": "org.jwcarman.clew.api.Theme",
+      "description": "The theme the icon is meant for: light, dark or default (not stated), in any case; not stated by default.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Icon"
     },
     {

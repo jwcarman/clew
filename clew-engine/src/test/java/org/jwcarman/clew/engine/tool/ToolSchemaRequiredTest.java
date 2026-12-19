@@ -367,6 +367,22 @@ class ToolSchemaRequiredTest {
     public OddCased oddCased(OddCased oddCased) {
       return oddCased;
     }
+
+    @ClewTool
+    public String shared(@Nullable Address home, Optional<Address> work, @Nullable Object any) {
+      return "";
+    }
+
+    @ClewTool
+    public String params(
+        Optional<String> nick,
+        @Nullable String alert,
+        @Spring.Nullable Address home,
+        Optional<Sky> sky,
+        OptionalInt limit,
+        int count) {
+      return "";
+    }
   }
 
   private static ToolSignature signature(String name) {
@@ -701,6 +717,66 @@ class ToolSchemaRequiredTest {
     }
 
     @Test
+    void optional_int_long_and_double_are_typed_as_numbers_that_admit_null() {
+      var schema = generator.outputSchema(signature("wide")).orElseThrow();
+      var wide = deref(schema, schema);
+      ObjectNode present = mapper.createObjectNode().put("big", 5).put("ratio", 1.5);
+      ObjectNode absent = mapper.createObjectNode().putNull("big").putNull("ratio");
+
+      assertThat(types(schema, wide.at("/properties/big"))).containsExactly("integer", "null");
+      assertThat(types(schema, wide.at("/properties/ratio"))).containsExactly("number", "null");
+      assertThat(compiled(schema).validate(present)).isEmpty();
+      assertThat(compiled(schema).validate(absent)).isEmpty();
+      assertThat(
+              compiled(schema)
+                  .validate(
+                      mapper.valueToTree(new Wide(OptionalLong.of(5), OptionalDouble.empty()))))
+          .isEmpty();
+    }
+
+    @Test
+    void an_optional_int_field_is_typed_as_an_integer_on_input() {
+      var schema = input("inventory");
+
+      var inventory = deref(schema, schema.at("/properties/inventory"));
+      assertThat(types(schema, inventory.at("/properties/count")))
+          .containsExactly("integer", "null");
+    }
+
+    @Test
+    void optional_and_nullable_top_level_parameters_admit_null() {
+      var schema = input("params");
+      ObjectNode nulls = mapper.createObjectNode().put("count", 1);
+      for (String name : List.of("nick", "alert", "home", "sky", "limit")) {
+        nulls.putNull(name);
+      }
+
+      assertThat(types(schema, schema.at("/properties/nick"))).containsExactly("string", "null");
+      assertThat(types(schema, schema.at("/properties/alert"))).containsExactly("string", "null");
+      assertThat(types(schema, schema.at("/properties/limit"))).containsExactly("integer", "null");
+      assertThat(types(schema, schema.at("/properties/home"))).containsExactly("object", "null");
+      assertThat(schema.at("/properties/sky/anyOf").valueStream().map(JsonNode::toString))
+          .containsExactly(
+              "{\"type\":\"string\",\"enum\":[\"CLEAR\",\"CLOUDY\"]}", "{\"type\":\"null\"}");
+      assertThat(types(schema, schema.at("/properties/count"))).containsExactly("integer");
+      assertThat(compiled(schema).validate(nulls)).isEmpty();
+      nulls.putNull("count");
+      assertThat(compiled(schema).validate(nulls)).isNotEmpty();
+    }
+
+    @Test
+    void a_nullable_parameter_of_a_shared_type_is_any_of_its_reference_and_null() {
+      var schema = input("shared");
+      ObjectNode nulls = mapper.createObjectNode().putNull("home").putNull("work").putNull("any");
+
+      assertThat(schema.at("/properties/home/anyOf").valueStream().map(JsonNode::toString))
+          .containsExactly("{\"$ref\":\"#/$defs/Address\"}", "{\"type\":\"null\"}");
+      assertThat(schema.at("/properties/any").has("type")).isFalse();
+      assertThat(schema.at("/properties/any").has("anyOf")).isFalse();
+      assertThat(compiled(schema).validate(nulls)).isEmpty();
+    }
+
+    @Test
     void null_is_still_rejected_where_the_field_is_not_nullable() {
       var schema = generator.outputSchema(signature("maybe")).orElseThrow();
       ObjectNode written = mapper.valueToTree(empty);
@@ -737,6 +813,22 @@ class ToolSchemaRequiredTest {
       var required = required(deref(output, output));
       assertThat(required.contains("primitive")).isEqualTo(primitive);
       assertThat(required.contains("wrapper")).isEqualTo(wrapper);
+    }
+
+    @Test
+    void a_config_override_on_the_bean_class_beats_its_json_include_as_in_binding() {
+      ObjectMapper overridden =
+          JsonMapper.builder()
+              .withConfigOverride(
+                  Lean.class,
+                  o -> o.setInclude(JsonInclude.Value.construct(JsonInclude.Include.ALWAYS, null)))
+              .build();
+      var output =
+          new ToolSchemaGenerator(overridden).outputSchema(signature("lean")).orElseThrow();
+
+      assertThat(overridden.writeValueAsString(new Lean(null, 1)))
+          .isEqualTo("{\"a\":null,\"n\":1}");
+      assertThat(required(deref(output, output))).containsExactlyInAnyOrder("a", "n");
     }
 
     @Test

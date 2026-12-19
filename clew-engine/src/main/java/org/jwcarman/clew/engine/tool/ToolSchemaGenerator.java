@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.tool;
 
+import com.github.victools.jsonschema.generator.CustomDefinition;
 import com.github.victools.jsonschema.generator.FieldScope;
 import com.github.victools.jsonschema.generator.OptionPreset;
 import com.github.victools.jsonschema.generator.SchemaBuilder;
@@ -23,11 +24,16 @@ import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.generator.SchemaVersion;
 import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
+import java.lang.reflect.Parameter;
 import java.lang.reflect.Type;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -71,8 +77,11 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Nullable: an {@code Optional} (of any kind) or {@code @Nullable} field that is not a primitive
  * may be read or written as {@code null}, so its schema admits {@code null} ({@code "type":
  * ["string", "null"]}, or a {@code -nullable} definition under {@code $defs}) in both the input and
- * the output schema. A field opted out only by {@code isRequired = OptBoolean.FALSE} is not made
- * nullable.
+ * the output schema; so does such a top-level parameter in the input schema ({@code "type": [<t>,
+ * "null"]}, or {@code anyOf} its schema and {@code null}), unless it is mirrored into a header,
+ * which cannot carry null. A field opted out only by {@code isRequired = OptBoolean.FALSE} is not
+ * made nullable. {@code OptionalInt} and {@code OptionalLong} are described as {@code integer},
+ * {@code OptionalDouble} as {@code number}.
  *
  * <p>Known gaps, where the schema can disagree with binding: {@code @JsonUnwrapped} is not handled,
  * so an unwrapped child may get a wrong {@code required} set; a {@code @Nullable} on a type
@@ -90,6 +99,17 @@ public final class ToolSchemaGenerator {
   private static final String DEFS = "$defs";
   private static final String REF = "$ref";
   private static final String TYPE = "type";
+  private static final String NULL = "null";
+
+  /** The JSON type each primitive {@code Optional} holds, which the generator does not know. */
+  private static final Map<Class<?>, String> OPTIONAL_PRIMITIVES =
+      Map.of(
+          OptionalInt.class,
+          "integer",
+          OptionalLong.class,
+          "integer",
+          OptionalDouble.class,
+          "number");
 
   /** The property name SEP-2243 uses to mirror an argument into an {@code Mcp-Param-*} header. */
   public static final String X_MCP_HEADER = "x-mcp-header";
@@ -184,6 +204,17 @@ public final class ToolSchemaGenerator {
     config.forFields().withIgnoreCheck(dropped);
     config.forFields().withRequiredCheck(required::isRequired);
     config.forFields().withNullableCheck(required::isNullable);
+    config
+        .forTypesInGeneral()
+        .withCustomDefinitionProvider((javaType, context) -> {
+          String type = OPTIONAL_PRIMITIVES.get(javaType.getErasedType());
+          return type == null
+              ? null
+              : new CustomDefinition(
+                  binding.createObjectNode().put(TYPE, type),
+                  CustomDefinition.DefinitionType.INLINE,
+                  CustomDefinition.AttributeInclusion.YES);
+        });
     return new SchemaGenerator(
         config
             .with(
@@ -232,11 +263,17 @@ public final class ToolSchemaGenerator {
   public ObjectNode inputSchema(ToolSignature sig) {
     SchemaBuilder builder = inputGenerator.buildMultipleSchemaDefinitions();
     Map<HandlerParameter, ObjectNode> references = new LinkedHashMap<>();
-    for (HandlerParameter parameter : sig.parameters()) {
+    Set<HandlerParameter> nullable = new HashSet<>();
+    Parameter[] declared = sig.handler().method().getParameters();
+    for (int i = 0; i < sig.parameters().size(); i++) {
+      HandlerParameter parameter = sig.parameters().get(i);
       if (parameter.isContext()) {
         continue;
       }
       references.put(parameter, builder.createSchemaReference(schemaType(parameter.type())));
+      if (RequiredFields.isNullable(declared[i])) {
+        nullable.add(parameter);
+      }
     }
     ObjectNode defs = builder.collectDefinitions(DEFS);
 
@@ -245,8 +282,15 @@ public final class ToolSchemaGenerator {
     ObjectNode properties = schema.putObject("properties");
     ArrayNode required = mapper.createArrayNode();
     references.forEach((parameter, reference) -> {
-      ObjectNode property =
-          parameter.header() == null ? reference : headerProperty(sig, parameter, reference, defs);
+      ObjectNode property;
+      if (parameter.header() != null) {
+        // Mirrored into a header, which cannot carry null: the argument is omitted instead.
+        property = headerProperty(sig, parameter, reference, defs);
+      } else if (nullable.contains(parameter)) {
+        property = withNull(reference);
+      } else {
+        property = reference;
+      }
       if (parameter.description() != null) {
         property.put("description", parameter.description());
       }
@@ -280,6 +324,30 @@ public final class ToolSchemaGenerator {
       schema.set(DEFS, defs);
     }
     return Optional.of(schema);
+  }
+
+  /**
+   * {@code property} admitting {@code null} too: {@code "type": [<t>, "null"]} when it states one
+   * type and no {@code enum} or {@code const}, else {@code anyOf} the property and {@code null}. A
+   * property with no {@code type}, such as one for {@code Object}, admits null already.
+   */
+  private ObjectNode withNull(ObjectNode property) {
+    JsonNode type = property.get(TYPE);
+    boolean restricted = property.has("enum") || property.has("const");
+    if (type != null && type.isString() && !restricted) {
+      ArrayNode types = property.putArray(TYPE);
+      types.add(type.asString());
+      types.add(NULL);
+      return property;
+    }
+    if (type == null && !property.has(REF) && !restricted) {
+      return property;
+    }
+    ObjectNode wrapped = mapper.createObjectNode();
+    ArrayNode anyOf = wrapped.putArray("anyOf");
+    anyOf.add(property);
+    anyOf.addObject().put(TYPE, NULL);
+    return wrapped;
   }
 
   /**

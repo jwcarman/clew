@@ -425,6 +425,27 @@ class ClewHintsAndIconsTest {
     }
 
     @Test
+    void a_server_icon_theme_binds_to_the_theme_enum_in_any_case() {
+      runner
+          .withPropertyValues(
+              "clew.server.icons[0].src=" + PNG,
+              "clew.server.icons[0].theme=DARK",
+              "clew.server.icons[1].src=" + PNG,
+              "clew.server.icons[1].theme=default")
+          .run(context -> {
+            assertThat(context.getBean(ClewProperties.class).server().icons().get(0).theme())
+                .isEqualTo(Theme.DARK);
+            JsonNode icons =
+                call(context, "server/discover")
+                    .get("_meta")
+                    .get("io.modelcontextprotocol/serverInfo")
+                    .get("icons");
+            assertThat(icons.get(0).get("theme").asString()).isEqualTo("dark");
+            assertThat(icons.get(1).has("theme")).isFalse();
+          });
+    }
+
+    @Test
     void a_server_icon_without_a_src_says_the_src_is_missing() {
       assertThat(
               startupFailure(runner.withPropertyValues("clew.server.icons[0].mime-type=image/png")))

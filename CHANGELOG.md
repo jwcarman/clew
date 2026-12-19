@@ -735,8 +735,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Optional` (`OptionalInt`, `OptionalLong`, `OptionalDouble`), has a `@Nullable` (JSpecify,
   Jakarta or Spring, matched by simple name) or has `@JsonProperty(isRequired = OptBoolean.FALSE)`,
   on the field, getter, setter or creator parameter. An `Optional` or non-primitive `@Nullable`
-  field also admits `null` in input and output schemas. A result's schema lists a property as
-  required only when the mapper always writes it.
+  field, or top-level parameter not mirrored into a header, also admits `null`; `OptionalInt` and
+  `OptionalLong` are `integer`, `OptionalDouble` is `number`. A result's schema lists a property
+  as required only when the mapper always writes it, by Jackson's inclusion rules.
 - `clew.server.instructions`: what `server/discover` tells clients about using the server. None
   by default; a blank value counts as none.
 - `serverInfo` on every response: results and errors, over JSON and SSE, carry the server's name,
@@ -748,10 +749,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Hint` (`DEFAULT`, `TRUE` or `FALSE`). Only stated hints are sent, as the tool's `annotations`.
 - Icons: a repeatable `@ClewIcon(src, mimeType, sizes, theme)` on tool, prompt, resource and
   resource-template methods, and `clew.server.icons[n].*` for the server (sent in
-  `server/discover`). `theme` is a `Theme` (`DEFAULT`, `LIGHT` or `DARK`). A `src` is an `https:`
-  URI with a host, no user information and a valid port, or a non-empty `data:image/...` URI of at
-  most 64 KiB in UTF-8; at most 8 icons per handler and for the server; an invalid icon fails
-  startup.
+  `server/discover`). `theme` is a `Theme` (`DEFAULT`, `LIGHT` or `DARK`), for the property too.
+  A `src` is an `https:` URI with a host, no user information and a valid port, or a non-empty
+  `data:image/...` URI of at most 64 KiB in UTF-8; at most 8 icons per handler and for the server;
+  an invalid icon fails startup.
 - `clew-benchmarks`, never published: JMH benchmarks of `tools/call` and `tools/list` through
   `ClewEngine.handle`, reporting average time per call. A workflow runs them on every push to
   `main` and flags a slowdown.

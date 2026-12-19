@@ -21,7 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.Theme;
@@ -37,8 +36,6 @@ public final class IconSources {
 
   /** The most icons a handler, or the server, may have: they ride on every list result. */
   public static final int MAX_ICONS = 8;
-
-  private static final Set<String> THEMES = Set.of("light", "dark");
 
   /** The most UTF-8 bytes a {@code data:} URI may have: it rides on every list result. */
   private static final int MAX_DATA_URI = 64 * 1024;
@@ -74,12 +71,15 @@ public final class IconSources {
                 icon.src(),
                 icon.mimeType(),
                 List.of(icon.sizes()),
-                wire(icon.theme())))
+                icon.theme()))
         .toList();
   }
 
   /** The theme as sent: {@code light} or {@code dark}, or null when it is not stated. */
   private static String wire(Theme theme) {
+    if (theme == null) {
+      return null;
+    }
     return switch (theme) {
       case DEFAULT -> null;
       case LIGHT -> "light";
@@ -102,22 +102,17 @@ public final class IconSources {
   }
 
   /**
-   * Returns one validated wire icon; an empty {@code mimeType}, {@code sizes} or {@code theme} is
-   * left out. A rejection names {@code subject} and the reason but never the {@code src}, which may
-   * be hostile or very large.
+   * Returns one validated wire icon; an empty {@code mimeType} or {@code sizes}, and a null or
+   * {@link Theme#DEFAULT} {@code theme}, are left out. A rejection names {@code subject} and the
+   * reason but never the {@code src}, which may be hostile or very large.
    *
    * @param subject starts the startup error, naming what declared the icon
    * @throws IllegalStateException if {@code src} is not a well-formed {@code https:} or {@code
-   *     data:} URI, a size is malformed, or {@code theme} is neither {@code light} nor {@code dark}
+   *     data:} URI, or a size is malformed
    */
   public static Icon icon(
-      String subject, String src, String mimeType, List<String> sizes, String theme) {
+      String subject, String src, String mimeType, List<String> sizes, Theme theme) {
     requireSafe(subject, src);
-    if (theme != null && !theme.isEmpty() && !THEMES.contains(theme)) {
-      throw new IllegalStateException(
-          "%s has the theme '%s', but a theme is 'light' or 'dark'"
-              .formatted(subject, printable(theme)));
-    }
     if (sizes != null) {
       sizes.forEach(size -> requireSize(subject, size));
     }
@@ -125,7 +120,7 @@ public final class IconSources {
         src,
         mimeType == null || mimeType.isEmpty() ? null : mimeType,
         sizes == null || sizes.isEmpty() ? null : List.copyOf(sizes),
-        theme == null || theme.isEmpty() ? null : theme);
+        wire(theme));
   }
 
   private static void requireSize(String subject, String size) {

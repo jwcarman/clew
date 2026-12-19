@@ -275,11 +275,12 @@ clew needs none of them as a dependency), or has `@JsonProperty(isRequired = Opt
 on the field, getter, setter or creator parameter as the mapper introspects them, so mixins
 count (a mixin's `@Nullable` must be a declaration annotation). An `Optional` or non-primitive
 `@Nullable` field also admits `null`, in input and output schemas, so what the mapper writes for
-it validates. An output schema lists a property as required only when the mapper always writes it:
-the effective `@JsonInclude` is `ALWAYS`, or it is a primitive under `NON_NULL`, `NON_ABSENT` or
-`NON_EMPTY`. Known
-gaps (`@JsonUnwrapped`, custom serializers) are in the generator's Javadoc; `@ClewTool(inputSchema)`
-supplies a schema by hand.
+it validates; so does such a top-level parameter, unless it is mirrored into a header.
+`OptionalInt`/`OptionalLong` are `integer` and `OptionalDouble` is `number`. An output schema lists
+a property as required only when the mapper always writes it: the effective `@JsonInclude`,
+resolved in Jackson's order (a class's config override beats its annotation), is `ALWAYS`, or it
+is a primitive under `NON_NULL`, `NON_ABSENT` or `NON_EMPTY`. Known gaps (`@JsonUnwrapped`, custom
+serializers) are in the generator's Javadoc; `@ClewTool(inputSchema)` supplies a schema by hand.
 
 **Server identity.** `clew.server.name`, `title` and `version` name the server; the version falls
 back to Boot's `BuildProperties`, then `0.0.0`. `clew.server.instructions` (none by default) is
@@ -303,7 +304,7 @@ and resource-template methods; `theme` is a `Theme` (`DEFAULT` = not stated, `LI
 enum like `Hint` so that adding a spec theme later stays compatible. A `src` is an `https:` URI with
 a host, no user information and a port no higher than 65535, or a
 `data:image/<subtype>[;params],<data>` URI with data, of at most 64 KiB in UTF-8; the
-`clew.server.icons[n].theme` property is `light` or `dark`; each size is `<W>x<H>` or `any`; a
+`clew.server.icons[n].theme` property binds to the same `Theme`; each size is `<W>x<H>` or `any`; a
 handler, and the server, have at most 8 icons. An invalid icon fails startup, with a message
 that names the handler or property and never echoes the `src`.
 

@@ -25,6 +25,7 @@ import java.lang.reflect.AnnotatedType;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -63,9 +64,10 @@ import tools.jackson.databind.introspect.BeanPropertyDefinition;
  * nullable: the mapper may read or write it as {@code null}, so its schema admits {@code null}.
  *
  * <p>For a result, a field is also optional unless the mapper always writes it: the effective
- * {@code @JsonInclude} (mapper default, class, the property type's config override, then property)
- * is {@code ALWAYS}, or the field is a primitive under {@code NON_NULL}, {@code NON_ABSENT} or
- * {@code NON_EMPTY}. Otherwise a null field would be omitted while its name is listed as required.
+ * {@code @JsonInclude} (mapper default, then the class's {@code @JsonInclude} overridden by the
+ * class's config override, then the property type's config override, then the property) is {@code
+ * ALWAYS}, or the field is a primitive under {@code NON_NULL}, {@code NON_ABSENT} or {@code
+ * NON_EMPTY}. Otherwise a null field would be omitted while its name is listed as required.
  */
 final class RequiredFields {
 
@@ -112,7 +114,35 @@ final class RequiredFields {
   }
 
   private static boolean isOptionalType(FieldScope field) {
-    return OPTIONALS.contains(field.getType().getErasedType());
+    return isOptional(field.getType().getErasedType());
+  }
+
+  /**
+   * Whether {@code type} is an {@code Optional}, {@code OptionalInt}, {@code OptionalLong} or
+   * {@code OptionalDouble}.
+   */
+  static boolean isOptional(Class<?> type) {
+    return OPTIONALS.contains(type);
+  }
+
+  /**
+   * Whether a handler parameter admits {@code null}: an {@code Optional} of any kind, or a
+   * non-primitive parameter with a {@code @Nullable}, as a declaration or type-use annotation.
+   */
+  static boolean isNullable(Parameter parameter) {
+    Class<?> type = parameter.getType();
+    if (isOptional(type)) {
+      return true;
+    }
+    if (type.isPrimitive()) {
+      return false;
+    }
+    for (Annotation annotation : parameter.getAnnotations()) {
+      if (isNullable(annotation)) {
+        return true;
+      }
+    }
+    return nullable(parameter.getAnnotatedType());
   }
 
   private Introspected introspected(Class<?> type) {
@@ -189,15 +219,16 @@ final class RequiredFields {
     MapperConfig<?> config = binding.serializationConfig();
     Class<?> type = bean.description().getBeanClass();
     Class<?> propertyType = field.getType().getErasedType();
-    JsonInclude.Value inclusion = config.getDefaultPropertyInclusion(type);
-    JsonInclude.Value onClass =
-        config
-            .getAnnotationIntrospector()
-            .findPropertyInclusion(config, bean.description().getClassInfo());
-    if (onClass != null) {
-      inclusion = inclusion.withOverrides(onClass);
-    }
-    // As Jackson's PropertyBuilder does: both the base and the property type are the property's.
+    // In Jackson's PropertyBuilder order: the bean class's config override beats its
+    // @JsonInclude, and both beat the mapper default.
+    JsonInclude.Value perType =
+        JsonInclude.Value.merge(
+            bean.description().findPropertyInclusion(JsonInclude.Value.empty()),
+            config.getDefaultPropertyInclusion(type, JsonInclude.Value.empty()));
+    JsonInclude.Value inclusion =
+        JsonInclude.Value.merge(config.getDefaultPropertyInclusion(), perType);
+    // Then the property type's config override: both the base and the property type are the
+    // property's, as PropertyBuilder passes them.
     inclusion = config.getDefaultInclusion(propertyType, propertyType, inclusion);
     for (BeanPropertyDefinition definition : bean.definitions(field)) {
       // A property the mapper cannot write (a lone setter) has no member to carry an inclusion.
