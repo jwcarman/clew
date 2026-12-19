@@ -1,0 +1,70 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.autoconfigure.observation;
+
+import io.micrometer.core.instrument.Meter;
+import io.micrometer.core.instrument.config.MeterFilter;
+import io.micrometer.core.instrument.distribution.DistributionStatisticConfig;
+import org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Bean;
+
+/**
+ * Gives {@code mcp.server.operation.duration} the histogram buckets the OpenTelemetry MCP semantic
+ * conventions advise, whatever the meter registry. Without them every registry would pick its own
+ * (or none), and dashboards built on the semantic conventions would not line up.
+ *
+ * <p>Boot applies {@link MeterFilter} beans to its meter registries. An application that wants
+ * other buckets declares its own bean named {@value #BEAN_NAME}, which replaces this one.
+ */
+@AutoConfiguration
+@ConditionalOnClass(MeterFilter.class)
+public class ClewMetricsAutoConfiguration {
+
+  /** The bean's name, which an application's own bucket filter takes to replace this one. */
+  static final String BEAN_NAME = "clewOperationDurationBuckets";
+
+  /** The advisory bucket boundaries of the semantic conventions, in seconds. */
+  static final double[] BOUNDARIES_SECONDS = {
+    0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300
+  };
+
+  private static final double NANOS_PER_SECOND = 1_000_000_000d;
+
+  @Bean(BEAN_NAME)
+  @ConditionalOnMissingBean(name = BEAN_NAME)
+  MeterFilter clewOperationDurationBuckets() {
+    // A timer's service level objectives are in nanoseconds, whatever unit it exports in.
+    double[] nanos = new double[BOUNDARIES_SECONDS.length];
+    for (int i = 0; i < nanos.length; i++) {
+      nanos[i] = BOUNDARIES_SECONDS[i] * NANOS_PER_SECOND;
+    }
+    DistributionStatisticConfig buckets =
+        DistributionStatisticConfig.builder().serviceLevelObjectives(nanos).build();
+    return new MeterFilter() {
+      @Override
+      public DistributionStatisticConfig configure(
+          Meter.Id id, DistributionStatisticConfig config) {
+        if (DefaultClewRequestObservationConvention.NAME.equals(id.getName())) {
+          return buckets.merge(config);
+        }
+        return config;
+      }
+    };
+  }
+}

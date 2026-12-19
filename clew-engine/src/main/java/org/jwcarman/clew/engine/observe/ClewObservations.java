@@ -76,8 +76,8 @@ public record ClewObservations(
 
   /**
    * Returns a new, unstarted observation of a task round or step, named by its kind. The task
-   * convention, or the default one, is set on it; a global convention registered for task contexts
-   * is not used.
+   * convention is used if there is one, else a global convention registered on the registry for
+   * task contexts, else the default one. A convention that returns a name renames both kinds.
    *
    * @param context the round or step
    */
@@ -85,9 +85,9 @@ public record ClewObservations(
     if (registry.isNoop()) {
       return Observation.NOOP;
     }
-    return Observation.createNotStarted(
-            DefaultClewTaskObservationConvention.nameOf(context.getKind()), () -> context, registry)
-        .observationConvention(task == null ? DEFAULT_TASK : task);
+    // A convention that gives no name leaves this one, which is the default convention's way.
+    context.setName(DefaultClewTaskObservationConvention.nameOf(context.getKind()));
+    return Observation.createNotStarted(task, DEFAULT_TASK, () -> context, registry);
   }
 
   /**
