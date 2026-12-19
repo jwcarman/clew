@@ -121,7 +121,7 @@ public final class CompletionHandlers {
       // Looks exactly like an argument nobody completes, so a gated completer does not show.
       LOG.atDebug()
           .setMessage("Completion of {} refused: the caller may not use its completer")
-          .addArgument(() -> ref.describe())
+          .addArgument(ref::describe)
           .log();
       return empty;
     }

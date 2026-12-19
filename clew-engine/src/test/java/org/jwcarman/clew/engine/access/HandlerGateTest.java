@@ -323,8 +323,8 @@ class HandlerGateTest {
 
     @Test
     void forbidden_is_in_the_server_error_range() {
-      assertThat(-32001).isEqualTo(ErrorCodes.FORBIDDEN);
-      assertThat("Forbidden").isEqualTo(ErrorCodes.FORBIDDEN_MESSAGE);
+      assertThat(ErrorCodes.FORBIDDEN).isEqualTo(-32001);
+      assertThat(ErrorCodes.FORBIDDEN_MESSAGE).isEqualTo("Forbidden");
     }
   }
 }
