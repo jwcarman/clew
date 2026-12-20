@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.observe;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.common.KeyValue;
 import io.micrometer.core.instrument.Meter;
@@ -27,6 +28,7 @@ import io.micrometer.core.instrument.observation.DefaultMeterObservationHandler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.GlobalObservationConvention;
 import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.tck.TestObservationRegistry;
 import io.micrometer.tracing.Span;
@@ -56,6 +58,7 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 import org.jwcarman.clew.engine.task.Lease;
@@ -437,6 +440,94 @@ class ObservationTest {
 
       assertThat(server.contextsBuiltForCounted()).isEqualTo(1);
       assertThat(server.stopped(ClewRequestObservationContext.class)).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Failing_handlers {
+
+    /** A handler of request observations that fails as it starts or as it stops one. */
+    private static ObservationHandler<ClewRequestObservationContext> failing(
+        boolean onStart, RuntimeException failure) {
+      return new ObservationHandler<>() {
+        @Override
+        public void onStart(ClewRequestObservationContext context) {
+          if (onStart) {
+            throw failure;
+          }
+        }
+
+        @Override
+        public void onStop(ClewRequestObservationContext context) {
+          if (!onStart) {
+            throw failure;
+          }
+        }
+
+        @Override
+        public boolean supportsContext(Observation.Context context) {
+          return context instanceof ClewRequestObservationContext;
+        }
+      };
+    }
+
+    private ObservedServer failingServer(boolean onStart, RuntimeException failure) {
+      ObservationRegistry registry = ObservationRegistry.create();
+      ObservedServer server = server(registry);
+      registry.observationConfig().observationHandler(failing(onStart, failure));
+      return server;
+    }
+
+    private static List<ILoggingEvent> errorsWith(ObservedServer server, Throwable failure) {
+      return server.logs.list.stream()
+          .filter(event -> event.getLevel() == Level.ERROR)
+          .filter(event ->
+              event.getThrowableProxy() != null
+                  && failure.getMessage().equals(event.getThrowableProxy().getMessage()))
+          .toList();
+    }
+
+    @Test
+    void a_failing_start_gets_one_internal_error() {
+      IllegalStateException failure = new IllegalStateException("the tracer is down");
+      ObservedServer server = failingServer(true, failure);
+
+      JsonRpcResponse response =
+          server.send("test/counted", "{}", server.client(ObservedServer.PLAIN));
+
+      assertThat(response).isInstanceOf(JsonRpcError.class);
+      assertThat(((JsonRpcError) response).code()).isEqualTo(-32603);
+      assertThat(errorsWith(server, failure)).hasSize(1);
+    }
+
+    @Test
+    void a_failing_stop_after_the_response_sends_nothing_more_and_is_logged() {
+      IllegalStateException failure = new IllegalStateException("the meter is full");
+      ObservedServer server = failingServer(false, failure);
+
+      // send asserts that exactly one response was sent.
+      JsonRpcResponse response =
+          server.send("test/counted", "{}", server.client(ObservedServer.PLAIN));
+
+      assertThat(response).isInstanceOf(JsonRpcResult.class);
+      assertThat(errorsWith(server, failure)).hasSize(1);
+    }
+
+    @Test
+    void a_failing_stop_does_not_hide_a_virtual_machine_error() {
+      IllegalStateException failure = new IllegalStateException("the meter is full");
+      ObservedServer server = failingServer(false, failure);
+      server.methods.register(
+          "test/error",
+          (params, ctx, sink) -> {
+            throw new StackOverflowError("deep");
+          });
+      RequestContext client = server.client(ObservedServer.PLAIN);
+
+      assertThatThrownBy(() -> server.send("test/error", "{}", client))
+          .isExactlyInstanceOf(StackOverflowError.class)
+          .hasMessage("deep");
+      assertThat(errorsWith(server, failure)).hasSize(1);
     }
   }
 

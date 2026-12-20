@@ -69,6 +69,25 @@ class GuardedSinkTest {
   }
 
   @Nested
+  class Finish {
+
+    @Test
+    void a_response_that_fails_to_finish_leaves_the_request_unanswered() {
+      GuardedSink failing =
+          new GuardedSink(
+              delegate,
+              r -> {
+                throw new IllegalStateException("cannot stamp");
+              });
+
+      assertThatThrownBy(() -> failing.tryRespond(result)).hasMessage("cannot stamp");
+
+      assertThat(failing.responded()).isFalse();
+      assertThat(delegate.events()).isEmpty();
+    }
+  }
+
+  @Nested
   class Cancel_requested {
 
     @Test

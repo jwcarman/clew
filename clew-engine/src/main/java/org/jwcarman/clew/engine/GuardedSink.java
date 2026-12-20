@@ -67,13 +67,20 @@ final class GuardedSink implements ResponseSink {
     }
   }
 
-  /** Sends the response unless the request already ended; returns whether this call sent it. */
+  /**
+   * Sends the response unless the request already ended; returns whether this call sent it. The
+   * request counts as answered once the response is finished and handed to the transport, even if
+   * the transport then fails to write it, since it may have written part; a failure to finish it
+   * leaves the request unanswered.
+   */
   public boolean tryRespond(JsonRpcResponse r) {
     requireOwner();
-    if (!responded.compareAndSet(false, true)) {
+    if (responded.get()) {
       return false;
     }
-    delegate.respond(finish.apply(r));
+    JsonRpcResponse finished = finish.apply(r);
+    responded.set(true);
+    delegate.respond(finished);
     return true;
   }
 
