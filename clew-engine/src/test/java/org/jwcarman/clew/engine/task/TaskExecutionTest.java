@@ -18,12 +18,14 @@ package org.jwcarman.clew.engine.task;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jwcarman.clew.engine.task.TaskFixtures.T0;
+import static org.jwcarman.clew.engine.task.TaskRunnerTest.awaitEnd;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -117,6 +119,30 @@ class TaskExecutionTest {
 
       assertThat(execution.renew(held -> null)).isFalse();
 
+      assertThat(execution.lease()).isEqualTo(OWN);
+    }
+
+    @Test
+    void a_renewal_while_a_write_is_in_flight_is_skipped() {
+      TaskExecution execution = execution();
+      AtomicBoolean renewed = new AtomicBoolean();
+      AtomicBoolean held = new AtomicBoolean();
+
+      execution.fenced(lease -> {
+        Thread renewer =
+            Thread.ofVirtual()
+                .start(() ->
+                    held.set(
+                        execution.renew(next -> {
+                          renewed.set(true);
+                          return RENEWED;
+                        })));
+        awaitEnd(renewer);
+        return true;
+      });
+
+      assertThat(held).isTrue();
+      assertThat(renewed).isFalse();
       assertThat(execution.lease()).isEqualTo(OWN);
     }
 

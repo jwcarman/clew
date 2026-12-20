@@ -43,6 +43,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.Progress;
@@ -2156,6 +2158,127 @@ class TaskRunnerTest {
       assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(stored().journal()).hasSize(1);
       assertThat(warnings()).isEmpty();
+    }
+
+    static List<Lease> anotherLease() {
+      Instant later = T0.plus(LEASE.multipliedBy(2));
+      return List.of(
+          new Lease(NODE_B, later, TaskIds.newId()), new Lease(NODE_A, later, "token-2"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("anotherLease")
+    void a_renewal_that_threw_while_another_lease_was_stored_stops_the_execution(Lease other)
+        throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      AtomicBoolean thrown = new AtomicBoolean();
+      // Another lease is stored before the renewal reaches the store, which then throws.
+      store.beforeUpdate(id -> {
+        if (thrown.compareAndSet(false, true)) {
+          store.moveLease(ID, other);
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+      threads.joinAll();
+
+      assertThat(thrown).isTrue();
+      assertThat(work.interrupted).isTrue();
+      assertThat(runner.isRunning(ID)).isFalse();
+      assertThat(store.attempts(Write.SETTLE)).isZero();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(other);
+    }
+
+    /**
+     * Starts the task whose journal write stalls in the store until {@code release}, and {@code
+     * OTHER}, which blocks; returns once the write is stalled. The stalled task's work waits for
+     * {@code finish} once its step is recorded.
+     */
+    private Blocking stallOneWrite(
+        CountDownLatch release, CountDownLatch stepped, CountDownLatch finish)
+        throws InterruptedException {
+      CountDownLatch stalled = new CountDownLatch(1);
+      AtomicReference<Thread> writer = new AtomicReference<>();
+      store.beforeUpdate(id -> {
+        if (Thread.currentThread() == writer.get()) {
+          stalled.countDown();
+          awaitQuietly(release);
+        }
+      });
+      startTask(
+          runner,
+          (task, ctx) -> {
+            writer.set(Thread.currentThread());
+            ctx.step("one", String.class, () -> "a");
+            writer.set(null);
+            stepped.countDown();
+            awaitQuietly(finish);
+            return RESULT;
+          });
+      Blocking other = new Blocking();
+      TaskRecord otherTask = claimed(OTHER, NODE_A, TakeoverPolicy.RESUME);
+      store.create(otherTask);
+      runner.start(otherTask, other);
+      other.started.await();
+      stalled.await();
+      return other;
+    }
+
+    @Test
+    void a_write_stalled_in_the_store_does_not_hold_back_another_executions_renewal()
+        throws InterruptedException {
+      CountDownLatch release = new CountDownLatch(1);
+      CountDownLatch finish = new CountDownLatch(1);
+      Blocking other = stallOneWrite(release, new CountDownLatch(1), finish);
+      try {
+        clock.advance(HEARTBEAT);
+        Thread beater = Thread.ofPlatform().start(heartbeat::beat);
+        boolean beatEnded = beater.join(Duration.ofSeconds(5));
+        Lease otherLease = store.get(OTHER).orElseThrow().lease();
+
+        assertThat(beatEnded).isTrue();
+        assertThat(otherLease.expiresAt()).isEqualTo(T0.plus(HEARTBEAT).plus(LEASE));
+        // The busy execution is skipped this tick; its lease is left as it was.
+        assertThat(stored().lease().expiresAt()).isEqualTo(T0.plus(LEASE));
+      } finally {
+        release.countDown();
+        finish.countDown();
+        other.release.countDown();
+      }
+    }
+
+    @Test
+    void a_busy_execution_renews_on_a_later_tick_once_its_write_returns()
+        throws InterruptedException {
+      CountDownLatch release = new CountDownLatch(1);
+      CountDownLatch stepped = new CountDownLatch(1);
+      CountDownLatch finish = new CountDownLatch(1);
+      Blocking other = stallOneWrite(release, stepped, finish);
+      try {
+        clock.advance(HEARTBEAT);
+        Thread beater = Thread.ofPlatform().start(heartbeat::beat);
+        assertThat(beater.join(Duration.ofSeconds(5))).isTrue();
+        release.countDown();
+        stepped.await();
+
+        clock.advance(HEARTBEAT);
+        heartbeat.beat();
+
+        assertThat(stored().lease())
+            .isEqualTo(new Lease(NODE_A, T0.plus(HEARTBEAT.multipliedBy(2)).plus(LEASE), TOKEN));
+        assertThat(stored().journal()).hasSize(1);
+      } finally {
+        release.countDown();
+        finish.countDown();
+        other.release.countDown();
+      }
+      threads.joinAll();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
     }
   }
 

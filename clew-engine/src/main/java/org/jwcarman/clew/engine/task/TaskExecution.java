@@ -34,7 +34,8 @@ import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
  *
  * <p>The lease fences the execution's writes: a write applies only while the stored lease is this
  * execution's own. The execution holds exactly one lease, and a lock serializes its renewal against
- * the execution's fenced writes, so a write is never made under a lease a renewal is replacing.
+ * the execution's fenced writes, so a write is never made under a lease a renewal is replacing. A
+ * renewal skips an execution whose write is in flight rather than wait for it.
  */
 final class TaskExecution {
 
@@ -120,15 +121,20 @@ final class TaskExecution {
   }
 
   /**
-   * Renews the lease, holding the lock, so no fenced write is made while the lease is replaced.
+   * Renews the lease, holding the lock, so no fenced write is made while the lease is replaced. An
+   * execution whose lock is held, by a write in flight, is not renewed now: the heartbeat does not
+   * wait on one execution's store call to renew the others, and the next heartbeat tries again.
    *
    * @param renewal the store call, given the lease held; the lease the store now holds for this
    *     execution, or null if it holds none of this execution's; what it throws leaves the lease as
    *     it was
-   * @return whether the execution still holds the task
+   * @return whether the execution still holds the task, as far as it knows: true, too, when it was
+   *     busy and not renewed
    */
   boolean renew(UnaryOperator<Lease> renewal) {
-    lock.lock();
+    if (!lock.tryLock()) {
+      return true;
+    }
     try {
       Lease stored = renewal.apply(lease);
       if (stored == null) {

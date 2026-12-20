@@ -948,8 +948,9 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /**
-   * Renews the execution's lease; one that finds the task cancelled, expired or under another lease
-   * stops the execution. A renewal whose outcome the store leaves unknown is resolved by {@link
+   * Renews the execution's lease, unless a write of the execution is in flight, which the next
+   * heartbeat waits out; one that finds the task cancelled, expired or under another lease stops
+   * the execution. A renewal whose outcome the store leaves unknown is resolved by {@link
    * #renewed}.
    */
   private void renew(TaskExecution execution) {
