@@ -78,7 +78,8 @@ task until its ttl.
   unknown, expired or owned by another caller gets the same -32602 "Task not found".
   `tasks/result` and `tasks/list` are not methods.
 - Progress reported inside a task becomes its status message, not a notification, written at most
-  once per `clew.tasks.status-interval`. A failed task's status message is its error's message.
+  once per `clew.tasks.status-interval`; a write the store fails on is dropped with a warning and
+  the task goes on. A failed task's status message is its error's message.
 
 A returned value, a `ClewToolException`, a translated exception, an argument error and any other
 unexpected exception complete the task with a `CallToolResult` (an `isError` one for the failures,
@@ -308,6 +309,17 @@ each as a single conditional write. It has eleven methods:
 | `resume` | Resumes a task waiting for input with the client's answer |
 | `cancel` | Cancels a task that is not final |
 | `countActive` | Counts the active tasks, the owner's and the total, for the caps |
+
+**When the store fails.** An operation may throw any `RuntimeException` when its backend fails,
+and clew then treats its outcome as unknown:
+
+- A journal write or a settle is retried while the lease lasts. If it still fails, it is logged at
+  WARN, the execution stops, and its lease lapses into a takeover.
+- A claim, resume or lease renewal is read back to learn whether it applied.
+- A status update is dropped with a warning; the task goes on.
+- A task that was created but could not start is failed.
+- Any other failure, such as a `get` or a `create`, reaches the transport, which answers the
+  request with an internal error (-32603).
 
 Declare a `TaskStore` bean to use one, and run `TaskStoreContract` from `clew-task-tck` against it:
 it pins every guard, exact comparison of owners and keys, four races run 200 times each, expired

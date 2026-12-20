@@ -45,6 +45,12 @@ import tools.jackson.databind.node.ArrayNode;
  * <p>A task's owner is an opaque key: a store compares it exactly, character for character (no case
  * folding, trimming or accent folding), and null, the anonymous owner, matches only null.
  *
+ * <p>Failure: an operation may throw any {@link RuntimeException} when its backend fails, and clew
+ * then treats the operation's outcome as unknown. A write under the lease is retried while the
+ * lease lasts; a claim, resume or lease renewal is read back to learn whether it applied; a status
+ * report is dropped; anything else still unknown is left to the lease, which lapses into a
+ * takeover. A failure where clew can do none of these, such as a {@link #get}, fails the request.
+ *
  * <p>The names of {@link TaskState} and {@link TakeoverPolicy} are stored, so they are frozen: a
  * store may keep them as text.
  *

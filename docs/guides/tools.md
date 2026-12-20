@@ -273,8 +273,13 @@ clew.tools.validate-output=false
   cannot resolve) fails startup naming the tool. References are never fetched, so a remote or
   file `$ref` fails startup.
 - Patterns run as written with the JDK's `java.util.regex`, so keep them free of catastrophic
-  backtracking (linters such as Sonar flag the dangerous ones). A number a double cannot hold
-  (`1e400`) is "number is out of range", and non-finite numbers are rejected.
+  backtracking (linters such as Sonar flag the dangerous ones). A tool that takes a regex from the
+  client runs a pattern the client controls, so bound the input's length or use a linear-time
+  engine such as RE2/J. A number a double cannot hold (`1e400`) is "number is out of range", and
+  non-finite numbers are rejected.
+- The validator's `json-pointer`, `relative-json-pointer`, `uri-template` and `hostname` format
+  checks can overflow the stack on a very long value, a known issue of the networknt validator, so
+  keep argument values sensibly bounded (`@Size` or `maxLength`).
 - The work of one call is bounded: it stops once one list of errors holds 10,000, or 1,000,000
   errors were built in all, so a huge failing argument costs bounded memory and time while a large
   valid one passes.

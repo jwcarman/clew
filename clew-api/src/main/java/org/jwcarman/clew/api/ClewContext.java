@@ -115,6 +115,8 @@ public interface ClewContext {
    * Reports progress to the client, if the request asked for it with a {@code progressToken};
    * otherwise does nothing. A value not greater than the last one reported is dropped with a
    * warning, since progress must increase, and a report after the request was cancelled is dropped.
+   * Inside a task, progress becomes the task's status message instead; a status write the task
+   * store fails on is dropped with a warning, and the handler goes on.
    *
    * @throws IllegalStateException if called from any thread other than the handler's own, or, with
    *     a {@code progressToken}, after the request has ended

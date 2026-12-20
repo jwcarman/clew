@@ -13,7 +13,8 @@ it with 202, stdio drops it). A handler answers with its result, or by throwing 
 other exceptions into the errors their guides describe. An exception that still leaves clew's
 engine is answered by the transport with one internal error (-32603) that carries the request's
 id, and logged at ERROR. An `Error` is never caught: it ends the request's thread, and the request
-may go unanswered. `notifications/cancelled` is accepted and ignored on both: cancel a
+may go unanswered (over HTTP it is held until `clew.http.request-timeout`, or with `0` until the
+client disconnects). `notifications/cancelled` is accepted and ignored on both: cancel a
 task with `tasks/cancel` (see [Tasks and Task Stores](tasks.md)).
 
 ## Streamable HTTP
@@ -61,8 +62,8 @@ MDC) reaches the handler.
 **An exception that leaves the engine.** It is handed to Spring MVC, and an exception handler of
 clew's own controller, which applies to that controller only, answers it with the internal error,
 HTTP 200, through the same server info and writing as any other response. Once the response has
-switched to a stream, nothing more can be written to it, so the stream just ends. Your other
-controllers keep Spring Boot's default error handling.
+switched to a stream, the internal error for the request's id is the stream's last event and the
+stream ends normally. Your other controllers keep Spring Boot's default error handling.
 
 **Cancellation and the timeout.** A plain call is cancelled when its stream closes (the client
 disconnects or the exchange fails) or when `clew.http.request-timeout` passes. Either way the
@@ -72,7 +73,8 @@ with is logged at DEBUG only.
 `clew.http.request-timeout` is the one timeout of the MCP endpoint: it overrides
 `spring.mvc.async.request-timeout`, which does not apply to it. The time is counted from the
 start of the request, and when the response switches to a stream, the stream gets the time that is
-left, not a fresh timeout. Set `0` for none.
+left, not a fresh timeout. Set `0` for none: a request is then held until it is answered or the
+client disconnects.
 
 **Identity.** The caller is what the `ClewIdentityResolver` makes of the servlet request: by
 default its user principal, or the validated token under [`clew-oauth2`](security.md). Declare a

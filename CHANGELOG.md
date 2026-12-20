@@ -251,8 +251,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   -32022), 404 for an unknown method (-32601) and 200 for the server's own errors.
 - One edge per transport for an exception that leaves the engine: over HTTP it goes to Spring MVC,
   and an exception handler on clew's controller alone answers it with -32603 and the request's
-  `id`; over stdio the request thread writes that -32603 line. Both log it once at ERROR, and
-  neither answers a cancelled request. An `Error` is never caught.
+  `id`; over stdio the request thread writes that -32603 line. Once an HTTP response has switched
+  to SSE, that -32603 is the stream's last event and the stream ends normally. Both log it once at
+  ERROR, and neither answers a cancelled request. An `Error` is never caught: it ends its thread,
+  and a task it leaves is left to its lease.
 - Request envelope checks on the Streamable HTTP transport, all before dispatch: every request
   must carry `_meta` with `io.modelcontextprotocol/protocolVersion` and
   `io.modelcontextprotocol/clientCapabilities` (an object; `clientInfo` stays optional), and a
@@ -439,7 +441,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Progress reported inside a task becomes its status message, not a notification, written at
   most once per `clew.tasks.status-interval`; a report within the interval is dropped, and so is
   one made while a resumed or taken-over handler replays its journal, so the status never goes
-  back. A failed task's status message is its error's message.
+  back. A status write the store fails on is dropped with one WARN and counts toward the interval.
+  A failed task's status message is its error's message.
 - Takeover. The node running a task holds a lease that a heartbeat renews. The heartbeat never
   waits on one task's store call: a renewal that finds a write of the task in flight is made by
   that write before it lets go, so a task that writes all the time keeps its lease. A `tasks/get` or
@@ -463,6 +466,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its lease until it expires and is then failed, since its work must not be replayed. Under Spring
   Boot the runner closes as the context stops, after the web server and before the Redis connection
   factory, so the store can still release the leases.
+- Store failures. A store operation may throw any `RuntimeException`, and clew treats its outcome
+  as unknown: a journal write or a settle is retried while the lease lasts, a claim, resume or
+  renewal is read back, a status update is dropped, a task created but unable to start is failed,
+  and anything else still unknown is left to the lease. A `get` or `create` that throws reaches
+  the transport, which answers -32603.
 - Attempt limit. A task is started at most `clew.tasks.max-attempts` times: its first execution
   counts, and so does every start after it has run, whether its node crashed (the lease expires) or
   shut down gracefully (the lease is released): both count. A start past the limit fails the task
@@ -808,8 +816,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   turns it off. Each schema is compiled once at startup, and one the validator rejects (a bad
   `pattern`, a `$ref` it cannot resolve) fails startup naming the tool. References are never
   fetched: a remote or file `$ref` fails startup. Patterns run as written with the JDK's regex
-  engine. `format` is asserted (an invalid `format: regex` value is a violation), and a number
-  too large for a double (`1e400`) is "number is out of range"; non-finite numbers are rejected.
+  engine; the tools guide covers client-supplied regexes and the networknt format checks that can
+  overflow the stack on very long values. `format` is asserted (an invalid `format: regex` value
+  is a violation), and a number too large for a double (`1e400`) is "number is out of range";
+  non-finite numbers are rejected.
   A call stops once one list of errors (its own, or one `anyOf`, `oneOf`, `not` or `if` branch's)
   holds 10,000, or once 1,000,000 errors were built in all (discarded branches included), with
   "too many violations; checking stopped" followed by those found, so a huge failing argument
