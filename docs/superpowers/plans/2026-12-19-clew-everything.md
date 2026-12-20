@@ -17,7 +17,8 @@ GitHub release, a workflow builds both apps natively for linux/amd64 and linux/a
 builds) and pushes two multi-arch images to ghcr.io. It never blocks the Maven release.
 
 **Tech Stack:** Java 25, Spring Boot 4.2, clew's two starters, GraalVM Liberica NIK 25 through
-`native-maven-plugin`, GitHub Actions, Docker buildx and `actions/attest-build-provenance`.
+`native-maven-plugin`, Spring Boot's `build-image` goal with Paketo buildpacks, GitHub Actions,
+`docker buildx imagetools` and `actions/attest-build-provenance`.
 
 **Spec:** roadmap row 10a in `docs/superpowers/plans/2026-12-17-clew-roadmap.md` (James,
 2026-12-19), and the decisions below.
@@ -32,7 +33,7 @@ or remove API this plan names. Re-check every API name here against main before 
 | D1 | Module layout | Three modules (core, stdio, http). The transport is fixed at image build time, so two apps share one handler module. |
 | D2 | The roadmap's "tool hidden by method security" | **Leave it out.** Over stdio and in an unauthenticated container, every caller is `ClewIdentity.ANONYMOUS`, so a hidden tool is simply never seen, and there's nothing to demonstrate. The docs page points to `examples/secured`, which shows it with a real identity provider. |
 | D3 | Distribution | **Containers only** (James, 2026-12-19). No downloadable binaries; they can be added later from the same `everything` acceptance leg if anyone asks. Docker covers macOS (Apple silicon and Intel), Windows and Linux. Runners: `ubuntu-24.04` and `ubuntu-24.04-arm`. |
-| D4 | Images | Two images, both native, each for linux/amd64 and linux/arm64 (James, 2026-12-19; no JVM variants): `ghcr.io/jwcarman/clew-everything` (HTTP, port 8080) and `ghcr.io/jwcarman/clew-everything-stdio` (run with `docker run -i --rm`). Tags `<version>` and `latest`. Base `gcr.io/distroless/base-debian12`, non-root user 65532. Provenance from GitHub artifact attestations; no cosign keys. |
+| D4 | Images | Two images, both native, each for linux/amd64 and linux/arm64 (James, 2026-12-19; no JVM variants): `ghcr.io/jwcarman/clew-everything` (HTTP, port 8080) and `ghcr.io/jwcarman/clew-everything-stdio` (run with `docker run -i --rm`). Tags `<version>` and `latest`. Built the way most Spring users build theirs (James, 2026-12-20): `./mvnw -Pnative spring-boot:build-image`, Paketo buildpacks (Liberica NIK inside the builder) on Paketo's tiny run image, which runs as a non-root user. No Dockerfiles. Provenance from GitHub artifact attestations; no cosign keys. |
 | D5 | JVM vs native | No JVM images. The docs show a JVM-vs-native table (startup time, memory) measured by `native-acceptance.sh`, which already builds both (James, 2026-12-19). |
 | D6 | Theme and names | A small labyrinth domain to match the brand (Ariadne's thread). The tool names are in Task 1. Rename freely; the names are the only thing a user types. |
 | D7 | Task store | In-memory. Tasks show progress, cancel and steps, but don't survive a restart. The docs say so and point to `examples/tasks` for durable stores. |
@@ -184,9 +185,11 @@ The handler set. Each row is one handler and shows the feature named in its last
 
 **Files:**
 - Create: `.github/workflows/everything.yml`.
-- Create: `examples/everything/everything-http/Dockerfile` and
-  `examples/everything/everything-stdio/Dockerfile`: distroless base, the binary copied in,
-  `USER 65532`, `ENTRYPOINT ["/<binary>"]`; the HTTP one also `EXPOSE 8080`.
+- Modify: `examples/everything/everything-http/pom.xml` and
+  `examples/everything/everything-stdio/pom.xml`: `spring-boot-maven-plugin`'s `image` settings
+  (name, and `BP_NATIVE_IMAGE` through the native profile) so `spring-boot:build-image` builds the
+  native image. No Dockerfiles (D4). Any property a `@Conditional` reads goes in the AOT step's
+  JVM arguments, since native images fix conditions at build time.
 
 **Interfaces:**
 - Images `ghcr.io/jwcarman/clew-everything` and `ghcr.io/jwcarman/clew-everything-stdio`, tags
@@ -195,9 +198,10 @@ The handler set. Each row is one handler and shows the feature named in its last
 - [ ] **Step 1:** write the workflow:
   - triggers: `release: published`, and `workflow_dispatch` with a `dry-run` boolean input that
     builds and tests everything and pushes nothing;
-  - a matrix job per D3 runner builds both apps with
-    `./native-acceptance.sh --no-mise --leg everything`, so each binary is tested before it ships,
-    then builds and pushes the two per-arch images;
+  - a matrix job per D3 runner tests both apps with
+    `./native-acceptance.sh --no-mise --leg everything`, then builds the two per-arch images with
+    `./mvnw -Pnative spring-boot:build-image` (`build-image` builds for the runner's own
+    architecture) and pushes them;
   - a final job joins each image's two architectures with `docker buildx imagetools create` and
     attests both with `actions/attest-build-provenance`;
   - permissions: `contents: read`, `packages: write`, `id-token: write`, `attestations: write`,
