@@ -47,7 +47,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -71,12 +70,11 @@ class ElicitationFormTest {
     LARGE
   }
 
+  record Undescribed(String trail, int partySize) {}
+
   record Titled(
-      @ClewParam(title = "Full name", description = "As on your passport") String name,
+      @Schema(title = "Full name", description = "As on your passport") String name,
       @Schema(title = "Years", description = "How old") int age,
-      @ClewParam(title = "Winner", description = "from clew")
-          @Schema(title = "Loser", description = "from swagger")
-          String both,
       String plain) {}
 
   record Bounded(
@@ -129,17 +127,20 @@ class ElicitationFormTest {
   record Backwards(@Size(min = 5, max = 2) String name) {}
 
   record Placeheld(
-      @ClewParam(title = "${form.title}", description = "About ${form.title}") String name) {}
+      @Schema(title = "${form.title}", description = "About ${form.title}") String name) {}
 
   record PrimitiveNullable(@Nullable int count) {}
 
   record Hidden(String name, @JsonIgnore @Nullable String secret) {}
 
-  record Sized(@Size(max = 10) String name, @Email String email, @Min(2) int rating) {}
+  record Sized(
+      @Schema(description = "The name") @Size(max = 10) String name,
+      @Schema(description = "The email") @Email String email,
+      @Schema(description = "The rating") @Min(2) int rating) {}
 
   static class Tools {
-    @ClewTool
-    public String sized(Sized value) {
+    @ClewTool(description = "Sized")
+    public String sized(@Schema(description = "The value") Sized value) {
       return value.name();
     }
   }
@@ -174,7 +175,7 @@ class ElicitationFormTest {
   class Titles_and_descriptions {
 
     @Test
-    void titles_and_descriptions_reach_the_form() {
+    void a_schema_title_on_a_record_component_reaches_the_elicited_form() {
       assertThat(property(Titled.class, "name"))
           .isEqualTo(
               json(
@@ -186,15 +187,15 @@ class ElicitationFormTest {
     }
 
     @Test
-    void clew_param_wins_over_a_swagger_schema() {
-      assertThat(property(Titled.class, "both"))
-          .isEqualTo(
-              json("{\"type\":\"string\",\"title\":\"Winner\",\"description\":\"from clew\"}"));
+    void an_unannotated_component_has_only_its_type() {
+      assertThat(property(Titled.class, "plain")).isEqualTo(json("{\"type\":\"string\"}"));
     }
 
     @Test
-    void an_unannotated_component_has_only_its_type() {
-      assertThat(property(Titled.class, "plain")).isEqualTo(json("{\"type\":\"string\"}"));
+    void an_elicited_record_needs_no_descriptions() {
+      assertThat(property(Undescribed.class, "trail")).isEqualTo(json("{\"type\":\"string\"}"));
+      assertThat(property(Undescribed.class, "partySize"))
+          .isEqualTo(json("{\"type\":\"integer\"}"));
     }
   }
 
@@ -216,8 +217,10 @@ class ElicitationFormTest {
       assertThat(property(Bounded.class, "sizes"))
           .isEqualTo(
               json(
-                  "{\"type\":\"array\",\"items\":{\"type\":\"string\","
-                      + "\"enum\":[\"SMALL\",\"LARGE\"]},\"minItems\":1,\"maxItems\":2}"));
+                  "{\"type\":\"array\",\"items\":{\"anyOf\":["
+                      + "{\"const\":\"SMALL\",\"title\":\"SMALL\"},"
+                      + "{\"const\":\"LARGE\",\"title\":\"LARGE\"}]},"
+                      + "\"minItems\":1,\"maxItems\":2}"));
     }
 
     @Test
@@ -239,7 +242,7 @@ class ElicitationFormTest {
       assertThat(schema.at("/properties/flag")).isEqualTo(json("{\"type\":\"boolean\"}"));
       // A default that is no number, or no value of the enum, is not offered.
       assertThat(schema.at("/properties/notANumber")).isEqualTo(json("{\"type\":\"integer\"}"));
-      assertThat(keywords(schema.at("/properties/notAValue"))).containsExactly("type", "enum");
+      assertThat(keywords(schema.at("/properties/notAValue"))).containsExactly("type", "oneOf");
     }
 
     @ParameterizedTest
@@ -432,7 +435,7 @@ class ElicitationFormTest {
   class Placeholders {
 
     @Test
-    void clew_param_text_resolves_placeholders_as_tool_descriptions_do() {
+    void schema_text_resolves_placeholders_as_tool_descriptions_do() {
       ElicitationShape shape =
           ElicitationShape.of(
               Placeheld.class,
@@ -458,7 +461,7 @@ class ElicitationFormTest {
       assertThatThrownBy(() -> ElicitationShape.of(Placeheld.class, BINDING, failing, generator))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessageContaining(Placeheld.class.getName())
-          .hasMessageContaining("@ClewParam title of component 'name'")
+          .hasMessageContaining("@Schema title of component 'name'")
           .hasMessageContaining("no value for form.title");
     }
 
@@ -563,7 +566,9 @@ class ElicitationFormTest {
     @Test
     void a_required_component_is_still_required() {
       assertThat(rejection(Leaving.class, "{\"required\":[\"SMALL\"]}"))
-          .isEqualTo("must is required");
+          .isEqualTo(
+              "The elicited content does not match the requested schema:"
+                  + " /must: required property 'must' not found");
     }
 
     @Test

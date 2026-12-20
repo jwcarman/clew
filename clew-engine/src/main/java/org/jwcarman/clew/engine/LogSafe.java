@@ -35,16 +35,20 @@ public final class LogSafe {
 
   /**
    * Returns {@code value} stripped of control characters and cut to {@code maxLength} characters,
-   * followed by {@code ...} when it was cut.
+   * followed by {@code ...} when it was cut. A value that loses nothing and fits is returned
+   * itself, so the usual one costs no copy.
    */
   public static String clientString(String value, int maxLength) {
     if (value == null) {
       return "null";
     }
+    if (value.length() <= maxLength && keepsEverything(value)) {
+      return value;
+    }
     StringBuilder safe = new StringBuilder(Math.min(value.length(), maxLength));
     for (int i = 0; i < value.length(); i++) {
       char c = value.charAt(i);
-      if (Character.isISOControl(c) || c == '\u2028' || c == '\u2029') {
+      if (dropped(c)) {
         continue;
       }
       if (safe.length() == maxLength) {
@@ -53,5 +57,20 @@ public final class LogSafe {
       safe.append(c);
     }
     return safe.toString();
+  }
+
+  /** Whether no character of {@code value} is dropped, checked without a stream or a copy. */
+  private static boolean keepsEverything(String value) {
+    for (int i = 0; i < value.length(); i++) {
+      if (dropped(value.charAt(i))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Whether {@code c} is a control character or a Unicode line separator. */
+  private static boolean dropped(int c) {
+    return Character.isISOControl(c) || c == '\u2028' || c == '\u2029';
   }
 }

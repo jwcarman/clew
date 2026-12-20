@@ -16,8 +16,8 @@
 
 package org.jwcarman.clew.smoke;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewPromptTemplate;
 import org.jwcarman.clew.api.ClewPromptTemplates;
@@ -33,8 +33,8 @@ public class SmokePrompts {
     this.greeting = templates.load("prompts/greeting.txt");
   }
 
-  @ClewPrompt(name = "greeting", description = "Greets someone by name")
-  public String greeting(@ClewParam(description = "Who to greet") String name) {
+  @ClewPrompt(description = "Greets someone by name")
+  public String greeting(@Schema(description = "Who to greet") String name) {
     return greeting.render(Map.of("name", name));
   }
 }

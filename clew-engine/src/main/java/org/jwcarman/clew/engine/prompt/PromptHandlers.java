@@ -23,33 +23,26 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
-import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
-import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.CacheScope;
-import org.jwcarman.clew.model.GetPromptResult;
-import org.jwcarman.clew.model.ListPromptsResult;
-import org.jwcarman.clew.model.Prompt;
-import org.jwcarman.clew.model.PromptArgument;
 import org.jwcarman.clew.model.ResultType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.jwcarman.clew.model.prompt.GetPromptResult;
+import org.jwcarman.clew.model.prompt.ListPromptsResult;
+import org.jwcarman.clew.model.prompt.Prompt;
+import org.jwcarman.clew.model.prompt.PromptArgument;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /** The {@code prompts/list} and {@code prompts/get} method handlers. */
 public final class PromptHandlers {
-
-  private static final Logger LOG = LoggerFactory.getLogger(PromptHandlers.class);
 
   private final PromptRegistry prompts;
   private final PromptResultMapper mapper;
@@ -92,27 +85,8 @@ public final class PromptHandlers {
     // (the codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = wire.valueToTree(listPromptsResult());
     List<HandlerInvoker> invokers = prompts.all().stream().map(RegisteredPrompt::invoker).toList();
-    // When every gate is visible to all the one prebuilt node is the answer, as it always was.
-    boolean allVisible = VisibleList.allVisible(invokers);
-    registry.register(
-        "prompts/list",
-        (params, ctx, sink) -> {
-          Pagination.requireNoCursor(params);
-          return allVisible
-              ? listResult
-              : VisibleList.of(listResult, "prompts", invokers, ctx.identity());
-        });
-    registry.register(
-        "prompts/get", MethodHandler.withTarget(this::get, (params, _) -> observedTarget(params)));
-  }
-
-  /** The registered prompt a {@code prompts/get} names, whether or not its caller may get it. */
-  private Optional<String> observedTarget(JsonNode params) {
-    JsonNode name = params == null ? null : params.get("name");
-    if (name == null || !name.isString()) {
-      return Optional.empty();
-    }
-    return prompts.find(name.asString()).map(prompt -> prompt.signature().name());
+    registry.register("prompts/list", VisibleList.handler(listResult, "prompts", invokers));
+    registry.register("prompts/get", this::get);
   }
 
   private ListPromptsResult listPromptsResult() {
@@ -142,9 +116,11 @@ public final class PromptHandlers {
     if (name == null || !name.isString() || name.asString().isEmpty()) {
       throw new JsonRpcException.InvalidParams("prompts/get requires a prompt name");
     }
+    // The request is observed by the prompt it names, whether or not its caller may get it.
+    Optional<RegisteredPrompt> named = prompts.find(name.asString());
+    named.ifPresent(found -> replay.observations().targetNamed(found.signature().name()));
     RegisteredPrompt prompt =
-        prompts
-            .find(name.asString())
+        named
             .filter(found -> found.invoker().admits(ctx.identity()))
             .orElseThrow(() ->
                 new JsonRpcException.InvalidParams(
@@ -158,7 +134,7 @@ public final class PromptHandlers {
     requireStringValues(arguments);
     String promptName = prompt.signature().name();
     ReplayRequest request = ReplayRequest.of("prompts/get", promptName, arguments, params);
-    Round round = replay.begin(request, ctx);
+    Round round = replay.begin(request, ctx, false);
     HandlerContext context =
         new HandlerContext(
             ctx.identity(),
@@ -181,7 +157,7 @@ public final class PromptHandlers {
       ReplayRequest request,
       RequestContext ctx,
       ClewContext context) {
-    String label = "prompt '" + LogSafe.clientString(prompt.signature().name()) + "'";
+    String label = "prompt '" + prompt.signature().name() + "'";
     Object value;
     String problem;
     try {
@@ -189,13 +165,13 @@ public final class PromptHandlers {
       // Reading the returned list is still the prompt's code: a list that throws is its failure.
       problem = messagesProblem(value);
     } catch (RuntimeException e) {
-      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false);
+      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false, null);
       if (settled.isPresent()) {
         return settled.get();
       }
       throw failures.toProtocolFailure(label, e);
     }
-    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true);
+    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true, null);
     if (settled.isPresent()) {
       return settled.get();
     }
@@ -237,22 +213,7 @@ public final class PromptHandlers {
     }
   }
 
-  /**
-   * Maps and serializes the result. A failure here (a value the application mapper cannot write,
-   * such as a {@code _meta} value, or a clew bug) is not a protocol error the prompt chose, so it
-   * is an internal error and its text never reaches the client.
-   */
   private JsonNode render(String label, Object value, String description) {
-    try {
-      GetPromptResult result = mapper.map(value, description);
-      return wire.valueToTree(result);
-    } catch (RuntimeException e) {
-      LOG.warn(
-          "The result of {} could not be written; the client was told only \"{}\"",
-          label,
-          ErrorCodes.INTERNAL_ERROR_MESSAGE,
-          e);
-      throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
-    }
+    return HandlerFailures.write(label, () -> wire.valueToTree(mapper.map(value, description)));
   }
 }

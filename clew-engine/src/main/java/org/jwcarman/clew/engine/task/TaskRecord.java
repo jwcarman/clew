@@ -43,7 +43,7 @@ import tools.jackson.databind.node.ObjectNode;
  * @param lease the lease of the node that runs the task, or null for none
  * @param attempts how many times the task was started again after it had run: each {@linkplain
  *     #claim claim} that replaces an expired lease counts, a lease a crash left or one a node
- *     shutting down {@linkplain TaskStore#releaseLease released}; a claim of a task with no lease
+ *     shutting down released (renewed to a deadline of now); a claim of a task with no lease
  *     (parked and never started, or resumed after input with no lease) does not; never negative
  */
 public record TaskRecord(
@@ -92,9 +92,9 @@ public record TaskRecord(
     return new TaskRecord(taskId, executionId, request, phase, newJournal, input, lease, attempts);
   }
 
-  /** Returns a copy with the given input state, or none. */
-  public TaskRecord withInput(TaskInput newInput) {
-    return new TaskRecord(taskId, executionId, request, phase, journal, newInput, lease, attempts);
+  /** Returns a copy with the given request. */
+  public TaskRecord withRequest(TaskRequest newRequest) {
+    return new TaskRecord(taskId, executionId, newRequest, phase, journal, input, lease, attempts);
   }
 
   /** Returns a copy with the given lease, or none. */
@@ -232,23 +232,6 @@ public record TaskRecord(
    */
   public static Builder builder() {
     return new Builder();
-  }
-
-  /**
-   * Returns a builder that starts from this record's components.
-   *
-   * @return a new builder holding this record's components
-   */
-  public Builder toBuilder() {
-    return new Builder()
-        .taskId(taskId)
-        .executionId(executionId)
-        .request(request)
-        .phase(phase)
-        .journal(journal)
-        .input(input)
-        .lease(lease)
-        .attempts(attempts);
   }
 
   /**

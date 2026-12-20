@@ -24,6 +24,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -49,10 +50,10 @@ import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
-import org.jwcarman.clew.model.CallToolResult;
-import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.model.ResultType;
-import org.jwcarman.clew.model.TextContent;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.jwcarman.clew.model.tool.CallToolResult;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -84,23 +85,25 @@ class ToolHandlersEdgeTest {
   }
 
   public static class Tools {
-    @ClewTool
-    public String limit(@ClewParam(header = "Limit") Integer limit) {
+    @ClewTool(description = "Limit")
+    public String limit(
+        @Schema(description = "The limit") @ClewParam(header = "Limit") Integer limit) {
       return "limit " + limit;
     }
 
-    @ClewTool
-    public String region(@ClewParam(header = "Region") String region) {
+    @ClewTool(description = "Region")
+    public String region(
+        @Schema(description = "The region") @ClewParam(header = "Region") String region) {
       return "region " + region;
     }
 
-    @ClewTool
+    @ClewTool(description = "Well formed")
     public CallToolResult wellFormed() {
       return new CallToolResult(
           null, ResultType.COMPLETE, List.of(TextContent.of(AS_BUILT)), null, null);
     }
 
-    @ClewTool
+    @ClewTool(description = "Echoes")
     public String echoes() {
       throw new Echoed("boom");
     }
@@ -110,9 +113,11 @@ class ToolHandlersEdgeTest {
   private final MethodRegistry methods = new MethodRegistry();
   private final RecordingSink sink = new RecordingSink();
   private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(ToolHandlers.class);
+  private final Logger failuresLogger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private Level originalLevel;
   private boolean originalAdditive;
+  private boolean originalFailuresAdditive;
 
   @BeforeEach
   void register_tools_and_capture_logs() {
@@ -128,7 +133,8 @@ class ToolHandlersEdgeTest {
                   sig,
                   schemas.inputSchema(sig),
                   schemas.outputSchema(sig).orElse(null),
-                  new HandlerInvoker(sig.handler(), bean, json)));
+                  new HandlerInvoker(sig.handler(), bean, json),
+                  null));
         });
     ExceptionTranslators translators =
         new ExceptionTranslators(
@@ -144,7 +150,8 @@ class ToolHandlersEdgeTest {
             translators,
             new HandlerFailures(translators, json, json),
             json,
-            TestReplays.replay(json))
+            TestReplays.replay(json),
+            new ToolHandlers.Options(null, true))
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
@@ -152,11 +159,16 @@ class ToolHandlersEdgeTest {
     handlerLogger.setAdditive(false);
     logs.start();
     handlerLogger.addAppender(logs);
+    originalFailuresAdditive = failuresLogger.isAdditive();
+    failuresLogger.setAdditive(false);
+    failuresLogger.addAppender(logs);
   }
 
   @AfterEach
   void detach_log_appender() {
     handlerLogger.detachAppender(logs);
+    failuresLogger.detachAppender(logs);
+    failuresLogger.setAdditive(originalFailuresAdditive);
     handlerLogger.setLevel(originalLevel);
     handlerLogger.setAdditive(originalAdditive);
     logs.stop();
@@ -265,7 +277,7 @@ class ToolHandlersEdgeTest {
       ToolRegistry registry = new ToolRegistry();
       registry.register(
           new RegisteredTool(
-              sig, untyped, null, new HandlerInvoker(sig.handler(), new Tools(), json)));
+              sig, untyped, null, new HandlerInvoker(sig.handler(), new Tools(), json), null));
       MethodRegistry own = new MethodRegistry();
       ExceptionTranslators none = new ExceptionTranslators(List.of());
       new ToolHandlers(
@@ -274,7 +286,8 @@ class ToolHandlersEdgeTest {
               none,
               new HandlerFailures(none, json, json),
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json),
+              new ToolHandlers.Options(null, true))
           .registerWith(own);
       MethodHandler handler = own.find(TOOLS_CALL).orElseThrow();
       JsonNode params = json.readTree("{\"name\":\"region\",\"arguments\":{\"region\":\"eu\"}}");
@@ -292,7 +305,7 @@ class ToolHandlersEdgeTest {
 
     @Test
     void a_well_formed_call_tool_result_is_returned_as_the_tool_built_it() {
-      JsonNode result = call("{\"name\":\"well-formed\"}", CTX);
+      JsonNode result = call("{\"name\":\"well_formed\"}", CTX);
 
       assertThat(result.get("isError")).isNull();
       assertThat(result.at(FIRST_TEXT).asString()).isEqualTo(AS_BUILT);
@@ -301,7 +314,7 @@ class ToolHandlersEdgeTest {
 
     @Test
     void a_context_without_meta_still_runs_the_tool() {
-      JsonNode result = call("{\"name\":\"well-formed\"}", RequestContext.of(null));
+      JsonNode result = call("{\"name\":\"well_formed\"}", RequestContext.of(null));
 
       assertThat(result.at(FIRST_TEXT).asString()).isEqualTo(AS_BUILT);
     }

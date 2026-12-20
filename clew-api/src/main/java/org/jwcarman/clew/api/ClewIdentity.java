@@ -19,6 +19,7 @@ import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.core.io.JsonStringEncoder;
 
 /**
  * Who is calling: the issuer that vouched for the caller, the caller's subject at that issuer, and
@@ -43,13 +44,11 @@ import java.util.Map;
  *     value is held in one kind: a {@code String} or {@code Boolean} as it is; a {@code Long},
  *     {@code Integer}, {@code Short} or {@code Byte} as a {@code Long}, and a {@code BigInteger}
  *     too when it fits one; a finite {@code Double} or {@code Float} as a {@code Double}; a {@code
- *     List} of non-null strings as an immutable {@code List<String>}. Any other value, null or a
- *     non-finite number among them, is rejected, so that a handler sees the same claims whether it
- *     runs on the request or as a task on another node
+ *     List} of non-null strings as an immutable {@code List<String>}. Any other value, null, a
+ *     non-finite number or an integer beyond {@code Long} among them, is rejected, so that a
+ *     handler sees the same claims whether it runs on the request or as a task on another node
  */
 public record ClewIdentity(String issuer, String subject, Map<String, Object> claims) {
-
-  private static final char[] HEX = "0123456789ABCDEF".toCharArray();
 
   /** The unauthenticated caller: no issuer, no subject and no claims. */
   public static final ClewIdentity ANONYMOUS = new ClewIdentity(null, null, Map.of());
@@ -91,7 +90,7 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
       if (kind == null) {
         throw new IllegalArgumentException(
             ("The claim '%s' holds %s, which no claim may hold: claims are strings, booleans,"
-                    + " integers, finite numbers and lists of strings")
+                    + " integers within a long, finite numbers and lists of strings")
                 .formatted(name, value == null ? "null" : "a " + value.getClass().getName()));
       }
       normalized.put(name, kind);
@@ -107,13 +106,13 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
    * <ul>
    *   <li>a {@code String} or a {@code Boolean} stays as it is;
    *   <li>a {@code Long}, {@code Integer}, {@code Short} or {@code Byte} becomes a {@code Long},
-   *       and a {@code BigInteger} too when it fits one, staying a {@code BigInteger} otherwise;
+   *       and a {@code BigInteger} too when it fits one;
    *   <li>a finite {@code Double} or {@code Float} becomes a {@code Double};
    *   <li>a {@code List} of non-null strings becomes an immutable copy, a {@code List<String>}.
    * </ul>
    *
-   * Anything else, null, a non-finite number, a {@code BigDecimal}, a set, a map or a list holding
-   * anything but strings among them, gives null.
+   * Anything else, null, a non-finite number, a {@code BigInteger} beyond {@code Long}, a {@code
+   * BigDecimal}, a set, a map or a list holding anything but strings among them, gives null.
    *
    * @param value a candidate claim value
    * @return the value in its claim kind; null when it is none
@@ -126,7 +125,7 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
       case Integer number -> number.longValue();
       case Short number -> number.longValue();
       case Byte number -> number.longValue();
-      case BigInteger big -> big.bitLength() < Long.SIZE ? (Object) big.longValue() : big;
+      case BigInteger big when big.bitLength() < Long.SIZE -> big.longValue();
       case Double number when Double.isFinite(number) -> number;
       case Float number when Float.isFinite(number) -> number.doubleValue();
       case List<?> list when list.stream().allMatch(String.class::isInstance) -> List.copyOf(list);
@@ -143,59 +142,30 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
    * Returns the key that tells callers apart: always the two-element JSON array text {@code
    * ["<issuer>","<subject>"]}, with {@code null} in place of a missing issuer (as in {@code
    * [null,"bob"]}), so that no two issuer and subject pairs share a key whatever their strings
-   * hold; null when anonymous.
+   * hold; null when anonymous. The strings are escaped by Jackson's {@link JsonStringEncoder}, as
+   * clew's wire mapper writes them.
    */
   public String key() {
     if (subject == null) {
       return null;
     }
-    StringBuilder json =
-        new StringBuilder((issuer == null ? 4 : issuer.length() + 2) + subject.length() + 5);
-    json.append('[');
+    JsonStringEncoder encoder = JsonStringEncoder.getInstance();
+    StringBuilder json = new StringBuilder("[");
     if (issuer == null) {
       json.append("null");
     } else {
-      appendJsonString(json, issuer);
+      json.append('"');
+      encoder.quoteAsString(issuer, json);
+      json.append('"');
     }
-    json.append(',');
-    appendJsonString(json, subject);
-    return json.append(']').toString();
+    json.append(",\"");
+    encoder.quoteAsString(subject, json);
+    return json.append("\"]").toString();
   }
 
   /** Returns the issuer and subject; the claims are left out, so that logs never show them. */
   @Override
   public String toString() {
     return "ClewIdentity[issuer=" + issuer + ", subject=" + subject + "]";
-  }
-
-  /**
-   * Appends {@code text} as a JSON string literal, escaped exactly as clew's wire mapper (a default
-   * Jackson {@code JsonMapper}) writes it: {@code "} and {@code \} are backslash-escaped, the
-   * control characters below U+0020 use their short escape where JSON has one, and otherwise a
-   * backslash, {@code u00} and two upper-case hex digits; every other character is written as it
-   * is.
-   */
-  private static void appendJsonString(StringBuilder json, String text) {
-    json.append('"');
-    for (int i = 0; i < text.length(); i++) {
-      char c = text.charAt(i);
-      switch (c) {
-        case '"' -> json.append("\\\"");
-        case '\\' -> json.append("\\\\");
-        case '\b' -> json.append("\\b");
-        case '\f' -> json.append("\\f");
-        case '\n' -> json.append("\\n");
-        case '\r' -> json.append("\\r");
-        case '\t' -> json.append("\\t");
-        default -> {
-          if (c < 0x20) {
-            json.append("\\u00").append(HEX[c >> 4]).append(HEX[c & 0xF]);
-          } else {
-            json.append(c);
-          }
-        }
-      }
-    }
-    json.append('"');
   }
 }

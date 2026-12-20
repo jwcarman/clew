@@ -121,7 +121,7 @@ clew requires (Keycloak ignores the RFC 8707 `resource` parameter). The realm ke
 `basic` client scope, which carries `sub`: a realm import that lists its own client scopes
 replaces Keycloak's defaults. `KC_HOSTNAME` in `compose.yaml` fixes the issuer at
 `http://localhost:8096/realms/trailhead`, whatever host a token request uses. See
-[Keycloak](../../README.md#keycloak) in the clew README.
+[Keycloak](https://jwcarman.org/clew/guides/security/#keycloak) in the clew manual.
 
 ## Get a token
 
@@ -193,7 +193,8 @@ instructions mention only `trail_report` and `sign_logbook`.
 
 The example declares no `SecurityFilterChain`. With none, clew registers one: the metadata URLs are
 open and everything else needs a token. To add your own rules, see
-[Your own filter chain](../../README.md#your-own-filter-chain).
+[Your own filter chain](https://jwcarman.org/clew/guides/security/#your-own-filter-chain) in the
+clew manual.
 
 ## Try it
 

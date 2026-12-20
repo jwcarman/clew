@@ -69,7 +69,7 @@ public class ToolCallBenchmark {
             Fixtures.engine(List.of(Fixtures.tool("ping"))),
             Fixtures.toolsCall("ping", null),
             SpringSecurityFixtures.CALLER);
-    recordArgument = new Exchange(engine, Fixtures.toolsCall("place-order", ORDER));
+    recordArgument = new Exchange(engine, Fixtures.toolsCall("place_order", ORDER));
     noArguments.requireText("pong");
     recordArgument.requireStructured("customer", "Ada");
     rebuilding = SpringSecurityFixtures.rebuilding();

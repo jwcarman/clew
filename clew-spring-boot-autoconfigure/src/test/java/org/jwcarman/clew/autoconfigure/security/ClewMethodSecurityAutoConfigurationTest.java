@@ -36,6 +36,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
+import org.jwcarman.clew.autoconfigure.aot.ProbedNames;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -50,7 +51,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
@@ -117,24 +118,24 @@ class ClewMethodSecurityAutoConfigurationTest {
   }
 
   public static class Tools {
-    @ClewTool
+    @ClewTool(description = "Open")
     public String open() {
       SEEN.set(HOLDER.getContext().getAuthentication());
       return "open";
     }
 
-    @ClewTool
+    @ClewTool(description = "Secured")
     @PreAuthorize("isAuthenticated()")
     public String secured() {
       return "secured";
     }
 
-    @ClewTool
+    @ClewTool(description = "Refuses")
     public String refuses() {
       throw new AccessDeniedException(SECRET);
     }
 
-    @ClewTool
+    @ClewTool(description = "Denied")
     public String denied() {
       throw new AuthorizationDeniedException(SECRET, new AuthorizationDecision(false));
     }
@@ -156,7 +157,7 @@ class ClewMethodSecurityAutoConfigurationTest {
   }
 
   public static class PolicyTools {
-    @ClewTool
+    @ClewTool(description = "Write")
     @PreAuthorize("isAuthenticated() and @policy.open()")
     public String write() {
       return "written";
@@ -347,6 +348,25 @@ class ClewMethodSecurityAutoConfigurationTest {
             gateOf(context, "open").invoke(call(context, "open", true), recording());
             assertThat(SEEN.get().getName()).isEqualTo("own:alice");
           });
+    }
+
+    @Test
+    void mode_global_fails_startup() {
+      SecurityContextHolderStrategy original = SecurityContextHolder.getContextHolderStrategy();
+      SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_GLOBAL);
+      try {
+        runner
+            .withUserConfiguration(ToolsConfig.class)
+            .run(context ->
+                assertThat(context)
+                    .getFailure()
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("MODE_GLOBAL")
+                    .hasMessageContaining("shares one Authentication across")
+                    .hasMessageContaining("Remove MODE_GLOBAL"));
+      } finally {
+        SecurityContextHolder.setContextHolderStrategy(original);
+      }
     }
 
     @Test
@@ -602,6 +622,19 @@ class ClewMethodSecurityAutoConfigurationTest {
                         .onType(Policy.class)
                         .withMemberCategory(MemberCategory.INVOKE_DECLARED_METHODS));
           });
+    }
+  }
+
+  @Nested
+  class Probes {
+
+    @Test
+    void every_class_this_package_probes_is_a_native_hint() {
+      assertThat(ProbedNames.all())
+          .contains(
+              ClewOAuth2AutoConfiguration.DISPATCHER_SERVLET_PATH,
+              MethodSecurityHandlerAccess.ROLES_ALLOWED,
+              MethodSecurityHandlerAccess.GRANTED_AUTHORITY_DEFAULTS);
     }
   }
 }

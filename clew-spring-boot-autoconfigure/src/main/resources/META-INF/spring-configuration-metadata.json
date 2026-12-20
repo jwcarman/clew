@@ -22,13 +22,13 @@
     },
     {
       "name": "clew.tasks.redis",
-      "type": "org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties",
-      "sourceType": "org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties"
+      "type": "org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreProperties"
     },
     {
       "name": "clew.tasks.jdbc",
-      "type": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties",
-      "sourceType": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties"
+      "type": "org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreProperties"
     },
     {
       "name": "clew.tools",
@@ -42,8 +42,8 @@
     },
     {
       "name": "clew.oauth2",
-      "type": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties",
-      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
+      "type": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties"
     },
     {
       "name": "clew.stdio",
@@ -230,8 +230,8 @@
     },
     {
       "name": "clew.tasks.store",
-      "type": "java.lang.String",
-      "description": "Which store keeps the tasks: memory, redis or jdbc. When unset, a durable store module that is the only one on the classpath is used, and otherwise memory.",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$TaskStoreType",
+      "description": "Which store keeps the tasks: memory, redis or jdbc. When unset, Redis if clew-task-redis is on the classpath, else JDBC if clew-task-jdbc is, else memory. A blank value fails startup. A durable store needs its connection: a Redis connection factory or a DataSource.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks"
     },
     {
@@ -273,14 +273,14 @@
       "name": "clew.tasks.redis.key-prefix",
       "type": "java.lang.String",
       "description": "What every Redis key of the task store starts with, when clew-task-redis keeps the tasks: tasks are at <prefix>task:<id>. It carries a Redis Cluster hash tag, so all the store's keys share one slot; a prefix without a non-empty {...} is wrapped in braces.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreProperties",
       "defaultValue": "{clew:tasks}:"
     },
     {
       "name": "clew.tasks.jdbc.table-name",
       "type": "java.lang.String",
       "description": "The table that keeps the tasks, when clew-task-jdbc keeps them: an identifier, optionally schema-qualified. Create it from the schema script for your database; clew never runs DDL.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreProperties",
       "defaultValue": "clew_task"
     },
     {
@@ -308,25 +308,25 @@
       "name": "clew.oauth2.resource",
       "type": "java.lang.String",
       "description": "This server's resource identifier (RFC 8707), which every token's aud must contain exactly: an absolute https URI, or http on localhost or 127.0.0.1. Required with clew-oauth2.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
+      "sourceType": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties"
     },
     {
       "name": "clew.oauth2.authorization-servers",
       "type": "java.util.List<java.lang.String>",
       "description": "The authorization servers whose tokens this server accepts, listed in the protected resource metadata; when unset, spring.security.oauth2.resourceserver.jwt.issuer-uri.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
+      "sourceType": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties"
     },
     {
       "name": "clew.oauth2.scopes",
       "type": "java.util.List<java.lang.String>",
-      "description": "The scopes the protected resource metadata and the WWW-Authenticate challenges advertise; never offline_access.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
+      "description": "The scopes the protected resource metadata and the WWW-Authenticate challenges advertise; each without whitespace, quotes or backslashes.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties"
     },
     {
       "name": "clew.oauth2.identity-claims",
       "type": "java.util.List<java.lang.String>",
       "description": "The token claims copied into the caller's ClewIdentity; none when unset.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
+      "sourceType": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties"
     }
   ],
   "hints": []

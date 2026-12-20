@@ -43,14 +43,16 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.TakeoverPolicy;
-import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.RecordingGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -65,7 +67,7 @@ import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.task.HookedStore.Write;
 import org.jwcarman.clew.engine.task.wire.TaskHandlers;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -86,6 +88,7 @@ class TaskRunnerTest {
   static final String NODE_B = "node-b";
   static final String ID = "task-1";
   static final String OTHER = "task-2";
+  static final String TOKEN = "token-1";
   static final Duration STATUS_INTERVAL = Duration.ofSeconds(1);
   static final int MAX_ATTEMPTS = 5;
   static final String FORM = "{\"elicitation\":{\"form\":{}}}";
@@ -100,7 +103,7 @@ class TaskRunnerTest {
   }
 
   private final ManualClock clock = new ManualClock(T0);
-  private final HookedStore store = new HookedStore(new InMemoryTaskStore(clock));
+  private final HookedStore store = new HookedStore(new InMemoryTaskStore());
   private final ManualHeartbeat heartbeat = new ManualHeartbeat();
   private final TrackedThreads threads = new TrackedThreads();
   private final List<Duration> sleeps = new CopyOnWriteArrayList<>();
@@ -164,7 +167,7 @@ class TaskRunnerTest {
             T0,
             Duration.ofHours(1));
     return TaskRecord.of(taskId, "exec-" + taskId, request, JSON.createArrayNode())
-        .withLease(new Lease(owner, T0.plus(LEASE)));
+        .withLease(new Lease(owner, T0.plus(LEASE), TOKEN));
   }
 
   private TaskRunner runner(String nodeId, int maxJournalBytes) {
@@ -226,12 +229,35 @@ class TaskRunnerTest {
     }
   }
 
+  static void joinQuietly(Thread thread) {
+    try {
+      thread.join();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AssertionError("interrupted", e);
+    }
+  }
+
   /** Blocks until the thread is interrupted. */
   static void awaitInterrupt() {
     try {
       new CountDownLatch(1).await();
     } catch (InterruptedException _) {
       Thread.currentThread().interrupt();
+    }
+  }
+
+  /**
+   * Waits until the thread is parked, as on a lock; fails if it never is. A thread's state has no
+   * signal to wait on, so this spins until it changes.
+   */
+  static void awaitWaiting(Thread thread) {
+    long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+    while (thread.getState() != Thread.State.WAITING) {
+      if (System.nanoTime() > deadline) {
+        throw new AssertionError(thread.getName() + " never waited");
+      }
+      Thread.onSpinWait();
     }
   }
 
@@ -279,7 +305,7 @@ class TaskRunnerTest {
                     null))
             .withIdentity(TaskFixtures.ALICE_IDENTITY);
     RecordingSink sink = new RecordingSink();
-    new ClewEngine(methods)
+    TestEngines.engine(methods)
         .handle(
             new JsonRpcRequest(JSON.getNodeFactory().numberNode(1), "tasks/update", params),
             ctx,
@@ -363,7 +389,7 @@ class TaskRunnerTest {
   @Nested
   class Over_a_serializing_store {
 
-    private final SerializingTaskStore durable = new SerializingTaskStore(clock);
+    private final SerializingTaskStore durable = new SerializingTaskStore();
     private final TaskRunner over =
         new TaskRunner(durable, settings(NODE_A, 1_048_576), SERVICES, clock, threads, heartbeat);
 
@@ -590,7 +616,7 @@ class TaskRunnerTest {
   static TaskWork parkAfterOneStep(AtomicInteger stepTwoRuns) {
     return (task, ctx) -> {
       ctx.step("one", String.class, () -> "a");
-      Name name = ctx.elicitOrThrow("name", "Your name?", Name.class);
+      Name name = ctx.elicit("name", "Your name?", Name.class).orElseThrow();
       ctx.step(
           "two",
           String.class,
@@ -752,7 +778,7 @@ class TaskRunnerTest {
             ctx.progress(Progress.of(1).withMessage("one"));
             ctx.step("one", String.class, () -> "a");
             ctx.progress(Progress.of(2).withMessage("asking"));
-            Name name = ctx.elicitOrThrow("name", "Your name?", Name.class);
+            Name name = ctx.elicit("name", "Your name?", Name.class).orElseThrow();
             ctx.progress(Progress.of(3).withMessage("hello " + name.name()));
             return RESULT;
           };
@@ -853,36 +879,6 @@ class TaskRunnerTest {
     }
 
     @Test
-    void a_journal_write_racing_a_lease_renewal_is_recorded_and_the_task_keeps_running()
-        throws InterruptedException {
-      AtomicBoolean once = new AtomicBoolean();
-      // The heartbeat renews between the write's read of its leases and the store call.
-      store.beforeUpdate(id -> {
-        if (once.compareAndSet(false, true)) {
-          clock.advance(Duration.ofSeconds(1));
-          heartbeat.beat();
-        }
-      });
-      AtomicInteger stepTwoRuns = new AtomicInteger();
-      startTask(
-          runner,
-          (task, ctx) -> {
-            ctx.step("one", String.class, () -> "a");
-            ctx.step("two", Integer.class, stepTwoRuns::incrementAndGet);
-            return RESULT;
-          });
-      threads.joinAll();
-      store.beforeUpdate(id -> {});
-
-      assertThat(once).isTrue();
-      assertThat(stored().lease()).isNull();
-      assertThat(stepTwoRuns).hasValue(1);
-      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
-      assertThat(stored().journal()).hasSize(2);
-      assertThat(warnings()).isEmpty();
-    }
-
-    @Test
     void the_journal_is_persisted_after_each_step_before_the_next_runs()
         throws InterruptedException {
       List<Integer> sizes = new CopyOnWriteArrayList<>();
@@ -972,7 +968,7 @@ class TaskRunnerTest {
       Blocking work = new Blocking();
       startTask(runner, work);
       work.started.await();
-      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)), TaskIds.newId());
 
       store.moveLease(ID, other);
       heartbeat.beat();
@@ -996,15 +992,13 @@ class TaskRunnerTest {
       threads.joinAll();
 
       assertThat(work.interrupted).isTrue();
-      assertThat(store.get(ID)).as("expired, so absent").isEmpty();
-      clock.advance(Duration.ofHours(-1));
       assertThat(stored().phase().state()).as("not settled").isEqualTo(TaskState.WORKING);
     }
 
     @Test
     void a_journal_write_after_the_lease_is_lost_stops_without_settling()
         throws InterruptedException {
-      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)), TaskIds.newId());
       AtomicInteger stepTwoRuns = new AtomicInteger();
       startTask(
           runner,
@@ -1152,7 +1146,7 @@ class TaskRunnerTest {
       Stale stale = new Stale();
       startTask(runner, stale);
       stale.started.await();
-      store.moveLease(ID, new Lease(NODE_B, T0.plus(LEASE)));
+      store.moveLease(ID, new Lease(NODE_B, T0.plus(LEASE), TaskIds.newId()));
       heartbeat.beat();
       clock.advance(LEASE);
       Blocking replacement = new Blocking();
@@ -1163,10 +1157,11 @@ class TaskRunnerTest {
       threads.threads().getFirst().join();
 
       assertThat(runner.isRunning(ID)).isTrue();
-      assertThat(runner.trackedLeaseEnds()).isOne();
       Lease taken = stored().lease();
+      clock.advance(Duration.ofSeconds(1));
       heartbeat.beat();
       assertThat(stored().lease().owner()).isEqualTo(NODE_A);
+      assertThat(stored().lease().token()).isEqualTo(taken.token());
       assertThat(stored().lease().expiresAt()).isAfter(taken.expiresAt());
       assertThat(replacement.interrupted).isFalse();
 
@@ -1175,7 +1170,6 @@ class TaskRunnerTest {
 
       assertThat(stale.lateStepFailed).isTrue();
       assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
-      assertThat(runner.trackedLeaseEnds()).isZero();
     }
 
     @Test
@@ -1183,7 +1177,7 @@ class TaskRunnerTest {
       Stale stale = new Stale();
       startTask(runner, stale);
       stale.started.await();
-      Lease newer = new Lease(NODE_A, T0.plus(Duration.ofMinutes(5)));
+      Lease newer = new Lease(NODE_A, T0.plus(Duration.ofMinutes(5)), TaskIds.newId());
       store.moveLease(ID, newer);
 
       stale.release.countDown();
@@ -1234,7 +1228,8 @@ class TaskRunnerTest {
     }
 
     @Test
-    void an_error_from_the_work_fails_the_task_and_is_rethrown() throws InterruptedException {
+    void an_error_from_the_work_ends_its_thread_and_leaves_the_task_to_its_lease()
+        throws InterruptedException {
       startTask(
           runner,
           (task, ctx) -> {
@@ -1242,63 +1237,10 @@ class TaskRunnerTest {
           });
       threads.joinAll();
 
-      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
-      assertThat(warnings()).hasSize(1);
-      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID).contains("'job'");
-      assertThat(errors()).hasSize(1);
-      assertThat(errors().getFirst().getThrowableProxy().getClassName())
-          .isEqualTo(Boom.class.getName());
-    }
-
-    @Test
-    void an_error_after_a_latched_failure_keeps_the_failure_and_is_rethrown()
-        throws InterruptedException {
-      startTask(runner, parkAfterOneStep());
-      threads.joinAll();
-
-      runner.resume(
-          stored(),
-          TaskFixtures.ALICE,
-          object("{\"name\":{\"action\":\"maybe\"}}"),
-          tool ->
-              (task, ctx) -> {
-                ctx.step("one", String.class, () -> "a");
-                try {
-                  ctx.elicit("name", "Your name?", Name.class);
-                } catch (JsonRpcException _) {
-                  // The round remembers its failure.
-                }
-                throw new Boom("bad");
-              });
-      threads.joinAll();
-
-      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().outcome())
-          .isEqualTo(error(-32602, "Invalid input response 'name'"));
-      assertThat(warnings()).isEmpty();
-      assertThat(errors()).hasSize(1);
-      assertThat(errors().getFirst().getThrowableProxy().getClassName())
-          .isEqualTo(Boom.class.getName());
-    }
-
-    @Test
-    void an_error_after_an_unanswered_elicit_parks_the_task_and_is_rethrown()
-        throws InterruptedException {
-      startTask(
-          runner,
-          (task, ctx) -> {
-            try {
-              ctx.elicit("name", "Your name?", Name.class);
-            } catch (RuntimeException _) {
-              // The round remembers it is suspended.
-            }
-            throw new Boom("bad");
-          });
-      threads.joinAll();
-
-      assertThat(stored().phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
-      assertThat(stored().input().pendingKey()).isEqualTo("name");
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(task.lease().owner()).isEqualTo(NODE_A);
+      assertThat(runner.isRunning(ID)).isFalse();
       assertThat(warnings()).isEmpty();
       assertThat(errors()).hasSize(1);
       assertThat(errors().getFirst().getThrowableProxy().getClassName())
@@ -1350,9 +1292,9 @@ class TaskRunnerTest {
     }
 
     @Test
-    void an_unexpected_exception_after_the_lease_moved_settles_nothing_and_warns_nothing()
+    void an_unexpected_exception_after_the_lease_moved_settles_nothing()
         throws InterruptedException {
-      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+      Lease other = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)), TaskIds.newId());
       startTask(
           runner,
           (task, ctx) -> {
@@ -1363,7 +1305,8 @@ class TaskRunnerTest {
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
       assertThat(stored().lease()).isEqualTo(other);
-      assertThat(warnings()).isEmpty();
+      // The failure's WARN is logged as the settle is built, before the store refuses it.
+      assertThat(warnings()).hasSize(1);
     }
   }
 
@@ -1371,19 +1314,22 @@ class TaskRunnerTest {
   class Guards_and_races {
 
     @Test
-    void leases_are_unique_per_task_not_per_node() {
-      int tasks = 10_000;
+    void two_leases_minted_in_the_same_instant_differ() {
       store.ignoreMutations(true);
       TaskWork work = (t, ctx) -> RESULT;
+      TaskRecord read = unleased(ID);
 
-      for (int i = 0; i < tasks; i++) {
-        runner.takeOverIfAbandoned(unleased("task-" + i), tool -> work);
-      }
+      runner.takeOverIfAbandoned(read, tool -> work);
+      runner.takeOverIfAbandoned(read, tool -> work);
 
-      assertThat(store.claimLeases())
-          .hasSize(tasks)
-          .allSatisfy(lease -> assertThat(lease.expiresAt()).isEqualTo(T0.plus(LEASE)));
-      assertThat(runner.trackedLeaseEnds()).isZero();
+      List<Lease> leases = store.claimLeases();
+      assertThat(leases)
+          .hasSize(2)
+          .allSatisfy(lease -> {
+            assertThat(lease.owner()).isEqualTo(NODE_A);
+            assertThat(lease.expiresAt()).isEqualTo(T0.plus(LEASE));
+          });
+      assertThat(leases.getFirst()).isNotEqualTo(leases.getLast());
     }
 
     @Test
@@ -1525,7 +1471,7 @@ class TaskRunnerTest {
     @Test
     void a_task_renewed_before_a_fail_takeover_lands_is_left_working() {
       TaskRecord abandoned = abandonedBy(NODE_B, TakeoverPolicy.FAIL);
-      Lease renewed = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+      Lease renewed = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)), TaskIds.newId());
       AtomicBoolean once = new AtomicBoolean();
       store.beforeUpdate(id -> {
         if (once.compareAndSet(false, true)) {
@@ -1542,7 +1488,7 @@ class TaskRunnerTest {
     @Test
     void a_task_renewed_before_a_resume_takeover_lands_is_left_to_its_owner() {
       TaskRecord abandoned = abandonedBy(NODE_B, TakeoverPolicy.RESUME);
-      Lease renewed = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)));
+      Lease renewed = new Lease(NODE_B, T0.plus(Duration.ofMinutes(5)), TaskIds.newId());
       AtomicBoolean once = new AtomicBoolean();
       store.beforeUpdate(id -> {
         if (once.compareAndSet(false, true)) {
@@ -1584,24 +1530,22 @@ class TaskRunnerTest {
       assertThat(stored().lease()).isNull();
       assertThat(stored().input().inputResponses()).isEqualTo(ANSWER);
       assertThat(threads.threads()).hasSize(1);
-      assertThat(runner.trackedLeaseEnds()).isZero();
       assertThat(warnings()).isEmpty();
     }
 
     @Test
-    void each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant()
-        throws InterruptedException {
+    void a_renewal_keeps_the_token_of_the_claim() throws InterruptedException {
       Blocking work = new Blocking();
       startTask(runner, work);
       work.started.await();
+      Lease claimed = stored().lease();
+      clock.advance(Duration.ofSeconds(1));
 
       heartbeat.beat();
-      Lease first = stored().lease();
-      heartbeat.beat();
-      Lease second = stored().lease();
+      Lease renewed = stored().lease();
 
-      assertThat(first.expiresAt()).isEqualTo(T0.plus(LEASE));
-      assertThat(second.expiresAt()).isEqualTo(first.expiresAt().plusMillis(1));
+      assertThat(renewed.token()).isEqualTo(claimed.token());
+      assertThat(renewed.expiresAt()).isEqualTo(claimed.expiresAt().plusSeconds(1));
       work.release.countDown();
     }
 
@@ -1865,9 +1809,14 @@ class TaskRunnerTest {
       clock.advance(LEASE);
 
       assertThat(full.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT)).isPresent();
+      // The failure took no slot and freed none: the node is still full.
+      TaskRecord parked = full.handOff(unleased("task-3"), (t, ctx) -> RESULT);
 
       assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
       assertThat(stored().phase().statusMessage()).isEqualTo("Task execution was lost");
+      assertThat(stored().lease()).isNull();
+      assertThat(parked.lease()).isNull();
+      assertThat(threads.threads()).hasSize(1);
     }
 
     /** A handoff after {@code taking} finds a free slot: the new task runs under a live lease. */
@@ -2005,156 +1954,409 @@ class TaskRunnerTest {
     }
 
     @Test
-    void a_runtime_exception_in_a_tick_does_not_stop_the_heartbeat() throws InterruptedException {
+    void a_renewal_that_throws_does_not_stop_the_heartbeat() throws InterruptedException {
       renewAfterFailingOnce(() -> {
         throw new IllegalStateException(STORE_DOWN);
       });
 
-      assertThat(warnings()).hasSize(1);
+      assertThat(warnings())
+          .singleElement()
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .asString()
+          .contains("the next heartbeat tries again");
     }
 
     @Test
-    void an_error_in_a_tick_does_not_stop_the_heartbeat() throws InterruptedException {
-      renewAfterFailingOnce(() -> {
-        throw new Boom(STORE_DOWN);
-      });
-
-      assertThat(heartbeat.delaysNanos()).hasSize(3);
-      assertThat(warnings()).hasSize(1);
-      assertThat(warnings().getFirst().getThrowableProxy().getClassName())
-          .isEqualTo(Boom.class.getName());
-      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo(STORE_DOWN);
-    }
-
-    @Test
-    void a_renewal_the_store_applied_before_throwing_is_renewed_from_on_the_next_beat()
-        throws InterruptedException {
-      Blocking work = new Blocking();
-      TaskRecord task = claimed(ID, NODE_A, TakeoverPolicy.FAIL);
-      store.create(task);
-      runner.start(task, work);
-      work.started.await();
+    void a_renewal_that_threw_but_landed_is_adopted_by_read_back() throws InterruptedException {
       AtomicBoolean thrown = new AtomicBoolean();
-      // The first renewal reaches the store, then its reply is lost, as a client timeout would.
+      // The renewal reaches the store, then its reply is lost, as a client timeout would.
       store.afterRenewal(() -> {
         if (thrown.compareAndSet(false, true)) {
           throw new IllegalStateException(STORE_DOWN);
         }
       });
-
-      clock.advance(HEARTBEAT);
-      heartbeat.beat();
-      Lease applied = stored().lease();
-      clock.advance(HEARTBEAT);
-      heartbeat.beat();
-
-      assertThat(thrown).isTrue();
-      assertThat(applied.expiresAt()).isEqualTo(T0.plus(HEARTBEAT).plus(LEASE));
-      assertThat(stored().lease().expiresAt())
-          .isEqualTo(T0.plus(HEARTBEAT.multipliedBy(2)).plus(LEASE));
-      assertThat(work.interrupted).isFalse();
-      work.release.countDown();
-      threads.joinAll();
-      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
-      assertThat(stored().phase().outcome()).isEqualTo(RESULT);
-    }
-
-    @Test
-    void a_long_outage_keeps_only_the_leases_that_could_still_be_stored()
-        throws InterruptedException {
-      Blocking work = new Blocking();
-      startTask(runner, work);
-      work.started.await();
-      AtomicBoolean down = new AtomicBoolean(true);
-      AtomicInteger calls = new AtomicInteger();
-      store.beforeUpdate(id -> {
-        calls.incrementAndGet();
-        if (down.get()) {
-          throw new IllegalStateException(STORE_DOWN);
-        }
-      });
-      long bound = LEASE.dividedBy(HEARTBEAT) + 1;
-
-      for (int beat = 0; beat < 50; beat++) {
-        clock.advance(HEARTBEAT);
-        heartbeat.beat();
-        assertThat(runner.pendingLeases(ID)).isLessThanOrEqualTo((int) bound);
-      }
-      down.set(false);
-      calls.set(0);
-      clock.advance(HEARTBEAT);
-      heartbeat.beat();
-
-      assertThat(calls).hasValueLessThanOrEqualTo(2);
-      assertThat(runner.pendingLeases(ID)).isZero();
-      assertThat(stored().lease().expiresAt()).isEqualTo(clock.instant().plus(LEASE));
-      assertThat(work.interrupted).isFalse();
-      work.release.countDown();
-    }
-
-    @Test
-    void a_renewal_that_applied_then_threw_survives_a_later_one_that_threw_before_applying()
-        throws InterruptedException {
-      Blocking work = new Blocking();
-      startTask(runner, work);
-      work.started.await();
-      AtomicInteger beat = new AtomicInteger();
-      // Beat 1 applies R1, then throws; beat 2 throws before it applies R2.
-      store.afterRenewal(() -> {
-        if (beat.get() == 1) {
-          throw new IllegalStateException(STORE_DOWN);
-        }
-      });
-      store.beforeUpdate(id -> {
-        if (beat.get() == 2) {
-          throw new IllegalStateException(STORE_DOWN);
-        }
-      });
-
-      for (int i = 1; i <= 3; i++) {
-        beat.set(i);
-        clock.advance(HEARTBEAT);
-        heartbeat.beat();
-      }
-
-      assertThat(stored().lease().expiresAt())
-          .isEqualTo(T0.plus(HEARTBEAT.multipliedBy(3)).plus(LEASE));
-      assertThat(runner.pendingLeases(ID)).isZero();
-      assertThat(work.interrupted).isFalse();
-      work.release.countDown();
-      threads.joinAll();
-      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
-    }
-
-    @Test
-    void writes_pass_under_a_renewal_the_store_applied_before_throwing()
-        throws InterruptedException {
-      AtomicBoolean thrown = new AtomicBoolean();
-      store.afterRenewal(() -> {
-        if (thrown.compareAndSet(false, true)) {
-          throw new IllegalStateException(STORE_DOWN);
-        }
-      });
-      CountDownLatch stepped = new CountDownLatch(1);
-      CountDownLatch renewedOnce = new CountDownLatch(1);
+      CountDownLatch started = new CountDownLatch(1);
+      CountDownLatch renewed = new CountDownLatch(1);
       startTask(
           runner,
           (task, ctx) -> {
+            started.countDown();
+            awaitQuietly(renewed);
             ctx.step("one", String.class, () -> "a");
-            stepped.countDown();
-            awaitQuietly(renewedOnce);
-            ctx.step("two", String.class, () -> "b");
             return RESULT;
           });
-      stepped.await();
+      started.await();
+
       clock.advance(HEARTBEAT);
       heartbeat.beat();
-      renewedOnce.countDown();
+      Lease adopted = stored().lease();
+      renewed.countDown();
       threads.joinAll();
 
       assertThat(thrown).isTrue();
+      assertThat(adopted).isEqualTo(new Lease(NODE_A, T0.plus(HEARTBEAT).plus(LEASE), TOKEN));
+      // The journal write is made once, under the adopted lease, and applies.
+      assertThat(store.attempts(Write.RECORD_JOURNAL)).isOne();
       assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
-      assertThat(stored().journal()).hasSize(2);
+      assertThat(stored().journal()).hasSize(1);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_renewal_that_threw_and_did_not_land_keeps_the_old_lease() throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      AtomicBoolean thrown = new AtomicBoolean();
+      store.beforeUpdate(id -> {
+        if (thrown.compareAndSet(false, true)) {
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+
+      assertThat(thrown).isTrue();
+      assertThat(stored().lease()).isEqualTo(new Lease(NODE_A, T0.plus(LEASE), TOKEN));
+      assertThat(warnings())
+          .singleElement()
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .asString()
+          .contains(ID);
+      assertThat(work.interrupted).isFalse();
+
+      // The next heartbeat renews from the old lease.
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+
+      assertThat(stored().lease())
+          .isEqualTo(new Lease(NODE_A, T0.plus(HEARTBEAT.multipliedBy(2)).plus(LEASE), TOKEN));
+      work.release.countDown();
+      threads.joinAll();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+    }
+
+    @Test
+    void a_renewal_whose_read_back_throws_stops_the_execution() throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      AtomicBoolean thrown = new AtomicBoolean();
+      store.beforeUpdate(id -> {
+        if (thrown.compareAndSet(false, true)) {
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+      store.failNextReads(1);
+
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+      threads.joinAll();
+
+      assertThat(work.interrupted).isTrue();
+      assertThat(runner.isRunning(ID)).isFalse();
+      assertThat(store.attempts(Write.SETTLE)).isZero();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(new Lease(NODE_A, T0.plus(LEASE), TOKEN));
+      assertThat(warnings())
+          .singleElement()
+          .extracting(TaskRunnerTest::rendered)
+          .asString()
+          .contains("Renewing the lease of task " + TaskIds.shortId(ID))
+          .contains("could not be confirmed, so it stops on node " + NODE_A)
+          .doesNotContain("tries again")
+          .contains(STORE_DOWN);
+    }
+
+    @Test
+    void a_write_never_races_a_renewal() throws InterruptedException {
+      CountDownLatch renewalInStore = new CountDownLatch(1);
+      CountDownLatch finishRenewal = new CountDownLatch(1);
+      CountDownLatch go = new CountDownLatch(1);
+      CountDownLatch writing = new CountDownLatch(1);
+      AtomicReference<Thread> worker = new AtomicReference<>();
+      startTask(
+          runner,
+          (task, ctx) -> {
+            worker.set(Thread.currentThread());
+            awaitQuietly(go);
+            writing.countDown();
+            ctx.step("one", String.class, () -> "a");
+            return RESULT;
+          });
+      Thread beater = Thread.ofPlatform().unstarted(heartbeat::beat);
+      // The renewal stalls in the store until the test lets it finish.
+      store.beforeUpdate(id -> {
+        if (Thread.currentThread() == beater) {
+          renewalInStore.countDown();
+          awaitQuietly(finishRenewal);
+        }
+      });
+      clock.advance(HEARTBEAT);
+      beater.start();
+      renewalInStore.await();
+
+      go.countDown();
+      writing.await();
+      awaitWaiting(worker.get());
+
+      // The journal write waits for the renewal rather than race it under the lease it replaces.
+      assertThat(store.attempts(Write.RECORD_JOURNAL)).isZero();
+      finishRenewal.countDown();
+      beater.join();
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.RECORD_JOURNAL)).isOne();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().journal()).hasSize(1);
+      assertThat(warnings()).isEmpty();
+    }
+
+    static List<Lease> anotherLease() {
+      Instant later = T0.plus(LEASE.multipliedBy(2));
+      return List.of(
+          new Lease(NODE_B, later, TaskIds.newId()), new Lease(NODE_A, later, "token-2"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("anotherLease")
+    void a_renewal_that_threw_while_another_lease_was_stored_stops_the_execution(Lease other)
+        throws InterruptedException {
+      Blocking work = new Blocking();
+      startTask(runner, work);
+      work.started.await();
+      AtomicBoolean thrown = new AtomicBoolean();
+      // Another lease is stored before the renewal reaches the store, which then throws.
+      store.beforeUpdate(id -> {
+        if (thrown.compareAndSet(false, true)) {
+          store.moveLease(ID, other);
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+
+      clock.advance(HEARTBEAT);
+      heartbeat.beat();
+      threads.joinAll();
+
+      assertThat(thrown).isTrue();
+      assertThat(work.interrupted).isTrue();
+      assertThat(runner.isRunning(ID)).isFalse();
+      assertThat(store.attempts(Write.SETTLE)).isZero();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(other);
+    }
+
+    /**
+     * Starts the task whose journal write stalls in the store until {@code release}, and {@code
+     * OTHER}, which blocks; returns once the write is stalled. The stalled task's work waits for
+     * {@code finish} once its step is recorded.
+     */
+    private Blocking stallOneWrite(
+        CountDownLatch release, CountDownLatch stepped, CountDownLatch finish)
+        throws InterruptedException {
+      CountDownLatch stalled = new CountDownLatch(1);
+      AtomicReference<Thread> writer = new AtomicReference<>();
+      store.beforeUpdate(id -> {
+        if (Thread.currentThread() == writer.get()) {
+          stalled.countDown();
+          awaitQuietly(release);
+        }
+      });
+      startTask(
+          runner,
+          (task, ctx) -> {
+            writer.set(Thread.currentThread());
+            ctx.step("one", String.class, () -> "a");
+            writer.set(null);
+            stepped.countDown();
+            awaitQuietly(finish);
+            return RESULT;
+          });
+      Blocking other = new Blocking();
+      TaskRecord otherTask = claimed(OTHER, NODE_A, TakeoverPolicy.RESUME);
+      store.create(otherTask);
+      runner.start(otherTask, other);
+      other.started.await();
+      stalled.await();
+      return other;
+    }
+
+    @Test
+    void a_write_stalled_in_the_store_does_not_hold_back_another_executions_renewal()
+        throws InterruptedException {
+      CountDownLatch release = new CountDownLatch(1);
+      CountDownLatch finish = new CountDownLatch(1);
+      Blocking other = stallOneWrite(release, new CountDownLatch(1), finish);
+      try {
+        clock.advance(HEARTBEAT);
+        Thread beater = Thread.ofPlatform().start(heartbeat::beat);
+        boolean beatEnded = beater.join(Duration.ofSeconds(5));
+        Lease otherLease = store.get(OTHER).orElseThrow().lease();
+
+        assertThat(beatEnded).isTrue();
+        assertThat(otherLease.expiresAt()).isEqualTo(T0.plus(HEARTBEAT).plus(LEASE));
+        // The busy execution's renewal is owed: its lease is left as it was while the write stalls.
+        assertThat(stored().lease().expiresAt()).isEqualTo(T0.plus(LEASE));
+      } finally {
+        release.countDown();
+        finish.countDown();
+        other.release.countDown();
+      }
+    }
+
+    @Test
+    void a_task_whose_writes_hold_the_lock_on_every_tick_keeps_its_lease()
+        throws InterruptedException {
+      int steps = 10;
+      AtomicReference<Thread> worker = new AtomicReference<>();
+      AtomicInteger ticked = new AtomicInteger();
+      // Every tick lands while a journal write of the task holds its lock: once per journal write,
+      // not again for the renewal that write then makes.
+      store.beforeUpdate(id -> {
+        int writes = store.attempts(Write.RECORD_JOURNAL);
+        if (Thread.currentThread() == worker.get() && ticked.getAndSet(writes) < writes) {
+          clock.advance(HEARTBEAT);
+          Thread beater = Thread.ofPlatform().start(heartbeat::beat);
+          joinQuietly(beater);
+        }
+      });
+      List<Lease> leases = new CopyOnWriteArrayList<>();
+      List<Instant> times = new CopyOnWriteArrayList<>();
+      startTask(
+          runner,
+          (task, ctx) -> {
+            worker.set(Thread.currentThread());
+            for (int i = 0; i < steps; i++) {
+              ctx.step("step-" + i, String.class, () -> "a");
+              leases.add(stored().lease());
+              times.add(clock.instant());
+            }
+            worker.set(null);
+            return RESULT;
+          });
+      threads.joinAll();
+
+      // Ten ticks, more than three lease lengths, and the lease never lapsed.
+      assertThat(times.getLast()).isAfter(T0.plus(LEASE.multipliedBy(3)));
+      for (int i = 0; i < steps; i++) {
+        assertThat(leases.get(i).expiresAt()).isEqualTo(times.get(i).plus(LEASE));
+      }
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().journal()).hasSize(steps);
+      assertThat(warnings()).isEmpty();
+    }
+
+    /**
+     * Starts a task of one step whose journal write has a tick land on it, so the renewal is owed;
+     * {@code onRenewal} runs on the worker's thread as the owed renewal reaches the store.
+     */
+    private void oweOneRenewal(Runnable onRenewal) throws InterruptedException {
+      AtomicReference<Thread> worker = new AtomicReference<>();
+      AtomicBoolean ticked = new AtomicBoolean();
+      store.beforeUpdate(id -> {
+        if (Thread.currentThread() != worker.get()) {
+          return;
+        }
+        if (ticked.compareAndSet(false, true)) {
+          clock.advance(HEARTBEAT);
+          joinQuietly(Thread.ofPlatform().start(heartbeat::beat));
+        } else if (store.attempts(Write.SETTLE) == 0) {
+          onRenewal.run();
+        }
+      });
+      startTask(
+          runner,
+          (task, ctx) -> {
+            worker.set(Thread.currentThread());
+            ctx.step("one", String.class, () -> "a");
+            return RESULT;
+          });
+      threads.joinAll();
+    }
+
+    @Test
+    void an_owed_renewal_that_finds_another_lease_stops_the_execution()
+        throws InterruptedException {
+      Lease other = new Lease(NODE_B, T0.plus(LEASE.multipliedBy(2)), TaskIds.newId());
+
+      oweOneRenewal(() -> store.moveLease(ID, other));
+
+      assertThat(runner.isRunning(ID)).isFalse();
+      assertThat(store.attempts(Write.SETTLE)).isZero();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(other);
+      assertThat(stored().journal()).hasSize(1);
+    }
+
+    @Test
+    void an_owed_renewal_that_threw_but_landed_is_adopted_by_read_back()
+        throws InterruptedException {
+      AtomicBoolean thrown = new AtomicBoolean();
+      List<Lease> settledUnder = new CopyOnWriteArrayList<>();
+      store.afterRenewal(() -> {
+        if (thrown.compareAndSet(false, true)) {
+          throw new IllegalStateException(STORE_DOWN);
+        }
+      });
+
+      oweOneRenewal(() -> {});
+      settledUnder.addAll(store.settleLeases());
+
+      assertThat(thrown).isTrue();
+      assertThat(settledUnder)
+          .containsExactly(new Lease(NODE_A, T0.plus(HEARTBEAT).plus(LEASE), TOKEN));
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void an_owed_renewal_that_fails_is_logged_and_the_write_stands() throws InterruptedException {
+      oweOneRenewal(() -> {
+        throw new IllegalStateException(STORE_DOWN);
+      });
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().journal()).hasSize(1);
+      assertThat(warnings())
+          .singleElement()
+          .extracting(TaskRunnerTest::rendered)
+          .asString()
+          .contains("Renewing the lease of task " + TaskIds.shortId(ID))
+          .contains(STORE_DOWN);
+    }
+
+    @Test
+    void a_busy_execution_is_renewed_by_its_write_once_the_write_returns_and_on_later_ticks()
+        throws InterruptedException {
+      CountDownLatch release = new CountDownLatch(1);
+      CountDownLatch stepped = new CountDownLatch(1);
+      CountDownLatch finish = new CountDownLatch(1);
+      Blocking other = stallOneWrite(release, stepped, finish);
+      try {
+        clock.advance(HEARTBEAT);
+        Thread beater = Thread.ofPlatform().start(heartbeat::beat);
+        assertThat(beater.join(Duration.ofSeconds(5))).isTrue();
+        release.countDown();
+        stepped.await();
+
+        // The write's thread made the owed renewal before it released the lock.
+        assertThat(stored().lease())
+            .isEqualTo(new Lease(NODE_A, T0.plus(HEARTBEAT).plus(LEASE), TOKEN));
+
+        clock.advance(HEARTBEAT);
+        heartbeat.beat();
+
+        assertThat(stored().lease())
+            .isEqualTo(new Lease(NODE_A, T0.plus(HEARTBEAT.multipliedBy(2)).plus(LEASE), TOKEN));
+        assertThat(stored().journal()).hasSize(1);
+      } finally {
+        release.countDown();
+        finish.countDown();
+        other.release.countDown();
+      }
+      threads.joinAll();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
     }
   }
 
@@ -2235,7 +2437,7 @@ class TaskRunnerTest {
               (task, ctx) -> {
                 ctx.progress(Progress.of(1).withMessage("halfway"));
                 ctx.step("one", String.class, () -> "a");
-                ctx.elicitOrThrow("name", "Your name?", Name.class);
+                ctx.elicit("name", "Your name?", Name.class).orElseThrow();
                 return RESULT;
               });
       threads.joinAll();
@@ -2256,7 +2458,7 @@ class TaskRunnerTest {
     private void runOwned(String owner, ObjectNode attributes) throws InterruptedException {
       TaskRecord base = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
       TaskRequest request = base.request().toBuilder().owner(owner).attributes(attributes).build();
-      store.create(base.toBuilder().request(request).build());
+      store.create(base.withRequest(request));
       runner.start(
           stored(),
           (task, ctx) -> {
@@ -2301,14 +2503,14 @@ class TaskRunnerTest {
               "https://kc/realms/a",
               "alice",
               Map.of("tenant", 5_000_000_000L, "level", 3L, "score", 0.5, "groups", List.of("a")));
-      SerializingTaskStore durable = new SerializingTaskStore(clock);
+      SerializingTaskStore durable = new SerializingTaskStore();
       TaskRecord base = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
       TaskRequest request =
           base.request().toBuilder()
               .owner(creator.key())
               .attributes(TaskIdentity.attributes(creator, JSON))
               .build();
-      durable.create(base.toBuilder().request(request).build());
+      durable.create(base.withRequest(request));
       clock.advance(LEASE);
       TaskRunner nodeB =
           new TaskRunner(durable, settings(NODE_B, 1_048_576), SERVICES, clock, threads, heartbeat);
@@ -2417,7 +2619,7 @@ class TaskRunnerTest {
       TaskRecord task = stored();
       assertThat(task.phase().state()).isEqualTo(TaskState.WORKING);
       assertThat(task.journal()).isEmpty();
-      assertThat(task.lease()).isEqualTo(new Lease(NODE_A, T0.plus(LEASE)));
+      assertThat(task.lease()).isEqualTo(new Lease(NODE_A, T0.plus(LEASE), TOKEN));
       assertThat(warnings()).hasSize(1);
       assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
       assertThat(warnings().getFirst().getThrowableProxy().getMessage())
@@ -2440,6 +2642,7 @@ class TaskRunnerTest {
           runner,
           (task, ctx) -> {
             ctx.progress(Progress.of(1).withMessage("lost"));
+            clock.advance(STATUS_INTERVAL);
             ctx.progress(Progress.of(2).withMessage("written"));
             return RESULT;
           });
@@ -2455,6 +2658,50 @@ class TaskRunnerTest {
       assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
       assertThat(warnings().getFirst().getThrowableProxy().getMessage())
           .isEqualTo(HookedStore.STORE_DOWN);
+    }
+
+    @Test
+    void a_failed_status_write_is_not_retried_before_the_interval() throws InterruptedException {
+      store.failAlways(Write.REPORT_STATUS);
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("failed"));
+            ctx.progress(Progress.of(2).withMessage("held back"));
+            store.failNext(Write.REPORT_STATUS, 0);
+            clock.advance(STATUS_INTERVAL);
+            ctx.progress(Progress.of(3).withMessage("written"));
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.REPORT_STATUS)).isEqualTo(2);
+      assertThat(stored().phase().statusMessage()).isEqualTo("written");
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void each_failed_status_write_logs_one_warn() throws InterruptedException {
+      store.failAlways(Write.REPORT_STATUS);
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("first failure"));
+            clock.advance(STATUS_INTERVAL);
+            ctx.progress(Progress.of(2).withMessage("second failure"));
+            store.failNext(Write.REPORT_STATUS, 0);
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.REPORT_STATUS)).isEqualTo(2);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(warnings())
+          .hasSize(2)
+          .allSatisfy(warning -> {
+            assertThat(warning.getFormattedMessage()).contains(ID);
+            assertThat(warning.getThrowableProxy().getMessage()).isEqualTo(STORE_DOWN);
+          });
     }
 
     @Test
@@ -2491,7 +2738,7 @@ class TaskRunnerTest {
       assertThat(takeoversDuringRetry).hasSize(2).allMatch(Optional::isEmpty);
       assertThat(runner.isRunning(ID)).isFalse();
       assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
-      assertThat(stored().lease()).isEqualTo(new Lease(NODE_A, T0.plus(LEASE)));
+      assertThat(stored().lease()).isEqualTo(new Lease(NODE_A, T0.plus(LEASE), TOKEN));
       assertThat(warnings()).hasSize(1);
       assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
 
@@ -2599,7 +2846,7 @@ class TaskRunnerTest {
     }
 
     @Test
-    void a_failing_settle_refused_after_a_throw_because_of_a_cancel_does_not_warn()
+    void a_failing_settle_refused_after_a_throw_because_of_a_cancel_leaves_the_task_cancelled()
         throws InterruptedException {
       store.failNext(Write.SETTLE, 1);
       onSleep.set(() -> store.cancel(ID, TaskFixtures.ALICE, clock.instant()));
@@ -2613,7 +2860,12 @@ class TaskRunnerTest {
 
       assertThat(store.attempts(Write.SETTLE)).isEqualTo(2);
       assertThat(stored().phase().state()).isEqualTo(TaskState.CANCELLED);
-      assertThat(warnings()).isEmpty();
+      // The failure's WARN is logged once, as the settle is built, whether or not it applies.
+      assertThat(warnings())
+          .singleElement()
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .asString()
+          .contains(IllegalArgumentException.class.getName());
     }
 
     @Test
@@ -2674,6 +2926,44 @@ class TaskRunnerTest {
     }
 
     @Test
+    void a_handoff_whose_create_threw_frees_its_slot() throws InterruptedException {
+      TaskRunner single = capped(1);
+      try {
+        AtomicBoolean thrown = new AtomicBoolean();
+        store.beforeCreate(id -> {
+          if (thrown.compareAndSet(false, true)) {
+            throw new IllegalStateException(STORE_DOWN);
+          }
+        });
+
+        TaskRecord failing = unleased(ID);
+        assertThatThrownBy(() -> single.handOff(failing, (task, ctx) -> RESULT))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage(HookedStore.STORE_DOWN);
+        TaskRecord next = single.handOff(unleased(OTHER), (task, ctx) -> RESULT);
+        threads.joinAll();
+
+        assertThat(next.lease()).isNotNull();
+        assertThat(store.get(OTHER).orElseThrow().phase().state()).isEqualTo(TaskState.COMPLETED);
+      } finally {
+        single.close();
+      }
+    }
+
+    @Test
+    void a_claim_whose_read_back_also_threw_carries_the_read_failure() {
+      store.create(unleased(ID));
+      TaskRecord read = stored();
+      store.failNext(Write.CLAIM, 1);
+      store.failNextReads(1);
+
+      assertThatThrownBy(() -> runner.takeOverIfAbandoned(read, tool -> (t, ctx) -> RESULT))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(HookedStore.STORE_DOWN)
+          .satisfies(e -> assertThat(e.getSuppressed()).hasSize(1));
+    }
+
+    @Test
     void a_claim_that_threw_before_applying_frees_its_slot_and_leaves_the_task()
         throws InterruptedException {
       TaskRunner single = capped(1);
@@ -2715,38 +3005,6 @@ class TaskRunnerTest {
       assertThat(stored().phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
       assertThat(runner.isRunning(ID)).isFalse();
     }
-
-    @Test
-    void status_write_warnings_are_rate_limited_during_an_outage() throws InterruptedException {
-      store.failAlways(Write.REPORT_STATUS);
-      startTask(
-          runner,
-          (task, ctx) -> {
-            ctx.progress(Progress.of(1).withMessage("first failure"));
-            clock.advance(STATUS_INTERVAL);
-            ctx.progress(Progress.of(2).withMessage("quiet failure"));
-            clock.advance(LEASE);
-            ctx.progress(Progress.of(3).withMessage("repeated failure"));
-            store.failNext(Write.REPORT_STATUS, 0);
-            clock.advance(STATUS_INTERVAL);
-            ctx.progress(Progress.of(4).withMessage("written"));
-            store.failAlways(Write.REPORT_STATUS);
-            clock.advance(STATUS_INTERVAL);
-            ctx.progress(Progress.of(5).withMessage("a new outage"));
-            store.failNext(Write.REPORT_STATUS, 0);
-            return RESULT;
-          });
-      threads.joinAll();
-
-      assertThat(store.attempts(Write.REPORT_STATUS)).isEqualTo(5);
-      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
-      assertThat(stored().phase().statusMessage()).isEqualTo("written");
-      assertThat(warnings()).hasSize(3);
-      assertThat(warnings().get(0).getThrowableProxy()).isNotNull();
-      assertThat(warnings().get(1).getThrowableProxy()).isNull();
-      assertThat(warnings().get(1).getFormattedMessage()).contains(ID).contains("still fails");
-      assertThat(warnings().get(2).getThrowableProxy()).isNotNull();
-    }
   }
 
   @Nested
@@ -2765,7 +3023,8 @@ class TaskRunnerTest {
     /** Node B takes the task over from its expired lease, and is lost in turn. */
     private void takenOverAndLostByNodeB() {
       Instant now = clock.instant();
-      assertThat(store.claim(ID, new Lease(NODE_B, now.plus(LEASE)), now)).isPresent();
+      assertThat(store.claim(ID, new Lease(NODE_B, now.plus(LEASE), TaskIds.newId()), now))
+          .isPresent();
       clock.advance(LEASE);
     }
 
@@ -2794,7 +3053,6 @@ class TaskRunnerTest {
       assertThat(ran).isFalse();
       assertThat(threads.threads()).isEmpty();
       assertThat(runner.isRunning(ID)).isFalse();
-      assertThat(runner.trackedLeaseEnds()).isZero();
       assertThat(warnings())
           .singleElement()
           .extracting(TaskRunnerTest::rendered)
@@ -2971,7 +3229,7 @@ class TaskRunnerTest {
     @Test
     void a_failure_the_store_refuses_leaves_the_task_as_stored() {
       TaskRecord read = abandoned(MAX_ATTEMPTS - 1);
-      Lease other = new Lease(NODE_B, clock.instant().plus(LEASE.multipliedBy(2)));
+      Lease other = new Lease(NODE_B, clock.instant().plus(LEASE.multipliedBy(2)), TaskIds.newId());
       AtomicInteger writes = new AtomicInteger();
       // The claim applies; before the failure lands, the task moves on under another lease.
       store.beforeUpdate(taskId -> {
@@ -3039,6 +3297,178 @@ class TaskRunnerTest {
   }
 
   @Nested
+  class Fail_policy_takeover {
+
+    private static final String LOST = "Task execution was lost";
+
+    /** A FAIL-policy task node B held, its lease expired: its execution was lost. */
+    private TaskRecord lostByNodeB() {
+      store.create(claimed(ID, NODE_B, TakeoverPolicy.FAIL));
+      clock.advance(LEASE);
+      return stored();
+    }
+
+    @Test
+    void fail_policy_takeover_claims_then_settles_failed() throws InterruptedException {
+      TaskRunner single = capped(1);
+      Blocking filling = new Blocking();
+      try {
+        TaskRecord read = lostByNodeB();
+
+        Optional<TaskRecord> after =
+            single.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT);
+        List<Write> calls = store.calls();
+        // The takeover took no slot and freed none: the count is still 0, so one execution fills
+        // the node.
+        TaskRecord running = single.handOff(unleased(OTHER), filling);
+        filling.started.await();
+        TaskRecord parked = single.handOff(unleased("task-3"), (task, ctx) -> RESULT);
+
+        assertThat(calls).containsExactly(Write.CLAIM, Write.SETTLE);
+        assertThat(store.claimLeases()).singleElement().extracting(Lease::owner).isEqualTo(NODE_A);
+        assertThat(store.settleLeases()).isEqualTo(store.claimLeases());
+        TaskRecord failed = stored();
+        assertThat(failed.phase().state()).isEqualTo(TaskState.FAILED);
+        assertThat(failed.phase().outcome()).isEqualTo(error(-32603, LOST));
+        assertThat(failed.lease()).isNull();
+        assertThat(after).contains(failed);
+        assertThat(running.lease()).isNotNull();
+        assertThat(parked.lease()).isNull();
+      } finally {
+        filling.release.countDown();
+        single.close();
+      }
+    }
+
+    @Test
+    void fail_policy_takeover_on_a_full_node_claims_then_settles_failed()
+        throws InterruptedException {
+      TaskRunner single = capped(1);
+      Blocking filling = new Blocking();
+      try {
+        single.handOff(unleased(OTHER), filling);
+        filling.started.await();
+        TaskRecord read = lostByNodeB();
+
+        Optional<TaskRecord> after = single.takeOverIfAbandoned(read, tool -> null);
+        List<Write> calls = store.calls();
+        // The count is still 1: the node is full, so a handoff runs nothing.
+        TaskRecord parked = single.handOff(unleased("task-3"), (task, ctx) -> RESULT);
+
+        assertThat(calls).containsExactly(Write.CLAIM, Write.SETTLE);
+        assertThat(store.settleLeases()).isEqualTo(store.claimLeases());
+        TaskRecord failed = stored();
+        assertThat(failed.phase().outcome()).isEqualTo(error(-32603, LOST));
+        assertThat(after).contains(failed);
+        assertThat(parked.lease()).isNull();
+      } finally {
+        filling.release.countDown();
+        single.close();
+      }
+    }
+
+    /**
+     * Reads the FAIL-policy task as lost by node B; then, before this node's claim, node B's
+     * execution asks for input under its expired lease and the answer resumes it with no lease, so
+     * the claim takes over nothing.
+     */
+    private TaskRecord readLostThenResumedWithNoLease() {
+      TaskRecord read = lostByNodeB();
+      Instant now = clock.instant();
+      Lease nodeB = read.lease();
+      assertThat(
+              store.awaitInput(
+                  ID, nodeB, "name", JSON.createObjectNode(), JSON.createArrayNode(), now))
+          .isTrue();
+      assertThat(store.resume(ID, TaskFixtures.ALICE, ANSWER, null, now)).isPresent();
+      return read;
+    }
+
+    @Test
+    void a_stale_read_of_a_task_resumed_with_no_lease_runs_it() throws InterruptedException {
+      TaskRecord read = readLostThenResumedWithNoLease();
+
+      Optional<TaskRecord> after = runner.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(after).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().attempts()).isZero();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_stale_read_of_a_task_resumed_with_no_lease_without_the_tool_leaves_its_lease_to_lapse() {
+      TaskRecord read = readLostThenResumedWithNoLease();
+
+      Optional<TaskRecord> after = runner.takeOverIfAbandoned(read, tool -> null);
+
+      assertThat(after).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease().owner()).isEqualTo(NODE_A);
+      assertThat(threads.threads()).isEmpty();
+      assertThat(warnings())
+          .singleElement()
+          .extracting(TaskRunnerTest::rendered)
+          .asString()
+          .contains("Task " + TaskIds.shortId(ID) + " (tool 'job')")
+          .contains("its lease lapses, and the next claim fails it as lost");
+
+      // Once the lease lapses, the next claim fails the task as lost, once.
+      clock.advance(LEASE);
+      Optional<TaskRecord> failed = runner.takeOverIfAbandoned(stored(), tool -> null);
+      Optional<TaskRecord> again = runner.takeOverIfAbandoned(stored(), tool -> null);
+
+      assertThat(failed).contains(stored());
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, LOST));
+      assertThat(again).isEmpty();
+      assertThat(store.attempts(Write.SETTLE)).isOne();
+    }
+
+    @Test
+    void a_lost_task_claimed_and_lost_again_since_the_read_is_not_blamed_on_the_reads_lease() {
+      TaskRecord read = lostByNodeB();
+      Instant now = clock.instant();
+      assertThat(store.claim(ID, new Lease("node-c", now.plus(LEASE), TaskIds.newId()), now))
+          .isPresent();
+      clock.advance(LEASE);
+
+      runner.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT);
+
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(warnings())
+          .singleElement()
+          .extracting(TaskRunnerTest::rendered)
+          .asString()
+          .contains("took over a lease taken since it was read")
+          .doesNotContain(NODE_B);
+    }
+
+    @Test
+    void a_fail_policy_task_claimed_but_never_settled_is_failed_by_the_next_reader() {
+      TaskRecord read = lostByNodeB();
+      store.failNext(Write.SETTLE, 1);
+
+      runner.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT);
+      TaskRecord claimedOnly = stored();
+      clock.advance(LEASE);
+      Optional<TaskRecord> after =
+          runner.takeOverIfAbandoned(stored(), tool -> (task, ctx) -> RESULT);
+
+      assertThat(claimedOnly.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(claimedOnly.lease().owner()).isEqualTo(NODE_A);
+      TaskRecord failed = stored();
+      assertThat(failed.phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(failed.phase().outcome()).isEqualTo(error(-32603, LOST));
+      assertThat(failed.lease()).isNull();
+      assertThat(after).contains(failed);
+      assertThat(threads.threads()).isEmpty();
+      assertThat(runner.isRunning(ID)).isFalse();
+    }
+  }
+
+  @Nested
   class Stale_reads {
 
     private static final String LOST = "Task execution was lost";
@@ -3051,7 +3481,8 @@ class TaskRunnerTest {
       store.create(parked);
       TaskRecord read = stored();
       Instant now = clock.instant();
-      assertThat(store.claim(ID, new Lease(NODE_B, now.plus(LEASE)), now)).isPresent();
+      assertThat(store.claim(ID, new Lease(NODE_B, now.plus(LEASE), TaskIds.newId()), now))
+          .isPresent();
       clock.advance(LEASE);
       return read;
     }
@@ -3078,7 +3509,6 @@ class TaskRunnerTest {
       assertThat(ran).isFalse();
       assertThat(threads.threads()).isEmpty();
       assertThat(runner.isRunning(ID)).isFalse();
-      assertThat(runner.trackedLeaseEnds()).isZero();
       assertThat(warnings())
           .singleElement()
           .extracting(TaskRunnerTest::rendered)
@@ -3131,7 +3561,7 @@ class TaskRunnerTest {
     @Test
     void a_fail_task_lost_on_claim_whose_failure_the_store_refuses_is_left_as_stored() {
       TaskRecord read = readParkedThenLostByNodeB(unleased(ID, TakeoverPolicy.FAIL));
-      Lease other = new Lease(NODE_B, clock.instant().plus(LEASE.multipliedBy(2)));
+      Lease other = new Lease(NODE_B, clock.instant().plus(LEASE.multipliedBy(2)), TaskIds.newId());
       AtomicInteger writes = new AtomicInteger();
       store.beforeUpdate(taskId -> {
         if (writes.incrementAndGet() == 2) {
@@ -3174,9 +3604,9 @@ class TaskRunnerTest {
   @Nested
   class Closing {
 
-    /** The task's lease, released: node A's, expired now. */
+    /** The task's lease, released: node A's, expired now, with the token it ran under. */
     private void assertReleased() {
-      assertThat(stored().lease()).isEqualTo(new Lease(NODE_A, clock.instant()));
+      assertThat(stored().lease()).isEqualTo(new Lease(NODE_A, clock.instant(), TOKEN));
       assertThat(stored().lease().expired(clock.instant())).isTrue();
     }
 
@@ -3217,8 +3647,7 @@ class TaskRunnerTest {
     }
 
     @Test
-    void close_releases_a_lease_a_renewal_stored_before_its_reply_was_lost()
-        throws InterruptedException {
+    void close_releases_the_lease_a_lost_reply_stored() throws InterruptedException {
       Blocking work = new Blocking();
       startTask(runner, work);
       work.started.await();
@@ -3227,13 +3656,13 @@ class TaskRunnerTest {
       });
       clock.advance(HEARTBEAT);
       heartbeat.beat();
-      assertThat(runner.pendingLeases(ID)).isEqualTo(1);
 
       runner.close();
       threads.joinAll();
 
       assertReleased();
-      assertThat(store.attempts(Write.RELEASE_LEASE)).isEqualTo(2);
+      assertThat(store.attempts(Write.RELEASE_LEASE)).isOne();
+      assertThat(warnings()).isEmpty();
     }
 
     @Test
@@ -3241,7 +3670,7 @@ class TaskRunnerTest {
       Blocking work = new Blocking();
       startTask(runner, work);
       work.started.await();
-      Lease other = new Lease(NODE_B, T0.plus(LEASE.multipliedBy(2)));
+      Lease other = new Lease(NODE_B, T0.plus(LEASE.multipliedBy(2)), TaskIds.newId());
       store.moveLease(ID, other);
 
       runner.close();
@@ -3299,36 +3728,8 @@ class TaskRunnerTest {
           .singleElement()
           .extracting(TaskRunnerTest::rendered)
           .asString()
-          .contains("Releasing a lease of task " + TaskIds.shortId(ID))
+          .contains("Releasing the lease of task " + TaskIds.shortId(ID))
           .contains(STORE_DOWN);
-    }
-
-    @Test
-    void a_lease_whose_release_fails_does_not_stop_the_next_from_being_released()
-        throws InterruptedException {
-      Blocking work = new Blocking();
-      startTask(runner, work);
-      work.started.await();
-      store.afterRenewal(() -> {
-        throw new IllegalStateException(STORE_DOWN);
-      });
-      clock.advance(HEARTBEAT);
-      heartbeat.beat();
-      assertThat(runner.pendingLeases(ID)).isEqualTo(1);
-      // Every try to release the first lease throws; the renewed lease is released after it.
-      store.failNext(Write.RELEASE_LEASE, 3);
-
-      runner.close();
-      threads.joinAll();
-
-      assertReleased();
-      assertThat(store.attempts(Write.RELEASE_LEASE)).isEqualTo(4);
-      assertThat(warnings())
-          .extracting(TaskRunnerTest::rendered)
-          .filteredOn(message -> message.startsWith("Releasing"))
-          .singleElement()
-          .asString()
-          .contains("Releasing a lease of task " + TaskIds.shortId(ID));
     }
   }
 }

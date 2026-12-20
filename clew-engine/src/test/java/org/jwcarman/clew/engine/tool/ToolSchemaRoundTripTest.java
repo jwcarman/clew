@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.MalformedURLException;
@@ -73,7 +74,7 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -137,63 +138,68 @@ class ToolSchemaRoundTripTest {
     }
   }
 
-  record Address(String street, int number) {}
+  record Address(
+      @Schema(description = "The street") String street,
+      @Schema(description = "The number") int number) {}
 
   record Person(
-      String name,
-      Address address,
-      List<Address> previous,
-      @Nullable String nickname,
-      Optional<Integer> age,
-      Map<String, Address> homes,
-      Color color) {}
+      @Schema(description = "The name") String name,
+      @Schema(description = "The address") Address address,
+      @Schema(description = "The previous") List<Address> previous,
+      @Schema(description = "The nickname") @Nullable String nickname,
+      @Schema(description = "The age") Optional<Integer> age,
+      @Schema(description = "The homes") Map<String, Address> homes,
+      @Schema(description = "The color") Color color) {}
 
   record Numbers(
-      boolean flag,
-      byte tiny,
-      short small,
-      int count,
-      long big,
-      float ratio,
-      double precise,
-      char letter,
-      Boolean boxedFlag,
-      Byte boxedTiny,
-      Short boxedSmall,
-      Integer boxedCount,
-      Long boxedBig,
-      Float boxedRatio,
-      Double boxedPrecise,
-      Character boxedLetter,
-      BigDecimal amount,
-      BigInteger huge) {}
+      @Schema(description = "The flag") boolean flag,
+      @Schema(description = "The tiny") byte tiny,
+      @Schema(description = "The small") short small,
+      @Schema(description = "The count") int count,
+      @Schema(description = "The big") long big,
+      @Schema(description = "The ratio") float ratio,
+      @Schema(description = "The precise") double precise,
+      @Schema(description = "The letter") char letter,
+      @Schema(description = "The boxed flag") Boolean boxedFlag,
+      @Schema(description = "The boxed tiny") Byte boxedTiny,
+      @Schema(description = "The boxed small") Short boxedSmall,
+      @Schema(description = "The boxed count") Integer boxedCount,
+      @Schema(description = "The boxed big") Long boxedBig,
+      @Schema(description = "The boxed ratio") Float boxedRatio,
+      @Schema(description = "The boxed precise") Double boxedPrecise,
+      @Schema(description = "The boxed letter") Character boxedLetter,
+      @Schema(description = "The amount") BigDecimal amount,
+      @Schema(description = "The huge") BigInteger huge) {}
 
   record Scalars(
-      UUID id,
-      URI link,
-      LocalDate day,
-      LocalTime time,
-      LocalDateTime local,
-      Instant at,
-      OffsetDateTime offset,
-      Duration length,
-      Coded coded,
-      Renamed renamed) {}
+      @Schema(description = "The id") UUID id,
+      @Schema(description = "The link") URI link,
+      @Schema(description = "The day") LocalDate day,
+      @Schema(description = "The time") LocalTime time,
+      @Schema(description = "The local") LocalDateTime local,
+      @Schema(description = "The at") Instant at,
+      @Schema(description = "The offset") OffsetDateTime offset,
+      @Schema(description = "The length") Duration length,
+      @Schema(description = "The coded") Coded coded,
+      @Schema(description = "The renamed") Renamed renamed) {}
 
   record Containers(
-      Set<String> tags,
-      int[] numbers,
-      String[] words,
-      List<List<Integer>> grid,
-      Map<String, Integer> counts,
-      Optional<Person> owner,
-      OptionalInt maybeCount,
-      OptionalLong maybeBig,
-      OptionalDouble maybeRatio) {}
+      @Schema(description = "The tags") Set<String> tags,
+      @Schema(description = "The numbers") int[] numbers,
+      @Schema(description = "The words") String[] words,
+      @Schema(description = "The grid") List<List<Integer>> grid,
+      @Schema(description = "The counts") Map<String, Integer> counts,
+      @Schema(description = "The owner") Optional<Person> owner,
+      @Schema(description = "The maybe count") OptionalInt maybeCount,
+      @Schema(description = "The maybe big") OptionalLong maybeBig,
+      @Schema(description = "The maybe ratio") OptionalDouble maybeRatio) {}
 
   /** A JavaBean argument, bound through its setters. */
   public static class Bean {
+    @Schema(description = "The label")
     private String label;
+
+    @Schema(description = "The values")
     private List<Integer> values;
 
     public String getLabel() {
@@ -234,323 +240,323 @@ class ToolSchemaRoundTripTest {
       return "ok";
     }
 
-    @ClewTool
-    public String primitiveBoolean(boolean value) {
+    @ClewTool(description = "Primitive boolean")
+    public String primitiveBoolean(@Schema(description = "The value") boolean value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String primitiveByte(byte value) {
+    @ClewTool(description = "Primitive byte")
+    public String primitiveByte(@Schema(description = "The value") byte value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String primitiveShort(short value) {
+    @ClewTool(description = "Primitive short")
+    public String primitiveShort(@Schema(description = "The value") short value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String primitiveInt(int value) {
+    @ClewTool(description = "Primitive int")
+    public String primitiveInt(@Schema(description = "The value") int value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String primitiveLong(long value) {
+    @ClewTool(description = "Primitive long")
+    public String primitiveLong(@Schema(description = "The value") long value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String primitiveFloat(float value) {
+    @ClewTool(description = "Primitive float")
+    public String primitiveFloat(@Schema(description = "The value") float value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String primitiveDouble(double value) {
+    @ClewTool(description = "Primitive double")
+    public String primitiveDouble(@Schema(description = "The value") double value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String primitiveChar(char value) {
+    @ClewTool(description = "Primitive char")
+    public String primitiveChar(@Schema(description = "The value") char value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String boxedInteger(Integer value) {
+    @ClewTool(description = "Boxed integer")
+    public String boxedInteger(@Schema(description = "The value") Integer value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String boxedDouble(Double value) {
+    @ClewTool(description = "Boxed double")
+    public String boxedDouble(@Schema(description = "The value") Double value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String boxedBoolean(Boolean value) {
+    @ClewTool(description = "Boxed boolean")
+    public String boxedBoolean(@Schema(description = "The value") Boolean value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String string(String value) {
+    @ClewTool(description = "String")
+    public String string(@Schema(description = "The value") String value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String color(Color value) {
+    @ClewTool(description = "Color")
+    public String color(@Schema(description = "The value") Color value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String coded(Coded value) {
+    @ClewTool(description = "Coded")
+    public String coded(@Schema(description = "The value") Coded value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String renamed(Renamed value) {
+    @ClewTool(description = "Renamed")
+    public String renamed(@Schema(description = "The value") Renamed value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String bigDecimal(BigDecimal value) {
+    @ClewTool(description = "Big decimal")
+    public String bigDecimal(@Schema(description = "The value") BigDecimal value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String bigInteger(BigInteger value) {
+    @ClewTool(description = "Big integer")
+    public String bigInteger(@Schema(description = "The value") BigInteger value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String uuid(UUID value) {
+    @ClewTool(description = "Uuid")
+    public String uuid(@Schema(description = "The value") UUID value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String uri(URI value) {
+    @ClewTool(description = "Uri")
+    public String uri(@Schema(description = "The value") URI value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String localDate(LocalDate value) {
+    @ClewTool(description = "Local date")
+    public String localDate(@Schema(description = "The value") LocalDate value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String localTime(LocalTime value) {
+    @ClewTool(description = "Local time")
+    public String localTime(@Schema(description = "The value") LocalTime value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String localDateTime(LocalDateTime value) {
+    @ClewTool(description = "Local date time")
+    public String localDateTime(@Schema(description = "The value") LocalDateTime value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String instant(Instant value) {
+    @ClewTool(description = "Instant")
+    public String instant(@Schema(description = "The value") Instant value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String offsetDateTime(OffsetDateTime value) {
+    @ClewTool(description = "Offset date time")
+    public String offsetDateTime(@Schema(description = "The value") OffsetDateTime value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String duration(Duration value) {
+    @ClewTool(description = "Duration")
+    public String duration(@Schema(description = "The value") Duration value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String address(Address value) {
+    @ClewTool(description = "Address")
+    public String address(@Schema(description = "The value") Address value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String person(Person value) {
+    @ClewTool(description = "Person")
+    public String person(@Schema(description = "The value") Person value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String numbers(Numbers value) {
+    @ClewTool(description = "Numbers")
+    public String numbers(@Schema(description = "The value") Numbers value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String scalars(Scalars value) {
+    @ClewTool(description = "Scalars")
+    public String scalars(@Schema(description = "The value") Scalars value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String containers(Containers value) {
+    @ClewTool(description = "Containers")
+    public String containers(@Schema(description = "The value") Containers value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String bean(Bean value) {
+    @ClewTool(description = "Bean")
+    public String bean(@Schema(description = "The value") Bean value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String stringList(List<String> value) {
+    @ClewTool(description = "String list")
+    public String stringList(@Schema(description = "The value") List<String> value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String integerSet(Set<Integer> value) {
+    @ClewTool(description = "Integer set")
+    public String integerSet(@Schema(description = "The value") Set<Integer> value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String addressList(List<Address> value) {
+    @ClewTool(description = "Address list")
+    public String addressList(@Schema(description = "The value") List<Address> value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String intArray(int[] value) {
+    @ClewTool(description = "Int array")
+    public String intArray(@Schema(description = "The value") int[] value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String stringArray(String[] value) {
+    @ClewTool(description = "String array")
+    public String stringArray(@Schema(description = "The value") String[] value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String addressArray(Address[] value) {
+    @ClewTool(description = "Address array")
+    public String addressArray(@Schema(description = "The value") Address[] value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String stringMap(Map<String, String> value) {
+    @ClewTool(description = "String map")
+    public String stringMap(@Schema(description = "The value") Map<String, String> value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String addressMap(Map<String, Address> value) {
+    @ClewTool(description = "Address map")
+    public String addressMap(@Schema(description = "The value") Map<String, Address> value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String optionalString(Optional<String> value) {
+    @ClewTool(description = "Optional string")
+    public String optionalString(@Schema(description = "The value") Optional<String> value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String optionalAddress(Optional<Address> value) {
+    @ClewTool(description = "Optional address")
+    public String optionalAddress(@Schema(description = "The value") Optional<Address> value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String optionalInt(OptionalInt value) {
+    @ClewTool(description = "Optional int")
+    public String optionalInt(@Schema(description = "The value") OptionalInt value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String optionalLong(OptionalLong value) {
+    @ClewTool(description = "Optional long")
+    public String optionalLong(@Schema(description = "The value") OptionalLong value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String optionalDouble(OptionalDouble value) {
+    @ClewTool(description = "Optional double")
+    public String optionalDouble(@Schema(description = "The value") OptionalDouble value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String nullableString(@Nullable String value) {
+    @ClewTool(description = "Nullable string")
+    public String nullableString(@Schema(description = "The value") @Nullable String value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String nullableAddress(@Nullable Address value) {
+    @ClewTool(description = "Nullable address")
+    public String nullableAddress(@Schema(description = "The value") @Nullable Address value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String nullableColor(@Nullable Color value) {
+    @ClewTool(description = "Nullable color")
+    public String nullableColor(@Schema(description = "The value") @Nullable Color value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String json(JsonNode value) {
+    @ClewTool(description = "Json")
+    public String json(@Schema(description = "The value") JsonNode value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String anything(Object value) {
+    @ClewTool(description = "Anything")
+    public String anything(@Schema(description = "The value") Object value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String bytes(byte[] value) {
+    @ClewTool(description = "Bytes")
+    public String bytes(@Schema(description = "The value") byte[] value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String chars(char[] value) {
+    @ClewTool(description = "Chars")
+    public String chars(@Schema(description = "The value") char[] value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String offsetTime(OffsetTime value) {
+    @ClewTool(description = "Offset time")
+    public String offsetTime(@Schema(description = "The value") OffsetTime value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String zonedDateTime(ZonedDateTime value) {
+    @ClewTool(description = "Zoned date time")
+    public String zonedDateTime(@Schema(description = "The value") ZonedDateTime value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String period(Period value) {
+    @ClewTool(description = "Period")
+    public String period(@Schema(description = "The value") Period value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String yearMonth(YearMonth value) {
+    @ClewTool(description = "Year month")
+    public String yearMonth(@Schema(description = "The value") YearMonth value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String year(Year value) {
+    @ClewTool(description = "Year")
+    public String year(@Schema(description = "The value") Year value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String url(URL value) {
+    @ClewTool(description = "Url")
+    public String url(@Schema(description = "The value") URL value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String locale(Locale value) {
+    @ClewTool(description = "Locale")
+    public String locale(@Schema(description = "The value") Locale value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String monthDay(MonthDay value) {
+    @ClewTool(description = "Month day")
+    public String monthDay(@Schema(description = "The value") MonthDay value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String zoneId(ZoneId value) {
+    @ClewTool(description = "Zone id")
+    public String zoneId(@Schema(description = "The value") ZoneId value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String zoneOffset(ZoneOffset value) {
+    @ClewTool(description = "Zone offset")
+    public String zoneOffset(@Schema(description = "The value") ZoneOffset value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String date(Date value) {
+    @ClewTool(description = "Date")
+    public String date(@Schema(description = "The value") Date value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String month(Month value) {
+    @ClewTool(description = "Month")
+    public String month(@Schema(description = "The value") Month value) {
       return saw(value);
     }
 
-    @ClewTool
-    public String numbered(Numbered value) {
+    @ClewTool(description = "Numbered")
+    public String numbered(@Schema(description = "The value") Numbered value) {
       return saw(value);
     }
   }
@@ -723,7 +729,7 @@ class ToolSchemaRoundTripTest {
     ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
     Arrays.stream(Tools.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewTool.class))
-        .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json))
+        .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json, false))
         .forEach(tools::register);
     ExceptionTranslators none = new ExceptionTranslators(List.of());
     MethodRegistry methods = new MethodRegistry();
@@ -733,7 +739,8 @@ class ToolSchemaRoundTripTest {
             none,
             new HandlerFailures(none, json, json),
             json,
-            TestReplays.replay(json))
+            TestReplays.replay(json),
+            new ToolHandlers.Options(null, true))
         .registerWith(methods);
     call = methods.find("tools/call").orElseThrow();
   }

@@ -56,7 +56,7 @@ class TaskTakeoverTest {
   private static final String SHORT_ID = "task-1-0";
 
   private final ManualClock clock = new ManualClock(T0);
-  private final InMemoryTaskStore store = new InMemoryTaskStore(clock);
+  private final InMemoryTaskStore store = new InMemoryTaskStore();
   private final TrackedThreads threads = new TrackedThreads();
   private final TaskRunner nodeA =
       new TaskRunner(
@@ -134,7 +134,7 @@ class TaskTakeoverTest {
             ctx.step("one", Integer.class, one::incrementAndGet);
             ctx.step("two", Integer.class, two::incrementAndGet);
             String three =
-                ctx.step(
+                ctx.stepWithKey(
                     "three",
                     String.class,
                     key -> {

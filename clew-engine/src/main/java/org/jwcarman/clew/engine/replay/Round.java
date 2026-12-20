@@ -20,23 +20,25 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
-import org.jwcarman.clew.api.ElicitOptions;
+import org.jwcarman.clew.api.ElicitForm;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ElicitResult.Cancelled;
 import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.LogSafe;
+import org.jwcarman.clew.engine.internal.RandomIds;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
-import org.jwcarman.clew.model.ElicitRequest;
-import org.jwcarman.clew.model.ElicitRequestFormParams;
+import org.jwcarman.clew.model.elicitation.ElicitRequest;
+import org.jwcarman.clew.model.elicitation.ElicitRequestFormParams;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -261,54 +263,6 @@ public final class Round {
       Recorder recorder) {}
 
   /**
-   * A round over {@code recorded}.
-   *
-   * @param services the round's services
-   * @param executionId the execution's ID, carried in every {@link StepKey}
-   * @param recorded the journal of earlier rounds; empty for a fresh execution
-   * @param responses the client's answers in this request
-   * @param clientCapabilities this request's client capabilities; null counts as none
-   * @param arguments the request's arguments, which the handler binds and the next token seals
-   */
-  Round(
-      Services services,
-      String executionId,
-      Journal recorded,
-      InputResponses responses,
-      ObjectNode clientCapabilities,
-      JsonNode arguments) {
-    this(services, executionId, recorded, responses, clientCapabilities, arguments, arguments);
-  }
-
-  /**
-   * A round over {@code recorded} whose bound and sealed arguments differ.
-   *
-   * @param services the round's services
-   * @param executionId the execution's ID, carried in every {@link StepKey}
-   * @param recorded the journal of earlier rounds; empty for a fresh execution
-   * @param responses the client's answers in this request
-   * @param clientCapabilities this request's client capabilities; null counts as none
-   * @param arguments the request's arguments as the wire mapper parsed them, which the handler
-   *     binds
-   * @param sealedArguments the request's arguments in exact canonical form, which the next token
-   *     seals
-   */
-  Round(
-      Services services,
-      String executionId,
-      Journal recorded,
-      InputResponses responses,
-      ObjectNode clientCapabilities,
-      JsonNode arguments,
-      JsonNode sealedArguments) {
-    this(
-        services,
-        new Execution(
-            executionId, recorded, responses, clientCapabilities, arguments, sealedArguments),
-        false);
-  }
-
-  /**
    * A round of a request, which may hand off to a task.
    *
    * @param services the round's services
@@ -351,8 +305,7 @@ public final class Round {
     ObjectNode none = services.wire().createObjectNode();
     return new Round(
         services,
-        new Execution(
-            ExecutionIds.newId(), Journal.empty(), InputResponses.none(), null, none, none),
+        new Execution(RandomIds.newId(), Journal.empty(), InputResponses.none(), null, none, none),
         new Mode(method, false, services.settings().maxJournalBytes(), REPLAY_CAP, null));
   }
 
@@ -485,8 +438,7 @@ public final class Round {
   /**
    * Replays an elicit, takes the client's answer to it, or suspends the round to ask for one.
    *
-   * @param name the input request's key, matching {@code [A-Za-z0-9_.-]{1,64}}; null means {@code
-   *     elicit-<position>}
+   * @param name the input request's key, matching {@code [A-Za-z0-9_.-]{1,64}}
    * @param message the message shown to the user
    * @param type the record the user fills in
    * @return the user's answer
@@ -499,35 +451,37 @@ public final class Round {
    * @throws ProtocolError -32021 if the client cannot be asked
    */
   public <T> ElicitResult<T> elicit(String name, String message, Class<T> type) {
-    return elicit(name, message, type, ElicitOptions.create());
+    return elicit(name, message, type, form -> {});
   }
 
   /**
-   * Replays an elicit as {@link #elicit(String, String, Class)} does, with {@code options} merged
-   * into the form for this round. The options are not part of the elicit's identity: a journal
-   * recorded under other options still replays, and the answer is checked against the options of
-   * the round that takes it.
+   * Replays an elicit as {@link #elicit(String, String, Class)} does, with the choices and defaults
+   * {@code form} gives merged into the form for this round. They are not part of the elicit's
+   * identity: a journal recorded under other choices still replays, and the answer is checked
+   * against the choices of the round that takes it. An answer already recorded stands, whatever the
+   * choices of a later round.
    *
-   * @param options the defaults and choices
-   * @throws IllegalArgumentException as {@link #elicit(String, String, Class)}, and if the options
-   *     name a component the type does not have, put choices on a component that cannot have them,
-   *     or give a default that does not fit
+   * @param form customizes the form; called at most once per call, and not when the answer is
+   *     already recorded
+   * @throws IllegalArgumentException as {@link #elicit(String, String, Class)}, and if the form
+   *     names a component the type does not have, puts choices on a component that cannot have
+   *     them, or gives a default that does not fit
    */
   public <T> ElicitResult<T> elicit(
-      String name, String message, Class<T> type, ElicitOptions options) {
+      String name, String message, Class<T> type, Consumer<ElicitForm> form) {
     rethrowIfStopped();
+    Objects.requireNonNull(name, "name");
     Objects.requireNonNull(message, "message");
     Objects.requireNonNull(type, "type");
-    Objects.requireNonNull(options, "options");
+    Objects.requireNonNull(form, "form");
     if (mode.ephemeralMethod() != null) {
       throw new IllegalStateException("Elicitation is not available in " + mode.ephemeralMethod());
     }
     int at = position;
-    String key = name == null ? "elicit-" + at : validate(name);
+    String key = validate(name);
     requireOutsideStep();
     requireUnused(key, at);
     ElicitationShape shape = services.shapes().shape(type);
-    ObjectNode schema = shape.requestedSchema(options);
     // Identity is the type's own form: choices and defaults may change from round to round.
     String fingerprint = Fingerprint.elicit(key, message, shape.identitySchema());
     Optional<JournalEntry> recorded = journal.at(at);
@@ -535,22 +489,26 @@ public final class Round {
       JournalEntry entry = recorded.get();
       expect(entry, Kind.ELICIT, key, fingerprint);
       if (!entry.pending()) {
+        // The answer stands: the choices of this round are neither asked for nor checked.
         position++;
         return result(key, entry.value(), type);
       }
     }
+    // Built only to ask or to take the answer; a form that does not fit fails the handler here,
+    // before the answer is read.
+    ElicitationShape.Form asked = shape.form(ElicitationOptions.of(form));
     Optional<JsonNode> response = responses.get(key);
     if (response.isEmpty()) {
-      throw suspend(key, message, schema, fingerprint, recorded.isEmpty());
+      throw suspend(key, message, asked.requestedSchema(), fingerprint, recorded.isEmpty());
     }
-    JsonNode tree = answer(key, response.get(), shape, options);
+    JsonNode tree = answer(key, response.get(), shape, asked);
     if (recorded.isPresent()) {
       journal = journal.answer(tree);
     } else {
       append(new JournalEntry(at, Kind.ELICIT, key, fingerprint, tree));
     }
     position++;
-    if (journal.encodedSize(services.wire()) > mode.maxJournalBytes()) {
+    if (journal.encodedSize() > mode.maxJournalBytes()) {
       throw fail(
           new InvalidParams("Input response '" + LogSafe.clientString(key) + "' is too large"));
     }
@@ -612,7 +570,7 @@ public final class Round {
    * in it are shared with the round: keep it, but do not change it.
    */
   public ArrayNode journalJson() {
-    return journal.toJson(services.wire());
+    return journal.toJson();
   }
 
   /**
@@ -760,13 +718,13 @@ public final class Round {
    * every later round reads.
    */
   private JsonNode answer(
-      String key, JsonNode response, ElicitationShape shape, ElicitOptions options) {
+      String key, JsonNode response, ElicitationShape shape, ElicitationShape.Form asked) {
     InputResponses.Answer answer;
     Object value = null;
     try {
       answer = InputResponses.answer(key, response);
       if (ACCEPT.equals(answer.action())) {
-        value = shape.read(answer.content(), options);
+        value = shape.read(answer.content(), asked);
       }
     } catch (InvalidParams e) {
       throw fail(e);
@@ -864,7 +822,7 @@ public final class Round {
   }
 
   private void checkCap() {
-    int size = journal.encodedSize(services.wire());
+    int size = journal.encodedSize();
     if (size > mode.maxJournalBytes()) {
       overCap = OptionalInt.of(size);
       stop = new IllegalStateException("The journal is over " + mode.capProperty());

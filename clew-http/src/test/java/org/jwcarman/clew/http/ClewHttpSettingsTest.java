@@ -35,28 +35,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewHttpSettingsTest {
 
+  private static final Duration TIMEOUT = Duration.ofMinutes(1);
+
   @Nested
-  class Defaults {
-
-    @Test
-    void defaults_to_loopback_origins_4_mib_and_five_minutes() {
-      ClewHttpSettings settings = ClewHttpSettings.defaults();
-
-      assertThat(settings.allowedOrigins()).isEmpty();
-      assertThat(settings.maxRequestBytes()).isEqualTo(4 * 1024 * 1024);
-      assertThat(settings.requestTimeout()).isEqualTo(Duration.ofMinutes(5));
-    }
-
-    @Test
-    void a_missing_origin_list_is_empty() {
-      assertThat(new ClewHttpSettings(null, 10, null).allowedOrigins()).isEmpty();
-    }
-
-    @Test
-    void a_missing_timeout_falls_back_to_the_default() {
-      assertThat(new ClewHttpSettings(null, 10, null).requestTimeout())
-          .isEqualTo(Duration.ofMinutes(5));
-    }
+  class Valid_settings {
 
     @Test
     void the_origin_list_is_copied() {
@@ -96,9 +78,9 @@ class ClewHttpSettingsTest {
     void an_origin_a_browser_would_never_send_is_rejected(String origin, String fragment) {
       List<String> origins = List.of(origin);
 
-      assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, null))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("allowed origin")
+      assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, TIMEOUT))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageStartingWith("allowed-origins: ")
           .hasMessageContaining(fragment)
           .hasMessageContaining(origin);
     }
@@ -113,7 +95,7 @@ class ClewHttpSettingsTest {
           "https://app.example:80"
         })
     void an_origin_as_a_browser_sends_it_is_accepted(String origin) {
-      assertThat(new ClewHttpSettings(List.of(origin), 10, null).allowedOrigins())
+      assertThat(new ClewHttpSettings(List.of(origin), 10, TIMEOUT).allowedOrigins())
           .containsExactly(origin);
     }
 
@@ -122,9 +104,9 @@ class ClewHttpSettingsTest {
       List<String> origins = new ArrayList<>();
       origins.add(null);
 
-      assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, null))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("allowed origin");
+      assertThatThrownBy(() -> new ClewHttpSettings(origins, 10, TIMEOUT))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageStartingWith("allowed-origins: ");
     }
   }
 
@@ -133,21 +115,25 @@ class ClewHttpSettingsTest {
 
     @Test
     void a_non_positive_body_limit_is_rejected() {
-      assertThatThrownBy(() -> new ClewHttpSettings(null, 0, null))
-          .isInstanceOf(IllegalArgumentException.class);
+      List<String> none = List.of();
+
+      assertThatThrownBy(() -> new ClewHttpSettings(none, 0, TIMEOUT))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("max-request-bytes: must be positive");
     }
 
     @Test
     void a_body_limit_of_integer_max_value_is_rejected_because_the_reader_needs_one_more_byte() {
-      assertThatThrownBy(() -> new ClewHttpSettings(null, Integer.MAX_VALUE, null))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("maxRequestBytes")
-          .hasMessageContaining(String.valueOf(Integer.MAX_VALUE - 1));
+      List<String> none = List.of();
+
+      assertThatThrownBy(() -> new ClewHttpSettings(none, Integer.MAX_VALUE, TIMEOUT))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageStartingWith("max-request-bytes: must be at most 2147483646 bytes");
     }
 
     @Test
     void the_largest_body_limit_is_accepted() {
-      assertThat(new ClewHttpSettings(null, Integer.MAX_VALUE - 1, null).maxRequestBytes())
+      assertThat(new ClewHttpSettings(List.of(), Integer.MAX_VALUE - 1, TIMEOUT).maxRequestBytes())
           .isEqualTo(Integer.MAX_VALUE - 1);
     }
   }
@@ -157,26 +143,17 @@ class ClewHttpSettingsTest {
 
     @Test
     void a_negative_timeout_is_rejected() {
+      List<String> none = List.of();
       Duration negative = Duration.ofSeconds(-1);
 
-      assertThatThrownBy(() -> new ClewHttpSettings(null, 10, negative))
-          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> new ClewHttpSettings(none, 10, negative))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("request-timeout: must not be negative, but is PT-1S");
     }
 
     @Test
-    void a_timeout_beyond_the_nanosecond_range_is_rejected() {
-      Duration tooLong = ClewHttpSettings.MAX_REQUEST_TIMEOUT.plusNanos(1);
-
-      assertThatThrownBy(() -> new ClewHttpSettings(null, 10, tooLong))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("requestTimeout");
-    }
-
-    @Test
-    void the_largest_timeout_is_accepted() {
-      assertThat(
-              new ClewHttpSettings(null, 10, ClewHttpSettings.MAX_REQUEST_TIMEOUT).requestTimeout())
-          .isEqualTo(Duration.ofNanos(Long.MAX_VALUE));
+    void zero_means_no_timeout_and_is_accepted() {
+      assertThat(new ClewHttpSettings(List.of(), 10, Duration.ZERO).requestTimeout()).isZero();
     }
   }
 }

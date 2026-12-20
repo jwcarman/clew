@@ -27,17 +27,15 @@ import org.jwcarman.clew.api.ClewIdentity;
  */
 public interface HandlerGate {
 
-  /** The gate of a handler anyone may use: it is open, argument-free and calls straight through. */
+  /**
+   * The gate of a handler anyone may use: it is visible to all and calls straight through. The
+   * engine adds no interceptor for it, and it is the only gate it treats so.
+   */
   HandlerGate OPEN =
       new HandlerGate() {
         @Override
-        public boolean isOpen() {
+        public boolean visibleToAll() {
           return true;
-        }
-
-        @Override
-        public boolean argumentDependent() {
-          return false;
         }
 
         @Override
@@ -52,27 +50,14 @@ public interface HandlerGate {
       };
 
   /**
-   * Returns whether this gate admits every caller and every call and does nothing around a call.
-   * The engine adds no interceptor for an open gate, and a list whose gates are all open is not
-   * filtered.
-   */
-  boolean isOpen();
-
-  /**
    * Returns whether {@link #permits} is true for every caller, so that a list whose gates are all
-   * visible to all is not filtered, even when a gate still has work to do in {@link #invoke}. An
-   * open gate is visible to all.
+   * visible to all is not filtered, even when a gate still has work to do in {@link #invoke}. False
+   * unless a gate says otherwise, so a list is filtered by default; {@link #OPEN} is visible to
+   * all.
    */
   default boolean visibleToAll() {
-    return isOpen();
+    return false;
   }
-
-  /**
-   * Returns whether the decision depends on the call's arguments. Such a handler is listed to
-   * everyone and decided only in {@link #invoke}; {@link #permits} cannot say no for it on
-   * arguments it has not seen.
-   */
-  boolean argumentDependent();
 
   /**
    * The argument-free check for a live request: may {@code caller} use this handler at all? Used to

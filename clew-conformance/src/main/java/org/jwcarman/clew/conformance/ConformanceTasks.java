@@ -16,8 +16,9 @@
 
 package org.jwcarman.clew.conformance;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
@@ -58,16 +59,16 @@ public class ConformanceTasks {
   /** The answer to each of {@code multi_input}'s two requests. */
   public record Answer(String name, boolean confirm) {}
 
-  @ClewTool(name = "greet", description = "Greets someone by name, synchronously")
-  public String greet(@ClewParam(description = "Who to greet") String name) {
+  @ClewTool(description = "Greets someone by name, synchronously")
+  public String greet(@Schema(description = "Who to greet") String name) {
     return "Hello, %s!".formatted(name);
   }
 
-  @ClewTool(name = "slow_compute", description = "Works for a number of seconds, as a task")
+  @ClewTool(description = "Works for a number of seconds, as a task")
   @ClewTask
   public String slowCompute(
-      @ClewParam(description = "How many seconds to work") int seconds,
-      @ClewParam(description = "A label to echo", required = false) String label,
+      @Schema(description = "How many seconds to work") int seconds,
+      @Nullable @Schema(description = "A label to echo") String label,
       ClewContext ctx) {
     String done =
         ctx.step(
@@ -80,7 +81,7 @@ public class ConformanceTasks {
     return label == null ? done : "%s (%s)".formatted(done, label);
   }
 
-  @ClewTool(name = "failing_job", description = "Works for about a second, then fails")
+  @ClewTool(description = "Works for about a second, then fails")
   @ClewTask(required = true)
   public String failingJob(ClewContext ctx) {
     ctx.step(
@@ -93,7 +94,7 @@ public class ConformanceTasks {
     throw new ClewToolException("The job failed");
   }
 
-  @ClewTool(name = "protocol_error_job", description = "Fails with a protocol error")
+  @ClewTool(description = "Fails with a protocol error")
   @ClewTask
   public String protocolErrorJob(ClewContext ctx) {
     return ctx.step(
@@ -104,28 +105,29 @@ public class ConformanceTasks {
         });
   }
 
-  @ClewTool(name = "confirm_delete", description = "Asks for confirmation, then deletes a file")
+  @ClewTool(description = "Asks for confirmation, then deletes a file")
   @ClewTask
   public String confirmDelete(
-      @ClewParam(description = "The file to delete") String filename, ClewContext ctx) {
+      @Schema(description = "The file to delete") String filename, ClewContext ctx) {
     String found = ctx.step("lookup", String.class, () -> filename);
-    Confirm answer = ctx.elicitOrThrow("confirm", "Delete %s?".formatted(found), Confirm.class);
+    Confirm answer =
+        ctx.elicit("confirm", "Delete %s?".formatted(found), Confirm.class).orElseThrow();
     return answer.confirm() ? "Deleted %s".formatted(found) : "Kept %s".formatted(found);
   }
 
-  @ClewTool(name = "multi_input", description = "Asks two questions, one after the other")
+  @ClewTool(description = "Asks two questions, one after the other")
   @ClewTask
   public String multiInput(ClewContext ctx) {
     ctx.step("prepare", String.class, () -> "prepared");
-    Answer first = ctx.elicitOrThrow("first", "First answer?", Answer.class);
-    Answer second = ctx.elicitOrThrow("second", "Second answer?", Answer.class);
+    Answer first = ctx.elicit("first", "First answer?", Answer.class).orElseThrow();
+    Answer second = ctx.elicit("second", "Second answer?", Answer.class).orElseThrow();
     return "Answers: %s, %s".formatted(first.name(), second.name());
   }
 
   @ClewTool(name = "test_tool_with_task", description = "Asks for a name, then greets it as a task")
   @ClewTask(required = true)
   public String toolWithTask(ClewContext ctx) {
-    Name answer = ctx.elicitOrThrow("user_name", "What is your name?", Name.class);
+    Name answer = ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow();
     return ctx.step("greet", String.class, () -> "Hello, %s!".formatted(answer.name()));
   }
 

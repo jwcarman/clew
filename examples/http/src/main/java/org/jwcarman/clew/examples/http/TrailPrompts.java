@@ -16,10 +16,10 @@
 
 package org.jwcarman.clew.examples.http;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewPromptTemplate;
 import org.jwcarman.clew.api.ClewPromptTemplates;
@@ -40,10 +40,10 @@ public class TrailPrompts {
   }
 
   /** A prompt returns the message text. An {@code Optional} parameter is an optional argument. */
-  @ClewPrompt(name = "hike_briefing", description = "A briefing request for one trail")
+  @ClewPrompt(description = "A briefing request for one trail")
   public String hikeBriefing(
-      @ClewParam(description = "A trail id, as listed in trails://index") String trailId,
-      @ClewParam(description = "relaxed, steady or brisk; steady when left out")
+      @Schema(description = "A trail id, as listed in trails://index") String trailId,
+      @Schema(description = "relaxed, steady or brisk; steady when left out")
           Optional<String> pace) {
     Trail trail =
         catalog

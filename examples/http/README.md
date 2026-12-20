@@ -93,7 +93,7 @@ Handlers are public methods on Spring beans. There is no registration code.
 |------|---------------|
 | `TrailTools.findTrails` | `@ClewTool`. Each parameter is an argument named after it, so the `TrailQuery` record nests under `query`: `{"query": {"difficulty": "EASY"}}`, never `{"difficulty": "EASY"}`. The record's fields are its schema, and its Jakarta annotations (`@Size`, `@Positive`, `@Max`) become schema keywords, and clew returns an error result when an argument breaks one. The `List<Trail>` result is structured content. |
 | `TrailTools.planHike` | `ctx.step` runs a piece of work once and journals it, so a replayed request does not repeat it. `ctx.progress` reports how far along the work is; a client sees it only when the request carries a `progressToken` in `_meta`, which these examples do not send. |
-| `TrailTools.requestPermit` | `ctx.elicit` asks the user to fill in a form built from the `PermitRequest` record. `@ClewParam` gives each field a title and description, and `ElicitOptions` fills the trailhead menu and sets a default party size. |
+| `TrailTools.requestPermit` | `ctx.elicit` asks the user to fill in a form built from the `PermitRequest` record. `@Schema` gives each field a title and description, `@Min` and `@Max` bound the party size, and the form customizer (`form.choose`, `form.defaultValue`) fills the trailhead menu and sets a default party size. See [Elicitation](https://jwcarman.org/clew/guides/elicitation/). |
 | `TrailResources` | `@ClewResource` for a fixed URI, `@ClewResourceTemplate` for `trails://{id}`. |
 | `TrailPrompts` | `@ClewPrompt`, rendered from `src/main/resources/prompts/briefing.txt` through `ClewPromptTemplates`. An `Optional` parameter is an optional argument, and the template supplies the default. |
 

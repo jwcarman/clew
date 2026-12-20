@@ -121,7 +121,9 @@ Standard output is protocol-only, and clew guards it for you. Before logging sta
 real standard output for the transport and points `System.out` at standard error. So the Spring
 banner and the log lines (the `find_trails` one, for example) land on standard error without any
 logging configuration. Run the jar without `cat` to see them. For the few writers the guard cannot
-reach (the JVM's own logging, logback status messages), see [Serving over stdio](../../README.md#serving-over-stdio).
+reach (the JVM's own logging, logback status messages), see
+[Serving over stdio](https://jwcarman.org/clew/guides/transports/#serving-over-stdio) in the clew
+manual.
 
 The server seals the `requestState` token with a key it generates at startup, which is why it logs a
 warning. To keep waiting requests across restarts, set `clew.replay.active-key`

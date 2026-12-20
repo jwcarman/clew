@@ -24,6 +24,7 @@ edit_uri: edit/main/docs/
 docs_dir: docs
 exclude_docs: |
   superpowers/
+  notes/
 
 validation:
   anchors: warn
@@ -77,6 +78,20 @@ extra_css:
 
 nav:
   - Home: index.md
-  - Examples: examples.md
+  - Guides:
+      - Getting Started: guides/getting-started.md
+      - Tools: guides/tools.md
+      - Prompts: guides/prompts.md
+      - Resources and Templates: guides/resources.md
+      - Completion: guides/completion.md
+      - Elicitation: guides/elicitation.md
+      - Tasks and Task Stores: guides/tasks.md
+      - Security: guides/security.md
+      - Transports: guides/transports.md
+      - Native Image: guides/native-image.md
+      - Observability: guides/observability.md
+      - Examples: examples.md
+  - Configuration: configuration.md
   - Reference:
+      - API (Javadoc): https://javadoc.io/doc/org.jwcarman.clew/clew-api
       - Changelog: https://github.com/jwcarman/clew/blob/main/CHANGELOG.md

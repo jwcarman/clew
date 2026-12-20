@@ -40,7 +40,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
@@ -69,7 +69,7 @@ class ReplayConfigurationTest {
 
   /** A tool that journals a step, so it needs the replay. */
   public static class Stepper {
-    @ClewTool
+    @ClewTool(description = "Stepped")
     public String stepped(ClewContext ctx) {
       return ctx.step("greeting", String.class, () -> "hello");
     }
@@ -77,7 +77,7 @@ class ReplayConfigurationTest {
 
   /** A tool that takes no context. */
   public static class Plain {
-    @ClewTool
+    @ClewTool(description = "Plain")
     public String plain() {
       return "plain";
     }

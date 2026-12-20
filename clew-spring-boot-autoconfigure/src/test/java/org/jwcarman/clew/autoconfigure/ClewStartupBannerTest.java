@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
@@ -58,42 +59,42 @@ class ClewStartupBannerTest {
 
   /** The first tool, declared in its own bean so registration order is the bean order. */
   public static class Weather {
-    @ClewTool(name = "get-weather")
-    public String weather(String city) {
+    @ClewTool(name = "get-weather", description = "Weather")
+    public String weather(@Schema(description = "The city") String city) {
       return city;
     }
   }
 
   /** The second tool. */
   public static class Search {
-    @ClewTool(name = "search")
-    public String search(String query) {
+    @ClewTool(description = "Search")
+    public String search(@Schema(description = "The query") String query) {
       return query;
     }
   }
 
   /** The third tool. */
   public static class Convert {
-    @ClewTool(name = "convert")
-    public String convert(String value) {
+    @ClewTool(description = "Convert")
+    public String convert(@Schema(description = "The value") String value) {
       return value;
     }
   }
 
   /** A prompt, a resource, a template and the completion of the prompt's argument. */
   public static class Others {
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The name") String name) {
       return name;
     }
 
-    @ClewResource(uri = "config://app", name = "app-config")
+    @ClewResource(uri = "config://app", name = "app-config", description = "Config")
     public String config() {
       return "{}";
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://{+path}", name = "file")
-    public String file(String path) {
+    @ClewResourceTemplate(uriTemplate = "files://{+path}", description = "File")
+    public String file(@Schema(description = "The path") String path) {
       return path;
     }
 
@@ -110,57 +111,57 @@ class ClewStartupBannerTest {
 
   /** Eleven tools, one more than a banner lists by name. */
   public static class Eleven {
-    @ClewTool
+    @ClewTool(description = "T01")
     public String t01() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T02")
     public String t02() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T03")
     public String t03() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T04")
     public String t04() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T05")
     public String t05() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T06")
     public String t06() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T07")
     public String t07() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T08")
     public String t08() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T09")
     public String t09() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T10")
     public String t10() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "T11")
     public String t11() {
       return "";
     }
@@ -168,19 +169,19 @@ class ClewStartupBannerTest {
 
   /** Two task tools and a plain one. */
   public static class Jobs {
-    @ClewTool
+    @ClewTool(description = "Export")
     @ClewTask
     public String export() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Import_")
     @ClewTask
     public String import_() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Ping")
     public String ping() {
       return "";
     }

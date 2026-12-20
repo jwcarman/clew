@@ -13,5 +13,5 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/** Task-store selection and task-runner wiring for the clew auto-configuration. */
+/** Spring Boot auto-configuration for the Redis and JDBC task stores. */
 package org.jwcarman.clew.autoconfigure.task;

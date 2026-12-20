@@ -29,7 +29,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
  * ROLE_ANONYMOUS}), and any other an authenticated {@link UsernamePasswordAuthenticationToken}
  * whose principal is the subject, with no authorities.
  */
-public final class PlainIdentityAuthentications implements IdentityAuthentications {
+final class PlainIdentityAuthentications implements IdentityAuthentications {
 
   private static final String ANONYMOUS_KEY = "clew";
 

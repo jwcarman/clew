@@ -16,34 +16,23 @@
 package org.jwcarman.clew.autoconfigure.security;
 
 import org.aopalliance.intercept.MethodInvocation;
-import org.springframework.expression.Expression;
-import org.springframework.security.access.expression.method.MethodSecurityExpressionHandler;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.method.MethodInvocationResult;
 
 /**
- * What one handler's gate checks around each call, because it needs the arguments or the result:
- * {@code @PreFilter}, an argument-dependent {@code @PreAuthorize}, {@code @PostFilter} and
- * {@code @PostAuthorize}, applied in that order, as Spring's method-security interceptors order
- * them. Each is null when the handler has none.
+ * What one handler's gate checks around each call, because it needs the arguments or the result: an
+ * argument-dependent {@code @PreAuthorize} before the body, and {@code @PostAuthorize} after it, as
+ * Spring's method-security interceptors order them. Each is null when the handler has none.
  *
- * @param expressions the expression handler the filters evaluate with
- * @param preFilter the parsed {@code @PreFilter} expression
- * @param preFilterTarget the parameter {@code @PreFilter} names, or empty for the only one
  * @param preAuthorize decides an argument-dependent {@code @PreAuthorize}
- * @param postFilter the parsed {@code @PostFilter} expression
  * @param postAuthorize decides {@code @PostAuthorize}
  */
 record CallChecks(
-    MethodSecurityExpressionHandler expressions,
-    Expression preFilter,
-    String preFilterTarget,
     AuthorizationManager<MethodInvocation> preAuthorize,
-    Expression postFilter,
     AuthorizationManager<MethodInvocationResult> postAuthorize) {
 
   /** Returns whether there is nothing to check around a call. */
   boolean isEmpty() {
-    return preFilter == null && preAuthorize == null && postFilter == null && postAuthorize == null;
+    return preAuthorize == null && postAuthorize == null;
   }
 }

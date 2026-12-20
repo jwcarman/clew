@@ -43,7 +43,10 @@ public interface ResponseSink {
   void notify(JsonRpcNotification n);
 
   /**
-   * Delivers the single final response.
+   * Delivers the single final response. A sink throws only if it wrote nothing of the response,
+   * such as when the response cannot be serialized; the exception then leaves the engine, and the
+   * request counts as unanswered, for the transport to answer. A failure part-way through the write
+   * is the sink's to handle.
    *
    * @throws IllegalStateException if a response has already been sent
    */

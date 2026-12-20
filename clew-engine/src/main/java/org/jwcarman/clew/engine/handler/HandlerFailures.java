@@ -16,19 +16,20 @@
 package org.jwcarman.clew.engine.handler;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewElicitationDeclinedException;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.api.TranslatedError;
-import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -71,8 +72,8 @@ public final class HandlerFailures {
   }
 
   /**
-   * Returns the JSON-RPC error for {@code error}, one clew built (such as {@link
-   * ProtocolError#resourceNotFound}): its data is clew's, so clew's own mapper writes it and no
+   * Returns the JSON-RPC error for {@code error}, one clew built (such as the "Resource not found"
+   * of {@code resources/read}): its data is clew's, so clew's own mapper writes it and no
    * application Jackson setting can change its shape.
    *
    * @param handlerLabel names the handler or method in the log, for example {@code resources/read}
@@ -86,15 +87,15 @@ public final class HandlerFailures {
     JsonNode data;
     try {
       data = error.data() == null ? null : mapper.valueToTree(error.data());
-    } catch (RuntimeException e) {
+    } catch (JacksonException e) {
       LOG.warn(
           "The data of protocol error {} from {} could not be serialized; the client was told only"
               + " \"{}\"",
           error.code(),
-          LogSafe.clientString(handlerLabel),
+          handlerLabel,
           ErrorCodes.INTERNAL_ERROR_MESSAGE,
           e);
-      return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+      return internalError();
     }
     return new JsonRpcException.ProtocolError(error.code(), error.message(), data);
   }
@@ -103,39 +104,28 @@ public final class HandlerFailures {
    * Returns the JSON-RPC error for an exception a prompt, resource or completion handler threw.
    *
    * <p>A cancellation or a {@link JsonRpcException} is rethrown as it is; a bad argument is invalid
-   * params naming it; an {@link Error} cause of clew's invoker wrapper is rethrown; a translator's
-   * {@link ProtocolError} or a {@link ClewProtocolException} is sent; a {@link
-   * ClewElicitationDeclinedException} (the user declined or cancelled, not a server fault) is an
-   * internal error logged at DEBUG; anything else, a tool's {@link ToolError} or {@link
-   * ClewToolException} included, is logged at WARN and the client gets only an internal error.
+   * params naming it; an {@link Error} cause of clew's invoker wrapper is rethrown, and ends the
+   * request's thread; a translator's {@link ProtocolError} or a {@link ClewProtocolException} is
+   * sent; a {@link ClewElicitationDeclinedException} (the user declined or cancelled, not a server
+   * fault) is an internal error logged at DEBUG; anything else, a tool's {@link ToolError} or
+   * {@link ClewToolException} included, is logged at WARN and the client gets only an internal
+   * error.
    *
    * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
    */
   public JsonRpcException toProtocolFailure(String handlerLabel, RuntimeException thrown) {
-    if (Cancellation.isCancellation(thrown) || thrown instanceof JsonRpcException) {
-      throw thrown;
-    }
+    Throwable cause = unwrap(thrown);
     if (thrown instanceof ArgumentException argument) {
       return invalidParams(handlerLabel, argument);
     }
-    // Only clew's own invoker wrapper is unwrapped: a checked exception from the handler body
-    // arrives as a MethodInvocationException whose cause is the original.
-    Throwable cause = thrown;
-    if (thrown instanceof MethodInvocationException && thrown.getCause() != null) {
-      cause = thrown.getCause();
+    Translation translation = translate(translators, handlerLabel, cause);
+    if (translation instanceof Translation.TranslatorFailed) {
+      return internalError();
     }
-    if (cause instanceof Error error) {
-      throw error;
-    }
-    String label = LogSafe.clientString(handlerLabel);
-    TranslatedError translated;
-    try {
-      translated = translators.translate(cause).orElse(null);
-    } catch (RuntimeException translatorFailure) {
-      return translatorFailed(label, cause, translatorFailure);
-    }
+    TranslatedError translated =
+        translation instanceof Translation.Translated(TranslatedError found) ? found : null;
     if (translated instanceof ProtocolError error) {
-      return fromProtocolError(label, error);
+      return fromProtocolError(handlerLabel, error);
     }
     // Outside a tool a decline has no spec error, so it is an internal error; it is the user's
     // choice, not a server fault, so it is not warned about. A translator's ToolError changes
@@ -143,25 +133,139 @@ public final class HandlerFailures {
     if (cause instanceof ClewElicitationDeclinedException declined) {
       LOG.debug(
           "{} stopped because the user {} the elicitation; the client was told only \"{}\"",
-          label,
+          handlerLabel,
           declined.isCancelled() ? "cancelled" : "declined",
           ErrorCodes.INTERNAL_ERROR_MESSAGE);
-      return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+      return internalError();
     }
     // A matching translator wins over the exception's own error, as in the tool path: one that
     // returns a ToolError for a ClewProtocolException subclass leads to the internal error below.
     if (translated == null && cause instanceof ClewProtocolException protocol) {
-      LOG.debug("{} failed with a protocol error for the client", label, protocol);
-      return fromProtocolError(label, protocol.protocolError());
+      LOG.debug("{} failed with a protocol error for the client", handlerLabel, protocol);
+      return fromProtocolError(handlerLabel, protocol.protocolError());
     }
     boolean toolType = translated instanceof ToolError || cause instanceof ClewToolException;
     LOG.warn(
         "{} failed with {}; the client was told only \"{}\".{}",
-        label,
+        handlerLabel,
         cause.getClass().getName(),
         ErrorCodes.INTERNAL_ERROR_MESSAGE,
         toolType ? TOOL_TYPE_HINT : "",
         cause);
+    return internalError();
+  }
+
+  /**
+   * Returns the failure a handler's exception stands for once clew's own invoker wrapper is
+   * removed: a checked exception from the handler body arrives as a {@link
+   * MethodInvocationException} whose cause is the original. No general cause-chain search is made.
+   *
+   * <p>A cancellation or a {@link JsonRpcException} is rethrown as it is, and so is an {@link
+   * Error} (an assertion, {@code OutOfMemoryError}, a linkage failure): none is a handler failure
+   * to translate or downgrade. Nothing catches an {@code Error}: it ends the request's thread.
+   *
+   * @throws RuntimeException {@code thrown} itself, if it is a cancellation or a JSON-RPC error
+   * @throws Error {@code thrown} or its cause, if it is one
+   */
+  public static Throwable unwrap(Throwable thrown) {
+    if (thrown instanceof RuntimeException runtime
+        && (Cancellation.isCancellation(runtime) || runtime instanceof JsonRpcException)) {
+      throw runtime;
+    }
+    Throwable cause = thrown;
+    if (thrown instanceof MethodInvocationException && thrown.getCause() != null) {
+      cause = thrown.getCause();
+    }
+    if (cause instanceof Error error) {
+      throw error;
+    }
+    return cause;
+  }
+
+  /** What the registered translators make of a handler's failure. */
+  public sealed interface Translation {
+
+    /**
+     * A translator matched and returned this error.
+     *
+     * @param error the translator's error, a {@link ProtocolError} or a {@link ToolError}
+     */
+    record Translated(TranslatedError error) implements Translation {}
+
+    /** No translator matches the failure. */
+    record None() implements Translation {}
+
+    /**
+     * The translator that matches threw or returned null. It is already logged, once, and the
+     * client gets only a generic failure.
+     */
+    record TranslatorFailed() implements Translation {}
+  }
+
+  /**
+   * Translates {@code cause} with the translator that matches its class. A translator that throws
+   * or returns null is a clew-side failure: it is logged at WARN here, once for the failure it was
+   * given and once for its own, and the result is {@link Translation.TranslatorFailed}.
+   *
+   * @param translators the registered translators
+   * @param label names the handler in the log, for example {@code tool 'weather'}
+   * @param cause the failure, as {@link #unwrap} returns it
+   */
+  public static Translation translate(
+      ExceptionTranslators translators, String label, Throwable cause) {
+    try {
+      return translators
+          .translate(cause)
+          .<Translation>map(Translation.Translated::new)
+          .orElseGet(Translation.None::new);
+    } catch (RuntimeException translatorFailure) {
+      boolean returnedNull = ExceptionTranslators.returnedNull(translatorFailure);
+      // Log both failures as they are; neither is changed (the handler's may be a shared instance).
+      LOG.warn(
+          "{} failed with {}; its translator {}; the client was told only a generic failure",
+          label,
+          cause.getClass().getName(),
+          returnedNull ? "returned null" : "threw " + translatorFailure.getClass().getName(),
+          cause);
+      if (!returnedNull && translatorFailure != cause) {
+        LOG.warn(
+            "The translator for {} used by {} threw",
+            cause.getClass().getName(),
+            label,
+            translatorFailure);
+      }
+      return new Translation.TranslatorFailed();
+    }
+  }
+
+  /**
+   * Runs {@code render}, which builds and serializes a handler's result. A value the application
+   * mapper cannot write (such as a {@code _meta} value) is not a protocol error the handler chose,
+   * so it is an internal error and its text never reaches the client. Any other failure is a clew
+   * bug and leaves for the transport, which answers it the same way.
+   *
+   * @param label names the handler in the log, for example {@code prompt 'greeting'}
+   * @throws JsonRpcException.InternalError if {@code render} cannot write a value
+   */
+  public static JsonNode write(String label, Supplier<JsonNode> render) {
+    try {
+      return render.get();
+    } catch (JacksonException e) {
+      LOG.warn(
+          "The result of {} could not be written; the client was told only \"{}\"",
+          label,
+          ErrorCodes.INTERNAL_ERROR_MESSAGE,
+          e);
+      throw internalError();
+    }
+  }
+
+  /** Returns {@code label} with its first letter capitalised, to start a sentence. */
+  public static String capitalised(String label) {
+    return Character.toUpperCase(label.charAt(0)) + label.substring(1);
+  }
+
+  private static JsonRpcException.InternalError internalError() {
     return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
   }
 
@@ -170,7 +274,7 @@ public final class HandlerFailures {
     if (LOG.isDebugEnabled()) {
       LOG.debug(
           "{}: argument '{}' could not be bound ({}); the client was told \"{}\"",
-          LogSafe.clientString(handlerLabel),
+          handlerLabel,
           argument.parameterName(),
           argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
           argument.getMessage());
@@ -200,30 +304,10 @@ public final class HandlerFailures {
       LOG.warn(
           "{} {}; the client was told only \"{}\". Return a value, or throw"
               + " ClewProtocolException to send a protocol error.",
-          LogSafe.clientString(handlerLabel),
+          handlerLabel,
           problem,
           ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
-    return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
-  }
-
-  private static JsonRpcException translatorFailed(
-      String label, Throwable cause, RuntimeException translatorFailure) {
-    boolean returnedNull = ExceptionTranslators.returnedNull(translatorFailure);
-    LOG.warn(
-        "{} failed with {}; its translator {}; the client was told only \"{}\"",
-        label,
-        cause.getClass().getName(),
-        returnedNull ? "returned null" : "threw " + translatorFailure.getClass().getName(),
-        ErrorCodes.INTERNAL_ERROR_MESSAGE,
-        cause);
-    if (!returnedNull && translatorFailure != cause) {
-      LOG.warn(
-          "The translator for {} used by {} threw",
-          cause.getClass().getName(),
-          label,
-          translatorFailure);
-    }
-    return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    return internalError();
   }
 }

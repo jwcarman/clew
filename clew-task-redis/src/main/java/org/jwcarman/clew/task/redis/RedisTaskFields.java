@@ -82,6 +82,9 @@ final class RedisTaskFields {
   /** When the lease ends, in epoch milliseconds; absent when there is no lease. */
   static final String LEASE_EXPIRES_AT = "lease_expires_at";
 
+  /** The lease's token, which tells one claim's leases from another's; absent with no lease. */
+  static final String LEASE_TOKEN = "lease_token";
+
   /** How many times the task has been started, in decimal. */
   static final String ATTEMPTS = "attempts";
 
@@ -122,6 +125,7 @@ final class RedisTaskFields {
           LAST_UPDATED_AT,
           LEASE_OWNER,
           LEASE_EXPIRES_AT,
+          LEASE_TOKEN,
           ATTEMPTS,
           PENDING_KEY,
           ARGUMENTS,
@@ -160,6 +164,7 @@ final class RedisTaskFields {
     if (task.lease() != null) {
       fields.put(LEASE_OWNER, task.lease().owner());
       fields.put(LEASE_EXPIRES_AT, millis(task.lease().expiresAt()));
+      fields.put(LEASE_TOKEN, task.lease().token());
     }
     fields.put(ATTEMPTS, Integer.toString(task.attempts()));
     if (task.input() != null) {
@@ -215,9 +220,8 @@ final class RedisTaskFields {
           .lease(leaseOf(fields))
           .attempts(Math.toIntExact(number(fields, ATTEMPTS)))
           .build();
-    } catch (IllegalArgumentException e) {
-      throw e;
-    } catch (RuntimeException e) {
+    } catch (ArithmeticException e) {
+      // Attempts beyond an int; the field readers throw IllegalArgumentException themselves.
       throw new IllegalArgumentException(
           "Cannot rebuild the task from its fields: " + e.getMessage(), e);
     }
@@ -240,7 +244,7 @@ final class RedisTaskFields {
     if (owner == null) {
       return null;
     }
-    return Lease.builder().owner(owner).expiresAt(instant(fields, LEASE_EXPIRES_AT)).build();
+    return new Lease(owner, instant(fields, LEASE_EXPIRES_AT), required(fields, LEASE_TOKEN));
   }
 
   private static void putIfPresent(Map<String, String> fields, String name, String value) {

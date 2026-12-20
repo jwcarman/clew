@@ -18,7 +18,6 @@ package org.jwcarman.clew.http;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
@@ -53,6 +52,7 @@ final class HttpResponseSink implements ResponseSink {
   private static final Logger LOG = LoggerFactory.getLogger(HttpResponseSink.class);
   private static final MediaType EVENT_STREAM =
       new MediaType(MediaType.TEXT_EVENT_STREAM, StandardCharsets.UTF_8);
+  private static final Duration LONGEST_MILLIS = Duration.ofMillis(Long.MAX_VALUE);
 
   private enum Mode {
     UNDECIDED,
@@ -100,8 +100,8 @@ final class HttpResponseSink implements ResponseSink {
     if (dropped("response")) {
       return;
     }
-    responded = true;
     String json = codec.write(r).toString();
+    responded = true;
     if (mode == Mode.UNDECIDED) {
       mode = Mode.JSON;
       handOver(
@@ -118,11 +118,6 @@ final class HttpResponseSink implements ResponseSink {
     return lifecycle.isClosed();
   }
 
-  /** Returns whether a response was written to the client. */
-  boolean responded() {
-    return responded;
-  }
-
   /**
    * Completes the response once one was handed over. On an exchange that has already ended this is
    * a no-op, but without it a closed exchange would wait for its own timeout.
@@ -134,14 +129,34 @@ final class HttpResponseSink implements ResponseSink {
   }
 
   /**
-   * Ends a request that failed unexpectedly: sends an internal error unless a response already went
-   * out, then completes.
+   * Answers a failure that left the request's thread. Once the response is an event stream with no
+   * response on it yet, {@code answer} is sent as its last event, as MCP has the response end the
+   * request's stream, and the stream completes. Otherwise the failure goes to Spring MVC: as the
+   * request's error result if nothing was handed over yet, or by completing the emitter with it
+   * once a response has been sent. A request that was closed (the client went away, the exchange
+   * failed or it timed out) has its answer from Spring already, so its failure is only logged, at
+   * DEBUG.
+   *
+   * @param failure the failure, for Spring MVC
+   * @param answer the internal error for the request, with the server info
+   * @return whether {@code answer} was sent on the event stream
    */
-  void abort(JsonRpcResponse error) {
-    if (!responded) {
-      respond(error);
+  boolean fail(RuntimeException failure, JsonRpcResponse answer) {
+    if (lifecycle.isClosed()) {
+      LOG.debug("Request closed; its failure is dropped", failure);
+      return false;
     }
-    complete();
+    if (mode == Mode.SSE && !responded) {
+      respond(answer);
+      complete();
+      return true;
+    }
+    if (emitter != null) {
+      emitter.completeWithError(failure);
+    } else if (!result.setErrorResult(failure)) {
+      LOG.debug("Request already ended; its failure is dropped", failure);
+    }
+    return false;
   }
 
   private static int statusOf(JsonRpcResponse r) {
@@ -168,15 +183,20 @@ final class HttpResponseSink implements ResponseSink {
     long timeoutMillis =
         timeout.isZero()
             ? 0L
-            : Math.max(
-                1L,
-                TimeUnit.NANOSECONDS.toMillis(
-                    timeout.toNanos() - (System.nanoTime() - startNanos)));
+            : Math.max(1L, millisOf(timeout.minusNanos(System.nanoTime() - startNanos)));
     emitter = new ResponseBodyEmitter(timeoutMillis);
     emitter.onCompletion(lifecycle::close);
     emitter.onTimeout(lifecycle::close);
     emitter.onError(_ -> lifecycle.close());
     return emitter;
+  }
+
+  /**
+   * Returns {@code duration} in milliseconds, or {@link Long#MAX_VALUE} for one too long to count
+   * them, which is as good as no limit.
+   */
+  static long millisOf(Duration duration) {
+    return duration.compareTo(LONGEST_MILLIS) >= 0 ? Long.MAX_VALUE : duration.toMillis();
   }
 
   /**

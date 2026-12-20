@@ -22,11 +22,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import java.time.Duration;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,8 +38,9 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -57,7 +54,7 @@ class ClewEngineTest {
   private static final RequestContext CTX = context(ProtocolVersion.CURRENT);
 
   private final MethodRegistry registry = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(registry);
+  private final ClewEngine engine = TestEngines.engine(registry);
   private final RecordingSink sink = new RecordingSink();
   private final Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
@@ -152,13 +149,6 @@ class ClewEngineTest {
       assertThatThrownBy(() -> engine.handle(response, CTX, sink))
           .isInstanceOf(IllegalArgumentException.class);
     }
-
-    @Test
-    void unknown_notifications_are_ignored_and_logged_at_debug() {
-      engine.handleNotification(new JsonRpcNotification("notifications/unknown", null), CTX);
-
-      assertThat(logs.list).extracting(ILoggingEvent::getLevel).containsExactly(Level.DEBUG);
-    }
   }
 
   @Nested
@@ -199,45 +189,17 @@ class ClewEngineTest {
     }
 
     @Test
-    void unchecked_exception_becomes_internal_error_without_leaking_details() {
-      registry.register(
-          "boom",
-          (p, ctx, s) -> {
-            throw new IllegalStateException("secret database password");
-          });
-
-      engine.handle(request("boom"), CTX, sink);
-
-      var error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(error.message()).doesNotContain("secret");
-      assertThat(error.data()).isNull();
-    }
-
-    @Test
-    void unchecked_exception_is_logged_at_warn_with_its_stack_trace() {
+    void an_unchecked_exception_leaves_the_engine_for_the_transport_to_answer() {
       var failure = new IllegalStateException("secret database password");
       registry.register(
           "boom",
           (p, ctx, s) -> {
             throw failure;
           });
+      JsonRpcRequest boom = request("boom");
 
-      engine.handle(request("boom"), CTX, sink);
-
-      assertThat(logs.list)
-          .filteredOn(e -> e.getLevel() == Level.WARN)
-          .singleElement()
-          .satisfies(e -> assertThat(e.getThrowableProxy().getMessage()).contains("secret"));
-    }
-
-    @Test
-    void a_null_result_becomes_internal_error() {
-      registry.register("null", (p, ctx, s) -> null);
-
-      engine.handle(request("null"), CTX, sink);
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThatThrownBy(() -> engine.handle(boom, CTX, sink)).isSameAs(failure);
+      assertThat(sink.events()).isEmpty();
     }
   }
 
@@ -264,119 +226,10 @@ class ClewEngineTest {
     }
 
     @Test
-    void missing_meta_is_invalid_params_and_never_invokes_the_handler() {
-      registry.register(
-          "ping",
-          (p, ctx, s) -> {
-            throw new AssertionError("handler must not run");
-          });
-
-      engine.handle(request("ping"), RequestContext.of(null), sink);
-
-      var error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error.message()).isEqualTo("Missing _meta");
-      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
-    }
-
-    @Test
-    void meta_without_client_capabilities_is_invalid_params_and_never_invokes_the_handler() {
-      registry.register(
-          "ping",
-          (p, ctx, s) -> {
-            throw new AssertionError("handler must not run");
-          });
-
-      engine.handle(
-          request("ping"),
-          RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT)),
-          sink);
-
-      var error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error.message()).isEqualTo("Missing client capabilities");
-      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
-    }
-
-    @Test
-    void an_unsupported_version_is_reported_before_missing_client_capabilities() {
-      registry.register(
-          "ping",
-          (p, ctx, s) -> {
-            throw new AssertionError("handler must not run");
-          });
-
-      engine.handle(
-          request("ping"), RequestContext.of(RequestMeta.notification("2025-01-01")), sink);
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
-    }
-
-    @Test
     void server_discover_is_not_exempt() {
       engine.handle(request("server/discover"), context("2025-01-01"), sink);
 
       assertThat(onlyError().code()).isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
-    }
-  }
-
-  @Nested
-  class Notification_version {
-
-    private final JsonRpcNotification notification =
-        new JsonRpcNotification("notifications/cancelled", null);
-
-    private List<String> debugMessages() {
-      return logs.list.stream()
-          .filter(e -> e.getLevel() == Level.DEBUG)
-          .map(ILoggingEvent::getFormattedMessage)
-          .toList();
-    }
-
-    @Test
-    void a_notification_with_an_unsupported_version_is_ignored_at_debug() {
-      engine.handleNotification(
-          notification, RequestContext.of(RequestMeta.notification("2025-01-01")));
-
-      assertThat(debugMessages())
-          .singleElement()
-          .asString()
-          .contains("unsupported protocol version")
-          .contains("2025-01-01")
-          .contains("notifications/cancelled");
-    }
-
-    @Test
-    void a_notification_without_meta_is_ignored_as_unsupported() {
-      engine.handleNotification(notification, RequestContext.of(null));
-
-      assertThat(debugMessages())
-          .singleElement()
-          .asString()
-          .contains("unsupported protocol version");
-    }
-
-    @Test
-    void a_notification_with_the_supported_version_is_not_reported_as_unsupported() {
-      engine.handleNotification(
-          notification, RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT)));
-
-      assertThat(debugMessages())
-          .singleElement()
-          .asString()
-          .doesNotContain("unsupported")
-          .contains("notifications/cancelled");
-    }
-
-    @Test
-    void handle_routes_a_notification_with_its_context() {
-      engine.handle(notification, RequestContext.of(RequestMeta.notification("2025-01-01")), sink);
-
-      assertThat(sink.events()).isEmpty();
-      assertThat(debugMessages())
-          .singleElement()
-          .asString()
-          .contains("unsupported protocol version");
     }
   }
 
@@ -428,6 +281,120 @@ class ClewEngineTest {
   }
 
   @Nested
+  class One_response {
+
+    private List<String> warnings() {
+      return logs.list.stream()
+          .filter(e -> e.getLevel() == Level.WARN)
+          .map(ILoggingEvent::getFormattedMessage)
+          .toList();
+    }
+
+    @Test
+    void a_handler_that_returns_nothing_gets_one_internal_error() {
+      registry.register("silent", (p, ctx, s) -> null);
+
+      engine.handle(request("silent"), CTX, sink);
+
+      var error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
+      assertThat(warnings())
+          .singleElement()
+          .asString()
+          .contains("silent")
+          .contains("ended without a response");
+    }
+
+    @Test
+    void a_result_that_cannot_be_sent_leaves_the_engine_unanswered() {
+      registry.register("answers", (p, ctx, s) -> NODES.objectNode());
+      var unsendable = new IllegalStateException("serializing the result");
+      ResponseSink failing =
+          new ResponseSink() {
+            @Override
+            public void notify(JsonRpcNotification n) {
+              sink.notify(n);
+            }
+
+            @Override
+            public void respond(JsonRpcResponse r) {
+              throw unsendable;
+            }
+
+            @Override
+            public boolean cancelRequested() {
+              return sink.cancelRequested();
+            }
+          };
+      JsonRpcRequest answers = request("answers");
+
+      assertThatThrownBy(() -> engine.handle(answers, CTX, failing)).isSameAs(unsendable);
+      assertThat(sink.events()).isEmpty();
+    }
+
+    @Test
+    void a_cancelled_request_gets_no_response() {
+      registry.register(
+          "cancelled",
+          (p, ctx, s) -> {
+            throw new JsonRpcException.InternalError("cancelled");
+          });
+      sink.cancelByTransport();
+
+      engine.handle(request("cancelled"), CTX, sink);
+
+      assertThat(sink.events()).isEmpty();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_handler_that_responds_then_throws_sends_nothing_more() {
+      registry.register(
+          "early",
+          (p, ctx, s) -> {
+            s.respond(new JsonRpcResult(NODES.numberNode(7), NODES.objectNode()));
+            throw new JsonRpcException.InvalidParams("after the response");
+          });
+
+      engine.handle(request("early"), CTX, sink);
+
+      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+    }
+
+    @Test
+    void
+        a_handler_that_leaves_the_thread_interrupted_and_returns_nothing_still_gets_its_one_error() {
+      var interruptedWhenAnswered = new AtomicBoolean(true);
+      ResponseSink watching =
+          new ResponseSink() {
+            @Override
+            public void notify(JsonRpcNotification n) {
+              sink.notify(n);
+            }
+
+            @Override
+            public void respond(JsonRpcResponse r) {
+              interruptedWhenAnswered.set(Thread.currentThread().isInterrupted());
+              sink.respond(r);
+            }
+          };
+      registry.register(
+          "interrupted",
+          (p, ctx, s) -> {
+            Thread.currentThread().interrupt();
+            return null;
+          });
+
+      engine.handle(request("interrupted"), CTX, watching);
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(interruptedWhenAnswered).isFalse();
+      assertThat(Thread.currentThread().isInterrupted()).isFalse();
+    }
+  }
+
+  @Nested
   class Thread_confinement {
 
     @Test
@@ -471,12 +438,13 @@ class ClewEngineTest {
   class Cancellation_by_interrupt {
 
     @Test
-    void wrapped_interrupted_exception_sends_no_response_and_no_error_log() {
+    void a_cancelled_request_that_fails_logs_no_error() {
       registry.register(
           "cancelled",
           (p, ctx, s) -> {
-            throw new IllegalStateException(new InterruptedException("cancelled"));
+            throw new JsonRpcException.InternalError("cancelled");
           });
+      sink.cancelByTransport();
 
       engine.handle(request("cancelled"), CTX, sink);
 
@@ -487,12 +455,13 @@ class ClewEngineTest {
     }
 
     @Test
-    void wrapped_interrupted_exception_preserves_the_interrupt_flag() {
+    void a_cancelled_request_keeps_the_interrupt_flag() {
       registry.register(
           "cancelled",
           (p, ctx, s) -> {
-            throw new IllegalStateException(new InterruptedException("cancelled"));
+            throw new JsonRpcException.InternalError("cancelled");
           });
+      sink.cancelByTransport();
 
       engine.handle(request("cancelled"), CTX, sink);
 
@@ -500,111 +469,47 @@ class ClewEngineTest {
     }
 
     @Test
-    void any_exception_on_an_interrupted_thread_counts_as_cancellation() {
+    void cancellation_is_logged_at_debug() {
       registry.register(
           "cancelled",
           (p, ctx, s) -> {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("something else");
+            throw new JsonRpcException.InternalError("cancelled");
           });
+      sink.cancelByTransport();
 
       engine.handle(request("cancelled"), CTX, sink);
 
-      assertThat(sink.events()).isEmpty();
       assertThat(logs.list)
-          .extracting(ILoggingEvent::getLevel)
-          .doesNotContain(Level.ERROR, Level.WARN);
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo("Request cancelled cancelled; no response sent");
+          });
     }
 
     @Test
-    void a_cancelled_clew_exception_is_also_not_sent() {
+    void a_stray_interrupt_gets_an_internal_error_and_a_warning() {
       registry.register(
-          "cancelled",
+          "stray",
           (p, ctx, s) -> {
             Thread.currentThread().interrupt();
             throw new JsonRpcException.InvalidParams("late");
           });
 
-      engine.handle(request("cancelled"), CTX, sink);
+      engine.handle(request("stray"), CTX, sink);
 
-      assertThat(sink.events()).isEmpty();
-    }
-
-    @Test
-    void cancellation_is_logged_at_debug() {
-      registry.register(
-          "cancelled",
-          (p, ctx, s) -> {
-            throw new IllegalStateException(new InterruptedException());
-          });
-
-      engine.handle(request("cancelled"), CTX, sink);
-
-      assertThat(logs.list).extracting(ILoggingEvent::getLevel).contains(Level.DEBUG);
-      List<String> messages = logs.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
-      assertThat(messages).anyMatch(m -> m.contains("cancel"));
-    }
-  }
-
-  @Nested
-  class Cancel_notification {
-
-    private static final long WAIT_SECONDS = 5;
-
-    private final CountDownLatch started = new CountDownLatch(1);
-    private final CountDownLatch release = new CountDownLatch(1);
-    private final AtomicBoolean interrupted = new AtomicBoolean();
-
-    @BeforeEach
-    void register_a_waiting_handler() {
-      registry.register(
-          "wait",
-          (p, ctx, s) -> {
-            started.countDown();
-            try {
-              if (!release.await(WAIT_SECONDS, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("never released");
-              }
-            } catch (InterruptedException e) {
-              interrupted.set(true);
-              Thread.currentThread().interrupt();
-              throw new IllegalStateException("cancelled", e);
-            }
-            return NODES.objectNode().put("done", true);
-          });
-    }
-
-    private static JsonRpcNotification cancel() {
-      var params = NODES.objectNode().put("requestId", 7).put("reason", "test");
-      return new JsonRpcNotification("notifications/cancelled", params);
-    }
-
-    private static RequestContext notificationAs(String principal) {
-      return RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT))
-          .withIdentity(new ClewIdentity(null, principal, Map.of()));
-    }
-
-    @Test
-    void a_cancel_from_the_requests_own_principal_leaves_the_request_running() throws Exception {
-      RequestContext alice = CTX.withIdentity(new ClewIdentity(null, "alice", Map.of()));
-      Thread thread = Thread.ofVirtual().start(() -> engine.handle(request("wait"), alice, sink));
-      assertThat(started.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
-
-      engine.handleNotification(cancel(), notificationAs("alice"));
-      release.countDown();
-
-      assertThat(thread.join(Duration.ofSeconds(WAIT_SECONDS))).isTrue();
-      assertThat(interrupted).isFalse();
-      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
-    }
-
-    @Test
-    void a_cancel_is_ignored_like_any_other_notification() {
-      engine.handleNotification(cancel(), notificationAs("alice"));
-
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(Thread.currentThread().isInterrupted()).isFalse();
       assertThat(logs.list)
-          .extracting(ILoggingEvent::getFormattedMessage)
-          .containsExactly("Ignoring notification notifications/cancelled");
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo(
+                    "Request stray ended without a response although its transport did not"
+                        + " cancel it; sent an internal error");
+          });
     }
   }
 
@@ -642,28 +547,6 @@ class ClewEngineTest {
     }
 
     @Test
-    void a_failure_after_the_transports_cancel_sends_no_response() {
-      registry.register(
-          "swallowed",
-          (p, ctx, s) -> {
-            throw new IllegalStateException("thrown after the interrupt was swallowed");
-          });
-      sink.cancelByTransport();
-
-      engine.handle(request("swallowed"), CTX, sink);
-
-      assertThat(sink.events()).isEmpty();
-      assertThat(Thread.currentThread().isInterrupted()).isTrue();
-      assertThat(logs.list)
-          .singleElement()
-          .satisfies(event -> {
-            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
-            assertThat(event.getFormattedMessage())
-                .isEqualTo("Request swallowed cancelled; no response sent");
-          });
-    }
-
-    @Test
     void a_clew_exception_after_the_transports_cancel_sends_no_response() {
       registry.register(
           "swallowed",
@@ -692,7 +575,7 @@ class ClewEngineTest {
     private static final String KEY = "io.modelcontextprotocol/serverInfo";
 
     private final JsonNode info = NODES.objectNode().put("name", "demo").put("version", "1.2.3");
-    private final ClewEngine stamping = new ClewEngine(registry, info);
+    private final ClewEngine stamping = TestEngines.engine(registry, info);
 
     @Test
     void every_result_carries_server_info() {

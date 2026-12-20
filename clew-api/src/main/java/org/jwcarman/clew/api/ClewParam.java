@@ -22,9 +22,15 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Describes one argument of a {@link ClewTool} or {@link ClewPrompt} method, or names the variable
- * a {@link ClewResourceTemplate} method parameter binds, or the prompt argument or template
- * variable a {@link ClewCompletion} method parameter receives.
+ * Names one argument of a {@link ClewTool} or {@link ClewPrompt} method, the variable a {@link
+ * ClewResourceTemplate} method parameter binds, or the prompt argument or template variable a
+ * {@link ClewCompletion} method parameter receives, and mirrors a tool argument into a header.
+ *
+ * <p>Describe the argument with Swagger's {@code @Schema(description = ...)} on the parameter, as
+ * on a record component: {@code @Schema} is the one way to give a value a title, a description or a
+ * default. The Java type alone decides whether the argument is optional: an {@code Optional},
+ * {@code OptionalInt}, {@code OptionalLong} or {@code OptionalDouble}, or a non-primitive with a
+ * known {@code @Nullable}, is; anything else is required.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -36,27 +42,6 @@ public @interface ClewParam {
    * compiler flag.
    */
   String name() default "";
-
-  /** A description of the argument, for the model; empty means none. */
-  String description() default "";
-
-  /**
-   * A short title for the field, shown by the client's form when the record that declares it is
-   * elicited with {@code ctx.elicit}: put {@code @ClewParam(title = "Email address")} on the record
-   * component. Empty means the form shows the property name. The description given here is shown
-   * under the title.
-   */
-  String title() default "";
-
-  /**
-   * Whether the argument must be supplied. A parameter that is an {@code Optional}, {@code
-   * OptionalInt}, {@code OptionalLong} or {@code OptionalDouble}, or that is not a primitive and
-   * carries a known {@code @Nullable} (JSpecify, Jakarta, JSR-305, Spring, JetBrains, Checker
-   * Framework, AndroidX or SpotBugs, matched by type), never is: left out or sent as null, it
-   * receives the empty {@code Optional} or null, whatever {@code required} says: {@code true} is
-   * the default, so it cannot override that.
-   */
-  boolean required() default true;
 
   /**
    * Mirrors a tool argument into the {@code Mcp-Param-<header>} HTTP request header (SEP-2243),

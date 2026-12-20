@@ -33,6 +33,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.autoconfigure.aot.ProbedNames;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.stdio.StdioTransport;
 import org.slf4j.LoggerFactory;
@@ -235,6 +236,15 @@ class StdioOutputGuardTest {
       guard.postProcessEnvironment(environment, application(WebApplicationType.NONE));
 
       assertThat(stderr).isSameAs(System.out);
+    }
+  }
+
+  @Nested
+  class Probes {
+
+    @Test
+    void every_class_the_guard_probes_is_a_native_hint() {
+      assertThat(ProbedNames.all()).contains(StdioOutputGuard.TRANSPORT, StdioOutputGuard.HTTP);
     }
   }
 }

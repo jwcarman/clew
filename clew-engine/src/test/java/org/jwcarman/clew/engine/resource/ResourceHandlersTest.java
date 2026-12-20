@@ -26,6 +26,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.AbstractList;
 import java.util.Arrays;
@@ -58,6 +59,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -71,12 +73,12 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.CacheScope;
-import org.jwcarman.clew.model.ProtocolVersion;
-import org.jwcarman.clew.model.ReadResourceResult;
-import org.jwcarman.clew.model.ResourceContents;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.SpecSchema;
-import org.jwcarman.clew.model.TextResourceContents;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.ResourceContents;
+import org.jwcarman.clew.model.resource.TextResourceContents;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.DefaultTyping;
@@ -107,66 +109,70 @@ class ResourceHandlersTest {
       return "hello";
     }
 
-    @ClewResource(uri = "test://bytes", name = "picture", mimeType = "image/png")
+    @ClewResource(
+        uri = "test://bytes",
+        name = "picture",
+        mimeType = "image/png",
+        description = "Bytes")
     public byte[] bytes() {
       return PNG.clone();
     }
 
-    @ClewResource(uri = "test://whole")
+    @ClewResource(uri = "test://whole", description = "Whole")
     public ReadResourceResult whole() {
       return ReadResourceResult.of(TextResourceContents.of("test://whole", "as is"))
           .withTtlMs(1000)
           .withCacheScope(CacheScope.PUBLIC);
     }
 
-    @ClewResource(uri = "test://contextual")
+    @ClewResource(uri = "test://contextual", description = "Contextual")
     public String contextual(ClewContext arg0) {
       return arg0 == null ? "without a context" : "with a context";
     }
 
-    @ClewResource(uri = "test://boom")
+    @ClewResource(uri = "test://boom", description = "Boom")
     public String boom() {
       throw new IllegalStateException("resource secret");
     }
 
-    @ClewResource(uri = "test://toolish")
+    @ClewResource(uri = "test://toolish", description = "Toolish")
     public String toolish() {
       throw new ClewToolException("tool secret");
     }
 
-    @ClewResource(uri = "test://rejects")
+    @ClewResource(uri = "test://rejects", description = "Rejects")
     public String rejects() {
       throw new ClewProtocolException(
           ProtocolError.invalidParams("Too big").withData(Map.of("max", 10)));
     }
 
-    @ClewResource(uri = "test://missing")
+    @ClewResource(uri = "test://missing", description = "Missing")
     public String missing() {
       return null;
     }
 
-    @ClewResource(uri = "test://holey")
+    @ClewResource(uri = "test://holey", description = "Holey")
     public List<ResourceContents> holey() {
       return Arrays.asList(TextResourceContents.of("test://holey", "a"), null);
     }
 
-    @ClewResource(uri = "test://exploding-list")
+    @ClewResource(uri = "test://exploding-list", description = "Exploding list")
     public List<ResourceContents> explodingList() {
       return new ExplodingList();
     }
 
-    @ClewResource(uri = "test://exploding-meta")
+    @ClewResource(uri = "test://exploding-meta", description = "Exploding meta")
     public TextResourceContents explodingMeta() {
       return TextResourceContents.of("test://exploding-meta", "x")
           .withMeta(Map.of("bad", new Exploding()));
     }
 
-    @ClewResource(uri = "test://result-without-contents")
+    @ClewResource(uri = "test://result-without-contents", description = "Result without contents")
     public ReadResourceResult resultWithoutContents() {
       return new ReadResourceResult(null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, null);
     }
 
-    @ClewResource(uri = "test://result-holding-null")
+    @ClewResource(uri = "test://result-holding-null", description = "Result holding null")
     public ReadResourceResult resultHoldingNull() {
       return new ReadResourceResult(
           null,
@@ -180,35 +186,36 @@ class ResourceHandlersTest {
   public static class Templates {
     @ClewResourceTemplate(
         uriTemplate = "test://template/{id}/data",
-        name = "data",
         title = "Data",
         description = "Data by id",
         mimeType = "application/json")
-    public String data(String id, ClewContext ctx) {
+    public String data(@Schema(description = "The id") String id, ClewContext ctx) {
       return "{\"id\":\"%s\",\"context\":%s}".formatted(id, ctx != null);
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}")
-    public String file(String bucket, String path) {
+    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}", description = "File")
+    public String file(
+        @Schema(description = "The bucket") String bucket,
+        @Schema(description = "The path") String path) {
       return bucket + "|" + path;
     }
 
-    @ClewResourceTemplate(uriTemplate = "numbers://{n}")
-    public String number(int n) {
+    @ClewResourceTemplate(uriTemplate = "numbers://{n}", description = "Number")
+    public String number(@Schema(description = "The n") int n) {
       return "n=" + n;
     }
 
-    @ClewResourceTemplate(uriTemplate = "missing://{id}")
-    public String missing(String id) {
+    @ClewResourceTemplate(uriTemplate = "missing://{id}", description = "Missing")
+    public String missing(@Schema(description = "The id") String id) {
       return null;
     }
 
-    @ClewResourceTemplate(uriTemplate = "boom://{id}")
-    public String boom(String id) {
+    @ClewResourceTemplate(uriTemplate = "boom://{id}", description = "Boom")
+    public String boom(@Schema(description = "The id") String id) {
       throw new IllegalStateException("template secret " + id);
     }
 
-    @ClewResource(uri = "test://template/fixed/data")
+    @ClewResource(uri = "test://template/fixed/data", description = "Fixed")
     public String fixed() {
       return "static";
     }
@@ -241,14 +248,12 @@ class ResourceHandlersTest {
   private final JsonMapper json = JsonMapper.builder().build();
   private final ResourceRegistry resources = new ResourceRegistry();
   private final MethodRegistry methods = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(methods);
+  private final ClewEngine engine = TestEngines.engine(methods);
   private final RecordingSink sink = new RecordingSink();
   private final Logger failuresLogger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
-  private final Logger handlersLogger = (Logger) LoggerFactory.getLogger(ResourceHandlers.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private Level originalLevel;
   private boolean originalAdditive;
-  private boolean originalHandlersAdditive;
 
   @BeforeEach
   void register_resources_and_handlers() {
@@ -274,18 +279,13 @@ class ResourceHandlersTest {
     originalAdditive = failuresLogger.isAdditive();
     failuresLogger.setLevel(Level.DEBUG);
     failuresLogger.setAdditive(false);
-    originalHandlersAdditive = handlersLogger.isAdditive();
-    handlersLogger.setAdditive(false);
     logs.start();
     failuresLogger.addAppender(logs);
-    handlersLogger.addAppender(logs);
   }
 
   @AfterEach
   void detach_log_appender() {
     failuresLogger.detachAppender(logs);
-    handlersLogger.detachAppender(logs);
-    handlersLogger.setAdditive(originalHandlersAdditive);
     failuresLogger.setLevel(originalLevel);
     failuresLogger.setAdditive(originalAdditive);
     logs.stop();
@@ -365,7 +365,8 @@ class ResourceHandlersTest {
       JsonNode bytes = result.get("resources").get(1);
       assertThat(bytes)
           .hasToString(
-              "{\"uri\":\"test://bytes\",\"name\":\"picture\",\"mimeType\":\"image/png\"}");
+              "{\"uri\":\"test://bytes\",\"name\":\"picture\",\"description\":\"Bytes\","
+                  + "\"mimeType\":\"image/png\"}");
       JsonNode text = result.get("resources").get(10);
       assertThat(text)
           .hasToString(
@@ -465,7 +466,7 @@ class ResourceHandlersTest {
     }
 
     @Test
-    void a_null_result_is_resource_not_found_with_the_uri() {
+    void a_null_return_is_resource_not_found_with_the_requested_uri() {
       read("test://missing");
 
       assertResourceNotFound("test://missing");
@@ -735,7 +736,7 @@ class ResourceHandlersTest {
       assertThat(warnings())
           .singleElement()
           .satisfies(event -> {
-            assertThat(event.getLoggerName()).isEqualTo(ResourceHandlers.class.getName());
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage())
                 .contains("resource 'test://exploding-meta'")
                 .contains("could not be written");
@@ -799,7 +800,7 @@ class ResourceHandlersTest {
       handlers(onlyResources).registerWith(registered);
       RecordingSink recorded = new RecordingSink();
 
-      new ClewEngine(registered)
+      TestEngines.engine(registered)
           .handle(
               new JsonRpcRequest(
                   json.getNodeFactory().numberNode(1),
@@ -819,7 +820,7 @@ class ResourceHandlersTest {
       handlers(new ResourceRegistry()).registerWith(empty);
       RecordingSink recorded = new RecordingSink();
 
-      new ClewEngine(empty)
+      TestEngines.engine(empty)
           .handle(
               new JsonRpcRequest(
                   json.getNodeFactory().numberNode(1),
@@ -866,8 +867,8 @@ class ResourceHandlersTest {
      * Records a step named after its read, so every retry diverges, then asks. It catches whatever
      * the round throws, and then returns or, with {@code outcome} "throw", throws its own failure.
      */
-    @ClewResourceTemplate(uriTemplate = "swallow://{outcome}")
-    public String swallowing(String outcome, ClewContext ctx) {
+    @ClewResourceTemplate(uriTemplate = "swallow://{outcome}", description = "Swallowing")
+    public String swallowing(@Schema(description = "The outcome") String outcome, ClewContext ctx) {
       try {
         ctx.step("step-" + READS.getAndIncrement(), String.class, () -> "v");
         ctx.elicit("user_context", "What context?", Context.class);
@@ -880,18 +881,18 @@ class ResourceHandlersTest {
       return "done";
     }
 
-    @ClewResource(uri = "ask://doc")
+    @ClewResource(uri = "ask://doc", description = "Doc")
     public String doc(ClewContext ctx) {
       return answer(ctx.elicit("user_context", "What context?", Context.class));
     }
 
-    @ClewResource(uri = "ask://other")
+    @ClewResource(uri = "ask://other", description = "Other")
     public String other(ClewContext ctx) {
       return answer(ctx.elicit("user_context", "What context?", Context.class));
     }
 
-    @ClewResourceTemplate(uriTemplate = "ask://item/{id}")
-    public String item(String id, ClewContext ctx) {
+    @ClewResourceTemplate(uriTemplate = "ask://item/{id}", description = "Item")
+    public String item(@Schema(description = "The id") String id, ClewContext ctx) {
       return id + ": " + answer(ctx.elicit("user_context", "What context?", Context.class));
     }
 
@@ -909,7 +910,7 @@ class ResourceHandlersTest {
         "{\"user_context\":{\"action\":\"accept\",\"content\":{\"context\":\"billing\"}}}";
 
     private final MethodRegistry own = new MethodRegistry();
-    private final ClewEngine ownEngine = new ClewEngine(own);
+    private final ClewEngine ownEngine = TestEngines.engine(own);
 
     @BeforeEach
     void register_asking_resources() {

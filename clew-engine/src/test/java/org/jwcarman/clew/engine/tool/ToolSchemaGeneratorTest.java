@@ -22,12 +22,14 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -36,9 +38,9 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
-import org.jwcarman.clew.model.CallToolResult;
-import org.jwcarman.clew.model.ContentBlock;
-import org.jwcarman.clew.model.TextContent;
+import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.tool.CallToolResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.PropertyNamingStrategies;
@@ -49,18 +51,26 @@ import tools.jackson.databind.node.ObjectNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolSchemaGeneratorTest {
 
-  record Money(String currency, long amount) {}
+  record Money(
+      @Schema(description = "The currency") String currency,
+      @Schema(description = "The amount") long amount) {}
 
-  record Pair(Money a, Money b) {}
+  record Pair(@Schema(description = "The a") Money a, @Schema(description = "The b") Money b) {}
 
-  record Item(String sku, int qty) {}
+  record Item(
+      @Schema(description = "The sku") String sku, @Schema(description = "The qty") int qty) {}
 
   record Page<T>(List<T> items, int total) {}
 
-  record Weather(@JsonProperty("temp_c") double tempC, @JsonIgnore String secret, Sky sky) {}
+  record Weather(
+      @Schema(description = "The temp c") @JsonProperty("temp_c") double tempC,
+      @Schema(description = "The secret") @JsonIgnore String secret,
+      @Schema(description = "The sky") Sky sky) {}
 
   @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-  record Forecast(int daysAhead, String summaryText) {}
+  record Forecast(
+      @Schema(description = "The days ahead") int daysAhead,
+      @Schema(description = "The summary text") String summaryText) {}
 
   /** Undoes {@link Weather}'s {@code temp_c} rename. */
   abstract static class WeatherMixin {
@@ -69,7 +79,9 @@ class ToolSchemaGeneratorTest {
   }
 
   /** No naming annotation: only a mapper-wide naming strategy renames its members. */
-  record Shipment(String trackingNumber, int itemCount) {}
+  record Shipment(
+      @Schema(description = "The tracking number") String trackingNumber,
+      @Schema(description = "The item count") int itemCount) {}
 
   enum Sky {
     @JsonProperty("clear-sky")
@@ -79,176 +91,193 @@ class ToolSchemaGeneratorTest {
   }
 
   static class Tools {
-    @ClewTool
-    public String transfer(Money from, Money to) {
+    @ClewTool(description = "Transfer")
+    public String transfer(
+        @Schema(description = "The from") Money from, @Schema(description = "The to") Money to) {
       return "";
     }
 
-    @ClewTool
-    public String pair(Pair pair) {
+    @ClewTool(description = "Pair")
+    public String pair(@Schema(description = "The pair") Pair pair) {
       return "";
     }
 
-    @ClewTool
-    public String order(List<Item> items) {
+    @ClewTool(description = "Order")
+    public String order(@Schema(description = "The items") List<Item> items) {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Mixed")
     public String mixed(
-        @ClewParam(description = "The city to look up") String city,
-        @ClewParam(required = false) Integer days,
-        Optional<String> units) {
+        @Schema(description = "The city to look up") String city,
+        @Schema(description = "The days") @Nullable Integer days,
+        @Schema(description = "The units") Optional<String> units) {
       return city;
     }
 
-    @ClewTool
+    @ClewTool(description = "No args")
     public String noArgs() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Item")
     public Item item() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Item list")
     public List<Item> itemList() {
       return List.of();
     }
 
-    @ClewTool
-    public String report(Weather weather, Forecast forecast) {
+    @ClewTool(description = "Report")
+    public String report(
+        @Schema(description = "The weather") Weather weather,
+        @Schema(description = "The forecast") Forecast forecast) {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Weather")
     public Weather weather() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Forecast")
     public Forecast forecast() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Bounded items")
     public List<? extends Item> boundedItems() {
       return List.of();
     }
 
-    @ClewTool
+    @ClewTool(description = "Anything")
     public Map<String, ?> anything() {
       return Map.of();
     }
 
-    @ClewTool
+    @ClewTool(description = "Page")
     public Page<Item> page() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Item map")
     public Map<String, Item> itemMap() {
       return Map.of();
     }
 
-    @ClewTool
+    @ClewTool(description = "Count")
     public int count() {
       return 0;
     }
 
-    @ClewTool
+    @ClewTool(description = "Nothing")
     public void nothing() {
       // returns nothing
     }
 
-    @ClewTool
-    public String withContext(String city, ClewContext ctx) {
+    @ClewTool(description = "With context")
+    public String withContext(@Schema(description = "The city") String city, ClewContext ctx) {
       return city;
     }
 
-    @ClewTool
+    @ClewTool(description = "Text")
     public String text() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Chars")
     public CharSequence chars() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Text content")
     public TextContent textContent() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Content block")
     public ContentBlock contentBlock() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Call tool result")
     public CallToolResult callToolResult() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Object")
     public Object object() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Json")
     public JsonNode json() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Routed")
     public String routed(
-        @ClewParam(header = "Region") String region,
-        @ClewParam(header = "Priority") int priority,
-        @ClewParam(header = "Verbose") Optional<Boolean> verbose,
-        @ClewParam(header = "Sky") Sky sky,
-        String query) {
+        @Schema(description = "The region") @ClewParam(header = "Region") String region,
+        @Schema(description = "The priority") @ClewParam(header = "Priority") int priority,
+        @Schema(description = "The verbose") @ClewParam(header = "Verbose")
+            Optional<Boolean> verbose,
+        @Schema(description = "The sky") @ClewParam(header = "Sky") Sky sky,
+        @Schema(description = "The query") String query) {
       return query;
     }
 
-    @ClewTool
-    public String sharedSky(@ClewParam(header = "From") Sky from, Sky to) {
+    @ClewTool(description = "Shared sky")
+    public String sharedSky(
+        @Schema(description = "The from") @ClewParam(header = "From") Sky from,
+        @Schema(description = "The to") Sky to) {
       return "";
     }
 
-    @ClewTool
-    public String headerOnDouble(@ClewParam(header = "Ratio") double ratio) {
+    @ClewTool(description = "Renamed")
+    public String renamed(
+        @Schema(description = "The city") @ClewParam(name = "city_name", header = "City")
+            String city) {
+      return city;
+    }
+
+    @ClewTool(description = "Header on double")
+    public String headerOnDouble(
+        @Schema(description = "The ratio") @ClewParam(header = "Ratio") double ratio) {
       return "";
     }
 
-    @ClewTool
-    public String headerOnRecord(@ClewParam(header = "Item") Item item) {
+    @ClewTool(description = "Header on record")
+    public String headerOnRecord(
+        @Schema(description = "The item") @ClewParam(header = "Item") Item item) {
       return "";
     }
 
-    @ClewTool
-    public String headerOnList(@ClewParam(header = "Skus") List<String> skus) {
+    @ClewTool(description = "Header on list")
+    public String headerOnList(
+        @Schema(description = "The skus") @ClewParam(header = "Skus") List<String> skus) {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Pair result")
     public Pair pairResult() {
       return null;
     }
 
-    @ClewTool
-    public String headerOnObject(@ClewParam(header = "Anything") Object anything) {
+    @ClewTool(description = "Header on object")
+    public String headerOnObject(
+        @Schema(description = "The anything") @ClewParam(header = "Anything") Object anything) {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Json object")
     public ObjectNode jsonObject() {
       return null;
     }
 
-    @ClewTool
-    public Shipment ship(Shipment shipment) {
+    @ClewTool(description = "Ship")
+    public Shipment ship(@Schema(description = "The shipment") Shipment shipment) {
       return shipment;
     }
   }
@@ -356,6 +385,24 @@ class ToolSchemaGeneratorTest {
     }
 
     @Test
+    void an_optional_argument_is_not_required() {
+      var schema = input("mixed");
+
+      assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .isNotEmpty()
+          .doesNotContain("units");
+    }
+
+    @Test
+    void a_nullable_argument_is_not_required() {
+      var schema = input("mixed");
+
+      assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .isNotEmpty()
+          .doesNotContain("days");
+    }
+
+    @Test
     void optional_parameter_is_described_by_its_element_type_or_null() {
       var schema = input("mixed");
 
@@ -364,12 +411,11 @@ class ToolSchemaGeneratorTest {
     }
 
     @Test
-    void descriptions_from_clew_param() {
+    void a_schema_description_on_a_tool_parameter_reaches_the_input_schema() {
       var schema = input("mixed");
 
       assertThat(schema.at("/properties/city/description").asString())
           .isEqualTo("The city to look up");
-      assertThat(schema.at("/properties/days").has("description")).isFalse();
     }
 
     @Test
@@ -402,6 +448,17 @@ class ToolSchemaGeneratorTest {
       assertThat(schema.at("/properties/region/x-mcp-header").asString()).isEqualTo("Region");
       assertThat(schema.at("/properties/region/type").asString()).isEqualTo("string");
       assertThat(schema.at("/properties/query").has("x-mcp-header")).isFalse();
+    }
+
+    @Test
+    void clew_param_name_and_header_still_apply() {
+      var schema = input("renamed");
+
+      assertThat(schema.get("properties").propertyNames()).containsExactly("city_name");
+      assertThat(schema.at("/properties/city_name/x-mcp-header").asString()).isEqualTo("City");
+      assertThat(schema.at("/properties/city_name/description").asString()).isEqualTo("The city");
+      assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .containsExactly("city_name");
     }
 
     @Test
@@ -651,14 +708,22 @@ class ToolSchemaGeneratorTest {
   class Properties_the_binding_mapper_drops {
 
     @JsonIgnoreProperties({"secret_code"})
-    record SnakeIgnored(String name, String secretCode) {}
+    record SnakeIgnored(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The secret code") String secretCode) {}
 
     @JsonIncludeProperties({"name"})
-    record Included(String name, String secret) {}
+    record Included(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The secret") String secret) {}
 
-    record Overridden(String name, String secret) {}
+    record Overridden(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The secret") String secret) {}
 
-    record MixedIn(String name, String secret) {}
+    record MixedIn(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The secret") String secret) {}
 
     @JsonIncludeProperties({"name"})
     interface IncludeNameOnly {}
@@ -666,31 +731,34 @@ class ToolSchemaGeneratorTest {
     @JsonIgnoreProperties(
         value = {"secret"},
         allowGetters = true)
-    record WrittenNotRead(String name, String secret) {}
+    record WrittenNotRead(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The secret") String secret) {}
 
     static class DropTools {
-      @ClewTool
-      public SnakeIgnored snake(SnakeIgnored value) {
+      @ClewTool(description = "Snake")
+      public SnakeIgnored snake(@Schema(description = "The value") SnakeIgnored value) {
         return value;
       }
 
-      @ClewTool
-      public Included included(Included value) {
+      @ClewTool(description = "Included")
+      public Included included(@Schema(description = "The value") Included value) {
         return value;
       }
 
-      @ClewTool
-      public Overridden overridden(Overridden value) {
+      @ClewTool(description = "Overridden")
+      public Overridden overridden(@Schema(description = "The value") Overridden value) {
         return value;
       }
 
-      @ClewTool
-      public MixedIn mixedIn(MixedIn value) {
+      @ClewTool(description = "Mixed in")
+      public MixedIn mixedIn(@Schema(description = "The value") MixedIn value) {
         return value;
       }
 
-      @ClewTool
-      public WrittenNotRead writtenNotRead(WrittenNotRead value) {
+      @ClewTool(description = "Written not read")
+      public WrittenNotRead writtenNotRead(
+          @Schema(description = "The value") WrittenNotRead value) {
         return value;
       }
     }
@@ -764,7 +832,10 @@ class ToolSchemaGeneratorTest {
   class Inherited_and_one_sided_properties {
 
     public static class Base {
+      @Schema(description = "The user name")
       public String userName;
+
+      @Schema(description = "The secret code")
       public String secretCode;
     }
 
@@ -786,6 +857,7 @@ class ToolSchemaGeneratorTest {
 
     /** A property read under one name and written under another. */
     public static class Split {
+      @Schema(description = "The value")
       private String value;
 
       @JsonProperty("out")
@@ -802,6 +874,7 @@ class ToolSchemaGeneratorTest {
     /** {@link Split} with its read name ignored: binding reads nothing. */
     @JsonIgnoreProperties({"in"})
     public static class SplitIgnoringIn {
+      @Schema(description = "The value")
       private String value;
 
       @JsonProperty("out")
@@ -816,54 +889,59 @@ class ToolSchemaGeneratorTest {
     }
 
     record ReadOnly(
-        String name, @JsonProperty(access = JsonProperty.Access.READ_ONLY) String secret) {}
+        @Schema(description = "The name") String name,
+        @Schema(description = "The secret") @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+            String secret) {}
 
     record WriteOnly(
-        String name, @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String secret) {}
+        @Schema(description = "The name") String name,
+        @Schema(description = "The secret") @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+            String secret) {}
 
     static class InheritingTools {
-      @ClewTool
-      public IgnoringSub ignoring(IgnoringSub value) {
+      @ClewTool(description = "Ignoring")
+      public IgnoringSub ignoring(@Schema(description = "The value") IgnoringSub value) {
         return value;
       }
 
-      @ClewTool
-      public IncludingSub including(IncludingSub value) {
+      @ClewTool(description = "Including")
+      public IncludingSub including(@Schema(description = "The value") IncludingSub value) {
         return value;
       }
 
-      @ClewTool
-      public OverriddenSub overridden(OverriddenSub value) {
+      @ClewTool(description = "Overridden")
+      public OverriddenSub overridden(@Schema(description = "The value") OverriddenSub value) {
         return value;
       }
 
-      @ClewTool
-      public NamedSub named(NamedSub value) {
+      @ClewTool(description = "Named")
+      public NamedSub named(@Schema(description = "The value") NamedSub value) {
         return value;
       }
 
-      @ClewTool
-      public MixedInSub mixedIn(MixedInSub value) {
+      @ClewTool(description = "Mixed in")
+      public MixedInSub mixedIn(@Schema(description = "The value") MixedInSub value) {
         return value;
       }
 
-      @ClewTool
-      public Split split(Split value) {
+      @ClewTool(description = "Split")
+      public Split split(@Schema(description = "The value") Split value) {
         return value;
       }
 
-      @ClewTool
-      public SplitIgnoringIn splitIgnoringIn(SplitIgnoringIn value) {
+      @ClewTool(description = "Split ignoring in")
+      public SplitIgnoringIn splitIgnoringIn(
+          @Schema(description = "The value") SplitIgnoringIn value) {
         return value;
       }
 
-      @ClewTool
-      public ReadOnly readOnly(ReadOnly value) {
+      @ClewTool(description = "Read only")
+      public ReadOnly readOnly(@Schema(description = "The value") ReadOnly value) {
         return value;
       }
 
-      @ClewTool
-      public WriteOnly writeOnly(WriteOnly value) {
+      @ClewTool(description = "Write only")
+      public WriteOnly writeOnly(@Schema(description = "The value") WriteOnly value) {
         return value;
       }
     }

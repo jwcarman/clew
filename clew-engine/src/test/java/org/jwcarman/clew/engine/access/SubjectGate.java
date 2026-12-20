@@ -26,31 +26,14 @@ import org.jwcarman.clew.api.ClewIdentity;
 public final class SubjectGate implements HandlerGate {
 
   private final Set<String> subjects;
-  private final boolean argumentDependent;
 
-  private SubjectGate(Set<String> subjects, boolean argumentDependent) {
+  private SubjectGate(Set<String> subjects) {
     this.subjects = subjects;
-    this.argumentDependent = argumentDependent;
   }
 
   /** Permits exactly the callers with one of these subjects. */
   public static SubjectGate allowing(String... subjects) {
-    return new SubjectGate(Set.of(subjects), false);
-  }
-
-  /** Permits nobody, and says its decision depends on the call's arguments. */
-  public static SubjectGate dependingOnArguments() {
-    return new SubjectGate(Set.of(), true);
-  }
-
-  @Override
-  public boolean isOpen() {
-    return false;
-  }
-
-  @Override
-  public boolean argumentDependent() {
-    return argumentDependent;
+    return new SubjectGate(Set.of(subjects));
   }
 
   @Override

@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.handler;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -28,7 +29,6 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -37,7 +37,11 @@ import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.resource.ResourceSignature;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class AnnotationTextTest {
@@ -47,12 +51,12 @@ class AnnotationTextTest {
 
   public static class Handlers {
     @ClewTool(name = "my-tool", title = "a title", description = "a description")
-    public String tool(@ClewParam(description = "a city") String city) {
+    public String tool(@Schema(description = "a city") String city) {
       return city;
     }
 
     @ClewPrompt(name = "my-prompt", title = "a title", description = "a description")
-    public String prompt(@ClewParam(description = "a topic") String topic) {
+    public String prompt(@Schema(description = "a topic") String topic) {
       return topic;
     }
 
@@ -70,21 +74,28 @@ class AnnotationTextTest {
         name = "my-template",
         title = "a title",
         description = "a description")
-    public String template(@ClewParam(description = "an id") String id) {
+    public String template(@Schema(description = "an id") String id) {
       return id;
     }
 
     @ClewCompletion(prompt = "my-prompt", argument = "topic")
     public List<String> complete(
-        String topic, @ClewParam(description = "a tone") Optional<String> tone) {
+        String topic, @Schema(description = "a tone") Optional<String> tone) {
       return List.of(topic + tone);
     }
 
-    @ClewTool
+    @ClewTool(description = "Plans a ${trip}")
+    public String plan(@Schema(title = "a ${trip}", description = "the ${trip}") Trip trip) {
+      return String.valueOf(trip);
+    }
+
+    @ClewTool(description = "Bare")
     public String bare() {
       return "";
     }
   }
+
+  public record Trip(@Schema(title = "a ${leg}", description = "the ${leg}") String leg) {}
 
   private static Method declared(String name) {
     return Arrays.stream(Handlers.class.getDeclaredMethods())
@@ -150,6 +161,26 @@ class AnnotationTextTest {
   }
 
   @Nested
+  class Schema_text {
+
+    private final JsonMapper mapper = JsonMapper.builder().build();
+    private final AnnotationText fill =
+        text -> text.replace("${trip}", "hike").replace("${leg}", "climb");
+
+    @Test
+    void a_placeholder_in_a_schema_description_is_resolved() {
+      ToolSignature signature = ToolSignature.of(declared("plan"), Handlers.class, fill);
+      ObjectNode schema = new ToolSchemaGenerator(mapper, fill).inputSchema(signature);
+      JsonNode leg = schema.findValue("leg");
+
+      assertThat(schema.at("/properties/trip/title").asString()).isEqualTo("a hike");
+      assertThat(schema.at("/properties/trip/description").asString()).isEqualTo("the hike");
+      assertThat(leg.get("title").asString()).isEqualTo("a climb");
+      assertThat(leg.get("description").asString()).isEqualTo("the climb");
+    }
+  }
+
+  @Nested
   class Keeping_the_existing_behaviour {
 
     @Test
@@ -162,7 +193,6 @@ class AnnotationTextTest {
       ToolSignature signature = ToolSignature.of(declared("bare"), Handlers.class, UPPER_CASE);
 
       assertThat(signature.title()).isNull();
-      assertThat(signature.description()).isNull();
     }
   }
 
@@ -180,7 +210,7 @@ class AnnotationTextTest {
       assertThatThrownBy(() -> ToolSignature.of(tool, Handlers.class, failing))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("Tool method " + Handlers.class.getName() + ".tool")
-          .hasMessageContaining("@ClewParam description of parameter 'city'")
+          .hasMessageContaining("@Schema description of parameter 'city'")
           .hasMessageContaining("has a placeholder that cannot be resolved")
           .hasMessageContaining("Could not resolve placeholder 'x'");
     }

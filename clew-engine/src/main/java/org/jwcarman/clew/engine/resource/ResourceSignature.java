@@ -23,14 +23,15 @@ import java.util.Objects;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
 import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.model.Icon;
-import org.jwcarman.clew.model.ReadResourceResult;
-import org.jwcarman.clew.model.ResourceContents;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.ResourceContents;
 import org.jwcarman.specular.TypeRef;
 
 /**
@@ -57,6 +58,11 @@ public record ResourceSignature(
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(handler, "handler");
     icons = List.copyOf(icons);
+  }
+
+  /** Names the resource method in a startup error, as {@link HandlerMethod#describe} does. */
+  String subject() {
+    return HandlerMethod.describe(LABEL, handler.method(), handler.beanClass());
   }
 
   /**
@@ -96,7 +102,10 @@ public record ResourceSignature(
         uri,
         HandlerNames.nameOrDefault(resource.name(), method),
         emptyToNull(AnnotationText.resolve(text, subject, "@ClewResource title", resource.title())),
-        emptyToNull(
+        Descriptions.requireHandler(
+            "ClewResource",
+            method,
+            beanClass,
             AnnotationText.resolve(
                 text, subject, "@ClewResource description", resource.description())),
         emptyToNull(resource.mimeType()),

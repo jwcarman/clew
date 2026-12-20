@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -26,21 +27,43 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.model.Icon;
-import org.jwcarman.clew.model.ToolAnnotations;
+import org.jwcarman.clew.model.tool.ToolAnnotations;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolSignatureTest {
 
   static class Tools {
-    @ClewTool
-    public String getWeather(String city) {
+    @ClewTool(description = "Get weather")
+    public String getWeather(@Schema(description = "The city") String city) {
       return city;
+    }
+
+    @ClewTool
+    public String undescribed() {
+      return "";
+    }
+
+    @ClewTool(description = "${blank:}")
+    public String blankAfterResolution() {
+      return "";
+    }
+
+    @ClewTool(description = "Finds trails")
+    public String findTrails(@Schema(description = "A region") String region, int maxMiles) {
+      return region + maxMiles;
+    }
+
+    @ClewTool(description = "Plans a hike")
+    public String planHike(@Schema(description = "A trail id") String trailId, ClewContext ctx) {
+      return trailId;
     }
 
     @ClewTool(name = "explicit", title = "Explicit Title", description = "Does things")
@@ -48,85 +71,96 @@ class ToolSignatureTest {
       return "";
     }
 
-    @ClewTool(readOnly = Hint.TRUE, destructive = Hint.FALSE, openWorld = Hint.TRUE)
+    @ClewTool(
+        readOnly = Hint.TRUE,
+        destructive = Hint.FALSE,
+        openWorld = Hint.TRUE,
+        description = "Hinted")
     public void hinted() {
       // returns nothing
     }
 
-    @ClewTool(idempotent = Hint.FALSE)
+    @ClewTool(idempotent = Hint.FALSE, description = "Idempotent off")
     public void idempotentOff() {
       // returns nothing
     }
 
-    @ClewTool
+    @ClewTool(description = "Iconic")
     @ClewIcon(src = "https://example.com/i.png")
     public void iconic() {
       // returns nothing
     }
 
-    @ClewTool
+    @ClewTool(description = "Nothing")
     public void nothing() {
       // returns nothing
     }
 
-    @ClewTool
+    @ClewTool(description = "Package private")
     String packagePrivate() {
       return "";
     }
 
-    @ClewTool(name = "bad\nname")
+    @ClewTool(name = "bad\nname", description = "Control character name")
     public String controlCharacterName() {
       return "";
     }
 
-    @ClewTool(name = "caf\u00e9")
+    @ClewTool(name = "caf\u00e9", description = "Non ascii name")
     public String nonAsciiName() {
       return "";
     }
 
-    @ClewTool(name = "spaced name")
+    @ClewTool(name = "spaced name", description = "Spaced name")
     public String spacedName() {
       return "";
     }
 
-    @ClewTool(name = " leading")
+    @ClewTool(name = " leading", description = "Leading space name")
     public String leadingSpaceName() {
       return "";
     }
 
-    @ClewTool(name = "trailing ")
+    @ClewTool(name = "trailing ", description = "Trailing space name")
     public String trailingSpaceName() {
       return "";
     }
 
-    @ClewTool
-    public String routed(@ClewParam(header = "Region-2") String region, String query) {
+    @ClewTool(description = "Routed")
+    public String routed(
+        @Schema(description = "The region") @ClewParam(header = "Region-2") String region,
+        @Schema(description = "The query") String query) {
       return region + query;
     }
 
-    @ClewTool
-    public String spacedHeader(@ClewParam(header = "My Region") String region) {
+    @ClewTool(description = "Spaced header")
+    public String spacedHeader(
+        @Schema(description = "The region") @ClewParam(header = "My Region") String region) {
       return region;
     }
 
-    @ClewTool
-    public String colonHeader(@ClewParam(header = "Region:") String region) {
+    @ClewTool(description = "Colon header")
+    public String colonHeader(
+        @Schema(description = "The region") @ClewParam(header = "Region:") String region) {
       return region;
     }
 
-    @ClewTool
-    public String nonAsciiHeader(@ClewParam(header = "Région") String region) {
+    @ClewTool(description = "Non ascii header")
+    public String nonAsciiHeader(
+        @Schema(description = "The region") @ClewParam(header = "Région") String region) {
       return region;
     }
 
-    @ClewTool
-    public String underscoreHeader(@ClewParam(header = "My_Region") String region) {
+    @ClewTool(description = "Underscore header")
+    public String underscoreHeader(
+        @Schema(description = "The region") @ClewParam(header = "My_Region") String region) {
       return region;
     }
 
-    @ClewTool
+    @ClewTool(description = "Duplicate headers")
     public String duplicateHeaders(
-        @ClewParam(header = "Region") String from, @ClewParam(header = "REGION") String to) {
+        @Schema(description = "The from") @ClewParam(header = "Region") String from,
+        @Schema(description = "The to") @ClewParam(header = "REGION") String to) {
       return from + to;
     }
   }
@@ -170,8 +204,8 @@ class ToolSignatureTest {
   class Naming {
 
     @Test
-    void default_name_is_kebab_case_of_method_name() {
-      assertThat(signature("getWeather").name()).isEqualTo("get-weather");
+    void the_default_name_is_snake_case() {
+      assertThat(signature("getWeather").name()).isEqualTo("get_weather");
     }
 
     @Test
@@ -184,11 +218,47 @@ class ToolSignatureTest {
     }
 
     @Test
-    void empty_title_and_description_are_null() {
-      var sig = signature("getWeather");
+    void an_empty_title_is_null() {
+      assertThat(signature("getWeather").title()).isNull();
+    }
+  }
 
-      assertThat(sig.title()).isNull();
-      assertThat(sig.description()).isNull();
+  @Nested
+  class Descriptions_are_required {
+
+    @Test
+    void a_tool_without_a_description_fails_startup_naming_the_fix() {
+      var m = declared("undescribed");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("add description = \"…\" to @ClewTool on Tools.undescribed");
+    }
+
+    @Test
+    void a_description_blank_after_resolution_fails_startup_naming_the_fix() {
+      var m = declared("blankAfterResolution");
+      AnnotationText resolver = raw -> raw.replace("${blank:}", " ");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class, resolver))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("add description = \"…\" to @ClewTool on Tools.blankAfterResolution");
+    }
+
+    @Test
+    void a_tool_parameter_without_a_description_fails_startup_naming_the_fix() {
+      var m = declared("findTrails");
+
+      assertThatThrownBy(() -> ToolSignature.of(m, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("add @Schema(description = \"…\") to parameter maxMiles of Tools.findTrails");
+    }
+
+    @Test
+    void an_injected_context_parameter_needs_no_description() {
+      var sig = signature("planHike");
+
+      assertThat(sig.description()).isEqualTo("Plans a hike");
     }
   }
 

@@ -26,6 +26,22 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.model.completion.CompleteResult;
+import org.jwcarman.clew.model.content.AudioContent;
+import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.content.EmbeddedResource;
+import org.jwcarman.clew.model.content.ImageContent;
+import org.jwcarman.clew.model.content.ResourceLink;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.elicitation.ElicitRequest;
+import org.jwcarman.clew.model.elicitation.ElicitRequestFormParams;
+import org.jwcarman.clew.model.prompt.GetPromptResult;
+import org.jwcarman.clew.model.prompt.PromptMessage;
+import org.jwcarman.clew.model.resource.BlobResourceContents;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.TextResourceContents;
+import org.jwcarman.clew.model.server.ServerCapabilities;
+import org.jwcarman.clew.model.tool.CallToolResult;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -523,27 +539,9 @@ class FactoriesTest {
     }
 
     @Test
-    void input_required_result_with_meta_keeps_the_rest() {
-      InputRequiredResult result = InputRequiredResult.of(Map.of("k", request), "s").withMeta(META);
-
-      assertThat(result.meta()).isEqualTo(META);
-      assertThat(result.requestState()).isEqualTo("s");
-      assertValid(result);
-    }
-
-    @Test
     void elicit_request_of_sets_the_method() {
       assertThat(request.method()).isEqualTo("elicitation/create");
       assertValid(request);
-    }
-
-    @Test
-    void elicit_request_form_params_with_meta_sets_only_the_meta() {
-      ElicitRequestFormParams params =
-          ElicitRequestFormParams.of("Name?", Map.of("type", "object")).withMeta(META);
-
-      assertThat(params.meta()).isEqualTo(META);
-      assertThat(params.message()).isEqualTo("Name?");
     }
   }
 }

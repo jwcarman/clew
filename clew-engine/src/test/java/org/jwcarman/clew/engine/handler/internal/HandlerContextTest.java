@@ -29,15 +29,12 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewElicitationDeclinedException;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
@@ -47,7 +44,7 @@ import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.TestReplays;
-import org.jwcarman.clew.engine.internal.GuardedSink;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
@@ -106,7 +103,8 @@ class HandlerContextTest {
             : wire.createObjectNode().set("inputResponses", wire.readTree(inputResponses));
     return replay.begin(
         ReplayRequest.of("tools/call", "import", wire.createObjectNode(), params),
-        new RequestContext(null, null, Map.of(), Map.of()));
+        new RequestContext(null, null, Map.of(), Map.of()),
+        false);
   }
 
   private HandlerContext journaled(Round round) {
@@ -300,12 +298,11 @@ class HandlerContextTest {
     @Test
     void a_cancel_the_sink_reports_is_seen_although_the_interrupt_was_swallowed() {
       sink.cancelByTransport();
-      GuardedSink cancelled = new GuardedSink(sink);
       HandlerContext context =
           new HandlerContext(
               ClewIdentity.ANONYMOUS,
               NODES.stringNode("t1"),
-              cancelled,
+              sink,
               LABEL,
               wire,
               replay.ephemeral("tools/call"));
@@ -319,12 +316,11 @@ class HandlerContextTest {
 
     @Test
     void a_sink_that_reports_no_cancel_leaves_the_context_running() {
-      GuardedSink running = new GuardedSink(sink);
       HandlerContext context =
           new HandlerContext(
               ClewIdentity.ANONYMOUS,
               NODES.stringNode("t1"),
-              running,
+              sink,
               LABEL,
               wire,
               replay.ephemeral("tools/call"));
@@ -384,14 +380,14 @@ class HandlerContextTest {
       List<StepKey> keys = new ArrayList<>();
 
       String lookup =
-          context.step(
+          context.stepWithKey(
               "lookup",
               String.class,
               key -> {
                 keys.add(key);
                 return "x";
               });
-      String charge = context.step("charge", String.class, key -> key.value());
+      String charge = context.stepWithKey("charge", String.class, key -> key.value());
 
       assertThat(lookup).isEqualTo("x");
       assertThat(charge).isEqualTo(round.executionId() + "/1/charge");
@@ -426,7 +422,7 @@ class HandlerContextTest {
       assertThatThrownBy(() -> context.elicit("has space", MESSAGE, Name.class))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith("A name must match");
-      assertThatThrownBy(() -> context.elicitOrThrow(tooLong, MESSAGE, Name.class))
+      assertThatThrownBy(() -> context.elicit(tooLong, MESSAGE, Name.class))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith("A name must match");
     }
@@ -443,11 +439,11 @@ class HandlerContextTest {
       HandlerContext context = journaled(round(null));
       TypeRef<List<String>> names = new TypeRef<>() {};
 
-      assertThatThrownBy(() -> context.step("a", String.class, (Supplier<String>) null))
+      assertThatThrownBy(() -> context.step("a", String.class, null))
           .isInstanceOf(NullPointerException.class);
-      assertThatThrownBy(() -> context.step("a", names, (Supplier<List<String>>) null))
+      assertThatThrownBy(() -> context.step("a", names, null))
           .isInstanceOf(NullPointerException.class);
-      assertThatThrownBy(() -> context.step("a", names, (Function<StepKey, List<String>>) null))
+      assertThatThrownBy(() -> context.stepWithKey("a", names, null))
           .isInstanceOf(NullPointerException.class);
     }
 
@@ -458,7 +454,7 @@ class HandlerContextTest {
       assertThatThrownBy(() -> context.step("a", (TypeRef<String>) null, () -> "x"))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("type");
-      assertThatThrownBy(() -> context.step("a", (TypeRef<String>) null, key -> "x"))
+      assertThatThrownBy(() -> context.stepWithKey("a", (TypeRef<String>) null, key -> "x"))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("type");
     }
@@ -470,7 +466,8 @@ class HandlerContextTest {
       TypeRef<List<Order>> type = new TypeRef<>() {};
 
       List<Order> result =
-          context.step("orders", type, key -> List.of(new Order(key.value(), key.position())));
+          context.stepWithKey(
+              "orders", type, key -> List.of(new Order(key.value(), key.position())));
 
       assertThat(result)
           .containsExactly(new Order(round.executionId() + "/0/orders", 0))
@@ -494,19 +491,20 @@ class HandlerContextTest {
     }
 
     @Test
-    void every_overload_takes_a_lambda_and_a_method_reference() {
+    void every_step_form_takes_a_lambda_and_a_method_reference() {
       HandlerContext context = journaled(round(null));
       TypeRef<List<Order>> type = new TypeRef<>() {};
 
       Order classSupplierLambda = context.step("a", Order.class, () -> new Order("lambda", 1));
       Order classSupplierReference = context.step("b", Order.class, this::order);
-      Order classFunctionLambda = context.step("c", Order.class, key -> new Order(key.name(), 3));
-      Order classFunctionReference = context.step("d", Order.class, this::orderFor);
+      Order classFunctionLambda =
+          context.stepWithKey("c", Order.class, key -> new Order(key.name(), 3));
+      Order classFunctionReference = context.stepWithKey("d", Order.class, this::orderFor);
       List<Order> typeSupplierLambda = context.step("e", type, () -> List.of(new Order("e", 5)));
       List<Order> typeSupplierReference = context.step("f", type, this::orders);
       List<Order> typeFunctionLambda =
-          context.step("g", type, key -> List.of(new Order(key.name(), 7)));
-      List<Order> typeFunctionReference = context.step("h", type, this::ordersFor);
+          context.stepWithKey("g", type, key -> List.of(new Order(key.name(), 7)));
+      List<Order> typeFunctionReference = context.stepWithKey("h", type, this::ordersFor);
 
       assertThat(classSupplierLambda).isEqualTo(new Order("lambda", 1));
       assertThat(classSupplierReference).isEqualTo(new Order("plain", 1));
@@ -521,14 +519,6 @@ class HandlerContextTest {
 
   @Nested
   class Elicitation {
-
-    @Test
-    void an_unnamed_elicit_returns_the_users_answer() {
-      ElicitResult<Name> result =
-          journaled(round(answer("elicit-0", "decline", null))).elicit(MESSAGE, Name.class);
-
-      assertThat(result).isInstanceOf(Declined.class);
-    }
 
     @Test
     void elicit_returns_the_users_answer() {
@@ -548,64 +538,33 @@ class HandlerContextTest {
     }
 
     @Test
-    void an_accepted_unnamed_elicit_returns_the_users_value() {
+    void the_form_customizer_reaches_the_round() {
       ElicitResult<Name> result =
-          journaled(round(answer("elicit-0", "accept", "{\"name\":\"Ada\"}")))
-              .elicit(MESSAGE, Name.class);
+          journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")))
+              .elicit(
+                  KEY,
+                  MESSAGE,
+                  Name.class,
+                  form -> form.choose("name", List.of("Ada", "Grace"), name -> name));
 
       assertThat(result).isEqualTo(new Accepted<>(new Name("Ada")));
     }
 
     @Test
-    void an_unnamed_elicit_is_keyed_by_its_position() {
-      HandlerContext context = journaled(round(answer("elicit-1", "accept", "{\"name\":\"Ada\"}")));
-      context.step("lookup", String.class, () -> "x");
+    void an_answer_outside_the_customized_choices_is_invalid() {
+      HandlerContext context = journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")));
 
-      assertThat(context.elicitOrThrow(MESSAGE, Name.class)).isEqualTo(new Name("Ada"));
+      assertThatThrownBy(() ->
+              context.elicit(
+                  KEY, MESSAGE, Name.class, form -> form.choose("name", List.of("Grace"), n -> n)))
+          .isInstanceOf(InvalidParams.class);
     }
 
     @Test
-    void elicit_or_throw_returns_accepted_value() {
-      Name name =
-          journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")))
-              .elicitOrThrow(KEY, MESSAGE, Name.class);
-
-      assertThat(name).isEqualTo(new Name("Ada"));
-    }
-
-    @Test
-    void elicit_or_throw_declined_throws_declined() {
+    void a_null_name_is_rejected() {
       HandlerContext context = journaled(round(answer(KEY, "decline", null)));
 
-      assertThatThrownBy(() -> context.elicitOrThrow(KEY, MESSAGE, Name.class))
-          .isInstanceOfSatisfying(
-              ClewElicitationDeclinedException.class,
-              e -> {
-                assertThat(e.isCancelled()).isFalse();
-                assertThat(e.code()).isEqualTo("ELICITATION_DECLINED");
-              });
-    }
-
-    @Test
-    void elicit_or_throw_cancelled_throws_cancelled() {
-      HandlerContext context = journaled(round(answer("elicit-0", "cancel", null)));
-
-      assertThatThrownBy(() -> context.elicitOrThrow(MESSAGE, Name.class))
-          .isInstanceOfSatisfying(
-              ClewElicitationDeclinedException.class,
-              e -> {
-                assertThat(e.isCancelled()).isTrue();
-                assertThat(e.code()).isEqualTo("ELICITATION_CANCELLED");
-              });
-    }
-
-    @Test
-    void a_null_name_is_rejected_rather_than_taken_as_unnamed() {
-      HandlerContext context = journaled(round(answer("elicit-0", "decline", null)));
-
       assertThatThrownBy(() -> context.elicit(null, MESSAGE, Name.class))
-          .isInstanceOf(NullPointerException.class);
-      assertThatThrownBy(() -> context.elicitOrThrow(null, MESSAGE, Name.class))
           .isInstanceOf(NullPointerException.class);
     }
 
@@ -620,7 +579,7 @@ class HandlerContextTest {
               wire,
               replay.ephemeral("completion/complete"));
 
-      assertThatThrownBy(() -> context.elicit(MESSAGE, Name.class))
+      assertThatThrownBy(() -> context.elicit(KEY, MESSAGE, Name.class))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("Elicitation is not available in completion/complete");
     }
@@ -689,52 +648,41 @@ class HandlerContextTest {
     }
 
     @Test
-    void every_step_overload_checks_the_thread() throws Exception {
+    void every_step_form_checks_the_thread() throws Exception {
       HandlerContext context = journaled(round(null));
       TypeRef<List<String>> names = new TypeRef<>() {};
 
       RuntimeException function =
-          onAnotherThread(() -> context.step("lookup", String.class, key -> "x"));
+          onAnotherThread(() -> context.stepWithKey("lookup", String.class, key -> "x"));
       RuntimeException typeRef =
           onAnotherThread(() -> context.step("lookup", names, () -> List.of("x")));
       RuntimeException typeRefFunction =
-          onAnotherThread(() -> context.step("lookup", names, key -> List.of(key.name())));
+          onAnotherThread(() -> context.stepWithKey("lookup", names, key -> List.of(key.name())));
 
-      assertThat(List.of(function, typeRef, typeRefFunction))
+      assertThat(typeRef)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("ClewContext.step must be called on the handler's own thread");
+      assertThat(List.of(function, typeRefFunction))
           .allSatisfy(failure ->
               assertThat(failure)
                   .isInstanceOf(IllegalStateException.class)
-                  .hasMessage("ClewContext.step must be called on the handler's own thread"));
+                  .hasMessage(
+                      "ClewContext.stepWithKey must be called on the handler's own thread"));
     }
 
     @Test
     void elicit_from_another_thread_throws() throws Exception {
       HandlerContext context = journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")));
 
-      RuntimeException named = onAnotherThread(() -> context.elicit(KEY, MESSAGE, Name.class));
-      RuntimeException unnamed = onAnotherThread(() -> context.elicit(MESSAGE, Name.class));
+      RuntimeException plain = onAnotherThread(() -> context.elicit(KEY, MESSAGE, Name.class));
+      RuntimeException customized =
+          onAnotherThread(() -> context.elicit(KEY, MESSAGE, Name.class, form -> {}));
 
-      assertThat(List.of(named, unnamed))
+      assertThat(List.of(plain, customized))
           .allSatisfy(failure ->
               assertThat(failure)
                   .isInstanceOf(IllegalStateException.class)
                   .hasMessage("ClewContext.elicit must be called on the handler's own thread"));
-    }
-
-    @Test
-    void elicit_or_throw_from_another_thread_throws() throws Exception {
-      HandlerContext context = journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")));
-
-      RuntimeException named =
-          onAnotherThread(() -> context.elicitOrThrow(KEY, MESSAGE, Name.class));
-      RuntimeException unnamed = onAnotherThread(() -> context.elicitOrThrow(MESSAGE, Name.class));
-
-      assertThat(List.of(named, unnamed))
-          .allSatisfy(failure ->
-              assertThat(failure)
-                  .isInstanceOf(IllegalStateException.class)
-                  .hasMessage(
-                      "ClewContext.elicitOrThrow must be called on the handler's own thread"));
     }
 
     @Test

@@ -25,6 +25,7 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
@@ -37,8 +38,8 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
-import org.jwcarman.clew.model.Implementation;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.Implementation;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -88,9 +89,10 @@ final class Fixtures {
             translators,
             new HandlerFailures(translators, WIRE, APP),
             WIRE,
-            replay)
+            replay,
+            new ToolHandlers.Options(null, true))
         .registerWith(methods);
-    return new ClewEngine(methods, WIRE.valueToTree(SERVER_INFO));
+    return new ClewEngine(methods, WIRE.valueToTree(SERVER_INFO), ClewObservations.NOOP);
   }
 
   /** Returns the fixture tool whose method is {@code methodName}. */
@@ -169,6 +171,6 @@ final class Fixtures {
   }
 
   private static RegisteredTool registered(ToolSignature signature) {
-    return RegisteredTool.of(signature, new ToolSchemaGenerator(APP), BEAN, APP);
+    return RegisteredTool.of(signature, new ToolSchemaGenerator(APP), BEAN, APP, false);
   }
 }

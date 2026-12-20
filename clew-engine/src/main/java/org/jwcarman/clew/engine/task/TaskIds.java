@@ -15,29 +15,23 @@
  */
 package org.jwcarman.clew.engine.task;
 
-import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.regex.Pattern;
+import org.jwcarman.clew.engine.internal.RandomIds;
 
 /**
- * Creates task IDs: 16 random bytes, base64url with no padding (22 characters). A task ID is the
- * bearer capability of its task, so logs name a task by its {@linkplain #shortId short ID} only.
+ * Task IDs: random IDs from {@link RandomIds}, 22 base64url characters. A task ID is the bearer
+ * capability of its task, so logs name a task by its {@linkplain #shortId short ID} only.
  */
 public final class TaskIds {
 
-  private static final int BYTES = 16;
   private static final int SHORT_LENGTH = 8;
-  private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9_-]{22}");
-  private static final SecureRandom RANDOM = new SecureRandom();
-  private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
+  private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9_-]{" + RandomIds.LENGTH + "}");
 
   private TaskIds() {}
 
-  /** Returns a new, unguessable task ID. */
+  /** Returns a new, unguessable ID ({@link RandomIds#newId()}). */
   public static String newId() {
-    byte[] bytes = new byte[BYTES];
-    RANDOM.nextBytes(bytes);
-    return ENCODER.encodeToString(bytes);
+    return RandomIds.newId();
   }
 
   /** Whether {@code taskId} has the form {@link #newId()} gives: 22 base64url characters. */

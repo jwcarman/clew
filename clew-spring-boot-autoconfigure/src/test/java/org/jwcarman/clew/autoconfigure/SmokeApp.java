@@ -16,7 +16,7 @@
 
 package org.jwcarman.clew.autoconfigure;
 
-import org.jwcarman.clew.api.ClewParam;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.springframework.boot.SpringBootConfiguration;
@@ -33,7 +33,7 @@ class SmokeApp {
   /** A tool bean as a user would write one. */
   public static class Greeter {
     @ClewTool(description = "Says hello")
-    public String greet(@ClewParam(description = "Who to greet") String name) {
+    public String greet(@Schema(description = "Who to greet") String name) {
       return "Hello, " + name;
     }
   }

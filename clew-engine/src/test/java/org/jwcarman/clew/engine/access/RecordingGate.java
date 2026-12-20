@@ -46,16 +46,6 @@ public final class RecordingGate implements HandlerGate {
   }
 
   @Override
-  public boolean isOpen() {
-    return false;
-  }
-
-  @Override
-  public boolean argumentDependent() {
-    return false;
-  }
-
-  @Override
   public boolean permits(ClewIdentity caller) {
     asked.add(caller);
     return true;

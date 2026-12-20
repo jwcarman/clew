@@ -25,8 +25,9 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Registers the victools modules that turn Jakarta Validation constraints and Swagger
- * {@code @Schema} annotations into schema keywords, each only when its annotation jar is on the
- * class path, so an application without either jar gets exactly the schema it got before.
+ * {@code @Schema} annotations into schema keywords. Swagger's annotations are a dependency of clew,
+ * so they are always there; the Jakarta module is registered only when its jar is on the class
+ * path, so an application without it gets exactly the schema it got before.
  *
  * <p>The annotations are metadata only: no Bean Validation provider runs, and none is needed.
  *
@@ -38,47 +39,45 @@ import tools.jackson.databind.node.ObjectNode;
  * AnchoredJakartaModule}). {@code NOT_NULLABLE_FIELD_IS_REQUIRED} and {@code
  * NOT_NULLABLE_METHOD_IS_REQUIRED} are left off on purpose: victools combines required checks with
  * "any", so a {@code @NotNull} would override {@code RequiredFields}, which already makes every
- * field required except an {@code Optional}, a {@code @Nullable} or {@code @JsonProperty(isRequired
- * = FALSE)}, and on a result also leaves out what the mapper may omit. A {@code @NotNull} field is
- * required anyway; one that was opted out stays opted out.
+ * field required except an {@code Optional} or a {@code @Nullable}, and on a result also leaves out
+ * what the mapper may omit. A {@code @NotNull} field is required anyway; one that was opted out
+ * stays opted out.
  *
  * <p>Swagger: the module's defaults, so {@code @Schema} gives title, description, example, bounds,
  * lengths, format, {@code multipleOf}, pattern (left unanchored, as OpenAPI means it), allowable
  * values and default, {@code @ArraySchema} gives item counts, and {@link SwaggerExamples} adds
- * {@code example}.
+ * {@code example}. Its {@code requiredMode}, {@code nullable} and {@code required} never reach a
+ * schema: clew refuses them at startup (see {@link SchemaAnnotations}).
  */
 public final class AnnotationModules {
 
   private static final String JAKARTA_MARKER = "jakarta.validation.constraints.NotNull";
-  private static final String SWAGGER_MARKER = "io.swagger.v3.oas.annotations.media.Schema";
 
   /**
-   * The class names whose presence switches each module on; clew's AOT hints register each one, so
-   * a native image finds them too.
+   * The class names whose presence switches a module on; clew's AOT hints register each one, so a
+   * native image finds them too.
    */
-  public static final List<String> MARKERS = List.of(JAKARTA_MARKER, SWAGGER_MARKER);
+  public static final List<String> MARKERS = List.of(JAKARTA_MARKER);
 
   private static final boolean JAKARTA = present(JAKARTA_MARKER);
-  private static final boolean SWAGGER = present(SWAGGER_MARKER);
 
   private AnnotationModules() {}
 
-  /** Adds the module of each annotation library that is on the class path. */
+  /** Adds the Swagger module, and the Jakarta module when its jar is on the class path. */
   public static void register(SchemaGeneratorConfigBuilder config, ObjectMapper mapper) {
     if (JAKARTA) {
       config.with(new AnchoredJakartaModule());
     }
-    if (SWAGGER) {
-      config.with(new Swagger2Module());
-      SwaggerExamples.register(config, mapper);
-    }
+    config.with(new Swagger2Module());
+    SwaggerExamples.register(config, mapper);
   }
 
   /**
    * Writes into {@code schema}, the schema of a tool method parameter or of an elicited record
-   * component, the keywords of the element's Jakarta Validation and Swagger annotations, for each
-   * library that is on the class path. Done once, when the schema is built; the same mapping serves
-   * tool schemas and elicitation forms, so one annotation gives both the same keywords.
+   * component, the keywords of the element's Swagger annotations, and of its Jakarta Validation
+   * annotations when that jar is on the class path. Done once, when the schema is built; the same
+   * mapping serves tool schemas and elicitation forms, so one annotation gives both the same
+   * keywords.
    *
    * @param element the parameter, field or accessor that carries the annotations
    * @param schema the schema to add keywords to; its {@code type}, if set, picks the length keyword
@@ -91,25 +90,7 @@ public final class AnnotationModules {
     if (JAKARTA) {
       JakartaParameterKeywords.apply(element, schema);
     }
-    if (SWAGGER) {
-      SwaggerParameterKeywords.apply(element, schema, mapper);
-    }
-  }
-
-  /**
-   * Whether the element's Swagger {@code @Schema(requiredMode = REQUIRED)} makes it required, which
-   * adds to clew's own rule, as on a record component.
-   */
-  public static boolean requiredByAnnotation(AnnotatedElement element) {
-    return SWAGGER && SwaggerParameterKeywords.required(element);
-  }
-
-  /**
-   * Whether the element's Swagger {@code @Schema(nullable = true)} lets it be null, which adds to
-   * clew's own rule, as on a record component.
-   */
-  public static boolean nullableByAnnotation(AnnotatedElement element) {
-    return SWAGGER && SwaggerParameterKeywords.nullable(element);
+    SwaggerParameterKeywords.apply(element, schema, mapper);
   }
 
   /** The schema's single {@code type}, or null when it states none or several. */
@@ -122,7 +103,7 @@ public final class AnnotationModules {
     try {
       Class.forName(className, false, AnnotationModules.class.getClassLoader());
       return true;
-    } catch (ClassNotFoundException | LinkageError _) {
+    } catch (ClassNotFoundException _) {
       return false;
     }
   }

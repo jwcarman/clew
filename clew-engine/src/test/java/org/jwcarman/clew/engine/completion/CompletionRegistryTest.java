@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jwcarman.clew.api.ClewIdentity.ANONYMOUS;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Optional;
@@ -51,13 +52,18 @@ class CompletionRegistryTest {
   private static final StringConverter STRINGS = new DefaultStringConverter();
 
   public static class Primitives {
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name, Optional<String> tone, ClewContext context) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The tone") Optional<String> tone,
+        ClewContext context) {
       return name + tone + context;
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}")
-    public String file(String bucket, String path) {
+    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}", description = "File")
+    public String file(
+        @Schema(description = "The bucket") String bucket,
+        @Schema(description = "The path") String path) {
       return bucket + path;
     }
   }
@@ -185,15 +191,6 @@ class CompletionRegistryTest {
     }
 
     @Test
-    void size_counts_the_completers() {
-      assertThat(registry.size()).isZero();
-      registry.register(completer("names"));
-      registry.register(completer("paths"));
-
-      assertThat(registry.size()).isEqualTo(2);
-    }
-
-    @Test
     void a_static_resource_uri_is_recognised_but_not_known() {
       assertThat(
               registry.namesStaticResource(
@@ -301,43 +298,53 @@ class CompletionRegistryTest {
   }
 
   @Nested
-  class Knowing {
+  class Arguments_visible_to_a_caller {
 
     @Test
-    void knows_every_argument_of_a_registered_prompt_whether_or_not_it_has_a_completer() {
+    void are_every_argument_of_a_registered_prompt_whether_or_not_it_has_a_completer() {
       registry.register(completer("names"));
+      registry.freeze();
 
-      assertThat(registry.knows(CompletionRef.prompt("greeting"), ANONYMOUS)).isTrue();
-      assertThat(registry.knows(CompletionRef.prompt("greeting"), "name")).isTrue();
-      assertThat(registry.knows(CompletionRef.prompt("greeting"), "tone")).isTrue();
+      assertThat(registry.argumentsVisibleTo(CompletionRef.prompt("greeting"), ANONYMOUS))
+          .contains(List.of("name", "tone"));
     }
 
     @Test
-    void a_context_parameter_is_not_an_argument() {
-      assertThat(registry.knows(CompletionRef.prompt("greeting"), "context")).isFalse();
+    void leave_out_a_context_parameter() {
+      registry.freeze();
+
+      assertThat(registry.argumentsVisibleTo(CompletionRef.prompt("greeting"), ANONYMOUS))
+          .hasValueSatisfying(arguments -> assertThat(arguments).doesNotContain("context"));
     }
 
     @Test
-    void knows_the_variables_of_a_template() {
+    void are_the_variables_of_a_template() {
       CompletionRef ref = CompletionRef.resourceTemplate("files://{bucket}/{+path}");
+      registry.freeze();
 
-      assertThat(registry.knows(ref, ANONYMOUS)).isTrue();
-      assertThat(registry.knows(ref, "bucket")).isTrue();
-      assertThat(registry.knows(ref, "name")).isFalse();
+      assertThat(registry.argumentsVisibleTo(ref, ANONYMOUS)).contains(List.of("bucket", "path"));
     }
 
     @Test
-    void does_not_know_an_unknown_prompt_or_template() {
-      assertThat(registry.knows(CompletionRef.prompt("farewell"), ANONYMOUS)).isFalse();
-      assertThat(registry.knows(CompletionRef.prompt("farewell"), "name")).isFalse();
-      assertThat(registry.knows(CompletionRef.resourceTemplate("files://{id}"), ANONYMOUS))
-          .isFalse();
+    void are_empty_for_an_unknown_prompt_or_template() {
+      registry.freeze();
+
+      assertThat(registry.argumentsVisibleTo(CompletionRef.prompt("farewell"), ANONYMOUS))
+          .isEmpty();
+      assertThat(
+              registry.argumentsVisibleTo(
+                  CompletionRef.resourceTemplate("files://{id}"), ANONYMOUS))
+          .isEmpty();
     }
 
     @Test
-    void a_template_is_known_only_by_its_text_as_written() {
-      assertThat(registry.knows(CompletionRef.resourceTemplate("files://{a}/{+b}"), ANONYMOUS))
-          .isFalse();
+    void are_empty_for_a_template_written_other_than_as_registered() {
+      registry.freeze();
+
+      assertThat(
+              registry.argumentsVisibleTo(
+                  CompletionRef.resourceTemplate("files://{a}/{+b}"), ANONYMOUS))
+          .isEmpty();
     }
   }
 }

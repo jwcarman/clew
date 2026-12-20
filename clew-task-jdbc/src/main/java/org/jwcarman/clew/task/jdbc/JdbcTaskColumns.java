@@ -24,7 +24,6 @@ import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.Lease;
@@ -46,7 +45,9 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Instants are {@code BIGINT} epoch milliseconds, which is lossless because the records hold
  * milliseconds; the ttl is milliseconds. Enums use their Java names. The JSON trees are {@link
  * TaskJson} text. A part that is null is a SQL {@code NULL}. {@code expires_at}, the creation time
- * plus the ttl, is not a part: it is written once, for the expiry index.
+ * plus the ttl, is not a part: it is written once, for the expiry index. {@code owner_hash} is the
+ * lowercase hex SHA-256 of the owner's UTF-8 bytes (see {@link #ownerHash}); an owner is too long
+ * for an index key on every database, so one owner's active tasks are looked up by it.
  */
 final class JdbcTaskColumns {
 
@@ -64,12 +65,6 @@ final class JdbcTaskColumns {
   /** Who the task belongs to, its opaque owner key; null when anonymous. */
   static final String OWNER = "owner";
 
-  /**
-   * The lowercase hex SHA-256 of the owner's UTF-8 bytes; null when anonymous. An owner is too long
-   * for an index key on every database, so one owner's active tasks are looked up by this.
-   */
-  static final String OWNER_HASH = "owner_hash";
-
   /** The task's free-form attributes, as JSON object text. */
   static final String ATTRIBUTES = "attributes";
 
@@ -81,9 +76,6 @@ final class JdbcTaskColumns {
 
   /** The task's time to live, in milliseconds. */
   static final String TTL_MS = "ttl_ms";
-
-  /** When the task expires, in epoch milliseconds: the creation time plus the ttl. */
-  static final String EXPIRES_AT = "expires_at";
 
   /** The task's state's name. */
   static final String STATE = "state";
@@ -99,6 +91,9 @@ final class JdbcTaskColumns {
 
   /** When the lease ends, in epoch milliseconds; null when there is no lease. */
   static final String LEASE_EXPIRES_AT = "lease_expires_at";
+
+  /** The lease's token, which tells one claim's leases from another's; null when there is none. */
+  static final String LEASE_TOKEN = "lease_token";
 
   /** How many times the task has been started. */
   static final String ATTEMPTS = "attempts";
@@ -124,37 +119,10 @@ final class JdbcTaskColumns {
   /** The journal of the task's replayable steps, as JSON array text. */
   static final String JOURNAL = "journal";
 
-  /** Every column, in the order {@link #values} gives their values. */
-  static final List<String> NAMES =
-      List.of(
-          TASK_ID,
-          EXECUTION_ID,
-          TOOL_NAME,
-          OWNER,
-          OWNER_HASH,
-          ATTRIBUTES,
-          ON_TAKEOVER,
-          CREATED_AT,
-          TTL_MS,
-          EXPIRES_AT,
-          STATE,
-          STATUS_MESSAGE,
-          LAST_UPDATED_AT,
-          LEASE_OWNER,
-          LEASE_EXPIRES_AT,
-          ATTEMPTS,
-          PENDING_KEY,
-          PENDING_REQUEST,
-          INPUT_RESPONSES,
-          ARGUMENTS,
-          CLIENT_CAPABILITIES,
-          OUTCOME,
-          JOURNAL);
-
   private JdbcTaskColumns() {}
 
   /**
-   * Returns the value of every column for the task, in the order of {@link #NAMES}.
+   * Returns the value of every column for the task, in the order of the insert's columns.
    *
    * @param task the task
    * @return the typed values
@@ -181,6 +149,7 @@ final class JdbcTaskColumns {
       millis(phase.lastUpdatedAt()),
       text(lease == null ? null : lease.owner()),
       millis(lease == null ? null : lease.expiresAt()),
+      text(lease == null ? null : lease.token()),
       new SqlParameterValue(Types.INTEGER, task.attempts()),
       text(input == null ? null : input.pendingKey()),
       json(input == null ? null : input.pendingRequest()),
@@ -195,7 +164,7 @@ final class JdbcTaskColumns {
   /**
    * Rebuilds the task in the current row of {@code row}.
    *
-   * @param row a result set over every column of {@link #NAMES}
+   * @param row a result set over every column the insert writes
    * @return the task
    * @throws SQLException if a column cannot be read
    * @throws IllegalArgumentException if a required column is null or a value is not valid
@@ -250,11 +219,12 @@ final class JdbcTaskColumns {
     if (owner == null) {
       return null;
     }
-    return Lease.builder().owner(owner).expiresAt(instant(row, LEASE_EXPIRES_AT)).build();
+    return new Lease(owner, instant(row, LEASE_EXPIRES_AT), required(row, LEASE_TOKEN));
   }
 
   /**
-   * Returns the lowercase hex SHA-256 of the owner's UTF-8 bytes, as {@link #OWNER_HASH} holds it.
+   * Returns the lowercase hex SHA-256 of the owner's UTF-8 bytes, as the {@code owner_hash} column
+   * holds it.
    *
    * @param owner the owner, or null for the anonymous owner
    * @return the owner's hash, or null for the anonymous owner

@@ -38,8 +38,7 @@ class ClewToolExceptionTest {
       ClewToolException exception = new ClewToolException(MESSAGE);
 
       assertThat(exception).hasMessage(MESSAGE).hasNoCause();
-      assertThat(exception.code()).isNull();
-      assertThat(exception.details()).isNull();
+      assertThat(exception.toolError()).isEqualTo(ToolError.of(MESSAGE));
     }
 
     @Test
@@ -49,7 +48,7 @@ class ClewToolExceptionTest {
       ClewToolException exception = new ClewToolException(MESSAGE, cause);
 
       assertThat(exception).hasMessage(MESSAGE).hasCause(cause);
-      assertThat(exception.code()).isNull();
+      assertThat(exception.toolError()).isEqualTo(ToolError.of(MESSAGE));
     }
   }
 
@@ -64,8 +63,9 @@ class ClewToolExceptionTest {
       ClewToolException exception = new ClewToolException(error);
 
       assertThat(exception).hasMessage(MESSAGE).hasNoCause();
-      assertThat(exception.code()).isEqualTo(CODE);
-      assertThat(exception.details()).isEqualTo(Map.of("k", 1));
+      assertThat(exception.toolError()).isSameAs(error);
+      assertThat(exception.toolError().code()).isEqualTo(CODE);
+      assertThat(exception.toolError().details()).isEqualTo(Map.of("k", 1));
     }
 
     @Test
@@ -75,12 +75,7 @@ class ClewToolExceptionTest {
       ClewToolException exception = new ClewToolException(error, cause);
 
       assertThat(exception).hasCause(cause);
-      assertThat(exception.code()).isEqualTo(CODE);
-    }
-
-    @Test
-    void to_tool_error_round_trips_the_error() {
-      assertThat(new ClewToolException(error).toolError()).isEqualTo(error);
+      assertThat(exception.toolError()).isSameAs(error);
     }
 
     @Test

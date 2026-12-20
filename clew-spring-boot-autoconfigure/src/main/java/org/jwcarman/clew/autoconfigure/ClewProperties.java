@@ -19,7 +19,6 @@ package org.jwcarman.clew.autoconfigure;
 import java.time.Duration;
 import java.util.List;
 import org.jwcarman.clew.api.Theme;
-import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
@@ -165,28 +164,6 @@ public record ClewProperties(
       @DefaultValue("10m") Duration tokenTtl,
       @DefaultValue("64KB") DataSize maxJournalSize) {
 
-    /**
-     * Rejects a size that does not fit in an {@code int}. The key, TTL and positive-size checks are
-     * made once, by {@code ReplayKeys} and {@code ReplaySettings}, when the beans are built.
-     *
-     * @throws IllegalArgumentException if the size is over {@code Integer.MAX_VALUE} bytes
-     */
-    public Replay {
-      if (maxJournalSize != null && maxJournalSize.toBytes() > Integer.MAX_VALUE) {
-        throw new IllegalArgumentException(
-            "clew.replay.max-journal-size: must be at most %d bytes, but is %d"
-                .formatted(Integer.MAX_VALUE, maxJournalSize.toBytes()));
-      }
-    }
-
-    /**
-     * The journal cap as an {@code int}. A size below {@code Integer.MIN_VALUE} is clamped, so it
-     * is still rejected as not positive rather than wrapping to a positive number.
-     */
-    int maxJournalBytes() {
-      return Math.clamp(maxJournalSize.toBytes(), Integer.MIN_VALUE, Integer.MAX_VALUE);
-    }
-
     /** Never prints a key: only whether one is set, and how many previous keys there are. */
     @Override
     public String toString() {
@@ -215,8 +192,9 @@ public record ClewProperties(
    *     when unset, a random one is generated at startup. It must not be blank, and must be at most
    *     255 characters
    * @param store which store keeps the tasks: {@code memory}, {@code redis} or {@code jdbc}. When
-   *     unset, a durable store module that is the only one on the classpath is used, and otherwise
-   *     memory
+   *     unset, Redis if {@code clew-task-redis} is on the classpath, else JDBC if {@code
+   *     clew-task-jdbc} is, else memory. A blank value fails startup. A durable store needs its
+   *     connection: a Redis connection factory or a {@code DataSource}
    * @param maxRunning the most task executions this node runs at once, 256 by default; at least 1.
    *     A task created or resumed beyond it is stored with no lease and does not run here; the next
    *     read on a node with room claims it, whatever its takeover policy
@@ -240,39 +218,39 @@ public record ClewProperties(
       @DefaultValue("10s") Duration heartbeatInterval,
       @DefaultValue("1MB") DataSize maxJournalSize,
       String nodeId,
-      String store,
+      TaskStoreType store,
       @DefaultValue("256") int maxRunning,
       @DefaultValue("1s") Duration statusInterval,
       @DefaultValue("5") int maxAttempts,
       @DefaultValue("10000") int maxActive,
-      @DefaultValue("100") int maxActivePerOwner) {
+      @DefaultValue("100") int maxActivePerOwner) {}
 
-    /**
-     * Rejects a size that does not fit in an {@code int}, and a store that is not one of the three.
-     * The other checks are made once, by {@code TaskSettings}, when the settings bean is built.
-     *
-     * @throws IllegalArgumentException if the size is over {@code Integer.MAX_VALUE} bytes, or the
-     *     store is not {@code memory}, {@code redis} or {@code jdbc}
-     */
-    public Tasks {
-      if (store != null && !ClewTaskStores.VALID.contains(store)) {
-        throw new IllegalArgumentException(
-            "clew.tasks.store must be one of %s, but is '%s'"
-                .formatted(String.join(", ", ClewTaskStores.VALID), store));
-      }
-      if (maxJournalSize != null && maxJournalSize.toBytes() > Integer.MAX_VALUE) {
-        throw new IllegalArgumentException(
-            "clew.tasks.max-journal-size: must be at most %d bytes, but is %d"
-                .formatted(Integer.MAX_VALUE, maxJournalSize.toBytes()));
-      }
-    }
+  /** The stores that can keep tasks, as {@code clew.tasks.store} names them, in any case. */
+  public enum TaskStoreType {
+    /** This node's memory: single-node, and lost on restart. */
+    MEMORY,
+    /** Redis, through {@code clew-task-redis}. */
+    REDIS,
+    /** A relational database, through {@code clew-task-jdbc}. */
+    JDBC
+  }
 
-    /**
-     * The journal cap as an {@code int}. A size below {@code Integer.MIN_VALUE} is clamped, so it
-     * is still rejected as not positive rather than wrapping to a positive number.
-     */
-    int maxJournalBytes() {
-      return Math.clamp(maxJournalSize.toBytes(), Integer.MIN_VALUE, Integer.MAX_VALUE);
+  /**
+   * Returns {@code size} in bytes as an {@code int}, for a size that a component holds as one.
+   *
+   * @param size the configured size
+   * @param property the property's name, for the message
+   * @return the size in bytes
+   * @throws IllegalArgumentException naming {@code property}, if the size is not positive or is
+   *     over {@code Integer.MAX_VALUE} bytes
+   */
+  static int intBytes(DataSize size, String property) {
+    long bytes = size.toBytes();
+    if (bytes <= 0 || bytes > Integer.MAX_VALUE) {
+      throw new IllegalArgumentException(
+          "%s must be positive and at most %d bytes, but is %d bytes"
+              .formatted(property, Integer.MAX_VALUE, bytes));
     }
+    return (int) bytes;
   }
 }

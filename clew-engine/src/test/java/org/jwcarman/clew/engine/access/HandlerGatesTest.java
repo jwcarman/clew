@@ -18,12 +18,17 @@ package org.jwcarman.clew.engine.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
+import io.micrometer.observation.ObservationRegistry;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -56,6 +61,8 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.observe.ClewObservations;
+import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.prompt.PromptHandlers;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.prompt.PromptResultMapper;
@@ -74,7 +81,7 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -91,53 +98,55 @@ class HandlerGatesTest {
       "{\"name\":\"route\",\"arguments\":{\"region\":\"eu\",\"count\":1}}";
 
   public static class Handlers {
-    @ClewTool
+    @ClewTool(description = "Open")
     public String open() {
       return "open";
     }
 
-    @ClewTool
+    @ClewTool(description = "Secret")
     public String secret() {
       return "secret";
     }
 
-    @ClewTool
-    public String route(@ClewParam(header = "Region") String region, int count) {
+    @ClewTool(description = "Route")
+    public String route(
+        @Schema(description = "The region") @ClewParam(header = "Region") String region,
+        @Schema(description = "The count") int count) {
       return region + count;
     }
 
-    @ClewPrompt(name = "open-prompt")
-    public String openPrompt(String who) {
+    @ClewPrompt(name = "open-prompt", description = "Open prompt")
+    public String openPrompt(@Schema(description = "The who") String who) {
       return "hello " + who;
     }
 
-    @ClewPrompt(name = "secret-prompt")
-    public String secretPrompt(String who) {
+    @ClewPrompt(name = "secret-prompt", description = "Secret prompt")
+    public String secretPrompt(@Schema(description = "The who") String who) {
       return "psst " + who;
     }
 
-    @ClewPrompt(name = "mixed-prompt")
-    public String mixedPrompt(String who) {
+    @ClewPrompt(name = "mixed-prompt", description = "Mixed prompt")
+    public String mixedPrompt(@Schema(description = "The who") String who) {
       return "mixed " + who;
     }
 
-    @ClewResource(uri = "docs://open")
+    @ClewResource(uri = "docs://open", description = "Open doc")
     public String openDoc() {
       return "open doc";
     }
 
-    @ClewResource(uri = "docs://secret")
+    @ClewResource(uri = "docs://secret", description = "Secret doc")
     public String secretDoc() {
       return "secret doc";
     }
 
-    @ClewResourceTemplate(uriTemplate = "docs://{name}")
-    public String anyDoc(String name) {
+    @ClewResourceTemplate(uriTemplate = "docs://{name}", description = "Any doc")
+    public String anyDoc(@Schema(description = "The name") String name) {
       return "template " + name;
     }
 
-    @ClewResourceTemplate(uriTemplate = "vault://{id}")
-    public String vault(String id) {
+    @ClewResourceTemplate(uriTemplate = "vault://{id}", description = "Vault")
+    public String vault(@Schema(description = "The id") String id) {
       return "vault " + id;
     }
   }
@@ -175,13 +184,15 @@ class HandlerGatesTest {
     private final ResourceRegistry resources = new ResourceRegistry();
     private final CompletionRegistry completions = new CompletionRegistry(prompts, resources);
     private final MethodRegistry methods = new MethodRegistry();
-    private final ClewEngine engine = new ClewEngine(methods);
+    private final List<ClewRequestObservationContext> observed = new CopyOnWriteArrayList<>();
+    private final ClewObservations observations = new ClewObservations(recordingRegistry());
+    private final ClewEngine engine = new ClewEngine(methods, null, observations);
     private final List<JsonRpcResponse> responses = new ArrayList<>();
 
     Rig tool(String name, HandlerGate gate) {
       Method m = method(Handlers.class, name);
       tools.register(
-          RegisteredTool.of(ToolSignature.of(m, Handlers.class), schemas, bean, json)
+          RegisteredTool.of(ToolSignature.of(m, Handlers.class), schemas, bean, json, false)
               .withGate(gate));
       return this;
     }
@@ -219,20 +230,34 @@ class HandlerGatesTest {
       ExceptionTranslators none = new ExceptionTranslators(List.of());
       HandlerFailures failures = new HandlerFailures(none, json, json);
       new ToolHandlers(
-              tools, new ToolResultMapper(json), none, failures, json, TestReplays.replay(json))
+              tools,
+              new ToolResultMapper(json),
+              none,
+              failures,
+              json,
+              TestReplays.replay(json, observations),
+              new ToolHandlers.Options(null, true))
           .registerWith(methods);
       new PromptHandlers(
-              prompts, new PromptResultMapper(json), failures, json, TestReplays.replay(json))
+              prompts,
+              new PromptResultMapper(json),
+              failures,
+              json,
+              TestReplays.replay(json, observations))
           .registerWith(methods);
       new ResourceHandlers(
-              resources, new ResourceResultMapper(json), failures, json, TestReplays.replay(json))
+              resources,
+              new ResourceResultMapper(json),
+              failures,
+              json,
+              TestReplays.replay(json, observations))
           .registerWith(methods);
       new CompletionHandlers(
               completions,
               new CompletionResultMapper(json),
               failures,
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json, observations))
           .registerWith(methods);
       return this;
     }
@@ -259,14 +284,30 @@ class HandlerGatesTest {
       return sink.responses().get(0);
     }
 
-    /** What an observation of the request names as its target, for {@code caller}. */
+    /** Sends the request and returns what its observation names as its target. */
     Optional<String> target(String method, String params, ClewIdentity caller) {
-      RequestContext ctx =
-          RequestContext.of(
-                  new RequestMeta(
-                      ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null))
-              .withIdentity(caller);
-      return methods.find(method).orElseThrow().observedTarget(json.readTree(params), ctx);
+      send(method, params, caller);
+      return Optional.ofNullable(observed.getLast().getTarget());
+    }
+
+    /** A registry that records the context of every request observation that stops. */
+    private ObservationRegistry recordingRegistry() {
+      ObservationRegistry registry = ObservationRegistry.create();
+      registry
+          .observationConfig()
+          .observationHandler(
+              new ObservationHandler<ClewRequestObservationContext>() {
+                @Override
+                public void onStop(ClewRequestObservationContext context) {
+                  observed.add(context);
+                }
+
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                  return context instanceof ClewRequestObservationContext;
+                }
+              });
+      return registry;
     }
 
     JsonNode result(String method, String params, ClewIdentity caller) {
@@ -297,16 +338,6 @@ class HandlerGatesTest {
   /** A gate that permits everyone and counts how often it is asked. */
   private static final class CountingGate implements HandlerGate {
     private int asked;
-
-    @Override
-    public boolean isOpen() {
-      return false;
-    }
-
-    @Override
-    public boolean argumentDependent() {
-      return false;
-    }
 
     @Override
     public boolean permits(ClewIdentity caller) {
@@ -680,18 +711,8 @@ class HandlerGatesTest {
     }
 
     @Override
-    public boolean isOpen() {
-      return false;
-    }
-
-    @Override
     public boolean visibleToAll() {
       return visibleToAll;
-    }
-
-    @Override
-    public boolean argumentDependent() {
-      return false;
     }
 
     @Override

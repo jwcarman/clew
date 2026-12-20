@@ -49,8 +49,8 @@ public final class ResourceRegistry {
 
   private static final Comparator<RegisteredResourceTemplate> PRECEDENCE =
       Comparator.<RegisteredResourceTemplate>comparingInt(
-              t -> -t.signature().template().literalLength())
-          .thenComparingInt(t -> t.signature().template().reservedCount());
+              t -> -t.signature().parsed().literalLength())
+          .thenComparingInt(t -> t.signature().parsed().reservedCount());
 
   private final Map<String, RegisteredResource> byUri = new ConcurrentHashMap<>();
   private final List<RegisteredResource> ordered = new CopyOnWriteArrayList<>();
@@ -66,14 +66,18 @@ public final class ResourceRegistry {
   /**
    * Registers a resource.
    *
-   * @throws IllegalStateException if a resource at the same URI is already registered, or if the
-   *     registry was frozen because the resource handlers were already registered from it
+   * @throws IllegalStateException if a resource at the same URI is already registered, naming both
+   *     methods, or if the registry was frozen because the resource handlers were already
+   *     registered from it
    */
   public void register(RegisteredResource resource) {
     String uri = resource.signature().uri();
     requireNotFrozen("resource", uri);
-    if (byUri.putIfAbsent(uri, resource) != null) {
-      throw new IllegalStateException("Resource already registered: " + uri);
+    RegisteredResource existing = byUri.putIfAbsent(uri, resource);
+    if (existing != null) {
+      throw new IllegalStateException(
+          "Duplicate resource URI '%s': %s and %s both declare it; keep one"
+              .formatted(uri, existing.signature().subject(), resource.signature().subject()));
     }
     ordered.add(resource);
   }
@@ -88,8 +92,7 @@ public final class ResourceRegistry {
   public void register(RegisteredResourceTemplate template) {
     ResourceTemplateSignature signature = template.signature();
     requireNotFrozen("resource template", signature.uriTemplate());
-    RegisteredResourceTemplate existing =
-        bySkeleton.putIfAbsent(signature.template().skeleton(), template);
+    RegisteredResourceTemplate existing = bySkeleton.putIfAbsent(signature.skeleton(), template);
     if (existing != null) {
       throw new IllegalStateException(
           ("Resource templates '%s' (%s) and '%s' (%s) differ only in their variable names, so"
@@ -139,7 +142,7 @@ public final class ResourceRegistry {
    *
    * @param visible whether the caller may use a handler
    */
-  public Optional<ResourceMatch> resolve(String uri, Predicate<HandlerInvoker> visible) {
+  Optional<ResourceMatch> resolve(String uri, Predicate<HandlerInvoker> visible) {
     RegisteredResource resource = byUri.get(uri);
     if (resource != null && visible.test(resource.invoker())) {
       return Optional.of(
@@ -155,7 +158,7 @@ public final class ResourceRegistry {
     }
     for (RegisteredResourceTemplate template : templates.get()) {
       ResourceTemplateSignature signature = template.signature();
-      Optional<Map<String, String>> variables = signature.template().match(uri);
+      Optional<Map<String, String>> variables = signature.parsed().match(uri);
       // Match first: the gate is asked only of a template that would answer this URI.
       if (variables.isPresent() && visible.test(template.invoker())) {
         return Optional.of(

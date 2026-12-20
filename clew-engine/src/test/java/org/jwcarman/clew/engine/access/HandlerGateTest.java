@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.access;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -31,9 +32,11 @@ import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.completion.CompletionSignature;
@@ -65,27 +68,32 @@ class HandlerGateTest {
   public static class Handlers {
     final AtomicInteger runs = new AtomicInteger();
 
-    public String shout(@ClewParam(name = "text") String text, int times) {
+    @ClewTool(description = "Shout")
+    public String shout(
+        @Schema(description = "The text") @ClewParam(name = "text") String text,
+        @Schema(description = "The times") int times) {
       runs.incrementAndGet();
       return text.repeat(times);
     }
 
+    @ClewTool(description = "Ping")
     public String ping() {
       runs.incrementAndGet();
       return "pong";
     }
 
-    public String greeting(String who) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The who") String who) {
       return who;
     }
 
-    @ClewResource(uri = "test://readme")
+    @ClewResource(uri = "test://readme", description = "Readme")
     public String readme() {
       return "readme";
     }
 
-    @ClewResourceTemplate(uriTemplate = "test://doc/{id}")
-    public String doc(String id) {
+    @ClewResourceTemplate(uriTemplate = "test://doc/{id}", description = "Doc")
+    public String doc(@Schema(description = "The id") String id) {
       return id;
     }
 
@@ -95,6 +103,7 @@ class HandlerGateTest {
     }
 
     @ClewTask
+    @ClewTool(description = "Slow")
     public String slow() {
       return "slow";
     }
@@ -140,8 +149,7 @@ class HandlerGateTest {
     void open_access_hands_out_the_open_gate() {
       assertThat(HandlerAccess.OPEN.gate(handler("ping"), new Handlers()))
           .isSameAs(HandlerGate.OPEN);
-      assertThat(HandlerGate.OPEN.isOpen()).isTrue();
-      assertThat(HandlerGate.OPEN.argumentDependent()).isFalse();
+      assertThat(HandlerGate.OPEN.visibleToAll()).isTrue();
       assertThat(HandlerGate.OPEN.invoke(null, () -> "through")).isEqualTo("through");
     }
   }
@@ -238,7 +246,8 @@ class HandlerGateTest {
     void with_gate_keeps_everything_else_on_a_tool() {
       ToolSignature signature = ToolSignature.of(method("slow"), Handlers.class);
       RegisteredTool tool =
-          RegisteredTool.of(signature, new ToolSchemaGenerator(mapper), new Handlers(), mapper)
+          RegisteredTool.of(
+                  signature, new ToolSchemaGenerator(mapper), new Handlers(), mapper, false)
               .withTask(method("slow").getAnnotation(ClewTask.class));
 
       RegisteredTool gated = tool.withGate(gate);
@@ -255,7 +264,8 @@ class HandlerGateTest {
     void with_gate_keeps_everything_else_on_a_tool_without_task_or_output() {
       ToolSignature signature = ToolSignature.of(method("ping"), Handlers.class);
       RegisteredTool tool =
-          RegisteredTool.of(signature, new ToolSchemaGenerator(mapper), new Handlers(), mapper);
+          RegisteredTool.of(
+              signature, new ToolSchemaGenerator(mapper), new Handlers(), mapper, false);
 
       RegisteredTool gated = tool.withGate(gate);
 

@@ -16,16 +16,13 @@
 package org.jwcarman.clew.engine.handler.internal;
 
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewElicitationDeclinedException;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ElicitOptions;
+import org.jwcarman.clew.api.ElicitForm;
 import org.jwcarman.clew.api.ElicitResult;
-import org.jwcarman.clew.api.ElicitResult.Accepted;
-import org.jwcarman.clew.api.ElicitResult.Cancelled;
-import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -49,8 +46,7 @@ import tools.jackson.databind.ObjectMapper;
  * interrupt does not clear) or the handler's thread is interrupted.
  *
  * <p>{@code step} and {@code elicit} run in the request's {@link Round}, which keeps the journal
- * and its replay rules; this class checks the thread and the arguments, and turns a declined or
- * cancelled answer into {@link ClewElicitationDeclinedException} for {@code elicitOrThrow}.
+ * and its replay rules; this class checks the thread and adapts the step overloads.
  *
  * <p>Only the creating thread may report progress (the sink is not thread-safe) or make a journaled
  * call (the round is not thread-safe), so the state needs no lock: every method but {@link
@@ -62,8 +58,8 @@ public final class HandlerContext implements ClewContext {
   private static final Logger LOG = LoggerFactory.getLogger(HandlerContext.class);
   private static final String PROGRESS = "notifications/progress";
   private static final String STEP = "step";
+  private static final String STEP_WITH_KEY = "stepWithKey";
   private static final String ELICIT = "elicit";
-  private static final String ELICIT_OR_THROW = "elicitOrThrow";
 
   private final ClewIdentity identity;
   private final JsonNode progressToken;
@@ -186,8 +182,8 @@ public final class HandlerContext implements ClewContext {
   }
 
   @Override
-  public <T> T step(String name, Class<T> type, Function<StepKey, T> work) {
-    requireOwner(STEP);
+  public <T> T stepWithKey(String name, Class<T> type, Function<StepKey, T> work) {
+    requireOwner(STEP_WITH_KEY);
     return round.step(name, type, work);
   }
 
@@ -200,60 +196,23 @@ public final class HandlerContext implements ClewContext {
   }
 
   @Override
-  public <T> T step(String name, TypeRef<T> type, Function<StepKey, T> work) {
-    requireOwner(STEP);
+  public <T> T stepWithKey(String name, TypeRef<T> type, Function<StepKey, T> work) {
+    requireOwner(STEP_WITH_KEY);
     Objects.requireNonNull(type, "type");
     return round.step(name, type.type(), work);
   }
 
   @Override
-  public <T> ElicitResult<T> elicit(String message, Class<T> type) {
-    requireOwner(ELICIT);
-    return round.elicit(null, message, type);
-  }
-
-  @Override
   public <T> ElicitResult<T> elicit(String name, String message, Class<T> type) {
     requireOwner(ELICIT);
-    // The round reads a null name as unnamed, so a named call checks it here.
-    Objects.requireNonNull(name, "name");
     return round.elicit(name, message, type);
   }
 
   @Override
-  public <T> T elicitOrThrow(String message, Class<T> type) {
-    requireOwner(ELICIT_OR_THROW);
-    return valueOf(round.elicit(null, message, type));
-  }
-
-  @Override
-  public <T> T elicitOrThrow(String name, String message, Class<T> type) {
-    requireOwner(ELICIT_OR_THROW);
-    Objects.requireNonNull(name, "name");
-    return valueOf(round.elicit(name, message, type));
-  }
-
-  @Override
   public <T> ElicitResult<T> elicit(
-      String name, String message, Class<T> type, ElicitOptions options) {
+      String name, String message, Class<T> type, Consumer<ElicitForm> form) {
     requireOwner(ELICIT);
-    Objects.requireNonNull(name, "name");
-    return round.elicit(name, message, type, options);
-  }
-
-  @Override
-  public <T> T elicitOrThrow(String name, String message, Class<T> type, ElicitOptions options) {
-    requireOwner(ELICIT_OR_THROW);
-    Objects.requireNonNull(name, "name");
-    return valueOf(round.elicit(name, message, type, options));
-  }
-
-  private static <T> T valueOf(ElicitResult<T> result) {
-    return switch (result) {
-      case Accepted<T> accepted -> accepted.value();
-      case Declined<T> _ -> throw ClewElicitationDeclinedException.declined();
-      case Cancelled<T> _ -> throw ClewElicitationDeclinedException.cancelled();
-    };
+    return round.elicit(name, message, type, form);
   }
 
   private void requireOwner(String method) {

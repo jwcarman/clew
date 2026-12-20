@@ -33,6 +33,7 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.Future;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.engine.internal.SchemaAnnotations;
 import org.jwcarman.specular.TypeRef;
 
 /**
@@ -68,15 +69,16 @@ public record HandlerMethod(
    * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}
    * @throws IllegalStateException if the method is not public or is static, if a parameter has no
    *     name or shares one with another, if a parameter or the result has a type clew cannot
-   *     describe, or if the result is an {@code Optional}, a future or a reactive publisher
+   *     describe, if a parameter's {@code @Schema} tries to decide whether it is optional, or if
+   *     the result is an {@code Optional}, a future or a reactive publisher
    */
   public static HandlerMethod of(Method method, Class<?> beanClass, String label) {
     return of(method, beanClass, label, AnnotationText.VERBATIM);
   }
 
   /**
-   * As {@link #of(Method, Class, String)}, resolving each {@code @ClewParam} description with
-   * {@code text}.
+   * As {@link #of(Method, Class, String)}, resolving each parameter's {@code @Schema} description
+   * with {@code text}.
    *
    * @throws IllegalStateException also if a description has a placeholder {@code text} cannot
    *     resolve
@@ -152,7 +154,11 @@ public record HandlerMethod(
     }
   }
 
-  /** The one place a parameter's name, type and {@code required} flag are decided. */
+  /**
+   * The one place a parameter's name, type and {@code required} flag are decided. The Java type
+   * alone decides {@code required}: an {@code Optional} of any kind or a non-primitive with a known
+   * {@code @Nullable} is optional, and a {@code @Schema} attribute that says otherwise is refused.
+   */
   private static HandlerParameter parameter(
       Parameter parameter, int position, Subject subject, AnnotationText text) {
     TypeRef<?> type = TypeRef.parameterType(parameter, subject.beanClass());
@@ -190,21 +196,27 @@ public record HandlerMethod(
                   + " null, so remove the annotation or use the boxed type")
               .formatted(subject, parameter.getName()));
     }
+    String name = parameterName(parameter, position, clewParam, subject);
+    SchemaAnnotations.optionality(parameter)
+        .ifPresent(attribute -> {
+          throw new IllegalStateException(
+              "%s: %s"
+                  .formatted(
+                      subject,
+                      SchemaAnnotations.refusal("parameter '%s'".formatted(name), attribute)));
+        });
     // An Optional of any kind or a non-primitive @Nullable may be left out or sent as null.
     boolean optional = Nullability.isNullable(parameter);
-    String name = parameterName(parameter, position, clewParam, subject);
     return new HandlerParameter(
         name,
         type,
-        !optional && (clewParam == null || clewParam.required()),
-        clewParam == null
-            ? null
-            : emptyToNull(
-                AnnotationText.resolve(
-                    text,
-                    subject.toString(),
-                    "@ClewParam description of parameter '%s'".formatted(name),
-                    clewParam.description())),
+        !optional,
+        emptyToNull(
+            AnnotationText.resolve(
+                text,
+                subject.toString(),
+                "@Schema description of parameter '%s'".formatted(name),
+                SchemaAnnotations.description(parameter))),
         clewParam == null ? null : emptyToNull(clewParam.header()));
   }
 

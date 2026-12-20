@@ -22,10 +22,10 @@ import org.jwcarman.clew.engine.access.HandlerGate;
 
 /**
  * The gate of a handler with no method-security annotation while Spring Security is present: it
- * admits everyone, so lists of such handlers stay the engine's prebuilt node, but it is not open,
- * because each call still runs as its caller. A task run, or a request with no live authentication,
- * installs the rebuilt caller for the call, so a downstream {@code @PreAuthorize} bean sees who the
- * handler runs for.
+ * admits everyone, so lists of such handlers stay the engine's prebuilt node, but it is not {@link
+ * HandlerGate#OPEN}, because each call still runs as its caller. A task run, or a request with no
+ * live authentication, installs the rebuilt caller for the call, so a downstream
+ * {@code @PreAuthorize} bean sees who the handler runs for.
  */
 final class CallerGate implements HandlerGate {
 
@@ -41,18 +41,8 @@ final class CallerGate implements HandlerGate {
   }
 
   @Override
-  public boolean isOpen() {
-    return false;
-  }
-
-  @Override
   public boolean visibleToAll() {
     return true;
-  }
-
-  @Override
-  public boolean argumentDependent() {
-    return false;
   }
 
   @Override

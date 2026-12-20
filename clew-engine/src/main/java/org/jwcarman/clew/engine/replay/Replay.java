@@ -25,11 +25,13 @@ import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.internal.RandomIds;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InternalError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.observe.ClewMdc;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.Round.PendingInput;
 import org.jwcarman.clew.model.InputRequiredResult;
 import org.slf4j.Logger;
@@ -116,24 +118,18 @@ public final class Replay {
   }
 
   /**
-   * Begins a round of {@code request}: over the journal of its {@code requestState}, or as a fresh
-   * execution with an empty journal when it has none, with the client's {@code inputResponses}.
-   *
-   * @param request the request, validated by its handler class
-   * @param ctx the request's context, which gives the principal and the client's capabilities
-   * @return the round; the handler binds its {@link Round#arguments() arguments}, not the request's
-   * @throws InvalidParams if the {@code requestState} is invalid, expired or bound to another
-   *     request, or the {@code inputResponses} are not an object
+   * The observations this replay's rounds report to; handlers name their request's target there.
    */
-  public Round begin(ReplayRequest request, RequestContext ctx) {
-    return begin(request, ctx, false);
+  public ClewObservations observations() {
+    return services.observations();
   }
 
   /**
-   * Begins a round of {@code request}, as {@link #begin(ReplayRequest, RequestContext)} does, that
-   * may hand off to a task: with {@code handOffAtFirstStep}, the first step that is not already
-   * journaled stops the round before its work runs, and {@link #settle(Round, ReplayRequest,
-   * RequestContext, String, boolean, TaskHandoff) settle} starts the task.
+   * Begins a round of {@code request}: over the journal of its {@code requestState}, or as a fresh
+   * execution with an empty journal when it has none, with the client's {@code inputResponses}.
+   * With {@code handOffAtFirstStep}, the round may hand off to a task: the first step that is not
+   * already journaled stops the round before its work runs, and {@link #settle settle} starts the
+   * task.
    *
    * @param request the request, validated by its handler class
    * @param ctx the request's context, which gives the principal and the client's capabilities
@@ -153,7 +149,7 @@ public final class Replay {
     String executionId;
     Journal journal;
     if (state == null) {
-      executionId = ExecutionIds.newId();
+      executionId = RandomIds.newId();
       journal = Journal.empty();
     } else {
       // A token holds the canonical tree as written, which can be longer than the client's text:
@@ -199,7 +195,8 @@ public final class Replay {
    *   <li>A round whose journal went over {@code clew.replay.max-journal-size} logs a WARN and
    *       throws -32603.
    *   <li>A suspended round gives the {@code InputRequiredResult}, with a fresh token.
-   *   <li>A round that handed off to a task cannot be settled here: it throws {@link
+   *   <li>A round that handed off to a task gives what {@code handoff} returns, whether its handler
+   *       let the handoff propagate or swallowed it; with no {@code handoff}, it throws {@link
    *       IllegalStateException}.
    *   <li>A handler that returned must have reached every recorded entry.
    * </ol>
@@ -209,42 +206,13 @@ public final class Replay {
    * @param ctx the request's context
    * @param label the handler's label for the log, such as {@code tool 'greet'}
    * @param returned whether the handler returned normally
-   * @return the {@code InputRequiredResult}, written by clew's wire mapper, if the round suspended;
-   *     otherwise empty, and the handler's own value or exception stands
-   * @throws JsonRpcException the round's failure, -32603 if it went over the cap, or -32602 if a
-   *     handler that returned left recorded entries unreached
-   * @throws IllegalStateException if the round handed off to a task
-   */
-  public Optional<JsonNode> settle(
-      Round round, ReplayRequest request, RequestContext ctx, String label, boolean returned) {
-    Objects.requireNonNull(label, "label");
-    return settle(
-        round,
-        request,
-        ctx,
-        label,
-        returned,
-        (handedOff, req, context) -> {
-          throw new IllegalStateException(label + " cannot hand off to a task");
-        });
-  }
-
-  /**
-   * Settles a round, as {@link #settle(Round, ReplayRequest, RequestContext, String, boolean)}
-   * does, that may have handed off to a task. A round that handed off, and did not fail, go over
-   * the cap or suspend first, gives what {@code handoff} returns, whether its handler let the
-   * handoff propagate or swallowed it.
-   *
-   * @param round the round the handler ran in
-   * @param request the request the round began from
-   * @param ctx the request's context
-   * @param label the handler's label for the log, such as {@code tool 'greet'}
-   * @param returned whether the handler returned normally
-   * @param handoff starts the task a round that handed off continues in
+   * @param handoff starts the task a round that handed off continues in; null for a round that
+   *     cannot hand off
    * @return the {@code InputRequiredResult} if the round suspended, or the handoff's result if it
    *     handed off; otherwise empty, and the handler's own value or exception stands
    * @throws JsonRpcException the round's failure, -32603 if it went over the cap, or -32602 if a
    *     handler that returned left recorded entries unreached
+   * @throws IllegalStateException if the round handed off with no {@code handoff}
    */
   public Optional<JsonNode> settle(
       Round round,
@@ -257,7 +225,6 @@ public final class Replay {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(ctx, "ctx");
     Objects.requireNonNull(label, "label");
-    Objects.requireNonNull(handoff, "handoff");
     Optional<JsonRpcException> failure = round.failure();
     if (failure.isPresent()) {
       throw failure.get();
@@ -277,6 +244,9 @@ public final class Replay {
       return Optional.of(inputRequired(round, request, ctx));
     }
     if (round.handedOff()) {
+      if (handoff == null) {
+        throw new IllegalStateException(label + " cannot hand off to a task");
+      }
       return Optional.of(handoff.start(round, request, ctx));
     }
     // After the suspension and handoff checks: on such a round this rethrows its signal.

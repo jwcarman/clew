@@ -19,15 +19,16 @@ package org.jwcarman.clew.conformance;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.model.PromptMessage;
 import org.jwcarman.clew.model.Role;
-import org.jwcarman.clew.model.TextContent;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.prompt.PromptMessage;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 
 /**
  * The tools and prompt the conformance suite's elicitation scenarios call, by the names the suite
- * expects. Each asks through {@link ClewContext#elicitOrThrow(String, String, Class)}, so the
- * client answers over {@code input_required} results.
+ * expects. Each asks through {@link ClewContext#elicit(String, String, Class)} and takes the
+ * accepted value with {@code orElseThrow()}, so the client answers over {@code input_required}
+ * results.
  *
  * <p>The answer records are named only in the handlers' bodies, so a native image binds them only
  * through {@code @RegisterReflectionForBinding}.
@@ -56,7 +57,7 @@ public class ConformanceElicitation {
       name = "test_input_required_result_elicitation",
       description = "Asks the user for a name and greets them")
   public String elicitation(ClewContext ctx) {
-    Name answer = ctx.elicitOrThrow("user_name", "What is your name?", Name.class);
+    Name answer = ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow();
     return "Hello, %s!".formatted(answer.name());
   }
 
@@ -64,7 +65,7 @@ public class ConformanceElicitation {
       name = "test_input_required_result_request_state",
       description = "Asks the user to confirm, carrying its progress in the request state")
   public String requestState(ClewContext ctx) {
-    Confirm answer = ctx.elicitOrThrow("confirm", "Please confirm", Confirm.class);
+    Confirm answer = ctx.elicit("confirm", "Please confirm", Confirm.class).orElseThrow();
     return "Request state preserved (state-ok); confirmed: %s".formatted(answer.ok());
   }
 
@@ -72,8 +73,9 @@ public class ConformanceElicitation {
       name = "test_input_required_result_multi_round",
       description = "Asks the user for a name, then for a favorite color")
   public String multiRound(ClewContext ctx) {
-    Name name = ctx.elicitOrThrow("step1", "Step 1: What is your name?", Name.class);
-    Color color = ctx.elicitOrThrow("step2", "Step 2: What is your favorite color?", Color.class);
+    Name name = ctx.elicit("step1", "Step 1: What is your name?", Name.class).orElseThrow();
+    Color color =
+        ctx.elicit("step2", "Step 2: What is your favorite color?", Color.class).orElseThrow();
     return "%s's favorite color is %s.".formatted(name.name(), color.color());
   }
 
@@ -81,7 +83,7 @@ public class ConformanceElicitation {
       name = "test_input_required_result_tampered_state",
       description = "Asks the user to confirm, for the tampered request state scenario")
   public String tamperedState(ClewContext ctx) {
-    Confirm answer = ctx.elicitOrThrow("confirm", "Please confirm", Confirm.class);
+    Confirm answer = ctx.elicit("confirm", "Please confirm", Confirm.class).orElseThrow();
     return "Confirmed: %s".formatted(answer.ok());
   }
 
@@ -89,7 +91,7 @@ public class ConformanceElicitation {
       name = "test_streaming_elicitation",
       description = "Asks the user for a name, for the stateless server scenario")
   public String streamingElicitation(ClewContext ctx) {
-    Name answer = ctx.elicitOrThrow("user_name", "What is your name?", Name.class);
+    Name answer = ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow();
     return "Hello, %s!".formatted(answer.name());
   }
 
@@ -98,7 +100,8 @@ public class ConformanceElicitation {
       description = "A prompt that asks the user for the context it uses")
   public PromptMessage prompt(ClewContext ctx) {
     Context answer =
-        ctx.elicitOrThrow("user_context", "What context should the prompt use?", Context.class);
+        ctx.elicit("user_context", "What context should the prompt use?", Context.class)
+            .orElseThrow();
     return PromptMessage.of(
         Role.USER, TextContent.of("Prompt with context: %s".formatted(answer.context())));
   }

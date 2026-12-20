@@ -45,7 +45,6 @@ final class StdioResponseSink implements ResponseSink {
 
   @Override
   public void notify(JsonRpcNotification n) {
-    requireOpen();
     if (!dropped()) {
       writer.write(codec.write(n));
     }
@@ -53,28 +52,21 @@ final class StdioResponseSink implements ResponseSink {
 
   @Override
   public void respond(JsonRpcResponse r) {
-    requireOpen();
-    responded = true;
     if (!dropped()) {
       writer.write(codec.write(r));
+      responded = true;
     }
+  }
+
+  /** Returns whether a response was written; only the request thread calls it. */
+  boolean responded() {
+    return responded;
   }
 
   /** Returns whether the transport cancelled this request; callable from any thread. */
   @Override
   public boolean cancelRequested() {
     return cancelled.get();
-  }
-
-  /** Returns whether a response was sent, or dropped because the request was cancelled. */
-  boolean responded() {
-    return responded;
-  }
-
-  private void requireOpen() {
-    if (responded) {
-      throw new IllegalStateException("The response has already been sent");
-    }
   }
 
   private boolean dropped() {

@@ -26,11 +26,11 @@ import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.task.wire.TasksExtension;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.CacheScope;
-import org.jwcarman.clew.model.DiscoverResult;
-import org.jwcarman.clew.model.Implementation;
-import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.model.ResultType;
-import org.jwcarman.clew.model.ServerCapabilities;
+import org.jwcarman.clew.model.server.DiscoverResult;
+import org.jwcarman.clew.model.server.Implementation;
+import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.jwcarman.clew.model.server.ServerCapabilities;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -43,12 +43,6 @@ public final class DiscoverHandler {
   private final ServerCapabilities capabilities;
   private final ObjectMapper json;
   private final String instructions;
-
-  /** Creates a handler that reports the given identity and capabilities, and no instructions. */
-  public DiscoverHandler(
-      Implementation serverInfo, ServerCapabilities capabilities, ObjectMapper json) {
-    this(serverInfo, capabilities, json, null);
-  }
 
   /**
    * Creates a handler that reports the given identity, capabilities and instructions.

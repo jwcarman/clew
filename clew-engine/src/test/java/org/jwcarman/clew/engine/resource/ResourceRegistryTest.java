@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.resource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -43,55 +44,63 @@ import tools.jackson.databind.json.JsonMapper;
 class ResourceRegistryTest {
 
   public static class Resources {
-    @ClewResource(uri = "test://first")
+    @ClewResource(uri = "test://first", description = "First")
     public String first() {
       return "1";
     }
 
-    @ClewResource(uri = "test://second")
+    @ClewResource(uri = "test://second", description = "Second")
     public String second() {
       return "2";
     }
 
-    @ClewResource(uri = "test://first", name = "again")
+    @ClewResource(uri = "test://first", name = "again", description = "Same uri")
     public String sameUri() {
       return "1 again";
     }
 
-    @ClewResource(uri = "files://docs/readme", mimeType = "text/plain")
+    @ClewResource(uri = "files://docs/readme", mimeType = "text/plain", description = "Readme")
     public String readme() {
       return "readme";
     }
   }
 
   public static class Templates {
-    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}")
-    public String anyFile(String bucket, String path) {
+    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}", description = "Any file")
+    public String anyFile(
+        @Schema(description = "The bucket") String bucket,
+        @Schema(description = "The path") String path) {
       return bucket + path;
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://docs/{+path}", mimeType = "text/markdown")
-    public String doc(String path) {
+    @ClewResourceTemplate(
+        uriTemplate = "files://docs/{+path}",
+        mimeType = "text/markdown",
+        description = "Doc")
+    public String doc(@Schema(description = "The path") String path) {
       return path;
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{name}")
-    public String topLevel(String bucket, String name) {
+    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{name}", description = "Top level")
+    public String topLevel(
+        @Schema(description = "The bucket") String bucket,
+        @Schema(description = "The name") String name) {
       return bucket + name;
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://{b}/{+p}")
-    public String sameShape(String b, String p) {
+    @ClewResourceTemplate(uriTemplate = "files://{b}/{+p}", description = "Same shape")
+    public String sameShape(
+        @Schema(description = "The b") String b, @Schema(description = "The p") String p) {
       return b + p;
     }
 
-    @ClewResourceTemplate(uriTemplate = "notes://{id}-x")
-    public String suffixed(String id) {
+    @ClewResourceTemplate(uriTemplate = "notes://{id}-x", description = "Suffixed")
+    public String suffixed(@Schema(description = "The id") String id) {
       return id;
     }
 
-    @ClewResourceTemplate(uriTemplate = "notes://x-{id}")
-    public String prefixed(String id) {
+    @ClewResourceTemplate(uriTemplate = "notes://x-{id}", description = "Prefixed")
+    public String prefixed(@Schema(description = "The id") String id) {
       return id;
     }
   }
@@ -173,13 +182,15 @@ class ResourceRegistryTest {
     }
 
     @Test
-    void a_duplicate_uri_is_rejected_naming_it() throws Exception {
+    void a_duplicate_uri_is_rejected_naming_it_and_both_methods() throws Exception {
       registry.register(resource("first"));
       var again = resource("sameUri");
 
       assertThatThrownBy(() -> registry.register(again))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("test://first");
+          .hasMessageContaining("Duplicate resource URI 'test://first'")
+          .hasMessageContaining("Resource method " + Resources.class.getName() + ".first")
+          .hasMessageContaining("Resource method " + Resources.class.getName() + ".sameUri");
       assertThat(registry.resources()).hasSize(1);
     }
 

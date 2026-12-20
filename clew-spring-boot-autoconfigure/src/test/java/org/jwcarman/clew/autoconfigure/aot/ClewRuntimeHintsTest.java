@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure.aot;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,11 +26,19 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
-import org.jwcarman.clew.model.CallToolResult;
-import org.jwcarman.clew.model.ContentBlock;
-import org.jwcarman.clew.model.ServerCapabilities;
+import org.jwcarman.clew.model.Role;
+import org.jwcarman.clew.model.completion.CompleteResult;
+import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.elicitation.ElicitRequest;
+import org.jwcarman.clew.model.prompt.GetPromptResult;
+import org.jwcarman.clew.model.resource.ResourceTemplate;
+import org.jwcarman.clew.model.server.ServerCapabilities;
+import org.jwcarman.clew.model.task.TaskStatus;
+import org.jwcarman.clew.model.tool.CallToolResult;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
@@ -47,6 +56,7 @@ class ClewRuntimeHintsTest {
   private static final ReflectionHintsPredicates REFLECTION = RuntimeHintsPredicates.reflection();
   private static final ClassLoader LOADER = ClewRuntimeHintsTest.class.getClassLoader();
   private static final String AOT_FACTORIES = "META-INF/spring/aot.factories";
+  private static final String MODEL_PATH = "org/jwcarman/clew/model/";
 
   private static RuntimeHints hints() {
     RuntimeHints hints = new RuntimeHints();
@@ -55,18 +65,19 @@ class ClewRuntimeHintsTest {
   }
 
   /**
-   * Every class compiled into {@code org.jwcarman.clew.model}, listed from the class files
-   * themselves, not by the scan under test.
+   * Every class compiled into {@code org.jwcarman.clew.model} and its subpackages, listed from the
+   * class files themselves, not by the scan under test.
    */
   private static List<Class<?>> modelClasses() throws IOException {
     Resource[] files =
         new PathMatchingResourcePatternResolver(LOADER)
-            .getResources("classpath*:org/jwcarman/clew/model/*.class");
+            .getResources("classpath*:" + MODEL_PATH + "**/*.class");
     List<Class<?>> classes = new ArrayList<>();
     for (Resource file : files) {
-      String simple = file.getFilename().replace(".class", "");
-      if (!simple.equals("package-info")) {
-        classes.add(ClassUtils.resolveClassName("org.jwcarman.clew.model." + simple, LOADER));
+      String path = file.getURL().getPath();
+      String name = path.substring(path.lastIndexOf(MODEL_PATH)).replace(".class", "");
+      if (!name.endsWith("package-info")) {
+        classes.add(ClassUtils.resolveClassName(name.replace('/', '.'), LOADER));
       }
     }
     return classes;
@@ -76,12 +87,21 @@ class ClewRuntimeHintsTest {
   class Model_types {
 
     @Test
-    void every_model_type_has_binding_hints() throws IOException {
+    void every_model_type_has_a_reflection_hint() throws IOException {
       RuntimeHints hints = hints();
       List<Class<?>> classes = modelClasses();
 
       assertThat(classes)
-          .contains(CallToolResult.class, ContentBlock.class, ServerCapabilities.Tools.class)
+          .contains(
+              Role.class,
+              ServerCapabilities.Tools.class,
+              ContentBlock.class,
+              CallToolResult.class,
+              GetPromptResult.class,
+              ResourceTemplate.class,
+              CompleteResult.class,
+              ElicitRequest.class,
+              TaskStatus.class)
           .allSatisfy(type ->
               assertThat(hints)
                   .as(type.getName())
@@ -109,6 +129,49 @@ class ClewRuntimeHintsTest {
 
   @Nested
   class Probed_names {
+
+    /** Every class name clew probes, engine and auto-configuration alike; each is a hint. */
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "jakarta.annotation.Nullable",
+          "org.springframework.lang.Nullable",
+          "org.jspecify.annotations.Nullable",
+          "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath",
+          "jakarta.annotation.security.RolesAllowed",
+          "org.springframework.security.config.core.GrantedAuthorityDefaults",
+          "org.jwcarman.clew.stdio.StdioTransport",
+          "org.jwcarman.clew.http.ClewHttpController",
+          "org.jwcarman.clew.task.redis.RedisTaskStore",
+          "org.jwcarman.clew.task.jdbc.JdbcTaskStore"
+        })
+    void each_probe_is_listed_and_registered_when_present(String name) {
+      assertThat(ClewRuntimeHints.probedNames()).contains(name);
+      assertThat(ClassUtils.isPresent(name, LOADER)).as(name).isTrue();
+      assertThat(hints()).as(name).matches(REFLECTION.onType(TypeReference.of(name)));
+    }
+
+    @Test
+    void the_probes_are_exactly_these() {
+      assertThat(ClewRuntimeHints.probedNames())
+          .containsExactlyInAnyOrder(
+              "org.jspecify.annotations.Nullable",
+              "jakarta.annotation.Nullable",
+              "javax.annotation.Nullable",
+              "org.springframework.lang.Nullable",
+              "org.jetbrains.annotations.Nullable",
+              "org.checkerframework.checker.nullness.qual.Nullable",
+              "androidx.annotation.Nullable",
+              "edu.umd.cs.findbugs.annotations.Nullable",
+              "jakarta.validation.constraints.NotNull",
+              "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath",
+              "jakarta.annotation.security.RolesAllowed",
+              "org.springframework.security.config.core.GrantedAuthorityDefaults",
+              "org.jwcarman.clew.stdio.StdioTransport",
+              "org.jwcarman.clew.http.ClewHttpController",
+              "org.jwcarman.clew.task.redis.RedisTaskStore",
+              "org.jwcarman.clew.task.jdbc.JdbcTaskStore");
+    }
 
     @Test
     void present_probed_names_are_registered() {
@@ -141,10 +204,19 @@ class ClewRuntimeHintsTest {
   }
 
   @Nested
+  class Swagger_schema {
+
+    @Test
+    void schema_attributes_are_invocable_by_name() {
+      assertThat(hints()).matches(REFLECTION.onMethodInvocation(Schema.class, "required"));
+    }
+  }
+
+  @Nested
   class Registration {
 
     @Test
-    void every_registrar_is_listed_in_aot_factories() {
+    void the_one_registrar_is_listed_in_aot_factories() {
       assertThat(
               SpringFactoriesLoader.forResourceLocation(AOT_FACTORIES, LOADER)
                   .load(RuntimeHintsRegistrar.class)
@@ -152,12 +224,7 @@ class ClewRuntimeHintsTest {
                   .map(registrar -> registrar.getClass().getName())
                   .filter(name -> name.startsWith("org.jwcarman.clew.autoconfigure."))
                   .toList())
-          .containsExactlyInAnyOrder(
-              ClewRuntimeHints.class.getName(),
-              "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2RuntimeHints",
-              "org.jwcarman.clew.autoconfigure.security.MethodSecurityRuntimeHints",
-              "org.jwcarman.clew.autoconfigure.stdio.StdioRuntimeHints",
-              "org.jwcarman.clew.autoconfigure.task.TaskStoreRuntimeHints");
+          .containsExactly(ClewRuntimeHints.class.getName());
     }
   }
 

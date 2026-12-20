@@ -38,14 +38,19 @@ import tools.jackson.databind.json.JsonMapper;
 class ToolRegistryTest {
 
   public static class Tools {
-    @ClewTool
+    @ClewTool(description = "First")
     public String first() {
       return "1";
     }
 
-    @ClewTool
+    @ClewTool(description = "Second")
     public String second() {
       return "2";
+    }
+
+    @ClewTool(name = "first", description = "Also first")
+    public String alsoFirst() {
+      return "1 again";
     }
   }
 
@@ -59,7 +64,8 @@ class ToolRegistryTest {
         sig,
         new ToolSchemaGenerator(json).inputSchema(sig),
         null,
-        new HandlerInvoker(sig.handler(), new Tools(), json));
+        new HandlerInvoker(sig.handler(), new Tools(), json),
+        null);
   }
 
   @Nested
@@ -93,13 +99,16 @@ class ToolRegistryTest {
     }
 
     @Test
-    void a_duplicate_name_is_rejected_naming_the_tool() throws Exception {
+    void a_duplicate_name_is_rejected_naming_both_methods() throws Exception {
       registry.register(tool("first"));
-      var again = tool("first");
+      var again = tool("alsoFirst");
 
       assertThatThrownBy(() -> registry.register(again))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("first");
+          .hasMessageContaining("Duplicate tool name 'first'")
+          .hasMessageContaining("Tool method " + Tools.class.getName() + ".first")
+          .hasMessageContaining("Tool method " + Tools.class.getName() + ".alsoFirst")
+          .hasMessageContaining("both declare it");
     }
 
     @Test
@@ -112,7 +121,8 @@ class ToolRegistryTest {
               translators,
               new HandlerFailures(translators, json, json),
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json),
+              new ToolHandlers.Options(null, true))
           .registerWith(new MethodRegistry());
       var late = tool("second");
 

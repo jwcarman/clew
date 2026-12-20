@@ -29,7 +29,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.core.annotation.MergedAnnotations.SearchStrategy;
-import org.springframework.expression.Expression;
 import org.springframework.security.access.PermissionEvaluator;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
@@ -67,6 +66,9 @@ import org.springframework.util.ClassUtils;
  * role prefix, and its {@link PermissionEvaluator}; its {@link
  * AnnotationTemplateExpressionDefaults}; and the context, for {@code @bean} references.
  *
+ * <p>The annotations clew does not apply, {@code @PreFilter}, {@code @PostFilter} and
+ * {@code @AuthorizeReturnObject}, fail startup rather than being ignored.
+ *
  * <p>clew enforces the annotations whether or not a method-security proxy wraps the bean: a proxy
  * that also enforces them checks the call a second time, to the same outcome.
  *
@@ -81,12 +83,15 @@ import org.springframework.util.ClassUtils;
  */
 final class MethodSecurityHandlerAccess implements HandlerAccess {
 
-  /** Probed by name; {@link MethodSecurityRuntimeHints} registers it for a native image. */
+  /** Probed by name; {@code ClewRuntimeHints} lists it for a native image. */
   static final String GRANTED_AUTHORITY_DEFAULTS =
       "org.springframework.security.config.core.GrantedAuthorityDefaults";
 
-  /** Probed by name; {@link MethodSecurityRuntimeHints} registers it for a native image. */
+  /** Probed by name; {@code ClewRuntimeHints} lists it for a native image. */
   static final String ROLES_ALLOWED = "jakarta.annotation.security.RolesAllowed";
+
+  /** What a handler method is called when the access checks describe it. */
+  private static final String HANDLER = "Handler";
 
   /** The JSR-250 annotations, by type name: Jakarta Annotations is optional. */
   private static final List<String> JSR_250 =
@@ -94,8 +99,6 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
           ROLES_ALLOWED,
           "jakarta.annotation.security.PermitAll",
           "jakarta.annotation.security.DenyAll");
-
-  private final MethodSecurityExpressionHandler expressions;
 
   private final PreAuthorizeAuthorizationManager preAuthorize;
 
@@ -144,7 +147,7 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     String rolePrefix = rolePrefix(context);
     AnnotationTemplateExpressionDefaults templateDefaults =
         context.getBeanProvider(AnnotationTemplateExpressionDefaults.class).getIfUnique();
-    this.expressions =
+    MethodSecurityExpressionHandler expressions =
         context
             .getBeanProvider(MethodSecurityExpressionHandler.class)
             .getIfUnique(() -> defaultExpressionHandler(context, roleHierarchy, rolePrefix));
@@ -243,34 +246,29 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   /**
    * Returns the gate of {@code handler}.
    *
-   * @throws IllegalStateException if the handler carries {@code @AuthorizeReturnObject}, which clew
-   *     does not apply, or a {@code @ClewTask} tool carries {@code @PostAuthorize},
-   *     {@code @PostFilter} or {@code @PreFilter}, which clew cannot apply to a task
+   * @throws IllegalStateException if the handler carries {@code @AuthorizeReturnObject},
+   *     {@code @PreFilter} or {@code @PostFilter}, which clew does not apply, or a
+   *     {@code @ClewTask} tool carries {@code @PostAuthorize} or a {@code @PreAuthorize} that reads
+   *     its arguments, which clew cannot apply to a task
    */
   @Override
   public HandlerGate gate(HandlerMethod handler, Object bean) {
     Method method = handler.method();
     Class<?> userClass = handler.beanClass();
     requireNoReturnObjectAuthorization(method, userClass);
+    requireNoFilter(method, userClass);
     PreAuthorize pre = preAuthorizeScanner.scan(method, userClass);
     PostAuthorize post = postAuthorizeScanner.scan(method, userClass);
-    PreFilter preFilter = preFilterScanner.scan(method, userClass);
-    PostFilter postFilter = postFilterScanner.scan(method, userClass);
     Secured roles = securedScanner.scan(method, userClass);
     boolean jsr = jsr250 != null && hasJsr250(method, userClass);
-    if (pre == null
-        && post == null
-        && preFilter == null
-        && postFilter == null
-        && roles == null
-        && !jsr) {
+    if (pre == null && post == null && roles == null && !jsr) {
       return unannotated;
     }
-    String name = HandlerMethod.describe("Handler", method, userClass);
-    if (method.isAnnotationPresent(ClewTask.class)) {
-      requireTaskCompatible(name, post != null || postFilter != null, preFilter != null);
-    }
+    String name = HandlerMethod.describe(HANDLER, method, userClass);
     boolean argumentDependent = pre != null && ArgumentReferences.references(pre.value());
+    if (method.isAnnotationPresent(ClewTask.class)) {
+      requireTaskCompatible(name, post != null, argumentDependent);
+    }
 
     List<AuthorizationManager<MethodInvocation>> argumentFree = new ArrayList<>(3);
     if (pre != null && !argumentDependent) {
@@ -284,40 +282,57 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     }
     CallChecks checks =
         new CallChecks(
-            expressions,
-            preFilter == null ? null : parse(preFilter.value()),
-            preFilter == null ? null : preFilter.filterTarget(),
-            argumentDependent ? preAuthorize : null,
-            postFilter == null ? null : parse(postFilter.value()),
-            post == null ? null : postAuthorize);
+            argumentDependent ? preAuthorize : null, post == null ? null : postAuthorize);
     Object[] noValues = new Object[method.getParameterCount()];
     MethodInvocation listInvocation = new SimpleMethodInvocation(bean, method, noValues);
-    return new MethodSecurityGate(
-        name, argumentDependent, listInvocation, argumentFree, checks, callers);
+    return new MethodSecurityGate(name, listInvocation, argumentFree, checks, callers);
   }
 
   /**
-   * Fails startup for a task tool with an annotation clew cannot apply to a task:
-   * {@code @PostAuthorize} and {@code @PostFilter} would judge a result that reaches the caller
-   * later, through the task, and {@code @PreFilter} would filter the arguments on every run of the
-   * task, as its rebuilt caller rather than the one who called.
+   * Fails startup for a task tool with a check clew cannot apply to a task: {@code @PostAuthorize}
+   * would judge a result that reaches the caller later, through the task, and a
+   * {@code @PreAuthorize} that reads the arguments could not refuse a task that starts before they
+   * are bound.
    */
-  private static void requireTaskCompatible(String name, boolean onResult, boolean preFilter) {
-    if (onResult) {
+  private static void requireTaskCompatible(
+      String name, boolean onResult, boolean argumentDependent) {
+    if (argumentDependent) {
       throw new IllegalStateException(
-          ("%s is a task tool with @PostAuthorize or @PostFilter, which clew cannot apply: a"
-                  + " task's result reaches the caller later, through the task. Check the result"
-                  + " inside the tool instead.")
+          ("%s is a task tool whose access depends on its arguments. A task tool may hand off to"
+                  + " a task before its arguments are bound, so it can only be checked on its own:"
+                  + " use an expression that does not name an argument (such as hasRole or"
+                  + " hasAuthority), or check the argument inside the tool.")
               .formatted(name));
     }
-    if (preFilter) {
+    if (onResult) {
       throw new IllegalStateException(
-          ("%s is a task tool with @PreFilter, which clew cannot apply: it would filter the"
-                  + " arguments again on every run of the task, as the task's rebuilt caller"
-                  + " rather than the one who called. Filter the arguments inside the tool"
+          ("%s is a task tool with @PostAuthorize, which clew cannot apply: a task's result"
+                  + " reaches the caller later, through the task. Check the result inside the tool"
                   + " instead.")
               .formatted(name));
     }
+  }
+
+  /**
+   * Fails startup for a handler with {@code @PreFilter} or {@code @PostFilter}, found as Spring
+   * finds them (the method, its class, interfaces and meta-annotations): clew does not filter a
+   * handler's arguments or result, and refuses the annotation rather than ignore it.
+   */
+  private void requireNoFilter(Method method, Class<?> userClass) {
+    String filter = null;
+    if (preFilterScanner.scan(method, userClass) != null) {
+      filter = "@PreFilter";
+    } else if (postFilterScanner.scan(method, userClass) != null) {
+      filter = "@PostFilter";
+    }
+    if (filter == null) {
+      return;
+    }
+    throw new IllegalStateException(
+        ("%s carries %s, which clew does not apply: it would be ignored, and the caller would see"
+                + " what it filters out. Remove it, and filter the collection in the handler body"
+                + " instead.")
+            .formatted(HandlerMethod.describe(HANDLER, method, userClass), filter));
   }
 
   /**
@@ -334,14 +349,10 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     throw new IllegalStateException(
         ("%s carries @AuthorizeReturnObject, which clew does not apply: the result is written to"
                 + " the caller as it is, so the method-security annotations on its own methods"
-                + " are not checked. Return a DTO that holds only what the caller may see, or"
-                + " secure the result's consumers instead, such as with @PostAuthorize or"
-                + " @PostFilter on this handler.")
-            .formatted(HandlerMethod.describe("Handler", method, userClass)));
-  }
-
-  private Expression parse(String expression) {
-    return expressions.getExpressionParser().parseExpression(expression);
+                + " are not checked. Return a DTO that holds only what the caller may see,"
+                + " check the result with @PostAuthorize on this handler, or filter it in the"
+                + " handler body.")
+            .formatted(HandlerMethod.describe(HANDLER, method, userClass)));
   }
 
   private static boolean hasJsr250(Method method, Class<?> userClass) {

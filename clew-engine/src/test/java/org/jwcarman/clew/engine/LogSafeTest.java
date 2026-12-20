@@ -34,6 +34,14 @@ class LogSafeTest {
     }
 
     @Test
+    void a_clean_value_is_returned_as_is() {
+      String clean = new StringBuilder("tools").append("/call").toString();
+
+      assertThat(LogSafe.clientString(clean)).isSameAs(clean);
+      assertThat(LogSafe.clientString(clean, clean.length())).isSameAs(clean);
+    }
+
+    @Test
     void null_is_written_as_null() {
       assertThat(LogSafe.clientString(null)).isEqualTo("null");
     }

@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.OptBoolean;
 import com.github.victools.jsonschema.generator.FieldScope;
+import com.github.victools.jsonschema.generator.MethodScope;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.AnnotatedType;
 import java.lang.reflect.Executable;
@@ -29,9 +30,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
+import org.jwcarman.clew.engine.internal.SchemaAnnotations;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.MapperConfig;
@@ -49,8 +52,10 @@ import tools.jackson.databind.introspect.BeanPropertyDefinition;
  * <p>A field is optional when its type is an {@code Optional}, {@code OptionalInt}, {@code
  * OptionalLong} or {@code OptionalDouble}; when any of its members (field, getter, setter or
  * creator parameter) carries a {@code @Nullable} that {@link Nullability} knows, as a declaration
- * or type-use annotation; or when one carries {@code @JsonProperty(isRequired = OptBoolean.FALSE)}.
- * A mixin counts only for declaration annotations: Jackson does not merge a mixin's type-use
+ * or type-use annotation. Nothing else decides it: a Swagger {@code @Schema(requiredMode)}, {@code
+ * nullable} or {@code required} on the field or its getter, and a {@code @JsonProperty(isRequired)}
+ * or {@code @JsonProperty(required = true)} on any of its members, mixins included, are refused. A
+ * mixin counts only for declaration annotations: Jackson does not merge a mixin's type-use
  * annotations, so a type-use {@code @Nullable} on a mixin member is not seen.
  *
  * <p>An {@code Optional} (of any kind) or {@code @Nullable} field that is not a primitive is also
@@ -79,59 +84,100 @@ final class RequiredFields {
   }
 
   boolean isRequired(FieldScope field) {
-    if (isOptionalType(field)) {
-      return false;
-    }
+    refuseOptionalityAnnotation(field);
     Class<?> type = ToolSchemaGenerator.describedType(field);
     Introspected bean = introspected(type);
     List<Annotated> members = bean.members(field);
+    refuseJsonOptionality(field, members);
+    if (isOptionalType(field)) {
+      return false;
+    }
     if (nullable(field, members)) {
       if (field.getType().getErasedType().isPrimitive()) {
-        throw new PrimitiveNullable(field);
+        throw new Refused(
+            ("%s is a primitive but carries @Nullable; a primitive can never be null, so remove"
+                    + " the annotation or use the boxed type")
+                .formatted(what(field)));
       }
       return false;
     }
-    // isRequired = FALSE says what binding may leave out, so it is read on input only; a result
-    // follows what the mapper writes.
-    return writing
-        ? alwaysWritten(field, bean)
-        : members.stream().noneMatch(RequiredFields::notRequired);
+    // A result follows what the mapper writes.
+    return !writing || alwaysWritten(field, bean);
   }
 
   /**
    * Whether the field's schema admits {@code null}: an {@code Optional} of any kind, or a
-   * non-primitive {@code @Nullable}; and, in a result, a non-primitive opted out by {@code
-   * isRequired = FALSE} that the mapper still always writes, which stays required but may be null.
+   * non-primitive {@code @Nullable}.
    */
   boolean isNullable(FieldScope field) {
+    refuseOptionalityAnnotation(field);
+    Introspected bean = introspected(ToolSchemaGenerator.describedType(field));
+    List<Annotated> members = bean.members(field);
+    refuseJsonOptionality(field, members);
     if (isOptionalType(field)) {
       return true;
     }
     if (field.getType().getErasedType().isPrimitive()) {
       return false;
     }
-    Introspected bean = introspected(ToolSchemaGenerator.describedType(field));
-    List<Annotated> members = bean.members(field);
-    return nullable(field, members)
-        || (writing
-            && members.stream().anyMatch(RequiredFields::notRequired)
-            && alwaysWritten(field, bean));
+    return nullable(field, members);
   }
 
-  /** A primitive field carries a {@code @Nullable}, which is a mistake: it can never be null. */
-  static final class PrimitiveNullable extends RuntimeException {
+  /**
+   * A field clew refuses to describe: a primitive that carries a {@code @Nullable}, which can never
+   * be null, or one whose {@code @Schema} tries to decide whether it is optional.
+   */
+  static final class Refused extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 
-    PrimitiveNullable(FieldScope field) {
-      super(
-          "%s '%s' of %s is a primitive but carries @Nullable; a primitive can never be null, so"
-                  .formatted(
-                      field.getDeclaringType().getErasedType().isRecord() ? "component" : "field",
-                      field.getDeclaredName(),
-                      field.getDeclaringType().getErasedType().getName())
-              + " remove the annotation or use the boxed type");
+    Refused(String message) {
+      super(message);
     }
+  }
+
+  /**
+   * Refuses a {@code @Schema(requiredMode)}, {@code nullable} or {@code required} on the field or
+   * its getter: the Java type alone decides what is optional.
+   */
+  private static void refuseOptionalityAnnotation(FieldScope field) {
+    Optional<String> attribute = SchemaAnnotations.optionality(field.getRawMember());
+    if (attribute.isEmpty()) {
+      MethodScope getter = field.findGetter();
+      if (getter != null) {
+        attribute = SchemaAnnotations.optionality(getter.getRawMember());
+      }
+    }
+    attribute.ifPresent(found -> {
+      throw new Refused(SchemaAnnotations.refusal(what(field), found));
+    });
+  }
+
+  /**
+   * Refuses a {@code @JsonProperty(isRequired)} or {@code @JsonProperty(required = true)} on any of
+   * the field's members as the mapper sees them, mixins included: the Java type alone decides what
+   * is optional.
+   */
+  private static void refuseJsonOptionality(FieldScope field, List<Annotated> members) {
+    for (Annotated member : members) {
+      JsonProperty json = member.getAnnotation(JsonProperty.class);
+      if (json != null && json.isRequired() != OptBoolean.DEFAULT) {
+        throw new Refused(
+            SchemaAnnotations.refusal(
+                what(field), "@JsonProperty(isRequired = " + json.isRequired() + ")"));
+      }
+      if (json != null && json.required()) {
+        throw new Refused(SchemaAnnotations.refusal(what(field), "@JsonProperty(required = true)"));
+      }
+    }
+  }
+
+  /** Names the field in an error, as {@code component 'x' of com.example.Thing}. */
+  private static String what(FieldScope field) {
+    Class<?> owner = field.getDeclaringType().getErasedType();
+    return "%s '%s' of %s"
+        .formatted(
+            owner.isRecord() ? "component" : "field", field.getDeclaredName(), owner.getName());
   }
 
   private static boolean isOptionalType(FieldScope field) {
@@ -167,11 +213,6 @@ final class RequiredFields {
   private static boolean nullable(Annotated member) {
     return member.annotations().anyMatch(Nullability::isNullable)
         || Nullability.isNullable(typeUse(member));
-  }
-
-  private static boolean notRequired(Annotated member) {
-    JsonProperty json = member.getAnnotation(JsonProperty.class);
-    return json != null && json.isRequired() == OptBoolean.FALSE;
   }
 
   /** The type-use annotations the mapper's annotation maps do not carry. */

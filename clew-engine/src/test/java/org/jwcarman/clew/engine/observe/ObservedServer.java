@@ -23,6 +23,7 @@ import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.time.Clock;
@@ -34,14 +35,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -55,7 +57,8 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
-import org.jwcarman.clew.engine.dispatch.MethodHandler;
+import org.jwcarman.clew.engine.access.GatedCall;
+import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -90,11 +93,12 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -130,35 +134,35 @@ final class ObservedServer {
       this.seen = seen;
     }
 
-    @ClewTool
-    public String echo(String text) {
+    @ClewTool(description = "Echo")
+    public String echo(@Schema(description = "The text") String text) {
       return text;
     }
 
-    @ClewTool
+    @ClewTool(description = "Failing")
     public String failing() {
       throw new ClewToolException("The order is gone");
     }
 
-    @ClewTool
+    @ClewTool(description = "Refusing")
     public String refusing() {
       throw new ClewProtocolException(ProtocolError.invalidParams("No such city"));
     }
 
-    @ClewTool
+    @ClewTool(description = "Mdc")
     public String mdc() {
       seen.mdc.add(copyOfMdc());
       return "seen";
     }
 
-    @ClewTool
+    @ClewTool(description = "Ticket")
     public String ticket(ClewContext ctx) {
       ctx.step("a", Integer.class, seen.stepRuns::incrementAndGet);
       ElicitResult<Name> answer = ctx.elicit("who", "Who?", Name.class);
       return "ticket " + (answer instanceof ElicitResult.Accepted<Name> a ? a.value().name() : "");
     }
 
-    @ClewTool
+    @ClewTool(description = "Survey")
     @ClewTask
     public String survey(ClewContext ctx) {
       ctx.step(
@@ -173,13 +177,13 @@ final class ObservedServer {
       return ctx.step("b", String.class, () -> "survey " + name);
     }
 
-    @ClewTool
+    @ClewTool(description = "Fragile")
     @ClewTask(onTakeover = TakeoverPolicy.FAIL)
     public String fragile(ClewContext ctx) {
       return blocking(ctx);
     }
 
-    @ClewTool
+    @ClewTool(description = "Blocking")
     @ClewTask
     public String blocking(ClewContext ctx) {
       return ctx.step(
@@ -200,17 +204,60 @@ final class ObservedServer {
 
   /** The prompts. */
   public static class Prompts {
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }
 
-  /** The resource templates. */
+  /** The resource templates: every caller may read an item, and none a vault. */
   public static class Templates {
-    @ClewResourceTemplate(uriTemplate = "docs://items/{id}", name = "item")
-    public String item(String id) {
+    @ClewResourceTemplate(uriTemplate = "docs://items/{id}", description = "Item")
+    public String item(@Schema(description = "The id") String id) {
       return "item " + id;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "vault://{id}", description = "Vault")
+    public String vault(@Schema(description = "The id") String id) {
+      return "vault " + id;
+    }
+  }
+
+  /** A gate that permits nobody. */
+  private static final HandlerGate NOBODY =
+      new HandlerGate() {
+        @Override
+        public boolean permits(ClewIdentity caller) {
+          return false;
+        }
+
+        @Override
+        public Object invoke(GatedCall call, Supplier<Object> proceed) {
+          return proceed.get();
+        }
+      };
+
+  /**
+   * A gate that permits everyone and counts how often it is asked whether its handler is visible,
+   * which is once per match of its handler; its admission check is not counted.
+   */
+  static final class CountingGate implements HandlerGate {
+    final AtomicInteger visibilityChecks = new AtomicInteger();
+
+    @Override
+    public boolean permits(ClewIdentity caller) {
+      visibilityChecks.incrementAndGet();
+      return true;
+    }
+
+    @Override
+    public boolean admits(ClewIdentity caller) {
+      return true;
+    }
+
+    @Override
+    public Object invoke(GatedCall call, Supplier<Object> proceed) {
+      return proceed.get();
     }
   }
 
@@ -226,6 +273,28 @@ final class ObservedServer {
     @Override
     public boolean supportsContext(Observation.Context context) {
       return true;
+    }
+  }
+
+  /**
+   * Request params that count how often their {@code _meta} is read. The engine reads it only to
+   * build a request's observation context, so the count is the number of contexts built.
+   */
+  static final class MetaCountingParams extends ObjectNode {
+    private static final long serialVersionUID = 1L;
+
+    final transient AtomicInteger metaReads = new AtomicInteger();
+
+    MetaCountingParams() {
+      super(JsonNodeFactory.instance);
+    }
+
+    @Override
+    public JsonNode get(String name) {
+      if ("_meta".equals(name)) {
+        metaReads.incrementAndGet();
+      }
+      return super.get(name);
     }
   }
 
@@ -255,12 +324,12 @@ final class ObservedServer {
 
   final JsonMapper json = JsonMapper.builder().build();
   final MutableClock clock = new MutableClock();
-  final InMemoryTaskStore store = new InMemoryTaskStore(clock);
+  final InMemoryTaskStore store = new InMemoryTaskStore();
   final Seen seen = new Seen();
   final Recorder recorder = new Recorder();
   final TaskSettings settings;
   final MethodRegistry methods = new MethodRegistry();
-  final AtomicInteger targetReads = new AtomicInteger();
+  final CountingGate itemGate = new CountingGate();
   final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private final Logger engineLogger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
   private final boolean engineAdditive = engineLogger.isAdditive();
@@ -271,7 +340,7 @@ final class ObservedServer {
 
   /** A server observed in {@code registry}, which also gets the recorder. */
   ObservedServer(ObservationRegistry registry) {
-    this(new ClewObservations(registry, null, null));
+    this(new ClewObservations(registry));
   }
 
   /** A server observed as {@code observations} say; a non-noop registry also gets the recorder. */
@@ -333,7 +402,7 @@ final class ObservedServer {
             failures,
             json,
             replay,
-            new ToolHandlers.Tasks(store, runner, settings, clock));
+            new ToolHandlers.Options(new ToolHandlers.Tasks(store, runner, settings, clock), true));
     tools.registerWith(methods);
     PromptRegistry prompts = new PromptRegistry();
     Prompts promptBean = new Prompts();
@@ -348,21 +417,14 @@ final class ObservedServer {
     for (Method m : annotated(Templates.class, ClewResourceTemplate.class)) {
       resources.register(
           RegisteredResourceTemplate.of(
-              ResourceTemplateSignature.of(m, Templates.class, STRINGS), templates, STRINGS));
+                  ResourceTemplateSignature.of(m, Templates.class, STRINGS), templates, STRINGS)
+              .withGate(m.getName().equals("vault") ? NOBODY : itemGate));
     }
     new ResourceHandlers(resources, new ResourceResultMapper(json), failures, json, replay)
         .registerWith(methods);
     new TaskHandlers(store, runner, settings, tools::workFor, json, clock).registerWith(methods);
-    // Its target is read only to build a request's observation context, so the count is the
-    // number of contexts built for it.
-    methods.register(
-        "test/counted",
-        MethodHandler.withTarget(
-            (params, ctx, sink) -> json.createObjectNode(),
-            (params, _) -> {
-              targetReads.incrementAndGet();
-              return Optional.empty();
-            }));
+    // Answers at once; MetaCountingParams counts the request contexts built for it.
+    methods.register("test/counted", (params, ctx, sink) -> json.createObjectNode());
     methods.register(
         "test/boom",
         (params, ctx, sink) -> {
@@ -379,7 +441,7 @@ final class ObservedServer {
         .filter(m -> m.isAnnotationPresent(ClewTool.class))
         .map(m -> {
           RegisteredTool tool =
-              RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json);
+              RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json, false);
           ClewTask task = m.getAnnotation(ClewTask.class);
           return task == null ? tool : tool.withTask(task);
         })
@@ -416,6 +478,21 @@ final class ObservedServer {
     engine.handle(new JsonRpcRequest(id, method, json.readTree(params)), ctx, sink);
     assertThat(sink.responses()).hasSize(1);
     return sink.responses().get(0);
+  }
+
+  /**
+   * Sends {@code test/counted} with params that count their {@code _meta} reads, and returns how
+   * many request contexts the engine built for it.
+   */
+  int contextsBuiltForCounted() {
+    MetaCountingParams params = new MetaCountingParams();
+    RecordingSink sink = new RecordingSink();
+    engine.handle(
+        new JsonRpcRequest(json.getNodeFactory().numberNode(7), "test/counted", params),
+        client(PLAIN),
+        sink);
+    assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+    return params.metaReads.get();
   }
 
   /** Sends one request and returns its result. */

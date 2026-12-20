@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.engine.task;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
@@ -28,26 +27,24 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 
 /**
- * A {@link TaskStore} in this JVM's memory. A task whose ttl is up by the store's clock reads as
- * absent; expired records are swept out during {@link #create}, at most once a minute.
+ * A {@link TaskStore} in this JVM's memory. Expired records are swept out during {@link #create},
+ * at most once a minute, judged by the creation time of the task being created.
  */
 public final class InMemoryTaskStore implements TaskStore {
 
   private static final Duration SWEEP_INTERVAL = Duration.ofMinutes(1);
 
   private final ConcurrentHashMap<String, TaskRecord> tasks = new ConcurrentHashMap<>();
-  private final Clock clock;
-  private final AtomicReference<Instant> lastSweep;
+  private final AtomicReference<Instant> lastSweep = new AtomicReference<>(Instant.MIN);
 
-  /** Creates an empty store that reads time from the given clock. */
-  public InMemoryTaskStore(Clock clock) {
-    this.clock = Objects.requireNonNull(clock, "clock");
-    this.lastSweep = new AtomicReference<>(clock.instant());
+  /** Creates an empty store. */
+  public InMemoryTaskStore() {
+    // Nothing to set up: the map starts empty.
   }
 
   @Override
   public TaskRecord create(TaskRecord initial) {
-    sweepIfDue();
+    sweepIfDue(initial.request().createdAt());
     if (tasks.putIfAbsent(initial.taskId(), initial) != null) {
       throw new IllegalStateException("Task already exists: " + TaskIds.shortId(initial.taskId()));
     }
@@ -57,8 +54,7 @@ public final class InMemoryTaskStore implements TaskStore {
   @Override
   public Optional<TaskRecord> get(String taskId) {
     Objects.requireNonNull(taskId, "taskId");
-    Instant now = clock.instant();
-    return Optional.ofNullable(tasks.get(taskId)).filter(task -> !task.expired(now));
+    return Optional.ofNullable(tasks.get(taskId));
   }
 
   @Override
@@ -69,28 +65,9 @@ public final class InMemoryTaskStore implements TaskStore {
   }
 
   @Override
-  public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-    Objects.requireNonNull(error, "error");
-    Objects.requireNonNull(now, "now");
-    return apply(
-        taskId,
-        current -> lost(current, now),
-        current -> current.settle(TaskState.FAILED, error, now));
-  }
-
-  @Override
   public boolean renewLease(String taskId, Lease held, Lease next) {
     Objects.requireNonNull(next, "next");
     return fenced(taskId, held, current -> current.withLease(next));
-  }
-
-  @Override
-  public boolean releaseLease(String taskId, Lease held, Instant now) {
-    Objects.requireNonNull(now, "now");
-    return fenced(
-        taskId,
-        held,
-        current -> current.withLease(Lease.builder().owner(held.owner()).expiresAt(now).build()));
   }
 
   @Override
@@ -183,7 +160,7 @@ public final class InMemoryTaskStore implements TaskStore {
         }
       }
     }
-    return ActiveCounts.builder().owner(owned).total(total).build();
+    return new ActiveCounts(owned, total);
   }
 
   /**
@@ -226,17 +203,12 @@ public final class InMemoryTaskStore implements TaskStore {
         && (lease == null || lease.expired(now));
   }
 
-  /** A working, live task whose lease has expired: its execution was lost. */
-  private static boolean lost(TaskRecord task, Instant now) {
-    return task.lease() != null && abandoned(task, now);
-  }
-
   private static boolean owns(TaskRecord task, String owner) {
     return Objects.equals(task.request().owner(), owner);
   }
 
-  private void sweepIfDue() {
-    Instant now = clock.instant();
+  /** Sweeps out the tasks expired at {@code now} if the last sweep was a minute or more before. */
+  private void sweepIfDue(Instant now) {
     Instant last = lastSweep.get();
     if (now.isBefore(last.plus(SWEEP_INTERVAL)) || !lastSweep.compareAndSet(last, now)) {
       return;

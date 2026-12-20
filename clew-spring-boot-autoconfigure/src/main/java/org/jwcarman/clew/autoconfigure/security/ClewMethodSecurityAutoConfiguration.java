@@ -17,6 +17,8 @@ package org.jwcarman.clew.autoconfigure.security;
 
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -30,6 +32,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.aot.hint.PrePostAuthorizeHintsRegistrar;
 import org.springframework.security.aot.hint.SecurityHintsRegistrar;
 import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextHolderStrategy;
 
 /**
  * Makes clew's handlers honour Spring Security's method-security annotations when Spring Security
@@ -37,9 +41,9 @@ import org.springframework.security.authorization.method.PreAuthorizeAuthorizati
  *
  * <ul>
  *   <li>the {@link HandlerAccess} the handler scanner asks for each handler's gate, which enforces
- *       {@code @PreAuthorize}, {@code @Secured}, the JSR-250 annotations, {@code @PreFilter},
- *       {@code @PostFilter} and {@code @PostAuthorize} with Spring's own managers, and runs each
- *       call as its caller;
+ *       {@code @PreAuthorize}, {@code @Secured}, the JSR-250 annotations and {@code @PostAuthorize}
+ *       with Spring's own managers, refuses {@code @PreFilter} and {@code @PostFilter} at startup,
+ *       and runs each call as its caller;
  *   <li>an {@link IdentityAuthentications} that rebuilds a caller with no live authentication, as
  *       for every task run, unless the application (or clew-oauth2's auto-configuration) has one;
  *   <li>a {@link ClewExceptionTranslator} that answers an {@link AccessDeniedException} with -32001
@@ -47,16 +51,22 @@ import org.springframework.security.authorization.method.PreAuthorizeAuthorizati
  *       type wins;
  *   <li>Spring Security's own {@link PrePostAuthorizeHintsRegistrar}, which registers at build time
  *       the beans a {@code @PreAuthorize} or {@code @PostAuthorize} expression names ({@code
- *       @policy.open()}), so a native image can call them.
+ *       @policy.open()}), so a native image can call them;
+ *   <li>a startup check that refuses {@code SecurityContextHolder}'s {@code MODE_GLOBAL}, which
+ *       would share one {@code Authentication} across every MCP request.
  * </ul>
  *
  * Without Spring Security the scanner gives every handler an open gate. It runs after clew-oauth2's
  * auto-configuration, whose {@code IdentityAuthentications} it must see first; the scanner reads
  * the access lazily, so the order against the engine's auto-configuration does not matter.
  */
-@AutoConfiguration(afterName = "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2AutoConfiguration")
+@AutoConfiguration(
+    afterName = "org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration")
 @ConditionalOnClass(PreAuthorizeAuthorizationManager.class)
 public class ClewMethodSecurityAutoConfiguration {
+
+  /** The simple name of Spring's package-private {@code MODE_GLOBAL} strategy. */
+  private static final String GLOBAL_STRATEGY = "GlobalSecurityContextHolderStrategy";
 
   /** Rebuilds a caller from its identity alone, unless the application has its own. */
   @Bean
@@ -69,6 +79,34 @@ public class ClewMethodSecurityAutoConfiguration {
   @Bean
   HandlerAccess clewHandlerAccess(ApplicationContext context, IdentityAuthentications identities) {
     return new MethodSecurityHandlerAccess(context, identities);
+  }
+
+  /**
+   * Fails startup when the security context is held in {@code MODE_GLOBAL}: clew installs each
+   * caller's {@code Authentication} for its call, and a global holder would share it with every
+   * other request in flight, so one caller's identity would decide another's call. Spring keeps the
+   * global strategy's class package-private, so it is matched by name. Both the holder's strategy
+   * and the application's {@link SecurityContextHolderStrategy} bean, which clew prefers, are
+   * checked.
+   */
+  @Bean
+  SmartInitializingSingleton clewRefuseGlobalSecurityContext(
+      ObjectProvider<SecurityContextHolderStrategy> strategies) {
+    return () -> {
+      requireNotGlobal(SecurityContextHolder.getContextHolderStrategy());
+      strategies.ifUnique(ClewMethodSecurityAutoConfiguration::requireNotGlobal);
+    };
+  }
+
+  private static void requireNotGlobal(SecurityContextHolderStrategy strategy) {
+    if (GLOBAL_STRATEGY.equals(strategy.getClass().getSimpleName())) {
+      throw new IllegalStateException(
+          "SecurityContextHolder is in MODE_GLOBAL, which shares one Authentication across MCP"
+              + " requests, so one caller's identity would decide another's call. Remove"
+              + " MODE_GLOBAL (SecurityContextHolder.setStrategyName or the"
+              + " spring.security.strategy system property) and keep the default thread-local"
+              + " mode.");
+    }
   }
 
   /** Answers a refused call with -32001 {@code Forbidden}; an application translator wins. */

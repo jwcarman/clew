@@ -24,6 +24,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.sun.net.httpserver.HttpServer;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -39,6 +40,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -52,7 +55,7 @@ import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -86,38 +89,60 @@ class ToolValidationTest {
   public static class Tools {
     private final AtomicInteger runs = new AtomicInteger();
 
-    @ClewTool
-    public String order(String code, String size, int quantity) {
+    @ClewTool(description = "Order")
+    public String order(
+        @Schema(description = "The code") String code,
+        @Schema(description = "The size") String size,
+        @Schema(description = "The quantity") int quantity) {
       runs.incrementAndGet();
       return code + " " + size + " " + quantity;
     }
 
-    @ClewTool
-    public String named(Named value) {
+    @ClewTool(description = "Named")
+    public String named(@Schema(description = "The value") Named value) {
       runs.incrementAndGet();
       return value.name();
     }
 
-    @ClewTool
-    public String tally(Map<String, Integer> counts) {
+    @ClewTool(description = "Tally")
+    public String tally(@Schema(description = "The counts") Map<String, Integer> counts) {
       runs.incrementAndGet();
       return String.valueOf(counts.size());
     }
 
-    @ClewTool
-    public Sum sum(int total) {
+    @ClewTool(description = "Sum")
+    public Sum sum(@Schema(description = "The total") int total) {
       runs.incrementAndGet();
       return new Sum(total);
     }
 
-    @ClewTool
-    public String limited(@ClewParam(header = "Limit") Integer limit) {
+    @ClewTool(description = "Scale")
+    public String scale(@Schema(description = "The factor") float factor) {
+      runs.incrementAndGet();
+      return "scale " + factor;
+    }
+
+    @ClewTool(description = "Small")
+    public String small(@Schema(description = "The value") byte value) {
+      runs.incrementAndGet();
+      return "small " + value;
+    }
+
+    @ClewTool(description = "Large")
+    public String large(@Schema(description = "The value") long value) {
+      runs.incrementAndGet();
+      return "large " + value;
+    }
+
+    @ClewTool(description = "Limited")
+    public String limited(
+        @Schema(description = "The limit") @ClewParam(header = "Limit") Integer limit) {
       runs.incrementAndGet();
       return "limit " + limit;
     }
   }
 
-  record Named(@Size(max = 10) String name) {}
+  record Named(@Schema(description = "The name") @Size(max = 10) String name) {}
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final Tools bean = new Tools();
@@ -147,7 +172,7 @@ class ToolValidationTest {
   private RegisteredTool tool(String method) {
     return Arrays.stream(Tools.class.getDeclaredMethods())
         .filter(m -> m.getName().equals(method))
-        .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json))
+        .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json, false))
         .findFirst()
         .orElseThrow();
   }
@@ -175,7 +200,7 @@ class ToolValidationTest {
   }
 
   private MethodRegistry register(RegisteredTool... tools) {
-    return register(new ToolResultMapper(json), ToolHandlers.Options.of(null), tools);
+    return register(new ToolResultMapper(json), new ToolHandlers.Options(null, true), tools);
   }
 
   private JsonNode call(MethodRegistry methods, String name, String arguments) {
@@ -231,6 +256,51 @@ class ToolValidationTest {
       assertThat(result.at(TEXT).asString())
           .isEqualTo("/quantity: required property 'quantity' not found");
       assertThat(bean.runs).hasValue(0);
+    }
+
+    @Test
+    void a_float_argument_beyond_float_range_is_refused() {
+      MethodRegistry methods = register(tool("scale"));
+
+      JsonNode beyond = call(methods, "scale", "{\"factor\": 1e39}");
+      JsonNode within = call(methods, "scale", "{\"factor\": 1.5}");
+
+      assertThat(beyond.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(beyond.at(TEXT).asString()).startsWith("/factor: must have a maximum value of");
+      assertThat(within.at(TEXT).asString()).isEqualTo("scale 1.5");
+      assertThat(bean.runs).hasValue(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e19", "-1e19", "1e300"})
+    void a_decimal_far_beyond_long_range_is_a_tool_error(String value) {
+      MethodRegistry methods = register(tool("small"));
+
+      JsonNode result = call(methods, "small", "{\"value\": " + value + "}");
+
+      assertThat(result.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(result.at(TEXT).asString()).contains(SchemaValidator.OUT_OF_RANGE);
+      assertThat(bean.runs).hasValue(0);
+    }
+
+    @Test
+    void two_to_the_63_written_as_a_decimal_is_refused_for_a_long() {
+      MethodRegistry methods = register(tool("large"));
+
+      JsonNode result = call(methods, "large", "{\"value\": 9223372036854775808.0}");
+
+      assertThat(result.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(bean.runs).hasValue(0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9223372036854775807", "-9223372036854775808"})
+    void the_long_limits_are_accepted(String value) {
+      MethodRegistry methods = register(tool("large"));
+
+      JsonNode result = call(methods, "large", "{\"value\": " + value + "}");
+
+      assertThat(result.at(TEXT).asString()).isEqualTo("large " + value);
     }
 
     @Test
@@ -377,10 +447,11 @@ class ToolValidationTest {
               sum.signature(),
               sum.inputSchema(),
               schema("{\"type\": \"object\", \"pattern\": \"(\"}"),
-              sum.invoker());
+              sum.invoker(),
+              null);
 
       ToolResultMapper mapper = new ToolResultMapper(json, true);
-      ToolHandlers.Options options = ToolHandlers.Options.of(null);
+      ToolHandlers.Options options = new ToolHandlers.Options(null, true);
 
       assertThatThrownBy(() -> register(mapper, options, broken))
           .isInstanceOf(IllegalStateException.class)
@@ -404,13 +475,15 @@ class ToolValidationTest {
                "properties": {"total": {"type": "integer", "maximum": 10}},
                "required": ["total"]}
               """),
-          new HandlerInvoker(sum.signature().handler(), bean, json));
+          new HandlerInvoker(sum.signature().handler(), bean, json),
+          null);
     }
 
     @Test
     void output_validation_flags_a_mismatched_result() {
       MethodRegistry methods =
-          register(new ToolResultMapper(json, true), ToolHandlers.Options.of(null), capped());
+          register(
+              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 
@@ -430,7 +503,8 @@ class ToolValidationTest {
     @Test
     void a_matching_result_passes_output_validation() {
       MethodRegistry methods =
-          register(new ToolResultMapper(json, true), ToolHandlers.Options.of(null), capped());
+          register(
+              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 3}");
 
@@ -441,7 +515,8 @@ class ToolValidationTest {
     @Test
     void a_generated_output_schema_passes_its_own_result() {
       MethodRegistry methods =
-          register(new ToolResultMapper(json, true), ToolHandlers.Options.of(null), tool("sum"));
+          register(
+              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), tool("sum"));
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 
@@ -451,7 +526,7 @@ class ToolValidationTest {
     @Test
     void output_validation_is_off_by_default() {
       ToolResultMapper mapper = new ToolResultMapper(json);
-      MethodRegistry methods = register(mapper, ToolHandlers.Options.of(null), capped());
+      MethodRegistry methods = register(mapper, new ToolHandlers.Options(null, true), capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 

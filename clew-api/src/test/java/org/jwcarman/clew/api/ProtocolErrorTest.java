@@ -54,22 +54,6 @@ class ProtocolErrorTest {
       assertThat(error.message()).isEqualTo(MESSAGE);
       assertThat(error.data()).isNull();
     }
-
-    @Test
-    void resource_not_found_carries_the_uri_as_data() {
-      ProtocolError error = ProtocolError.resourceNotFound("file:///missing");
-
-      assertThat(error.code()).isEqualTo(INVALID_PARAMS_CODE);
-      assertThat(error.message()).isEqualTo("Resource not found");
-      assertThat(error.data()).isEqualTo(Map.of("uri", "file:///missing"));
-    }
-
-    @Test
-    void resource_not_found_rejects_a_null_uri() {
-      assertThatNullPointerException()
-          .isThrownBy(() -> ProtocolError.resourceNotFound(null))
-          .withMessage("uri");
-    }
   }
 
   @Nested

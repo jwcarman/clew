@@ -50,17 +50,20 @@ import tools.jackson.databind.json.JsonMapper;
  * MCP's stdio transport: reads newline-delimited JSON-RPC messages from one stream and writes the
  * output of each, a line per message, to another.
  *
- * <p>{@link #run()} reads on the calling thread. Each request or notification runs on its own
- * virtual thread named {@code clew-request-N}, so a slow handler never stalls the reader, and the
- * lines of concurrent requests never interleave. A line that is not JSON gets -32700, and one that
- * is not a valid request, or is longer than {@link StdioSettings#maxMessageBytes()}, gets -32600;
- * both without an id, since none could be read. A blank line is ignored, and a JSON-RPC response
- * from the client is dropped, since this server sends no requests of its own.
+ * <p>{@link #run()} reads on the calling thread. Each request runs on its own virtual thread named
+ * {@code clew-request-N}, which inherits no inheritable thread-locals from the reader, so a slow
+ * handler never stalls the reader, and the lines of concurrent requests never interleave. Each
+ * request gets exactly one response, unless the transport cancelled it: the engine's, or, if an
+ * exception leaves the engine, an internal error (-32603) with the request's id, which the request
+ * thread writes after logging the exception at ERROR. A line that is not JSON gets -32700, and one
+ * that is not a valid request, or is longer than {@link StdioSettings#maxMessageBytes()}, gets
+ * -32600; both without an id, since none could be read. A blank line is ignored, and a JSON-RPC
+ * response from the client is dropped, since this server sends no requests of its own.
  *
  * <p>Every request is anonymous: one process serves the one client that launched it, and there is
  * no credential to resolve. stdio carries no headers, so a tool's {@code Mcp-Param-*} header
- * requirements are not enforced ({@link RequestContext#withoutHeaders()}). A {@code
- * notifications/cancelled} is accepted and ignored, as everywhere in clew.
+ * requirements are not enforced ({@link RequestContext#withoutHeaders()}). A notification, {@code
+ * notifications/cancelled} included, is dropped on the reader thread and logged at DEBUG.
  *
  * <p>When the input ends, reading stops and the requests still running may finish and answer for up
  * to {@link StdioSettings#shutdownGrace()}; then each one left is cancelled: its sink reports
@@ -76,7 +79,8 @@ public final class StdioTransport {
   private final InputStream in;
   private final LineWriter writer;
   private final StdioSettings settings;
-  private final ThreadFactory threads = Thread.ofVirtual().name("clew-request-", 0).factory();
+  private final ThreadFactory threads =
+      Thread.ofVirtual().name("clew-request-", 0).inheritInheritableThreadLocals(false).factory();
   private final Map<Thread, AtomicBoolean> inFlight = new ConcurrentHashMap<>();
   private final AtomicBoolean closed = new AtomicBoolean();
 
@@ -185,13 +189,20 @@ public final class StdioTransport {
     }
     switch (message) {
       case JsonRpcRequest request -> start(() -> serve(request));
-      case JsonRpcNotification notification -> start(() -> notice(notification));
+      // Nothing in a notification needs the server, notifications/cancelled included.
+      case JsonRpcNotification notification -> ignore(notification);
       case JsonRpcResponse _ ->
           throw new IllegalStateException("The codec never parses a response");
     }
   }
 
-  /** Runs {@code task} on a new virtual thread, tracked as in flight until it ends. */
+  private static void ignore(JsonRpcNotification notification) {
+    if (LOG.isDebugEnabled()) {
+      LOG.debug("Ignoring notification {}", LogSafe.clientString(notification.method()));
+    }
+  }
+
+  /** Runs a request on a new virtual thread, tracked as in flight until it ends. */
   private void start(Runnable task) {
     AtomicBoolean cancelled = new AtomicBoolean();
     Thread thread =
@@ -206,8 +217,38 @@ public final class StdioTransport {
     thread.start();
   }
 
+  /**
+   * Serves one request on its own thread, the stdio transport's one edge: an exception that leaves
+   * the engine is logged here, through SLF4J, and the request is answered with an internal error
+   * unless it already was. One that leaves a request the transport cancelled is logged at DEBUG
+   * only, and nothing is written.
+   */
   private void serve(JsonRpcRequest request) {
     StdioResponseSink sink = new StdioResponseSink(writer, codec, cancelledFlag());
+    try {
+      handle(request, sink);
+    } catch (RuntimeException e) {
+      if (sink.cancelRequested()) {
+        LOG.debug(
+            "Request {} cancelled; no response sent", LogSafe.clientString(request.method()), e);
+        return;
+      }
+      LOG.error("Request thread for {} failed", LogSafe.clientString(request.method()), e);
+      if (!sink.responded()) {
+        // An interrupt the request was left with would fail the write.
+        Thread.interrupted();
+        sink.respond(
+            engine.withServerInfo(
+                new JsonRpcError(
+                    request.id(),
+                    ErrorCodes.INTERNAL_ERROR,
+                    ErrorCodes.INTERNAL_ERROR_MESSAGE,
+                    null)));
+      }
+    }
+  }
+
+  private void handle(JsonRpcRequest request, StdioResponseSink sink) {
     RequestContext context;
     try {
       context = RequestContext.of(RequestMeta.parse(request.params())).withoutHeaders();
@@ -215,44 +256,7 @@ public final class StdioTransport {
       sink.respond(engine.withServerInfo(errorOf(request.id(), e)));
       return;
     }
-    Throwable failure = null;
-    try {
-      engine.handle(request, context, sink);
-    } catch (RuntimeException | Error e) {
-      // A tool's Error (an assertion, OutOfMemoryError, a linkage failure) arrives here by design.
-      failure = e;
-      LOG.error(
-          "Request {} failed with an Error or an exception the engine did not handle",
-          LogSafe.clientString(request.method()),
-          e);
-    }
-    if (!sink.responded() && !sink.cancelRequested()) {
-      // The engine sends nothing for a request it judges cancelled, but only the transport knows
-      // whether it cancelled it. It did not, so the client still waits for an answer.
-      Thread.interrupted();
-      if (failure == null) {
-        LOG.warn(
-            "Request {} ended without a response although it was not cancelled; sent an internal"
-                + " error",
-            LogSafe.clientString(request.method()));
-      }
-      sink.respond(
-          engine.withServerInfo(
-              new JsonRpcError(
-                  request.id(),
-                  ErrorCodes.INTERNAL_ERROR,
-                  ErrorCodes.INTERNAL_ERROR_MESSAGE,
-                  null)));
-    }
-    if (failure instanceof VirtualMachineError fatal) {
-      throw fatal;
-    }
-  }
-
-  private void notice(JsonRpcNotification notification) {
-    String version = RequestMeta.protocolVersionOf(notification.params());
-    RequestMeta meta = version == null ? null : RequestMeta.notification(version);
-    engine.handleNotification(notification, RequestContext.of(meta).withoutHeaders());
+    engine.handle(request, context, sink);
   }
 
   /** Returns the cancel flag of the request running on the calling thread. */
@@ -305,7 +309,7 @@ public final class StdioTransport {
   }
 
   private static boolean isResponse(JsonNode body) {
-    return body.isObject() && !body.has("method") && (body.has("result") || body.has("error"));
+    return !body.has("method") && (body.has("result") || body.has("error"));
   }
 
   private static boolean isBlank(byte[] bytes) {

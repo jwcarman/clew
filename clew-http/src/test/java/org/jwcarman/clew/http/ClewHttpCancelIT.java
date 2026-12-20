@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.SpringBootConfiguration;
@@ -131,7 +131,8 @@ class ClewHttpCancelIT {
 
     @Bean
     ClewHttpController controller(ClewEngine engine, JsonRpcCodec codec) {
-      return new ClewHttpController(engine, codec, ClewHttpSettings.defaults());
+      return new ClewHttpController(
+          engine, codec, TestEngines.SETTINGS, ClewIdentityResolver.fromUserPrincipal());
     }
 
     /** Authenticates a request as the user its test header names, as a security filter would. */
@@ -170,11 +171,14 @@ class ClewHttpCancelIT {
   private final Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private final Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
+  private final Logger controllerLogger =
+      (Logger) LoggerFactory.getLogger(ClewHttpController.class);
   private final IgnoredCancels ignoredCancels = new IgnoredCancels();
   private Level engineLevel;
   private boolean engineAdditive;
+  private Level controllerLevel;
 
-  /** Counts down when the engine logs that it ignored a {@code notifications/cancelled}. */
+  /** Counts down when the controller logs that it ignored a {@code notifications/cancelled}. */
   private static final class IgnoredCancels extends AppenderBase<ILoggingEvent> {
 
     private final CountDownLatch logged = new CountDownLatch(1);
@@ -197,16 +201,19 @@ class ClewHttpCancelIT {
     engineAdditive = engineLogger.isAdditive();
     engineLogger.setLevel(Level.DEBUG);
     engineLogger.setAdditive(false);
-    ignoredCancels.start();
-    engineLogger.addAppender(ignoredCancels);
     // With additivity off the root appender no longer sees the engine, so watch it directly.
     engineLogger.addAppender(logs);
+    controllerLevel = controllerLogger.getLevel();
+    controllerLogger.setLevel(Level.DEBUG);
+    ignoredCancels.start();
+    controllerLogger.addAppender(ignoredCancels);
   }
 
   @AfterEach
   void release_and_restore() {
     PROBE.get().release.countDown();
-    engineLogger.detachAppender(ignoredCancels);
+    controllerLogger.detachAppender(ignoredCancels);
+    controllerLogger.setLevel(controllerLevel);
     engineLogger.detachAppender(logs);
     engineLogger.setLevel(engineLevel);
     engineLogger.setAdditive(engineAdditive);

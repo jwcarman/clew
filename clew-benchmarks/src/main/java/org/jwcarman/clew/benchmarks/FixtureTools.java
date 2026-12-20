@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.benchmarks;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.security.RolesAllowed;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewTool;
@@ -29,13 +30,21 @@ import org.springframework.security.access.prepost.PreAuthorize;
 public final class FixtureTools {
 
   /** The innermost level of the nested argument. */
-  public record Address(String street, String city, String postalCode) {}
+  public record Address(
+      @Schema(description = "The street") String street,
+      @Schema(description = "The city") String city,
+      @Schema(description = "The postal code") String postalCode) {}
 
   /** The middle level of the nested argument. */
-  public record Customer(String name, Address address) {}
+  public record Customer(
+      @Schema(description = "The name") String name,
+      @Schema(description = "The address") Address address) {}
 
   /** The nested record argument the second benchmark binds. */
-  public record Order(String id, int quantity, Customer customer) {}
+  public record Order(
+      @Schema(description = "The id") String id,
+      @Schema(description = "The quantity") int quantity,
+      @Schema(description = "The customer") Customer customer) {}
 
   /** Answers a constant, so the benchmark measures dispatch and nothing the tool does. */
   @ClewTool(description = "Answers a constant string")
@@ -52,7 +61,7 @@ public final class FixtureTools {
    */
   @ClewTool(description = "Accepts an order and confirms it", destructive = Hint.FALSE)
   @ClewIcon(src = "https://example.com/order.png", mimeType = "image/png", sizes = "48x48")
-  public Confirmation placeOrder(Order order) {
+  public Confirmation placeOrder(@Schema(description = "The order") Order order) {
     return new Confirmation(order.id(), order.customer().name(), order.quantity());
   }
 

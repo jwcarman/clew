@@ -1,9 +1,9 @@
 org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration
 org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration
 org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfiguration
-org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreAutoConfiguration
-org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreAutoConfiguration
-org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2AutoConfiguration
+org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfiguration
+org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfiguration
+org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration
 org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration
 org.jwcarman.clew.autoconfigure.observation.ClewMetricsAutoConfiguration
-org.jwcarman.clew.autoconfigure.ClewActuatorAutoConfiguration
+org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfiguration

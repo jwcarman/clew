@@ -38,6 +38,8 @@
              no rule is switched off. Sonar needs one non-empty source root, hence this pom. -->
         <sonar.sources>pom.xml</sonar.sources>
         <sonar.tests>src/main/java,src/test/java</sonar.tests>
+        <!-- A test fixture: the store modules' contract ITs exercise it, not PIT's unit tests. -->
+        <skipPitest>true</skipPitest>
     </properties>
 
     <dependencies>
@@ -56,6 +58,10 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-params</artifactId>
         </dependency>
         <dependency>
             <groupId>org.assertj</groupId>

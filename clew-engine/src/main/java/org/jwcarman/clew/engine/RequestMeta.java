@@ -27,8 +27,8 @@ import tools.jackson.databind.node.ObjectNode;
  * the one reader of its protocol version, which transports reuse to compare against headers.
  *
  * @param protocolVersion {@code io.modelcontextprotocol/protocolVersion}; never null
- * @param clientCapabilities {@code io.modelcontextprotocol/clientCapabilities}; null only for a
- *     notification
+ * @param clientCapabilities {@code io.modelcontextprotocol/clientCapabilities}; never null from
+ *     {@link #parse}
  * @param progressToken the {@code progressToken} (a string or integer node), or null if absent
  */
 public record RequestMeta(
@@ -52,7 +52,8 @@ public record RequestMeta(
 
   /**
    * Reads and validates a request's {@code _meta}, which the 2026-07-28 spec requires on every
-   * request with a protocol version and client capabilities.
+   * request with a protocol version and client capabilities. A transport must parse every request's
+   * {@code _meta} with this before it calls {@code ClewEngine.handle}.
    *
    * @param params the request's {@code params}, or null
    * @throws JsonRpcException.InvalidParams if {@code _meta} or a required field is missing, or the
@@ -75,11 +76,6 @@ public record RequestMeta(
       throw new JsonRpcException.InvalidParams("progressToken must be a string or an integer");
     }
     return new RequestMeta(version, capabilities, token);
-  }
-
-  /** Returns the meta of a notification, which carries a protocol version only. */
-  public static RequestMeta notification(String protocolVersion) {
-    return new RequestMeta(protocolVersion, null, null);
   }
 
   /**

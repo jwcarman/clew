@@ -23,7 +23,6 @@ import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.expression.EvaluationContext;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationDeniedException;
@@ -38,17 +37,18 @@ import org.springframework.security.util.SimpleMethodInvocation;
  * decided at startup, so a call only evaluates.
  *
  * <ul>
- *   <li>{@link #permits} (for a list) and {@link #admits} (at the start of a call) ask every
- *       argument-free manager ({@code @Secured}, the JSR-250 annotations and an argument-free
- *       {@code @PreAuthorize}) with an invocation built at startup whose arguments are all null.
+ *   <li>{@link #permits} (for a list, a resource read or a completion) and {@link #admits} (at the
+ *       start of a call) ask every argument-free manager ({@code @Secured}, the JSR-250 annotations
+ *       and an argument-free {@code @PreAuthorize}) with an invocation built at startup whose
+ *       arguments are all null.
  *   <li>{@link #invoke} applies the {@link CallChecks}, which need the arguments or the result, to
  *       the bound call; it does not repeat what {@link #admits} decided.
  * </ul>
  *
  * <p>Who the caller is, and when its authentication is installed for the call, is {@link Callers}'s
  * rule. A refused call, at its start or around it, is reported through {@link Callers#refused}; an
- * entry hidden from a list is not. A manager that returns no decision for an annotation clew found
- * counts as a refusal: the two lookups disagree, and clew fails closed.
+ * entry hidden from the caller is not. A manager that returns no decision for an annotation clew
+ * found counts as a refusal: the two lookups disagree, and clew fails closed.
  */
 final class MethodSecurityGate implements HandlerGate {
 
@@ -60,8 +60,6 @@ final class MethodSecurityGate implements HandlerGate {
   private static final AuthorizationResult UNDECIDED = new AuthorizationDecision(false);
 
   private final String name;
-
-  private final boolean argumentDependent;
 
   private final MethodInvocation listInvocation;
 
@@ -75,7 +73,6 @@ final class MethodSecurityGate implements HandlerGate {
    * Creates the gate of one handler.
    *
    * @param name names the handler in logs
-   * @param argumentDependent whether its {@code @PreAuthorize} may read the arguments
    * @param listInvocation the handler's method on its bean, with null arguments
    * @param argumentFree the managers {@link #permits} asks, every one of which must grant
    * @param checks what {@link #invoke} applies around the call
@@ -83,22 +80,15 @@ final class MethodSecurityGate implements HandlerGate {
    */
   MethodSecurityGate(
       String name,
-      boolean argumentDependent,
       MethodInvocation listInvocation,
       List<AuthorizationManager<MethodInvocation>> argumentFree,
       CallChecks checks,
       Callers callers) {
     this.name = name;
-    this.argumentDependent = argumentDependent;
     this.listInvocation = listInvocation;
     this.argumentFree = List.copyOf(argumentFree);
     this.checks = checks;
     this.callers = callers;
-  }
-
-  @Override
-  public boolean isOpen() {
-    return false;
   }
 
   /**
@@ -110,14 +100,21 @@ final class MethodSecurityGate implements HandlerGate {
     return argumentFree.isEmpty();
   }
 
-  @Override
-  public boolean argumentDependent() {
-    return argumentDependent;
-  }
-
+  /**
+   * The visibility check, for a list, a resource read or a completion. A check that fails rather
+   * than decides hides this entry from the caller with a WARN naming the handler, and never the
+   * failure's message, which may carry what the expression read; the rest of the list is still
+   * answered.
+   */
   @Override
   public boolean permits(ClewIdentity caller) {
-    return decide(caller, false);
+    try {
+      return decide(caller, false);
+    } catch (RuntimeException e) {
+      LOG.warn(
+          "{} is hidden from the caller: its check failed with {}", name, e.getClass().getName());
+      return false;
+    }
   }
 
   @Override
@@ -176,13 +173,6 @@ final class MethodSecurityGate implements HandlerGate {
     Supplier<Authentication> supplier = () -> authentication;
     MethodInvocation invocation =
         new SimpleMethodInvocation(call.bean(), call.method(), call.arguments());
-    if (checks.preFilter() != null) {
-      EvaluationContext context =
-          checks.expressions().createEvaluationContext(supplier, invocation);
-      checks
-          .expressions()
-          .filter(preFilterTarget(context, invocation), checks.preFilter(), context);
-    }
     if (checks.preAuthorize() != null) {
       require(
           checks.preAuthorize().authorize(supplier, invocation),
@@ -191,11 +181,6 @@ final class MethodSecurityGate implements HandlerGate {
           "the call's arguments");
     }
     Object result = proceed.get();
-    if (checks.postFilter() != null) {
-      EvaluationContext context =
-          checks.expressions().createEvaluationContext(supplier, invocation);
-      result = checks.expressions().filter(result, checks.postFilter(), context);
-    }
     if (checks.postAuthorize() != null) {
       MethodInvocationResult returned = new MethodInvocationResult(invocation, result);
       require(
@@ -205,30 +190,6 @@ final class MethodSecurityGate implements HandlerGate {
           "the call's result");
     }
     return result;
-  }
-
-  /**
-   * The collection {@code @PreFilter} filters in place, found as Spring's interceptor finds it: the
-   * parameter its {@code filterTarget} names, or else, when that has no text, the method's only
-   * parameter.
-   */
-  private Object preFilterTarget(EvaluationContext context, MethodInvocation invocation) {
-    Object target;
-    if (checks.preFilterTarget().isBlank()) {
-      Object[] arguments = invocation.getArguments();
-      if (arguments.length != 1) {
-        throw new IllegalStateException(
-            name + ": @PreFilter needs a filterTarget on a method with more than one parameter");
-      }
-      target = arguments[0];
-    } else {
-      target = context.lookupVariable(checks.preFilterTarget());
-    }
-    if (target == null || target.getClass().isArray()) {
-      throw new IllegalStateException(
-          name + ": @PreFilter's target must be a collection, not null or an array");
-    }
-    return target;
   }
 
   private void require(

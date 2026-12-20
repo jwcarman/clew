@@ -41,12 +41,12 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  *
  * <p>A claim is copied only when the token has it with a value that {@link ClewIdentity} accepts,
  * in the kind it holds it as: a {@code String}, a {@code Boolean}, a {@code Long} for an integral
- * number ({@code BigInteger} beyond its range), a {@code Double} for a fractional one, or a {@code
- * List<String>}. Before that rule, three of Spring's shapes are put back as the token had them: an
- * instant (Spring turns {@code exp}, {@code iat} and {@code nbf} into instants) becomes its epoch
- * second, a {@code BigDecimal} a {@code Double}, and a collection of strings a list. Any other
- * value, a null one included, is left out. So a handler sees the same claims whether it runs on the
- * request or as a task on another node.
+ * number, a {@code Double} for a fractional one, or a {@code List<String>}. An integer beyond
+ * {@code Long}'s range is left out. Before that rule, three of Spring's shapes are put back as the
+ * token had them: an instant (Spring turns {@code exp}, {@code iat} and {@code nbf} into instants)
+ * becomes its epoch second, a {@code BigDecimal} a {@code Double}, and a collection of strings a
+ * list. Any other value, a null one included, is left out. So a handler sees the same claims
+ * whether it runs on the request or as a task on another node.
  *
  * <p>The caller is the request's user principal or, when the request has none (a chain that turned
  * off Spring Security's servlet API integration, for one), the authenticated {@code Authentication}

@@ -1,0 +1,133 @@
+# Native Image
+
+A clew application builds as a GraalVM native image, over HTTP and over stdio. CI builds four
+images every week and on demand (Liberica NIK 25), not on pull requests or pushes: the conformance
+app, against which the full MCP conformance suite runs; a secured app with OAuth2, method
+security, validation, prompts, tasks and Actuator, once on JDBC and once on Redis; and a stdio
+app, driven as a subprocess.
+
+Contributors run the same four legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
+Node.js LTS with [mise](https://mise.jdx.dev) (never touching your mise config), builds the images,
+runs each against its tests (the redis leg starts a `redis:8-alpine` container, which needs Docker)
+and prints a table of results, test counts, build times and binary sizes. Logs are in
+`target/native-acceptance/`. Its options:
+
+| Option | Does |
+|---|---|
+| `--leg <name>` | Runs only that leg; repeatable. The legs are `conformance`, `jdbc`, `redis` and `stdio`; all four run by default |
+| `--host <ssh-host>` | Runs the committed `HEAD` on another machine, over a git bundle and a throwaway clone that is deleted afterwards. The working tree must be clean, and the remote needs git, mise and, for the redis leg, Docker |
+| `--no-mise` | Uses the `native-image`, Java and `npx` already on the path instead of mise's toolchain, for CI runners that install GraalVM and Node.js themselves |
+
+Set `CLEW_CONFORMANCE_PORT` or `CLEW_SMOKE_PORT` when the default ports are taken.
+
+Build with Spring Boot's `native` profile. With `spring-boot-starter-parent` as the parent:
+
+```bash
+./mvnw -Pnative native:compile
+```
+
+Without that parent, run the `spring-boot-maven-plugin`'s `process-aot` goal and the
+`native-maven-plugin`'s `compile-no-fork` goal in a profile of your own, as `clew-native-smoke`'s
+`pom.xml` does.
+
+Handlers need nothing: at build time clew registers the reflection for every handler method, its
+parameter and return types (schemas are still generated at startup, from those hints), every
+`@ClewTool(inputSchema)` file, clew's own model types, templates under `prompts/**` and the JDBC
+reference scripts (so `spring.sql.init` finds them). Method security works without
+`@EnableMethodSecurity`: clew registers Spring Security's own hints for `@bean` references in
+expressions, and each superclass and interface that declares a handler method, so an annotation
+on the interface or superclass method a handler implements is found in an image as on the JVM
+(on its class and as a meta-annotation, it needs nothing). What remains is yours:
+
+- **Types a handler names only in its body.** AOT sees a handler's signature, not its code.
+  Register these with Spring's `@RegisterReflectionForBinding` on any configuration class:
+  - elicited types (`ctx.elicit(..., Answer.class)`);
+  - step result types, including the element types of a `TypeRef` (`new TypeRef<List<Receipt>>() {}`
+    needs `Receipt`);
+  - error data you put in a `ClewToolException`, `ClewProtocolException` or `TranslatedError`.
+
+  ```java
+  @Configuration(proxyBeanMethods = false)
+  @RegisterReflectionForBinding({Answer.class, Receipt.class, Problem.class})
+  class NativeBindings {}
+  ```
+
+  A record without hints fails with GraalVM's own error, `UnsupportedFeatureError: Record components
+  not available for record class <Type>`, which names it. That is an `Error`, which clew does not
+  catch: it ends the request's thread, and the request goes unanswered. A plain class (not a record) used as error data fails silently instead: it is
+  written as `{}`.
+- **Templates outside `prompts/**`.** A native image holds only the resources registered at build
+  time. Register other paths yourself (`load` says so when a template is missing in an image):
+
+  ```java
+  @Configuration(proxyBeanMethods = false)
+  @ImportRuntimeHints(TemplateHints.class)
+  class NativeTemplates {}
+
+  class TemplateHints implements RuntimeHintsRegistrar {
+    @Override
+    public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+      hints.resources().registerPattern("templates/mcp/*.txt");
+    }
+  }
+  ```
+- **The concrete type on `@Bean` methods that return handler beans.** AOT knows a bean by the
+  declared return type of its `@Bean` method; one declared as an interface or a supertype hides the
+  handlers of the class behind it, and in an image they are not there at all.
+
+**Fixed at build time.** Spring AOT evaluates conditions when the image is built, so whatever a
+condition reads is frozen into the image: `clew.tasks.store` and which store module is present,
+`clew-oauth2`, the transport, `clew.stdio.enabled`, `spring.main.web-application-type`, the profiles
+active at build time, and your own `@Profile` and `@ConditionalOnProperty` handler beans. Build one
+image per configuration (the smoke app builds one per store, with the store's profile passed to
+`process-aot`). Setting `clew.stdio.enabled=false` on a stdio binary turns off only the stdout
+guard, which reads it at run time; the transport stays on. Profile-specific configuration files are
+still read at run time. A `${...}` placeholder in a property that a condition reads, such as
+`spring.security.oauth2.resourceserver.jwt.public-key-location`, needs a value when the image is
+built, even if a different one is used at run time.
+
+**A native stdio binary.** A client runs it as the command itself; the `-Xlog` options in
+[Transports](transports.md#serving-over-stdio) are JVM options and do not apply:
+
+```json
+{ "mcpServers": { "weather": { "command": "/path/to/weather-server" } } }
+```
+
+It answers its first request in tens of milliseconds, against about half a second on the JVM. Do
+not build a stdio binary with GraalVM's `-R:MissingRegistrationReportingMode=Warn`: its reports go
+to standard output before the guard is in place.
+
+**Spring AOT on the JVM.** With `-Dspring.aot.enabled=true`, the handler scan looks only at the
+beans AOT processing marked as holding handlers. A handler bean registered some other way, such
+as from an `ApplicationContextInitializer` or at run time, is not scanned.
+
+**Problems in other libraries.** clew ships no hints or flags for other libraries' internals. Three
+gaps showed up in our native runs; this is what our test app does about each:
+
+- **Redis (Lettuce, Netty) on JDK 25.** The image hangs on shutdown in Lettuce's event-loop threads:
+  Netty frees direct buffers through a shared arena, which a native image does not support unless
+  asked ([netty#17172](https://github.com/netty/netty/issues/17172)). `clew-native-smoke` builds
+  with `-H:+UnlockExperimentalVMOptions -H:+SharedArenaSupport` (experimental; it works on Liberica
+  NIK 25.0.5.1). Moving Netty's `CleanerJava25` to run-time initialization is refused, since Netty's
+  own metadata initializes it at build time.
+- **`authentication.name` with JWT callers.** Spring Security registers
+  `AbstractAuthenticationToken`'s public methods, but not those of the resource server's
+  `JwtAuthenticationToken`, which declares its own `getName()`. In an image, an expression such as
+  `#signer == authentication.name` fails with `EL1008E` and the call is refused. Our test app
+  registers the type:
+
+  ```java
+  @Configuration(proxyBeanMethods = false)
+  @ImportRuntimeHints(JwtAuthenticationHints.class)
+  class SecurityHints {}
+
+  class JwtAuthenticationHints implements RuntimeHintsRegistrar {
+    @Override
+    public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+      hints.reflection()
+          .registerType(JwtAuthenticationToken.class, MemberCategory.INVOKE_PUBLIC_METHODS);
+    }
+  }
+  ```
+- **Actuator's JVM metrics** log one WARN at startup, `GC notifications will not be available`,
+  since a native image has no garbage-collector MXBean. It is harmless.

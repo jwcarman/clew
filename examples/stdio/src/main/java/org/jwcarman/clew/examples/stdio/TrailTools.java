@@ -16,9 +16,9 @@
 
 package org.jwcarman.clew.examples.stdio;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
 import org.slf4j.Logger;
@@ -39,8 +39,8 @@ public class TrailTools {
 
   /** The form {@code request_permit} shows. */
   public record PermitRequest(
-      @ClewParam(title = "Trailhead", description = "A trail id from find_trails") String trailhead,
-      @ClewParam(title = "Party size", description = "How many people are hiking") int partySize) {}
+      @Schema(title = "Trailhead", description = "A trail id from find_trails") String trailhead,
+      @Schema(title = "Party size", description = "How many people are hiking") int partySize) {}
 
   private static final List<Trail> TRAILS =
       List.of(
@@ -48,24 +48,22 @@ public class TrailTools {
           new Trail("cinder-ridge", "Cinder Ridge", 11),
           new Trail("heron-marsh", "Heron Marsh", 4));
 
-  @ClewTool(
-      name = "find_trails",
-      description = "Finds the trails no longer than a number of miles",
-      readOnly = Hint.TRUE)
+  @ClewTool(description = "Finds the trails no longer than a number of miles", readOnly = Hint.TRUE)
   public List<Trail> findTrails(
-      @ClewParam(description = "The longest trail to list, in miles") int maxMiles) {
+      @Schema(description = "The longest trail to list, in miles") int maxMiles) {
     LOG.info("find_trails: up to {} miles", maxMiles);
     return TRAILS.stream().filter(trail -> trail.miles() <= maxMiles).toList();
   }
 
-  /** The form goes to the client as an elicitation; the answer comes back on a retry. */
-  @ClewTool(name = "request_permit", description = "Asks the hiker for the details of a permit")
+  /**
+   * The form goes to the client as an elicitation; the answer comes back on a retry. If the hiker
+   * declines, {@code orElseThrow} ends the call with a tool error that says so.
+   */
+  @ClewTool(description = "Asks the hiker for the details of a permit")
   public String requestPermit(ClewContext ctx) {
     LOG.info("request_permit: asking the hiker");
-    return ctx.elicit("permit", "Where would you like to hike?", PermitRequest.class)
-        .accepted()
-        .map(request ->
-            "Permit requested for %d at %s.".formatted(request.partySize(), request.trailhead()))
-        .orElse("No permit requested.");
+    PermitRequest request =
+        ctx.elicit("permit", "Where would you like to hike?", PermitRequest.class).orElseThrow();
+    return "Permit requested for %d at %s.".formatted(request.partySize(), request.trailhead());
   }
 }

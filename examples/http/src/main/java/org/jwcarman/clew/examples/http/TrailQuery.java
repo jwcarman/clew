@@ -16,16 +16,20 @@
 
 package org.jwcarman.clew.examples.http;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What {@code find_trails} filters by; every field is optional. The Jakarta annotations become
- * keywords in the tool's input schema, and clew rejects an argument that breaks them.
+ * What {@code find_trails} filters by; every field is optional. Each description tells the model
+ * what to send. The Jakarta annotations become keywords in the tool's input schema, and clew
+ * rejects an argument that breaks them.
  */
 public record TrailQuery(
-    @Size(max = 40) @Nullable String region,
-    @Positive @Max(30) @Nullable Integer maxMiles,
-    @Nullable Difficulty difficulty) {}
+    @Schema(description = "Only trails in this region, such as Blue Ridge") @Size(max = 40)
+        @Nullable String region,
+    @Schema(description = "Only trails no longer than this, in miles") @Positive @Max(30)
+        @Nullable Integer maxMiles,
+    @Schema(description = "Only trails of this difficulty") @Nullable Difficulty difficulty) {}

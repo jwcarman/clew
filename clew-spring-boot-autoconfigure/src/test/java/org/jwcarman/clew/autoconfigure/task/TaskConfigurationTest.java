@@ -54,7 +54,7 @@ import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.engine.tool.ToolHandlers;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -78,7 +78,7 @@ class TaskConfigurationTest {
 
   /** A task tool that takes no context, so it becomes a task before it runs. */
   public static class Slow {
-    @ClewTool
+    @ClewTool(description = "Slow")
     @ClewTask
     public String slow() {
       return "done";
@@ -87,7 +87,7 @@ class TaskConfigurationTest {
 
   /** A tool that is not a task tool. */
   public static class Plain {
-    @ClewTool
+    @ClewTool(description = "Plain")
     public String plain() {
       return "plain";
     }
@@ -108,7 +108,7 @@ class TaskConfigurationTest {
 
   /** A store that counts creations, so a test can tell it was the one used. */
   public static class CountingStore implements TaskStore {
-    private final InMemoryTaskStore delegate = new InMemoryTaskStore(Clock.systemUTC());
+    private final InMemoryTaskStore delegate = new InMemoryTaskStore();
     final AtomicReference<Integer> created = new AtomicReference<>(0);
 
     @Override
@@ -128,18 +128,8 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-      return delegate.failAbandoned(taskId, error, now);
-    }
-
-    @Override
     public boolean renewLease(String taskId, Lease held, Lease next) {
       return delegate.renewLease(taskId, held, next);
-    }
-
-    @Override
-    public boolean releaseLease(String taskId, Lease held, Instant now) {
-      return delegate.releaseLease(taskId, held, now);
     }
 
     @Override
@@ -214,7 +204,7 @@ class TaskConfigurationTest {
     }
   }
 
-  /** A store whose lease releases fail once its {@link Connection} has stopped. */
+  /** A store whose lease renewals, releases included, fail once its {@link Connection} stops. */
   public static class ConnectedStore extends CountingStore {
     private final Connection connection;
 
@@ -223,17 +213,17 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public boolean releaseLease(String taskId, Lease held, Instant now) {
+    public boolean renewLease(String taskId, Lease held, Lease next) {
       if (!connection.isRunning()) {
         throw new IllegalStateException("The connection has stopped");
       }
-      return super.releaseLease(taskId, held, now);
+      return super.renewLease(taskId, held, next);
     }
   }
 
   /** A store that signals once a task it holds has settled as completed. */
   public static class CompletionSignalStore implements TaskStore {
-    private final InMemoryTaskStore delegate = new InMemoryTaskStore(Clock.systemUTC());
+    private final InMemoryTaskStore delegate = new InMemoryTaskStore();
     final CountDownLatch completed = new CountDownLatch(1);
 
     @Override
@@ -252,18 +242,8 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-      return delegate.failAbandoned(taskId, error, now);
-    }
-
-    @Override
     public boolean renewLease(String taskId, Lease held, Lease next) {
       return delegate.renewLease(taskId, held, next);
-    }
-
-    @Override
-    public boolean releaseLease(String taskId, Lease held, Instant now) {
-      return delegate.releaseLease(taskId, held, now);
     }
 
     @Override
@@ -383,7 +363,7 @@ class TaskConfigurationTest {
     }
 
     @Test
-    void the_store_and_the_handlers_share_the_application_clock() {
+    void the_handlers_judge_expiry_by_the_application_clock() {
       MutableClock clock = new MutableClock(FIXED);
       runner
           .withBean(Slow.class)
@@ -407,19 +387,6 @@ class TaskConfigurationTest {
           .run(context ->
               assertThat(createdAt(context))
                   .isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60)));
-    }
-
-    @Test
-    void two_clock_beans_fall_back_to_the_system_clock() {
-      runner
-          .withBean(Slow.class)
-          .withBean("first", Clock.class, () -> Clock.fixed(FIXED, ZoneOffset.UTC))
-          .withBean("second", Clock.class, () -> Clock.fixed(FIXED.plusSeconds(1), ZoneOffset.UTC))
-          .run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(createdAt(context))
-                .isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60));
-          });
     }
   }
 
@@ -731,7 +698,7 @@ class TaskConfigurationTest {
               now,
               Duration.ofHours(1));
       return TaskRecord.of(taskId, "exec-" + taskId, request, JSON.createArrayNode())
-          .withLease(new Lease(nodeId, now.plusSeconds(30)));
+          .withLease(new Lease(nodeId, now.plusSeconds(30), "token-1"));
     }
   }
 }

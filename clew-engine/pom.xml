@@ -83,18 +83,21 @@
             <artifactId>jackson-annotations</artifactId>
         </dependency>
         <!--
-            Optional: the schema modules for these annotations are registered only when the
-            application has the jars. Tests name the annotations.
+            Optional: the Jakarta Validation schema module is registered only when the application
+            has the jar. Tests name the annotations.
         -->
         <dependency>
             <groupId>jakarta.validation</groupId>
             <artifactId>jakarta.validation-api</artifactId>
             <optional>true</optional>
         </dependency>
+        <!--
+            Swagger's @Schema is the one way a handler describes a value (its title, description
+            and default), so applications get it with clew.
+        -->
         <dependency>
             <groupId>io.swagger.core.v3</groupId>
             <artifactId>swagger-annotations</artifactId>
-            <optional>true</optional>
         </dependency>
         <!-- Validates tool arguments (and, when enabled, results) against their schemas. -->
         <dependency>
@@ -198,23 +201,22 @@
                         <id>default-test</id>
                         <configuration>
                             <excludes>
-                                <exclude>**/*WithoutAnnotationJarsTest.java</exclude>
+                                <exclude>**/*WithoutJakartaValidationTest.java</exclude>
                             </excludes>
                         </configuration>
                     </execution>
-                    <!-- Tool schemas with neither Jakarta Validation nor Swagger on the class path. -->
+                    <!-- Tool schemas and forms without Jakarta Validation on the class path. -->
                     <execution>
-                        <id>without-annotation-jars</id>
+                        <id>without-jakarta-validation</id>
                         <goals>
                             <goal>test</goal>
                         </goals>
                         <configuration>
                             <includes>
-                                <include>**/*WithoutAnnotationJarsTest.java</include>
+                                <include>**/*WithoutJakartaValidationTest.java</include>
                             </includes>
                             <classpathDependencyExcludes>
                                 <classpathDependencyExclude>jakarta.validation:jakarta.validation-api</classpathDependencyExclude>
-                                <classpathDependencyExclude>io.swagger.core.v3:swagger-annotations</classpathDependencyExclude>
                             </classpathDependencyExcludes>
                         </configuration>
                     </execution>
@@ -231,21 +233,20 @@
                                 <!-- Compile scope is required; see the dependency's comment. -->
                                 <ignoredNonTestScopedDependency>com.fasterxml.jackson.core:jackson-annotations</ignoredNonTestScopedDependency>
                                 <ignoredNonTestScopedDependency>jakarta.validation:jakarta.validation-api</ignoredNonTestScopedDependency>
-                                <ignoredNonTestScopedDependency>io.swagger.core.v3:swagger-annotations</ignoredNonTestScopedDependency>
                             </ignoredNonTestScopedDependencies>
                         </configuration>
                     </execution>
                 </executions>
             </plugin>
             <plugin>
-                <!-- The *WithoutAnnotationJarsTest classes (tool and replay) assert that the
-                     annotation jars are absent, which holds only in the without-annotation-jars
-                     execution. -->
+                <!-- The *WithoutJakartaValidationTest classes (tool and replay) assert that the
+                     Jakarta Validation jar is absent, which holds only in the
+                     without-jakarta-validation execution. -->
                 <groupId>org.pitest</groupId>
                 <artifactId>pitest-maven</artifactId>
                 <configuration>
                     <excludedTestClasses>
-                        <excludedTestClass>org.jwcarman.clew.engine.*WithoutAnnotationJarsTest</excludedTestClass>
+                        <excludedTestClass>org.jwcarman.clew.engine.*WithoutJakartaValidationTest</excludedTestClass>
                     </excludedTestClasses>
                 </configuration>
             </plugin>

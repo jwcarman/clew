@@ -16,7 +16,6 @@
 package org.jwcarman.clew.task.redis;
 
 import com.redis.testcontainers.RedisContainer;
-import java.time.Clock;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.jwcarman.clew.engine.task.TaskStore;
@@ -37,7 +36,7 @@ class RedisTaskStoreClusterContractIT extends TaskStoreContract {
   private static LettuceConnectionFactory factory;
 
   private final TaskStore store =
-      new RedisTaskStore(RedisFixture.emptyTemplate(factory), "clew:tasks:", Clock.systemUTC());
+      new RedisTaskStore(RedisFixture.emptyTemplate(factory), "clew:tasks:");
 
   @BeforeAll
   static void connect() {
@@ -53,6 +52,12 @@ class RedisTaskStoreClusterContractIT extends TaskStoreContract {
   @Override
   protected TaskStore store() {
     return store;
+  }
+
+  /** Redis deletes each task's key itself, by Redis's clock, when its ttl is up. */
+  @Override
+  protected boolean expiresKeysItself() {
+    return true;
   }
 
   /** Redis deletes each task's key itself when its ttl is up; there is no sweep to run. */

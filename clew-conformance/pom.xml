@@ -53,6 +53,14 @@
             <artifactId>clew-model</artifactId>
         </dependency>
         <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-spring-boot-autoconfigure</artifactId>
             <scope>runtime</scope>

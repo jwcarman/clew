@@ -48,6 +48,7 @@ class ClewIdentityTest {
     values.add(Map.of("k", "v"));
     values.add(Instant.EPOCH);
     values.add(new BigDecimal("1.5"));
+    values.add(BigInteger.valueOf(Long.MIN_VALUE).subtract(BigInteger.ONE));
     values.add('c');
     values.add(new Object());
     values.add(Double.NaN);
@@ -148,6 +149,31 @@ class ClewIdentityTest {
       ClewIdentity second = new ClewIdentity("a", "b\",\"c", Map.of());
 
       assertThat(first.key()).isNotEqualTo(second.key());
+    }
+
+    @Test
+    void keys_differ_when_a_quote_moves_between_issuer_and_subject() {
+      ClewIdentity first = new ClewIdentity("a\"", "b", Map.of());
+      ClewIdentity second = new ClewIdentity("a", "\"b", Map.of());
+
+      assertThat(first.key()).isEqualTo("[\"a\\\"\",\"b\"]");
+      assertThat(second.key()).isEqualTo("[\"a\",\"\\\"b\"]");
+    }
+
+    @Test
+    void a_null_issuer_and_the_issuer_null_have_different_keys() {
+      ClewIdentity none = new ClewIdentity(null, "bob", Map.of());
+      ClewIdentity named = new ClewIdentity("null", "bob", Map.of());
+
+      assertThat(none.key()).isEqualTo("[null,\"bob\"]");
+      assertThat(named.key()).isEqualTo("[\"null\",\"bob\"]");
+    }
+
+    @Test
+    void control_characters_are_escaped_as_json() {
+      ClewIdentity identity = new ClewIdentity("\b\f\n\r\t", "\u0000\u001f\\/\u007f", Map.of());
+
+      assertThat(identity.key()).isEqualTo("[\"\\b\\f\\n\\r\\t\",\"\\u0000\\u001F\\\\/\u007f\"]");
     }
 
     @Test
@@ -274,15 +300,24 @@ class ClewIdentityTest {
       assertThat(kept((short) 3)).isEqualTo(3L);
       assertThat(kept((byte) 2)).isEqualTo(2L);
       assertThat(kept(5_000_000_000L)).isEqualTo(5_000_000_000L);
+    }
+
+    @Test
+    void a_big_integer_claim_that_fits_becomes_a_long() {
       assertThat(kept(BigInteger.TEN)).isEqualTo(10L);
+      assertThat(kept(BigInteger.valueOf(Long.MAX_VALUE))).isEqualTo(Long.MAX_VALUE);
       assertThat(kept(BigInteger.valueOf(Long.MIN_VALUE))).isEqualTo(Long.MIN_VALUE);
     }
 
     @Test
-    void an_integer_beyond_long_stays_a_big_integer() {
-      BigInteger huge = BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE);
+    void an_integer_beyond_long_is_refused() {
+      Map<String, Object> claims =
+          Map.of("huge", BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE));
 
-      assertThat(kept(huge)).isEqualTo(huge);
+      assertThatThrownBy(() -> new ClewIdentity(null, "bob", claims))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("huge")
+          .hasMessageContaining("java.math.BigInteger");
     }
 
     @Test

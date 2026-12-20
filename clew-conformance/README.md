@@ -89,7 +89,8 @@ asks for: argument `arg1` of `test_prompt_with_arguments`, answering with those 
 text's values (`paris`, `park`, `party`) that start with the partial value.
 
 `ConformanceElicitation` holds the tools and prompt of the `input-required-result-*` scenarios and
-`server-stateless`'s streaming check, which ask the user through `ClewContext.elicitOrThrow`:
+`server-stateless`'s streaming check, which ask the user through `ClewContext.elicit` and take the
+accepted value with `orElseThrow()`:
 `test_input_required_result_elicitation`, `..._request_state`, `..._multi_round`,
 `..._tampered_state`, `test_streaming_elicitation` and the prompt
 `test_input_required_result_prompt`.

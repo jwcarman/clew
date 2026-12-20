@@ -16,12 +16,14 @@
 
 package org.jwcarman.clew.autoconfigure.aot;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.List;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
-import org.jwcarman.clew.model.Implementation;
+import org.jwcarman.clew.model.Role;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
+import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
@@ -34,19 +36,37 @@ import org.springframework.util.ClassUtils;
  * The native-image hints for clew's own types in its Spring-free modules (plan Decision 5):
  *
  * <ul>
- *   <li>binding hints for every type in {@code org.jwcarman.clew.model}, found by scanning the
- *       package, so a new model type needs no list kept in step;
- *   <li>a type hint for each class name the engine probes with {@code Class.forName}, when it is
- *       present: the known {@code @Nullable} annotations and the annotation-module markers. A
- *       missing one would fail silently (Decision 8). Autoconfigure's own probes are registered by
- *       a registrar in each probing package;
+ *   <li>binding hints for every type in {@code org.jwcarman.clew.model} and its spec-area
+ *       subpackages, found by scanning them, so a new model type needs no list kept in step;
+ *   <li>a type hint for each class name clew probes to see whether a library is present, when it is
+ *       present at build time: the engine's known {@code @Nullable} annotations and
+ *       annotation-module markers, and the auto-configuration's own probes. In a native image, a
+ *       probe for an unregistered class would say it is absent, and the code would silently take
+ *       the other branch (Decision 8);
+ *   <li>the public methods of Swagger's {@code @Schema}, whose deprecated {@code required} the
+ *       engine reads by name to refuse it;
  *   <li>the conventional prompt-template location {@code prompts/**} (Decision 7).
  * </ul>
  */
-public final class ClewRuntimeHints implements RuntimeHintsRegistrar {
+final class ClewRuntimeHints implements RuntimeHintsRegistrar {
 
   /** Where prompt templates conventionally live, as Thymeleaf's live under {@code templates/}. */
   static final String PROMPTS = "prompts/**";
+
+  /** The class names the auto-configuration probes, by the package that probes them. */
+  private static final List<String> AUTOCONFIGURE_PROBES =
+      List.of(
+          // security: ClewOAuth2AutoConfiguration
+          "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath",
+          // security: MethodSecurityHandlerAccess
+          "jakarta.annotation.security.RolesAllowed",
+          "org.springframework.security.config.core.GrantedAuthorityDefaults",
+          // stdio: StdioOutputGuard
+          "org.jwcarman.clew.stdio.StdioTransport",
+          "org.jwcarman.clew.http.ClewHttpController",
+          // task: ClewTaskStores
+          "org.jwcarman.clew.task.redis.RedisTaskStore",
+          "org.jwcarman.clew.task.jdbc.JdbcTaskStore");
 
   @Override
   public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
@@ -57,20 +77,28 @@ public final class ClewRuntimeHints implements RuntimeHintsRegistrar {
     for (String name : probedNames()) {
       hints.reflection().registerTypeIfPresent(classLoader, name);
     }
+    // The engine reads Schema's deprecated required attribute by name, to refuse it.
+    hints.reflection().registerType(Schema.class, MemberCategory.INVOKE_PUBLIC_METHODS);
     hints.resources().registerPattern(PROMPTS);
   }
 
   /**
-   * The class names the engine loads with {@code Class.forName} to see whether a library is
-   * present. Autoconfigure's own probes are registered beside them, by each package's registrar.
+   * The class names clew loads to see whether a library is present: the engine's, and the
+   * auto-configuration's. The auto-configuration's are written out here, since the classes that
+   * probe them keep their constants to their own packages; a test in each probing package checks
+   * that its constants are listed.
    */
   static List<String> probedNames() {
     List<String> names = new ArrayList<>(Nullability.KNOWN_ANNOTATIONS);
     names.addAll(AnnotationModules.MARKERS);
+    names.addAll(AUTOCONFIGURE_PROBES);
     return names;
   }
 
-  /** Every top-level and static nested type of the model package, interfaces included. */
+  /**
+   * Every top-level and static nested type of the model package and its subpackages, interfaces
+   * included. The scan is recursive, so it starts at the model's root package.
+   */
   static List<Class<?>> modelTypes(ClassLoader classLoader) {
     ClassPathScanningCandidateComponentProvider scanner =
         new ClassPathScanningCandidateComponentProvider(false) {
@@ -81,7 +109,7 @@ public final class ClewRuntimeHints implements RuntimeHintsRegistrar {
         };
     scanner.setResourceLoader(new DefaultResourceLoader(classLoader));
     scanner.addIncludeFilter((reader, factory) -> true);
-    return scanner.findCandidateComponents(Implementation.class.getPackageName()).stream()
+    return scanner.findCandidateComponents(Role.class.getPackageName()).stream()
         .map(BeanDefinition::getBeanClassName)
         .filter(name -> !name.endsWith(".package-info"))
         .<Class<?>>map(name -> ClassUtils.resolveClassName(name, classLoader))

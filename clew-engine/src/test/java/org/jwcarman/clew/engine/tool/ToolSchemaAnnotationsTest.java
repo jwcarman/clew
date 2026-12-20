@@ -47,7 +47,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.internal.SchemaViolation;
@@ -64,60 +63,82 @@ import tools.jackson.databind.node.ObjectNode;
 class ToolSchemaAnnotationsTest {
 
   record Constrained(
-      @NotBlank String blank,
-      @NotEmpty String notEmpty,
-      @Size(min = 2, max = 10) String sized,
-      @Size(min = 1, max = 3) List<String> tags,
-      @Min(1) int atLeast,
-      @Max(9) int atMost,
-      @DecimalMin("0.5") BigDecimal decimalMin,
-      @DecimalMax("9.5") BigDecimal decimalMax,
-      @Positive int positive,
-      @PositiveOrZero int positiveOrZero,
-      @Negative int negative,
-      @NegativeOrZero int negativeOrZero,
-      @Pattern(regexp = "[a-z]+") String slug,
-      @Email String email,
-      @NotNull String must) {}
+      @Schema(description = "The blank") @NotBlank String blank,
+      @Schema(description = "The not empty") @NotEmpty String notEmpty,
+      @Schema(description = "The sized") @Size(min = 2, max = 10) String sized,
+      @Schema(description = "The tags") @Size(min = 1, max = 3) List<String> tags,
+      @Schema(description = "The at least") @Min(1) int atLeast,
+      @Schema(description = "The at most") @Max(9) int atMost,
+      @Schema(description = "The decimal min") @DecimalMin("0.5") BigDecimal decimalMin,
+      @Schema(description = "The decimal max") @DecimalMax("9.5") BigDecimal decimalMax,
+      @Schema(description = "The positive") @Positive int positive,
+      @Schema(description = "The positive or zero") @PositiveOrZero int positiveOrZero,
+      @Schema(description = "The negative") @Negative int negative,
+      @Schema(description = "The negative or zero") @NegativeOrZero int negativeOrZero,
+      @Schema(description = "The slug") @Pattern(regexp = "[a-z]+") String slug,
+      @Schema(description = "The email") @Email String email,
+      @Schema(description = "The must") @NotNull String must) {}
 
   record Documented(
       @Schema(description = "The city", title = "City", example = "Paris") String city,
-      @Schema(minimum = "1", maximum = "10", example = "7") int rating,
-      @Schema(pattern = "[A-Z]{2}") String country,
-      @Schema(allowableValues = {"metric", "imperial"}) String units,
-      @Schema(defaultValue = "metric") String preferred,
-      @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String loose) {}
+      @Schema(minimum = "1", maximum = "10", example = "7", description = "The rating") int rating,
+      @Schema(pattern = "[A-Z]{2}", description = "The country") String country,
+      @Schema(
+              allowableValues = {"metric", "imperial"},
+              description = "The units")
+          String units,
+      @Schema(defaultValue = "metric", description = "The preferred") String preferred) {}
 
-  record Opted(@NotNull Optional<String> maybe, @NotNull @Nullable String nullable) {}
+  record Opted(
+      @Schema(description = "The maybe") @NotNull Optional<String> maybe,
+      @Schema(description = "The nullable") @NotNull @Nullable String nullable) {}
 
   record Anchored(
-      @Pattern(regexp = "[A-Z]{3}") String airport,
-      @Pattern(regexp = "[a-z]+", flags = Pattern.Flag.CASE_INSENSITIVE) String word,
-      @Pattern(
+      @Schema(description = "The airport") @Pattern(regexp = "[A-Z]{3}") String airport,
+      @Schema(description = "The word")
+          @Pattern(regexp = "[a-z]+", flags = Pattern.Flag.CASE_INSENSITIVE)
+          String word,
+      @Schema(description = "The loose")
+          @Pattern(
               regexp = "a.b",
               flags = {Pattern.Flag.DOTALL, Pattern.Flag.MULTILINE, Pattern.Flag.UNICODE_CASE})
           String loose,
-      @Email(regexp = ".+@example\\.com") String work) {}
+      @Schema(description = "The work") @Email(regexp = ".+@example\\.com") String work) {}
 
-  record Commented(@Pattern(regexp = "a b", flags = Pattern.Flag.COMMENTS) String spaced) {}
+  record Commented(
+      @Schema(description = "The spaced") @Pattern(regexp = "a b", flags = Pattern.Flag.COMMENTS)
+          String spaced) {}
 
   record Bounds(
-      @Schema(minimum = "0", exclusiveMinimum = true) int above,
-      @Schema(maximum = "10", exclusiveMaximum = true) int below,
-      @Schema(minLength = 2, maxLength = 10) String text,
-      @Schema(format = "hostname") String host,
-      @Schema(multipleOf = 0.5) double half,
-      @ArraySchema(minItems = 1, maxItems = 3, uniqueItems = true) List<String> tags,
+      @Schema(minimum = "0", exclusiveMinimum = true, description = "The above") int above,
+      @Schema(maximum = "10", exclusiveMaximum = true, description = "The below") int below,
+      @Schema(minLength = 2, maxLength = 10, description = "The text") String text,
+      @Schema(format = "hostname", description = "The host") String host,
+      @Schema(multipleOf = 0.5, description = "The half") double half,
+      @Schema(description = "The tags") @ArraySchema(minItems = 1, maxItems = 3, uniqueItems = true)
+          List<String> tags,
       @ArraySchema(arraySchema = @Schema(description = "Some codes")) List<String> codes,
-      @Min(5) @Schema(minimum = "1") int jakartaFirst) {}
+      @Min(5) @Schema(minimum = "1", description = "The jakarta first") int jakartaFirst) {}
 
-  record Flagged(
-      @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Optional<String> forced,
-      @Schema(nullable = true) String maybeNull) {}
+  record Flagged(@Schema(nullable = true, description = "The maybe null") String maybeNull) {}
+
+  record Bare(@Schema(description = "The trail") String trail, int maxMiles) {}
+
+  record Nesting(@Schema(description = "The inner record") Bare inner) {}
+
+  record Moded(
+      @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "The loose")
+          String loose) {}
+
+  record Mixed(
+      @Schema(description = "The note") Optional<String> note,
+      @Schema(description = "The count") int count) {}
 
   /** A bean whose constraints sit on the getters. */
   public static class Bean {
+    @Schema(description = "The name")
     private String name;
+
     private int level;
 
     @NotBlank
@@ -140,158 +161,192 @@ class ToolSchemaAnnotationsTest {
     }
   }
 
-  record Component(@Size(min = 4) String code, Bean bean) {}
+  record Component(
+      @Schema(description = "The code") @Size(min = 4) String code,
+      @Schema(description = "The bean") Bean bean) {}
 
   record Sizes(
-      @Size(max = 10) String maxOnly,
-      @NotBlank @Size(max = 10) String blankThenSize,
-      @Size(max = 10) @NotBlank String sizeThenBlank,
-      @NotBlank @Size(min = 3, max = 10) String bigMin,
-      @NotEmpty @Size(max = 4) List<String> items,
-      @Size(max = 5) Address address) {}
+      @Schema(description = "The max only") @Size(max = 10) String maxOnly,
+      @Schema(description = "The blank then size") @NotBlank @Size(max = 10) String blankThenSize,
+      @Schema(description = "The size then blank") @Size(max = 10) @NotBlank String sizeThenBlank,
+      @Schema(description = "The big min") @NotBlank @Size(min = 3, max = 10) String bigMin,
+      @Schema(description = "The items") @NotEmpty @Size(max = 4) List<String> items,
+      @Schema(description = "The address") @Size(max = 5) Address address) {}
 
-  record Address(String street) {}
+  record Address(@Schema(description = "The street") String street) {}
 
   static class Tools {
-    @ClewTool
-    public Sizes sizes(Sizes value) {
+    @ClewTool(description = "Sizes")
+    public Sizes sizes(@Schema(description = "The value") Sizes value) {
       return value;
     }
 
-    @ClewTool
+    @ClewTool(description = "Sized")
     public String sized(
-        @Size(max = 10) String maxOnly,
-        @NotBlank @Size(max = 10) String blankThenSize,
-        @Size(max = 10) @NotBlank String sizeThenBlank,
-        @NotBlank @Size(min = 3, max = 10) String bigMin,
-        @NotEmpty @Size(max = 4) List<String> items,
-        @Size(max = 5) Address address,
-        Address shared) {
+        @Schema(description = "The max only") @Size(max = 10) String maxOnly,
+        @Schema(description = "The blank then size") @NotBlank @Size(max = 10) String blankThenSize,
+        @Schema(description = "The size then blank") @Size(max = 10) @NotBlank String sizeThenBlank,
+        @Schema(description = "The big min") @NotBlank @Size(min = 3, max = 10) String bigMin,
+        @Schema(description = "The items") @NotEmpty @Size(max = 4) List<String> items,
+        @Schema(description = "The address") @Size(max = 5) Address address,
+        @Schema(description = "The shared") Address shared) {
       return "";
     }
 
-    @ClewTool
-    public String described(
-        @ClewParam(description = "from clew") @Schema(description = "from swagger") String both) {
-      return both;
-    }
-
-    @ClewTool
+    @ClewTool(description = "Parameters")
     public String parameters(
-        @NotBlank String blank,
-        @NotEmpty String notEmpty,
-        @Size(min = 2, max = 10) String sized,
-        @Size(min = 1, max = 3) List<String> tags,
-        @Min(1) int atLeast,
-        @Max(9) int atMost,
-        @DecimalMin("0.5") BigDecimal decimalMin,
-        @DecimalMax("9.5") BigDecimal decimalMax,
-        @Positive int positive,
-        @PositiveOrZero int positiveOrZero,
-        @Negative int negative,
-        @NegativeOrZero int negativeOrZero,
-        @Pattern(regexp = "[a-z]+") String slug,
-        @Email String email,
-        @NotNull String must,
-        @NotNull Optional<String> maybe,
-        @Size(max = 4) Optional<String> shortish,
+        @Schema(description = "The blank") @NotBlank String blank,
+        @Schema(description = "The not empty") @NotEmpty String notEmpty,
+        @Schema(description = "The sized") @Size(min = 2, max = 10) String sized,
+        @Schema(description = "The tags") @Size(min = 1, max = 3) List<String> tags,
+        @Schema(description = "The at least") @Min(1) int atLeast,
+        @Schema(description = "The at most") @Max(9) int atMost,
+        @Schema(description = "The decimal min") @DecimalMin("0.5") BigDecimal decimalMin,
+        @Schema(description = "The decimal max") @DecimalMax("9.5") BigDecimal decimalMax,
+        @Schema(description = "The positive") @Positive int positive,
+        @Schema(description = "The positive or zero") @PositiveOrZero int positiveOrZero,
+        @Schema(description = "The negative") @Negative int negative,
+        @Schema(description = "The negative or zero") @NegativeOrZero int negativeOrZero,
+        @Schema(description = "The slug") @Pattern(regexp = "[a-z]+") String slug,
+        @Schema(description = "The email") @Email String email,
+        @Schema(description = "The must") @NotNull String must,
+        @Schema(description = "The maybe") @NotNull Optional<String> maybe,
+        @Schema(description = "The shortish") @Size(max = 4) Optional<String> shortish,
         @Schema(description = "The city", title = "City", example = "Paris") String city,
-        @Schema(minimum = "1", maximum = "10", example = "7") int rating,
-        @Schema(pattern = "[A-Z]{2}") String country,
-        @Schema(allowableValues = {"metric", "imperial"}) String units,
-        @Schema(defaultValue = "metric") String preferred) {
+        @Schema(minimum = "1", maximum = "10", example = "7", description = "The rating")
+            int rating,
+        @Schema(pattern = "[A-Z]{2}", description = "The country") String country,
+        @Schema(
+                allowableValues = {"metric", "imperial"},
+                description = "The units")
+            String units,
+        @Schema(defaultValue = "metric", description = "The preferred") String preferred) {
       return "";
     }
 
-    @ClewTool
-    public Anchored anchored(Anchored value) {
+    @ClewTool(description = "Anchored")
+    public Anchored anchored(@Schema(description = "The value") Anchored value) {
       return value;
     }
 
-    @ClewTool
+    @ClewTool(description = "Anchored parameters")
     public String anchoredParameters(
-        @Pattern(regexp = "[A-Z]{3}") String airport,
-        @Pattern(regexp = "[a-z]+", flags = Pattern.Flag.CASE_INSENSITIVE) String word,
-        @Pattern(
+        @Schema(description = "The airport") @Pattern(regexp = "[A-Z]{3}") String airport,
+        @Schema(description = "The word")
+            @Pattern(regexp = "[a-z]+", flags = Pattern.Flag.CASE_INSENSITIVE)
+            String word,
+        @Schema(description = "The loose")
+            @Pattern(
                 regexp = "a.b",
                 flags = {Pattern.Flag.DOTALL, Pattern.Flag.MULTILINE, Pattern.Flag.UNICODE_CASE})
             String loose,
-        @Email(regexp = ".+@example\\.com") String work,
-        @Pattern(regexp = "[0-9]+") int notAString) {
+        @Schema(description = "The work") @Email(regexp = ".+@example\\.com") String work,
+        @Schema(description = "The not a string") @Pattern(regexp = "[0-9]+") int notAString) {
       return airport;
     }
 
-    @ClewTool
-    public Commented commented(Commented value) {
+    @ClewTool(description = "Commented")
+    public Commented commented(@Schema(description = "The value") Commented value) {
       return value;
     }
 
-    @ClewTool
+    @ClewTool(description = "Commented parameter")
     public String commentedParameter(
-        @Pattern(regexp = "a b", flags = Pattern.Flag.COMMENTS) String spaced) {
+        @Schema(description = "The spaced") @Pattern(regexp = "a b", flags = Pattern.Flag.COMMENTS)
+            String spaced) {
       return spaced;
     }
 
-    @ClewTool
-    public Bounds bounds(Bounds value) {
+    @ClewTool(description = "Bounds")
+    public Bounds bounds(@Schema(description = "The value") Bounds value) {
       return value;
     }
 
-    @ClewTool
+    @ClewTool(description = "Bound parameters")
     public String boundParameters(
-        @Schema(minimum = "0", exclusiveMinimum = true) int above,
-        @Schema(maximum = "10", exclusiveMaximum = true) int below,
-        @Schema(minLength = 2, maxLength = 10) String text,
-        @Schema(format = "hostname") String host,
-        @Schema(multipleOf = 0.5) double half,
-        @ArraySchema(minItems = 1, maxItems = 3, uniqueItems = true) List<String> tags,
+        @Schema(minimum = "0", exclusiveMinimum = true, description = "The above") int above,
+        @Schema(maximum = "10", exclusiveMaximum = true, description = "The below") int below,
+        @Schema(minLength = 2, maxLength = 10, description = "The text") String text,
+        @Schema(format = "hostname", description = "The host") String host,
+        @Schema(multipleOf = 0.5, description = "The half") double half,
+        @Schema(description = "The tags")
+            @ArraySchema(minItems = 1, maxItems = 3, uniqueItems = true)
+            List<String> tags,
         @ArraySchema(arraySchema = @Schema(description = "Some codes")) List<String> codes,
-        @Min(5) @Schema(minimum = "1") int jakartaFirst,
-        @Schema(minimum = "lots", maximum = "10") int notANumber) {
+        @Min(5) @Schema(minimum = "1", description = "The jakarta first") int jakartaFirst,
+        @Schema(minimum = "lots", maximum = "10", description = "The not a number")
+            int notANumber) {
       return text;
     }
 
-    @ClewTool
-    public Flagged flagged(Flagged value) {
+    @ClewTool(description = "Flagged")
+    public Flagged flagged(@Schema(description = "The value") Flagged value) {
       return value;
     }
 
-    @ClewTool
-    public String flaggedParameters(
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Optional<String> forced,
-        @Schema(nullable = true) String maybeNull,
-        @Schema(nullable = true) int primitive) {
+    @ClewTool(description = "Bare")
+    public String bare(@Schema(description = "The value") Bare value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Nesting")
+    public String nesting(@Schema(description = "The values") List<Nesting> values) {
+      return String.valueOf(values);
+    }
+
+    @ClewTool(description = "Moded")
+    public String moded(@Schema(description = "The value") Moded value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Mixed")
+    public String mixed(@Schema(description = "The value") Mixed value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Required mode parameter")
+    public String requiredModeParameter(
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The forced")
+            Optional<String> forced) {
+      return String.valueOf(forced);
+    }
+
+    @ClewTool(description = "Nullable parameter")
+    public String nullableParameter(
+        @Schema(nullable = true, description = "The maybe null") String maybeNull) {
       return maybeNull;
     }
 
-    @ClewTool
-    public Constrained constrained(Constrained value) {
+    @ClewTool(description = "Constrained")
+    public Constrained constrained(@Schema(description = "The value") Constrained value) {
       return value;
     }
 
-    @ClewTool
-    public Documented documented(Documented value) {
+    @ClewTool(description = "Documented")
+    public Documented documented(@Schema(description = "The value") Documented value) {
       return value;
     }
 
-    @ClewTool
-    public Opted opted(Opted value) {
+    @ClewTool(description = "Opted")
+    public Opted opted(@Schema(description = "The value") Opted value) {
       return value;
     }
 
-    @ClewTool
-    public Component component(Component value) {
+    @ClewTool(description = "Component")
+    public Component component(@Schema(description = "The value") Component value) {
       return value;
     }
   }
 
+  private static Method method(String name) {
+    return Arrays.stream(Tools.class.getMethods())
+        .filter(m -> m.getName().equals(name))
+        .findFirst()
+        .orElseThrow();
+  }
+
   private static ToolSignature signature(String name) {
-    Method method =
-        Arrays.stream(Tools.class.getMethods())
-            .filter(m -> m.getName().equals(name))
-            .findFirst()
-            .orElseThrow();
-    return ToolSignature.of(method, Tools.class);
+    return ToolSignature.of(method(name), Tools.class);
   }
 
   private static JsonNode deref(JsonNode root, JsonNode node) {
@@ -342,7 +397,8 @@ class ToolSchemaAnnotationsTest {
       JsonNode schema = generator.inputSchema(signature("constrained"));
       JsonNode constrained = deref(schema, schema.at("/properties/value"));
 
-      assertThat(properties("constrained").get("must").propertyNames()).containsExactly("type");
+      assertThat(properties("constrained").get("must").propertyNames())
+          .containsExactly("type", "description");
       assertThat(constrained.get("required").valueStream().map(JsonNode::asString))
           .contains("must", "blank", "slug");
     }
@@ -383,15 +439,6 @@ class ToolSchemaAnnotationsTest {
       assertThat(properties.at("/units/enum").valueStream().map(JsonNode::asString))
           .containsExactly("metric", "imperial");
       assertThat(properties.at("/preferred/default").asString()).isEqualTo("metric");
-    }
-
-    @Test
-    void a_not_required_mode_leaves_the_schema_as_clew_decides() {
-      JsonNode schema = generator.inputSchema(signature("documented"));
-      JsonNode documented = deref(schema, schema.at("/properties/value"));
-
-      assertThat(documented.get("required").valueStream().map(JsonNode::asString))
-          .contains("loose");
     }
   }
 
@@ -550,31 +597,90 @@ class ToolSchemaAnnotationsTest {
   }
 
   @Nested
-  class Swagger_required_and_nullable {
-
-    private final JsonNode parameters = generator.inputSchema(signature("flaggedParameters"));
-    private final JsonNode schema = generator.inputSchema(signature("flagged"));
-    private final JsonNode component = deref(schema, schema.at("/properties/value"));
+  class Descriptions_are_required {
 
     @Test
-    void required_mode_required_adds_to_the_required_rule() {
-      assertThat(component.get("required").valueStream().map(JsonNode::asString))
-          .contains("forced");
-      assertThat(parameters.get("required").valueStream().map(JsonNode::asString))
-          .contains("forced");
+    void
+        a_record_argument_component_without_a_description_fails_startup_naming_record_and_component() {
+      ToolSignature bare = signature("bare");
+
+      assertThatThrownBy(() -> generator.inputSchema(bare))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(bare.subject())
+          .hasMessageEndingWith(
+              "add @Schema(description = \"…\") to component maxMiles of record Bare");
     }
 
     @Test
-    void nullable_adds_null_to_the_type() {
-      assertThat(component.at("/properties/maybeNull/type").valueStream().map(JsonNode::asString))
-          .containsExactlyInAnyOrder("string", "null");
-      assertThat(parameters.at("/properties/maybeNull/type").valueStream().map(JsonNode::asString))
-          .containsExactlyInAnyOrder("string", "null");
+    void a_nested_record_component_needs_one_too() {
+      ToolSignature nesting = signature("nesting");
+
+      assertThatThrownBy(() -> generator.inputSchema(nesting))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageEndingWith(
+              "add @Schema(description = \"…\") to component maxMiles of record Bare");
+    }
+  }
+
+  @Nested
+  class The_java_type_alone_decides_what_is_optional {
+
+    @Test
+    void a_schema_required_mode_on_a_parameter_fails_startup_naming_the_fix() {
+      Method method = method("requiredModeParameter");
+
+      assertThatThrownBy(() -> ToolSignature.of(method, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName() + ".requiredModeParameter")
+          .hasMessageContaining("parameter 'forced'")
+          .hasMessageContaining("@Schema(requiredMode = REQUIRED)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
     }
 
     @Test
-    void nullable_on_a_primitive_parameter_changes_nothing() {
-      assertThat(parameters.at("/properties/primitive/type").asString()).isEqualTo("integer");
+    void a_schema_nullable_on_a_parameter_fails_startup_naming_the_fix() {
+      Method method = method("nullableParameter");
+
+      assertThatThrownBy(() -> ToolSignature.of(method, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("parameter 'maybeNull'")
+          .hasMessageContaining("@Schema(nullable = true)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void a_schema_nullable_on_a_record_component_fails_startup_naming_the_fix() {
+      ToolSignature flagged = signature("flagged");
+
+      assertThatThrownBy(() -> generator.inputSchema(flagged))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName() + ".flagged")
+          .hasMessageContaining("component 'maybeNull' of " + Flagged.class.getName())
+          .hasMessageContaining("@Schema(nullable = true)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+      assertThatThrownBy(() -> generator.outputSchema(flagged))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'maybeNull' of " + Flagged.class.getName());
+    }
+
+    @Test
+    void a_schema_required_mode_on_a_record_component_fails_startup_naming_the_fix() {
+      ToolSignature moded = signature("moded");
+
+      assertThatThrownBy(() -> generator.inputSchema(moded))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'loose' of " + Moded.class.getName())
+          .hasMessageContaining("@Schema(requiredMode = NOT_REQUIRED)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void an_optional_component_is_not_required_and_a_primitive_is() {
+      JsonNode schema = generator.inputSchema(signature("mixed"));
+      JsonNode mixed = deref(schema, schema.at("/properties/value"));
+
+      assertThat(mixed.get("required").valueStream().map(JsonNode::asString))
+          .containsExactly("count");
     }
   }
 
@@ -688,17 +794,6 @@ class ToolSchemaAnnotationsTest {
       assertThat(address.has("maxLength")).isFalse();
       assertThat(address.has("maxItems")).isFalse();
       assertThat(address.has("maxProperties")).isFalse();
-    }
-  }
-
-  @Nested
-  class Description_precedence {
-
-    @Test
-    void clew_param_description_wins_over_schema_description() {
-      JsonNode schema = generator.inputSchema(signature("described"));
-
-      assertThat(schema.at("/properties/both/description").asString()).isEqualTo("from clew");
     }
   }
 }

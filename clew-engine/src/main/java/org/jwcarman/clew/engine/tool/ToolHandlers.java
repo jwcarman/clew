@@ -35,23 +35,21 @@ import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
-import org.jwcarman.clew.api.TranslatedError;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.handler.HandlerFailures.Translation;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
-import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
-import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
+import org.jwcarman.clew.engine.internal.SchemaViolation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.observe.ClewMdc;
@@ -71,11 +69,10 @@ import org.jwcarman.clew.engine.task.TaskWork;
 import org.jwcarman.clew.engine.task.wire.TaskResults;
 import org.jwcarman.clew.engine.task.wire.TasksExtension;
 import org.jwcarman.clew.model.CacheScope;
-import org.jwcarman.clew.model.CallToolResult;
-import org.jwcarman.clew.model.ListToolsResult;
 import org.jwcarman.clew.model.ResultType;
-import org.jwcarman.clew.model.Tool;
-import org.jwcarman.methodical.MethodInvocationException;
+import org.jwcarman.clew.model.tool.CallToolResult;
+import org.jwcarman.clew.model.tool.ListToolsResult;
+import org.jwcarman.clew.model.tool.Tool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -114,7 +111,7 @@ public final class ToolHandlers {
   private final boolean validateInput;
   private final TaskResults taskResults;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
-  private final Map<String, ToolInputValidator> inputValidators = new ConcurrentHashMap<>();
+  private final Map<String, SchemaValidator> inputValidators = new ConcurrentHashMap<>();
   private final Map<String, SchemaValidator> outputValidators = new ConcurrentHashMap<>();
   // The task starts in flight on this node, added to the store's counts so this node never passes
   // a cap; nothing is held across a store call.
@@ -146,50 +143,14 @@ public final class ToolHandlers {
    * @param validateInput whether each call's arguments are checked against the tool's advertised
    *     input schema before they are bound
    */
-  public record Options(Tasks tasks, boolean validateInput) {
-
-    /** Runs task tools with {@code tasks} (null for none) and validates input. */
-    public static Options of(Tasks tasks) {
-      return new Options(tasks, true);
-    }
-  }
+  public record Options(Tasks tasks, boolean validateInput) {}
 
   /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
    * send a protocol error through {@code failures}. {@code mapper} writes the user's values with
    * the binding mapper; {@code wire}, clew's own mapper, writes the results around them. {@code
-   * replay} gives each request the round its steps and elicits run in.
-   */
-  public ToolHandlers(
-      ToolRegistry tools,
-      ToolResultMapper mapper,
-      ExceptionTranslators translators,
-      HandlerFailures failures,
-      ObjectMapper wire,
-      Replay replay) {
-    this(tools, mapper, translators, failures, wire, replay, Options.of(null));
-  }
-
-  /**
-   * Creates handlers, as {@link #ToolHandlers(ToolRegistry, ToolResultMapper, ExceptionTranslators,
-   * HandlerFailures, ObjectMapper, Replay)} does, that run task tools as tasks.
-   *
-   * @param tasks what runs task tools as tasks; null when no tool is a task tool
-   */
-  public ToolHandlers(
-      ToolRegistry tools,
-      ToolResultMapper mapper,
-      ExceptionTranslators translators,
-      HandlerFailures failures,
-      ObjectMapper wire,
-      Replay replay,
-      Tasks tasks) {
-    this(tools, mapper, translators, failures, wire, replay, Options.of(tasks));
-  }
-
-  /**
-   * Creates handlers, as {@link #ToolHandlers(ToolRegistry, ToolResultMapper, ExceptionTranslators,
-   * HandlerFailures, ObjectMapper, Replay)} does, that run as {@code options} says.
+   * replay} gives each request the round its steps and elicits run in; {@code options} says how the
+   * handlers run.
    */
   public ToolHandlers(
       ToolRegistry tools,
@@ -229,53 +190,39 @@ public final class ToolHandlers {
       return;
     }
     for (RegisteredTool tool : tools.all()) {
-      if (tasks == null && tool.taskOptions().isPresent()) {
-        throw new IllegalStateException(
-            "Tool '%s' (%s) is a task tool, but no task runner was given"
-                .formatted(tool.signature().name(), tool.signature().subject()));
-      }
-      if (tool.taskOptions().isPresent() && tool.invoker().gate().argumentDependent()) {
-        throw new IllegalStateException(
-            ("Tool '%s' (%s) is a task tool whose access depends on its arguments. A task tool may"
-                    + " hand off to a task before its arguments are bound, so it can only be"
-                    + " checked on its own: use an expression that does not name an argument"
-                    + " (such as hasRole or hasAuthority), or check the argument inside the tool.")
-                .formatted(tool.signature().name(), tool.signature().subject()));
-      }
       String name = tool.signature().name();
       headerArguments.put(name, headerArguments(tool));
       if (validateInput) {
-        inputValidators.put(name, ToolInputValidator.of(tool));
+        inputValidators.put(name, compile(tool, "input", tool.inputSchema()));
       }
       if (mapper.validatesOutput() && tool.outputSchema() != null) {
-        outputValidators.put(name, ToolInputValidator.compile(tool, "output", tool.outputSchema()));
+        outputValidators.put(name, compile(tool, "output", tool.outputSchema()));
       }
     }
     // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
     // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = wire.valueToTree(listToolsResult());
     List<HandlerInvoker> invokers = tools.all().stream().map(RegisteredTool::invoker).toList();
-    // When every gate is visible to all the one prebuilt node is the answer, as it always was.
-    boolean allVisible = VisibleList.allVisible(invokers);
-    registry.register(
-        "tools/list",
-        (params, ctx, sink) -> {
-          Pagination.requireNoCursor(params);
-          return allVisible
-              ? listResult
-              : VisibleList.of(listResult, "tools", invokers, ctx.identity());
-        });
-    registry.register(
-        "tools/call", MethodHandler.withTarget(this::call, (params, _) -> observedTarget(params)));
+    registry.register("tools/list", VisibleList.handler(listResult, "tools", invokers));
+    registry.register("tools/call", this::call);
   }
 
-  /** The registered tool a {@code tools/call} names, whether or not its caller may call it. */
-  private Optional<String> observedTarget(JsonNode params) {
-    JsonNode name = params == null ? null : params.get("name");
-    if (name == null || !name.isString()) {
-      return Optional.empty();
+  /**
+   * Compiles one of the tool's schemas into the validator of its arguments or its result.
+   *
+   * @param which {@code input} or {@code output}, for the message
+   * @throws IllegalStateException naming the tool, if the validator rejects the schema
+   */
+  private static SchemaValidator compile(RegisteredTool tool, String which, JsonNode schema) {
+    try {
+      return SchemaValidator.compile(schema);
+    } catch (IllegalArgumentException e) {
+      throw new IllegalStateException(
+          "Tool '%s' (%s): its %s schema cannot be used for validation: %s"
+              .formatted(
+                  tool.signature().name(), tool.signature().subject(), which, e.getMessage()),
+          e);
     }
-    return tools.find(name.asString()).map(tool -> tool.signature().name());
   }
 
   /**
@@ -332,11 +279,13 @@ public final class ToolHandlers {
     if (name == null || !name.isString() || name.asString().isEmpty()) {
       throw new JsonRpcException.InvalidParams("tools/call requires a tool name");
     }
+    // The request is observed by the tool it names, whether or not its caller may call it.
+    Optional<RegisteredTool> named = tools.find(name.asString());
+    named.ifPresent(found -> replay.observations().targetNamed(found.signature().name()));
     // The gate comes first: a tool the caller may not use is as absent as an unknown one, and so
     // answers before any header or schema check could tell them apart.
     RegisteredTool tool =
-        tools
-            .find(name.asString())
+        named
             .filter(found -> found.invoker().admits(ctx.identity()))
             .orElseThrow(() ->
                 new JsonRpcException.InvalidParams(
@@ -371,13 +320,13 @@ public final class ToolHandlers {
         throw TasksExtension.missing();
       }
     }
-    Round round = replay.begin(request, ctx);
-    String label = settleLabel(tool);
+    Round round = replay.begin(request, ctx, false);
+    String label = label(tool.signature().name());
     return execute(
         tool,
         round.arguments(),
         context(tool, round, ctx, sink),
-        thrown -> replay.settle(round, request, ctx, label, thrown == null));
+        thrown -> replay.settle(round, request, ctx, label, thrown == null, null));
   }
 
   /**
@@ -397,7 +346,7 @@ public final class ToolHandlers {
     if (tool.signature().parameters().stream().noneMatch(HandlerParameter::isContext)) {
       return handoff.start(round, request, ctx);
     }
-    String label = settleLabel(tool);
+    String label = label(tool.signature().name());
     return execute(
         tool,
         round.arguments(),
@@ -527,21 +476,21 @@ public final class ToolHandlers {
    * client, so it is an {@code isError} result listing every violation.
    */
   private Optional<String> invalidArguments(RegisteredTool tool, JsonNode arguments) {
-    ToolInputValidator validator = inputValidators.get(tool.signature().name());
+    SchemaValidator validator = inputValidators.get(tool.signature().name());
     if (validator == null) {
       return Optional.empty();
     }
-    Optional<String> invalid = validator.check(arguments);
-    invalid.ifPresent(text ->
-        LOG.debug(
-            "Tool '{}': the arguments do not match its input schema; the model was told:\n{}",
-            tool.signature().name(),
-            text));
-    return invalid;
-  }
-
-  private static String settleLabel(RegisteredTool tool) {
-    return "tool '" + LogSafe.clientString(tool.signature().name()) + "'";
+    List<SchemaViolation> violations = validator.validate(arguments);
+    if (violations.isEmpty()) {
+      return Optional.empty();
+    }
+    // One line per violation (see SchemaValidator#describe).
+    String text = SchemaValidator.describe(violations);
+    LOG.debug(
+        "Tool '{}': the arguments do not match its input schema; the model was told:\n{}",
+        tool.signature().name(),
+        text);
+    return Optional.of(text);
   }
 
   /**
@@ -693,22 +642,10 @@ public final class ToolHandlers {
     };
   }
 
-  /**
-   * Builds and serializes the result. A failure here (a value the application mapper cannot write,
-   * such as a {@code _meta} value, or a clew bug) is not a tool error, so it is an internal error
-   * and its text never reaches the client.
-   */
+  /** Builds and serializes the result; see {@link HandlerFailures#write}. */
   private JsonNode render(RegisteredTool tool, Supplier<CallToolResult> result) {
-    try {
-      return wire.valueToTree(result.get());
-    } catch (RuntimeException e) {
-      LOG.warn(
-          "The result of {} could not be written; the client was told only \"{}\"",
-          label(tool.signature().name()),
-          ErrorCodes.INTERNAL_ERROR_MESSAGE,
-          e);
-      throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
-    }
+    return HandlerFailures.write(
+        label(tool.signature().name()), () -> wire.valueToTree(result.get()));
   }
 
   /** Names the tool in the log, as the other primitives' labels name theirs. */
@@ -717,39 +654,29 @@ public final class ToolHandlers {
   }
 
   private ToolError failure(RegisteredTool tool, RuntimeException e) {
-    if (Cancellation.isCancellation(e) || e instanceof JsonRpcException) {
-      throw e;
-    }
+    Throwable thrown = HandlerFailures.unwrap(e);
+    String name = tool.signature().name();
     if (e instanceof ArgumentException argument) {
       // The cause's message would quote the client's value, so only its class is logged.
       LOG.debug(
           "Tool '{}': argument '{}' could not be bound ({}); the model was told \"{}\"",
-          tool.signature().name(),
+          name,
           argument.parameterName(),
           argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
           argument.getMessage());
       return ToolError.of(argument.getMessage());
     }
-    // Only clew's own invoker wrapper is unwrapped: a checked exception from the tool body arrives
-    // as a MethodInvocationException whose cause is the original. No general cause-chain search.
-    Throwable thrown = e;
-    if (e instanceof MethodInvocationException && e.getCause() != null) {
-      thrown = e.getCause();
-    }
-    if (thrown instanceof Error error) {
-      // An Error (an assertion, OutOfMemoryError, a linkage failure) is never a tool failure to
-      // translate or downgrade: let it reach the transport, which logs it at ERROR.
-      throw error;
-    }
-    return toolError(tool, thrown);
+    return switch (HandlerFailures.translate(translators, label(name), thrown)) {
+      case Translation.TranslatorFailed _ -> ToolError.of(GENERIC_FAILURE);
+      case Translation.Translated(ToolError error) -> error;
+      case Translation.Translated(ProtocolError error) ->
+          throw failures.fromProtocolError(label(name), error);
+      case Translation.None _ -> untranslated(name, thrown);
+    };
   }
 
-  private ToolError toolError(RegisteredTool tool, Throwable thrown) {
-    String name = tool.signature().name();
-    Optional<ToolError> translated = translated(name, thrown);
-    if (translated.isPresent()) {
-      return translated.get();
-    }
+  /** The tool's own error for a failure no translator matches. */
+  private ToolError untranslated(String name, Throwable thrown) {
     if (thrown instanceof ClewToolException visible) {
       LOG.debug("Tool '{}' failed with a message for the model", name, visible);
       return visible.toolError();
@@ -765,40 +692,5 @@ public final class ToolHandlers {
         GENERIC_FAILURE,
         thrown);
     return ToolError.of(GENERIC_FAILURE);
-  }
-
-  /**
-   * Returns the translator's error, or empty if none matches or the translator itself fails. A
-   * translator's {@link ProtocolError} is thrown as that JSON-RPC error.
-   */
-  private Optional<ToolError> translated(String toolName, Throwable thrown) {
-    TranslatedError result;
-    try {
-      result = translators.translate(thrown).orElse(null);
-    } catch (RuntimeException translatorFailure) {
-      // Log both failures as they are; neither is changed (the tool's may be a shared instance).
-      LOG.warn(
-          "Tool '{}' failed with {}; its translator {}; the client was told only \"{}\"",
-          toolName,
-          thrown.getClass().getName(),
-          ExceptionTranslators.returnedNull(translatorFailure)
-              ? "returned null"
-              : "threw " + translatorFailure.getClass().getName(),
-          GENERIC_FAILURE,
-          thrown);
-      if (translatorFailure != thrown && !ExceptionTranslators.returnedNull(translatorFailure)) {
-        LOG.warn(
-            "The translator for {} used by tool '{}' threw",
-            thrown.getClass().getName(),
-            toolName,
-            translatorFailure);
-      }
-      return Optional.of(ToolError.of(GENERIC_FAILURE));
-    }
-    return switch (result) {
-      case null -> Optional.empty();
-      case ToolError error -> Optional.of(error);
-      case ProtocolError error -> throw failures.fromProtocolError(label(toolName), error);
-    };
   }
 }

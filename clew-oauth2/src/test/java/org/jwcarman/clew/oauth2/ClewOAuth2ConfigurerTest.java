@@ -32,14 +32,16 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewHttpSettings;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -141,7 +143,7 @@ class ClewOAuth2ConfigurerTest {
                 .put("subject", identity.subject())
                 .set("claims", JSON.valueToTree(identity.claims()));
           });
-      return new ClewEngine(methods);
+      return new ClewEngine(methods, null, ClewObservations.NOOP);
     }
 
     @Bean
@@ -371,45 +373,34 @@ class ClewOAuth2ConfigurerTest {
   @Nested
   class A_query_string_token_is_never_accepted {
 
-    @Test
-    void a_token_only_in_the_query_is_401() throws Exception {
+    /** The MCP request, as a POST or as the GET a client opens a stream with. */
+    private HttpRequest.Builder mcp(String method, String query) {
+      HttpRequest.Builder request = ClewOAuth2ConfigurerTest.this.mcp(query);
+      return "GET".equals(method) ? request.GET() : request;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "POST"})
+    void a_token_only_in_the_query_string_is_unauthenticated(String method) throws Exception {
       String token = Tokens.sign(Tokens.withScope(TOOLS_SCOPE));
 
-      HttpResponse<String> response = send(mcp("?access_token=" + token));
+      HttpResponse<String> response = send(mcp(method, "?access_token=" + token));
 
       assertThat(response.statusCode()).isEqualTo(401);
       assertThat(challenge(response)).doesNotContain("error=");
     }
 
-    @Test
-    void a_token_in_the_header_and_the_query_is_400() throws Exception {
+    /** Authenticated either way: a POST is answered, and a GET gets the endpoint's 405. */
+    @ParameterizedTest
+    @CsvSource({"GET, 405", "POST, 200"})
+    void a_header_token_authenticates_even_with_a_query_token(String method, int status)
+        throws Exception {
       String token = Tokens.sign(Tokens.withScope(TOOLS_SCOPE));
 
       HttpResponse<String> response =
-          send(mcp("?access_token=" + token).header("Authorization", "Bearer " + token));
+          send(mcp(method, "?access_token=" + token).header("Authorization", "Bearer " + token));
 
-      assertThat(response.statusCode()).isEqualTo(400);
-      assertThat(challenge(response)).contains("error=\"invalid_request\"");
-    }
-
-    @Test
-    void an_encoded_parameter_name_counts_too() throws Exception {
-      String token = Tokens.sign(Tokens.withScope(TOOLS_SCOPE));
-
-      HttpResponse<String> response =
-          send(mcp("?x=1&access%5Ftoken=" + token).header("Authorization", "Bearer " + token));
-
-      assertThat(response.statusCode()).isEqualTo(400);
-    }
-
-    @Test
-    void another_query_parameter_is_fine() throws Exception {
-      String token = Tokens.sign(Tokens.withScope(TOOLS_SCOPE));
-
-      HttpResponse<String> response =
-          send(mcp("?access_tokens=1&flag").header("Authorization", "Bearer " + token));
-
-      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.statusCode()).isEqualTo(status);
     }
   }
 

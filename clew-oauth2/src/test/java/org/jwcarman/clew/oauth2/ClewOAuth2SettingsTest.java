@@ -227,16 +227,15 @@ class ClewOAuth2SettingsTest {
   class The_scopes {
 
     @Test
-    void must_not_advertise_offline_access() {
-      assertThatThrownBy(() -> withScopes("mcp:tools", "offline_access"))
+    void a_scope_with_a_quote_is_refused() {
+      assertThatThrownBy(() -> withScopes("mcp:tools", "quo\"te"))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining(SCOPES_PROPERTY)
-          .hasMessageContaining("offline_access");
+          .hasMessageContaining(SCOPES_PROPERTY);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "two words", "quo\"te", "back\\slash", "tab\t"})
-    void must_be_scope_tokens(String scope) {
+    @ValueSource(strings = {"", "two words", "back\\slash", "tab\t", "cr\r", "lf\n"})
+    void must_hold_no_whitespace_or_backslash(String scope) {
       assertThatThrownBy(() -> withScopes(scope))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(SCOPES_PROPERTY);
@@ -275,30 +274,34 @@ class ClewOAuth2SettingsTest {
   @Nested
   class The_mcp_path {
 
-    @ParameterizedTest
-    @ValueSource(
-        strings = {
-          "/mcp\"",
-          "/m cp",
-          "/mcp\r\nX: y",
-          "/mcp\n",
-          "/mcp\\x",
-          "/<mcp>",
-          "/mcp?x=1",
-          "/mcp#x",
-          "/mcp%",
-          "/mcp%zz",
-          "//mcp",
-          "/m\u00e9"
-        })
-    void must_be_a_safe_path(String path) {
-      assertThatThrownBy(() -> withPath(path))
+    @Test
+    void a_path_with_a_quote_is_refused() {
+      assertThatThrownBy(() -> withPath("/mcp\""))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("clew.http.path");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/mcp", "/api/v1/mcp-x_y~z", "/a%20b", "/a:b@c!$&'()*+,;="})
+    @ValueSource(strings = {"/mcp\r\nX: y", "/mcp\n", "/mcp\r"})
+    void a_path_with_a_line_break_is_refused(String path) {
+      assertThatThrownBy(() -> withPath(path))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("clew.http.path");
+    }
+
+    /** Spaces, a doubled slash and a backslash included: the path is the operator's own. */
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "/",
+          "/mcp",
+          "/api/v1/mcp-x_y~z",
+          "/a%20b",
+          "/a:b@c!$&'()*+,;=",
+          "/m cp",
+          "//mcp",
+          "/mcp\\x"
+        })
     void may_be_any_plain_path(String path) {
       assertThat(withPath(path).mcpPath()).isEqualTo(path);
     }

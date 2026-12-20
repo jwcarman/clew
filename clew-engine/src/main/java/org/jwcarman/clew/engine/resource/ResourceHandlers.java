@@ -16,33 +16,29 @@
 package org.jwcarman.clew.engine.resource;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
-import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
-import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.CacheScope;
-import org.jwcarman.clew.model.ListResourceTemplatesResult;
-import org.jwcarman.clew.model.ListResourcesResult;
-import org.jwcarman.clew.model.ReadResourceResult;
-import org.jwcarman.clew.model.Resource;
-import org.jwcarman.clew.model.ResourceTemplate;
 import org.jwcarman.clew.model.ResultType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.jwcarman.clew.model.resource.ListResourceTemplatesResult;
+import org.jwcarman.clew.model.resource.ListResourcesResult;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.Resource;
+import org.jwcarman.clew.model.resource.ResourceTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -54,7 +50,6 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class ResourceHandlers {
 
-  private static final Logger LOG = LoggerFactory.getLogger(ResourceHandlers.class);
   private static final String READ_METHOD = "resources/read";
 
   private final ResourceRegistry resources;
@@ -105,44 +100,12 @@ public final class ResourceHandlers {
         resources.resources().stream().map(RegisteredResource::invoker).toList();
     List<HandlerInvoker> templateInvokers =
         resources.templates().stream().map(RegisteredResourceTemplate::invoker).toList();
-    // When every gate is visible to all the one prebuilt node is the answer, as it always was.
-    boolean resourcesVisible = VisibleList.allVisible(resourceInvokers);
-    boolean templatesVisible = VisibleList.allVisible(templateInvokers);
     registry.register(
-        "resources/list",
-        (params, ctx, sink) -> {
-          Pagination.requireNoCursor(params);
-          return resourcesVisible
-              ? listResult
-              : VisibleList.of(listResult, "resources", resourceInvokers, ctx.identity());
-        });
+        "resources/list", VisibleList.handler(listResult, "resources", resourceInvokers));
     registry.register(
         "resources/templates/list",
-        (params, ctx, sink) -> {
-          Pagination.requireNoCursor(params);
-          return templatesVisible
-              ? templatesResult
-              : VisibleList.of(
-                  templatesResult, "resourceTemplates", templateInvokers, ctx.identity());
-        });
-    registry.register(
-        READ_METHOD,
-        MethodHandler.withTarget(
-            this::read,
-            (params, ctx) -> {
-              // The entry read chooses for this caller; if the caller may see none, the entry it
-              // was refused, so the refusal is still observed and audited. Only the observation
-              // names it: the response is the unknown-resource error either way.
-              JsonNode uri = params == null ? null : params.get("uri");
-              if (uri == null || !uri.isString()) {
-                return Optional.empty();
-              }
-              String requested = uri.asString();
-              return resources
-                  .resolve(requested, invoker -> invoker.permits(ctx.identity()))
-                  .or(() -> resources.resolve(requested, _ -> true))
-                  .map(ResourceMatch::target);
-            }));
+        VisibleList.handler(templatesResult, "resourceTemplates", templateInvokers));
+    registry.register(READ_METHOD, this::read);
   }
 
   private ListResourcesResult listResourcesResult() {
@@ -200,20 +163,27 @@ public final class ResourceHandlers {
     // a hidden static resource lets a template that matches its URI answer. Matching asks what the
     // caller may see; only the match that answers is asked to admit the call, so a hidden resource
     // a template stands in for is not reported as a refused call.
+    Optional<ResourceMatch> visible =
+        resources.resolve(uri, invoker -> invoker.permits(ctx.identity()));
+    // The request is observed by the entry that answers this caller; if the caller may see none,
+    // by the entry it was refused, so the refusal is still observed and audited. Only the
+    // observation names it: the response is the unknown-resource error either way.
+    visible
+        .or(() -> resources.resolve(uri, _ -> true))
+        .ifPresent(found -> replay.observations().targetNamed(found.target()));
     ResourceMatch match =
-        resources
-            .resolve(uri, invoker -> invoker.permits(ctx.identity()))
+        visible
             .filter(found -> found.invoker().admits(ctx.identity()))
             .orElseThrow(() -> notFound(READ_METHOD, uri));
     String label = match.label();
     ReplayRequest request = ReplayRequest.of(READ_METHOD, uri, wire.createObjectNode(), params);
-    Round round = replay.begin(request, ctx);
+    Round round = replay.begin(request, ctx, false);
     HandlerContext context =
         new HandlerContext(
             ctx.identity(),
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
-            Character.toUpperCase(label.charAt(0)) + label.substring(1),
+            HandlerFailures.capitalised(label),
             wire,
             round);
     return execute(match, uri, request, round, ctx, context);
@@ -241,13 +211,13 @@ public final class ResourceHandlers {
       // Reading the returned list is still the resource's code: a list that throws is its failure.
       problem = contentsProblem(value);
     } catch (RuntimeException e) {
-      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false);
+      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false, null);
       if (settled.isPresent()) {
         return settled.get();
       }
       throw failures.toProtocolFailure(label, e);
     }
-    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true);
+    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true, null);
     if (settled.isPresent()) {
       return settled.get();
     }
@@ -292,25 +262,11 @@ public final class ResourceHandlers {
    * clew's own, so clew's mapper writes it.
    */
   private JsonRpcException notFound(String label, String uri) {
-    return failures.fromClewProtocolError(label, ProtocolError.resourceNotFound(uri));
+    return failures.fromClewProtocolError(
+        label, ProtocolError.invalidParams("Resource not found").withData(Map.of("uri", uri)));
   }
 
-  /**
-   * Maps and serializes the result. A failure here (a value the application mapper cannot write,
-   * such as a {@code _meta} value, or a clew bug) is not a protocol error the resource chose, so it
-   * is an internal error and its text never reaches the client.
-   */
   private JsonNode render(String uri, Object value, String mimeType, String label) {
-    try {
-      ReadResourceResult result = mapper.map(value, uri, mimeType);
-      return wire.valueToTree(result);
-    } catch (RuntimeException e) {
-      LOG.warn(
-          "The result of {} could not be written; the client was told only \"{}\"",
-          label,
-          ErrorCodes.INTERNAL_ERROR_MESSAGE,
-          e);
-      throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
-    }
+    return HandlerFailures.write(label, () -> wire.valueToTree(mapper.map(value, uri, mimeType)));
   }
 }

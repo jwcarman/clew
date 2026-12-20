@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.engine.task;
 
-import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,11 +41,11 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>{@code issuer} is null when the identity has none; {@code claims} is an object, written in key
  * order. A claim holds one of the kinds {@link ClewIdentity} allows, and each kind has one JSON
  * form that every store gives back as the same kind: a {@code String} is a string, a {@code
- * Boolean} a boolean, a {@code Long} or {@code BigInteger} an integral number (read back as a
- * {@code Long}, or a {@code BigInteger} beyond its range), a {@code Double} a fractional number
- * (read back as a {@code Double}, {@code 2.0} included), and a {@code List<String>} an array of
- * strings. An anonymous task has no {@code identity} attribute. Reading tolerates a missing {@code
- * issuer} or {@code claims}, and drops claims whose value is null; any other shape is malformed.
+ * Boolean} a boolean, a {@code Long} an integral number (read back as a {@code Long}), a {@code
+ * Double} a fractional number (read back as a {@code Double}, {@code 2.0} included), and a {@code
+ * List<String>} an array of strings. An anonymous task has no {@code identity} attribute. Reading
+ * tolerates a missing {@code issuer} or {@code claims}, and drops claims whose value is null; any
+ * other shape is malformed.
  *
  * <p><strong>Internal</strong>: not part of clew's API; it may change in any minor version, without
  * notice.
@@ -110,7 +109,6 @@ public final class TaskIdentity {
       case String text -> claims.put(name, text);
       case Boolean flag -> claims.put(name, flag);
       case Long number -> claims.put(name, number);
-      case BigInteger big -> claims.put(name, big);
       case Double number -> claims.put(name, number);
       case List<?> strings -> {
         ArrayNode array = claims.putArray(name);
@@ -154,11 +152,12 @@ public final class TaskIdentity {
 
   /**
    * A claim's Java value, one kind per JSON kind whatever node the store gave back: a string is a
-   * {@code String}, a boolean a {@code Boolean}, an integral number a {@code Long} (a {@code
-   * BigInteger} beyond its range), any other number a {@code Double}, and an array of strings a
-   * {@code List<String>}.
+   * {@code String}, a boolean a {@code Boolean}, an integral number within {@code Long}'s range a
+   * {@code Long}, any other number a {@code Double}, and an array of strings a {@code
+   * List<String>}.
    *
-   * @throws IllegalStateException for any other shape, which {@link #attributes} never writes
+   * @throws IllegalStateException for any other shape, an integer beyond {@code Long} among them,
+   *     which {@link #attributes} never writes
    */
   private static Object claimValue(JsonNode value) {
     if (value.isString()) {
@@ -168,7 +167,10 @@ public final class TaskIdentity {
       return value.booleanValue();
     }
     if (value.isIntegralNumber()) {
-      return value.canConvertToLong() ? (Object) value.longValue() : value.bigIntegerValue();
+      if (!value.canConvertToLong()) {
+        throw new IllegalStateException(MALFORMED);
+      }
+      return value.longValue();
     }
     if (value.isNumber()) {
       return value.doubleValue();

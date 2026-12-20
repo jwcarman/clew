@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -30,10 +31,10 @@ import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.completion.RegisteredCompletion;
@@ -52,10 +53,10 @@ import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
-import org.jwcarman.clew.model.Implementation;
-import org.jwcarman.clew.model.ProtocolVersion;
-import org.jwcarman.clew.model.ServerCapabilities;
 import org.jwcarman.clew.model.SpecSchema;
+import org.jwcarman.clew.model.server.Implementation;
+import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.jwcarman.clew.model.server.ServerCapabilities;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -71,20 +72,20 @@ class DiscoverHandlerTest {
           new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
 
   public static class Tools {
-    @ClewTool
+    @ClewTool(description = "Ping")
     public String ping() {
       return "pong";
     }
   }
 
   public static class Prompts {
-    @ClewPrompt
+    @ClewPrompt(description = "Hello")
     public String hello() {
       return "Hello";
     }
 
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }
@@ -97,7 +98,7 @@ class DiscoverHandlerTest {
   }
 
   public static class Resources {
-    @ClewResource(uri = "test://readme")
+    @ClewResource(uri = "test://readme", description = "Readme")
     public String readme() {
       return "Read me";
     }
@@ -115,7 +116,7 @@ class DiscoverHandlerTest {
     MethodRegistry methods = new MethodRegistry();
     new DiscoverHandler(info, capabilities, json, instructions).registerWith(methods);
     RecordingSink sink = new RecordingSink();
-    new ClewEngine(methods)
+    TestEngines.engine(methods)
         .handle(
             new JsonRpcRequest(
                 json.getNodeFactory().numberNode(1), "server/discover", json.readTree("{}")),
@@ -138,7 +139,8 @@ class DiscoverHandlerTest {
             sig,
             new ToolSchemaGenerator(json).inputSchema(sig),
             null,
-            new HandlerInvoker(sig.handler(), new Tools(), json)));
+            new HandlerInvoker(sig.handler(), new Tools(), json),
+            null));
     return tools;
   }
 

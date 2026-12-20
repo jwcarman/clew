@@ -15,8 +15,8 @@
  */
 package org.jwcarman.clew.task.tck.memory;
 
-import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskRecord;
@@ -27,26 +27,19 @@ import tools.jackson.databind.node.JsonNodeFactory;
 
 class InMemoryTaskStoreContractTest extends TaskStoreContract {
 
-  private final MovableClock clock = new MovableClock(Clock.systemUTC().instant());
-  private final TaskStore store = new InMemoryTaskStore(clock);
+  private final TaskStore store = new InMemoryTaskStore();
 
   @Override
   protected TaskStore store() {
     return store;
   }
 
-  @Override
-  protected Clock clock() {
-    return clock;
-  }
-
   /**
-   * The store sweeps on a create at least a minute after its last sweep: the clock moves on a
-   * minute, and a task of no one's is created.
+   * The store sweeps on a create at least a minute after its last sweep, judged by the created
+   * task's creation time: a task of no one's is created a minute from now.
    */
   @Override
   protected void sweep() {
-    clock.advance(Duration.ofMinutes(1));
     JsonNodeFactory nodes = JsonNodeFactory.instance;
     TaskRequest request =
         new TaskRequest(
@@ -56,7 +49,7 @@ class InMemoryTaskStoreContractTest extends TaskStoreContract {
             null,
             nodes.objectNode(),
             TakeoverPolicy.RESUME,
-            clock.instant(),
+            Instant.now().plus(Duration.ofMinutes(1)),
             Duration.ofHours(1));
     store.create(TaskRecord.of("sweeper", "exec-sweeper", request, nodes.arrayNode()));
   }

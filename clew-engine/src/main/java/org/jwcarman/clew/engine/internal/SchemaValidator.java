@@ -21,6 +21,7 @@ import com.networknt.schema.ExecutionContext;
 import com.networknt.schema.ExecutionContextCustomizer;
 import com.networknt.schema.OutputFormat;
 import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaException;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SchemaRegistryConfig;
 import com.networknt.schema.dialect.Dialect;
@@ -36,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.jwcarman.clew.engine.LogSafe;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -44,19 +46,14 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>Compiling never touches the network or the file system: a {@code $ref} that is not inside the
  * schema itself fails compilation, as does a reference to a missing local definition or a {@code
- * pattern} the JDK cannot compile. {@code format} is asserted, not just annotated. All patterns of
- * one validation share one step budget (see {@link BudgetedPatterns}); running out is the violation
- * {@value #TOO_COSTLY}, never a silent pass. The work of one validation is bounded too: it stops
- * once one list of errors reaches {@value #MAX_ERRORS}, or {@value #MAX_WORK} errors were built in
- * all ({@value #TOO_MANY}), and a check that overflows the stack is {@value #TOO_LARGE}. Messages
- * are in English, whatever the default locale.
+ * pattern} the JDK cannot compile. {@code format} is asserted, not just annotated. Patterns are the
+ * developer's and run as written. The work of one validation is bounded: it stops once one list of
+ * errors reaches {@value #MAX_ERRORS}, or {@value #MAX_WORK} errors were built in all ({@value
+ * #TOO_MANY}). Messages are in English, whatever the default locale.
  *
  * <p>A compiled validator is immutable and thread-safe.
  */
 public final class SchemaValidator {
-
-  /** The message of a call whose patterns ran out of their step budget. */
-  public static final String TOO_COSTLY = "pattern too costly to evaluate";
 
   /** The message of a number too large for a double, which parses as infinity. */
   public static final String OUT_OF_RANGE = "number is out of range";
@@ -66,9 +63,6 @@ public final class SchemaValidator {
    * value cannot exhaust memory or time; the violations found until then follow it.
    */
   public static final String TOO_MANY = "too many violations; checking stopped";
-
-  /** The message of a call whose check overflowed the stack (a huge value for some formats). */
-  public static final String TOO_LARGE = "value too large to check";
 
   /**
    * The most errors one list of a validation holds before the validation stops with {@value
@@ -92,7 +86,6 @@ public final class SchemaValidator {
   /** The most characters of one violation line {@link #describe(List)} keeps. */
   public static final int MAX_LINE_LENGTH = 200;
 
-  private static final String PATTERN = "pattern";
   private static final String CONST = "const";
   private static final String TYPE = "type";
 
@@ -117,28 +110,17 @@ public final class SchemaValidator {
       };
 
   private final Schema schema;
-  private final long budget;
 
-  private SchemaValidator(Schema schema, long budget) {
+  private SchemaValidator(Schema schema) {
     this.schema = schema;
-    this.budget = budget;
   }
 
   /**
-   * Compiles {@code schema} with the default pattern budget.
+   * Compiles {@code schema}.
    *
    * @throws IllegalArgumentException saying why the schema cannot be used
    */
   public static SchemaValidator compile(JsonNode schema) {
-    return compile(schema, BudgetedPatterns.BUDGET);
-  }
-
-  /**
-   * Compiles {@code schema} with all the patterns of one call limited to {@code budget} character
-   * reads between them.
-   */
-  static SchemaValidator compile(JsonNode schema, long budget) {
-    BudgetedPatterns patterns = new BudgetedPatterns();
     SchemaRegistry registry =
         SchemaRegistry.withDefaultDialect(
             DIALECT,
@@ -148,7 +130,6 @@ public final class SchemaValidator {
                     .schemaLoader(SchemaLoader.builder().build())
                     .schemaRegistryConfig(
                         SchemaRegistryConfig.builder()
-                            .regularExpressionFactory(patterns)
                             .formatAssertionsEnabled(true)
                             .pathType(PathType.JSON_POINTER)
                             .locale(Locale.ENGLISH)
@@ -158,17 +139,10 @@ public final class SchemaValidator {
       compiled = registry.getSchema(schema);
       // References resolve lazily; resolve them all now, so a bad one fails here, not on a call.
       compiled.initializeValidators();
-    } catch (RuntimeException e) {
-      patterns.compiled();
+    } catch (SchemaException | IllegalArgumentException | JacksonException e) {
       throw new IllegalArgumentException("the validator rejects the schema: " + e.getMessage(), e);
     }
-    patterns.compiled();
-    List<String> invalid = patterns.invalid();
-    if (!invalid.isEmpty()) {
-      throw new IllegalArgumentException(
-          "the schema has a pattern the JDK cannot compile: " + String.join(", ", invalid));
-    }
-    return new SchemaValidator(compiled, budget);
+    return new SchemaValidator(compiled);
   }
 
   /**
@@ -177,32 +151,27 @@ public final class SchemaValidator {
    * mismatches of its alternatives, which only repeat it, are left out.
    *
    * <p>Several things fail closed whatever the schema says. A number too large for a double (such
-   * as {@code 1e400}, which parses as infinity) is {@value #OUT_OF_RANGE}. All patterns of one call
-   * share one step budget; when it runs out, the call has one {@value #TOO_COSTLY} violation,
-   * first, in place of the pattern mismatches it caused, even where the pattern sat under {@code
-   * not}, {@code patternProperties} or {@code if}. A call that fills one list of errors (its own or
-   * a branch's) to {@value #MAX_ERRORS}, or builds {@value #MAX_WORK} errors in all, stops: {@value
-   * #TOO_MANY} comes first, then what was found until then. A check that overflows the stack makes
-   * the call's only violation {@value #TOO_LARGE}.
+   * as {@code 1e400}, which parses as infinity) is {@value #OUT_OF_RANGE}; so is a number the
+   * library cannot convert to compare with a bound (such as {@code 1e19} against an integer {@code
+   * minimum}), which makes that the call's only violation. A call that fills one list of errors
+   * (its own or a branch's) to {@value #MAX_ERRORS}, or builds {@value #MAX_WORK} errors in all,
+   * stops: {@value #TOO_MANY} comes first, then what was found until then.
    */
   public List<SchemaViolation> validate(JsonNode instance) {
     Bounded context = new Bounded();
     List<Error> errors = context.getErrors();
-    boolean exhausted;
     boolean stopped = false;
-    BudgetedPatterns.Budget outer = BudgetedPatterns.begin(budget);
     try {
       schema.validate(context, instance, OutputFormat.DEFAULT, AS_IS);
     } catch (TooManyErrors _) {
       stopped = true;
-    } catch (StackOverflowError _) {
-      // Thrown by networknt's own recursive format checks (hostname, uri-template) on a huge value.
-      return List.of(new SchemaViolation("", TOO_LARGE));
-    } finally {
-      exhausted = BudgetedPatterns.end(outer);
+    } catch (JacksonException _) {
+      // networknt converts a number to compare it with a bound, which fails past a long's range
+      // (1e19 against an integer minimum, say).
+      return List.of(new SchemaViolation("", OUT_OF_RANGE));
     }
     boolean nonFinite = hasNonFinite(instance);
-    if (errors.isEmpty() && !exhausted && !nonFinite && !stopped) {
+    if (errors.isEmpty() && !nonFinite && !stopped) {
       return List.of();
     }
     if (errors.size() > MAX_ERRORS) {
@@ -213,9 +182,7 @@ public final class SchemaValidator {
     Set<String> alternatives = alternativePaths(errors);
     List<SchemaViolation> violations = new ArrayList<>(errors.size() + 2);
     for (Error error : errors) {
-      if (!(exhausted && PATTERN.equals(error.getKeyword()))
-          && !underAlternative(error, alternatives)
-          && !nonFiniteType(error)) {
+      if (!underAlternative(error, alternatives) && !nonFiniteType(error)) {
         violations.add(new SchemaViolation(pointer(error), error.getMessage()));
       }
     }
@@ -224,9 +191,6 @@ public final class SchemaValidator {
     }
     if (stopped) {
       violations.addFirst(new SchemaViolation("", TOO_MANY));
-    }
-    if (exhausted) {
-      violations.addFirst(new SchemaViolation(firstPatternPointer(errors), TOO_COSTLY));
     }
     return List.copyOf(violations);
   }
@@ -242,18 +206,6 @@ public final class SchemaValidator {
       }
     }
     return alternatives;
-  }
-
-  /**
-   * The pointer of the first pattern mismatch in {@code errors}, or the root when there is none.
-   */
-  private static String firstPatternPointer(List<Error> errors) {
-    for (Error error : errors) {
-      if (PATTERN.equals(error.getKeyword())) {
-        return pointer(error);
-      }
-    }
-    return "";
   }
 
   /** Whether {@code node} is, or holds, a number that is not finite. */
@@ -297,14 +249,22 @@ public final class SchemaValidator {
     return true;
   }
 
+  /** Whether {@code node} is a number a double cannot hold, such as {@code 1E+999999999}. */
   private static boolean isNonFinite(JsonNode node) {
-    return node.isFloatingPointNumber() && !Double.isFinite(node.doubleValue());
+    if (!node.isFloatingPointNumber()) {
+      return false;
+    }
+    try {
+      return !Double.isFinite(node.doubleValue());
+    } catch (JacksonException _) {
+      // A decimal past a double's range refuses to convert rather than becoming infinity.
+      return true;
+    }
   }
 
   /** A type mismatch reported for a non-finite number, which {@value #OUT_OF_RANGE} replaces. */
   private static boolean nonFiniteType(Error error) {
-    JsonNode instance = error.getInstanceNode();
-    return TYPE.equals(error.getKeyword()) && instance != null && isNonFinite(instance);
+    return TYPE.equals(error.getKeyword()) && isNonFinite(error.getInstanceNode());
   }
 
   /**

@@ -15,8 +15,10 @@
  */
 package org.jwcarman.clew.http;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -35,6 +37,7 @@ import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
@@ -54,6 +57,10 @@ import tools.jackson.databind.json.JsonMapper;
 final class TestEngines {
 
   static final JsonMapper JSON = JsonMapper.builder().build();
+
+  /** The settings the properties bind by default: loopback origins, 4 MiB bodies, five minutes. */
+  static final ClewHttpSettings SETTINGS =
+      new ClewHttpSettings(List.of(), 4 * 1024 * 1024, Duration.ofMinutes(5));
 
   /** The replay the tools, and the hand-registered methods that build a context, run in. */
   static final Replay REPLAY =
@@ -81,54 +88,49 @@ final class TestEngines {
 
   /** Tools the transport tests call. */
   public static class Tools {
-    @ClewTool
-    public String greet(String name) {
+    @ClewTool(description = "Greet")
+    public String greet(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
 
-    @ClewTool
+    @ClewTool(description = "Boom")
     public String boom() {
       throw new ClewToolException("kaboom");
     }
 
-    /** Fails with an {@link Error}, which must take the transport's error path. */
-    @ClewTool
-    public String failsAssertion() {
-      throw new AssertionError("an Error from a tool");
-    }
-
     /** Reports the propagated caller and the name of the thread the tool runs on. */
-    @ClewTool
+    @ClewTool(description = "Who am i")
     public String whoAmI() {
       return CALLER.get() + " on " + Thread.currentThread().getName();
     }
 
     /** Reports the identity the handler's context carries, claims included. */
-    @ClewTool
+    @ClewTool(description = "Who is")
     public String whoIs(ClewContext ctx) {
       return ctx.identity() + " " + ctx.identity().claims();
     }
 
     /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */
-    @ClewTool
+    @ClewTool(description = "Stray interrupt")
     public String strayInterrupt() {
       throw new IllegalStateException(new InterruptedException("not a cancellation"));
     }
 
     /** Mirrors its argument into the {@code Mcp-Param-Region} header. */
-    @ClewTool
-    public String route(@ClewParam(header = "Region") String region) {
+    @ClewTool(description = "Route")
+    public String route(
+        @Schema(description = "The region") @ClewParam(header = "Region") String region) {
       return "routed to " + region;
     }
 
     /** Asks the user a question, which a client without the elicitation capability cannot get. */
-    @ClewTool
+    @ClewTool(description = "Ask")
     public String ask(ClewContext ctx) {
-      return ctx.elicitOrThrow("user_name", "What is your name?", Name.class).name();
+      return ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow().name();
     }
 
     /** Reports two progress steps, then answers. */
-    @ClewTool
+    @ClewTool(description = "Progress")
     public String progress(ClewContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2).withMessage("half"));
       ctx.progress(Progress.of(2).withTotal(2));
@@ -139,7 +141,7 @@ final class TestEngines {
      * Reports progress, waits until the response has switched to SSE, reports again, then answers
      * whether anything interrupted it: the switch must not.
      */
-    @ClewTool
+    @ClewTool(description = "Slow progress")
     public String slowProgress(ClewContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       boolean interrupted = false;
@@ -171,18 +173,24 @@ final class TestEngines {
    * Returns an engine with the tools, {@code test/notify}, {@code test/principal} (echoes the
    * context's principal), {@code test/param-headers} (echoes the context's {@code Mcp-Param-*}
    * headers), {@code test/fail}, {@code test/error}, {@code test/notify-then-error} (notifies, then
-   * fails with an {@link Error}) and the extras.
+   * fails with an exception that leaves the engine) and the extras.
    */
   static ClewEngine create(Consumer<MethodRegistry> extras) {
-    return create(extras, null);
+    return create(extras, null, ClewObservations.NOOP);
   }
 
   /** Like {@link #create(Consumer)}, with an engine that adds {@code serverInfo} to responses. */
   static ClewEngine create(JsonNode serverInfo) {
-    return create(methods -> {}, serverInfo);
+    return create(methods -> {}, serverInfo, ClewObservations.NOOP);
   }
 
-  private static ClewEngine create(Consumer<MethodRegistry> extras, JsonNode serverInfo) {
+  /** Like {@link #create()}, with an engine that observes each request in {@code observations}. */
+  static ClewEngine create(ClewObservations observations) {
+    return create(methods -> {}, null, observations);
+  }
+
+  private static ClewEngine create(
+      Consumer<MethodRegistry> extras, JsonNode serverInfo, ClewObservations observations) {
     MethodRegistry methods = new MethodRegistry();
     ToolRegistry tools = new ToolRegistry();
     ToolSchemaGenerator schemas = new ToolSchemaGenerator(JSON);
@@ -198,7 +206,8 @@ final class TestEngines {
             translators,
             new HandlerFailures(translators, JSON, JSON),
             JSON,
-            REPLAY)
+            REPLAY,
+            new ToolHandlers.Options(null, true))
         .registerWith(methods);
     methods.register(
         "test/notify",
@@ -222,17 +231,17 @@ final class TestEngines {
     methods.register(
         "test/error",
         (params, ctx, sink) -> {
-          throw new AssertionError("an Error, not an Exception");
+          throw new IllegalStateException("a handler that broke");
         });
     methods.register(
         "test/notify-then-error",
         (params, ctx, sink) -> {
           sink.notify(
               new JsonRpcNotification("notifications/progress", JSON.readTree("{\"progress\":1}")));
-          throw new AssertionError("an Error after the stream switched to SSE");
+          throw new IllegalStateException("a handler that broke after the stream switched to SSE");
         });
     extras.accept(methods);
-    return new ClewEngine(methods, serverInfo);
+    return new ClewEngine(methods, serverInfo, observations);
   }
 
   static ClewEngine create() {
@@ -245,6 +254,7 @@ final class TestEngines {
         sig,
         schemas.inputSchema(sig),
         schemas.outputSchema(sig).orElse(null),
-        new HandlerInvoker(sig.handler(), bean, JSON));
+        new HandlerInvoker(sig.handler(), bean, JSON),
+        null);
   }
 }

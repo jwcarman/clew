@@ -15,9 +15,11 @@
  */
 package org.jwcarman.clew.oauth2;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.servlet.ServletContext;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -28,6 +30,7 @@ import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /** {@link ClewOAuth2Configurer#verify} on chains it was never applied to. */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -130,6 +133,46 @@ class ChainVerificationTest {
           .hasMessageContaining("could not be evaluated")
           .hasMessageContaining("UnsupportedOperationException")
           .hasMessageContaining("order the chain that applies it ahead");
+    }
+  }
+
+  private static SecurityFilterChain guarded(RequestMatcher matcher) {
+    return new DefaultSecurityFilterChain(
+        matcher, new McpAuthenticationFilter("/api/mcp", (request, response, failure) -> {}));
+  }
+
+  private static boolean endsWithSlash(HttpServletRequest request) {
+    return request.getRequestURI().endsWith("/");
+  }
+
+  @Nested
+  class Startup_succeeds {
+
+    @Test
+    void when_the_matching_chain_holds_the_filter_for_the_path() {
+      assertThatCode(() -> configurer.verify(List.of(guarded(AnyRequestMatcher.INSTANCE)), null))
+          .doesNotThrowAnyException();
+    }
+  }
+
+  @Nested
+  class Both_paths_are_checked {
+
+    @Test
+    void the_path_without_a_trailing_slash_must_be_guarded() {
+      List<SecurityFilterChain> chains = List.of(guarded(ChainVerificationTest::endsWithSlash));
+
+      assertFails(chains, "No SecurityFilterChain matches");
+    }
+
+    @Test
+    void the_path_with_a_trailing_slash_must_be_guarded() {
+      List<SecurityFilterChain> chains =
+          List.of(
+              new DefaultSecurityFilterChain(ChainVerificationTest::endsWithSlash),
+              guarded(AnyRequestMatcher.INSTANCE));
+
+      assertFails(chains, "does not apply ClewOAuth2Configurer");
     }
   }
 }

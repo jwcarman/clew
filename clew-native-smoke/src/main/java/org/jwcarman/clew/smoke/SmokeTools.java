@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.specular.TypeRef;
@@ -41,24 +40,28 @@ public class SmokeTools {
   /** A step result, named only in {@link #tally}'s body. */
   public record Receipt(String id, int total) {}
 
-  /** How the user feels: an enum component of {@link Answer}. */
+  /**
+   * How the user feels: an enum component of {@link Answer}. A constant's {@code @Schema(title)} is
+   * read reflectively from its field, so the native image must keep it.
+   */
   public enum Mood {
+    @Schema(title = "Calm")
     CALM,
     BUSY
   }
 
   /** An elicited answer, named only in {@link #ask}'s body. */
   public record Answer(
-      Mood mood, @ClewParam(title = "Your name") String name, @Size(max = 8) String nickname) {}
+      Mood mood, @Schema(title = "Your name") String name, @Size(max = 8) String nickname) {}
 
   /**
    * A task with two steps: the first journals a {@code List<Receipt>} through a {@link TypeRef},
    * the second a {@link Receipt}. Neither type appears in the signature.
    */
   @ClewTask
-  @ClewTool(name = "tally", description = "Tallies receipts, as a task")
+  @ClewTool(description = "Tallies receipts, as a task")
   public String tally(
-      @ClewParam(description = "How many receipts to tally") int count, ClewContext ctx) {
+      @Schema(description = "How many receipts to tally") int count, ClewContext ctx) {
     List<Receipt> items =
         ctx.step(
             "items",
@@ -80,23 +83,25 @@ public class SmokeTools {
   }
 
   /** Elicits an {@link Answer} and echoes it. */
-  @ClewTool(name = "ask", description = "Asks how the user is and echoes the answer")
+  @ClewTool(description = "Asks how the user is and echoes the answer")
   public String ask(ClewContext ctx) {
-    Answer answer = ctx.elicitOrThrow("answer", "How are you?", Answer.class);
+    Answer answer = ctx.elicit("answer", "How are you?", Answer.class).orElseThrow();
     return "mood %s name %s nickname %s".formatted(answer.mood(), answer.name(), answer.nickname());
   }
 
   /** Jakarta, Swagger and nullability keywords on plain parameters. */
-  @ClewTool(name = "check_in", description = "Checks in with a code and a label")
+  @ClewTool(description = "Checks in with a code and a label")
   public String checkIn(
-      @Pattern(regexp = "[a-z]+", flags = Pattern.Flag.CASE_INSENSITIVE) String code,
-      @Schema(maxLength = 8) String label,
-      @Nullable String note) {
+      @Schema(description = "The code")
+          @Pattern(regexp = "[a-z]+", flags = Pattern.Flag.CASE_INSENSITIVE)
+          String code,
+      @Schema(maxLength = 8, description = "The label") String label,
+      @Schema(description = "The note") @Nullable String note) {
     return "checked in %s as %s (%s)".formatted(code, label, note);
   }
 
   /** Always fails; {@link SmokeErrors} translates the exception. */
-  @ClewTool(name = "refuse", description = "Always refuses")
+  @ClewTool(description = "Always refuses")
   public String refuse() {
     throw new SmokeErrors.SmokeException("not today");
   }

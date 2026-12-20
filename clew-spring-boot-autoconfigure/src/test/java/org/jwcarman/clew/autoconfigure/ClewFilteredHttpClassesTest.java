@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +38,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewHttpSettings;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.web.servlet.DispatcherServlet;
@@ -61,7 +62,7 @@ class ClewFilteredHttpClassesTest {
   /** A tool bean. */
   public static class Greeter {
     @ClewTool(description = "Says hello")
-    public String greet(String name) {
+    public String greet(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }

@@ -38,9 +38,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  native-conformance:
+  native:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [conformance, jdbc, redis, stdio]
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,86 +65,18 @@ jobs:
         with:
           node-version: 'lts/*'
 
-      - name: Run the native conformance leg
-        run: ./native-acceptance.sh --no-mise --leg conformance
+      - name: Run the native ${{ matrix.leg }} leg
+        run: ./native-acceptance.sh --no-mise --leg ${{ matrix.leg }}
 
-      - name: Upload the conformance app log
+      - name: Upload the logs and reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-conformance-app-log
+          name: native-${{ matrix.leg }}
           path: |
             target/native-acceptance
             clew-conformance/target/conformance-app.log
-          if-no-files-found: ignore
-          retention-days: 5
-
-  native-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        store: [jdbc, redis]
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up GraalVM (Liberica NIK 25)
-        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
-        with:
-          distribution: 'liberica'
-          java-version: '25'
-          cache: 'maven'
-          # Avoids the GitHub API rate limit when the action resolves the distribution.
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Run the native smoke leg
-        env:
-          STORE: ${{ matrix.store }}
-        run: ./native-acceptance.sh --no-mise --leg "${STORE}"
-
-      - name: Upload the smoke app log
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-smoke-${{ matrix.store }}-app-log
-          path: |
-            target/native-acceptance
             clew-native-smoke/target/native-smoke.log
-          if-no-files-found: ignore
-          retention-days: 5
-
-  native-stdio:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up GraalVM (Liberica NIK 25)
-        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
-        with:
-          distribution: 'liberica'
-          java-version: '25'
-          cache: 'maven'
-          # Avoids the GitHub API rate limit when the action resolves the distribution.
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Run the native stdio leg
-        run: ./native-acceptance.sh --no-mise --leg stdio
-
-      - name: Upload the subprocess test reports
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-stdio-reports
-          path: |
-            target/native-acceptance
             clew-stdio-it/target/failsafe-reports
           if-no-files-found: ignore
           retention-days: 5

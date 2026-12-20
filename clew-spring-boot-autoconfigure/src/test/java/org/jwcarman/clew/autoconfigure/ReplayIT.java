@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
@@ -48,10 +49,9 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.WebApplicationType;
@@ -175,7 +175,7 @@ class ReplayIT {
   public record Who(String name) {}
 
   /** A form field whose title comes from a property placeholder. */
-  public record Titled(@ClewParam(title = "${clew.test.form-title}") String name) {}
+  public record Titled(@Schema(title = "${clew.test.form-title}") String name) {}
 
   /** What the user is asked for next. */
   public record Day(String day) {}
@@ -191,55 +191,55 @@ class ReplayIT {
 
     @ClewTool(description = "Asks who")
     public String ask(ClewContext ctx) {
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       return "Hello, " + who.name();
     }
 
     @ClewTool(description = "Asks for a titled field")
     public String askTitled(ClewContext ctx) {
-      return ctx.elicitOrThrow("titled", "Your name?", Titled.class).name();
+      return ctx.elicit("titled", "Your name?", Titled.class).orElseThrow().name();
     }
 
     @ClewTool(description = "Asks twice, with a step between")
     public String multi(ClewContext ctx) {
       String first = ctx.step("first", String.class, () -> "A");
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       String second = ctx.step("second", String.class, () -> "B");
-      Day day = ctx.elicitOrThrow("day", "Which day?", Day.class);
+      Day day = ctx.elicit("day", "Which day?", Day.class).orElseThrow();
       return first + second + who.name() + day.day();
     }
 
     @ClewTool(description = "Records the key of a step that runs after the first answer")
     public String keyed(ClewContext ctx) {
-      ctx.elicitOrThrow("who", "Who are you?", Who.class);
-      ctx.step(
+      ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
+      ctx.stepWithKey(
           "charge",
           String.class,
           key -> {
             STEP_KEYS.add(key.value());
             return "charged";
           });
-      Day day = ctx.elicitOrThrow("day", "Which day?", Day.class);
+      Day day = ctx.elicit("day", "Which day?", Day.class).orElseThrow();
       return "done " + day.day();
     }
 
     @ClewTool(description = "Records a step result bigger than a small journal cap")
     public String big(ClewContext ctx) {
       ctx.step("big", String.class, () -> "x".repeat(2048));
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       return "Hello, " + who.name();
     }
 
     @ClewTool(description = "Quotes a price, asks to book at it, and books")
     public String book(ClewContext ctx) {
       Quote quote = ctx.step("quote", Quote.class, () -> new Quote(new BigDecimal("12.50")));
-      ctx.elicitOrThrow("confirm", "Book at " + quote.price() + "?", Confirm.class);
+      ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
       return "Booked at " + quote.price();
     }
 
     @ClewTool(description = "Asks who, then echoes its amount")
-    public String amount(double amount, ClewContext ctx) {
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+    public String amount(@Schema(description = "The amount") double amount, ClewContext ctx) {
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       return who.name() + " sent " + amount;
     }
 
@@ -247,7 +247,7 @@ class ReplayIT {
     public String drifty(ClewContext ctx) {
       int run = DRIFT.getAndIncrement();
       ctx.step("step-" + run, String.class, () -> "v");
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       return "Hello, " + who.name();
     }
   }
@@ -397,8 +397,8 @@ class ReplayIT {
     }
 
     @Test
-    void a_clew_param_title_resolves_its_placeholder() {
-      JsonNode request = result(main().first("ask-titled")).get("inputRequests").get("titled");
+    void a_schema_title_resolves_its_placeholder() {
+      JsonNode request = result(main().first("ask_titled")).get("inputRequests").get("titled");
 
       assertThat(request.at("/params/requestedSchema/properties/name/title").asString())
           .isEqualTo("Full name");

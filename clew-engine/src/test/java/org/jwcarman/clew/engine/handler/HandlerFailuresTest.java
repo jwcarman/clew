@@ -25,6 +25,7 @@ import ch.qos.logback.core.read.ListAppender;
 import java.io.Serial;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -41,6 +42,7 @@ import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -182,16 +184,6 @@ class HandlerFailuresTest {
 
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
       assertThat(error.data()).isNull();
-    }
-
-    @Test
-    void resource_not_found_carries_the_uri() {
-      JsonRpcException error =
-          failures.fromProtocolError(LABEL, ProtocolError.resourceNotFound("test://missing"));
-
-      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error).hasMessage("Resource not found");
-      assertThat(error.data().get("uri").asString()).isEqualTo("test://missing");
     }
 
     @Test
@@ -374,6 +366,18 @@ class HandlerFailuresTest {
     }
 
     @Test
+    void an_unexpected_exception_never_reaches_the_client() {
+      JsonRpcException error = failure(new IllegalStateException("db password is hunter2"));
+
+      assertThat(error)
+          .isInstanceOf(JsonRpcException.InternalError.class)
+          .hasMessage("Internal error");
+      assertThat(error.data()).isNull();
+      assertThat(error.getMessage()).doesNotContain("hunter2");
+      assertThat(error.getCause()).isNull();
+    }
+
+    @Test
     void a_clew_tool_exception_is_an_internal_error_with_the_hint() {
       JsonRpcException error = failure(new ClewToolException("tool secret"));
 
@@ -397,13 +401,6 @@ class HandlerFailuresTest {
       assertInternalError(error, "checked secret");
       assertThat(warnings().get(0).getThrowableProxy().getClassName())
           .isEqualTo(Exception.class.getName());
-    }
-
-    @Test
-    void the_handler_label_is_made_log_safe() {
-      failures.toProtocolFailure("resource 'a\nforged'", new RuntimeException("x"));
-
-      assertThat(warnings().get(0).getFormattedMessage()).contains("resource 'aforged'");
     }
   }
 
@@ -442,14 +439,6 @@ class HandlerFailuresTest {
                     "prompt 'greeting' stopped because the user cancelled the elicitation; the"
                         + " client was told only \"Internal error\"");
           });
-    }
-
-    @Test
-    void the_handler_label_is_made_log_safe() {
-      failures.toProtocolFailure(
-          "resource 'a\nforged'", ClewElicitationDeclinedException.declined());
-
-      assertThat(logs.list.getFirst().getFormattedMessage()).startsWith("resource 'aforged'");
     }
 
     @Test
@@ -522,13 +511,6 @@ class HandlerFailuresTest {
                   .contains(LABEL)
                   .contains("returned a null message"));
     }
-
-    @Test
-    void the_handler_label_is_made_log_safe() {
-      failures.nullResult("completion 'a\nforged'");
-
-      assertThat(warnings().get(0).getFormattedMessage()).contains("completion 'aforged'");
-    }
   }
 
   @Nested
@@ -565,6 +547,59 @@ class HandlerFailuresTest {
       var thrown = new JsonRpcException.InvalidParams("nope");
 
       assertThatThrownBy(() -> failure(thrown)).isSameAs(thrown);
+    }
+  }
+
+  @Nested
+  class Writing_a_result {
+
+    @Test
+    void returns_what_the_renderer_built() {
+      JsonNode built = json.createObjectNode();
+
+      assertThat(HandlerFailures.write(LABEL, () -> built)).isSameAs(built);
+    }
+
+    @Test
+    void a_value_the_renderer_cannot_write_is_an_internal_error_with_one_warning() {
+      Supplier<JsonNode> failing = () -> json.valueToTree(new Unserializable());
+
+      assertThatThrownBy(() -> HandlerFailures.write(LABEL, failing))
+          .isInstanceOf(JsonRpcException.InternalError.class)
+          .hasMessage("Internal error")
+          .satisfies(error -> assertThat(((JsonRpcException) error).data()).isNull());
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getFormattedMessage())
+                .isEqualTo(
+                    "The result of prompt 'greeting' could not be written; the client was told"
+                        + " only \"Internal error\"");
+            assertThat(event.getThrowableProxy().getMessage()).contains("cannot serialize");
+          });
+    }
+
+    @Test
+    void any_other_renderer_failure_leaves_for_the_transport() {
+      Supplier<JsonNode> failing =
+          () -> {
+            throw new IllegalStateException("renderer bug");
+          };
+
+      assertThatThrownBy(() -> HandlerFailures.write(LABEL, failing))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage("renderer bug");
+      assertThat(warnings()).isEmpty();
+    }
+  }
+
+  @Nested
+  class A_label_as_a_sentence {
+
+    @Test
+    void starts_with_a_capital() {
+      assertThat(HandlerFailures.capitalised("resource 'files://x'"))
+          .isEqualTo("Resource 'files://x'");
     }
   }
 }

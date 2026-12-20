@@ -25,10 +25,9 @@ import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
-import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.model.CompleteResult;
+import org.jwcarman.clew.model.completion.CompleteResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -106,10 +105,9 @@ public final class CompletionHandlers {
       throw new JsonRpcException.InvalidParams(
           "Resource '%s' has no arguments to complete".formatted(LogSafe.clientString(ref.name())));
     }
-    if (!completions.knows(ref, caller)) {
-      throw unknownRef(ref);
-    }
-    if (!completions.knows(ref, name)) {
+    List<String> argumentNames =
+        completions.argumentsVisibleTo(ref, caller).orElseThrow(() -> unknownRef(ref));
+    if (!argumentNames.contains(name)) {
       throw new JsonRpcException.InvalidParams(
           "Unknown argument '%s' of %s".formatted(LogSafe.clientString(name), ref.describe()));
     }
@@ -153,7 +151,7 @@ public final class CompletionHandlers {
             ctx.identity(),
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
-            Character.toUpperCase(label.charAt(0)) + label.substring(1),
+            HandlerFailures.capitalised(label),
             wire,
             replay.ephemeral(METHOD));
     Object value;
@@ -224,21 +222,7 @@ public final class CompletionHandlers {
     };
   }
 
-  /**
-   * Maps and serializes the result. A failure here (a value the application mapper cannot write,
-   * such as a {@code _meta} value, or a clew bug) is not a protocol error the completer chose, so
-   * it is an internal error and its text never reaches the client.
-   */
   private JsonNode render(Object value, String label) {
-    try {
-      return wire.valueToTree(mapper.map(value));
-    } catch (RuntimeException e) {
-      LOG.warn(
-          "The result of {} could not be written; the client was told only \"{}\"",
-          label,
-          ErrorCodes.INTERNAL_ERROR_MESSAGE,
-          e);
-      throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
-    }
+    return HandlerFailures.write(label, () -> wire.valueToTree(mapper.map(value)));
   }
 }

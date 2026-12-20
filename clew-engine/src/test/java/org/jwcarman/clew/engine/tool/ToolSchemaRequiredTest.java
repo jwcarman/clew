@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -24,9 +25,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.OptBoolean;
-import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -39,6 +40,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -61,9 +63,14 @@ import tools.jackson.databind.node.ObjectNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolSchemaRequiredTest {
 
-  record Address(String street, String city) {}
+  record Address(
+      @Schema(description = "The street") String street,
+      @Schema(description = "The city") String city) {}
 
-  record Person(String name, Address address, List<Address> previous) {}
+  record Person(
+      @Schema(description = "The name") String name,
+      @Schema(description = "The address") Address address,
+      @Schema(description = "The previous") List<Address> previous) {}
 
   /** An application's own annotation named {@code Nullable}, which is not one clew knows. */
   static final class Custom {
@@ -75,25 +82,63 @@ class ToolSchemaRequiredTest {
   }
 
   record Profile(
-      String name,
-      Optional<String> nickname,
-      @Nullable String jspecify,
-      @Custom.Nullable String custom,
-      int age) {}
+      @Schema(description = "The name") String name,
+      @Schema(description = "The nickname") Optional<String> nickname,
+      @Schema(description = "The jspecify") @Nullable String jspecify,
+      @Schema(description = "The custom") @Custom.Nullable String custom,
+      @Schema(description = "The age") int age) {}
 
   record Renamed(
-      @JsonProperty("temp_c") double tempC,
-      @JsonProperty(value = "wind_kph", required = true) double windKph,
-      @JsonProperty("note_text") @Nullable String noteText,
-      @JsonProperty(value = "gust_kph", isRequired = OptBoolean.FALSE) Double gustKph,
-      @JsonProperty(value = "dir", isRequired = OptBoolean.TRUE) String direction) {}
+      @Schema(description = "The temp c") @JsonProperty("temp_c") double tempC,
+      @Schema(description = "The wind kph") @JsonProperty("wind_kph") double windKph,
+      @Schema(description = "The note text") @JsonProperty("note_text") @Nullable String noteText,
+      @Schema(description = "The gust kph") @JsonProperty("gust_kph") @Nullable Double gustKph,
+      @Schema(description = "The direction") @JsonProperty("dir") String direction) {}
 
-  record Shipment(String trackingNumber, int itemCount, @JsonIgnore String secret) {}
+  record OptedOut(
+      @Schema(description = "The gust") @JsonProperty(isRequired = OptBoolean.FALSE) String gust) {}
+
+  record OptedIn(
+      @Schema(description = "The direction") @JsonProperty(isRequired = OptBoolean.TRUE)
+          String direction) {}
+
+  record Forced(
+      @Schema(description = "The wind") @JsonProperty(value = "wind", required = true)
+          String wind) {}
+
+  record OptionalForced(
+      @Schema(description = "The wind") @JsonProperty(isRequired = OptBoolean.TRUE)
+          Optional<String> wind) {}
+
+  /** The opt-out sits on the getter, not the field. */
+  public static class GetterOptOut {
+    @Schema(description = "The gust")
+    private String gust;
+
+    @JsonProperty(value = "gust", isRequired = OptBoolean.FALSE)
+    public String getGust() {
+      return gust;
+    }
+
+    public void setGust(String gust) {
+      this.gust = gust;
+    }
+  }
+
+  record Shipment(
+      @Schema(description = "The tracking number") String trackingNumber,
+      @Schema(description = "The item count") int itemCount,
+      @Schema(description = "The secret") @JsonIgnore String secret) {}
 
   /** A bean: the property is read through its getter, and annotated there. */
   public static class Bean {
+    @Schema(description = "The name")
     private String name;
+
+    @Schema(description = "The nick")
     private String nick;
+
+    @Schema(description = "The hidden")
     private String hidden;
 
     public String getName() {
@@ -123,7 +168,9 @@ class ToolSchemaRequiredTest {
     }
   }
 
-  record Node(String label, Node next) {}
+  record Node(
+      @Schema(description = "The label") String label,
+      @Schema(description = "The next") Node next) {}
 
   enum Sky {
     CLEAR,
@@ -131,47 +178,55 @@ class ToolSchemaRequiredTest {
   }
 
   record Inventory(
-      Map<String, Address> byCity,
-      Sky sky,
-      List<Address> list,
-      Address[] array,
-      OptionalInt count) {}
+      @Schema(description = "The by city") Map<String, Address> byCity,
+      @Schema(description = "The sky") Sky sky,
+      @Schema(description = "The list") List<Address> list,
+      @Schema(description = "The array") Address[] array,
+      @Schema(description = "The count") OptionalInt count) {}
 
-  record Page<T>(List<T> items, int total) {}
+  record Page<T>(
+      @Schema(description = "The items") List<T> items,
+      @Schema(description = "The total") int total) {}
 
-  record Created(String a, String b) {
+  record Created(@Schema(description = "The a") String a, @Schema(description = "The b") String b) {
     @JsonCreator
     static Created of(@JsonProperty("a") String a, @Nullable @JsonProperty("b") String b) {
       return new Created(a, b);
     }
   }
 
-  record Tagged(List<@Nullable String> tags, @Nullable String[] lines) {}
+  record Tagged(
+      @Schema(description = "The tags") List<@Nullable String> tags,
+      @Schema(description = "The lines") @Nullable String[] lines) {}
 
-  record Counted(String label, int count) {}
+  record Counted(
+      @Schema(description = "The label") String label,
+      @Schema(description = "The count") int count) {}
 
   record Mixed(
-      @JsonInclude(JsonInclude.Include.NON_NULL) String maybe,
-      @JsonInclude(JsonInclude.Include.ALWAYS) String sure,
-      String plain) {}
+      @Schema(description = "The maybe") @JsonInclude(JsonInclude.Include.NON_NULL) String maybe,
+      @Schema(description = "The sure") @JsonInclude(JsonInclude.Include.ALWAYS) String sure,
+      @Schema(description = "The plain") String plain) {}
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
-  record Lean(String a, int n) {}
+  record Lean(@Schema(description = "The a") String a, @Schema(description = "The n") int n) {}
 
-  record Homes(Optional<Address> home, @Nullable Address work) {}
+  record Homes(
+      @Schema(description = "The home") Optional<Address> home,
+      @Schema(description = "The work") @Nullable Address work) {}
 
   /** Each way a field may hold null, and two that may not. */
   record Maybe(
-      Optional<String> nick,
-      @Nullable String alert,
-      Optional<Address> home,
-      @Nullable Address work,
-      @Nullable Integer boxed,
-      int count) {}
+      @Schema(description = "The nick") Optional<String> nick,
+      @Schema(description = "The alert") @Nullable String alert,
+      @Schema(description = "The home") Optional<Address> home,
+      @Schema(description = "The work") @Nullable Address work,
+      @Schema(description = "The boxed") @Nullable Integer boxed,
+      @Schema(description = "The count") int count) {}
 
-  record Outer(Maybe inner) {}
+  record Outer(@Schema(description = "The inner") Maybe inner) {}
 
-  record Weather(@Nullable Sky sky) {}
+  record Weather(@Schema(description = "The sky") @Nullable Sky sky) {}
 
   /** A polymorphic type, which the Jackson module describes with a type-less {@code anyOf}. */
   @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
@@ -181,16 +236,21 @@ class ToolSchemaRequiredTest {
   })
   public sealed interface Shape permits Circle, Square {}
 
-  public record Circle(double radius) implements Shape {}
+  public record Circle(@Schema(description = "The radius") double radius) implements Shape {}
 
-  public record Square(double side) implements Shape {}
+  public record Square(@Schema(description = "The side") double side) implements Shape {}
 
-  record Wide(OptionalLong big, OptionalDouble ratio) {}
+  record Wide(
+      @Schema(description = "The big") OptionalLong big,
+      @Schema(description = "The ratio") OptionalDouble ratio) {}
 
-  record Kinds(int primitive, Integer wrapper) {}
+  record Kinds(
+      @Schema(description = "The primitive") int primitive,
+      @Schema(description = "The wrapper") Integer wrapper) {}
 
   /** The odd-cased getter Jackson links to its field by fixing the upper-case prefix. */
   public static class OddCased {
+    @Schema(description = "The a field")
     private String aField;
 
     @Nullable
@@ -203,18 +263,23 @@ class ToolSchemaRequiredTest {
     }
   }
 
-  abstract static class PersonMixin {
+  abstract static class OptingOutPersonMixin {
     @JsonProperty(value = "previous", isRequired = OptBoolean.FALSE)
     List<Address> previous;
   }
 
-  /** The opt-outs sit on the getter and the setter, not the field. */
+  /** The nullables sit on the getter and the setter, not the field. */
   public static class Accessors {
+    @Schema(description = "The gust")
     private String gust;
+
+    @Schema(description = "The note")
     private String note;
+
+    @Schema(description = "The id")
     private String id;
 
-    @JsonProperty(value = "gust", isRequired = OptBoolean.FALSE)
+    @Nullable
     public String getGust() {
       return gust;
     }
@@ -241,7 +306,10 @@ class ToolSchemaRequiredTest {
   }
 
   public static class Child extends Accessors {
+    @Schema(description = "The extra")
     private String extra;
+
+    @Schema(description = "The maybe")
     private String maybe;
 
     public String getExtra() {
@@ -263,129 +331,162 @@ class ToolSchemaRequiredTest {
   }
 
   static class Tools {
-    @ClewTool
-    public Person people(Person person) {
+    @ClewTool(description = "People")
+    public Person people(@Schema(description = "The person") Person person) {
       return person;
     }
 
-    @ClewTool
-    public Profile profile(Profile profile) {
+    @ClewTool(description = "Profile")
+    public Profile profile(@Schema(description = "The profile") Profile profile) {
       return profile;
     }
 
-    @ClewTool
-    public Renamed renamed(Renamed renamed) {
+    @ClewTool(description = "Opted out")
+    public String optedOut(@Schema(description = "The value") OptedOut value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Opted in")
+    public String optedIn(@Schema(description = "The value") OptedIn value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Forced")
+    public String forced(@Schema(description = "The value") Forced value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Optional forced")
+    public String optionalForced(@Schema(description = "The value") OptionalForced value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Getter opt out")
+    public String getterOptOut(@Schema(description = "The value") GetterOptOut value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Opted out result")
+    public OptedOut optedOutResult() {
+      return new OptedOut("calm");
+    }
+
+    @ClewTool(description = "Renamed")
+    public Renamed renamed(@Schema(description = "The renamed") Renamed renamed) {
       return renamed;
     }
 
-    @ClewTool
-    public Shipment ship(Shipment shipment) {
+    @ClewTool(description = "Ship")
+    public Shipment ship(@Schema(description = "The shipment") Shipment shipment) {
       return shipment;
     }
 
-    @ClewTool
-    public Bean bean(Bean bean) {
+    @ClewTool(description = "Bean")
+    public Bean bean(@Schema(description = "The bean") Bean bean) {
       return bean;
     }
 
-    @ClewTool
-    public Node node(Node node) {
+    @ClewTool(description = "Node")
+    public Node node(@Schema(description = "The node") Node node) {
       return node;
     }
 
-    @ClewTool
-    public Inventory inventory(Inventory inventory) {
+    @ClewTool(description = "Inventory")
+    public Inventory inventory(@Schema(description = "The inventory") Inventory inventory) {
       return inventory;
     }
 
-    @ClewTool
-    public Page<Address> page(Page<Address> page) {
+    @ClewTool(description = "Page")
+    public Page<Address> page(@Schema(description = "The page") Page<Address> page) {
       return page;
     }
 
-    @ClewTool
-    public Created created(Created created) {
+    @ClewTool(description = "Created")
+    public Created created(@Schema(description = "The created") Created created) {
       return created;
     }
 
-    @ClewTool
-    public Tagged tagged(Tagged tagged) {
+    @ClewTool(description = "Tagged")
+    public Tagged tagged(@Schema(description = "The tagged") Tagged tagged) {
       return tagged;
     }
 
-    @ClewTool
-    public Counted counted(Counted counted) {
+    @ClewTool(description = "Counted")
+    public Counted counted(@Schema(description = "The counted") Counted counted) {
       return counted;
     }
 
-    @ClewTool
-    public Mixed mixed(Mixed mixed) {
+    @ClewTool(description = "Mixed")
+    public Mixed mixed(@Schema(description = "The mixed") Mixed mixed) {
       return mixed;
     }
 
-    @ClewTool
-    public Lean lean(Lean lean) {
+    @ClewTool(description = "Lean")
+    public Lean lean(@Schema(description = "The lean") Lean lean) {
       return lean;
     }
 
-    @ClewTool
-    public Homes homes(Homes homes) {
+    @ClewTool(description = "Homes")
+    public Homes homes(@Schema(description = "The homes") Homes homes) {
       return homes;
     }
 
-    @ClewTool
-    public Child child(Child child) {
+    @ClewTool(description = "Child")
+    public Child child(@Schema(description = "The child") Child child) {
       return child;
     }
 
-    @ClewTool
-    public Maybe maybe(Maybe maybe) {
+    @ClewTool(description = "Maybe")
+    public Maybe maybe(@Schema(description = "The maybe") Maybe maybe) {
       return maybe;
     }
 
-    @ClewTool
-    public Outer outer(Outer outer) {
+    @ClewTool(description = "Outer")
+    public Outer outer(@Schema(description = "The outer") Outer outer) {
       return outer;
     }
 
-    @ClewTool
-    public Wide wide(Wide wide) {
+    @ClewTool(description = "Wide")
+    public Wide wide(@Schema(description = "The wide") Wide wide) {
       return wide;
     }
 
-    @ClewTool
-    public Kinds kinds(Kinds kinds) {
+    @ClewTool(description = "Kinds")
+    public Kinds kinds(@Schema(description = "The kinds") Kinds kinds) {
       return kinds;
     }
 
-    @ClewTool
-    public OddCased oddCased(OddCased oddCased) {
+    @ClewTool(description = "Odd cased")
+    public OddCased oddCased(@Schema(description = "The odd cased") OddCased oddCased) {
       return oddCased;
     }
 
-    @ClewTool
-    public String shared(@Nullable Address home, Optional<Address> work, @Nullable Object any) {
+    @ClewTool(description = "Shared")
+    public String shared(
+        @Schema(description = "The home") @Nullable Address home,
+        @Schema(description = "The work") Optional<Address> work,
+        @Schema(description = "The any") @Nullable Object any) {
       return "";
     }
 
-    @ClewTool
-    public Weather weather(Weather weather) {
+    @ClewTool(description = "Weather")
+    public Weather weather(@Schema(description = "The weather") Weather weather) {
       return weather;
     }
 
-    @ClewTool
-    public String draw(@Nullable Shape shape) {
+    @ClewTool(description = "Draw")
+    public String draw(@Schema(description = "The shape") @Nullable Shape shape) {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Params")
     public String params(
-        Optional<String> nick,
-        @Nullable String alert,
-        @Nullable Address home,
-        Optional<Sky> sky,
-        OptionalInt limit,
-        int count) {
+        @Schema(description = "The nick") Optional<String> nick,
+        @Schema(description = "The alert") @Nullable String alert,
+        @Schema(description = "The home") @Nullable Address home,
+        @Schema(description = "The sky") Optional<Sky> sky,
+        @Schema(description = "The limit") OptionalInt limit,
+        @Schema(description = "The count") int count) {
       return "";
     }
   }
@@ -419,8 +520,8 @@ class ToolSchemaRequiredTest {
   private static final SchemaRegistry REGISTRY =
       SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
-  private static Schema compiled(JsonNode schema) {
-    return REGISTRY.getSchema(schema);
+  private static Function<JsonNode, List<?>> compiled(JsonNode schema) {
+    return REGISTRY.getSchema(schema)::validate;
   }
 
   /** The property's types, after following a {@code $ref}. */
@@ -498,12 +599,66 @@ class ToolSchemaRequiredTest {
     }
 
     @Test
-    void json_property_required_false_is_honoured() {
-      var schema = input("renamed");
+    void json_property_is_required_false_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("optedOut");
 
-      var renamed = deref(schema, schema.at("/properties/renamed"));
-      assertThat(renamed.get("properties").propertyNames()).contains("gust_kph");
-      assertThat(required(renamed)).doesNotContain("gust_kph");
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'gust' of " + OptedOut.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = FALSE)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void json_property_is_required_false_on_a_result_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("optedOutResult");
+
+      assertThatThrownBy(() -> generator.outputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'gust' of " + OptedOut.class.getName())
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void json_property_is_required_true_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("optedIn");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'direction' of " + OptedIn.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = TRUE)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void json_property_required_true_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("forced");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'wind' of " + Forced.class.getName())
+          .hasMessageContaining("@JsonProperty(required = true)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void json_property_is_required_on_an_optional_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("optionalForced");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'wind' of " + OptionalForced.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = TRUE)");
+    }
+
+    @Test
+    void json_property_is_required_on_a_getter_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("getterOptOut");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("field 'gust' of " + GetterOptOut.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = FALSE)");
     }
   }
 
@@ -624,7 +779,7 @@ class ToolSchemaRequiredTest {
     }
 
     @Test
-    void is_required_false_on_a_getter_and_nullable_on_a_setter_parameter_are_honoured() {
+    void a_nullable_on_a_getter_and_on_a_setter_parameter_are_honoured() {
       var schema = input("child");
 
       var child = deref(schema, schema.at("/properties/child"));
@@ -634,18 +789,29 @@ class ToolSchemaRequiredTest {
     }
 
     @Test
-    void a_mixin_may_supply_the_nullable_and_the_is_required_false() {
+    void a_mixin_may_supply_the_nullable() {
       ObjectMapper mixedIn =
-          JsonMapper.builder()
-              .addMixIn(Address.class, JakartaTools.AddressMixin.class)
-              .addMixIn(Person.class, PersonMixin.class)
-              .build();
+          JsonMapper.builder().addMixIn(Address.class, JakartaTools.AddressMixin.class).build();
       var schema = new ToolSchemaGenerator(mixedIn).inputSchema(signature("people"));
 
       var person = deref(schema, schema.at("/properties/person"));
-      assertThat(required(person)).containsExactlyInAnyOrder("name", "address");
+      assertThat(required(person)).containsExactlyInAnyOrder("name", "address", "previous");
       var address = deref(schema, person.at("/properties/address"));
       assertThat(required(address)).containsExactlyInAnyOrder("street");
+    }
+
+    @Test
+    void a_mixin_is_required_false_fails_startup_naming_the_fix() {
+      ObjectMapper mixedIn =
+          JsonMapper.builder().addMixIn(Person.class, OptingOutPersonMixin.class).build();
+      ToolSchemaGenerator mixedInGenerator = new ToolSchemaGenerator(mixedIn);
+      ToolSignature sig = signature("people");
+
+      assertThatThrownBy(() -> mixedInGenerator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'previous' of " + Person.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = FALSE)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
     }
 
     @Test
@@ -728,7 +894,7 @@ class ToolSchemaRequiredTest {
 
       assertThat(written.get("alert").isNull()).isTrue();
       assertThat(written.get("work").isNull()).isTrue();
-      assertThat(compiled(schema).validate(written)).isEmpty();
+      assertThat(compiled(schema).apply(written)).isEmpty();
     }
 
     @Test
@@ -737,7 +903,7 @@ class ToolSchemaRequiredTest {
       var inner = deref(schema, deref(schema, schema).at("/properties/inner"));
 
       assertThat(types(schema, inner.at("/properties/alert"))).containsExactly("string", "null");
-      assertThat(compiled(schema).validate(mapper.valueToTree(new Outer(empty)))).isEmpty();
+      assertThat(compiled(schema).apply(mapper.valueToTree(new Outer(empty)))).isEmpty();
     }
 
     @Test
@@ -750,7 +916,7 @@ class ToolSchemaRequiredTest {
       assertThat(types(schema, maybe.at("/properties/alert"))).containsExactly("string", "null");
       assertThat(types(schema, maybe.at("/properties/work"))).containsExactly("object", "null");
       assertThat(types(schema, maybe.at("/properties/count"))).containsExactly("integer");
-      assertThat(compiled(schema).validate(arguments)).isEmpty();
+      assertThat(compiled(schema).apply(arguments)).isEmpty();
     }
 
     @Test
@@ -762,12 +928,11 @@ class ToolSchemaRequiredTest {
 
       assertThat(types(schema, wide.at("/properties/big"))).containsExactly("integer", "null");
       assertThat(types(schema, wide.at("/properties/ratio"))).containsExactly("number", "null");
-      assertThat(compiled(schema).validate(present)).isEmpty();
-      assertThat(compiled(schema).validate(absent)).isEmpty();
+      assertThat(compiled(schema).apply(present)).isEmpty();
+      assertThat(compiled(schema).apply(absent)).isEmpty();
       assertThat(
               compiled(schema)
-                  .validate(
-                      mapper.valueToTree(new Wide(OptionalLong.of(5), OptionalDouble.empty()))))
+                  .apply(mapper.valueToTree(new Wide(OptionalLong.of(5), OptionalDouble.empty()))))
           .isEmpty();
     }
 
@@ -794,12 +959,13 @@ class ToolSchemaRequiredTest {
       assertThat(types(schema, schema.at("/properties/home"))).containsExactly("object", "null");
       assertThat(schema.at("/properties/sky/anyOf").valueStream().map(JsonNode::toString))
           .containsExactly(
-              "{\"type\":\"string\",\"enum\":[\"CLEAR\",\"CLOUDY\"]}", "{\"type\":\"null\"}");
+              "{\"description\":\"The sky\",\"type\":\"string\",\"enum\":[\"CLEAR\",\"CLOUDY\"]}",
+              "{\"type\":\"null\"}");
       assertThat(types(schema, schema.at("/properties/count"))).containsExactly("integer");
       assertThat(required(schema)).containsExactly("count");
-      assertThat(compiled(schema).validate(nulls)).isEmpty();
+      assertThat(compiled(schema).apply(nulls)).isEmpty();
       nulls.putNull("count");
-      assertThat(compiled(schema).validate(nulls)).isNotEmpty();
+      assertThat(compiled(schema).apply(nulls)).isNotEmpty();
     }
 
     @Test
@@ -808,10 +974,11 @@ class ToolSchemaRequiredTest {
       ObjectNode nulls = mapper.createObjectNode().putNull("home").putNull("work").putNull("any");
 
       assertThat(schema.at("/properties/home/anyOf").valueStream().map(JsonNode::toString))
-          .containsExactly("{\"$ref\":\"#/$defs/Address\"}", "{\"type\":\"null\"}");
+          .containsExactly(
+              "{\"description\":\"The home\",\"$ref\":\"#/$defs/Address\"}", "{\"type\":\"null\"}");
       assertThat(schema.at("/properties/any").has("type")).isFalse();
       assertThat(schema.at("/properties/any").has("anyOf")).isFalse();
-      assertThat(compiled(schema).validate(nulls)).isEmpty();
+      assertThat(compiled(schema).apply(nulls)).isEmpty();
     }
 
     @Test
@@ -819,9 +986,9 @@ class ToolSchemaRequiredTest {
       var schema = generator.outputSchema(signature("weather")).orElseThrow();
       var validator = compiled(schema);
 
-      assertThat(validator.validate(mapper.valueToTree(new Weather(null)))).isEmpty();
-      assertThat(validator.validate(mapper.valueToTree(new Weather(Sky.CLEAR)))).isEmpty();
-      assertThat(validator.validate(mapper.createObjectNode().put("sky", "FOGGY"))).isNotEmpty();
+      assertThat(validator.apply(mapper.valueToTree(new Weather(null)))).isEmpty();
+      assertThat(validator.apply(mapper.valueToTree(new Weather(Sky.CLEAR)))).isEmpty();
+      assertThat(validator.apply(mapper.createObjectNode().put("sky", "FOGGY"))).isNotEmpty();
     }
 
     @Test
@@ -831,8 +998,8 @@ class ToolSchemaRequiredTest {
       circle.putObject("shape").put("kind", "circle").put("radius", 1.0);
 
       assertThat(schema.at("/properties/shape").has("$ref")).isFalse();
-      assertThat(compiled(schema).validate(mapper.createObjectNode().putNull("shape"))).isEmpty();
-      assertThat(compiled(schema).validate(circle)).isEmpty();
+      assertThat(compiled(schema).apply(mapper.createObjectNode().putNull("shape"))).isEmpty();
+      assertThat(compiled(schema).apply(circle)).isEmpty();
     }
 
     @Test
@@ -841,7 +1008,7 @@ class ToolSchemaRequiredTest {
       ObjectNode written = mapper.valueToTree(empty);
       written.putNull("count");
 
-      assertThat(compiled(schema).validate(written)).isNotEmpty();
+      assertThat(compiled(schema).apply(written)).isNotEmpty();
     }
   }
 

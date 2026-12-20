@@ -24,6 +24,7 @@ import java.util.Objects;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import org.jwcarman.clew.engine.internal.RandomIds;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -57,7 +58,7 @@ public final class RequestStateCodec {
   private static final int MIN_TOKEN_BYTES = HEADER_BYTES + NONCE_BYTES + TAG_BITS / Byte.SIZE;
   private static final int EMPTY_JOURNAL_BYTES = "[]".length();
   private static final int EMPTY_OBJECT_BYTES = "{}".length();
-  private static final String LONGEST_EXECUTION_ID = "x".repeat(ExecutionIds.LENGTH);
+  private static final String LONGEST_EXECUTION_ID = "x".repeat(RandomIds.LENGTH);
   private static final String TRANSFORMATION = "AES/GCM/NoPadding";
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
@@ -219,46 +220,28 @@ public final class RequestStateCodec {
     }
     node.put(ISSUED_AT, payload.issuedAt().toEpochMilli());
     node.put(EXECUTION_ID, payload.executionId());
-    node.set(JOURNAL, payload.journal().toJson(wire));
+    node.set(JOURNAL, payload.journal().toJson());
     return wire.writeValueAsBytes(node);
   }
 
+  /**
+   * The payload of an authenticated plaintext. Only {@link #plaintext} writes one, under a key this
+   * node holds, so it is read plainly: anything amiss is one {@code payload is not valid}.
+   */
   private TokenPayload payload(byte[] plaintext) {
     try {
       JsonNode node = exact.read(plaintext);
-      if (node == null || !node.isObject()) {
-        throw new InvalidRequestState("payload is not a JSON object");
-      }
-      JsonNode arguments = node.get(ARGUMENTS);
-      if (arguments == null || !arguments.isObject()) {
-        throw new InvalidRequestState("payload has no arguments object");
-      }
       JsonNode principal = node.get(PRINCIPAL);
-      if (principal != null && !principal.isString()) {
-        throw new InvalidRequestState("payload principal is not a string");
-      }
-      JsonNode issuedAt = node.get(ISSUED_AT);
-      if (issuedAt == null || !issuedAt.isIntegralNumber() || !issuedAt.canConvertToLong()) {
-        throw new InvalidRequestState("payload has no issued-at time");
-      }
       return new TokenPayload(
-          string(node, METHOD),
-          string(node, TARGET),
-          arguments,
+          node.required(METHOD).stringValue(),
+          node.required(TARGET).stringValue(),
+          node.required(ARGUMENTS),
           principal == null ? null : principal.stringValue(),
-          Instant.ofEpochMilli(issuedAt.longValue()),
-          string(node, EXECUTION_ID),
-          Journal.fromJson(node.get(JOURNAL)));
+          Instant.ofEpochMilli(node.required(ISSUED_AT).longValue()),
+          node.required(EXECUTION_ID).stringValue(),
+          Journal.fromJson(node.required(JOURNAL)));
     } catch (JacksonException | IllegalArgumentException _) {
       throw new InvalidRequestState("payload is not valid");
     }
-  }
-
-  private static String string(JsonNode node, String field) {
-    JsonNode value = node.get(field);
-    if (value == null || !value.isString()) {
-      throw new InvalidRequestState("payload has no string \"" + field + "\"");
-    }
-    return value.stringValue();
   }
 }

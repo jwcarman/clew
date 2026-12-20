@@ -17,8 +17,6 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -33,7 +31,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -61,9 +58,9 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.access.RecordingGate;
-import org.jwcarman.clew.engine.access.SubjectGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -78,8 +75,8 @@ import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.task.ActiveCounts;
+import org.jwcarman.clew.engine.task.ForwardingTaskStore;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
-import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskRunner;
@@ -87,11 +84,10 @@ import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.engine.task.wire.TaskHandlers;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -118,14 +114,14 @@ class ToolHandlersTaskTest {
     final List<Thread> bareThreads = new CopyOnWriteArrayList<>();
     final List<StepKey> stepKeys = new CopyOnWriteArrayList<>();
 
-    @ClewTool
+    @ClewTool(description = "Slow")
     @ClewTask
     public String slow(ClewContext ctx) {
       int run = ctx.step("work", Integer.class, work::incrementAndGet);
       return "done " + run;
     }
 
-    @ClewTool
+    @ClewTool(description = "Ask then work")
     @ClewTask
     public String askThenWork(ClewContext ctx) {
       ElicitResult<Name> answer = ctx.elicit("user_name", "What is your name?", Name.class);
@@ -133,7 +129,7 @@ class ToolHandlersTaskTest {
       return ctx.step("work", String.class, () -> "Hello " + name + " " + work.incrementAndGet());
     }
 
-    @ClewTool
+    @ClewTool(description = "Who am i")
     @ClewTask
     public String whoAmI(ClewContext ctx) {
       String before = ctx.identity() + " " + ctx.identity().claims();
@@ -141,27 +137,27 @@ class ToolHandlersTaskTest {
       return before + " then " + ctx.identity() + " " + ctx.identity().claims();
     }
 
-    @ClewTool
+    @ClewTool(description = "Quick")
     @ClewTask
     public String quick(ClewContext ctx) {
       return "quick " + ctx.isCancelled();
     }
 
-    @ClewTool
+    @ClewTool(description = "Bare")
     @ClewTask
     public String bare() {
       bareThreads.add(Thread.currentThread());
       return "bare";
     }
 
-    @ClewTool
+    @ClewTool(description = "Mandatory")
     @ClewTask(required = true)
     public String mandatory(ClewContext ctx) {
       mandatoryRuns.incrementAndGet();
       return ctx.step("work", String.class, () -> "mandatory");
     }
 
-    @ClewTool
+    @ClewTool(description = "Work then ask")
     @ClewTask
     public String workThenAsk(ClewContext ctx) {
       String id = ctx.step("work", String.class, () -> "id-" + work.incrementAndGet());
@@ -169,32 +165,32 @@ class ToolHandlersTaskTest {
       return id + " " + (answer instanceof Accepted<Name> accepted ? accepted.value().name() : "");
     }
 
-    @ClewTool
+    @ClewTool(description = "Failing")
     @ClewTask
     public String failing(ClewContext ctx) {
       ctx.step("work", Integer.class, work::incrementAndGet);
       throw new ClewToolException("The order is gone");
     }
 
-    @ClewTool
+    @ClewTool(description = "Refusing")
     @ClewTask
     public String refusing(ClewContext ctx) {
       ctx.step("work", Integer.class, work::incrementAndGet);
       throw new ClewProtocolException(ProtocolError.invalidParams("No such city"));
     }
 
-    @ClewTool
+    @ClewTool(description = "Exploding")
     @ClewTask
     public String exploding(ClewContext ctx) {
       ctx.step("work", Integer.class, work::incrementAndGet);
       throw new IllegalStateException("the vault is on fire");
     }
 
-    @ClewTool
+    @ClewTool(description = "Ask then keyed")
     @ClewTask
     public String askThenKeyed(ClewContext ctx) {
       ctx.elicit("user_name", "What is your name?", Name.class);
-      return ctx.step(
+      return ctx.stepWithKey(
           "keyed",
           String.class,
           key -> {
@@ -203,12 +199,12 @@ class ToolHandlersTaskTest {
           });
     }
 
-    @ClewTool
+    @ClewTool(description = "Plain")
     public String plain(ClewContext ctx) {
       return ctx.step("work", String.class, () -> "plain " + work.incrementAndGet());
     }
 
-    @ClewTool
+    @ClewTool(description = "Swallowing")
     @ClewTask
     public String swallowing(ClewContext ctx) {
       try {
@@ -220,8 +216,7 @@ class ToolHandlersTaskTest {
   }
 
   /** A store that counts creates and remembers the created IDs. */
-  private static final class CountingStore implements TaskStore {
-    private final TaskStore delegate;
+  private static final class CountingStore extends ForwardingTaskStore {
     private final List<String> created = new CopyOnWriteArrayList<>();
     private volatile CountDownLatch countGate;
     private volatile String stalledOwner;
@@ -229,77 +224,14 @@ class ToolHandlersTaskTest {
     private final CountDownLatch unstall = new CountDownLatch(1);
 
     CountingStore(TaskStore delegate) {
-      this.delegate = delegate;
+      super(delegate);
     }
 
     @Override
     public TaskRecord create(TaskRecord initial) {
-      TaskRecord stored = delegate.create(initial);
+      TaskRecord stored = super.create(initial);
       created.add(stored.taskId());
       return stored;
-    }
-
-    @Override
-    public Optional<TaskRecord> get(String taskId) {
-      return delegate.get(taskId);
-    }
-
-    @Override
-    public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
-      return delegate.claim(taskId, lease, now);
-    }
-
-    @Override
-    public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-      return delegate.failAbandoned(taskId, error, now);
-    }
-
-    @Override
-    public boolean renewLease(String taskId, Lease held, Lease next) {
-      return delegate.renewLease(taskId, held, next);
-    }
-
-    @Override
-    public boolean releaseLease(String taskId, Lease held, Instant now) {
-      return delegate.releaseLease(taskId, held, now);
-    }
-
-    @Override
-    public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
-      return delegate.recordJournal(taskId, held, journal);
-    }
-
-    @Override
-    public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
-      return delegate.reportStatus(taskId, held, message, now);
-    }
-
-    @Override
-    public boolean settle(
-        String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
-      return delegate.settle(taskId, held, state, outcome, now);
-    }
-
-    @Override
-    public boolean awaitInput(
-        String taskId,
-        Lease held,
-        String key,
-        JsonNode pendingRequest,
-        ArrayNode journal,
-        Instant now) {
-      return delegate.awaitInput(taskId, held, key, pendingRequest, journal, now);
-    }
-
-    @Override
-    public Optional<TaskRecord> resume(
-        String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
-      return delegate.resume(taskId, owner, inputResponses, lease, now);
-    }
-
-    @Override
-    public boolean cancel(String taskId, String owner, Instant now) {
-      return delegate.cancel(taskId, owner, now);
     }
 
     @Override
@@ -312,7 +244,7 @@ class ToolHandlersTaskTest {
         stalled.countDown();
         awaitQuietly(unstall);
       }
-      return delegate.countActive(owner, now);
+      return super.countActive(owner, now);
     }
 
     /**
@@ -336,7 +268,7 @@ class ToolHandlersTaskTest {
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final Clock clock = Clock.fixed(T0, ZoneOffset.UTC);
-  private final InMemoryTaskStore memory = new InMemoryTaskStore(clock);
+  private final InMemoryTaskStore memory = new InMemoryTaskStore();
   private final CountingStore store = new CountingStore(memory);
   private final TaskSettings settings =
       new TaskSettings(
@@ -366,7 +298,7 @@ class ToolHandlersTaskTest {
           heartbeat);
   private final TaskTools bean = new TaskTools();
   private final MethodRegistry methods = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(methods);
+  private final ClewEngine engine = TestEngines.engine(methods);
   private RecordingSink sink = new RecordingSink();
   private ToolHandlers handlers;
 
@@ -404,7 +336,7 @@ class ToolHandlersTaskTest {
             new HandlerFailures(none, json, json),
             json,
             replay,
-            new ToolHandlers.Tasks(store, runner, settings, clock));
+            new ToolHandlers.Options(new ToolHandlers.Tasks(store, runner, settings, clock), true));
     handlers.registerWith(methods);
   }
 
@@ -421,7 +353,7 @@ class ToolHandlersTaskTest {
 
   private RegisteredTool registered(Method m, ToolSchemaGenerator schemas) {
     RegisteredTool tool =
-        RegisteredTool.of(ToolSignature.of(m, TaskTools.class), schemas, bean, json);
+        RegisteredTool.of(ToolSignature.of(m, TaskTools.class), schemas, bean, json, false);
     ClewTask task = m.getAnnotation(ClewTask.class);
     return task == null ? tool : tool.withTask(task);
   }
@@ -490,7 +422,7 @@ class ToolHandlersTaskTest {
     @Test
     void the_task_handler_sees_the_callers_identity_before_and_after_the_hand_off()
         throws Exception {
-      JsonNode result = call(DECLARING, "{\"name\":\"who-am-i\"}");
+      JsonNode result = call(DECLARING, "{\"name\":\"who_am_i\"}");
 
       TaskRecord done = settled(result.get("taskId").asString());
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
@@ -503,7 +435,7 @@ class ToolHandlersTaskTest {
       ClewIdentity caller =
           new ClewIdentity("https://kc/realms/a", "alice", Map.of("email", "alice@example.com"));
 
-      JsonNode result = call(client(DECLARING, caller), "{\"name\":\"who-am-i\"}");
+      JsonNode result = call(client(DECLARING, caller), "{\"name\":\"who_am_i\"}");
 
       TaskRecord done = settled(result.get("taskId").asString());
       String seen = caller + " " + caller.claims();
@@ -518,7 +450,7 @@ class ToolHandlersTaskTest {
 
     @Test
     void an_anonymous_task_has_no_owner_and_no_identity() throws Exception {
-      JsonNode result = call(client(DECLARING, ClewIdentity.ANONYMOUS), "{\"name\":\"who-am-i\"}");
+      JsonNode result = call(client(DECLARING, ClewIdentity.ANONYMOUS), "{\"name\":\"who_am_i\"}");
 
       TaskRecord done = settled(result.get("taskId").asString());
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
@@ -558,7 +490,7 @@ class ToolHandlersTaskTest {
 
     @Test
     void elicits_before_the_first_step_are_input_required_without_task_id() {
-      JsonNode result = call(DECLARING, "{\"name\":\"ask-then-work\"}");
+      JsonNode result = call(DECLARING, "{\"name\":\"ask_then_work\"}");
 
       assertThat(result.get("resultType").asString()).isEqualTo("input_required");
       assertThat(result.has("taskId")).isFalse();
@@ -570,12 +502,12 @@ class ToolHandlersTaskTest {
 
     @Test
     void the_task_result_reflects_answers_gathered_before_the_handoff() throws Exception {
-      String state = call(DECLARING, "{\"name\":\"ask-then-work\"}").get("requestState").asString();
+      String state = call(DECLARING, "{\"name\":\"ask_then_work\"}").get("requestState").asString();
 
       JsonNode result =
           call(
               DECLARING,
-              "{\"name\":\"ask-then-work\",\"requestState\":\""
+              "{\"name\":\"ask_then_work\",\"requestState\":\""
                   + state
                   + "\",\"inputResponses\":"
                   + ADA
@@ -649,7 +581,7 @@ class ToolHandlersTaskTest {
 
     @Test
     void an_elicit_inside_the_task_waits_for_input_and_warns_nothing() throws Exception {
-      JsonNode result = call(DECLARING, "{\"name\":\"work-then-ask\"}");
+      JsonNode result = call(DECLARING, "{\"name\":\"work_then_ask\"}");
 
       TaskRecord waiting = settled(result.get("taskId").asString());
       assertThat(waiting.phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
@@ -686,9 +618,9 @@ class ToolHandlersTaskTest {
       // The input round's token carries the execution ID, so every task handed off from it keeps
       // that ID; one minted at the handoff would differ between two tasks from the same token.
       String state =
-          call(DECLARING, "{\"name\":\"ask-then-keyed\"}").get("requestState").asString();
+          call(DECLARING, "{\"name\":\"ask_then_keyed\"}").get("requestState").asString();
       String answered =
-          "{\"name\":\"ask-then-keyed\",\"requestState\":\""
+          "{\"name\":\"ask_then_keyed\",\"requestState\":\""
               + state
               + "\",\"inputResponses\":"
               + ADA
@@ -793,13 +725,13 @@ class ToolHandlersTaskTest {
 
     @Test
     void a_task_handed_off_after_an_elicitation_round_is_refused_over_the_cap() {
-      String state = call(DECLARING, "{\"name\":\"ask-then-work\"}").get("requestState").asString();
+      String state = call(DECLARING, "{\"name\":\"ask_then_work\"}").get("requestState").asString();
       storeActive(ALICE, 100);
 
       JsonRpcError error =
           callForError(
               client(DECLARING, ALICE_ID),
-              "{\"name\":\"ask-then-work\",\"requestState\":\""
+              "{\"name\":\"ask_then_work\",\"requestState\":\""
                   + state
                   + "\",\"inputResponses\":"
                   + ADA
@@ -886,7 +818,7 @@ class ToolHandlersTaskTest {
           new JsonRpcRequest(
               json.getNodeFactory().numberNode(7),
               "tools/call",
-              json.readTree("{\"name\":\"work-then-ask\"}")),
+              json.readTree("{\"name\":\"work_then_ask\"}")),
           client(DECLARING, ALICE_ID),
           own);
       return own.responses();
@@ -910,33 +842,6 @@ class ToolHandlersTaskTest {
 
   @Nested
   class Setup {
-
-    @Test
-    void a_task_tool_without_a_task_runner_fails_at_registration() {
-      ToolRegistry registry = new ToolRegistry();
-      registry.register(
-          registered(
-              Arrays.stream(TaskTools.class.getDeclaredMethods())
-                  .filter(m -> m.getName().equals("slow"))
-                  .findFirst()
-                  .orElseThrow(),
-              new ToolSchemaGenerator(json)));
-      ExceptionTranslators none = new ExceptionTranslators(List.of());
-      ToolHandlers withoutRunner =
-          new ToolHandlers(
-              registry,
-              new ToolResultMapper(json),
-              none,
-              new HandlerFailures(none, json, json),
-              json,
-              new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock));
-      MethodRegistry registered = new MethodRegistry();
-
-      assertThatThrownBy(() -> withoutRunner.registerWith(registered))
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageStartingWith("Tool 'slow' (")
-          .hasMessageEndingWith(") is a task tool, but no task runner was given");
-    }
 
     @Test
     void work_is_found_only_for_task_tools() {
@@ -1014,7 +919,8 @@ class ToolHandlersTaskTest {
               new HandlerFailures(none, json, json),
               json,
               new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
-              new ToolHandlers.Tasks(store, runner, settings, clock));
+              new ToolHandlers.Options(
+                  new ToolHandlers.Tasks(store, runner, settings, clock), true));
       gatedHandlers.registerWith(registered);
       return gatedHandlers;
     }
@@ -1046,7 +952,7 @@ class ToolHandlersTaskTest {
       RecordingGate gate = new RecordingGate();
       MethodRegistry registered = new MethodRegistry();
       gated("askThenWork", gate, registered);
-      String name = "{\"name\":\"ask-then-work\"";
+      String name = "{\"name\":\"ask_then_work\"";
       String state = send(registered, name + "}").get("requestState").asString();
 
       JsonNode result =
@@ -1065,7 +971,7 @@ class ToolHandlersTaskTest {
       ToolHandlers gatedHandlers = gated("workThenAsk", gate, registered);
       new TaskHandlers(store, runner, settings, gatedHandlers::workFor, json, clock)
           .registerWith(registered);
-      String taskId = send(registered, "{\"name\":\"work-then-ask\"}").get("taskId").asString();
+      String taskId = send(registered, "{\"name\":\"work_then_ask\"}").get("taskId").asString();
       assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
 
       registered
@@ -1078,45 +984,6 @@ class ToolHandlersTaskTest {
 
       assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(gate.asked()).containsExactly(ALICE_ID);
-    }
-
-    @Test
-    void argument_dependent_task_tool_fails_startup() {
-      HandlerGate argumentDependent = SubjectGate.dependingOnArguments();
-      MethodRegistry registered = new MethodRegistry();
-
-      assertThatThrownBy(() -> gated("slow", argumentDependent, registered))
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageStartingWith("Tool 'slow' (")
-          .hasMessageContaining("is a task tool whose access depends on its arguments")
-          .hasMessageContaining("hasRole");
-    }
-
-    @Test
-    void an_argument_dependent_gate_on_a_plain_tool_starts() {
-      ToolRegistry registry = new ToolRegistry();
-      registry.register(
-          registered(
-                  Arrays.stream(TaskTools.class.getDeclaredMethods())
-                      .filter(m -> m.getName().equals("plain"))
-                      .findFirst()
-                      .orElseThrow(),
-                  new ToolSchemaGenerator(json))
-              .withGate(SubjectGate.dependingOnArguments()));
-      ExceptionTranslators none = new ExceptionTranslators(List.of());
-
-      assertThatCode(() ->
-              new ToolHandlers(
-                      registry,
-                      new ToolResultMapper(json),
-                      none,
-                      new HandlerFailures(none, json, json),
-                      json,
-                      new Replay(
-                          new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
-                      new ToolHandlers.Tasks(store, runner, settings, clock))
-                  .registerWith(new MethodRegistry()))
-          .doesNotThrowAnyException();
     }
   }
 }

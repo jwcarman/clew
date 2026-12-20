@@ -44,7 +44,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
-import org.jwcarman.clew.model.ElicitRequest;
+import org.jwcarman.clew.model.elicitation.ElicitRequest;
 import org.jwcarman.specular.TypeRef;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -157,11 +157,19 @@ class RoundTest {
   }
 
   private static Round round(Journal recorded) {
-    return new Round(SERVICES, EXEC, recorded, InputResponses.none(), object(FORM), NO_ARGUMENTS);
+    return new Round(
+        SERVICES,
+        new Round.Execution(
+            EXEC, recorded, InputResponses.none(), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+        false);
   }
 
   private static Round round(Journal recorded, String responses) {
-    return new Round(SERVICES, EXEC, recorded, responses(responses), object(FORM), NO_ARGUMENTS);
+    return new Round(
+        SERVICES,
+        new Round.Execution(
+            EXEC, recorded, responses(responses), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+        false);
   }
 
   private static Round fresh() {
@@ -202,7 +210,11 @@ class RoundTest {
       JsonNode arguments = JSON.readTree("{\"a\":1}");
 
       Round round =
-          new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), null, arguments);
+          new Round(
+              SERVICES,
+              new Round.Execution(
+                  EXEC, Journal.empty(), InputResponses.none(), null, arguments, arguments),
+              false);
 
       assertThat(round.arguments()).isSameAs(arguments);
     }
@@ -213,7 +225,11 @@ class RoundTest {
       JsonNode sealed = new ExactJson(JSON).canonical(bound);
 
       Round round =
-          new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), null, bound, sealed);
+          new Round(
+              SERVICES,
+              new Round.Execution(
+                  EXEC, Journal.empty(), InputResponses.none(), null, bound, sealed),
+              false);
 
       assertThat(round.arguments()).isSameAs(bound);
       assertThat(round.sealedArguments()).isSameAs(sealed);
@@ -224,7 +240,11 @@ class RoundTest {
       JsonNode arguments = JSON.readTree("{\"a\":1}");
 
       Round round =
-          new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), null, arguments);
+          new Round(
+              SERVICES,
+              new Round.Execution(
+                  EXEC, Journal.empty(), InputResponses.none(), null, arguments, arguments),
+              false);
 
       assertThat(round.sealedArguments()).isSameAs(arguments);
     }
@@ -234,7 +254,7 @@ class RoundTest {
       Journal empty = Journal.empty();
       InputResponses none = InputResponses.none();
 
-      assertThatThrownBy(() -> new Round(SERVICES, EXEC, empty, none, null, NO_ARGUMENTS, null))
+      assertThatThrownBy(() -> new Round.Execution(EXEC, empty, none, null, NO_ARGUMENTS, null))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("sealedArguments");
     }
@@ -244,7 +264,7 @@ class RoundTest {
       Journal empty = Journal.empty();
       InputResponses none = InputResponses.none();
 
-      assertThatThrownBy(() -> new Round(SERVICES, EXEC, empty, none, null, null))
+      assertThatThrownBy(() -> new Round.Execution(EXEC, empty, none, null, null, null))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("arguments");
     }
@@ -552,19 +572,6 @@ class RoundTest {
     }
 
     @Test
-    void named_elicit_using_a_generated_key_is_a_duplicate() {
-      Round round =
-          round(
-              Journal.empty(),
-              "{\"elicit-1\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}");
-      round.elicit("elicit-1", MESSAGE, Name.class);
-
-      assertThatThrownBy(() -> round.elicit(null, MESSAGE, Name.class))
-          .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessageStartingWith("Elicit name 'elicit-1' is already used");
-    }
-
-    @Test
     void a_step_and_an_elicit_may_share_a_name() {
       Round round = round(Journal.empty(), ADA);
       round.step(KEY, String.class, key -> "A");
@@ -573,20 +580,31 @@ class RoundTest {
     }
 
     @Test
-    void unnamed_elicits_in_a_loop_are_fine() {
+    void elicits_named_in_a_loop_are_fine() {
       String answers =
-          "{\"elicit-0\":{\"action\":\"accept\",\"content\":{\"name\":\"A\"}},"
-              + "\"elicit-1\":{\"action\":\"accept\",\"content\":{\"name\":\"B\"}}}";
+          "{\"item-0\":{\"action\":\"accept\",\"content\":{\"name\":\"A\"}},"
+              + "\"item-1\":{\"action\":\"accept\",\"content\":{\"name\":\"B\"}}}";
       Round round = round(Journal.empty(), answers);
+      List<ElicitResult<Name>> results = new ArrayList<>();
 
-      ElicitResult<Name> first = round.elicit(null, MESSAGE, Name.class);
-      ElicitResult<Name> second = round.elicit(null, MESSAGE, Name.class);
-      Throwable thrown = catchThrowable(() -> round.elicit(null, MESSAGE, Name.class));
+      for (int i = 0; i < 2; i++) {
+        results.add(round.elicit("item-" + i, MESSAGE, Name.class));
+      }
+      Throwable thrown = catchThrowable(() -> round.elicit("item-2", MESSAGE, Name.class));
 
-      assertThat(first).isEqualTo(new Accepted<>(new Name("A")));
-      assertThat(second).isEqualTo(new Accepted<>(new Name("B")));
+      assertThat(results)
+          .containsExactly(new Accepted<>(new Name("A")), new Accepted<>(new Name("B")));
       assertThat(thrown).isExactlyInstanceOf(InputRequiredSignal.class);
-      assertThat(round.pendingInput().orElseThrow().key()).isEqualTo("elicit-2");
+      assertThat(round.pendingInput().orElseThrow().key()).isEqualTo("item-2");
+    }
+
+    @Test
+    void an_elicit_needs_a_name() {
+      Round round = fresh();
+
+      assertThatThrownBy(() -> round.elicit(null, MESSAGE, Name.class))
+          .isExactlyInstanceOf(NullPointerException.class)
+          .hasMessage("name");
     }
 
     @Test
@@ -639,7 +657,9 @@ class RoundTest {
       ILoggingEvent event = logs.list.getFirst();
       assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
       assertThat(event.getFormattedMessage())
-          .isEqualTo("Input response 'user_name' rejected: name must be a string");
+          .isEqualTo(
+              "Input response 'user_name' rejected: The elicited content does not match the"
+                  + " requested schema: /name: integer found, string expected");
     }
 
     @Test
@@ -693,6 +713,36 @@ class RoundTest {
       assertThat(round.suspended()).isFalse();
       assertThat(round.journal().at(0).orElseThrow().value())
           .isEqualTo(JSON.readTree("{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}"));
+    }
+
+    @Test
+    void a_recorded_answer_replays_after_its_choices_shrink_to_none() {
+      String answers =
+          "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}},"
+              + "\"other\":{\"action\":\"accept\",\"content\":{\"name\":\"Grace\"}}}";
+      Round first = round(Journal.empty(), ADA);
+      first.elicit(KEY, MESSAGE, Name.class, form -> form.choose("name", List.of("Ada"), n -> n));
+      Throwable asked = catchThrowable(() -> first.elicit("other", MESSAGE, Name.class));
+      AtomicInteger customized = new AtomicInteger();
+
+      // The second round: the choices the first elicit offered are gone, and its answer stands.
+      Round second = round(first.journal(), answers);
+      ElicitResult<Name> replayed =
+          second.elicit(
+              KEY,
+              MESSAGE,
+              Name.class,
+              form -> {
+                customized.incrementAndGet();
+                form.choose("name", List.<String>of(), n -> n);
+              });
+      ElicitResult<Name> answered = second.elicit("other", MESSAGE, Name.class);
+
+      assertThat(asked).isNotNull();
+      assertThat(first.suspended()).isTrue();
+      assertThat(replayed).isEqualTo(new Accepted<>(new Name("Ada")));
+      assertThat(answered).isEqualTo(new Accepted<>(new Name("Grace")));
+      assertThat(customized).hasValue(0);
     }
 
     @Test
@@ -797,18 +847,6 @@ class RoundTest {
     }
 
     @Test
-    void unnamed_elicit_key_is_elicit_dash_position() {
-      Round round = fresh();
-      round.step("a", String.class, key -> "A");
-
-      Throwable thrown = catchThrowable(() -> round.elicit(null, MESSAGE, Name.class));
-
-      assertThat(thrown).isExactlyInstanceOf(InputRequiredSignal.class);
-      assertThat(round.pendingInput().orElseThrow().key()).isEqualTo("elicit-1");
-      assertThat(round.journal().at(1).orElseThrow().name()).isEqualTo("elicit-1");
-    }
-
-    @Test
     void ephemeral_round_elicit_throws() {
       Round round = Round.ephemeral(SERVICES, "completion/complete");
 
@@ -870,11 +908,14 @@ class RoundTest {
     private Round withCapabilities(String capabilities) {
       return new Round(
           SERVICES,
-          EXEC,
-          Journal.empty(),
-          InputResponses.none(),
-          object(capabilities),
-          NO_ARGUMENTS);
+          new Round.Execution(
+              EXEC,
+              Journal.empty(),
+              InputResponses.none(),
+              object(capabilities),
+              NO_ARGUMENTS,
+              NO_ARGUMENTS),
+          false);
     }
 
     @Test
@@ -898,7 +939,11 @@ class RoundTest {
     @Test
     void null_capabilities_are_no_elicitation() {
       Round round =
-          new Round(SERVICES, EXEC, Journal.empty(), InputResponses.none(), null, NO_ARGUMENTS);
+          new Round(
+              SERVICES,
+              new Round.Execution(
+                  EXEC, Journal.empty(), InputResponses.none(), null, NO_ARGUMENTS, NO_ARGUMENTS),
+              false);
 
       Throwable thrown = askName(round);
 
@@ -948,7 +993,11 @@ class RoundTest {
       Journal answered = answeredName();
 
       Round round =
-          new Round(SERVICES, EXEC, answered, InputResponses.none(), object("{}"), NO_ARGUMENTS);
+          new Round(
+              SERVICES,
+              new Round.Execution(
+                  EXEC, answered, InputResponses.none(), object("{}"), NO_ARGUMENTS, NO_ARGUMENTS),
+              false);
       round.step("a", String.class, never());
 
       assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
@@ -958,7 +1007,11 @@ class RoundTest {
     @Test
     void answer_without_capability_is_accepted() {
       Round round =
-          new Round(SERVICES, EXEC, Journal.empty(), responses(ADA), object("{}"), NO_ARGUMENTS);
+          new Round(
+              SERVICES,
+              new Round.Execution(
+                  EXEC, Journal.empty(), responses(ADA), object("{}"), NO_ARGUMENTS, NO_ARGUMENTS),
+              false);
 
       assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
     }
@@ -1206,7 +1259,15 @@ class RoundTest {
     void swallowed_capability_error_is_still_the_failure() {
       Round round =
           new Round(
-              SERVICES, EXEC, Journal.empty(), InputResponses.none(), object("{}"), NO_ARGUMENTS);
+              SERVICES,
+              new Round.Execution(
+                  EXEC,
+                  Journal.empty(),
+                  InputResponses.none(),
+                  object("{}"),
+                  NO_ARGUMENTS,
+                  NO_ARGUMENTS),
+              false);
 
       assertSwallowedFailureSticks(round, () -> round.elicit(KEY, MESSAGE, Name.class));
     }
@@ -1224,12 +1285,17 @@ class RoundTest {
       Round round =
           new Round(
               services(150),
-              EXEC,
-              Journal.empty(),
-              responses(
-                  "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"" + big + "\"}}}"),
-              object(FORM),
-              NO_ARGUMENTS);
+              new Round.Execution(
+                  EXEC,
+                  Journal.empty(),
+                  responses(
+                      "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\""
+                          + big
+                          + "\"}}}"),
+                  object(FORM),
+                  NO_ARGUMENTS,
+                  NO_ARGUMENTS),
+              false);
 
       assertSwallowedFailureSticks(round, () -> round.elicit(KEY, MESSAGE, Name.class));
     }
@@ -1243,11 +1309,14 @@ class RoundTest {
       Round round =
           new Round(
               services(100),
-              EXEC,
-              Journal.empty(),
-              InputResponses.none(),
-              object(FORM),
-              NO_ARGUMENTS);
+              new Round.Execution(
+                  EXEC,
+                  Journal.empty(),
+                  InputResponses.none(),
+                  object(FORM),
+                  NO_ARGUMENTS,
+                  NO_ARGUMENTS),
+              false);
       round.step("small", String.class, key -> "x");
       assertThat(round.overCap()).isEmpty();
       String big = "y".repeat(100);
@@ -1261,7 +1330,7 @@ class RoundTest {
       assertThat(thrown)
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("The journal is over clew.replay.max-journal-size");
-      assertThat(round.overCap()).hasValue(round.journal().encodedSize(JSON));
+      assertThat(round.overCap()).hasValue(round.journal().encodedSize());
       assertThat(round.overCap().getAsInt()).isGreaterThan(100);
       assertThat(round.failure()).isEmpty();
       assertThat(round.suspended()).isFalse();
@@ -1273,16 +1342,19 @@ class RoundTest {
     void journal_exactly_at_cap_is_accepted() {
       Round probe = fresh();
       probe.step("s", String.class, key -> "v");
-      int size = probe.journal().encodedSize(JSON);
+      int size = probe.journal().encodedSize();
 
       Round round =
           new Round(
               services(size),
-              EXEC,
-              Journal.empty(),
-              InputResponses.none(),
-              object(FORM),
-              NO_ARGUMENTS);
+              new Round.Execution(
+                  EXEC,
+                  Journal.empty(),
+                  InputResponses.none(),
+                  object(FORM),
+                  NO_ARGUMENTS,
+                  NO_ARGUMENTS),
+              false);
       round.step("s", String.class, key -> "v");
 
       assertThat(round.overCap()).isEmpty();
@@ -1293,11 +1365,14 @@ class RoundTest {
       Round round =
           new Round(
               services(60),
-              EXEC,
-              Journal.empty(),
-              InputResponses.none(),
-              object(FORM),
-              NO_ARGUMENTS);
+              new Round.Execution(
+                  EXEC,
+                  Journal.empty(),
+                  InputResponses.none(),
+                  object(FORM),
+                  NO_ARGUMENTS,
+                  NO_ARGUMENTS),
+              false);
 
       Throwable thrown = askName(round);
 
@@ -1314,12 +1389,17 @@ class RoundTest {
       Round round =
           new Round(
               services(150),
-              EXEC,
-              Journal.empty(),
-              responses(
-                  "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"" + big + "\"}}}"),
-              object(FORM),
-              NO_ARGUMENTS);
+              new Round.Execution(
+                  EXEC,
+                  Journal.empty(),
+                  responses(
+                      "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\""
+                          + big
+                          + "\"}}}"),
+                  object(FORM),
+                  NO_ARGUMENTS,
+                  NO_ARGUMENTS),
+              false);
 
       Throwable thrown = askName(round);
 
@@ -1334,11 +1414,14 @@ class RoundTest {
     void answer_exactly_at_cap_is_accepted() {
       Round probe = round(Journal.empty(), ADA);
       probe.elicit(KEY, MESSAGE, Name.class);
-      int size = probe.journal().encodedSize(JSON);
+      int size = probe.journal().encodedSize();
 
       Round round =
           new Round(
-              services(size), EXEC, Journal.empty(), responses(ADA), object(FORM), NO_ARGUMENTS);
+              services(size),
+              new Round.Execution(
+                  EXEC, Journal.empty(), responses(ADA), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+              false);
 
       assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
     }
@@ -1432,23 +1515,6 @@ class RoundTest {
       assertThat(retried).isEqualTo("A");
       assertThat(replayed).isEqualTo("A");
       assertThat(warnings()).isEmpty();
-    }
-
-    @Test
-    void a_generated_elicit_key_is_named_in_the_warning() {
-      Round round =
-          round(
-              Journal.empty(),
-              "{\"elicit-0\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}");
-      catchThrowable(() -> round.step("a", String.class, failing()));
-
-      round.elicit(null, MESSAGE, Name.class);
-
-      assertThat(warnings())
-          .containsExactly(
-              "Step 'a' failed and was caught, then 'elicit-0' was journaled at the same position;"
-                  + " the next round will diverge. Fall back inside the step's work or let the"
-                  + " failure propagate.");
     }
   }
 
@@ -1588,7 +1654,7 @@ class RoundTest {
       Round round = round(answeredName());
 
       assertThat(round.journalJson())
-          .isEqualTo(answeredName().toJson(JSON))
+          .isEqualTo(answeredName().toJson())
           .isNotSameAs(round.journalJson());
     }
   }
@@ -1601,7 +1667,7 @@ class RoundTest {
     private static Round.TaskInputs inputs(Journal journal, String responses) {
       return new Round.TaskInputs(
           EXEC,
-          journal.toJson(JSON),
+          journal.toJson(),
           responses == null ? null : JSON.readTree(responses),
           object(FORM),
           NO_ARGUMENTS);
@@ -1676,7 +1742,7 @@ class RoundTest {
 
       assertThat(result).isEqualTo(new Accepted<>(new Name("Ada")));
       assertThat(recorded).hasSize(1);
-      assertThat(recorded.getLast()).isEqualTo(answeredName().toJson(JSON));
+      assertThat(recorded.getLast()).isEqualTo(answeredName().toJson());
     }
 
     @Test
@@ -1689,7 +1755,7 @@ class RoundTest {
       assertThat(thrown).isExactlyInstanceOf(InputRequiredSignal.class);
       assertThat(round.pendingInput().orElseThrow().key()).isEqualTo(KEY);
       assertThat(recorded).hasSize(1);
-      assertThat(round.journalJson()).isEqualTo(pendingName().toJson(JSON));
+      assertThat(round.journalJson()).isEqualTo(pendingName().toJson());
     }
 
     @Test
@@ -1707,7 +1773,7 @@ class RoundTest {
       assertThat(thrown)
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("The journal is over clew.tasks.max-journal-size");
-      assertThat(tight.overCap()).hasValue(tight.journal().encodedSize(JSON));
+      assertThat(tight.overCap()).hasValue(tight.journal().encodedSize());
       assertThat(recorded).isEmpty();
     }
 
@@ -1780,8 +1846,7 @@ class RoundTest {
 
       assertThat(recorded.getLast().get(0).get("v")).isEqualTo(object("{\"a\":1}"));
       assertThat(journal.get(0).get("v")).isEqualTo(object("{\"a\":1}"));
-      assertThat(first.journal().encodedSize(JSON))
-          .isEqualTo(JSON.writeValueAsBytes(journal).length);
+      assertThat(first.journal().encodedSize()).isEqualTo(JSON.writeValueAsBytes(journal).length);
 
       Round second =
           Round.forTask(
@@ -1850,7 +1915,7 @@ class RoundTest {
 
     @Test
     void the_task_journal_is_not_changed() {
-      ArrayNode journal = pendingName().toJson(JSON);
+      ArrayNode journal = pendingName().toJson();
       ArrayNode copy = journal.deepCopy();
       Round round =
           Round.forTask(
@@ -1899,7 +1964,7 @@ class RoundTest {
 
       assertThatThrownBy(() -> Round.forTask(SERVICES, malformed, 65_536, recorded::add))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage("Journal entry 0 is not an object");
+          .hasMessage("The journal is malformed");
     }
 
     @Test

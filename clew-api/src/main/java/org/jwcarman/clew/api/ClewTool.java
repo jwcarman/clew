@@ -54,13 +54,17 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface ClewTool {
 
-  /** The tool name, printable ASCII only; empty means the method name converted to kebab-case. */
+  /** The tool name, printable ASCII only; empty means the method name in snake_case. */
   String name() default "";
 
   /** A human-readable title; empty means none. */
   String title() default "";
 
-  /** A description of what the tool does, for the model; empty means none. */
+  /**
+   * What the tool does, for the model, which reads it to decide when to call the tool. Required:
+   * blank (after {@code ${...}} resolution) fails startup. Each argument needs a Swagger
+   * {@code @Schema(description)} too, as does each component of a record the tool takes.
+   */
   String description() default "";
 
   /**

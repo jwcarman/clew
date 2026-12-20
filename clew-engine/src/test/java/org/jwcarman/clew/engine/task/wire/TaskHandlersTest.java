@@ -51,6 +51,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
@@ -69,7 +70,7 @@ import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskWork;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -117,7 +118,7 @@ class TaskHandlersTest {
   }
 
   private final MutableClock clock = new MutableClock();
-  private final CountingTaskStore store = new CountingTaskStore(new InMemoryTaskStore(clock));
+  private final CountingTaskStore store = new CountingTaskStore(new InMemoryTaskStore());
   private final List<Thread> threads = new CopyOnWriteArrayList<>();
   private final ThreadFactory virtualThreads = Thread.ofVirtual().factory();
   private final CountDownLatch release = new CountDownLatch(1);
@@ -166,7 +167,7 @@ class TaskHandlersTest {
   private ClewEngine engine(Function<String, TaskWork> work) {
     MethodRegistry methods = new MethodRegistry();
     new TaskHandlers(store, runner, settings, work, JSON, clock).registerWith(methods);
-    return new ClewEngine(methods);
+    return TestEngines.engine(methods);
   }
 
   @BeforeEach
@@ -335,10 +336,10 @@ class TaskHandlersTest {
 
     @Test
     void unknown_expired_and_foreign_tasks_are_indistinguishable() {
-      // Both are abandoned (working, no lease), so any takeover would change them.
-      TaskRecord expiredOne = store.create(taskRecord("expired-00000000000000", "alice"));
-      // Created while the first is live (the store evicts on create), but it outlives it.
+      // Both are abandoned (working, no lease), so any takeover would change them. Bob's outlives
+      // the other, and is created first: the store sweeps on create, by the created task's time.
       TaskRecord bobs = store.create(newRecord("bobs-00000000000000000", "bob"));
+      TaskRecord expiredOne = store.create(taskRecord("expired-00000000000000", "alice"));
       clock.advance(TTL);
 
       for (String method : List.of("tasks/get", "tasks/update", "tasks/cancel")) {
@@ -359,11 +360,23 @@ class TaskHandlersTest {
       }
       assertThat(warnings()).isEmpty();
       assertThat(store.get("bobs-00000000000000000")).contains(bobs);
-      assertThat(store.get("expired-00000000000000")).as("expired, so absent").isEmpty();
-      clock.advance(TTL.negated());
       assertThat(store.get("expired-00000000000000")).as("unchanged").contains(expiredOne);
       assertThat(bobs.lease()).isNull();
       assertThat(threads).isEmpty();
+    }
+
+    @Test
+    void an_expired_task_is_not_found() {
+      store.create(taskRecord(ID, "alice"));
+      clock.advance(TTL);
+
+      JsonRpcResponse expired = asAlice("tasks/get", params(ID));
+
+      assertThat(store.get(ID)).as("still stored").isPresent();
+      assertThat(errorOf(expired).message()).isEqualTo("Task not found");
+      JsonRpcResponse unknown = asAlice("tasks/get", params("unknown-00000000000000"));
+      JsonRpcResponse foreign = send("tasks/get", params(ID), ctx(DECLARED, "mallory"));
+      assertThat(expired).isEqualTo(unknown).isEqualTo(foreign);
     }
 
     @Test
@@ -526,7 +539,7 @@ class TaskHandlersTest {
     void get_answers_with_the_state_it_read_even_when_it_takes_the_task_over() {
       TaskRecord abandoned =
           taskRecord(ID, "alice")
-              .withLease(new Lease("node-gone", T0.plus(Duration.ofSeconds(30))));
+              .withLease(new Lease("node-gone", T0.plus(Duration.ofSeconds(30)), "token"));
       store.create(abandoned);
       clock.advance(Duration.ofSeconds(31));
 
@@ -552,7 +565,7 @@ class TaskHandlersTest {
       TaskRecord abandoned =
           store.create(
               taskRecord(OTHER, "alice")
-                  .withLease(new Lease("node-gone", T0.plus(Duration.ofSeconds(30)))));
+                  .withLease(new Lease("node-gone", T0.plus(Duration.ofSeconds(30)), "token")));
       TaskRecord parked = store.create(taskRecord(THIRD, "alice"));
       clock.advance(Duration.ofSeconds(31));
       int writes = store.writes();
@@ -664,7 +677,7 @@ class TaskHandlersTest {
       TaskRecord working =
           store.create(
               taskRecord(ID, "alice")
-                  .withLease(new Lease("node-b", T0.plus(Duration.ofSeconds(30)))));
+                  .withLease(new Lease("node-b", T0.plus(Duration.ofSeconds(30)), "token")));
 
       JsonNode ack =
           resultOf(asAlice("tasks/update", "{\"taskId\":\"" + ID + "\",\"inputResponses\":{}}"));
@@ -697,7 +710,7 @@ class TaskHandlersTest {
       TaskRecord task =
           store.create(
               taskRecord(ID, "alice")
-                  .withLease(new Lease("node-a", T0.plus(Duration.ofSeconds(30)))));
+                  .withLease(new Lease("node-a", T0.plus(Duration.ofSeconds(30)), "token")));
       runner.start(
           task,
           (t, ctx) -> {

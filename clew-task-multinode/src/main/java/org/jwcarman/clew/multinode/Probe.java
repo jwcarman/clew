@@ -33,8 +33,8 @@ public final class Probe {
   private static final ConcurrentMap<String, Gate> GATES = new ConcurrentHashMap<>();
   private static final ConcurrentMap<String, String> OWNERS = new ConcurrentHashMap<>();
 
-  /** The gate, one per node, at which a {@link StallingTaskStore} holds lease renewals. */
-  public static final String RENEWAL = "renewal";
+  /** The gate, one per node, at which a {@link StallingTaskStore} holds journal writes. */
+  public static final String JOURNAL = "journal";
 
   /** The step a {@link StallingTaskStore} counts a refused journal write as. */
   public static final String REFUSED_JOURNAL = "refused-journal";
@@ -120,13 +120,15 @@ public final class Probe {
   }
 
   /**
-   * Holds a lease renewal on {@code node} at the node's {@value #RENEWAL} gate until the test opens
-   * it. An interrupt, as the node's heartbeat is shut down, lets the renewal go on with the thread
-   * still interrupted.
+   * Holds a journal write on {@code node} at the node's {@value #JOURNAL} gate, telling the test it
+   * arrived, until the test opens the gate. An interrupt, as the closing node stops the execution,
+   * lets the write go on with the thread still interrupted.
    */
-  static void stallRenewal(String node) {
+  static void stallJournal(String node) {
+    Gate gate = gate(node, JOURNAL);
+    gate.entered.countDown();
     try {
-      gate(node, RENEWAL).open.await();
+      gate.open.await();
     } catch (InterruptedException _) {
       Thread.currentThread().interrupt();
     }

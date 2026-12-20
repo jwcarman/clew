@@ -17,6 +17,8 @@ package org.jwcarman.clew.engine.observe;
 
 import io.micrometer.common.KeyValue;
 import io.micrometer.common.KeyValues;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationConvention;
 
 /**
  * The OpenTelemetry MCP semantic-convention names and keys of a request observation.
@@ -29,8 +31,12 @@ import io.micrometer.common.KeyValues;
  * every meter of the name has the same tag keys; and every value comes from what is registered,
  * never from what the client sent, so a client cannot add a series. The request ID, protocol
  * version, resource URI and task ID are high-cardinality keys, for spans only.
+ *
+ * <p>To rename or rekey it, declare a {@code GlobalObservationConvention} of {@link
+ * ClewRequestObservationContext}, usually extending this class.
  */
-public class DefaultClewRequestObservationConvention implements ClewRequestObservationConvention {
+public class DefaultClewRequestObservationConvention
+    implements ObservationConvention<ClewRequestObservationContext> {
 
   /** The observation's name, and the semconv metric's. */
   public static final String NAME = "mcp.server.operation.duration";
@@ -49,7 +55,7 @@ public class DefaultClewRequestObservationConvention implements ClewRequestObser
 
   /**
    * {@code error.type}: the JSON-RPC error code, {@value #TOOL_ERROR}, the class of an {@link
-   * Error} that escaped with no response, else none.
+   * Error} thrown by a request its transport cancelled, which got no response, else none.
    */
   public static final String ERROR_TYPE = "error.type";
 
@@ -113,6 +119,11 @@ public class DefaultClewRequestObservationConvention implements ClewRequestObser
   }
 
   @Override
+  public boolean supportsContext(Observation.Context context) {
+    return context instanceof ClewRequestObservationContext;
+  }
+
+  @Override
   public String getContextualName(ClewRequestObservationContext context) {
     String method = context.getMethod();
     if (method == null) {
@@ -172,7 +183,7 @@ public class DefaultClewRequestObservationConvention implements ClewRequestObser
     if (context.isError()) {
       return TOOL_ERROR_TYPE;
     }
-    // Only an Error escapes without a response; its class is a bounded value.
+    // Only an Error in a cancelled request is recorded without a response; its class is bounded.
     Throwable error = context.getError();
     return error == null ? NO_ERROR : KeyValue.of(ERROR_TYPE, error.getClass().getName());
   }

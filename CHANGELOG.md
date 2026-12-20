@@ -39,9 +39,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gets -32602 "Invalid cursor": clew never issues one.
 - Tools: `@ClewTool` and `@ClewParam` on Spring bean methods, with one parameter model driving
   both the generated JSON Schema (draft 2020-12, with `$defs`) and argument binding;
-  `tools/list` (with an `outputSchema` for structured results) and `tools/call`. An argument's
-  name comes from `@ClewParam(name = ...)` or the `-parameters` compiler name only (methodical's
-  `@Named` is not consulted).
+  `tools/list` (with an `outputSchema` for structured results) and `tools/call`. The default tool
+  name is the method name in snake_case (`getWeather` is `get_weather`). An argument's name comes
+  from `@ClewParam(name = ...)` or the `-parameters` compiler name only. `@Schema` describes a
+  value; `@ClewParam` only names an argument or mirrors it into a header (`name`, `header`).
+  Every tool, prompt, resource and resource template needs a non-blank `description`, and every
+  model-facing parameter and record component a `@Schema(description = "...")`, or startup fails,
+  naming the fix. A `@Schema(description)` on a record's type does not stand in for its
+  components: each carries its own.
 - User-supplied tool input schemas (`clew-api`): `@ClewTool(inputSchema = "schemas/my-tool.json")`
   names a classpath resource (a path from the classpath root, resolved with the bean class's class
   loader) whose JSON is advertised as the tool's `inputSchema` in place of a generated one, for
@@ -133,9 +138,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clew-engine's internal `JsonRpcException` from a tool is not supported.
 - User-throwable protocol errors (`clew-api`): `ProtocolError`, a `TranslatedError` permit,
   is a JSON-RPC error with a code, a message and optional data. Create one with
-  `ProtocolError.of(code, message)`, `ProtocolError.invalidParams(message)` (-32602) or
-  `ProtocolError.resourceNotFound(uri)` (-32602 "Resource not found" with `{"uri": uri}`), and
-  add data with `withData(data)`, which returns a copy. The codes clew owns (-32700, -32600,
+  `ProtocolError.of(code, message)` or `ProtocolError.invalidParams(message)` (-32602), and add
+  data with `withData(data)`, which returns a copy. The codes clew owns (-32700, -32600,
   -32601, -32603, -32020, -32021, -32022) are rejected. Throw
   `new ClewProtocolException(protocolError)` (or `(protocolError, cause)`; the cause is logged,
   never sent) from a handler, or return a `ProtocolError` from a `ClewExceptionTranslator`, to
@@ -143,9 +147,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ClewToolException` or a translator's `ToolError` means nothing: the client gets -32603
   "Internal error" and a WARN says to throw `ClewProtocolException`.
 - Prompts (`clew-api`): `@ClewPrompt(name, title, description)` on a Spring bean method, with
-  `prompts/list` and `prompts/get`. An empty `name` means the method name in kebab-case, as for
-  tools. Each parameter is a prompt argument (named and described with `@ClewParam`; a
-  `ClewContext` parameter is not one) of any type the `StringConverter` converts (see below); any
+  `prompts/list` and `prompts/get`. An empty `name` means the method name in snake_case, as for
+  tools. Each parameter is a prompt argument (named by the parameter or `@ClewParam(name)` and
+  described with `@Schema(description)`; a `ClewContext` parameter is not one; an `Optional` or
+  `@Nullable` one is optional) of any type the `StringConverter` converts (see below); any
   other type fails startup naming the parameter, and a value that fails to convert gets -32602
   naming the argument (never echoing the value). A
   prompt returns a `String` (one user text message), any content block (one user message), a
@@ -169,36 +174,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bean method, with `resources/list` and `resources/read`, and the `resources` capability
   (`listChanged` false, no `subscribe`) in `server/discover`. `uri` must be an absolute URI of
   printable ASCII (it travels in the `Mcp-Name` header); an empty `name` means the method name
-  in kebab-case. A resource method declares no parameter or only a `ClewContext`. It returns a
+  in snake_case. A resource method declares no parameter or only a `ClewContext`. It returns a
   `String` (text contents) or `byte[]` (base64 blob contents), both carrying the resource's URI
   and `mimeType`, any `ResourceContents`, a `List` of them, or a whole `ReadResourceResult` (sent
   as it is, a null `resultType` becoming `complete`); any other return type fails startup.
   `resources/read` answers -32602 for a missing or non-string `uri`, and -32602 "Resource not
-  found" with `data.uri` (SEP-2164) for an unknown URI or a resource that returns `null`.
+  found" with `data.uri` (SEP-2164) for an unknown URI or a resource that returns `null`; a
+  handler returns `null` for a missing resource and throws nothing for it.
   Failures follow the prompt rules: -32603 and a WARN unless the resource throws
   `ClewProtocolException`; a list holding `null` gets -32603 and a WARN. The `Mcp-Name` header
   must equal `params.uri` on `resources/read`. Resource methods follow the startup rules of tool
   methods, and two resources at one URI fail startup naming both beans.
-- Resource templates (`clew-api`): `@ClewResourceTemplate(uriTemplate, name, title, description,
-  mimeType)` on a Spring bean method, with `resources/templates/list`; `resources/read`
-  resolves a URI to a static resource first, then to the first matching template. A template
-  uses RFC 6570 `{name}` (one or more characters other than `/`, `?` and `#`) and `{+name}`
-  (which also spans `/`, never `?` or `#`); every other operator, a modifier or a list fails
-  startup, as does a repeated variable, two adjacent expressions (`{a}{b}`), more than one
-  `{+name}`, a literal starting with `%` right after a `{name}` (that variable could never hold a
-  percent-escape), a template with no variable (use `@ClewResource`) or one without a scheme. A
-  `{name}` value cannot contain the first character of the literal that follows it (in
-  `{y}-{m}`, `y` cannot contain `-`; clients percent-encode it, as with `/`), which keeps
-  matching free of catastrophic backtracking, and a requested URI over 2048 characters matches
-  no template ("Resource not found"). Variable values are
-  percent-decoded (`%XX` as UTF-8, `+` stays literal); a malformed escape matches nothing, so
-  the client gets "Resource not found", never an internal error. Templates are tried by most
-  literal characters, then fewer `{+name}` variables, then registration order; two templates
-  that differ only in their variable names fail startup naming both. The method's parameters
-  (besides a `ClewContext`) must be exactly the template's variables, converted from their
-  strings by the `StringConverter`. Contents built from a `String` or `byte[]` carry the
-  requested URI. `resources/list`, `resources/templates/list` and `resources/read` are
-  registered, and the `resources` capability advertised, when there is any resource or template.
+- Resource templates (`clew-api`):
+  `@ClewResourceTemplate(uriTemplate, name, title, description, mimeType)` on a Spring bean method,
+  with `resources/templates/list`; `resources/read` resolves a URI to a static resource first, then
+  to the first matching template. A template uses RFC 6570 `{name}` (one or more characters other
+  than `/`, `?` and `#`) and `{+name}` (which also spans `/`, never `?` or `#`); every other
+  operator, a modifier or a list fails startup, as does a repeated variable, two adjacent
+  expressions (`{a}{b}`), more than one `{+name}`, a literal starting with `%` right after a
+  `{name}` (that variable could never hold a percent-escape), a template with no variable (use
+  `@ClewResource`) or one without a scheme. A `{name}` value cannot contain the first character of
+  the literal that follows it (in `{y}-{m}`, `y` cannot contain `-`; clients percent-encode it, as
+  with `/`), which keeps matching free of catastrophic backtracking, and a requested URI over 2048
+  characters matches no template ("Resource not found"). Variable values are percent-decoded (`%XX`
+  as UTF-8, `+` stays literal); a malformed escape matches nothing, so the client gets "Resource not
+  found", never an internal error. Templates are tried by most literal characters, then fewer
+  `{+name}` variables, then registration order; two templates that differ only in their variable
+  names fail startup naming both. The method's parameters (besides a `ClewContext`) must be exactly
+  the template's variables, each described with `@Schema(description)` and converted from its string
+  by the `StringConverter`. Contents built from a `String` or `byte[]` carry the requested URI.
+  `resources/list`, `resources/templates/list` and `resources/read` are registered, and the
+  `resources` capability advertised, when there is any resource or template.
 - Completions (`clew-api`): `@ClewCompletion(prompt | resourceTemplate, argument)` on a Spring
   bean method completes one argument of a `@ClewPrompt` or one variable of a
   `@ClewResourceTemplate` (named by its URI template exactly as written), with
@@ -208,9 +214,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument it does not have, with a parameter (other than a `ClewContext`) that is not one of its
   arguments, or of an argument another completer already completes (naming both beans) fails
   startup. The parameter named `argument` receives the partial value; the others receive
-  `context.arguments`, which clients need not send, so each must be `Optional`, `@Nullable` or
-  `@ClewParam(required = false)` on a reference type (a required or primitive one fails startup
-  naming it); all are converted by the `StringConverter`. A completer returns a
+  `context.arguments`, which clients need not send, so each must be `Optional` or carry a known
+  `@Nullable` on a reference type (a required or primitive one fails startup naming it); all are
+  converted by the `StringConverter`. A completer returns a
   `List<String>` or a `CompleteResult` (sent as it is, a null `resultType` becoming `complete`);
   more than 100 values are cut to the first 100 with `hasMore: true` and `total` the number there
   were (or the result's own larger `total`). A known argument without a completer gets an empty
@@ -243,6 +249,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Error responses omit an unknown `id` and echo the request's `id` once the message has parsed.
   A plain JSON error is HTTP 400 for client errors (-32700, -32600, -32602, -32020, -32021,
   -32022), 404 for an unknown method (-32601) and 200 for the server's own errors.
+- One edge per transport for an exception that leaves the engine: over HTTP it goes to Spring MVC,
+  and an exception handler on clew's controller alone answers it with -32603 and the request's
+  `id`; over stdio the request thread writes that -32603 line. Once an HTTP response has switched
+  to SSE, that -32603 is the stream's last event and the stream ends normally. Both log it once at
+  ERROR, and neither answers a cancelled request. An `Error` is never caught: it ends its thread,
+  and a task it leaves is left to its lease.
 - Request envelope checks on the Streamable HTTP transport, all before dispatch: every request
   must carry `_meta` with `io.modelcontextprotocol/protocolVersion` and
   `io.modelcontextprotocol/clientCapabilities` (an object; `clientInfo` stays optional), and a
@@ -274,30 +286,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   call was cancelled (even if the handler swallowed the interrupt) or the handler's thread is
   interrupted. Clew implements
   `ClewContext`; users must not, since later versions add methods to it.
-- Steps and elicitation (`clew-api`): `ctx.step(name, type, work)` runs or replays a journaled
-  step, with `work` a `Supplier` or a `Function<StepKey, T>` that receives the step's stable key
-  (`StepKey.value()` is `executionId/position/name`, for downstream idempotency keys); a generic
-  result type is given as Specular's `org.jwcarman.specular.TypeRef` (`new TypeRef<List<Order>>()
-  {}` or `TypeRef.listOf(TypeRef.of(Order.class))`), with either kind of work.
-  `ctx.elicit(message, type)` and
-  `ctx.elicit(name, message, type)` return an `ElicitResult` (`Accepted`, `Declined` or
-  `Cancelled`); `elicitOrThrow` returns the accepted value or throws
+- Steps and elicitation (`clew-api`): `ctx.step(name, type, work)` runs or replays a journaled step,
+  with `work` a `Supplier`. `ctx.stepWithKey(name, type, key -> ...)` is the same step with `work`
+  a `Function<StepKey, T>` that receives the step's stable key (`StepKey.value()` is
+  `executionId/position/name`, for downstream idempotency keys). A generic result type is given
+  as Specular's `org.jwcarman.specular.TypeRef` (`new TypeRef<List<Order>>() {}` or
+  `TypeRef.listOf(TypeRef.of(Order.class))`) to either method.
+  `ctx.elicit(name, message, type)` returns an `ElicitResult` (`Accepted`, `Declined` or
+  `Cancelled`), and `.orElseThrow()` on it returns the accepted value or throws
   `ClewElicitationDeclinedException` (tool error code `ELICITATION_DECLINED` or
-  `ELICITATION_CANCELLED`). A prompt, resource or completer that throws it gets -32603, logged at
-  DEBUG rather than WARN. A name must match `[A-Za-z0-9_.-]{1,64}`, else
-  `IllegalArgumentException`; an unnamed elicit is keyed `elicit-<position>`. Every argument is
-  required, and the calls work only on the handler's own thread (`IllegalStateException`
-  otherwise). The `ClewContext` Javadoc states the replay rules. `tools/call` supports both: an
-  elicit with no answer yet returns an `InputRequiredResult` carrying a sealed `requestState`
-  token, and a retry with the token and the client's `inputResponses` replays the tool.
-  `prompts/get` and `resources/read` work the same way; `completion/complete` cannot ask, so an
-  elicit there is an internal error (-32603) and a WARN, while a step runs and is never journaled.
-  A client that has not declared the elicitation capability gets -32021 when an elicit must reach
-  it, which is HTTP 400 unless the response has already switched to SSE (for example after
-  progress), in which case the error arrives as an SSE event; a recorded answer needs no
-  capability.
+  `ELICITATION_CANCELLED`), so a declined elicitation is a tool error. A prompt, resource or
+  completer that throws it gets -32603, logged at DEBUG rather than WARN. A name must match
+  `[A-Za-z0-9_.-]{1,64}`, else `IllegalArgumentException`. Every argument is required, and the calls
+  work only on the handler's own thread (`IllegalStateException` otherwise). The `ClewContext`
+  Javadoc states the replay rules. `tools/call` supports both: an elicit with no answer yet returns
+  an `InputRequiredResult` carrying a sealed `requestState` token, and a retry with the token and
+  the client's `inputResponses` replays the tool. `prompts/get` and `resources/read` work the same
+  way; `completion/complete` cannot ask, so an elicit there is an internal error (-32603) and a
+  WARN, while a step runs and is never journaled. A client that has not declared the elicitation
+  capability gets -32021 when an elicit must reach it, which is HTTP 400 unless the response has
+  already switched to SSE (for example after progress), in which case the error arrives as an SSE
+  event; a recorded answer needs no capability.
 - `ElicitResult.accepted()` (`clew-api`) returns the accepted value as an `Optional`, which is
-  empty when the user declined or cancelled.
+  empty when the user declined or cancelled; `ElicitResult` is sealed, so a switch over its three
+  results needs no default branch.
 - Journaled replay rules (`clew-api`, stated in the `ClewContext` Javadoc). Code between journaled
   calls must be deterministic: wrap clock reads, random IDs and lookups in a step. A step can run
   more than once if a crash lands before its result is recorded, so a side effect passes
@@ -310,7 +322,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   round that reaches a different call from the one recorded at its position, or returns before
   every recorded call, fails with -32602. An elicit's type is a flat record of strings, URIs,
   dates, booleans, numbers, enums, enum lists or sets, or `Optional` of those, and each elicit in an
-  execution needs a distinct name (unnamed ones are keyed by position, so they are fine in loops).
+  execution needs a distinct name (in a loop, build one from the index).
   Elicitation works in `tools/call`, `prompts/get` and `resources/read` only.
 - `requestState` tokens: the journal travels to the client as an opaque token sealed with
   AES-256-GCM, bound to the request's method, target, arguments and principal, valid for the TTL (10
@@ -333,22 +345,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dependency to add for a server over Streamable HTTP. Both clew starters depend on
   `spring-boot-starter`, as Boot's own starters do; the HTTP one also brings
   `spring-boot-starter-webmvc` (Spring MVC on Tomcat). In `clew-spring-boot-autoconfigure`,
-  `clew-http` and Spring MVC are optional: without them the engine still starts. A user bean
-  replaces clew's `ToolRegistry`, `ExceptionTranslators`, `StringConverter` or `ClewHttpSettings`
-  (the first three live in internal packages, `org.jwcarman.clew.engine.tool` and
-  `org.jwcarman.clew.engine.handler`; their Javadoc says what users may rely on); clew's other beans
-  are internal and not extension points, and a `@Primary` bean of another clew type is unsupported.
+  `clew-http` and Spring MVC are optional: without them the engine still starts. Seven
+  beans are supported overrides: a user bean replaces clew's `ToolRegistry`, `ExceptionTranslators`,
+  `StringConverter`, `TaskStore`, `ClewPromptTemplates`, the HTTP transport's `ClewIdentityResolver`
+  or (with Spring Security) `IdentityAuthentications` (the first three live in internal packages,
+  `org.jwcarman.clew.engine.tool` and `org.jwcarman.clew.engine.handler`; their Javadoc says what
+  users may rely on). The transports' settings come from their properties only. clew's other beans
+  are internal and not extension points: a plain user bean of another clew type fails startup, and
+  a `@Primary` one is unsupported.
   Every package outside `clew-api` and `clew-model` is documented as internal. The properties:
   - `clew.server.name`, `clew.server.version`, `clew.server.title`: the server identity;
   - `clew.http.path`: the endpoint path (default `/mcp`);
   - `clew.http.allowed-origins`: the exact `Origin` values to accept, each `scheme://host` with
     an optional `:port` and nothing else, in lower case and without the scheme's default port, as
     a browser sends it; a host with a trailing dot or any other entry fails startup with a
-    message that starts `clew.http.allowed-origins: `, and `ClewHttpSettings`, which owns the
-    rule, applies the same check to a user bean (default: loopback only);
+    message that starts `clew.http.allowed-origins: ` (default: loopback only);
   - `clew.http.max-request-bytes`: the request body limit (default 4 MiB, at most
     2147483646 bytes);
-  - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none);
+  - `clew.http.request-timeout`: the per-request timeout (default 5 minutes, `0` for none). It
+    overrides `spring.mvc.async.request-timeout` for the endpoint, and a response that switches to
+    a stream gets the time left of it, not a fresh timeout;
   - `clew.replay.active-key`: the key that seals `requestState` tokens, standard base64 of exactly
     32 bytes (generate one with `openssl rand -base64 32`). When it and `clew.replay.previous-keys`
     are both unset (absent, not merely empty), an ephemeral key is generated at startup and a
@@ -366,9 +382,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     be positive);
   - `clew.replay.max-journal-size`: the largest journal a round may build (default 64KB, must be
     positive, at most 2147483647 bytes).
-
-  An unset `clew.http.request-timeout` or `clew.http.max-request-bytes` means its default
-  everywhere, including when `ClewHttpSettings` is built by hand.
 - A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
   against clew on the JVM. Every scenario of its active suite passes and none is listed as an
   expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'
@@ -385,7 +398,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   again. Set `clew.banner.enabled=false` to silence it. The ephemeral-key warning stays a
   separate WARN.
 - Each handler registration logs one DEBUG line from the handler scanner, `Registered tool
-  'get-weather' → com.example.Weather.weather` (likewise for a prompt, resource, resource template
+  'get_weather' → com.example.Weather.weather` (likewise for a prompt, resource, resource template
   and completion), so a large server stays quiet by default.
 - Durable tasks, the `io.modelcontextprotocol/tasks` extension (SEP-2663), on one node or
   many.
@@ -428,8 +441,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Progress reported inside a task becomes its status message, not a notification, written at
   most once per `clew.tasks.status-interval`; a report within the interval is dropped, and so is
   one made while a resumed or taken-over handler replays its journal, so the status never goes
-  back. A failed task's status message is its error's message.
-- Takeover. The node running a task holds a lease that a heartbeat renews. A `tasks/get` or
+  back. A status write the store fails on is dropped with one WARN and counts toward the interval.
+  A failed task's status message is its error's message.
+- Takeover. The node running a task holds a lease that a heartbeat renews. The heartbeat never
+  waits on one task's store call: a renewal that finds a write of the task in flight is made by
+  that write before it lets go, so a task that writes all the time keeps its lease. A `tasks/get` or
   `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there is
   no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so recorded
   steps and answers return at once and work continues at the first unfinished step; `onTakeover =
@@ -450,6 +466,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its lease until it expires and is then failed, since its work must not be replayed. Under Spring
   Boot the runner closes as the context stops, after the web server and before the Redis connection
   factory, so the store can still release the leases.
+- Store failures. A store operation may throw any `RuntimeException`, and clew treats its outcome
+  as unknown: a journal write or a settle is retried while the lease lasts, a claim, resume or
+  renewal is read back, a status update is dropped, a task created but unable to start is failed,
+  and anything else still unknown is left to the lease. A `get` or `create` that throws reaches
+  the transport, which answers -32603.
 - Attempt limit. A task is started at most `clew.tasks.max-attempts` times: its first execution
   counts, and so does every start after it has run, whether its node crashed (the lease expires) or
   shut down gracefully (the lease is released): both count. A start past the limit fails the task
@@ -468,45 +489,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whole identity as `{"identity":{"issuer":...,"subject":...,"claims":{...}}}`, and the handler's
   `ctx.identity()` is rebuilt from them on every node, claims included (null claims are dropped).
   A task whose rebuilt key is not exactly its owner fails with -32603 before its handler runs.
-  An integer past `Long` comes back as a `BigInteger` and `2.0` as a `Double`, on every store.
-- `ClewIdentity` claim kinds. Its constructor holds each claim as a `String`, `Boolean`, `Long`
-  (`BigInteger` past its range), `Double` or immutable `List<String>`: `Integer`, `Short` and
-  `Byte` become `Long`, `Float` becomes `Double`, and any other value, a non-finite number
-  included, is an `IllegalArgumentException` naming the claim. It also rejects a blank subject or
+  An integral claim comes back as a `Long` and `2.0` as a `Double`, on every store.
+- `ClewIdentity` claim kinds. Its constructor holds each claim as a `String`, `Boolean`, `Long`,
+  `Double` or immutable `List<String>`: `Integer`, `Short` and `Byte` become `Long`, a
+  `BigInteger` that fits a `Long` becomes one, `Float` becomes `Double`, and any other value, a
+  non-finite number or an integer beyond `Long` included, is an `IllegalArgumentException` naming
+  the claim. It also rejects a blank subject or
   issuer, and claims without a subject. Clew's JWT resolver and task stores go by the same
   constructor, so a custom `ClewIdentityResolver` gives handlers the same claims on a plain call
   and in a task.
-- `clew-oauth2`, an OAuth2 resource server for the HTTP transport, built on Spring Security's.
-  Every request needs a bearer JWT whose `aud` contains `clew.oauth2.resource` exactly (no case
-  folding, no trailing-slash matching), with an `exp` and a non-blank string `iss` and `sub`.
-  clew checks `exp` and `nbf` itself (60 seconds of skew), whatever the decoder validates. A
-  token that is expired, not yet valid, badly signed, unsigned, for another audience or missing
-  one of those claims gets 401 `invalid_token`. Which issuers are trusted is the `JwtDecoder`'s
-  business. Only the `Authorization` header carries a token: one in `?access_token=` is ignored,
-  and one in both the header and the query gets 400 `invalid_request`. Protected resource
-  metadata (RFC 9728) is served at `/.well-known/oauth-protected-resource` and at that URL
-  suffixed with `clew.http.path`, with `resource`, `authorization_servers`, `scopes_supported`,
-  `bearer_methods_supported: ["header"]` and `tls_client_certificate_bound_access_tokens: false`.
-  The 401 challenge names the metadata URL in `resource_metadata`, built from
-  `clew.oauth2.resource` as RFC 9728 §3.1 says (`https://host/.well-known/oauth-protected-resource`
-  followed by the resource's path), or, under a servlet context path, the URL the application
-  serves below it (`https://host/app/.well-known/oauth-protected-resource/mcp`), where clients
-  that build the §3.1 URL themselves need a proxy mapping it (the context path is the servlet
-  context's, never `X-Forwarded-Prefix`); and the scopes in `scope`. A 403 is
-  `insufficient_scope`, with both. The caller's `ClewIdentity` is the token's `iss` and `sub`,
-  with the claims named in `clew.oauth2.identity-claims` that are strings, numbers, booleans or
-  lists of strings; `exp`, `iat` and `nbf` are epoch seconds. Opaque tokens are not supported.
-  `clew-oauth2` brings Spring Boot's security and resource-server auto-configuration at runtime.
+- `clew-oauth2`, an OAuth2 resource server for the HTTP transport, built on Spring Security's. Every
+  request needs a bearer JWT whose `aud` contains `clew.oauth2.resource` exactly (no case folding,
+  no trailing-slash matching), with an `exp` and a non-blank string `iss` and `sub`. clew checks
+  `exp` and `nbf` itself (60 seconds of skew), whatever the decoder validates. A token that is
+  expired, not yet valid, badly signed, unsigned, for another audience or missing one of those
+  claims gets 401 `invalid_token`. Which issuers are trusted is the `JwtDecoder`'s business. Only
+  the `Authorization` header carries a token, through Spring's default resolver: one in
+  `?access_token=` is not read (a request with only that is a 401), and when both the header and the
+  query carry one, the header's is used. Protected resource metadata (RFC 9728) is served at
+  `/.well-known/oauth-protected-resource` and at that URL suffixed with `clew.http.path`, with
+  `resource`, `authorization_servers`, `scopes_supported`, `bearer_methods_supported: ["header"]`
+  and `tls_client_certificate_bound_access_tokens: false`. The 401 challenge names the metadata URL
+  in `resource_metadata`, built from `clew.oauth2.resource` as RFC 9728 §3.1 says
+  (`https://host/.well-known/oauth-protected-resource` followed by the resource's path), or, under a
+  servlet context path, the URL the application serves below it
+  (`https://host/app/.well-known/oauth-protected-resource/mcp`), where clients that build the §3.1
+  URL themselves need a proxy mapping it (the context path is the servlet context's, never
+  `X-Forwarded-Prefix`); and the scopes in `scope`. A 403 is `insufficient_scope`, with both. The
+  caller's `ClewIdentity` is the token's `iss` and `sub`, with the claims named in
+  `clew.oauth2.identity-claims` that are strings, numbers, booleans or lists of strings; `exp`,
+  `iat` and `nbf` are epoch seconds. The `clew.oauth2` auto-configuration is
+  `org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration`. Opaque tokens are not
+  supported. `clew-oauth2` brings Spring Boot's security and resource-server auto-configuration at
+  runtime.
 - OAuth2 auto-configuration, with `clew-oauth2` on the classpath:
   - `clew.oauth2.resource` (required): an absolute `https` URI, or `http` on `localhost` or
     `127.0.0.1`, with no user information, query or fragment;
   - `clew.oauth2.authorization-servers`: `spring.security.oauth2.resourceserver.jwt.issuer-uri`
     when unset; at least one is required;
-  - `clew.oauth2.scopes`: advertised in the metadata and the challenges; never `offline_access`;
+  - `clew.oauth2.scopes`: advertised in the metadata and the challenges; each without whitespace,
+    quotes or backslashes;
   - `clew.oauth2.identity-claims`: none by default.
 
   A value that breaks its rule fails startup, naming the property, and so does a `clew.http.path`
-  that is not a plain path (no spaces, quotes, line breaks, query or fragment). The application's
+  that holds a quote, a carriage return or a line feed. The application's
   `JwtDecoder` checks signatures and issuers; without one, startup fails naming
   `spring.security.oauth2.resourceserver.jwt.issuer-uri` and `jwk-set-uri`. While the application
   has no `SecurityFilterChain`, a default one opens the metadata URLs and authenticates everything
@@ -528,9 +554,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `X-Forwarded-Prefix`) so the application routes the request as the client sent it. Map the
   host-root well-known URL to the served one for clients that ignore the header.
 - Caller identity from a token. The `ClewIdentity` has the token's `iss` and `sub` and a snapshot of
-  the claims named in `clew.oauth2.identity-claims`, each a `String`, `Boolean`, `Long`
-  (`BigInteger` past its range), `Double` or `List<String>`; an `Instant` such as `exp` becomes its
-  epoch second as a `Long`; other values are left out. The caller is the request's principal or,
+  the claims named in `clew.oauth2.identity-claims`, each a `String`, `Boolean`, `Long`, `Double`
+  or `List<String>`; an `Instant` such as `exp` becomes its epoch second as a `Long`; other values,
+  an integer beyond `Long` among them, are left out. The caller is the request's principal or,
   without one, the authenticated `Authentication` in Spring Security's context. A task keeps that
   snapshot as of its creation, in plain text in the store until it expires; the token is never
   stored.
@@ -558,35 +584,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `extensions["io.modelcontextprotocol/tasks"]` when at least one task tool is registered, and
   the three task methods are registered only then. A task method's `Mcp-Name` header is the task
   ID (`clew-http`).
-- `TaskStore` (`org.jwcarman.clew.engine.task`, public SPI): `create`, `get` and one typed, guarded
-  operation per change (`claim`, `failAbandoned`, `renewLease`, `releaseLease`, `recordJournal`,
-  `reportStatus`, `settle`, `awaitInput`, `resume`, `cancel`). Each checks its guard and applies its
-  effect as one atomic step, or changes nothing, so a backend can implement it as a single
+- `TaskStore` (`org.jwcarman.clew.engine.task`, public SPI), eleven methods: `create`, `get` and one
+  typed, guarded operation per change (`claim`, `renewLease`, `recordJournal`, `reportStatus`,
+  `settle`, `awaitInput`, `resume`, `cancel`), and `countActive`. Each checks its guard and applies
+  its effect as one atomic step, or changes nothing, so a backend can implement it as a single
   conditional write; the Javadoc states every guard and effect. A store never mutates the JSON trees
   it is given. `create` is visible to the next `get` before the client receives its
   `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks are lost on
   restart and not shared between nodes. Declare a `TaskStore` bean to replace it
-  (`@ConditionalOnMissingBean`). `get` returns nothing for a task past its ttl, judged by the
-  store's clock, and `resume` and `cancel` refuse one by the `now` they are given.
+  (`@ConditionalOnMissingBean`). `get` returns a task past its ttl as stored, and the caller
+  judges expiry; `resume` and `cancel` refuse an expired task by the `now` they are given.
   `countActive(owner, now)` returns `ActiveCounts`, the owner's and the total count of tasks that
-  are neither terminal nor expired, read together, for the active-task caps. Task
-  IDs are 128-bit random values. A task ID is the task's bearer capability, so logs name a task by
-  its first 8 characters only; so does the `"Task already exists: <short id>"` that `create` throws
-  for an ID that exists. A task's owner (`TaskRequest.owner`, null for anonymous) is an opaque
-  string that `resume` and `cancel` compare exactly. `TaskRequest` carries `attributes`, a JSON
-  object (empty when unused, never null) that a store keeps and returns untouched.
-  `TaskRecord.attempts` is what `clew.tasks.max-attempts` checks: `claim` adds one when it
-  replaces an expired lease, a crashed one or a released one, and none when the task has no lease.
-  `releaseLease` expires a running task's lease at `now`, under the lease that holds it, so the next
-  claim takes it at once and counts an attempt. The names of `TaskState` and `TakeoverPolicy` are
-  stored, so they are frozen, and a test pins them. After 1.0, `TaskStore` gains no abstract method:
-  a new operation arrives as a `default` method that keeps today's behaviour or throws
+  are neither terminal nor expired, read together, for the active-task caps. Task IDs are 128-bit
+  random values. A task ID is the task's bearer capability, so logs name a task by its first 8
+  characters only; so does the `"Task already exists: <short id>"` that `create` throws for an ID
+  that exists. A task's owner (`TaskRequest.owner`, null for anonymous) is an opaque string that
+  `resume` and `cancel` compare exactly. `TaskRequest` carries `attributes`, a JSON object (empty
+  when unused, never null) that a store keeps and returns untouched. `TaskRecord.attempts` is what
+  `clew.tasks.max-attempts` checks: `claim` adds one when it replaces an expired lease, a crashed
+  one or a released one, and none when the task has no lease. A node shutting down gracefully
+  releases a lease by renewing it (`renewLease`) to the same owner and a deadline of now, so the
+  next claim takes it at once and counts an attempt. The names of `TaskState` and `TakeoverPolicy`
+  are stored, so they are frozen, and a test pins them. After 1.0, `TaskStore` gains no abstract
+  method: a new operation arrives as a `default` method that keeps today's behaviour or throws
   `UnsupportedOperationException`.
-- Builders for the task store records. `TaskRecord`, `TaskRequest`, `TaskPhase`, `TaskInput`,
-  `Lease` and `ActiveCounts` each have a `builder()` (and `TaskRecord` and `TaskRequest` a
-  `toBuilder()`) that checks what the constructor checks. They are the stable way for a store to
-  build the records: the canonical constructors may gain components after 1.0, and a component
-  added then has a builder default (null or zero), so an existing store keeps compiling.
+- Builders for the task store records. `TaskRecord`, `TaskRequest`, `TaskPhase` and `TaskInput` each
+  have a `builder()` (and `TaskRequest` a `toBuilder()`) that checks what the constructor checks;
+  `Lease` and `ActiveCounts` are built through their constructors. They are the stable way for a
+  store to build the records: the canonical constructors may gain components after 1.0, and a
+  component added then has a builder default (null or zero), so an existing store keeps compiling.
 - Clock bounds for tasks. Each node judges a lease by its own clock, so the nodes' clocks agree
   within `clew.tasks.lease-duration` minus `clew.tasks.heartbeat-interval` (20 seconds at the
   defaults), and startup fails when the heartbeat interval is over half the lease duration.
@@ -641,8 +667,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `<prefix>task:<taskId>` with a field for every part of the task; every operation is one Lua script
   that checks its guard and writes only the fields it changes, so a lease renewal does not
   rewrite the journal. Redis expires a task's key at its creation time plus its ttl, as garbage
-  collection only: a read judges expiry by the store's clock, so a task past its ttl is absent
-  before Redis deletes it. The active tasks are kept in sorted sets beside the tasks,
+  collection only: `get` returns a task past its ttl until Redis deletes it, and the engine
+  judges expiry. The active tasks are kept in sorted sets beside the tasks,
   `<prefix>active` and one per owner at `<prefix>active:<SHA-256 hex of the owner>`, scored by
   expiry, joined on create and left on every terminal transition; the owner's text never appears
   in a key. A count drops the members expired by the counting node's clock, and its counts never
@@ -659,17 +685,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets only the
   columns it changes, so a lease renewal does not rewrite the journal. Each write runs in a
   transaction of its own, so a task created inside an application transaction is kept even if that
-  transaction rolls back; `get` is one `SELECT` outside any transaction, the caller's suspended.
-  The store never runs DDL. The `owner`
-  column holds the task's owner, `owner_hash` the lowercase hex SHA-256 of its UTF-8 bytes (null
-  when anonymous), `attributes` its attributes as JSON text, and `attempts` the count
-  `clew.tasks.max-attempts` checks. Concurrent creates of one ID that deadlock on MySQL or
-  MariaDB (InnoDB, SQLState 40001) are tried again, at most five times in all, so the losers fail
-  as "Task already exists" rather than with a deadlock. A task whose ttl is up reads as absent,
-  and expired rows are deleted after a task is created, at most once a minute; a failed sweep is
-  logged and does not fail the create. Three indexes serve the queries that scan: one on
-  `expires_at` for the sweep, one on `(state, expires_at)` for the active-task total, and one on
-  `(owner_hash, state, expires_at)` for one owner's count, which compares the owner as well. With
+  transaction rolls back; `get` is one `SELECT` outside any transaction, the caller's suspended. The
+  store never runs DDL. The `owner` column holds the task's owner, `owner_hash` the lowercase hex
+  SHA-256 of its UTF-8 bytes (null when anonymous), `attributes` its attributes as JSON text, and
+  `attempts` the count `clew.tasks.max-attempts` checks. Concurrent creates of one ID that deadlock
+  on MySQL or MariaDB (InnoDB, SQLState 40001) are tried again, at most five times in all, so the
+  losers fail as "Task already exists" rather than with a deadlock. `get` returns a task whose ttl
+  is up as stored, and expired rows are deleted after a task is created, at most once a minute; a
+  failed sweep is logged and does not fail the create. Three indexes serve the queries that scan:
+  one on `expires_at` for the sweep, one on `(state, expires_at)` for the active-task total, and one
+  on `(owner_hash, state, expires_at)` for one owner's count, which compares the owner as well. With
   `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the task store.
   `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier, optionally
   schema-qualified). Without a `DataSource`, startup fails naming the cause unless
@@ -684,18 +709,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew.tasks.jdbc.table-name` to match. The JDBC store is created after Spring Boot's database
   initialization, and startup fails if its table does not exist, naming the script for the
   detected database and `clew.tasks.jdbc.table-name`. `clew-task-jdbc` brings no migration tool.
-- Task store selection. `clew.tasks.store` picks the store. Unset, a store module that is the only
-  durable one on the classpath is used, and otherwise the in-memory store. With both
-  `clew-task-redis` and `clew-task-jdbc` present and the property unset, startup fails and says to
-  set it. The store modules are optional dependencies of the auto-configuration: add
-  `clew-task-redis` with Spring Boot's Redis starter, or `clew-task-jdbc` with its JDBC starter.
-  `clew.tasks.store=memory` always means the in-memory store.
+- Task store selection. `clew.tasks.store` (`memory`, `redis` or `jdbc`, in any case) picks the
+  store. Unset, the Redis store is used if `clew-task-redis` is on the classpath (Redis wins over
+  JDBC when both are), else the JDBC store if `clew-task-jdbc` is, else the in-memory store. A
+  named durable store whose module is absent fails startup, naming the dependency; a durable
+  module without its `RedisConnectionFactory` or `DataSource` fails with Spring's missing-bean
+  message; a blank value fails. The store modules are optional dependencies of the
+  auto-configuration: add `clew-task-redis` with Spring Boot's Redis starter, or `clew-task-jdbc`
+  with its JDBC starter. `clew.tasks.store=memory` always means the in-memory store.
 - `clew-task-tck`: `TaskStoreContract`, JUnit 5 tests that every `TaskStore` must pass, for
   anyone who writes a custom store. A test class extends it, supplies a store and implements
   `sweep()`, which runs the store's deletion of expired tasks (or nothing, where the backend
   expires them). Beside every guard, it pins exact comparison of owners, lease owners and pending
   keys (case, a trailing space, accent encoding), four races run 200 times each (cancel against
-  settle, cancel against resume, claim against `failAbandoned`, claim against a stale renewal),
+  settle, cancel against resume, claim against a stale renewal, concurrent creates of one ID),
   expired tasks being absent, a sweep that keeps live tasks, the active counts, a 1 MiB journal,
   and status messages with supplementary and control characters; a store that cannot hold NUL
   must refuse it with an exception, never store it altered.
@@ -715,21 +742,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   application's class loader and throws `IllegalArgumentException` naming the path when it is
   missing or not valid UTF-8.
 - Configuration placeholders in handler metadata: `${...}` in the `title` and `description` of
-  `@ClewTool`, `@ClewPrompt`, `@ClewResource` and `@ClewResourceTemplate`, and in the
-  `description` of `@ClewParam`, resolves against the Spring `Environment` at startup, with
-  `\${` for a literal (in a Java string literal, write `\\${`). A placeholder that cannot be
-  resolved fails startup, naming the handler and the attribute. Names, URIs, URI templates,
-  `inputSchema` and headers are not resolved: a name containing `${x}` is advertised literally, a
-  `@ClewResource` URI containing `${x}` is rejected as not absolute, and in a
-  `@ClewResourceTemplate` URI template `${x}` is a literal `$` followed by the variable `{x}`, so
-  startup fails for want of a parameter `x`.
+  `@ClewTool`, `@ClewPrompt`, `@ClewResource` and `@ClewResourceTemplate`, and in the `title` and
+  `description` of `@Schema` on a model-facing parameter or record component, resolves against the
+  Spring `Environment` at startup, with `\${` for a literal (in a Java string literal, write
+  `\\${`). A placeholder that cannot be resolved fails startup, naming the handler and the
+  attribute. Names, URIs, URI templates, `inputSchema` and headers are not resolved: a name
+  containing `${x}` is advertised literally, a `@ClewResource` URI containing `${x}` is rejected as
+  not absolute, and in a `@ClewResourceTemplate` URI template `${x}` is a literal `$` followed by
+  the variable `{x}`, so startup fails for want of a parameter `x`.
 - Required fields in tool schemas: every record component or bean property the binding mapper
   reads is `required`, at every depth and under its wire name. A field is optional when it is an
-  `Optional` (`OptionalInt`, `OptionalLong`, `OptionalDouble`), has a known `@Nullable` (JSpecify,
-  Jakarta, JSR-305, Spring, JetBrains, Checker Framework, AndroidX or SpotBugs, matched by type,
-  so another annotation named `Nullable` is ignored) or has
-  `@JsonProperty(isRequired = OptBoolean.FALSE)`, on the field, getter, setter or creator
-  parameter. An `Optional` or non-primitive `@Nullable` field, or top-level parameter not
+  `Optional` (`OptionalInt`, `OptionalLong`, `OptionalDouble`) or has a known `@Nullable`
+  (JSpecify, Jakarta, JSR-305, Spring, JetBrains, Checker Framework, AndroidX or SpotBugs, matched
+  by type, so another annotation named `Nullable` is ignored), on the field, getter, setter or
+  creator parameter. An `Optional` or non-primitive `@Nullable` field, or top-level parameter not
   mirrored into a header, also admits `null`; `OptionalInt` and `OptionalLong` are `integer`,
   `OptionalDouble` is `number`. A handler parameter of any `Optional` kind, or a non-primitive
   `@Nullable` one, is optional: left out or sent as `null`, it receives the empty `Optional` or
@@ -768,14 +794,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   below) reject. A `@Schema(pattern)` stays unanchored, as OpenAPI means it. The annotations
   are metadata only: no Bean Validation provider runs, `@NotNull` leaves `required` to clew, and
   an application without the annotation jars gets the schemas it got before.
-  `@Schema(requiredMode = REQUIRED)` and `nullable = true` (on a non-primitive) add to clew's
-  required and nullable rule; on a result field the mapper may omit, `REQUIRED` makes output
-  validation reject a valid result. `@ClewParam(required = true)` on an `Optional` or `@Nullable`
-  changes nothing: the `Optional` or `@Nullable` wins.
+  `@Schema(requiredMode)`, `nullable` and `required`, and `@JsonProperty(isRequired)` are refused
+  at startup, naming the member: the Java type alone decides what is optional.
 - `Map<String, V>` schemas describe `V` under `additionalProperties`.
 - A known `@Nullable` on a primitive parameter, record component or field fails startup, naming
-  the tool and the member. A result field marked `isRequired = FALSE` follows what the mapper
-  writes: omitted when the mapper may omit it, required but nullable when it always writes it.
+  the tool and the member. A result field follows what the mapper writes: omitted when the mapper
+  may omit it, required but nullable when it always writes it.
 - Tool schemas describe values as the application's `JsonMapper` writes them: an enum by the
   values it writes for its constants (so `@JsonValue`, `@JsonProperty` and `@EnumNaming` count),
   `byte` as an integer, `byte[]` as a base64 string, `char[]`, `Locale`, `YearMonth`, `MonthDay`
@@ -791,41 +815,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   characters and made log-safe), and the tool never runs. `clew.tools.validate-input=false`
   turns it off. Each schema is compiled once at startup, and one the validator rejects (a bad
   `pattern`, a `$ref` it cannot resolve) fails startup naming the tool. References are never
-  fetched: a remote or file `$ref` fails startup. All patterns of a call share one step budget;
-  running out (or a regex stack overflow) fails the call with one "pattern too costly to
-  evaluate" line, wherever the pattern sits. `format` is asserted (an invalid `format: regex`
-  value, or one over 1,000 characters, is a violation), and a number too large for a double
-  (`1e400`) is "number is out of range"; non-finite numbers are rejected. A call stops once one
-  list of errors (its own, or one `anyOf`, `oneOf`, `not` or `if` branch's) holds 10,000, or
-  once 1,000,000 errors were built in all (discarded branches included), with
-  "too many violations; checking stopped" followed by those found, and a `format` check that
-  overflows the stack is "value too large to check", so a huge failing argument costs bounded
-  memory and time while a large valid one passes.
+  fetched: a remote or file `$ref` fails startup. Patterns run as written with the JDK's regex
+  engine; the tools guide covers client-supplied regexes and the networknt format checks that can
+  overflow the stack on very long values. `format` is asserted (an invalid `format: regex` value
+  is a violation), and a number too large for a double (`1e400`) is "number is out of range";
+  non-finite numbers are rejected.
+  A call stops once one list of errors (its own, or one `anyOf`, `oneOf`, `not` or `if` branch's)
+  holds 10,000, or once 1,000,000 errors were built in all (discarded branches included), with
+  "too many violations; checking stopped" followed by those found, so a huge failing argument
+  costs bounded memory and time while a large valid one passes.
 - `clew.tools.validate-output=true` (off by default; meant for tests and CI) checks each
   structured result against the tool's output schema: a mismatch becomes an `isError` result,
   "Tool result does not match its output schema", and a warning names the tool.
-- Elicitation forms carry titles, descriptions, bounds, formats and defaults: `@ClewParam(title,
-  description)` and the Jakarta and Swagger annotations that shape tool schemas (`@Size`, `@Min`,
-  `@Max`, `@Email`, `@Schema`) become `title`, `description`, `minLength`, `maxLength`,
-  `minimum`, `maximum`, `minItems`, `maxItems`, `format` and `default`. `@ClewParam` text resolves
-  placeholders as tool descriptions do. A form shows only the vocabulary the MCP elicitation form
-  allows, but an answer is also validated against the exact `requestedSchema` sent and against the
-  full tool-style schema of the record, so a pattern or exclusive bound the form cannot show still
-  holds.
+- Elicitation forms carry titles, descriptions, bounds, formats and defaults: the Jakarta and
+  Swagger annotations that shape tool schemas (`@Size`, `@Min`, `@Max`, `@Email`, `@Schema`) become
+  `title`, `description`, `minLength`, `maxLength`, `minimum`, `maximum`, `minItems`, `maxItems`,
+  `format` and `default`. The `@Schema` text resolves placeholders as tool descriptions do. A record
+  that is only elicited needs no `@Schema(description)`. A form shows only the vocabulary the MCP
+  elicitation form allows, but an answer is also validated against the exact `requestedSchema` sent
+  and against the full tool-style schema of the record, so a pattern or exclusive bound the form
+  cannot show still holds.
 - Elicited records may hold `URI` (`format: uri`, answer must be absolute), `LocalDate` (`date`)
   and `OffsetDateTime`, `ZonedDateTime` or `Instant` (`date-time`) components. An `OptionalInt`,
   `OptionalLong`, `OptionalDouble` or `@Nullable` component is left out of `required`, as for tool
   parameters.
-- `ElicitOptions` and `Choice` (`clew-api`) build defaults and choices at run time:
-  `ctx.elicit(name, message, type, options)` and `elicitOrThrow(...)` take
-  `ElicitOptions.create().defaultValue("count", 3).choices("city", List.of(Choice.of("cle",
-  "Cleveland")))`. Choices on a `String` become `oneOf` with `const` and `title`; on a
-  `List<String>` or `Set<String>` (askable only with choices) they become a multi-select of
-  `anyOf`. An answer outside the choices is rejected, and a `Set` rejects duplicates. Options may
-  differ between rounds. A record component that does not exist, choices on another type, or a
-  default that does not fit its type, bounds or choices fail with the record and component named.
-  Each distinct options value costs one schema compile, so options built from per-call data are
-  compiled on every request.
+- `ElicitForm` (`clew-api`) builds defaults and choices at run time:
+  `ctx.elicit(name, message, type, form -> form.defaultValue("count", 3).choose("city",
+  List.of("cle"), value -> value, "Cleveland"))`. `choose(component, items, value, title)` and
+  `choose(component, items, value)` take a function from each item to its value and its title.
+  Choices on a `String` become `oneOf` with `const` and `title`; on a `List<String>` or
+  `Set<String>` (askable only with choices) they become a multi-select of `anyOf`. Enum constants
+  are titled by `@Schema(title)`. An answer outside the choices is rejected, and a `Set` rejects
+  duplicates. The form may differ between rounds. A record component that does not exist, choices
+  on another type, or a default that does not fit its type, bounds or choices fail with the
+  record and component named.
 - `clew-stdio` and `clew-stdio-spring-boot-starter`: the MCP stdio transport, newline-delimited
   JSON-RPC on standard input and output, for clients that launch the server as a subprocess. The
   same handlers serve it and HTTP. Adding the starter turns it on; `clew.stdio.enabled=false`
@@ -836,7 +859,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The stdout guard: before logging starts, clew captures the real standard output for the stdio
   transport and points `System.out` at standard error, so console logs, the banner and stray
   `println` calls reach standard error. JVM logging and logback status messages bypass it; the
-  README lists the `-Xlog` options and logging-file name that keep them off standard output.
+  Transports guide lists the `-Xlog` options and logging-file name that keep them off standard
+  output.
 - `clew.stdio.max-message-bytes` (`4MB`): a longer line is skipped without being buffered whole
   and gets -32600 with no id. A line that is not JSON gets -32700 with no id; an invalid request
   gets -32600 with its id when the id is a string or an integer. A blank line is ignored, and a
@@ -848,11 +872,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clew-stdio-it`, never published: a server on the stdio starter, driven as a subprocess over
   real pipes.
 - Spring method security on handlers (`clew-spring-boot-autoconfigure`). `@PreAuthorize`,
-  `@PostAuthorize`, `@PreFilter`, `@PostFilter`, `@Secured` and JSR-250 work on tools, prompts,
+  `@PostAuthorize`, `@Secured` and JSR-250 work on tools, prompts,
   resources, templates and completers, enforced by clew with Spring's authorization managers; no
   proxy is needed. Lists leave out what the caller may not use, and a hidden handler gives the
   unknown-name error. A denial during a call is -32001 `Forbidden` (`ErrorCodes.FORBIDDEN`). Access
-  to a task is decided once, at acceptance. `@AuthorizeReturnObject` on a handler fails startup.
+  to a task is decided once, at acceptance. Startup fails for `@PreFilter`, `@PostFilter` and
+  `@AuthorizeReturnObject` on a handler, for `SecurityContextHolder` strategy `MODE_GLOBAL`, for
+  `@PostAuthorize` or an argument-dependent expression on a `@ClewTask` tool, and for two
+  `JwtAuthenticationConverter` beans.
 - `IdentityAuthentications`, a replaceable bean that rebuilds a Spring `Authentication` from a
   `ClewIdentity` for task runs and stdio: anonymous, a synthetic `Jwt` converted by the
   application's `JwtAuthenticationConverter` (authorities from `clew.oauth2.identity-claims`), or a
@@ -865,21 +892,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   always present (`none` when they do not apply); a task ID is only ever the short one. A client's
   `traceparent`, `tracestate` and `baggage` in `_meta` make its span the parent. The engine uses
   Boot's `ObservationRegistry`, and observes nothing without one.
-- `ClewRequestObservationConvention` and `ClewTaskObservationConvention` beans replace the default
-  names and keys.
+- `GlobalObservationConvention<ClewRequestObservationContext>` and
+  `GlobalObservationConvention<ClewTaskObservationContext>` beans replace the default names and
+  keys; `DefaultClewRequestObservationConvention` and `DefaultClewTaskObservationConvention` are
+  the defaults to extend. Two `ObservationRegistry` or two `Clock` beans fail startup.
 - The `clewOperationDurationBuckets` `MeterFilter`: the semconv advisory buckets, 0.01 to 300
   seconds, on the request timer. A bean of that name replaces it, and Boot's `slo` property wins.
 - MDC keys `mcp.method`, `mcp.request.id`, `mcp.tool`, `mcp.execution.id` and `mcp.task.id`, set
   around each request and task round and restored afterwards, over HTTP and stdio.
-- The `clewTaskStore` health contributor: it reads through the task store, reports `store` only,
-  and names a failure by its exception's class, never its message.
-  `management.health.clewtaskstore.enabled=false` turns it off.
-- The `info.clew` contributor: protocol version, server, handler counts (never names), transport,
-  auth and task store. `management.info.clew.enabled=false` turns it off.
 - Audit events, with an `AuditEventRepository` bean: `MCP_TOOL_CALL`, `MCP_PROMPT_GET`,
   `MCP_RESOURCE_READ` for calls to registered targets, with `outcome` `success`, `tool_error`,
-  `error` or `incomplete`, and `MCP_TASK_STATE` for task state changes, reported once across a
-  cluster. They hold no arguments, tokens or claims. `ClewAuditEvents` holds the names.
+  `error` or `incomplete`. They hold no arguments, tokens or claims, and they ride on the request
+  observation. A denial is Spring Security's own `AUTHORIZATION_FAILURE`. `ClewAuditEvents` holds
+  the names.
 - GraalVM native images, over HTTP and stdio: clew registers the hints for handler methods and
   their parameter and return types, `@ClewTool(inputSchema)` files, model types, `prompts/**`
   templates and the JDBC scripts. Schemas are still generated at startup. Types a handler names

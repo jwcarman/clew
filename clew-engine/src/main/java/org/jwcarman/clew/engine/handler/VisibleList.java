@@ -17,39 +17,50 @@ package org.jwcarman.clew.engine.handler;
 
 import java.util.List;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Builds the result of a list method for one caller from the result built once at startup. The
- * descriptor nodes are shared with it, never copied, and nothing is kept per caller.
+ * The handler of a list method, such as {@code tools/list}: it answers each caller from the result
+ * built once at startup. The descriptor nodes are shared with it, never copied, and nothing is kept
+ * per caller.
  */
 public final class VisibleList {
+
+  private static final String CURSOR = "cursor";
 
   private VisibleList() {}
 
   /**
-   * Returns whether every handler's gate is visible to all, so every caller may see every entry and
-   * a list may return its prebuilt node as it is.
-   */
-  public static boolean allVisible(List<HandlerInvoker> invokers) {
-    return invokers.stream().allMatch(invoker -> invoker.gate().visibleToAll());
-  }
-
-  /**
-   * Returns a result like {@code prebuilt} whose {@code field} array holds only the descriptors
-   * {@code caller} may use. The entries stay in registry order, and each descriptor node is the one
-   * in {@code prebuilt}.
+   * Returns the handler of a list method. It refuses a request that carries a cursor, since clew
+   * never issues one, and answers with {@code prebuilt} as it is when every handler is visible to
+   * all, so every caller may see every entry. Otherwise it answers with a result like {@code
+   * prebuilt} whose {@code field} array holds only the descriptors the caller may use, in registry
+   * order, each descriptor node the one in {@code prebuilt}.
    *
    * @param prebuilt the list result built at startup, one descriptor per handler in {@code
    *     invokers}
    * @param field the name of the result's array of descriptors
    * @param invokers each descriptor's handler, in the order of the descriptors
-   * @param caller who is asking
+   * @throws JsonRpcException.InvalidParams "Invalid cursor", from the handler, if the request has a
+   *     {@code cursor} member
    */
-  public static JsonNode of(
+  public static MethodHandler handler(
+      JsonNode prebuilt, String field, List<HandlerInvoker> invokers) {
+    boolean allVisible = invokers.stream().allMatch(invoker -> invoker.gate().visibleToAll());
+    return (params, ctx, sink) -> {
+      if (params != null && params.has(CURSOR)) {
+        throw new JsonRpcException.InvalidParams("Invalid cursor");
+      }
+      return allVisible ? prebuilt : visibleTo(prebuilt, field, invokers, ctx.identity());
+    };
+  }
+
+  private static JsonNode visibleTo(
       JsonNode prebuilt, String field, List<HandlerInvoker> invokers, ClewIdentity caller) {
     JsonNode descriptors = prebuilt.get(field);
     ArrayNode visible = JsonNodeFactory.instance.arrayNode();

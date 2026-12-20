@@ -20,14 +20,12 @@ import io.micrometer.observation.ObservationRegistry;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPromptTemplates;
-import org.jwcarman.clew.autoconfigure.prompt.PlaceholderPromptTemplates;
-import org.jwcarman.clew.autoconfigure.task.ClewTaskRunnerLifecycle;
-import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -38,8 +36,6 @@ import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.observe.ClewObservations;
-import org.jwcarman.clew.engine.observe.ClewRequestObservationConvention;
-import org.jwcarman.clew.engine.observe.ClewTaskObservationConvention;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
@@ -57,7 +53,7 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.model.Icon;
-import org.jwcarman.clew.model.Implementation;
+import org.jwcarman.clew.model.server.Implementation;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -108,20 +104,20 @@ import tools.jackson.databind.json.JsonMapper;
  * Prompt arguments, resource template variables and completion values are strings, converted by the
  * {@link StringConverter}, not by Jackson.
  *
- * <p>Observations use the application's one {@link ObservationRegistry} bean, and none without one
- * (or with several). The duration buckets come from a separate filter, in {@code
- * ClewMetricsAutoConfiguration}.
+ * <p>Observations use the application's one {@link ObservationRegistry} bean, and none without one;
+ * two fail startup. A {@code GlobalObservationConvention} bean, which Boot registers on that
+ * registry, names and keys them in place of the defaults. The duration buckets come from a separate
+ * filter, in {@code ClewMetricsAutoConfiguration}.
  *
- * <p>Exactly ten beans are supported overrides: a {@link ClewRequestObservationConvention} or
- * {@link ClewTaskObservationConvention} bean names and keys the observations in place of the
- * defaults, and a user bean of type {@link ToolRegistry}, {@link ExceptionTranslators}, {@link
- * StringConverter} or {@link TaskStore} replaces clew's (see those classes for what users may rely
- * on, since they live in internal packages), as does a {@link ClewPromptTemplates} bean, which
- * swaps the prompt template engine, a {@code ClewHttpSettings} or {@code ClewIdentityResolver} bean
- * for the HTTP transport, and, with Spring Security, an {@code IdentityAuthentications} bean. Every
- * other bean is internal and is not an extension point: a plain user bean of another clew type
- * fails startup with {@code NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which
- * Spring would silently prefer, is unsupported.
+ * <p>Exactly seven beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
+ * classes for what users may rely on, since they live in internal packages), as does a {@link
+ * ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code ClewIdentityResolver}
+ * bean for the HTTP transport, and, with Spring Security, an {@code IdentityAuthentications} bean.
+ * The transports' settings come from their properties only. Every other bean is internal and is not
+ * an extension point: a plain user bean of another clew type fails startup with {@code
+ * NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which Spring would silently prefer,
+ * is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -135,6 +131,15 @@ public class ClewEngineAutoConfiguration {
 
   /** The prefix of each task execution's virtual thread name, followed by a counter. */
   static final String TASK_THREAD_PREFIX = "clew-task-";
+
+  /** The artifact id of a task store module, less the store's name. */
+  private static final String TASK_STORE_MODULE_PREFIX = "clew-task-";
+
+  /** The stdio transport's bean, defined by {@code ClewStdioAutoConfiguration}. */
+  static final String STDIO_TRANSPORT_BEAN = "clewStdioTransport";
+
+  /** The HTTP transport's controller bean, defined by {@code ClewHttpAutoConfiguration}. */
+  static final String HTTP_CONTROLLER_BEAN = "clewHttpController";
 
   /** Clew's own mapper, for the MCP wire only. */
   private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
@@ -174,8 +179,10 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
-  ToolSchemaGenerator clewToolSchemaGenerator(ObjectProvider<JsonMapper> applicationMapper) {
-    return new ToolSchemaGenerator(binding(applicationMapper));
+  ToolSchemaGenerator clewToolSchemaGenerator(
+      ObjectProvider<JsonMapper> applicationMapper, Environment environment) {
+    return new ToolSchemaGenerator(
+        binding(applicationMapper), environment::resolveRequiredPlaceholders);
   }
 
   @Bean
@@ -240,29 +247,21 @@ public class ClewEngineAutoConfiguration {
 
   /**
    * The one clock of replay and tasks: tokens, leases and task states are all stamped by it. It is
-   * the application's {@link Clock} bean when there is exactly one, else the system UTC clock.
+   * the application's {@link Clock} bean, else the system UTC clock; two fail startup.
    */
-  public static Clock clock(ObjectProvider<Clock> applicationClock) {
-    return applicationClock.getIfUnique(Clock::systemUTC);
+  private static Clock clock(ObjectProvider<Clock> applicationClock) {
+    return applicationClock.getIfAvailable(Clock::systemUTC);
   }
 
   /**
    * Where the engine reports its observations: the application's {@link ObservationRegistry} (Boot
-   * auto-configures one), or none when there is no registry bean, and the application's request and
-   * task conventions, if it declares them. Observations go to Micrometer's own handlers, so a
-   * tracer, a meter registry or an audit handler registered on the registry sees them.
+   * auto-configures one), or none when there is no registry bean; two fail startup. Observations go
+   * to Micrometer's own handlers, so a tracer, a meter registry or an audit handler registered on
+   * the registry sees them.
    */
   @Bean
-  ClewObservations clewObservations(
-      ObjectProvider<ObservationRegistry> registry,
-      ObjectProvider<ClewRequestObservationConvention> requestConvention,
-      ObjectProvider<ClewTaskObservationConvention> taskConvention) {
-    ObservationRegistry found = registry.getIfUnique();
-    if (found == null) {
-      return ClewObservations.NOOP;
-    }
-    return new ClewObservations(
-        found, requestConvention.getIfAvailable(), taskConvention.getIfAvailable());
+  ClewObservations clewObservations(ObjectProvider<ObservationRegistry> registry) {
+    return new ClewObservations(registry.getIfAvailable(() -> ObservationRegistry.NOOP));
   }
 
   /** What every round needs, whether it is a replayed request's or a task's. */
@@ -273,7 +272,10 @@ public class ClewEngineAutoConfiguration {
       Environment environment,
       ClewObservations observations) {
     ClewProperties.Replay replay = properties.replay();
-    ReplaySettings settings = new ReplaySettings(replay.tokenTtl(), replay.maxJournalBytes());
+    ReplaySettings settings =
+        new ReplaySettings(
+            replay.tokenTtl(),
+            ClewProperties.intBytes(replay.maxJournalSize(), "clew.replay.max-journal-size"));
     JsonMapper binding = binding(applicationMapper);
     return new Round.Services(
         new ElicitationShapes(binding, environment::resolveRequiredPlaceholders),
@@ -292,20 +294,31 @@ public class ClewEngineAutoConfiguration {
 
   /**
    * Where tasks live: in memory, unless a store module or the application supplies a {@link
-   * TaskStore}, which is what lets tasks outlive a node and be taken over by another. A durable
-   * store module that is on the classpath but supplied no store is a misconfiguration, so it is
-   * refused here rather than hidden behind memory, unless {@code clew.tasks.store=memory} says
-   * otherwise.
+   * TaskStore}, which is what lets tasks outlive a node and be taken over by another. The store
+   * modules' auto-configurations run first, so when {@code clew.tasks.store} names a durable store
+   * and this bean is still wanted, that store's module is absent or its auto-configuration is
+   * excluded: startup fails rather than hide the mistake behind memory. A blank {@code
+   * clew.tasks.store} binds as unset but matches no store's condition, so it fails here too rather
+   * than pick memory over a durable module.
    */
   @Bean
-  @ConditionalOnMissingBean
-  TaskStore clewTaskStore(
-      ClewProperties properties,
-      ResourceLoader resourceLoader,
-      ObjectProvider<Clock> applicationClock) {
-    ClewTaskStores.requireMemoryAllowed(
-        properties.tasks().store(), resourceLoader.getClassLoader());
-    return new InMemoryTaskStore(clock(applicationClock));
+  @ConditionalOnMissingBean(TaskStore.class)
+  TaskStore clewTaskStore(ClewProperties properties, Environment environment) {
+    String named = environment.getProperty("clew.tasks.store");
+    if (named != null && named.isBlank()) {
+      throw new IllegalStateException(
+          "clew.tasks.store is blank; set it to memory, redis or jdbc, or remove it");
+    }
+    ClewProperties.TaskStoreType store = properties.tasks().store();
+    if (store != null && store != ClewProperties.TaskStoreType.MEMORY) {
+      String module = TASK_STORE_MODULE_PREFIX + store.name().toLowerCase(Locale.ROOT);
+      throw new IllegalStateException(
+          ("clew.tasks.store is %s, but no %s store is configured; add the"
+                  + " org.jwcarman.clew:%s dependency (its auto-configuration not excluded), or set"
+                  + " clew.tasks.store=memory")
+              .formatted(store.name().toLowerCase(Locale.ROOT), module, module));
+    }
+    return new InMemoryTaskStore();
   }
 
   /**
@@ -321,7 +334,7 @@ public class ClewEngineAutoConfiguration {
         tasks.pollInterval(),
         tasks.leaseDuration(),
         tasks.heartbeatInterval(),
-        tasks.maxJournalBytes(),
+        ClewProperties.intBytes(tasks.maxJournalSize(), "clew.tasks.max-journal-size"),
         tasks.nodeId() != null ? tasks.nodeId() : TaskSettings.randomNodeId(),
         new TaskSettings.Limits(
             tasks.maxRunning(),
@@ -508,11 +521,30 @@ public class ClewEngineAutoConfiguration {
       ResourceRegistry resources,
       CompletionRegistry completions,
       ReplayKeys replayKeys,
-      ObjectProvider<BannerTransport> transport,
+      ClewProperties properties,
       ApplicationContext context) {
-    BannerTransport described = transport.getIfAvailable(() -> BannerTransport.ENGINE_ONLY);
     return new ClewStartupBanner(
-        tools, prompts, resources, completions, replayKeys, described.description(), context);
+        tools,
+        prompts,
+        resources,
+        completions,
+        replayKeys,
+        transport(context, properties),
+        context);
+  }
+
+  /**
+   * How clients reach the server, as the banner says it: the transport whose auto-configuration
+   * defined its bean, else engine only.
+   */
+  private static String transport(ListableBeanFactory beans, ClewProperties properties) {
+    if (beans.containsBeanDefinition(STDIO_TRANSPORT_BEAN)) {
+      return "stdio";
+    }
+    if (beans.containsBeanDefinition(HTTP_CONTROLLER_BEAN)) {
+      return "Streamable HTTP at " + properties.http().path();
+    }
+    return "engine only";
   }
 
   /**

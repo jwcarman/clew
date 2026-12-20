@@ -32,7 +32,7 @@ import org.jwcarman.clew.api.TakeoverPolicy;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StoreRetryTest {
 
-  private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)));
+  private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)), "token");
 
   private final ManualClock clock = new ManualClock(T0);
   private final TrackedThreads threads = new TrackedThreads();
@@ -135,15 +135,22 @@ class StoreRetryTest {
   }
 
   @Test
-  void the_newest_lease_bounds_the_retries() {
+  void the_lease_bounds_the_retries() {
     StoreRetry retry = new StoreRetry(clock, sleeps::add);
-    // The own lease has 100 ms left, but a renewal the store may have applied has longer.
+    // The lease has 100 ms left: room for the first pause, not the second.
     clock.advance(Duration.ofSeconds(30).minus(Duration.ofMillis(100)));
-    execution.renewing(new Lease("node-a", T0.plus(Duration.ofSeconds(40))), clock.instant());
 
     assertThatThrownBy(() -> retry.write(execution, this::failing))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage("store down 3");
-    assertThat(sleeps).hasSize(2);
+        .hasMessage("store down 2");
+    assertThat(sleeps).containsExactly(Duration.ofMillis(50));
+  }
+
+  @Test
+  void a_refused_write_after_stop_reports_the_refusal() {
+    StoreRetry retry = new StoreRetry(clock, sleeps::add);
+
+    assertThat(retry.writeAfterStop(execution, () -> calls.incrementAndGet() < 0)).isFalse();
+    assertThat(calls).hasValue(1);
   }
 }

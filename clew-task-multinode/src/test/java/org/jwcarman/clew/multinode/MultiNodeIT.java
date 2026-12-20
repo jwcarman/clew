@@ -54,7 +54,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.task.TaskRunner;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.engine.task.TaskStore;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.jwcarman.clew.multinode.Probe.Gate;
 import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
@@ -122,10 +123,6 @@ class MultiNodeIT {
   private static final String WORKING = "working";
   private static final String INPUT_REQUIRED = "input_required";
   private static final Set<String> TERMINAL = Set.of(COMPLETED, FAILED, CANCELLED);
-
-  private static final String BOTH_PRESENT =
-      "Both clew-task-redis and clew-task-jdbc are on the classpath; set clew.tasks.store to redis"
-          + " or jdbc";
 
   @Container
   private static final RedisContainer REDIS_SERVER =
@@ -417,32 +414,36 @@ class MultiNodeIT {
   class Fencing {
 
     /**
-     * A's heartbeat stalls, as a long pause or a slow store would stall it, while its execution
-     * runs on: its lease lapses and a read through B takes the task over. A's step then ends, and
-     * the store refuses its journal write, so the zombie neither records nor settles anything; B's
-     * run completes the task.
+     * A's journal write stalls inside the store, as a long pause or a network stall would stall it.
+     * The write holds A's execution lock, so A's heartbeat can only owe it a renewal, which the
+     * write would make once it returned; A's lease lapses meanwhile, and a read through B takes the
+     * task over. The write then reaches the store, which refuses it under A's lapsed lease: the
+     * zombie neither records nor settles anything, and B's run completes the task. No local lock
+     * protects against such a writer; the store's fence does.
      */
     @OverEachStore
     void a_zombie_writer_cannot_overwrite_the_new_holder(String store) {
-      Node a = start(store, NODE_A, MultiNodeApp.STALLED_RENEWALS + "=true");
+      Node a = start(store, NODE_A, MultiNodeApp.STALLED_JOURNAL + "=true");
       Node b = start(store, NODE_B);
       Gate onA = Probe.gate(NODE_A, ZOMBIE);
       Gate onB = Probe.gate(NODE_B, ZOMBIE);
+      Gate journalOnA = Probe.gate(NODE_A, Probe.JOURNAL);
 
       String taskId = created(call(a, ZOMBIE));
       assertThat(entered(onA)).isTrue();
+      onA.open();
+      assertThat(entered(journalOnA)).isTrue();
       await()
           .atMost(DEADLINE)
           .pollInterval(POLL)
           .until(() -> status(get(b, taskId)), _ -> Probe.runs(NODE_B, ZOMBIE) == 1);
       assertThat(entered(onB)).isTrue();
-      onA.open();
+      journalOnA.open();
       await()
           .atMost(DEADLINE)
           .pollInterval(POLL)
           .until(() -> Probe.runs(NODE_A, Probe.REFUSED_JOURNAL), refused -> refused > 0);
       String afterZombie = status(get(b, taskId));
-      Probe.gate(NODE_A, Probe.RENEWAL).open();
       onB.open();
       JsonNode task = awaitStatus(b, taskId, COMPLETED);
 
@@ -600,7 +601,7 @@ class MultiNodeIT {
   class StoreSelection {
 
     @Test
-    void both_stores_on_the_classpath_without_a_choice_fail_startup() {
+    void both_stores_on_the_classpath_without_a_choice_choose_redis() {
       List<String> properties = new ArrayList<>(connections());
       properties.add(MultiNodeApp.NODE_ID + "=" + NODE_A);
 
@@ -608,7 +609,8 @@ class MultiNodeIT {
           .withUserConfiguration(MultiNodeApp.class)
           .withPropertyValues(properties.toArray(String[]::new))
           .run(context ->
-              assertThat(context.getStartupFailure()).rootCause().hasMessage(BOTH_PRESENT));
+              assertThat(context.getBean(TaskStore.class).getClass().getName())
+                  .isEqualTo("org.jwcarman.clew.task.redis.RedisTaskStore"));
     }
   }
 }

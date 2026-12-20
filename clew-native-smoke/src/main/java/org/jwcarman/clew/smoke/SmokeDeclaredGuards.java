@@ -46,7 +46,7 @@ public final class SmokeDeclaredGuards {
   @Component
   public static class ArchiveTools implements Archive {
     @Override
-    @ClewTool(name = "purge_archive", description = "Purges the archive")
+    @ClewTool(description = "Purges the archive")
     public String purgeArchive() {
       return "archive purged";
     }
@@ -65,9 +65,33 @@ public final class SmokeDeclaredGuards {
   @Component
   public static class LedgerTools implements AuditedLedger {
     @Override
-    @ClewTool(name = "close_ledger", description = "Closes the ledger")
+    @ClewTool(description = "Closes the ledger")
     public String closeLedger() {
       return "ledger closed";
+    }
+  }
+
+  /**
+   * Declares the guard of {@link VaultTools#sealVault}, on an interface no class names directly.
+   */
+  public interface Vault {
+    @PreAuthorize("hasAuthority('PERM_smoke:write')")
+    String sealVault();
+  }
+
+  /** Adds nothing: {@link VaultBase} implements it, and {@link VaultTools} extends that. */
+  public interface AuditedVault extends Vault {}
+
+  /** Implements {@link AuditedVault} and declares no handler method. */
+  public abstract static class VaultBase implements AuditedVault {}
+
+  /** Guarded by an interface method reached through its superclass's interface. */
+  @Component
+  public static class VaultTools extends VaultBase {
+    @Override
+    @ClewTool(name = "seal_vault", description = "Seals the vault")
+    public String sealVault() {
+      return "vault sealed";
     }
   }
 
@@ -81,7 +105,7 @@ public final class SmokeDeclaredGuards {
   @Component
   public static class CacheTools extends CacheBase {
     @Override
-    @ClewTool(name = "wipe_cache", description = "Wipes the cache")
+    @ClewTool(description = "Wipes the cache")
     public String wipeCache() {
       return "cache wiped";
     }
@@ -91,7 +115,7 @@ public final class SmokeDeclaredGuards {
   @Component
   @RolesAllowed("AUDITOR")
   public static class AuditorTools {
-    @ClewTool(name = "export_audit", description = "Exports the audit log")
+    @ClewTool(description = "Exports the audit log")
     public String exportAudit() {
       return "audit exported";
     }
@@ -104,7 +128,7 @@ public final class SmokeDeclaredGuards {
   /** Guarded by its superclass's class-level annotation. */
   @Component
   public static class ReportTools extends AuditorsOnly {
-    @ClewTool(name = "export_report", description = "Exports the report")
+    @ClewTool(description = "Exports the report")
     public String exportReport() {
       return "report exported";
     }
@@ -120,7 +144,7 @@ public final class SmokeDeclaredGuards {
   @Component
   public static class ShredTools {
     @WritersOnly
-    @ClewTool(name = "shred_note", description = "Shreds the note")
+    @ClewTool(description = "Shreds the note")
     public String shredNote() {
       return "note shredded";
     }

@@ -17,10 +17,6 @@ package org.jwcarman.clew.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.ServletOutputStream;
@@ -51,8 +47,7 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
-import org.jwcarman.clew.model.ProtocolVersion;
-import org.slf4j.LoggerFactory;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -62,7 +57,10 @@ import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebSer
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 @SpringBootTest(
@@ -261,12 +259,23 @@ class ResponseThreadingIT {
     }
   }
 
+  /** A controller of the application's own, beside clew's. */
+  @RestController
+  static class PlainController {
+
+    @GetMapping("/plain")
+    String plain() {
+      throw new IllegalStateException("not clew's");
+    }
+  }
+
   /** An embedded Tomcat and Spring MVC around the controller, with the recording filter. */
   @SpringBootConfiguration
   @ImportAutoConfiguration({
     TomcatServletWebServerAutoConfiguration.class,
     DispatcherServletAutoConfiguration.class,
-    WebMvcAutoConfiguration.class
+    WebMvcAutoConfiguration.class,
+    ErrorMvcAutoConfiguration.class
   })
   static class App {
 
@@ -297,13 +306,19 @@ class ResponseThreadingIT {
     }
 
     @Bean
+    PlainController plainController() {
+      return new PlainController();
+    }
+
+    @Bean
     JsonRpcCodec codec() {
       return new JsonRpcCodec(TestEngines.JSON);
     }
 
     @Bean
     ClewHttpController controller(ClewEngine engine, JsonRpcCodec codec) {
-      return new ClewHttpController(engine, codec, ClewHttpSettings.defaults());
+      return new ClewHttpController(
+          engine, codec, TestEngines.SETTINGS, ClewIdentityResolver.fromUserPrincipal());
     }
 
     @Bean
@@ -325,27 +340,15 @@ class ResponseThreadingIT {
           .connectTimeout(Duration.ofSeconds(5))
           .build();
 
-  private final Logger controllerLogger =
-      (Logger) LoggerFactory.getLogger(ClewHttpController.class);
-  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
-  private boolean originalAdditive;
-
   @BeforeEach
   void reset() {
     WRITES.clear();
     STREAM_INTERRUPTED.set(false);
     TestEngines.SWITCHED_TO_SSE.set(new CountDownLatch(1));
-    originalAdditive = controllerLogger.isAdditive();
-    controllerLogger.setAdditive(false);
-    logs.start();
-    controllerLogger.addAppender(logs);
   }
 
   @AfterEach
-  void restore_controller_logging() {
-    controllerLogger.detachAppender(logs);
-    controllerLogger.setAdditive(originalAdditive);
-    logs.stop();
+  void close_client() {
     client.close();
   }
 
@@ -423,15 +426,27 @@ class ResponseThreadingIT {
     }
 
     @Test
-    void abort_after_unexpected_failure_sets_headers_on_a_container_thread() throws Exception {
+    void the_internal_error_for_an_escaping_exception_sets_headers_on_a_container_thread()
+        throws Exception {
       HttpResponse<String> response = post("test/error");
 
       assertThat(response.statusCode()).isEqualTo(200);
-      assertThat(response.body()).contains("\"code\":-32603");
-      assertThat(logs.list)
-          .singleElement()
-          .satisfies(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
+      assertThat(response.body()).contains("\"id\":1").contains("\"code\":-32603");
       assertWrittenOnlyOnContainerThreads();
+    }
+
+    @Test
+    void another_controllers_exception_gets_boots_own_error_handling() throws Exception {
+      HttpResponse<String> response =
+          send(
+              HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/plain"))
+                  .timeout(Duration.ofSeconds(5))
+                  .header("Accept", "application/json")
+                  .GET()
+                  .build());
+
+      assertThat(response.statusCode()).isEqualTo(500);
+      assertThat(response.body()).doesNotContain("jsonrpc").doesNotContain("-32603");
     }
   }
 
@@ -452,7 +467,7 @@ class ResponseThreadingIT {
 
     @Test
     void deferred_completion_does_not_interrupt_a_tool_reporting_progress() throws Exception {
-      HttpResponse<String> response = post("tools/call", "slow-progress", "\"progressToken\":7");
+      HttpResponse<String> response = post("tools/call", "slow_progress", "\"progressToken\":7");
 
       assertThat(response.headers().firstValue("Content-Type"))
           .hasValueSatisfying(type -> assertThat(type).startsWith("text/event-stream"));

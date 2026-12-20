@@ -51,15 +51,14 @@ import tools.jackson.databind.node.ObjectNode;
  * description, examples, inclusive and exclusive bounds, {@code multipleOf}, {@code minLength},
  * {@code maxLength}, {@code format}, pattern, allowable values, default, and {@code minItems},
  * {@code maxItems} and {@code uniqueItems}. A bound keyword a Jakarta constraint already wrote is
- * kept, as victools takes the Jakarta module's value first. Loaded only when the Swagger
- * annotations jar is on the class path.
+ * kept, as victools takes the Jakarta module's value first.
  */
 final class SwaggerParameterKeywords {
 
   private SwaggerParameterKeywords() {}
 
   static void apply(AnnotatedElement parameter, ObjectNode schema, ObjectMapper mapper) {
-    Schema annotation = schemaOf(parameter);
+    Schema annotation = SchemaAnnotations.schemaOf(parameter);
     if (annotation != null) {
       applySchema(annotation, schema, mapper);
     }
@@ -75,31 +74,6 @@ final class SwaggerParameterKeywords {
         schema.put(UNIQUE_ITEMS, true);
       }
     }
-  }
-
-  /**
-   * Whether the parameter's {@code @Schema(requiredMode = REQUIRED)} makes it required. The
-   * deprecated {@code required = true}, which victools also reads on a component, is not read here.
-   */
-  static boolean required(AnnotatedElement parameter) {
-    Schema annotation = schemaOf(parameter);
-    return annotation != null && annotation.requiredMode() == Schema.RequiredMode.REQUIRED;
-  }
-
-  /** Whether the parameter's {@code @Schema} says it may be null. */
-  static boolean nullable(AnnotatedElement parameter) {
-    Schema annotation = schemaOf(parameter);
-    return annotation != null && annotation.nullable();
-  }
-
-  /** The parameter's {@code @Schema}, else its {@code @ArraySchema(arraySchema)}, as victools. */
-  private static Schema schemaOf(AnnotatedElement parameter) {
-    Schema annotation = parameter.getAnnotation(Schema.class);
-    if (annotation != null) {
-      return annotation;
-    }
-    ArraySchema array = parameter.getAnnotation(ArraySchema.class);
-    return array == null ? null : array.arraySchema();
   }
 
   private static void applySchema(Schema annotation, ObjectNode schema, ObjectMapper mapper) {

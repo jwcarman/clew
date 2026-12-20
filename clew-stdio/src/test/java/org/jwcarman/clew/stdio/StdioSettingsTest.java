@@ -29,29 +29,25 @@ class StdioSettingsTest {
   private static final Duration GRACE = Duration.ofSeconds(1);
 
   @Test
-  void defaults_are_four_mebibytes_and_ten_seconds() {
-    assertThat(StdioSettings.DEFAULTS.maxMessageBytes()).isEqualTo(4 * 1024 * 1024);
-    assertThat(StdioSettings.DEFAULTS.shutdownGrace()).isEqualTo(Duration.ofSeconds(10));
-  }
+  void valid_settings_are_kept() {
+    StdioSettings settings = new StdioSettings(StdioSettings.MAX_MESSAGE_BYTES_LIMIT, GRACE);
 
-  @Test
-  void a_null_grace_takes_the_default() {
-    assertThat(new StdioSettings(1, null).shutdownGrace())
-        .isEqualTo(StdioSettings.DEFAULT_SHUTDOWN_GRACE);
+    assertThat(settings.maxMessageBytes()).isEqualTo(StdioSettings.MAX_MESSAGE_BYTES_LIMIT);
+    assertThat(settings.shutdownGrace()).isEqualTo(GRACE);
   }
 
   @Test
   void the_limit_must_be_positive() {
     assertThatThrownBy(() -> new StdioSettings(0, GRACE))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("maxMessageBytes");
+        .isExactlyInstanceOf(IllegalArgumentException.class)
+        .hasMessage("max-message-bytes: must be positive");
   }
 
   @Test
   void the_limit_must_leave_room_for_one_more_byte() {
     assertThatThrownBy(() -> new StdioSettings(Integer.MAX_VALUE, GRACE))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("at most");
+        .isExactlyInstanceOf(IllegalArgumentException.class)
+        .hasMessage("max-message-bytes: must be at most 2147483646 bytes");
   }
 
   @Test
@@ -60,10 +56,10 @@ class StdioSettingsTest {
     Duration negative = Duration.ofSeconds(-1);
 
     assertThatThrownBy(() -> new StdioSettings(1, zero))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("shutdownGrace");
+        .isExactlyInstanceOf(IllegalArgumentException.class)
+        .hasMessage("shutdown-grace: must be positive, but is PT0S");
     assertThatThrownBy(() -> new StdioSettings(1, negative))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("shutdownGrace");
+        .isExactlyInstanceOf(IllegalArgumentException.class)
+        .hasMessage("shutdown-grace: must be positive, but is PT-1S");
   }
 }

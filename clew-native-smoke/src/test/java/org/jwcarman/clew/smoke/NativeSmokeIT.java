@@ -38,8 +38,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 /**
  * The smoke scenarios against a running native image, which {@code native-smoke.sh} starts. It
  * passes the MCP endpoint ({@code clew.smoke.url}), the PKCS#8 PEM private key whose public half
- * the image trusts ({@code clew.smoke.private-key}), the image's log ({@code clew.smoke.log}) and
- * the task store it was built for ({@code clew.smoke.store}).
+ * the image trusts ({@code clew.smoke.private-key}) and the image's log ({@code clew.smoke.log}).
  */
 @EnabledIfSystemProperty(named = "clew.smoke.url", matches = ".+")
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -50,8 +49,7 @@ class NativeSmokeIT {
   private static SmokeScenarios scenarios() {
     return new SmokeScenarios(
         URI.create(System.getProperty("clew.smoke.url")),
-        SmokeScenarios.signer(privateKey(Path.of(System.getProperty("clew.smoke.private-key")))),
-        System.getProperty("clew.smoke.store"));
+        SmokeScenarios.signer(privateKey(Path.of(System.getProperty("clew.smoke.private-key")))));
   }
 
   @Nested
@@ -106,16 +104,6 @@ class NativeSmokeIT {
   class Actuator {
 
     @Test
-    void health_reports_the_store() {
-      scenarios().assertHealthReportsTheStore();
-    }
-
-    @Test
-    void info_has_clew_counts() {
-      scenarios().assertInfoHasClewCounts();
-    }
-
-    @Test
     void a_call_records_an_observation_metric() {
       scenarios().assertACallRecordsAnObservationMetric();
     }
@@ -157,6 +145,11 @@ class NativeSmokeIT {
     @Test
     void a_super_interface_methods_guard_refuses_at_call_time() {
       scenarios().assertASuperInterfaceMethodsGuardRefusesAtCallTime();
+    }
+
+    @Test
+    void an_inherited_super_interface_guard_refuses_at_call_time() {
+      scenarios().assertAnInheritedSuperInterfaceGuardRefusesAtCallTime();
     }
 
     @Test

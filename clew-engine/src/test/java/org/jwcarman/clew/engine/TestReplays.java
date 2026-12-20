@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine;
 
 import java.time.Clock;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
@@ -34,9 +35,15 @@ public final class TestReplays {
    * json} as both clew's wire mapper and the application's binding mapper.
    */
   public static Replay replay(ObjectMapper json) {
+    return replay(json, ClewObservations.NOOP);
+  }
+
+  /** A replay as {@link #replay(ObjectMapper)}, whose rounds report to {@code observations}. */
+  public static Replay replay(ObjectMapper json, ClewObservations observations) {
     return new Replay(
         new RequestStateCodec(ReplayKeys.ephemeral(), json),
-        new Round.Services(new ElicitationShapes(json), json, json, ReplaySettings.DEFAULTS),
+        new Round.Services(
+            new ElicitationShapes(json), json, json, ReplaySettings.DEFAULTS, observations),
         Clock.systemUTC());
   }
 }

@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -30,7 +31,6 @@ import org.jwcarman.clew.engine.handler.HeaderSafe;
 import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.handler.StringSourced;
-import org.jwcarman.clew.engine.resource.internal.UriTemplate;
 import org.jwcarman.clew.model.Icon;
 
 /**
@@ -41,31 +41,86 @@ import org.jwcarman.clew.model.Icon;
  * <p>{@code title}, {@code description} and {@code mimeType} are null when the annotation leaves
  * them empty.
  */
-public record ResourceTemplateSignature(
-    String name,
-    String title,
-    String description,
-    String mimeType,
-    List<Icon> icons,
-    HandlerMethod handler,
-    UriTemplate template) {
+public final class ResourceTemplateSignature {
 
   /** Starts every startup error about a resource template method. */
   static final String LABEL = "Resource template method";
 
   private static final Pattern SCHEME = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:.*");
 
-  /** Requires the URI template (both forms), the name and the handler method. */
-  public ResourceTemplateSignature {
-    Objects.requireNonNull(name, "name");
-    Objects.requireNonNull(handler, "handler");
-    Objects.requireNonNull(template, "template");
-    icons = List.copyOf(icons);
+  private final String name;
+  private final String title;
+  private final String description;
+  private final String mimeType;
+  private final List<Icon> icons;
+  private final HandlerMethod handler;
+  private final UriTemplate template;
+
+  private ResourceTemplateSignature(
+      String name,
+      String title,
+      String description,
+      String mimeType,
+      List<Icon> icons,
+      HandlerMethod handler,
+      UriTemplate template) {
+    this.name = Objects.requireNonNull(name, "name");
+    this.title = title;
+    this.description = description;
+    this.mimeType = mimeType;
+    this.icons = List.copyOf(icons);
+    this.handler = Objects.requireNonNull(handler, "handler");
+    this.template = Objects.requireNonNull(template, "template");
+  }
+
+  /** Returns the template method's name. */
+  public String name() {
+    return name;
+  }
+
+  /** Returns the title, or null when the annotation leaves it empty. */
+  public String title() {
+    return title;
+  }
+
+  /** Returns the description, or null when the annotation leaves it empty. */
+  public String description() {
+    return description;
+  }
+
+  /** Returns the MIME type, or null when the annotation leaves it empty. */
+  public String mimeType() {
+    return mimeType;
+  }
+
+  /** Returns the template's icons. */
+  public List<Icon> icons() {
+    return icons;
+  }
+
+  /** Returns the handler method that invokes the template. */
+  public HandlerMethod handler() {
+    return handler;
   }
 
   /** Returns the URI template as written. */
   public String uriTemplate() {
     return template.template();
+  }
+
+  /** Returns the template's variable names, in the order the template names them. */
+  public List<String> variables() {
+    return template.variables();
+  }
+
+  /** Returns the template with its variable names removed; equal skeletons match the same URIs. */
+  String skeleton() {
+    return template.skeleton();
+  }
+
+  /** Returns the parsed template, for matching a requested URI. */
+  UriTemplate parsed() {
+    return template;
   }
 
   /**
@@ -106,14 +161,20 @@ public record ResourceTemplateSignature(
     requireVariablesAsParameters(subject, template, handler);
     StringSourced.requireConvertible(handler, LABEL, converter);
     ResourceSignature.requireResourceResult(handler, subject);
+    String description =
+        Descriptions.requireHandler(
+            "ClewResourceTemplate",
+            method,
+            beanClass,
+            AnnotationText.resolve(
+                text, subject, "@ClewResourceTemplate description", annotation.description()));
+    Descriptions.requireParameters(handler);
     return new ResourceTemplateSignature(
         HandlerNames.nameOrDefault(annotation.name(), method),
         ResourceSignature.emptyToNull(
             AnnotationText.resolve(
                 text, subject, "@ClewResourceTemplate title", annotation.title())),
-        ResourceSignature.emptyToNull(
-            AnnotationText.resolve(
-                text, subject, "@ClewResourceTemplate description", annotation.description())),
+        description,
         ResourceSignature.emptyToNull(annotation.mimeType()),
         IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
         handler,

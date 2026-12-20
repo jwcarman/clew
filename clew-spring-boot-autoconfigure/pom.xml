@@ -45,6 +45,11 @@
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-engine</artifactId>
         </dependency>
+        <!-- The native hints name @Schema, which the engine reads reflectively. -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-http</artifactId>
@@ -65,22 +70,19 @@
             <artifactId>micrometer-core</artifactId>
             <optional>true</optional>
         </dependency>
-        <!-- Optional: the task store health indicator, the info contributor and audit events
-             (ClewActuatorAutoConfiguration) register only when Actuator is present. -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-health</artifactId>
-            <optional>true</optional>
-        </dependency>
+        <!-- Optional: audit events (ClewActuatorAutoConfiguration) register only when Actuator is
+             present. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-actuator</artifactId>
             <optional>true</optional>
         </dependency>
         <dependency>
+            <!-- The audit tests run Boot's AuditAutoConfiguration; the code names it only as a
+                 string, so an application without it still starts. -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-actuator-autoconfigure</artifactId>
-            <optional>true</optional>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -240,12 +242,6 @@
                     <artifactId>mockito-core</artifactId>
                 </exclusion>
             </exclusions>
-        </dependency>
-        <dependency>
-            <!-- The audit test waits for a task round to end on its own thread. -->
-            <groupId>org.awaitility</groupId>
-            <artifactId>awaitility</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <!-- The JDBC store's table check queries the table. -->

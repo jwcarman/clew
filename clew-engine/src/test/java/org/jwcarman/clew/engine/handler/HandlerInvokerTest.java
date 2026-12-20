@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import org.assertj.core.api.InstanceOfAssertFactories;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -67,7 +68,7 @@ class HandlerInvokerTest {
       return quantity;
     }
 
-    public String greet(Optional<String> name, @ClewParam(required = false) String suffix) {
+    public String greet(Optional<String> name, @Nullable String suffix) {
       return name.orElse("nobody") + (suffix == null ? "" : suffix);
     }
 
@@ -110,7 +111,7 @@ class HandlerInvokerTest {
       return text;
     }
 
-    public String echoOptional(@ClewParam(required = false) String text) {
+    public String echoOptional(@Nullable String text) {
       return String.valueOf(text);
     }
   }
@@ -468,20 +469,6 @@ class HandlerInvokerTest {
       assertThatThrownBy(() -> new HandlerInvoker(method, bean))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("qty");
-    }
-  }
-
-  @Nested
-  class Construction {
-
-    @Test
-    void bean_must_be_an_instance_of_the_bean_class() {
-      var method = handler(Handlers.class, "stock");
-      var bean = new PersonHandler();
-
-      assertThatThrownBy(() -> new HandlerInvoker(method, bean, mapper))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining(Handlers.class.getName());
     }
   }
 }

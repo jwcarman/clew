@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -56,13 +57,15 @@ class ClewHandlerAotProcessorTest {
 
   private static final ReflectionHintsPredicates REFLECTION = RuntimeHintsPredicates.reflection();
 
-  record Address(String street) {}
+  record Address(@Schema(description = "The street") String street) {}
 
-  record Customer(String name, Address address) {}
+  record Customer(
+      @Schema(description = "The name") String name,
+      @Schema(description = "The address") Address address) {}
 
-  record Item(String sku) {}
+  record Item(@Schema(description = "The sku") String sku) {}
 
-  record Note(String text) {}
+  record Note(@Schema(description = "The text") String text) {}
 
   record Receipt(String id) {}
 
@@ -70,28 +73,28 @@ class ClewHandlerAotProcessorTest {
 
   public static class Handlers {
 
-    @ClewTool
+    @ClewTool(description = "Order")
     public Total order(
-        Customer customer,
-        List<Item> items,
-        Optional<Note> note,
-        @ClewParam(header = "Region") String region,
+        @Schema(description = "The customer") Customer customer,
+        @Schema(description = "The items") List<Item> items,
+        @Schema(description = "The note") Optional<Note> note,
+        @Schema(description = "The region") @ClewParam(header = "Region") String region,
         ClewContext context) {
       return new Total(items.size());
     }
 
-    @ClewPrompt
-    public String greeting(String name) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The name") String name) {
       return "Hello " + name;
     }
 
-    @ClewResource(uri = "clew://readme")
+    @ClewResource(uri = "clew://readme", description = "Readme")
     public String readme() {
       return "readme";
     }
 
-    @ClewResourceTemplate(uriTemplate = "clew://items/{sku}")
-    public String item(String sku) {
+    @ClewResourceTemplate(uriTemplate = "clew://items/{sku}", description = "Item")
+    public String item(@Schema(description = "The sku") String sku) {
       return sku;
     }
 
@@ -103,8 +106,8 @@ class ClewHandlerAotProcessorTest {
 
   public static class Base<T> {
 
-    @ClewTool
-    public T echo(T value) {
+    @ClewTool(description = "Echo")
+    public T echo(@Schema(description = "The value") T value) {
       return value;
     }
   }
@@ -128,14 +131,14 @@ class ClewHandlerAotProcessorTest {
   public static class GuardedHandlers extends GuardedBase implements Guarded {
 
     @Override
-    @ClewTool
+    @ClewTool(description = "Guarded")
     public String guarded() {
       return "guarded";
     }
 
     @Override
-    @ClewTool
-    public String overridden(String value) {
+    @ClewTool(description = "Overridden")
+    public String overridden(@Schema(description = "The value") String value) {
       return value;
     }
   }
@@ -150,7 +153,7 @@ class ClewHandlerAotProcessorTest {
   public static class GrandchildHandlers implements Inheriting {
 
     @Override
-    @ClewTool
+    @ClewTool(description = "Inherited")
     public String inherited() {
       return "inherited";
     }
@@ -170,7 +173,7 @@ class ClewHandlerAotProcessorTest {
       return "other";
     }
 
-    @ClewTool
+    @ClewTool(description = "Own")
     public String own() {
       return "own";
     }
@@ -183,8 +186,8 @@ class ClewHandlerAotProcessorTest {
 
   public static class OverloadedHandlers implements Overloaded {
 
-    @ClewTool
-    public String greet(String name) {
+    @ClewTool(description = "Greet")
+    public String greet(@Schema(description = "The name") String name) {
       return name;
     }
 
@@ -197,21 +200,21 @@ class ClewHandlerAotProcessorTest {
   /** A handler of the name and arity of {@code Object.wait(long)}, which it does not override. */
   public static class WaitHandlers {
 
-    @ClewTool
-    public String wait(String reason) {
+    @ClewTool(description = "Wait")
+    public String wait(@Schema(description = "The reason") String reason) {
       return reason;
     }
   }
 
   public static class WithSchemas {
 
-    @ClewTool(inputSchema = "schemas/register.json")
-    public String register(String name) {
+    @ClewTool(inputSchema = "schemas/register.json", description = "Register")
+    public String register(@Schema(description = "The name") String name) {
       return name;
     }
 
-    @ClewTool(inputSchema = "/schemas/array.json")
-    public String array(List<String> names) {
+    @ClewTool(inputSchema = "/schemas/array.json", description = "Array")
+    public String array(@Schema(description = "The names") List<String> names) {
       return names.toString();
     }
   }

@@ -17,20 +17,22 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Retries an execution's fenced store write whose outcome is unknown because the store threw, while
- * the execution still holds the task.
+ * the execution still holds the task; and, in {@link #recover}, the one place the runner catches a
+ * store failure.
  *
  * <p>A write is made at most three times, pausing 50 ms, then 200 ms, between attempts. A write the
  * store refused ({@code false}) is not retried: the lease was lost. The retries end early once the
  * execution is stopped (unless the write is the closing runner's own release), once the pause
- * before the next attempt would outlast every lease it may hold, or once its thread is interrupted
+ * before the next attempt would outlast the lease it holds, or once its thread is interrupted
  * during a pause; the last failure then escapes.
  */
 final class StoreRetry {
@@ -62,9 +64,26 @@ final class StoreRetry {
   }
 
   /**
+   * Makes {@code call}; if it throws, returns what {@code onFailure} makes of the failure. The task
+   * store is a plug-in, so the runner catches its failures here, and only where it acts on one:
+   * retrying, failing or stopping, or reading back an outcome the failure left unknown.
+   *
+   * @param call the store call, or the step that makes it
+   * @param onFailure what the caller does about a failure; it may rethrow
+   * @return the call's result, or the failure's
+   */
+  static <T> T recover(Supplier<T> call, Function<RuntimeException, T> onFailure) {
+    try {
+      return call.get();
+    } catch (RuntimeException e) {
+      return onFailure.apply(e);
+    }
+  }
+
+  /**
    * Makes the write, again after each failure while retries are left.
    *
-   * @param execution the execution whose leases fence the write
+   * @param execution the execution whose lease fences the write
    * @param write the fenced write; whether it applied
    * @return whether the write applied
    * @throws RuntimeException the last failure, if no attempt returned
@@ -75,9 +94,9 @@ final class StoreRetry {
 
   /**
    * Makes a write for an execution the closing runner has stopped, such as releasing its lease,
-   * again after each failure while retries are left and the leases last.
+   * again after each failure while retries are left and the lease lasts.
    *
-   * @param execution the stopped execution whose leases fence the write
+   * @param execution the stopped execution whose lease fences the write
    * @param write the fenced write; whether it applied
    * @return whether the write applied
    * @throws RuntimeException the last failure, if no attempt returned
@@ -87,15 +106,19 @@ final class StoreRetry {
   }
 
   private boolean write(TaskExecution execution, BooleanSupplier write, boolean afterStop) {
-    int attempt = 0;
-    while (true) {
-      try {
-        return write.getAsBoolean();
-      } catch (RuntimeException e) {
-        if (attempt == PAUSES.size() || !pause(execution, PAUSES.get(attempt), afterStop)) {
-          throw e;
-        }
-        attempt++;
+    for (int attempt = 0; ; attempt++) {
+      int made = attempt;
+      Optional<Boolean> applied =
+          recover(
+              () -> Optional.of(write.getAsBoolean()),
+              e -> {
+                if (made == PAUSES.size() || !pause(execution, PAUSES.get(made), afterStop)) {
+                  throw e;
+                }
+                return Optional.empty();
+              });
+      if (applied.isPresent()) {
+        return applied.get();
       }
     }
   }
@@ -103,7 +126,7 @@ final class StoreRetry {
   /** Pauses before another attempt; whether one should be made. */
   private boolean pause(TaskExecution execution, Duration pause, boolean afterStop) {
     boolean ended = !afterStop && execution.stopped();
-    if (ended || !clock.instant().plus(pause).isBefore(leaseEnd(execution))) {
+    if (ended || !clock.instant().plus(pause).isBefore(execution.lease().expiresAt())) {
       return false;
     }
     try {
@@ -113,13 +136,5 @@ final class StoreRetry {
       return false;
     }
     return afterStop || !execution.stopped();
-  }
-
-  /** When the latest lease the execution may hold ends. */
-  private static Instant leaseEnd(TaskExecution execution) {
-    return execution.leases().stream()
-        .map(Lease::expiresAt)
-        .max(Comparator.naturalOrder())
-        .orElseThrow();
   }
 }

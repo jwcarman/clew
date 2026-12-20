@@ -27,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.DecimalNode;
+import tools.jackson.databind.node.FloatNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -73,26 +74,6 @@ class TaskJsonTest {
   }
 
   @Test
-  void a_float_free_tree_is_written_without_copying() {
-    ObjectNode tree = JSON.createObjectNode();
-    tree.put("name", "Ada").put("count", 3);
-    tree.putArray("steps").add("one").addObject().set("price", DecimalNode.valueOf(BigDecimal.TEN));
-
-    assertThat(TaskJson.exact(tree)).isSameAs(tree);
-  }
-
-  @Test
-  void a_tree_holding_a_float_is_copied() {
-    ObjectNode tree = JSON.createObjectNode();
-    tree.putArray("steps").add("one").addObject().put("price", 1.5);
-
-    JsonNode exact = TaskJson.exact(tree);
-
-    assertThat(exact).isNotSameAs(tree);
-    assertThat(exact.get("steps").get(1).get("price").isBigDecimal()).isTrue();
-  }
-
-  @Test
   void nan_and_infinity_round_trip_as_strings() {
     ArrayNode tree =
         JSON.createArrayNode()
@@ -127,5 +108,13 @@ class TaskJsonTest {
   @Test
   void trailing_text_is_rejected() {
     assertThatThrownBy(() -> TaskJson.read("{} {}")).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void a_float_is_written_as_the_decimal_it_is() {
+    ObjectNode tree = JSON.createObjectNode();
+    tree.set("float", FloatNode.valueOf(1.0E10f));
+
+    assertThat(TaskJson.write(tree)).isEqualTo("{\"float\":1.0E+10}");
   }
 }

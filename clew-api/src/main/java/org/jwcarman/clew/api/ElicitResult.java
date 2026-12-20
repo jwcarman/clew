@@ -38,6 +38,31 @@ public sealed interface ElicitResult<T>
   }
 
   /**
+   * The accepted value, or a {@link ClewElicitationDeclinedException} when the user declined or
+   * cancelled.
+   *
+   * <p>In a tool the exception is a tool error the model sees; in a prompt or resource the client
+   * gets an internal error, and the server logs it at DEBUG, since a user's decline is not a server
+   * fault.
+   *
+   * <pre>{@code
+   * Confirm confirm = ctx.elicit("confirm", "Book it?", Confirm.class).orElseThrow();
+   * }</pre>
+   *
+   * @return the value of an {@link Accepted}
+   * @throws ClewElicitationDeclinedException {@link ClewElicitationDeclinedException#declined()}
+   *     for a {@link Declined}, {@link ClewElicitationDeclinedException#cancelled()} for a {@link
+   *     Cancelled}
+   */
+  default T orElseThrow() {
+    return switch (this) {
+      case Accepted<T>(T value) -> value;
+      case Declined<T> _ -> throw ClewElicitationDeclinedException.declined();
+      case Cancelled<T> _ -> throw ClewElicitationDeclinedException.cancelled();
+    };
+  }
+
+  /**
    * The user accepted and supplied a value.
    *
    * @param value the bound content; never null

@@ -24,11 +24,11 @@ Java 25 · Spring Boot 4 · MCP 2026-07-28
 </div>
 
 Clew is a from-scratch Spring Boot framework for building Model Context Protocol
-servers. It is pre-release: this site fills in as the pieces land.
+servers. It is pre-release.
 
 **Status:** tools, prompts, resources, resource templates and completions work over Streamable
-HTTP, with progress and cancellation. Elicitation and journaled steps work: a handler can ask the
-user a question mid-call and replay safely. Tasks work on one node with an in-memory store, or
-on many nodes with a Redis or JDBC store. Servers run over stdio too, build as GraalVM native
-images, and report Micrometer observations, task store health and audit events through Spring
-Boot Actuator.
+HTTP or stdio, with progress notifications. Elicitation and journaled steps work: a handler can
+ask the user a question mid-call and replay safely. Tasks work on one node with an in-memory
+store, or on many nodes with a Redis or JDBC store. `clew-oauth2` makes the endpoint an OAuth2
+resource server. Servers build as GraalVM native images and report Micrometer observations and
+audit events through Spring Boot Actuator. Start with [Getting Started](guides/getting-started.md).

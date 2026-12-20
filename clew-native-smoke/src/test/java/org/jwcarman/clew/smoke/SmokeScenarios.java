@@ -51,9 +51,8 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * @param mcp the MCP endpoint, such as {@code http://127.0.0.1:8093/mcp}
  * @param bearerFor signs a token whose {@code scope} is the argument (space-separated)
- * @param store the task store the app runs with: {@code memory}, {@code jdbc} or {@code redis}
  */
-record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store) {
+record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
 
   /** The resource identifier tokens are issued for (application.properties). */
   static final String RESOURCE = "https://smoke.example.com/mcp";
@@ -149,9 +148,9 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(asked.path(RESULT_TYPE).asString()).as(asked.toString()).isEqualTo("input_required");
     JsonNode form =
         asked.path("inputRequests").path("answer").path("params").path("requestedSchema");
-    assertThat(strings(form.path("properties").path("mood").path("enum")))
-        .as(form.toString())
-        .containsExactly("CALM", "BUSY");
+    JsonNode moods = form.path("properties").path("mood").path("oneOf");
+    assertThat(fields(moods, "const")).as(form.toString()).containsExactly("CALM", "BUSY");
+    assertThat(fields(moods, "title")).as(form.toString()).containsExactly("Calm", "BUSY");
     assertThat(form.path("properties").path("name").path("title").asString())
         .isEqualTo("Your name");
     assertThat(form.path("properties").path(NICKNAME).path("maxLength").asInt()).isEqualTo(8);
@@ -256,6 +255,10 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertRefused("close_ledger", Map.of(), "ledger closed");
   }
 
+  void assertAnInheritedSuperInterfaceGuardRefusesAtCallTime() {
+    assertRefused("seal_vault", Map.of(), "vault sealed");
+  }
+
   void assertASuperclassMethodsGuardRefusesAtCallTime() {
     assertRefused("wipe_cache", Map.of(), "cache wiped");
   }
@@ -316,33 +319,6 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
         .startsWith("sealed by " + SUBJECT + " with ")
         .contains("PERM_smoke:read", "PERM_smoke:write")
         .doesNotContain("SCOPE_");
-  }
-
-  void assertHealthReportsTheStore() {
-    JsonNode health = actuator("/actuator/health");
-
-    JsonNode store = health.path("components").path("clewTaskStore");
-    assertThat(store.path(STATUS).asString()).as(health.toString()).isEqualTo("UP");
-    assertThat(store.path("details").path("store").asString()).isEqualTo(this.store);
-  }
-
-  void assertInfoHasClewCounts() {
-    JsonNode info = actuator("/actuator/info");
-
-    JsonNode clew = info.path("clew");
-    assertThat(clew.path("protocolVersion").asString())
-        .as(info.toString())
-        .isEqualTo(PROTOCOL_VERSION);
-    assertThat(clew.path("server").path("name").asString()).isEqualTo("clew-native-smoke");
-    // Every tool, so more than a read-only token is shown: its list hides the guarded ones.
-    assertThat(clew.path("tools").asInt()).isGreaterThan(toolNames(READ).size());
-    assertThat(clew.path("prompts").asInt()).isEqualTo(1);
-    assertThat(clew.path("taskTools").asInt()).isPositive();
-    assertThat(clew.path("transport").asString()).isEqualTo("Streamable HTTP at /mcp");
-    assertThat(clew.path("auth").asString()).isEqualTo("oauth2");
-    assertThat(clew.path("tasks").path("store").asString()).isEqualTo(store);
-    // Counts, never names.
-    assertThat(info.toString()).doesNotContain("check_in", "write_note", "greeting");
   }
 
   void assertACallRecordsAnObservationMetric() {
@@ -536,6 +512,12 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
   private static List<String> strings(JsonNode array) {
     List<String> values = new ArrayList<>();
     array.forEach(value -> values.add(value.asString()));
+    return values;
+  }
+
+  private static List<String> fields(JsonNode array, String field) {
+    List<String> values = new ArrayList<>();
+    array.forEach(value -> values.add(value.path(field).asString()));
     return values;
   }
 }

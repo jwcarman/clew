@@ -21,6 +21,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -35,8 +36,9 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.http.ClewHttpController;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.jwcarman.clew.stdio.StdioSettings;
 import org.jwcarman.clew.stdio.StdioTransport;
 import org.slf4j.LoggerFactory;
@@ -68,8 +70,8 @@ class ClewStdioAutoConfigurationTest {
 
   /** A tool to call over the transport. */
   public static class Greeter {
-    @ClewTool
-    public String greet(String name) {
+    @ClewTool(description = "Greet")
+    public String greet(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }
@@ -212,45 +214,57 @@ class ClewStdioAutoConfigurationTest {
   class Properties {
 
     @Test
-    void properties_bind_and_validate() {
+    void properties_bind() {
       runner("")
           .withPropertyValues("clew.stdio.max-message-bytes=1KB", "clew.stdio.shutdown-grace=3s")
-          .run(context -> {
-            StdioSettings settings = context.getBean(StdioSettings.class);
-            assertThat(settings.maxMessageBytes()).isEqualTo(1024);
-            assertThat(settings.shutdownGrace()).isEqualTo(Duration.ofSeconds(3));
-          });
-      runner("")
-          .withPropertyValues("clew.stdio.max-message-bytes=0")
           .run(context ->
-              assertThat(context)
-                  .hasFailed()
-                  .getFailure()
-                  .rootCause()
-                  .hasMessageContaining("clew.stdio.max-message-bytes"));
-      runner("")
-          .withPropertyValues("clew.stdio.shutdown-grace=-1s")
-          .run(context ->
-              assertThat(context)
-                  .hasFailed()
-                  .getFailure()
-                  .rootCause()
-                  .hasMessageContaining("clew.stdio.shutdown-grace"));
-      runner("")
-          .withPropertyValues("clew.stdio.max-message-bytes=3GB")
-          .run(context ->
-              assertThat(context)
-                  .hasFailed()
-                  .getFailure()
-                  .rootCause()
-                  .hasMessageContaining("clew.stdio.max-message-bytes"));
+              assertThat(context.getBean(StdioSettings.class))
+                  .isEqualTo(new StdioSettings(1024, Duration.ofSeconds(3))));
     }
 
     @Test
-    void the_defaults_are_the_transport_defaults() {
+    void the_defaults_are_four_mebibytes_and_ten_seconds() {
       runner("")
           .run(context ->
-              assertThat(context.getBean(StdioSettings.class)).isEqualTo(StdioSettings.DEFAULTS));
+              assertThat(context.getBean(StdioSettings.class))
+                  .isEqualTo(new StdioSettings(4 * 1024 * 1024, Duration.ofSeconds(10))));
+    }
+
+    @Test
+    void a_bad_limit_names_its_property() {
+      runner("")
+          .withPropertyValues("clew.stdio.max-message-bytes=3GB")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(failureNaming(context.getStartupFailure(), "clew.stdio.max-message-bytes: "))
+                .contains("must be at most 2147483646 bytes");
+          });
+    }
+
+    @Test
+    void the_line_limit_reaches_the_transport() {
+      runner("{\"jsonrpc\":\"2.0\",\"pad\":\"" + "x".repeat(64) + "\"}\n")
+          .withPropertyValues("clew.stdio.max-message-bytes=64B")
+          .run(context -> {
+            context.getBean(ApplicationRunner.class).run(NO_ARGS);
+
+            JsonNode response = JSON.readTree(out.toString(StandardCharsets.UTF_8));
+            assertThat(response.at("/error/code").asInt()).isEqualTo(ErrorCodes.INVALID_REQUEST);
+            assertThat(response.at("/error/message").asString())
+                .isEqualTo("Message exceeds the 64-byte limit");
+          });
+    }
+
+    /**
+     * Returns the message of the first failure in the cause chain that starts with {@code name}.
+     */
+    private static String failureNaming(Throwable failure, String name) {
+      Throwable current = failure;
+      while (!String.valueOf(current.getMessage()).startsWith(name)) {
+        current = current.getCause();
+        assertThat(current).as("a cause naming the property").isNotNull();
+      }
+      return current.getMessage();
     }
   }
 

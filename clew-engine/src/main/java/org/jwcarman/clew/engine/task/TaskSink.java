@@ -31,7 +31,7 @@ import tools.jackson.databind.JsonNode;
  * dropped too: the status already moved past it, and a takeover must not set it back. It reports a
  * cancel once the task was cancelled, its lease was lost, or the node is closing.
  */
-public final class TaskSink implements ResponseSink {
+final class TaskSink implements ResponseSink {
 
   private static final String PROGRESS = "notifications/progress";
 

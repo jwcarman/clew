@@ -17,6 +17,7 @@ package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -39,7 +40,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -62,17 +63,21 @@ class ClewHintsAndIconsTest {
 
   /** Tools with every combination of stated hints. */
   public static class Hinted {
-    @ClewTool(readOnly = Hint.TRUE, destructive = Hint.FALSE, idempotent = Hint.TRUE)
+    @ClewTool(
+        readOnly = Hint.TRUE,
+        destructive = Hint.FALSE,
+        idempotent = Hint.TRUE,
+        description = "Lookup")
     public String lookup() {
       return "";
     }
 
-    @ClewTool(title = "Wipe", openWorld = Hint.TRUE)
+    @ClewTool(title = "Wipe", openWorld = Hint.TRUE, description = "Wipe")
     public String wipe() {
       return "";
     }
 
-    @ClewTool
+    @ClewTool(description = "Plain")
     public String plain() {
       return "";
     }
@@ -80,7 +85,7 @@ class ClewHintsAndIconsTest {
 
   /** One handler of each kind, each with icons. */
   public static class Iconic {
-    @ClewTool
+    @ClewTool(description = "Tool")
     @ClewIcon(
         src = PNG,
         mimeType = "image/png",
@@ -91,28 +96,28 @@ class ClewHintsAndIconsTest {
       return "";
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Prompt")
     @ClewIcon(src = "https://example.com/prompt.png")
     public String prompt() {
       return "";
     }
 
-    @ClewResource(uri = "docs://readme")
+    @ClewResource(uri = "docs://readme", description = "Resource")
     @ClewIcon(src = "https://example.com/resource.png")
     public String resource() {
       return "";
     }
 
-    @ClewResourceTemplate(uriTemplate = "docs://{page}")
+    @ClewResourceTemplate(uriTemplate = "docs://{page}", description = "Template")
     @ClewIcon(src = "https://example.com/template.png")
-    public String template(String page) {
+    public String template(@Schema(description = "The page") String page) {
       return page;
     }
   }
 
   /** A tool whose icon is not from the web. */
   public static class HttpIcon {
-    @ClewTool
+    @ClewTool(description = "Insecure")
     @ClewIcon(src = "http://example.com/plain.png")
     public String insecure() {
       return "";
@@ -121,7 +126,7 @@ class ClewHintsAndIconsTest {
 
   /** A tool with a script icon. */
   public static class ScriptIcon {
-    @ClewTool
+    @ClewTool(description = "Script")
     @ClewIcon(src = "javascript:alert(1)")
     public String script() {
       return "";
@@ -130,7 +135,7 @@ class ClewHintsAndIconsTest {
 
   /** A prompt with an icon that is not a URI. */
   public static class BrokenIcon {
-    @ClewPrompt
+    @ClewPrompt(description = "Broken")
     @ClewIcon(src = "not a uri")
     public String broken() {
       return "";
@@ -139,7 +144,7 @@ class ClewHintsAndIconsTest {
 
   /** A resource with an unsafe icon. */
   public static class FileIcon {
-    @ClewResource(uri = "docs://file")
+    @ClewResource(uri = "docs://file", description = "File")
     @ClewIcon(src = "file:///etc/passwd")
     public String file() {
       return "";
@@ -148,16 +153,16 @@ class ClewHintsAndIconsTest {
 
   /** A resource template with an unsafe icon. */
   public static class FtpIcon {
-    @ClewResourceTemplate(uriTemplate = "docs://{page}")
+    @ClewResourceTemplate(uriTemplate = "docs://{page}", description = "Ftp")
     @ClewIcon(src = "ftp://example.com/a.png")
-    public String ftp(String page) {
+    public String ftp(@Schema(description = "The page") String page) {
       return page;
     }
   }
 
   /** A tool with one icon more than the most allowed. */
   public static class NineIcons {
-    @ClewTool
+    @ClewTool(description = "Crowded")
     @ClewIcon(src = "https://example.com/1.png")
     @ClewIcon(src = "https://example.com/2.png")
     @ClewIcon(src = "https://example.com/3.png")

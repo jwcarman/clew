@@ -30,11 +30,11 @@ import tools.jackson.databind.node.ArrayNode;
  * stored. An operation on a task the store does not hold changes nothing, and reports that, as a
  * failed guard does. {@link #create} must be visible to the next {@link #get}.
  *
- * <p>Some guards compare a stored lease with a given one. Leases compare by content, owner and
- * deadline, to the millisecond. The {@code now} an operation is given is what it stamps as the
- * phase's {@code lastUpdatedAt} and, where the guard says so, what it judges expiry by: a task has
- * expired once {@code now} reaches its creation time plus its ttl ({@link TaskRecord#expired}). The
- * store keeps no clock of its own for these.
+ * <p>Some guards compare a stored lease with a given one. Leases compare by content: owner,
+ * deadline to the millisecond, and token. The {@code now} an operation is given is what it stamps
+ * as the phase's {@code lastUpdatedAt} and, where the guard says so, what it judges expiry by: a
+ * task has expired once {@code now} reaches its creation time plus its ttl ({@link
+ * TaskRecord#expired}). The store keeps no clock of its own.
  *
  * <p>The store never mutates a JSON tree it is given or hands back. A record it returns is the
  * stored state, so compare content, never identity: a durable store returns decoded trees. The
@@ -45,6 +45,12 @@ import tools.jackson.databind.node.ArrayNode;
  * <p>A task's owner is an opaque key: a store compares it exactly, character for character (no case
  * folding, trimming or accent folding), and null, the anonymous owner, matches only null.
  *
+ * <p>Failure: an operation may throw any {@link RuntimeException} when its backend fails, and clew
+ * then treats the operation's outcome as unknown. A write under the lease is retried while the
+ * lease lasts; a claim, resume or lease renewal is read back to learn whether it applied; a status
+ * report is dropped; anything else still unknown is left to the lease, which lapses into a
+ * takeover. A failure where clew can do none of these, such as a {@link #get}, fails the request.
+ *
  * <p>The names of {@link TaskState} and {@link TakeoverPolicy} are stored, so they are frozen: a
  * store may keep them as text.
  *
@@ -53,15 +59,16 @@ import tools.jackson.databind.node.ArrayNode;
  * UnsupportedOperationException}, so a store written against an earlier version keeps compiling and
  * keeps working.
  *
- * <p>The records a store builds, {@link TaskRecord}, {@link TaskRequest}, {@link TaskPhase}, {@link
- * TaskInput}, {@link Lease} and {@link ActiveCounts}, are built through their builders ({@code
- * TaskRecord.builder()} and the rest), the stable construction path; each builder checks what its
- * record's constructor checks. The canonical constructors are not part of this contract: after 1.0
- * a record may gain a component, which a store that decodes through the constructor would no longer
- * compile against. A component added then has a builder default (null or zero), so a store that
- * never sets it keeps compiling and building, and reads the default back for its tasks; data a
- * store need not know about can travel in the request's {@linkplain TaskRequest#attributes
- * attributes} instead, which every store keeps untouched.
+ * <p>The wide records a store builds, {@link TaskRecord}, {@link TaskRequest}, {@link TaskPhase}
+ * and {@link TaskInput}, are built through their builders ({@code TaskRecord.builder()} and the
+ * rest), the stable construction path; each builder checks what its record's constructor checks.
+ * Their canonical constructors are not part of this contract: after 1.0 such a record may gain a
+ * component, which a store that decodes through the constructor would no longer compile against. A
+ * component added then has a builder default (null or zero), so a store that never sets it keeps
+ * compiling and building, and reads the default back for its tasks; data a store need not know
+ * about can travel in the request's {@linkplain TaskRequest#attributes attributes} instead, which
+ * every store keeps untouched. {@link Lease} and {@link ActiveCounts} are built through their
+ * constructors.
  */
 public interface TaskStore {
 
@@ -79,11 +86,11 @@ public interface TaskStore {
   TaskRecord create(TaskRecord initial);
 
   /**
-   * Returns the task, or empty if there is none. A task that has expired reads as absent: the store
-   * judges that by the clock it was built with, the application's clock (this is the one read that
-   * is given no {@code now}), so a task past its ttl is gone to every read whether or not it has
-   * been deleted yet. {@link #resume} and {@link #cancel} refuse an expired task by the {@code now}
-   * they are given.
+   * Returns the task as stored, or empty if there is none. Expiry is not checked: a task past its
+   * ttl is returned until the store deletes it, so the caller judges expiry ({@link
+   * TaskRecord#expired}). A backend that expires keys by itself (Redis) may have deleted it
+   * already. {@link #resume} and {@link #cancel} refuse an expired task by the {@code now} they are
+   * given.
    *
    * @param taskId the task
    * @return the stored task, if any
@@ -96,10 +103,10 @@ public interface TaskStore {
    * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds no lease or
    * one that has expired at {@code now}. Effect: the lease becomes {@code lease}, the phase's
    * {@code lastUpdatedAt} becomes {@code now}, and {@code attempts} grows by one if the task held
-   * an expired lease (its execution crashed, outlived its lease, or was {@linkplain #releaseLease
-   * released}), and stays as it is if it held none (it was parked and never started, or resumed
-   * after an input round with no lease). The status message, journal and input are kept. This is
-   * {@link TaskRecord#claim}.
+   * an expired lease (its execution crashed, outlived its lease, or was released: {@linkplain
+   * #renewLease renewed} to a deadline of now), and stays as it is if it held none (it was parked
+   * and never started, or resumed after an input round with no lease). The status message, journal
+   * and input are kept. This is {@link TaskRecord#claim}.
    *
    * @param taskId the task
    * @param lease the new lease
@@ -109,27 +116,14 @@ public interface TaskStore {
   Optional<TaskRecord> claim(String taskId, Lease lease, Instant now);
 
   /**
-   * Fails a task whose execution was lost.
-   *
-   * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds a lease that
-   * has expired at {@code now}. A task with no lease is waiting for a node to run it, not lost, so
-   * it is not failed. Effect: the state becomes {@code FAILED} with {@code error} as the outcome
-   * and {@code lastUpdatedAt} {@code now}; the status message becomes the error's message ({@link
-   * TaskRecord#failedStatus}); the journal is kept, and the input and the lease are cleared. This
-   * is {@link TaskRecord#settle} with {@code FAILED}.
-   *
-   * @param taskId the task
-   * @param error the JSON-RPC error the task fails with
-   * @param now when the task fails
-   * @return the task after it failed, if the guard held
-   */
-  Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now);
-
-  /**
    * Renews the lease of a running task.
    *
    * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
    * Effect: the lease becomes {@code next}. Nothing else changes, not even {@code lastUpdatedAt}.
+   *
+   * <p>A node shutting down gracefully releases a lease by renewing it to the same owner and a
+   * deadline of now: the lease has then expired, so any node {@linkplain #claim claims} the task at
+   * once, and that claim, a takeover of an expired lease, counts an attempt.
    *
    * @param taskId the task
    * @param held the lease the caller runs under
@@ -137,26 +131,6 @@ public interface TaskStore {
    * @return whether the guard held and the lease was renewed
    */
   boolean renewLease(String taskId, Lease held, Lease next);
-
-  /**
-   * Releases the lease of a running task, so that any node may {@linkplain #claim claim} it at
-   * once: a node shutting down gracefully hands its tasks over without waiting for the leases to
-   * expire.
-   *
-   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked:
-   * neither the lease's deadline nor the task's ttl. Effect: the lease's deadline becomes {@code
-   * now}, its owner kept, so the lease has expired: any node claims the task at once, and that
-   * claim, a takeover of an expired lease, counts an attempt. A task whose execution ends its node
-   * gracefully, time after time, is therefore capped like one that crashes it. Nothing else
-   * changes, not even {@code lastUpdatedAt}; a task past its ttl is released like any other, if the
-   * store still holds it, and its ttl is not extended.
-   *
-   * @param taskId the task
-   * @param held the lease the caller runs under
-   * @param now when the release happens: the released lease's deadline
-   * @return whether the guard held and the lease was released
-   */
-  boolean releaseLease(String taskId, Lease held, Instant now);
 
   /**
    * Records the journal of a running task.

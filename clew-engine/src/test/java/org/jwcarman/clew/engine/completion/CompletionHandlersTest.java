@@ -25,6 +25,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.AbstractList;
 import java.util.Arrays;
@@ -33,6 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -44,7 +46,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
@@ -55,7 +57,9 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.access.SubjectGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -73,10 +77,10 @@ import org.jwcarman.clew.engine.resource.RegisteredResourceTemplate;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.resource.ResourceSignature;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
-import org.jwcarman.clew.model.CompleteResult;
-import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.SpecSchema;
+import org.jwcarman.clew.model.completion.CompleteResult;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -92,26 +96,28 @@ class CompletionHandlersTest {
   private static final String TEMPLATE = "files://{bucket}/{+path}";
 
   public static class Primitives {
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name, Optional<String> tone) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The tone") Optional<String> tone) {
       return name + tone;
     }
 
-    @ClewPrompt(name = "many")
+    @ClewPrompt(description = "Many")
     public String many(
-        String empty,
-        String holey,
-        String boom,
-        String toolish,
-        String rejects,
-        String lots,
-        String count,
-        String uncompleted,
-        String exploding,
-        String unwritable,
-        String noCompletion,
-        String noValues,
-        String nullValue) {
+        @Schema(description = "The empty") String empty,
+        @Schema(description = "The holey") String holey,
+        @Schema(description = "The boom") String boom,
+        @Schema(description = "The toolish") String toolish,
+        @Schema(description = "The rejects") String rejects,
+        @Schema(description = "The lots") String lots,
+        @Schema(description = "The count") String count,
+        @Schema(description = "The uncompleted") String uncompleted,
+        @Schema(description = "The exploding") String exploding,
+        @Schema(description = "The unwritable") String unwritable,
+        @Schema(description = "The no completion") String noCompletion,
+        @Schema(description = "The no values") String noValues,
+        @Schema(description = "The null value") String nullValue) {
       return empty
           + holey
           + boom
@@ -127,17 +133,21 @@ class CompletionHandlersTest {
           + nullValue;
     }
 
-    @ClewPrompt(name = "asks")
-    public String asks(String eliciting, String stepping) {
+    @ClewPrompt(description = "Asks")
+    public String asks(
+        @Schema(description = "The eliciting") String eliciting,
+        @Schema(description = "The stepping") String stepping) {
       return eliciting + stepping;
     }
 
-    @ClewResourceTemplate(uriTemplate = TEMPLATE)
-    public String file(String bucket, String path) {
+    @ClewResourceTemplate(uriTemplate = TEMPLATE, description = "File")
+    public String file(
+        @Schema(description = "The bucket") String bucket,
+        @Schema(description = "The path") String path) {
       return bucket + path;
     }
 
-    @ClewResource(uri = "files://readme")
+    @ClewResource(uri = "files://readme", description = "Readme")
     public String readme() {
       return "Read me";
     }
@@ -147,7 +157,7 @@ class CompletionHandlersTest {
 
   public static class Completers {
     @ClewCompletion(prompt = "greeting", argument = "name")
-    public List<String> names(String name, @ClewParam(required = false) String tone) {
+    public List<String> names(String name, @Nullable String tone) {
       return CITIES.stream()
           .filter(city -> city.startsWith(name))
           .map(city -> tone == null ? city : tone + ":" + city)
@@ -272,7 +282,7 @@ class CompletionHandlersTest {
   private final ResourceRegistry resources = new ResourceRegistry();
   private final CompletionRegistry completions = new CompletionRegistry(prompts, resources);
   private final MethodRegistry methods = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(methods);
+  private final ClewEngine engine = TestEngines.engine(methods);
   private final RecordingSink sink = new RecordingSink();
   private final Logger failuresLogger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
   private final Logger handlersLogger = (Logger) LoggerFactory.getLogger(CompletionHandlers.class);
@@ -539,6 +549,57 @@ class CompletionHandlersTest {
     }
 
     @Test
+    void a_hidden_prompt_is_completed_as_unknown() {
+      PromptRegistry gated = new PromptRegistry();
+      gated.register(
+          RegisteredPrompt.of(
+                  PromptSignature.of(
+                      method(Primitives.class, "greeting"), Primitives.class, STRINGS),
+                  new Primitives(),
+                  STRINGS)
+              .withGate(SubjectGate.allowing("alice")));
+      CompletionRegistry hidden = new CompletionRegistry(gated, new ResourceRegistry());
+      hidden.register(
+          RegisteredCompletion.of(
+              CompletionSignature.of(method(Completers.class, "names"), Completers.class, STRINGS),
+              new Completers(),
+              STRINGS));
+      MethodRegistry hiddenMethods = new MethodRegistry();
+      handlers(hidden).registerWith(hiddenMethods);
+
+      TestEngines.engine(hiddenMethods)
+          .handle(
+              new JsonRpcRequest(
+                  json.getNodeFactory().numberNode(7),
+                  "completion/complete",
+                  json.readTree(
+                      "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"greeting\"},"
+                          + "\"argument\":{\"name\":\"name\",\"value\":\"x\"}}")),
+              CTX.withIdentity(new ClewIdentity(null, "bob", Map.of())),
+              sink);
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Unknown prompt: greeting");
+    }
+
+    @Test
+    void a_static_resource_is_refused_before_an_unknown_ref_and_that_before_an_unknown_argument() {
+      complete(
+          "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"files://readme\"},"
+              + "\"argument\":{\"name\":\"nope\",\"value\":\"x\"}}");
+      completePrompt("nope", "nope", "x");
+      completePrompt("greeting", "nope", "x");
+
+      assertThat(sink.responses())
+          .extracting(response -> ((JsonRpcError) response).message())
+          .containsExactly(
+              "Resource 'files://readme' has no arguments to complete",
+              "Unknown prompt: nope",
+              "Unknown argument 'nope' of prompt 'greeting'");
+    }
+
+    @Test
     void unknown_argument_is_invalid_params() {
       completePrompt("greeting", "nickname", "x");
 
@@ -725,7 +786,7 @@ class CompletionHandlersTest {
       assertThat(warnings())
           .singleElement()
           .satisfies(event -> {
-            assertThat(event.getLoggerName()).isEqualTo(CompletionHandlers.class.getName());
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage())
                 .contains("argument 'unwritable' of prompt 'many'")
                 .contains("could not be written");
@@ -791,7 +852,7 @@ class CompletionHandlersTest {
       handlers(new CompletionRegistry(prompts, resources)).registerWith(empty);
       RecordingSink recorded = new RecordingSink();
 
-      new ClewEngine(empty)
+      TestEngines.engine(empty)
           .handle(
               new JsonRpcRequest(
                   json.getNodeFactory().numberNode(1), "completion/complete", json.readTree("{}")),

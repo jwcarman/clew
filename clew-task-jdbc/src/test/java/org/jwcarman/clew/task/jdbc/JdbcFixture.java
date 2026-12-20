@@ -19,7 +19,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.stream.Collectors;
@@ -102,7 +101,7 @@ final class JdbcFixture {
   /** Deletes every row of {@code table} and returns a store over it. */
   static JdbcTaskStore emptyStore(DataSource dataSource, String table) {
     new JdbcTemplate(dataSource).update("DELETE FROM " + table);
-    return new JdbcTaskStore(dataSource, table, Clock.systemUTC());
+    return new JdbcTaskStore(dataSource, table);
   }
 
   /** A working task with no lease, created at {@code createdAt} with a ttl of {@code ttl}. */

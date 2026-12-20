@@ -17,18 +17,13 @@ package org.jwcarman.clew.autoconfigure.actuate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.awaitility.Awaitility.await;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.Observation;
-import io.micrometer.observation.ObservationHandler;
-import java.time.Duration;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -38,11 +33,9 @@ import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
-import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
-import org.jwcarman.clew.autoconfigure.ClewActuatorAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration;
@@ -59,13 +52,10 @@ import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.observe.ClewRequestObservationContext.Subject;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
-import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
-import org.jwcarman.clew.engine.task.TaskIds;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.springframework.boot.actuate.audit.AuditEvent;
 import org.springframework.boot.actuate.audit.AuditEventRepository;
 import org.springframework.boot.actuate.audit.InMemoryAuditEventRepository;
-import org.springframework.boot.actuate.audit.listener.AuditApplicationEvent;
 import org.springframework.boot.actuate.autoconfigure.audit.AuditAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration;
@@ -90,118 +80,73 @@ class AuditingObservationHandlerTest {
   private static final String ISSUER = "https://issuer.example.com";
   private static final ClewIdentity ALICE = new ClewIdentity(ISSUER, "alice", Map.of());
   private static final String PLAIN = "{}";
-  private static final String TASKS =
-      "{\"extensions\":{\"io.modelcontextprotocol/tasks\":{}},\"elicitation\":{\"form\":{}}}";
 
   /** Tools, a prompt and resources to call. */
   public static class Handlers {
-    @ClewTool
-    public String login(String password) {
+    @ClewTool(description = "Login")
+    public String login(@Schema(description = "The password") String password) {
       return "welcome";
     }
 
-    @ClewTool
+    @ClewTool(description = "Refuse")
     public String refuse() {
       throw new ClewToolException("not today");
     }
 
-    @ClewTool
+    @ClewTool(description = "Broken")
     public String broken() {
       throw new ClewProtocolException(ProtocolError.of(-32050, "Broken"));
     }
 
     /** Stops as a cancelled call does: its work was interrupted. */
-    @ClewTool
+    @ClewTool(description = "Cancelled")
     public String cancelled() {
       throw new IllegalStateException(new InterruptedException("cancelled"));
     }
 
     /** Fails as a call whose client went away does: the transport interrupted its thread. */
-    @ClewTool
+    @ClewTool(description = "Abandoned")
     public String abandoned() {
       Thread.currentThread().interrupt();
       throw new IllegalStateException("The connection is gone");
     }
 
-    @ClewTool
-    public String overflow() {
-      throw new StackOverflowError("deep");
-    }
-
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The name") String name) {
       return "Hello " + name;
     }
 
-    @ClewResource(uri = "config://app", name = "config")
+    @ClewResource(uri = "config://app", description = "Config")
     public String config() {
       return "{}";
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://{+path}", name = "file")
-    public String file(String path) {
+    @ClewResourceTemplate(uriTemplate = "files://{+path}", description = "File")
+    public String file(@Schema(description = "The path") String path) {
       return path;
     }
   }
 
   /** A tool and a resource that only an admin may see. */
   public static class Guarded {
-    @ClewTool
+    @ClewTool(description = "Purge")
     @PreAuthorize("hasRole('ADMIN')")
     public String purge() {
       return "purged";
     }
 
     /** Guarded, with nothing to fall back to: a refused read. */
-    @ClewResourceTemplate(uriTemplate = "vault://{id}", name = "vault")
+    @ClewResourceTemplate(uriTemplate = "vault://{id}", description = "Vault")
     @PreAuthorize("hasRole('ADMIN')")
-    public String vault(String id) {
+    public String vault(@Schema(description = "The id") String id) {
       return "vault " + id;
     }
 
     /** Overlaps {@code files://{+path}}, which serves this URI to anyone else. */
-    @ClewResource(uri = "files://admin/notes", name = "notes")
+    @ClewResource(uri = "files://admin/notes", description = "Notes")
     @PreAuthorize("hasRole('ADMIN')")
     public String notes() {
       return "admin notes";
-    }
-  }
-
-  /** A task tool that waits until the test lets it finish. */
-  public static class Jobs {
-    final CountDownLatch release = new CountDownLatch(1);
-
-    @ClewTool
-    @ClewTask
-    public String export() throws InterruptedException {
-      assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
-      return "exported";
-    }
-
-    @ClewTool
-    @ClewTask
-    public String crash() {
-      throw new ClewProtocolException(ProtocolError.of(-32050, "Crashed"));
-    }
-  }
-
-  /**
-   * Counts down when a task round's observation stops. Registered before clew's handler, so
-   * Micrometer, which stops handlers in reverse order, calls it after clew's handler.
-   */
-  public static class RoundsEnded implements ObservationHandler<ClewTaskObservationContext> {
-    final CountDownLatch latch = new CountDownLatch(1);
-
-    @Override
-    public boolean supportsContext(Observation.Context context) {
-      return context instanceof ClewTaskObservationContext;
-    }
-
-    @Override
-    public void onStop(ClewTaskObservationContext context) {
-      if (context.getKind() == Kind.ROUND) {
-        latch.countDown();
-      }
     }
   }
 
@@ -214,9 +159,7 @@ class AuditingObservationHandlerTest {
                   ClewEngineAutoConfiguration.class,
                   ClewActuatorAutoConfiguration.class))
           .withBean(AuditEventRepository.class, InMemoryAuditEventRepository::new)
-          .withBean(Handlers.class)
-          .withBean(Jobs.class)
-          .withBean(RoundsEnded.class);
+          .withBean(Handlers.class);
 
   @Nested
   class Calls {
@@ -276,7 +219,10 @@ class AuditingObservationHandlerTest {
     @Test
     void a_cancelled_call_is_incomplete() {
       runner.run(context -> {
-        assertThat(sendUnanswered(context, ALICE, new Responses(), "cancelled")).isEmpty();
+        Responses cancelled = new Responses();
+        cancelled.cancelRequested = true;
+
+        assertThat(sendUnanswered(context, ALICE, cancelled, "cancelled")).isEmpty();
 
         assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
             .containsEntry("name", "cancelled")
@@ -296,20 +242,6 @@ class AuditingObservationHandlerTest {
         assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
             .containsEntry("name", "abandoned")
             .containsEntry("outcome", "incomplete");
-      });
-    }
-
-    @Test
-    void an_escaping_error_is_outcome_incomplete() {
-      runner.run(context -> {
-        assertThatThrownBy(
-                () -> send(context, ALICE, PLAIN, "tools/call", "{\"name\":\"overflow\"}"))
-            .isInstanceOf(StackOverflowError.class);
-
-        assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
-            .containsEntry("name", "overflow")
-            .containsEntry("outcome", "incomplete")
-            .doesNotContainKey("code");
       });
     }
 
@@ -468,78 +400,6 @@ class AuditingObservationHandlerTest {
     }
   }
 
-  @Nested
-  class Tasks {
-
-    @Test
-    void task_changes_are_audited_with_the_short_id() {
-      runner.run(context -> {
-        JsonNode created =
-            result(send(context, ALICE, TASKS, "tools/call", "{\"name\":\"export\"}"));
-        String taskId = created.path("taskId").asString();
-        String shortId = TaskIds.shortId(taskId);
-
-        context.getBean(Jobs.class).release.countDown();
-        List<AuditEvent> states = awaitStates(context, 2);
-
-        assertThat(states)
-            .extracting(event -> event.getData().get("state"))
-            .containsExactly("working", "completed");
-        assertThat(states.getFirst().getTimestamp())
-            .isBeforeOrEqualTo(states.get(1).getTimestamp());
-        assertThat(states)
-            .allSatisfy(event -> {
-              assertThat(event.getPrincipal()).isEqualTo("alice");
-              assertThat(event.getData())
-                  .containsOnly(
-                      Map.entry("task", shortId),
-                      Map.entry("tool", "export"),
-                      Map.entry("state", event.getData().get("state")),
-                      Map.entry("issuer", ISSUER));
-            });
-        assertThat(events(context).toString()).doesNotContain(taskId);
-        assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
-            .containsEntry("name", "export");
-      });
-    }
-
-    @Test
-    void a_failed_task_is_audited_as_failed() {
-      runner.run(context -> {
-        send(context, ALICE, TASKS, "tools/call", "{\"name\":\"crash\"}");
-
-        // The round runs at once on its own thread, so it may publish failed before the request
-        // ends and publishes working; the repository's order is publication order. The timestamps
-        // carry the real order.
-        List<AuditEvent> states = awaitStates(context, 2);
-        assertThat(states)
-            .extracting(event -> event.getData().get("state"))
-            .containsExactlyInAnyOrder("working", "failed");
-        assertThat(byTimestamp(states))
-            .extracting(event -> event.getData().get("state"))
-            .containsExactly("working", "failed");
-      });
-    }
-
-    @Test
-    void a_cancel_is_audited_once() {
-      runner.run(context -> {
-        JsonNode created =
-            result(send(context, ALICE, TASKS, "tools/call", "{\"name\":\"export\"}"));
-        String taskId = created.path("taskId").asString();
-
-        send(context, ALICE, TASKS, "tasks/cancel", "{\"taskId\":\"" + taskId + "\"}");
-        context.getBean(Jobs.class).release.countDown();
-        // The round ends with outcome cancelled; wait for it, so a second report would show.
-        assertThat(context.getBean(RoundsEnded.class).latch.await(10, TimeUnit.SECONDS)).isTrue();
-
-        assertThat(events(context, ClewAuditEvents.TASK_STATE))
-            .extracting(event -> event.getData().get("state"))
-            .containsExactly("working", "cancelled");
-      });
-    }
-  }
-
   /** The handler on its own, given the contexts the engine makes. */
   @Nested
   class Contexts {
@@ -549,50 +409,28 @@ class AuditingObservationHandlerTest {
         new AuditingObservationHandler(published::add);
 
     @Test
-    void only_clew_contexts_are_supported() {
+    void only_request_contexts_are_supported() {
       assertThat(handler.supportsContext(new Observation.Context())).isFalse();
-      assertThat(handler.supportsContext(request(new Subject("tools/call", "login", null))))
-          .isTrue();
-      assertThat(handler.supportsContext(round(null))).isTrue();
+      assertThat(handler.supportsContext(request(new Subject("tools/call", null)))).isTrue();
+      assertThat(
+              handler.supportsContext(
+                  new ClewTaskObservationContext(Kind.ROUND, "job", "abc123", ALICE, null)))
+          .isFalse();
     }
 
     @Test
     void a_request_for_an_unregistered_method_is_not_audited() {
-      handler.onStop(request(new Subject(null, "login", null)));
+      ClewRequestObservationContext request = request(new Subject(null, null));
+      request.setTarget("login");
+
+      handler.onStop(request);
 
       assertThat(published).isEmpty();
-    }
-
-    @Test
-    void a_step_is_not_audited() {
-      handler.onStop(new ClewTaskObservationContext(Kind.STEP, "job", "abc123", ALICE, "fetch"));
-
-      assertThat(published).isEmpty();
-    }
-
-    @Test
-    void a_round_of_an_unknown_tool_names_no_tool() {
-      ClewTaskObservationContext round = round(null);
-      round.setOutcome(Outcome.COMPLETED);
-
-      handler.onStop(round);
-
-      assertThat(published).singleElement().isInstanceOf(AuditApplicationEvent.class);
-      AuditEvent event = ((AuditApplicationEvent) published.getFirst()).getAuditEvent();
-      assertThat(event.getType()).isEqualTo(ClewAuditEvents.TASK_STATE);
-      assertThat(event.getData())
-          .containsEntry("task", "abc123")
-          .containsEntry("state", "completed")
-          .doesNotContainKey("tool");
     }
 
     private static ClewRequestObservationContext request(Subject subject) {
       return new ClewRequestObservationContext(
           null, subject, "1", null, ALICE, ClewRequestObservationContext.TCP);
-    }
-
-    private static ClewTaskObservationContext round(String tool) {
-      return new ClewTaskObservationContext(Kind.ROUND, tool, "abc123", ALICE, null);
     }
   }
 
@@ -622,8 +460,9 @@ class AuditingObservationHandlerTest {
   }
 
   /**
-   * Calls the tool {@code name}, which the engine leaves unanswered, and returns what was sent;
-   * clears the interrupt the engine re-asserts on this thread.
+   * Calls the tool {@code name}, which the engine leaves unanswered because {@code sink} reports
+   * its transport's cancel, and returns what was sent; clears the interrupt the engine re-asserts
+   * on this thread.
    */
   private static List<JsonRpcResponse> sendUnanswered(
       AssertableApplicationContext context, ClewIdentity identity, Responses sink, String name) {
@@ -631,24 +470,19 @@ class AuditingObservationHandlerTest {
         RequestContext.of(
                 new RequestMeta(ProtocolVersion.CURRENT, (ObjectNode) JSON.readTree(PLAIN), null))
             .withIdentity(identity);
-    try {
-      context
-          .getBean(ClewEngine.class)
-          .handle(
-              new JsonRpcRequest(
-                  JSON.getNodeFactory().numberNode(1),
-                  "tools/call",
-                  JSON.readTree("{\"name\":\"" + name + "\"}")),
-              ctx,
-              sink);
-    } finally {
-      assertThat(Thread.interrupted()).isTrue();
-    }
+    ClewEngine engine = context.getBean(ClewEngine.class);
+    JsonRpcRequest request =
+        new JsonRpcRequest(
+            JSON.getNodeFactory().numberNode(1),
+            "tools/call",
+            JSON.readTree("{\"name\":\"" + name + "\"}"));
+    // A cancellation is no tool failure: it leaves the engine, for the transport, which wrote
+    // nothing for it, to log.
+    assertThatThrownBy(() -> engine.handle(request, ctx, sink))
+        .isInstanceOf(IllegalStateException.class);
+    // Clear the interrupt the abandoned tool left.
+    Thread.interrupted();
     return sink.responses;
-  }
-
-  private static List<AuditEvent> byTimestamp(List<AuditEvent> events) {
-    return events.stream().sorted(Comparator.comparing(AuditEvent::getTimestamp)).toList();
   }
 
   private static JsonNode result(JsonRpcResponse response) {
@@ -668,13 +502,6 @@ class AuditingObservationHandlerTest {
     List<AuditEvent> found = events(context, type);
     assertThat(found).as(events(context).toString()).hasSize(1);
     return found.getFirst();
-  }
-
-  /** Waits for {@code count} task state events, at most 10 seconds. */
-  private static List<AuditEvent> awaitStates(AssertableApplicationContext context, int count) {
-    return await()
-        .atMost(Duration.ofSeconds(10))
-        .until(() -> events(context, ClewAuditEvents.TASK_STATE), found -> found.size() >= count);
   }
 
   /** Collects the responses. */

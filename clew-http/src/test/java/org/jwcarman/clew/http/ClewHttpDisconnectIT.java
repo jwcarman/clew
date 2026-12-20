@@ -41,7 +41,7 @@ import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.SpringBootConfiguration;
@@ -135,7 +135,8 @@ class ClewHttpDisconnectIT {
 
     @Bean
     ClewHttpController controller(ClewEngine engine, JsonRpcCodec codec) {
-      return new ClewHttpController(engine, codec, ClewHttpSettings.defaults());
+      return new ClewHttpController(
+          engine, codec, TestEngines.SETTINGS, ClewIdentityResolver.fromUserPrincipal());
     }
   }
 

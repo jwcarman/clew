@@ -36,8 +36,9 @@ public final class PromptRegistry {
   /**
    * Registers a prompt.
    *
-   * @throws IllegalStateException if a prompt of the same name is already registered, or if the
-   *     registry was frozen because the prompt handlers were already registered from it
+   * @throws IllegalStateException if a prompt of the same name is already registered, naming both
+   *     methods, or if the registry was frozen because the prompt handlers were already registered
+   *     from it
    */
   public void register(RegisteredPrompt prompt) {
     String name = prompt.signature().name();
@@ -45,8 +46,11 @@ public final class PromptRegistry {
       throw new IllegalStateException(
           "Cannot register prompt '%s': the prompt list was already published".formatted(name));
     }
-    if (byName.putIfAbsent(name, prompt) != null) {
-      throw new IllegalStateException("Prompt already registered: " + name);
+    RegisteredPrompt existing = byName.putIfAbsent(name, prompt);
+    if (existing != null) {
+      throw new IllegalStateException(
+          "Duplicate prompt name '%s': %s and %s both declare it; keep one"
+              .formatted(name, existing.signature().subject(), prompt.signature().subject()));
     }
     ordered.add(prompt);
   }

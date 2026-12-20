@@ -16,7 +16,7 @@
 
 package org.jwcarman.clew.smoke;
 
-import org.jwcarman.clew.api.ClewParam;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jwcarman.clew.api.ClewTool;
 import org.springframework.stereotype.Component;
 
@@ -35,13 +35,15 @@ public final class SmokeCatalog {
    * @param id the entry's identifier
    * @param total the entry's total
    */
-  public record Entry(String id, int total) {}
+  public record Entry(
+      @Schema(description = "The entry's identifier") String id,
+      @Schema(description = "The entry's total") int total) {}
 
   /** Files an item and hands it back. */
   public abstract static class Catalog<T> {
 
     @ClewTool(name = "catalog", description = "Files an item and returns it")
-    public T file(@ClewParam(description = "The item to file") T item) {
+    public T file(@Schema(description = "The item to file") T item) {
       return item;
     }
   }
