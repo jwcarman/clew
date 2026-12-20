@@ -37,7 +37,15 @@ public final class LogCapture {
    * parents' appenders, and returns the events it logged. The logger is restored afterwards.
    */
   public static List<ILoggingEvent> capture(Class<?> source, Level level, Runnable task) {
-    Logger logger = (Logger) LoggerFactory.getLogger(source);
+    return capture(source.getName(), level, task);
+  }
+
+  /**
+   * As {@link #capture(Class, Level, Runnable)}, for the logger named {@code name}, which also
+   * receives what the loggers under it log.
+   */
+  public static List<ILoggingEvent> capture(String name, Level level, Runnable task) {
+    Logger logger = (Logger) LoggerFactory.getLogger(name);
     ListAppender<ILoggingEvent> logs = new ListAppender<>();
     Level before = logger.getLevel();
     boolean additive = logger.isAdditive();

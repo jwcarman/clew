@@ -18,11 +18,11 @@ package org.jwcarman.clew.autoconfigure;
 
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPromptTemplates;
@@ -44,6 +44,7 @@ import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.task.Heartbeat;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.engine.task.TaskSettings;
@@ -63,11 +64,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.info.BuildProperties;
+import org.springframework.boot.task.SimpleAsyncTaskSchedulerBuilder;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.scheduling.concurrent.SimpleAsyncTaskScheduler;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -126,8 +129,8 @@ public class ClewEngineAutoConfiguration {
   private static final String DEFAULT_SERVER_NAME = "clew-server";
   private static final String DEFAULT_SERVER_VERSION = "0.0.0";
 
-  /** The name of the heartbeat thread. */
-  static final String HEARTBEAT_THREAD = "clew-task-heartbeat";
+  /** The prefix of the heartbeat's thread name, followed by a counter. */
+  static final String HEARTBEAT_THREAD_PREFIX = "clew-heartbeat-";
 
   /** The prefix of each task execution's virtual thread name, followed by a counter. */
   static final String TASK_THREAD_PREFIX = "clew-task-";
@@ -345,13 +348,21 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
-   * The one daemon thread that renews this node's leases. Lazy, like everything that runs tasks: an
-   * application without a task tool never starts it.
+   * The heartbeat that renews this node's leases, on a scheduler of clew's own: Boot's {@code
+   * TaskScheduler} bean exists only under {@code @EnableScheduling}. It is built from Boot's {@link
+   * SimpleAsyncTaskSchedulerBuilder}, so {@code spring.task.scheduling.*} and virtual threads
+   * apply, with its own thread name prefix, on a daemon thread. Lazy, like everything that runs
+   * tasks: an application without a task tool never starts it.
    */
   @Bean
   @Lazy
-  TaskHeartbeat clewTaskHeartbeat() {
-    return new TaskHeartbeat();
+  SchedulerHeartbeat clewTaskHeartbeat(ObjectProvider<SimpleAsyncTaskSchedulerBuilder> builder) {
+    return new SchedulerHeartbeat(
+        builder
+            .getIfAvailable(SimpleAsyncTaskSchedulerBuilder::new)
+            .threadNamePrefix(HEARTBEAT_THREAD_PREFIX)
+            .additionalCustomizers(scheduler -> scheduler.setDaemon(true))
+            .build());
   }
 
   /** Closes the task runner, if it was created, as the context stops; see the class. */
@@ -372,13 +383,12 @@ public class ClewEngineAutoConfiguration {
       TaskStore store,
       TaskSettings settings,
       Round.Services services,
-      TaskHeartbeat heartbeat,
+      SchedulerHeartbeat heartbeat,
       ObjectProvider<Clock> applicationClock,
       ClewTaskRunnerLifecycle lifecycle) {
     ThreadFactory threads = Thread.ofVirtual().name(TASK_THREAD_PREFIX, 0).factory();
     TaskRunner runner =
-        new TaskRunner(
-            store, settings, services, clock(applicationClock), threads, heartbeat.executor());
+        new TaskRunner(store, settings, services, clock(applicationClock), threads, heartbeat);
     lifecycle.manage(runner);
     return runner;
   }
@@ -455,22 +465,31 @@ public class ClewEngineAutoConfiguration {
         replay, tasks, access.getIfAvailable(() -> HandlerAccess.OPEN));
   }
 
-  /** The heartbeat's executor, shut down with the runner that uses it. */
-  static final class TaskHeartbeat implements AutoCloseable {
-    private final ScheduledExecutorService executor =
-        Executors.newSingleThreadScheduledExecutor(job -> {
-          Thread thread = new Thread(job, HEARTBEAT_THREAD);
-          thread.setDaemon(true);
-          return thread;
-        });
+  /**
+   * The heartbeat on a Spring scheduler, which logs whatever a tick throws, an {@link Error}
+   * included, and keeps the schedule. The first tick runs one interval after the schedule starts.
+   * The scheduler is not a bean of its own, so the context never starts it eagerly as a lifecycle
+   * bean; it is shut down when this bean is destroyed.
+   */
+  static final class SchedulerHeartbeat implements Heartbeat, AutoCloseable {
 
-    ScheduledExecutorService executor() {
-      return executor;
+    private final SimpleAsyncTaskScheduler scheduler;
+
+    SchedulerHeartbeat(SimpleAsyncTaskScheduler scheduler) {
+      this.scheduler = scheduler;
+    }
+
+    @Override
+    public Handle every(Duration interval, Runnable tick) {
+      ScheduledFuture<?> runs =
+          scheduler.scheduleWithFixedDelay(
+              tick, scheduler.getClock().instant().plus(interval), interval);
+      return () -> runs.cancel(false);
     }
 
     @Override
     public void close() {
-      executor.shutdownNow();
+      scheduler.close();
     }
   }
 

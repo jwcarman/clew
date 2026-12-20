@@ -19,14 +19,20 @@ package org.jwcarman.clew.autoconfigure.task;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import java.io.Serial;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -38,6 +44,7 @@ import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
+import org.jwcarman.clew.autoconfigure.LogCapture;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -45,6 +52,7 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.task.ActiveCounts;
+import org.jwcarman.clew.engine.task.Heartbeat;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
@@ -682,6 +690,7 @@ class TaskConfigurationTest {
           .run(context -> {
             context.stop();
             assertThat(context.getBeanFactory().containsSingleton("clewTaskRunner")).isFalse();
+            assertThat(context.getBeanFactory().containsSingleton("clewTaskHeartbeat")).isFalse();
           });
     }
 
@@ -699,6 +708,57 @@ class TaskConfigurationTest {
               Duration.ofHours(1));
       return TaskRecord.of(taskId, "exec-" + taskId, request, JSON.createArrayNode())
           .withLease(new Lease(nodeId, now.plusSeconds(30), "token-1"));
+    }
+  }
+
+  @Nested
+  class Heartbeat_scheduler {
+
+    /** What the first tick throws; Spring's scheduler logs it and runs the next tick. */
+    private static final class TickError extends Error {
+      @Serial private static final long serialVersionUID = 1L;
+
+      TickError() {
+        super("the first tick failed");
+      }
+    }
+
+    @Test
+    void a_tick_that_throws_an_error_is_logged_and_later_ticks_still_run() {
+      AtomicInteger ticks = new AtomicInteger();
+      CountDownLatch later = new CountDownLatch(2);
+      List<String> threadNames = new CopyOnWriteArrayList<>();
+      List<ILoggingEvent> logged =
+          LogCapture.capture(
+              "org.springframework.scheduling",
+              Level.ERROR,
+              () ->
+                  runner
+                      .withBean(Slow.class)
+                      .run(context -> {
+                        Heartbeat heartbeat = context.getBean(Heartbeat.class);
+                        try (Heartbeat.Handle _ =
+                            heartbeat.every(
+                                Duration.ofMillis(10),
+                                () -> {
+                                  threadNames.add(Thread.currentThread().getName());
+                                  if (ticks.incrementAndGet() == 1) {
+                                    throw new TickError();
+                                  }
+                                  later.countDown();
+                                })) {
+                          assertThat(later.await(10, TimeUnit.SECONDS)).isTrue();
+                        }
+                      }));
+
+      assertThat(logged)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getThrowableProxy().getClassName())
+                .isEqualTo(TickError.class.getName());
+          });
+      assertThat(threadNames).allMatch(name -> name.startsWith("clew-heartbeat-"));
     }
   }
 }
