@@ -236,7 +236,7 @@ class ClewMethodSecurityAutoConfigurationTest {
     @PreAuthorize("@counter.allowsResource()")
     public String countedResource() {
       runs.incrementAndGet();
-      return "counted";
+      return "counted resource";
     }
 
     @ClewTool(description = "Result")
@@ -258,7 +258,7 @@ class ClewMethodSecurityAutoConfigurationTest {
     @PreAuthorize("hasAuthority('X')")
     public String xTask() {
       runs.incrementAndGet();
-      return "x";
+      return "x task";
     }
   }
 

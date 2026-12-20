@@ -588,7 +588,7 @@ class AdvisorCoverageTest {
     try {
       List<String> out = ((Api) bean).handle(new ArrayList<>(List.of("keep", "drop")));
       return !out.contains("drop");
-    } catch (AccessDeniedException denied) {
+    } catch (AccessDeniedException _) {
       return true;
     } finally {
       SecurityContextHolder.clearContext();
@@ -676,7 +676,7 @@ class AdvisorCoverageTest {
 
     @Test
     void every_probe_carries_the_annotation_it_is_named_for() {
-      assertThat(AdvisorCoverage.PROBES).hasSize(Guard.values().length);
+      assertThat(Guard.values()).hasSize(AdvisorCoverage.PROBES.size());
       AdvisorCoverage.PROBES.forEach((type, name) -> {
         Method probe = ReflectionUtils.findMethod(MethodSecurityProbes.class, name);
         assertThat(probe).as(name).isNotNull();
@@ -908,8 +908,9 @@ class AdvisorCoverageTest {
       Class<?> userClass = AopProxyUtils.ultimateTargetClass(bean);
       Method method = handle(userClass);
       Set<String> types = Set.of(PreAuthorize.class.getName(), "com.example.Audited");
+      String description = describe(bean);
 
-      assertThatThrownBy(() -> coverage.require(describe(bean), method, userClass, bean, types))
+      assertThatThrownBy(() -> coverage.require(description, method, userClass, bean, types))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(describe(bean) + " carries @Audited,")
           .hasMessageNotContaining("@PreAuthorize");

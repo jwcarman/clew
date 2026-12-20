@@ -78,13 +78,13 @@ final class AdvisorCoverage {
    * JSR-250 type counts as uncovered: the check fails closed. Whether a handler's JSR-250
    * annotations are looked for at all is {@link MethodSecurityHandlerAccess}'s decision alone.
    */
-  private final Map<String, Method> probes = new LinkedHashMap<>();
+  private final Map<String, Method> probeMethods = new LinkedHashMap<>();
 
   private final Method none;
 
   /** Reads each probe method once. */
   AdvisorCoverage() {
-    PROBES.forEach((type, name) -> probes.put(type, probe(name)));
+    PROBES.forEach((type, name) -> probeMethods.put(type, probe(name)));
     this.none = probe("none");
   }
 
@@ -141,7 +141,7 @@ final class AdvisorCoverage {
    */
   private boolean covered(
       String type, List<Pointcut> pointcuts, Method method, Class<?> userClass) {
-    Method probe = probes.get(type);
+    Method probe = probeMethods.get(type);
     return probe != null
         && pointcuts.stream()
             .anyMatch(pointcut ->
