@@ -811,10 +811,17 @@ class StdioTransportTest {
   private final class StuckInput extends InputStream {
     private final byte[] data;
     private final CountDownLatch unblock = new CountDownLatch(1);
+    private final AtomicBoolean failOnUnblock = new AtomicBoolean();
     private int position;
 
-    StuckInput(String line) {
-      this.data = (line + "\n").getBytes(StandardCharsets.UTF_8);
+    StuckInput(String... lines) {
+      this.data = (String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** Ends the blocked read with a failure, not the end of the input. */
+    StuckInput failingOnceUnblocked() {
+      failOnUnblock.set(true);
+      return this;
     }
 
     @Override
@@ -824,7 +831,7 @@ class StdioTransportTest {
     }
 
     @Override
-    public int read(byte[] buffer, int offset, int length) {
+    public int read(byte[] buffer, int offset, int length) throws IOException {
       if (position < data.length) {
         int count = Math.min(length, data.length - position);
         System.arraycopy(data, position, buffer, offset, count);
@@ -835,6 +842,9 @@ class StdioTransportTest {
         unblock.await();
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
+      }
+      if (failOnUnblock.get()) {
+        throw new IOException("stream closed");
       }
       return -1;
     }
@@ -919,6 +929,51 @@ class StdioTransportTest {
           .isEqualTo(1);
       stuck.unblock.countDown();
       awaitEnd(reader);
+    }
+
+    @Test
+    void a_request_read_after_close_answers_nothing() throws InterruptedException {
+      StuckInput stuck = new StuckInput(request(1, "test/block"));
+      StdioTransport transport =
+          new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, stuck, out, DEFAULTS);
+      Thread reader = runInBackground(transport);
+      awaitQuietly(entered);
+      transport.close();
+      release.countDown();
+      settle();
+
+      assertThat(out.lines()).isEmpty();
+      stuck.unblock.countDown();
+      awaitEnd(reader);
+    }
+
+    @Test
+    void a_read_that_fails_while_closing_is_not_a_warning() throws InterruptedException {
+      StuckInput stuck = new StuckInput(request(1, "test/echo")).failingOnceUnblocked();
+      StdioTransport transport =
+          new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, stuck, out, DEFAULTS);
+      Thread reader = runInBackground(transport);
+      settle();
+      transport.close();
+
+      stuck.unblock.countDown();
+
+      awaitEnd(reader);
+      assertThat(logged(Level.WARN, "Reading the input failed")).isFalse();
+    }
+
+    @Test
+    void a_read_that_fails_without_close_is_a_warning() throws InterruptedException {
+      StuckInput stuck = new StuckInput(request(1, "test/echo")).failingOnceUnblocked();
+      stuck.unblock.countDown();
+
+      new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, stuck, out, DEFAULTS)
+          .run();
+
+      assertThat(logged(Level.WARN, "Reading the input failed")).isTrue();
     }
 
     @Test
