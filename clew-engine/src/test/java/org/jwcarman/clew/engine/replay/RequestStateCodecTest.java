@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.engine.internal.RandomIds;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
-import org.jwcarman.clew.engine.task.TaskIds;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -435,7 +435,7 @@ class RequestStateCodecTest {
           arguments,
           principal,
           Instant.ofEpochMilli(Long.MIN_VALUE),
-          TaskIds.newId(),
+          RandomIds.newId(),
           journal);
     }
 

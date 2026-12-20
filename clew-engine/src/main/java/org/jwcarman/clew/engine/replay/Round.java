@@ -29,13 +29,13 @@ import org.jwcarman.clew.api.ElicitResult.Cancelled;
 import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.LogSafe;
+import org.jwcarman.clew.engine.internal.RandomIds;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
-import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.model.ElicitRequest;
 import org.jwcarman.clew.model.ElicitRequestFormParams;
 import org.slf4j.Logger;
@@ -352,7 +352,7 @@ public final class Round {
     ObjectNode none = services.wire().createObjectNode();
     return new Round(
         services,
-        new Execution(TaskIds.newId(), Journal.empty(), InputResponses.none(), null, none, none),
+        new Execution(RandomIds.newId(), Journal.empty(), InputResponses.none(), null, none, none),
         new Mode(method, false, services.settings().maxJournalBytes(), REPLAY_CAP, null));
   }
 

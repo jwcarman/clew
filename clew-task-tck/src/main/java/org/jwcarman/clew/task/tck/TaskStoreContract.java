@@ -168,6 +168,11 @@ public abstract class TaskStoreContract {
     return lease(NODE_A, at(30));
   }
 
+  /** The owner's lease with {@link #own()}'s deadline, of another claim: another token. */
+  private Lease anotherClaim() {
+    return new Lease(NODE_A, at(30), "token-2");
+  }
+
   private Lease other() {
     return lease(NODE_B, at(30));
   }
@@ -806,9 +811,8 @@ public abstract class TaskStoreContract {
     @Test
     void a_lease_with_another_token_is_refused() {
       TaskRecord before = stored(leased(own()));
-      Lease anotherClaim = new Lease(NODE_A, own().expiresAt(), "token-2");
 
-      assertThat(store().renewLease(TASK_ID, anotherClaim, next())).isFalse();
+      assertThat(store().renewLease(TASK_ID, anotherClaim(), next())).isFalse();
 
       assertStored(before);
     }
@@ -880,6 +884,16 @@ public abstract class TaskStoreContract {
     @Test
     void the_owners_lease_with_another_deadline_records_nothing() {
       TaskRecord before = stored(leased(next()));
+
+      assertThat(store().recordJournal(TASK_ID, own(), journal(TWO))).isFalse();
+
+      assertStored(before);
+    }
+
+    /** Under the owner's lease with the same deadline and another token, nothing is recorded. */
+    @Test
+    void a_lease_with_another_token_records_nothing() {
+      TaskRecord before = stored(leased(anotherClaim()));
 
       assertThat(store().recordJournal(TASK_ID, own(), journal(TWO))).isFalse();
 
@@ -976,6 +990,16 @@ public abstract class TaskStoreContract {
     @Test
     void the_owners_lease_with_another_deadline_reports_nothing() {
       TaskRecord before = stored(leased(next()));
+
+      assertThat(store().reportStatus(TASK_ID, own(), REPORTED, at(7))).isFalse();
+
+      assertStored(before);
+    }
+
+    /** Under the owner's lease with the same deadline and another token, nothing is reported. */
+    @Test
+    void a_lease_with_another_token_reports_nothing() {
+      TaskRecord before = stored(leased(anotherClaim()));
 
       assertThat(store().reportStatus(TASK_ID, own(), REPORTED, at(7))).isFalse();
 
@@ -1136,6 +1160,16 @@ public abstract class TaskStoreContract {
       assertStored(before);
     }
 
+    /** Under the owner's lease with the same deadline and another token, nothing settles. */
+    @Test
+    void a_lease_with_another_token_settles_nothing() {
+      TaskRecord before = stored(leased(anotherClaim()));
+
+      assertThat(store().settle(TASK_ID, own(), TaskState.COMPLETED, result(), at(8))).isFalse();
+
+      assertStored(before);
+    }
+
     /** A task with no lease does not settle. */
     @Test
     void a_task_with_no_lease_settles_nothing() {
@@ -1227,6 +1261,16 @@ public abstract class TaskStoreContract {
     @Test
     void the_owners_lease_with_another_deadline_changes_nothing() {
       TaskRecord before = stored(leased(next()));
+
+      assertThat(await(TASK_ID, at(9))).isFalse();
+
+      assertStored(before);
+    }
+
+    /** Under the owner's lease with the same deadline and another token, nothing changes. */
+    @Test
+    void a_lease_with_another_token_changes_nothing() {
+      TaskRecord before = stored(leased(anotherClaim()));
 
       assertThat(await(TASK_ID, at(9))).isFalse();
 
