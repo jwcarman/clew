@@ -68,6 +68,12 @@
     <properties>
         <java.release>25</java.release>
 
+        <!-- Held at 1.30.2: 1.31.0's minions talk over a SocketChannel (pitest PR #1506), which
+             closes itself when an interrupted thread writes to it. A task cancelled in TasksIT
+             loads a class on its interrupted worker, the coverage agent writes the class's probes,
+             and the coverage minion's socket closes. Lift the hold once pitest fixes it: https://github.com/hcoles/pitest/issues/1529 -->
+        <pitest.version>1.30.2</pitest.version>
+
         <spring-boot.version>4.2.1</spring-boot.version>
         <methodical.version>0.14.0</methodical.version>
         <specular.version>0.6.0</specular.version>

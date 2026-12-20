@@ -288,7 +288,10 @@ test can control task timing with a fixed or mutable `Clock`. Keep the clock nea
 clock far behind deletes Redis task keys at once and one far ahead keeps them. clew registers no
 `Clock` bean of its own.
 
-An application with no task tool starts no heartbeat thread and no runner.
+An application with no task tool starts no heartbeat thread and no runner. The heartbeat runs on a
+scheduler clew builds from Boot's `SimpleAsyncTaskSchedulerBuilder`, on a daemon thread named
+`clew-heartbeat-N`. The scheduler logs whatever a tick throws, an `Error` included, and runs the
+next tick as scheduled.
 
 ## Your own store
 

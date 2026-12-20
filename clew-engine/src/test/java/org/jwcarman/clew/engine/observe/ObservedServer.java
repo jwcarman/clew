@@ -37,9 +37,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewContext;
@@ -83,6 +80,7 @@ import org.jwcarman.clew.engine.resource.ResourceHandlers;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.resource.ResourceResultMapper;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
+import org.jwcarman.clew.engine.task.Heartbeat;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.engine.task.TaskSettings;
@@ -336,7 +334,9 @@ final class ObservedServer {
   final TaskRunner runner;
   final ClewEngine engine;
   private final List<Thread> taskThreads = new CopyOnWriteArrayList<>();
-  private final ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor();
+
+  /** A heartbeat that never ticks: nothing here runs as long as its ten-second interval. */
+  private final Heartbeat heartbeat = (interval, tick) -> () -> {};
 
   /** A server observed in {@code registry}, which also gets the recorder. */
   ObservedServer(ObservationRegistry registry) {
@@ -518,9 +518,7 @@ final class ObservedServer {
   void close() throws InterruptedException {
     seen.release.countDown();
     runner.close();
-    heartbeat.shutdownNow();
     awaitTasks();
-    assertThat(heartbeat.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
     engineLogger.detachAppender(logs);
     engineLogger.setAdditive(engineAdditive);
     logs.stop();

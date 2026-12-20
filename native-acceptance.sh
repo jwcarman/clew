@@ -39,8 +39,8 @@
 # access is needed the first time. One log per leg lands in target/native-acceptance/. Set
 # CLEW_CONFORMANCE_PORT (default 8081) or CLEW_SMOKE_PORT (default 8092) when those ports are taken.
 #
-# The reactor modules the legs need are installed once (clean, no tests); each leg then builds its
-# own image with -Pnative and no -am. Exits non-zero if any leg fails.
+# The reactor modules the legs need are installed once (clean, no tests) into target/native-m2,
+# never into ~/.m2; each leg then builds its own image with -Pnative and no -am. Exits non-zero if any leg fails.
 
 set -euo pipefail
 
@@ -207,6 +207,10 @@ fi
 # State and cleanup.
 # ---------------------------------------------------------------------------------------------
 OUT="${ROOT}/target/native-acceptance"
+# The reactor modules are installed into a repository under target/, never into ~/.m2: other
+# projects build against ~/.m2's clew, which must stay whatever main installed there. Maven reads
+# everything else from ~/.m2/repository as a read-only tail. The root clean empties it each run.
+export MAVEN_ARGS="-Dmaven.repo.local=${ROOT}/target/native-m2 -Dmaven.repo.local.tail=${HOME}/.m2/repository${MAVEN_ARGS:+ ${MAVEN_ARGS}}"
 INSTALL_TMP="$(mktemp)"
 REDIS_STARTED=false
 RES_LEG=()

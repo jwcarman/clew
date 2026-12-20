@@ -31,8 +31,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -61,6 +59,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.Round;
+import org.jwcarman.clew.engine.task.Heartbeat;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskIdentity;
@@ -122,7 +121,10 @@ class TaskHandlersTest {
   private final List<Thread> threads = new CopyOnWriteArrayList<>();
   private final ThreadFactory virtualThreads = Thread.ofVirtual().factory();
   private final CountDownLatch release = new CountDownLatch(1);
-  private final ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor();
+
+  /** A heartbeat that never ticks: nothing here runs as long as its ten-second interval. */
+  private final Heartbeat heartbeat = (interval, tick) -> () -> {};
+
   private final TaskSettings settings =
       new TaskSettings(
           TTL,
@@ -180,7 +182,6 @@ class TaskHandlersTest {
   void stop_everything() throws InterruptedException {
     release.countDown();
     runner.close();
-    heartbeat.shutdownNow();
     for (Thread thread : threads) {
       thread.join(Duration.ofSeconds(10));
     }
