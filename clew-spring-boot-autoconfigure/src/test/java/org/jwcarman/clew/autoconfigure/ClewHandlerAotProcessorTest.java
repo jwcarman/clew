@@ -111,6 +111,55 @@ class ClewHandlerAotProcessorTest {
 
   public static class Child extends Base<Receipt> {}
 
+  /** Declares a guard its implementations inherit. */
+  public interface Guarded {
+    String guarded();
+  }
+
+  /** Declares a guard its subclasses inherit. */
+  public abstract static class GuardedBase {
+    public abstract String overridden(String value);
+
+    public String unrelated() {
+      return "unrelated";
+    }
+  }
+
+  public static class GuardedHandlers extends GuardedBase implements Guarded {
+
+    @Override
+    @ClewTool
+    public String guarded() {
+      return "guarded";
+    }
+
+    @Override
+    @ClewTool
+    public String overridden(String value) {
+      return value;
+    }
+  }
+
+  /** Neither declares a handler method: nothing for method security to read there. */
+  public interface Unrelated {}
+
+  public abstract static class UnrelatedBase {
+    public abstract String other();
+  }
+
+  public static class UnrelatedHandlers extends UnrelatedBase implements Unrelated {
+
+    @Override
+    public String other() {
+      return "other";
+    }
+
+    @ClewTool
+    public String own() {
+      return "own";
+    }
+  }
+
   public static class WithSchemas {
 
     @ClewTool(inputSchema = "schemas/register.json")
@@ -159,6 +208,24 @@ class ClewHandlerAotProcessorTest {
           .matches(REFLECTION.onMethodInvocation(Handlers.class, "readme"))
           .matches(REFLECTION.onMethodInvocation(Handlers.class, "item"))
           .matches(REFLECTION.onMethodInvocation(Handlers.class, "names"));
+    }
+
+    @Test
+    void the_supertypes_that_declare_a_handler_method_are_registered() {
+      RuntimeHints hints = hintsFor(GuardedHandlers.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onType(Guarded.class))
+          .matches(REFLECTION.onType(GuardedBase.class));
+    }
+
+    @Test
+    void a_supertype_that_declares_no_handler_method_is_not_registered() {
+      RuntimeHints hints = hintsFor(UnrelatedHandlers.class);
+
+      assertThat(hints)
+          .doesNotMatch(REFLECTION.onType(Unrelated.class))
+          .doesNotMatch(REFLECTION.onType(UnrelatedBase.class));
     }
 
     @Test

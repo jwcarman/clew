@@ -885,7 +885,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   templates and the JDBC scripts. Schemas are still generated at startup. Types a handler names
   only in its body take Spring's `@RegisterReflectionForBinding`.
 - Method security in a native image without `@EnableMethodSecurity`: clew registers Spring
-  Security's hints for `@bean` references in expressions.
+  Security's hints for `@bean` references in expressions, and each superclass and interface that
+  declares a handler method, so an annotation inherited from either is enforced.
 - Under Spring AOT, the handler scan reads only the beans AOT marked as holding handlers.
 - A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, and
   the stdio subprocess tests, each against a native image, on every push to `main`.

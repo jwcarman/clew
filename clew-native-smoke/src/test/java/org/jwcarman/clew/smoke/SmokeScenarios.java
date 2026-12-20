@@ -248,6 +248,22 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertRefused("write_note", Map.of("text", "hi"), "wrote hi");
   }
 
+  void an_interface_methods_guard_refuses_at_call_time() {
+    assertRefused("purge_archive", Map.of(), "archive purged");
+  }
+
+  void a_superclass_methods_guard_refuses_at_call_time() {
+    assertRefused("wipe_cache", Map.of(), "cache wiped");
+  }
+
+  void a_class_level_guard_refuses_at_call_time() {
+    assertRefused("export_audit", Map.of(), "audit exported");
+  }
+
+  void a_meta_annotation_guard_refuses_at_call_time() {
+    assertRefused("shred_note", Map.of(), "note shredded");
+  }
+
   /**
    * A call that method security refuses without looking at the arguments: clew answers as if the
    * tool did not exist (ToolHandlers' call admission), so the refusal is {@code -32602 Unknown

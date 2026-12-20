@@ -1152,7 +1152,9 @@ parameter and return types (schemas are still generated at startup, from those h
 `@ClewTool(inputSchema)` file, clew's own model types, templates under `prompts/**` and the JDBC
 reference scripts (so `spring.sql.init` finds them). Method security works without
 `@EnableMethodSecurity`: clew registers Spring Security's own hints for `@bean` references in
-expressions. What remains is yours:
+expressions, and each superclass and interface that declares a handler method, so an annotation
+on the interface or superclass method a handler implements is found in an image as on the JVM
+(on its class and as a meta-annotation, it needs nothing). What remains is yours:
 
 - **Types a handler names only in its body.** AOT sees a handler's signature, not its code.
   Register these with Spring's `@RegisterReflectionForBinding` on any configuration class:

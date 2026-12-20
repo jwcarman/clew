@@ -166,6 +166,26 @@ class JvmSmokeIT {
     }
 
     @Test
+    void an_interface_methods_guard_refuses_at_call_time() {
+      scenarios().an_interface_methods_guard_refuses_at_call_time();
+    }
+
+    @Test
+    void a_superclass_methods_guard_refuses_at_call_time() {
+      scenarios().a_superclass_methods_guard_refuses_at_call_time();
+    }
+
+    @Test
+    void a_class_level_guard_refuses_at_call_time() {
+      scenarios().a_class_level_guard_refuses_at_call_time();
+    }
+
+    @Test
+    void a_meta_annotation_guard_refuses_at_call_time() {
+      scenarios().a_meta_annotation_guard_refuses_at_call_time();
+    }
+
+    @Test
     void a_bean_reference_is_evaluated() {
       scenarios().a_bean_reference_is_evaluated();
     }

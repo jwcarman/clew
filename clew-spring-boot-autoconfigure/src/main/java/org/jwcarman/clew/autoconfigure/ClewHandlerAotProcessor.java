@@ -18,7 +18,9 @@ package org.jwcarman.clew.autoconfigure;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTool;
@@ -36,6 +38,7 @@ import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.core.GenericTypeResolver;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.javapoet.CodeBlock;
+import org.springframework.util.ClassUtils;
 
 /**
  * Registers, at build time, the reflection a native image needs to run the handlers {@link
@@ -51,7 +54,12 @@ import org.springframework.javapoet.CodeBlock;
  *   <li>binding hints ({@link BindingReflectionHintsRegistrar}) for each parameter type and the
  *       return type, resolved against the user class, so a handler inherited from {@code Base<T>}
  *       gets {@code T}'s binding. A {@link ClewContext} is not bound from JSON, so it gets none;
- *   <li>a resource hint for a {@code @ClewTool(inputSchema)} file.
+ *   <li>a resource hint for a {@code @ClewTool(inputSchema)} file;
+ *   <li>a type hint on each superclass and interface that declares a method the handler overrides
+ *       or implements. Method security finds an annotation there through that type's declared
+ *       methods, which a native image lists only for a registered type; without the hint the
+ *       annotation is not found, and the handler admits every caller. Spring registers a bean's
+ *       interfaces for the same reason, but not its superclasses.
  * </ul>
  *
  * <p>It also marks the bean's generated definition with {@link ClewHandlerScanner#HAS_HANDLERS}, so
@@ -115,6 +123,7 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
 
   private void register(RuntimeHints hints, Method handler, Class<?> userClass) {
     hints.reflection().registerMethod(handler, ExecutableMode.INVOKE);
+    registerDeclaringSupertypes(hints, handler, userClass);
     Class<?>[] raw = handler.getParameterTypes();
     Type[] types = handler.getGenericParameterTypes();
     for (int i = 0; i < types.length; i++) {
@@ -129,6 +138,37 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
       // The path as the scanner reads it: from the classpath root, without a leading slash.
       hints.resources().registerPattern(new ClassPathResource(tool.inputSchema()).getPath());
     }
+  }
+
+  /**
+   * Registers each supertype of {@code userClass} that declares a method of the handler's name and
+   * arity, which is where method security looks for an annotation the handler inherits. Matching on
+   * arity, not parameter types, also covers a generic supertype's erased signature.
+   */
+  private static void registerDeclaringSupertypes(
+      RuntimeHints hints, Method handler, Class<?> userClass) {
+    Set<Class<?>> supertypes =
+        new LinkedHashSet<>(ClassUtils.getAllInterfacesForClassAsSet(userClass));
+    for (Class<?> type = userClass.getSuperclass();
+        type != null && type != Object.class;
+        type = type.getSuperclass()) {
+      supertypes.add(type);
+    }
+    for (Class<?> type : supertypes) {
+      if (declares(type, handler)) {
+        hints.reflection().registerType(type);
+      }
+    }
+  }
+
+  private static boolean declares(Class<?> type, Method handler) {
+    for (Method method : type.getDeclaredMethods()) {
+      if (method.getName().equals(handler.getName())
+          && method.getParameterCount() == handler.getParameterCount()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void bind(RuntimeHints hints, Type type, Class<?> userClass) {

@@ -1097,7 +1097,10 @@ Native is a first-class target, not a follow-up.
   - an `INVOKE` hint on the method, since methodical calls it
     reflectively;
   - binding hints for parameter and return types, resolved against the bean's class;
-  - a resource hint for a `@ClewTool(inputSchema)` file.
+  - a resource hint for a `@ClewTool(inputSchema)` file;
+  - a type hint on each superclass and interface that declares a method the handler overrides,
+    where method security reads an inherited annotation (Spring registers a bean's interfaces,
+    not its superclasses).
 - Types a handler names only in its body (elicited records, step result types, error data) are
   the application's to register, with Spring's `@RegisterReflectionForBinding`. Without it, a
   native image fails with GraalVM's own error, which names the type; clew adds no error of its
