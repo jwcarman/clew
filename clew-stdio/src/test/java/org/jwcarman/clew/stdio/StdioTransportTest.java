@@ -988,7 +988,7 @@ class StdioTransportTest {
     }
 
     @Test
-    void a_closed_transport_reads_nothing() throws InterruptedException {
+    void a_closed_transport_reads_nothing() {
       in.line(request(1, "test/block")).end();
       StdioTransport transport = transport();
 
