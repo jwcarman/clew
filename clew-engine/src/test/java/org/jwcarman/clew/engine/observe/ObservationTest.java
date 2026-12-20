@@ -771,6 +771,27 @@ class ObservationTest {
       assertThat(ClewObservations.requestId(JsonNodeFactory.instance.stringNode("a\u2029b")))
           .isEqualTo("ab");
     }
+
+    @Test
+    void a_request_id_with_control_characters_is_sanitised() {
+      assertThat(ClewObservations.requestId(JsonNodeFactory.instance.stringNode("a\r\nb\u0000c")))
+          .isEqualTo("abc");
+      assertThat(
+              ClewObservations.requestId(
+                  JsonNodeFactory.instance.stringNode("\n".repeat(10) + "y".repeat(70))))
+          .isEqualTo("y".repeat(61) + "...");
+    }
+
+    @Test
+    void a_64_character_request_id_is_kept_whole() {
+      String sixtyTwo = "z".repeat(62);
+      String sixtyFour = "z".repeat(64);
+
+      assertThat(ClewObservations.requestId(JsonNodeFactory.instance.stringNode(sixtyTwo)))
+          .isEqualTo(sixtyTwo);
+      assertThat(ClewObservations.requestId(JsonNodeFactory.instance.stringNode(sixtyFour)))
+          .isEqualTo(sixtyFour);
+    }
   }
 
   /** Reads a W3C {@code traceparent} through the receiver context's getter. */

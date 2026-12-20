@@ -470,18 +470,4 @@ class HandlerInvokerTest {
           .hasMessageContaining("qty");
     }
   }
-
-  @Nested
-  class Construction {
-
-    @Test
-    void bean_must_be_an_instance_of_the_bean_class() {
-      var method = handler(Handlers.class, "stock");
-      var bean = new PersonHandler();
-
-      assertThatThrownBy(() -> new HandlerInvoker(method, bean, mapper))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining(Handlers.class.getName());
-    }
-  }
 }

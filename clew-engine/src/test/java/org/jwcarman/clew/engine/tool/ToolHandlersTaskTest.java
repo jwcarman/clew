@@ -912,33 +912,6 @@ class ToolHandlersTaskTest {
   class Setup {
 
     @Test
-    void a_task_tool_without_a_task_runner_fails_at_registration() {
-      ToolRegistry registry = new ToolRegistry();
-      registry.register(
-          registered(
-              Arrays.stream(TaskTools.class.getDeclaredMethods())
-                  .filter(m -> m.getName().equals("slow"))
-                  .findFirst()
-                  .orElseThrow(),
-              new ToolSchemaGenerator(json)));
-      ExceptionTranslators none = new ExceptionTranslators(List.of());
-      ToolHandlers withoutRunner =
-          new ToolHandlers(
-              registry,
-              new ToolResultMapper(json),
-              none,
-              new HandlerFailures(none, json, json),
-              json,
-              new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock));
-      MethodRegistry registered = new MethodRegistry();
-
-      assertThatThrownBy(() -> withoutRunner.registerWith(registered))
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageStartingWith("Tool 'slow' (")
-          .hasMessageEndingWith(") is a task tool, but no task runner was given");
-    }
-
-    @Test
     void work_is_found_only_for_task_tools() {
       assertThat(handlers.workFor("slow")).isNotNull();
       assertThat(handlers.workFor("plain")).isNull();

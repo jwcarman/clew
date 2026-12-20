@@ -171,20 +171,25 @@ public final class ClewEngine {
     MethodHandler handler = registry.find(request.method()).orElse(null);
     String method =
         handler == null ? DefaultClewRequestObservationConvention.OTHER : request.method();
-    try (var _ = ClewMdc.forRequest(method, ClewObservations.requestId(request.id()))) {
+    String requestId = ClewObservations.requestId(request.id());
+    try (var _ = ClewMdc.forRequest(method, requestId)) {
       if (observations.isNoop()) {
         // Nothing observes: no context is built, and the path is the one it was without them.
         respond(request, ctx, handler, new GuardedSink(transport, this::withServerInfo), null);
       } else {
-        respondObserved(request, ctx, handler, transport);
+        respondObserved(request, ctx, handler, transport, requestId);
       }
     }
   }
 
   /** Handles the request inside its observation, which records the final response. */
   private void respondObserved(
-      JsonRpcRequest request, RequestContext ctx, MethodHandler handler, ResponseSink transport) {
-    ClewRequestObservationContext observed = observedRequest(request, ctx, handler);
+      JsonRpcRequest request,
+      RequestContext ctx,
+      MethodHandler handler,
+      ResponseSink transport,
+      String requestId) {
+    ClewRequestObservationContext observed = observedRequest(request, ctx, handler, requestId);
     Observation observation = observations.request(observed).start();
     GuardedSink sink =
         new GuardedSink(transport, response -> withServerInfo(recordResponse(observed, response)));
@@ -226,7 +231,7 @@ public final class ClewEngine {
    * client-sent strings sanitised.
    */
   private static ClewRequestObservationContext observedRequest(
-      JsonRpcRequest request, RequestContext ctx, MethodHandler handler) {
+      JsonRpcRequest request, RequestContext ctx, MethodHandler handler, String requestId) {
     JsonNode params = request.params();
     String target = handler == null ? null : handler.observedTarget(params, ctx).orElse(null);
     JsonNode uri =
@@ -240,7 +245,7 @@ public final class ClewEngine {
             handler == null ? null : request.method(),
             target,
             uri != null && uri.isString() ? LogSafe.clientString(uri.asString()) : null),
-        ClewObservations.requestId(request.id()),
+        requestId,
         protocolVersion == null ? null : LogSafe.clientString(protocolVersion),
         ctx.identity(),
         ctx.carriesHeaders()

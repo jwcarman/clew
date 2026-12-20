@@ -26,10 +26,8 @@ import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
-import org.jwcarman.clew.engine.handler.Pagination;
 import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
-import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
@@ -41,8 +39,6 @@ import org.jwcarman.clew.model.ReadResourceResult;
 import org.jwcarman.clew.model.Resource;
 import org.jwcarman.clew.model.ResourceTemplate;
 import org.jwcarman.clew.model.ResultType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -54,7 +50,6 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class ResourceHandlers {
 
-  private static final Logger LOG = LoggerFactory.getLogger(ResourceHandlers.class);
   private static final String READ_METHOD = "resources/read";
 
   private final ResourceRegistry resources;
@@ -105,26 +100,11 @@ public final class ResourceHandlers {
         resources.resources().stream().map(RegisteredResource::invoker).toList();
     List<HandlerInvoker> templateInvokers =
         resources.templates().stream().map(RegisteredResourceTemplate::invoker).toList();
-    // When every gate is visible to all the one prebuilt node is the answer, as it always was.
-    boolean resourcesVisible = VisibleList.allVisible(resourceInvokers);
-    boolean templatesVisible = VisibleList.allVisible(templateInvokers);
     registry.register(
-        "resources/list",
-        (params, ctx, sink) -> {
-          Pagination.requireNoCursor(params);
-          return resourcesVisible
-              ? listResult
-              : VisibleList.of(listResult, "resources", resourceInvokers, ctx.identity());
-        });
+        "resources/list", VisibleList.handler(listResult, "resources", resourceInvokers));
     registry.register(
         "resources/templates/list",
-        (params, ctx, sink) -> {
-          Pagination.requireNoCursor(params);
-          return templatesVisible
-              ? templatesResult
-              : VisibleList.of(
-                  templatesResult, "resourceTemplates", templateInvokers, ctx.identity());
-        });
+        VisibleList.handler(templatesResult, "resourceTemplates", templateInvokers));
     registry.register(
         READ_METHOD,
         MethodHandler.withTarget(
@@ -213,7 +193,7 @@ public final class ResourceHandlers {
             ctx.identity(),
             ctx.meta() == null ? null : ctx.meta().progressToken(),
             sink,
-            Character.toUpperCase(label.charAt(0)) + label.substring(1),
+            HandlerFailures.capitalised(label),
             wire,
             round);
     return execute(match, uri, request, round, ctx, context);
@@ -295,22 +275,7 @@ public final class ResourceHandlers {
     return failures.fromClewProtocolError(label, ProtocolError.resourceNotFound(uri));
   }
 
-  /**
-   * Maps and serializes the result. A failure here (a value the application mapper cannot write,
-   * such as a {@code _meta} value, or a clew bug) is not a protocol error the resource chose, so it
-   * is an internal error and its text never reaches the client.
-   */
   private JsonNode render(String uri, Object value, String mimeType, String label) {
-    try {
-      ReadResourceResult result = mapper.map(value, uri, mimeType);
-      return wire.valueToTree(result);
-    } catch (RuntimeException e) {
-      LOG.warn(
-          "The result of {} could not be written; the client was told only \"{}\"",
-          label,
-          ErrorCodes.INTERNAL_ERROR_MESSAGE,
-          e);
-      throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
-    }
+    return HandlerFailures.write(label, () -> wire.valueToTree(mapper.map(value, uri, mimeType)));
   }
 }

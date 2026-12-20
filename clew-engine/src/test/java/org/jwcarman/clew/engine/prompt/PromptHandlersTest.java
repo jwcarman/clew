@@ -210,11 +210,9 @@ class PromptHandlersTest {
   private final ClewEngine engine = new ClewEngine(methods);
   private final RecordingSink sink = new RecordingSink();
   private final Logger failuresLogger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
-  private final Logger handlersLogger = (Logger) LoggerFactory.getLogger(PromptHandlers.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private Level originalLevel;
   private boolean originalAdditive;
-  private boolean originalHandlersAdditive;
 
   @BeforeEach
   void register_prompts_and_handlers() {
@@ -229,18 +227,13 @@ class PromptHandlersTest {
     originalAdditive = failuresLogger.isAdditive();
     failuresLogger.setLevel(Level.DEBUG);
     failuresLogger.setAdditive(false);
-    originalHandlersAdditive = handlersLogger.isAdditive();
-    handlersLogger.setAdditive(false);
     logs.start();
     failuresLogger.addAppender(logs);
-    handlersLogger.addAppender(logs);
   }
 
   @AfterEach
   void detach_log_appender() {
     failuresLogger.detachAppender(logs);
-    handlersLogger.detachAppender(logs);
-    handlersLogger.setAdditive(originalHandlersAdditive);
     failuresLogger.setLevel(originalLevel);
     failuresLogger.setAdditive(originalAdditive);
     logs.stop();
@@ -620,7 +613,7 @@ class PromptHandlersTest {
       assertThat(warnings())
           .singleElement()
           .satisfies(event -> {
-            assertThat(event.getLoggerName()).isEqualTo(PromptHandlers.class.getName());
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage())
                 .contains("prompt 'unwritable-meta'")
                 .contains("could not be written");

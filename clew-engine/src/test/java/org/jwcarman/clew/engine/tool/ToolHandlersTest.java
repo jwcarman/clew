@@ -141,6 +141,14 @@ class ToolHandlersTest {
     }
   }
 
+  static class ShakyToolException extends ClewToolException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    ShakyToolException(String message) {
+      super(message);
+    }
+  }
+
   static class Fragile extends RuntimeException {
     @Serial private static final long serialVersionUID = 1L;
 
@@ -335,6 +343,11 @@ class ToolHandlersTest {
     }
 
     @ClewTool
+    public String shaky() {
+      throw new ShakyToolException("shaky own message");
+    }
+
+    @ClewTool
     public String fragile() {
       throw new Fragile("fragile input");
     }
@@ -443,9 +456,11 @@ class ToolHandlersTest {
   private final ClewEngine engine = new ClewEngine(methods);
   private final RecordingSink sink = new RecordingSink();
   private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(ToolHandlers.class);
+  private final Logger failuresLogger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private Level originalLevel;
   private boolean originalAdditive;
+  private boolean originalFailuresAdditive;
 
   @BeforeEach
   void register_tools_and_handlers() {
@@ -472,6 +487,11 @@ class ToolHandlersTest {
                 e -> {
                   throw new IllegalStateException("translator secret");
                 }),
+            ClewExceptionTranslator.of(
+                ShakyToolException.class,
+                e -> {
+                  throw new IllegalStateException("shaky translator secret");
+                }),
             ClewExceptionTranslator.of(ReturnsNothing.class, e -> null),
             ClewExceptionTranslator.of(
                 CityMissing.class, e -> ProtocolError.invalidParams("No such city")));
@@ -490,11 +510,16 @@ class ToolHandlersTest {
     handlerLogger.setAdditive(false);
     logs.start();
     handlerLogger.addAppender(logs);
+    originalFailuresAdditive = failuresLogger.isAdditive();
+    failuresLogger.setAdditive(false);
+    failuresLogger.addAppender(logs);
   }
 
   @AfterEach
   void detach_log_appender() {
     handlerLogger.detachAppender(logs);
+    failuresLogger.detachAppender(logs);
+    failuresLogger.setAdditive(originalFailuresAdditive);
     handlerLogger.setLevel(originalLevel);
     handlerLogger.setAdditive(originalAdditive);
     logs.stop();
@@ -552,7 +577,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(34);
+      assertThat(listed).hasSize(35);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -936,6 +961,17 @@ class ToolHandlersTest {
 
       assertThat(onlyResult().toString()).doesNotContain("secret");
     }
+
+    @Test
+    void an_unexpected_exception_never_reaches_the_client() {
+      call("{\"name\":\"npe\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(result.get("isError").asBoolean()).isTrue();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.toString()).doesNotContain("secret").doesNotContain("NullPointer");
+      assertThat(result.has("_meta")).isFalse();
+    }
   }
 
   @Nested
@@ -1025,6 +1061,23 @@ class ToolHandlersTest {
       assertThat(warnings().get(1).getThrowableProxy().getClassName())
           .isEqualTo(IllegalStateException.class.getName());
       assertThat(warnings().get(1).getThrowableProxy().getMessage()).isEqualTo("translator secret");
+    }
+
+    @Test
+    void a_tool_exception_whose_translator_throws_still_gets_the_generic_message() {
+      call("{\"name\":\"shaky\"}");
+
+      JsonNode result = onlyResult();
+      assertThat(errorText(result)).isEqualTo("Tool execution failed");
+      assertThat(result.toString()).doesNotContain("shaky own message").doesNotContain("secret");
+      assertThat(warnings()).hasSize(2);
+      assertThat(warnings().get(0).getFormattedMessage())
+          .contains("tool 'shaky'")
+          .contains(ShakyToolException.class.getName())
+          .contains("threw")
+          .contains("the client was told only a generic failure");
+      assertThat(warnings().get(1).getThrowableProxy().getMessage())
+          .isEqualTo("shaky translator secret");
     }
 
     @Test

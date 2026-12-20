@@ -206,23 +206,10 @@ public record ClewObservations(
     }
     // A JSON-RPC ID is a string or a number; toString would run a whole serializer for one.
     String text = id.isValueNode() ? id.asString() : id.toString();
-    if (text.length() <= MAX_REQUEST_ID_LENGTH && safe(text)) {
-      // The usual ID, which LogSafe would copy unchanged: one is made on every request.
-      return text;
-    }
-    // LogSafe appends "..." to a value it cuts.
-    return LogSafe.clientString(text, MAX_REQUEST_ID_LENGTH - 3);
-  }
-
-  /** Whether LogSafe keeps every character of {@code text}. */
-  private static boolean safe(String text) {
-    for (int i = 0; i < text.length(); i++) {
-      char c = text.charAt(i);
-      if (Character.isISOControl(c) || c == '\u2028' || c == '\u2029') {
-        return false;
-      }
-    }
-    return true;
+    // LogSafe appends "..." to a value it cuts, and keeps a clean one that fits as it is.
+    return LogSafe.clientString(
+        text,
+        text.length() <= MAX_REQUEST_ID_LENGTH ? MAX_REQUEST_ID_LENGTH : MAX_REQUEST_ID_LENGTH - 3);
   }
 
   /** The request context of {@code view} or its nearest ancestor that has one; null if none. */

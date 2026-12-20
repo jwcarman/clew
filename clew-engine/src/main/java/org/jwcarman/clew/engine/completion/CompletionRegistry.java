@@ -40,6 +40,7 @@ public final class CompletionRegistry {
   private final ResourceRegistry resources;
   private final Map<Key, RegisteredCompletion> byKey = new ConcurrentHashMap<>();
   private final List<RegisteredCompletion> ordered = new CopyOnWriteArrayList<>();
+  private final Map<CompletionRef, List<String>> argumentNames = new ConcurrentHashMap<>();
   private volatile boolean frozen;
 
   /** A completer's identity: what it completes. */
@@ -96,22 +97,22 @@ public final class CompletionRegistry {
   }
 
   /**
-   * Returns whether {@code ref} names a registered prompt or resource template that {@code caller}
-   * may use; to anyone else it is as unknown as a name that was never registered.
+   * Returns the argument names of the prompt, or the variables of the template, that {@code ref}
+   * names, whether or not a completer completes each; empty if {@code ref} names none that {@code
+   * caller} may use, which to anyone else is as unknown as a name that was never registered.
+   *
+   * <p>The names are those of the prompts and templates registered when the completion handlers
+   * were registered from this registry.
    */
-  public boolean knows(CompletionRef ref, ClewIdentity caller) {
-    if (ref.isPrompt()) {
-      return prompts.find(ref.name()).filter(p -> p.invoker().permits(caller)).isPresent();
-    }
-    return resources.findTemplate(ref.name()).filter(t -> t.invoker().permits(caller)).isPresent();
-  }
-
-  /**
-   * Returns whether {@code argument} is an argument of the prompt, or a variable of the template,
-   * that {@code ref} names, whether or not a completer completes it.
-   */
-  public boolean knows(CompletionRef ref, String argument) {
-    return argumentsOf(ref).filter(arguments -> arguments.contains(argument)).isPresent();
+  public Optional<List<String>> argumentsVisibleTo(CompletionRef ref, ClewIdentity caller) {
+    boolean visible =
+        ref.isPrompt()
+            ? prompts.find(ref.name()).filter(p -> p.invoker().permits(caller)).isPresent()
+            : resources
+                .findTemplate(ref.name())
+                .filter(t -> t.invoker().permits(caller))
+                .isPresent();
+    return visible ? Optional.ofNullable(argumentNames.get(ref)) : Optional.empty();
   }
 
   /**
@@ -141,8 +142,23 @@ public final class CompletionRegistry {
         && resources.find(ref.name()).filter(r -> r.invoker().permits(caller)).isPresent();
   }
 
-  /** Rejects every later registration; called once the completion handlers are registered. */
+  /**
+   * Rejects every later registration, and reads the argument names of every prompt and template
+   * once, for the requests; called once the completion handlers are registered.
+   */
   void freeze() {
+    prompts
+        .all()
+        .forEach(prompt ->
+            argumentNames.put(
+                CompletionRef.prompt(prompt.signature().name()),
+                argumentNames(prompt.signature().handler())));
+    resources
+        .templates()
+        .forEach(template ->
+            argumentNames.put(
+                CompletionRef.resourceTemplate(template.signature().uriTemplate()),
+                template.signature().template().variables()));
     frozen = true;
   }
 

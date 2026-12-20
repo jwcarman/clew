@@ -44,6 +44,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
@@ -56,6 +57,7 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.access.SubjectGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -539,6 +541,57 @@ class CompletionHandlersTest {
     }
 
     @Test
+    void a_hidden_prompt_is_completed_as_unknown() {
+      PromptRegistry gated = new PromptRegistry();
+      gated.register(
+          RegisteredPrompt.of(
+                  PromptSignature.of(
+                      method(Primitives.class, "greeting"), Primitives.class, STRINGS),
+                  new Primitives(),
+                  STRINGS)
+              .withGate(SubjectGate.allowing("alice")));
+      CompletionRegistry hidden = new CompletionRegistry(gated, new ResourceRegistry());
+      hidden.register(
+          RegisteredCompletion.of(
+              CompletionSignature.of(method(Completers.class, "names"), Completers.class, STRINGS),
+              new Completers(),
+              STRINGS));
+      MethodRegistry hiddenMethods = new MethodRegistry();
+      handlers(hidden).registerWith(hiddenMethods);
+
+      new ClewEngine(hiddenMethods)
+          .handle(
+              new JsonRpcRequest(
+                  json.getNodeFactory().numberNode(7),
+                  "completion/complete",
+                  json.readTree(
+                      "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"greeting\"},"
+                          + "\"argument\":{\"name\":\"name\",\"value\":\"x\"}}")),
+              CTX.withIdentity(new ClewIdentity(null, "bob", Map.of())),
+              sink);
+
+      JsonRpcError error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(error.message()).isEqualTo("Unknown prompt: greeting");
+    }
+
+    @Test
+    void a_static_resource_is_refused_before_an_unknown_ref_and_that_before_an_unknown_argument() {
+      complete(
+          "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"files://readme\"},"
+              + "\"argument\":{\"name\":\"nope\",\"value\":\"x\"}}");
+      completePrompt("nope", "nope", "x");
+      completePrompt("greeting", "nope", "x");
+
+      assertThat(sink.responses())
+          .extracting(response -> ((JsonRpcError) response).message())
+          .containsExactly(
+              "Resource 'files://readme' has no arguments to complete",
+              "Unknown prompt: nope",
+              "Unknown argument 'nope' of prompt 'greeting'");
+    }
+
+    @Test
     void unknown_argument_is_invalid_params() {
       completePrompt("greeting", "nickname", "x");
 
@@ -725,7 +778,7 @@ class CompletionHandlersTest {
       assertThat(warnings())
           .singleElement()
           .satisfies(event -> {
-            assertThat(event.getLoggerName()).isEqualTo(CompletionHandlers.class.getName());
+            assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage())
                 .contains("argument 'unwritable' of prompt 'many'")
                 .contains("could not be written");

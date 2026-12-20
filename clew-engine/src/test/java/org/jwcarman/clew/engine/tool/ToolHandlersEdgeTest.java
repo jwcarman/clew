@@ -110,9 +110,11 @@ class ToolHandlersEdgeTest {
   private final MethodRegistry methods = new MethodRegistry();
   private final RecordingSink sink = new RecordingSink();
   private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(ToolHandlers.class);
+  private final Logger failuresLogger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private Level originalLevel;
   private boolean originalAdditive;
+  private boolean originalFailuresAdditive;
 
   @BeforeEach
   void register_tools_and_capture_logs() {
@@ -152,11 +154,16 @@ class ToolHandlersEdgeTest {
     handlerLogger.setAdditive(false);
     logs.start();
     handlerLogger.addAppender(logs);
+    originalFailuresAdditive = failuresLogger.isAdditive();
+    failuresLogger.setAdditive(false);
+    failuresLogger.addAppender(logs);
   }
 
   @AfterEach
   void detach_log_appender() {
     handlerLogger.detachAppender(logs);
+    failuresLogger.detachAppender(logs);
+    failuresLogger.setAdditive(originalFailuresAdditive);
     handlerLogger.setLevel(originalLevel);
     handlerLogger.setAdditive(originalAdditive);
     logs.stop();

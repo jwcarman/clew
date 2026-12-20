@@ -43,11 +43,7 @@ public final class HandlerInvoker {
   private final HandlerGate gate;
   private final MethodInvoker<Invocation> invoker;
 
-  /**
-   * Builds the invoker; all reflection happens here.
-   *
-   * @throws IllegalArgumentException if {@code bean} is not an instance of the handler's bean class
-   */
+  /** Builds the invoker; all reflection happens here. */
   public HandlerInvoker(HandlerMethod handler, Object bean, ObjectMapper mapper) {
     this(handler, bean, ArgumentResolver.json(handler.parameters(), mapper));
   }
@@ -56,8 +52,6 @@ public final class HandlerInvoker {
    * Builds an invoker whose arguments are strings, each converted to its parameter's type by {@code
    * converter}; all reflection happens here. Check the parameters with {@link
    * StringSourced#requireConvertible} first.
-   *
-   * @throws IllegalArgumentException if {@code bean} is not an instance of the handler's bean class
    */
   public HandlerInvoker(HandlerMethod handler, Object bean, StringConverter converter) {
     this(handler, bean, ArgumentResolver.strings(handler.parameters(), converter));
@@ -67,8 +61,7 @@ public final class HandlerInvoker {
    * Builds an invoker for a handler that takes no arguments, only {@link ClewContext} parameters if
    * any; all reflection happens here.
    *
-   * @throws IllegalArgumentException if {@code bean} is not an instance of the handler's bean
-   *     class, or a parameter is not a {@code ClewContext}
+   * @throws IllegalArgumentException if a parameter is not a {@code ClewContext}
    */
   public HandlerInvoker(HandlerMethod handler, Object bean) {
     this(handler, bean, ArgumentResolver.contextOnly(handler.parameters()));
@@ -80,11 +73,6 @@ public final class HandlerInvoker {
 
   private HandlerInvoker(
       HandlerMethod handler, Object bean, ArgumentResolver resolver, HandlerGate gate) {
-    if (!handler.beanClass().isInstance(bean)) {
-      throw new IllegalArgumentException(
-          "Bean %s is not an instance of %s"
-              .formatted(bean.getClass().getName(), handler.beanClass().getName()));
-    }
     this.handler = handler;
     this.bean = bean;
     this.resolver = resolver;
