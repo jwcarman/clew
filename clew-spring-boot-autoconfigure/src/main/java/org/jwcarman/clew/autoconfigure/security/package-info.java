@@ -15,9 +15,9 @@
  */
 /**
  * Spring Security's method security for clew handlers: {@code @PreAuthorize},
- * {@code @PostAuthorize}, {@code @PreFilter}, {@code @PostFilter}, {@code @Secured} and JSR-250
- * decide who sees a handler in a list, who may call it and what it returns, evaluated by Spring's
- * own authorization managers with the application's method-security beans.
+ * {@code @PostAuthorize}, {@code @Secured} and JSR-250 decide who sees a handler in a list, who may
+ * call it and what it returns, evaluated by Spring's own authorization managers with the
+ * application's method-security beans. {@code @PreFilter} and {@code @PostFilter} fail startup.
  *
  * <p>{@link org.jwcarman.clew.autoconfigure.security.IdentityAuthentications} is the one type here
  * an application may implement, to rebuild a stored caller as an {@code Authentication}. The rest

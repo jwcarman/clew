@@ -77,7 +77,7 @@ public final class HandlerInvoker {
     this.gate = Objects.requireNonNull(gate, "gate");
     var builder =
         MethodInvoker.builder(handler.method(), bean, Invocation.class).resolver(resolver);
-    if (!gate.isOpen()) {
+    if (gate != HandlerGate.OPEN) {
       builder.interceptor(gateInterceptor(gate));
     }
     this.invoker = builder.build();
@@ -103,8 +103,8 @@ public final class HandlerInvoker {
 
   /**
    * Returns an invoker for the same handler, bean and argument binding that runs under {@code
-   * gate}. An open gate adds no interceptor; a closed one is called around the handler once its
-   * arguments are bound.
+   * gate}. {@link HandlerGate#OPEN} adds no interceptor; any other gate is called around the
+   * handler once its arguments are bound.
    */
   public HandlerInvoker withGate(HandlerGate gate) {
     return new HandlerInvoker(handler, bean, resolver, gate);
@@ -116,8 +116,8 @@ public final class HandlerInvoker {
   }
 
   /**
-   * The argument-free check: whether {@code caller} may use this handler at all. True for an open
-   * gate.
+   * The argument-free check: whether {@code caller} may use this handler at all. True for {@link
+   * HandlerGate#OPEN}.
    */
   public boolean permits(ClewIdentity caller) {
     return gate.permits(caller);
@@ -125,8 +125,8 @@ public final class HandlerInvoker {
 
   /**
    * The argument-free check at the start of a call: whether {@code caller} may call this handler.
-   * The same decision as {@link #permits}, which a gate may report as a refused call. True for an
-   * open gate.
+   * The same decision as {@link #permits}, which a gate may report as a refused call. True for
+   * {@link HandlerGate#OPEN}.
    */
   public boolean admits(ClewIdentity caller) {
     return gate.admits(caller);

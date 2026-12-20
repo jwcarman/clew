@@ -228,29 +228,46 @@ class MethodSecurityHandlerAccessTest {
     public String checkedResult() {
       return "alice";
     }
+  }
 
+  @Retention(RetentionPolicy.RUNTIME)
+  @Target(ElementType.METHOD)
+  @PreFilter("filterObject != 'x'")
+  public @interface WithoutX {}
+
+  public static class FilterHandlers {
     @PreFilter("filterObject != 'x'")
     public String preFiltered(List<String> values) {
       return String.join(",", values);
     }
 
-    @PreFilter(value = "filterObject != 'x'", filterTarget = "values")
-    public String preFilteredNamed(List<String> values, String label) {
-      return label + String.join(",", values);
-    }
-
-    @PreFilter(value = "filterObject != 'x'", filterTarget = "  ")
-    public String preFilteredBlank(List<String> values) {
-      return String.join(",", values);
-    }
-
-    @PreFilter("filterObject != 'x'")
-    public String preFilteredTwo(List<String> values, String label) {
-      return label + String.join(",", values);
-    }
-
     @PostFilter("filterObject != 'x'")
     public List<String> postFiltered() {
+      return new ArrayList<>(List.of("a", "x"));
+    }
+
+    @WithoutX
+    public String metaFiltered(List<String> values) {
+      return String.join(",", values);
+    }
+  }
+
+  @PreFilter("filterObject != 'x'")
+  public static class PreFilterClass {
+    public String joined(List<String> values) {
+      return String.join(",", values);
+    }
+  }
+
+  /** Declares its filter on the interface, where Spring finds it too. */
+  public interface FilteredListing {
+    @PostFilter("filterObject != 'x'")
+    List<String> listing();
+  }
+
+  public static class InterfaceFilterHandlers implements FilteredListing {
+    @Override
+    public List<String> listing() {
       return new ArrayList<>(List.of("a", "x"));
     }
   }
@@ -319,21 +336,15 @@ class MethodSecurityHandlerAccessTest {
     }
 
     @ClewTask
-    @PostFilter("filterObject != 'x'")
-    public List<String> postFiltered() {
-      return new ArrayList<>(List.of("a"));
-    }
-
-    @ClewTask
     @PreAuthorize("hasRole('USER')")
     public String preAuthorized() {
       return "pre";
     }
 
     @ClewTask
-    @PreFilter("filterObject != 'x'")
-    public String preFiltered(List<String> values) {
-      return String.join(",", values);
+    @PreAuthorize("#owner == authentication.name")
+    public String owned(String owner) {
+      return owner;
     }
   }
 
@@ -506,9 +517,7 @@ class MethodSecurityHandlerAccessTest {
       HandlerGate gate = gate(context, Handlers.class, "open");
 
       assertThat(gate).isInstanceOf(CallerGate.class);
-      assertThat(gate.isOpen()).isFalse();
       assertThat(gate.visibleToAll()).isTrue();
-      assertThat(gate.argumentDependent()).isFalse();
       assertThat(gate.permits(ALICE)).isTrue();
       assertThat(gate.admits(ALICE)).isTrue();
     }
@@ -548,14 +557,6 @@ class MethodSecurityHandlerAccessTest {
     }
 
     @Test
-    void the_gate_is_closed_and_argument_free() {
-      HandlerGate gate = gate(context(Handlers.class), Handlers.class, "admin");
-
-      assertThat(gate.isOpen()).isFalse();
-      assertThat(gate.argumentDependent()).isFalse();
-    }
-
-    @Test
     void an_access_denied_exception_from_the_expression_refuses() {
       ApplicationContext context = context(Beans.class, Handlers.class);
       signIn("alice", "ROLE_ADMIN");
@@ -570,7 +571,6 @@ class MethodSecurityHandlerAccessTest {
 
       signIn("alice", "ROLE_ADMIN");
       assertThat(gate.permits(ALICE)).isTrue();
-      assertThat(gate.argumentDependent()).isFalse();
 
       signIn("bob", "ROLE_USER");
       assertThat(gate.permits(ALICE)).isFalse();
@@ -589,10 +589,9 @@ class MethodSecurityHandlerAccessTest {
       HandlerGate gate =
           new MethodSecurityGate(
               "Handler undecided",
-              true,
               new SimpleMethodInvocation(new Handlers(), method, new Object[1]),
               List.of(undecided),
-              new CallChecks(null, null, null, undecided, null, null),
+              new CallChecks(undecided, null),
               new Callers(
                   SecurityContextHolder.getContextHolderStrategy(),
                   new PlainIdentityAuthentications(),
@@ -709,8 +708,6 @@ class MethodSecurityHandlerAccessTest {
       signIn("alice");
       AtomicBoolean ran = new AtomicBoolean();
 
-      assertThat(gate.argumentDependent()).isTrue();
-      assertThat(gate.isOpen()).isFalse();
       assertThat(gate.permits(ClewIdentity.ANONYMOUS)).isTrue();
 
       GatedCall wrongOwner = call(context, Handlers.class, "owned", "bob");
@@ -745,8 +742,6 @@ class MethodSecurityHandlerAccessTest {
       HandlerGate custom = gate(context, Handlers.class, "customName");
       signIn("alice");
 
-      assertThat(aliased.argumentDependent()).isTrue();
-      assertThat(custom.argumentDependent()).isTrue();
       GatedCall root = call(context, Handlers.class, "aliased", "root");
       Supplier<Object> body = () -> "never";
       assertThatThrownBy(() -> aliased.invoke(root, body))
@@ -815,7 +810,6 @@ class MethodSecurityHandlerAccessTest {
       AtomicBoolean ran = new AtomicBoolean();
       Supplier<Object> body = proceed(ran, "alice");
 
-      assertThat(gate.argumentDependent()).isFalse();
       signIn("bob");
       assertThat(gate.permits(ALICE)).isTrue();
       assertThatThrownBy(() -> gate.invoke(call, body))
@@ -825,84 +819,64 @@ class MethodSecurityHandlerAccessTest {
       signIn("alice");
       assertThat(gate.invoke(call, body)).isEqualTo("alice");
     }
+  }
+
+  @Nested
+  class Filters {
 
     @Test
-    void pre_filter_filters_the_list_argument_in_place() {
-      ApplicationContext context = context(Handlers.class);
-      Handlers bean = context.getBean(Handlers.class);
-      signIn("alice");
-      List<String> values = new ArrayList<>(List.of("a", "x", "b"));
+    void a_pre_filter_on_a_handler_fails_startup() {
+      ApplicationContext context = context(FilterHandlers.class);
 
-      HandlerGate gate = gate(context, Handlers.class, "preFiltered");
-      GatedCall call = call(context, Handlers.class, "preFiltered", values);
-
-      assertThat(gate.invoke(call, () -> bean.preFiltered(values))).isEqualTo("a,b");
-      assertThat(values).containsExactly("a", "b");
-    }
-
-    @Test
-    void pre_filter_finds_the_parameter_its_filter_target_names() {
-      ApplicationContext context = context(Handlers.class);
-      Handlers bean = context.getBean(Handlers.class);
-      signIn("alice");
-      List<String> values = new ArrayList<>(List.of("x", "c"));
-
-      HandlerGate gate = gate(context, Handlers.class, "preFilteredNamed");
-      GatedCall call = call(context, Handlers.class, "preFilteredNamed", values, "=");
-
-      assertThat(gate.invoke(call, () -> bean.preFilteredNamed(values, "="))).isEqualTo("=c");
-    }
-
-    @Test
-    void pre_filter_with_a_blank_filter_target_filters_the_only_parameter() {
-      ApplicationContext context = context(Handlers.class);
-      Handlers bean = context.getBean(Handlers.class);
-      signIn("alice");
-      List<String> values = new ArrayList<>(List.of("x", "d"));
-
-      HandlerGate gate = gate(context, Handlers.class, "preFilteredBlank");
-      GatedCall call = call(context, Handlers.class, "preFilteredBlank", values);
-
-      assertThat(gate.invoke(call, () -> bean.preFilteredBlank(values))).isEqualTo("d");
-    }
-
-    @Test
-    void pre_filter_without_a_target_on_two_parameters_fails_the_call() {
-      ApplicationContext context = context(Handlers.class);
-      signIn("alice");
-      HandlerGate gate = gate(context, Handlers.class, "preFilteredTwo");
-      GatedCall call =
-          call(context, Handlers.class, "preFilteredTwo", new ArrayList<>(List.of("a")), "=");
-      Supplier<Object> body = () -> "never";
-
-      assertThatThrownBy(() -> gate.invoke(call, body))
+      assertThatThrownBy(() -> gate(context, FilterHandlers.class, "preFiltered"))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("filterTarget");
+          .hasMessageContaining(FilterHandlers.class.getName() + ".preFiltered")
+          .hasMessageContaining("@PreFilter")
+          .hasMessageContaining("filter the collection in the handler body");
     }
 
     @Test
-    void pre_filter_refuses_a_null_target() {
-      ApplicationContext context = context(Handlers.class);
-      signIn("alice");
-      HandlerGate gate = gate(context, Handlers.class, "preFiltered");
-      GatedCall call = call(context, Handlers.class, "preFiltered", (Object) null);
-      Supplier<Object> body = () -> "never";
+    void a_post_filter_on_a_handler_fails_startup() {
+      ApplicationContext context = context(FilterHandlers.class);
 
-      assertThatThrownBy(() -> gate.invoke(call, body))
+      assertThatThrownBy(() -> gate(context, FilterHandlers.class, "postFiltered"))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("collection");
+          .hasMessageContaining(FilterHandlers.class.getName() + ".postFiltered")
+          .hasMessageContaining("@PostFilter")
+          .hasMessageContaining("filter the collection in the handler body");
     }
 
     @Test
-    void post_filter_filters_the_returned_list() {
-      ApplicationContext context = context(Handlers.class);
-      Handlers bean = context.getBean(Handlers.class);
-      signIn("alice");
+    void a_class_level_pre_filter_fails_startup() {
+      ApplicationContext context = context(PreFilterClass.class);
 
-      HandlerGate gate = gate(context, Handlers.class, "postFiltered");
+      assertThatThrownBy(() -> gate(context, PreFilterClass.class, "joined"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(PreFilterClass.class.getName() + ".joined")
+          .hasMessageContaining("@PreFilter")
+          .hasMessageContaining("filter the collection in the handler body");
+    }
 
-      assertThat(gate.invoke(call(context, Handlers.class, "postFiltered"), bean::postFiltered))
-          .isEqualTo(List.of("a"));
+    @Test
+    void an_interface_declared_post_filter_fails_startup() {
+      ApplicationContext context = context(InterfaceFilterHandlers.class);
+
+      assertThatThrownBy(() -> gate(context, InterfaceFilterHandlers.class, "listing"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(InterfaceFilterHandlers.class.getName() + ".listing")
+          .hasMessageContaining("@PostFilter")
+          .hasMessageContaining("filter the collection in the handler body");
+    }
+
+    @Test
+    void a_meta_annotated_pre_filter_fails_startup() {
+      ApplicationContext context = context(FilterHandlers.class);
+
+      assertThatThrownBy(() -> gate(context, FilterHandlers.class, "metaFiltered"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(FilterHandlers.class.getName() + ".metaFiltered")
+          .hasMessageContaining("@PreFilter")
+          .hasMessageContaining("filter the collection in the handler body");
     }
   }
 
@@ -928,7 +902,9 @@ class MethodSecurityHandlerAccessTest {
       assertThatThrownBy(() -> gate(context, ReturnObjectClass.class, "account"))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(ReturnObjectClass.class.getName() + ".account")
-          .hasMessageContaining("secure the result's consumers");
+          .hasMessageContaining("@PostAuthorize")
+          .hasMessageContaining("filter it in the handler body")
+          .hasMessageNotContaining("@PostFilter");
     }
 
     @Test
@@ -944,27 +920,24 @@ class MethodSecurityHandlerAccessTest {
   class Task_tools {
 
     @Test
-    void post_authorize_or_post_filter_on_a_task_tool_fails_startup() {
+    void post_authorize_on_a_task_tool_fails_startup() {
       ApplicationContext context = context(TaskHandlers.class);
 
       assertThatThrownBy(() -> gate(context, TaskHandlers.class, "postAuthorized"))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(TaskHandlers.class.getName() + ".postAuthorized")
           .hasMessageContaining("task");
-      assertThatThrownBy(() -> gate(context, TaskHandlers.class, "postFiltered"))
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining(TaskHandlers.class.getName() + ".postFiltered");
     }
 
     @Test
-    void pre_filter_on_a_task_tool_fails_startup() {
+    void an_argument_dependent_pre_authorize_on_a_task_tool_fails_startup() {
       ApplicationContext context = context(TaskHandlers.class);
 
-      assertThatThrownBy(() -> gate(context, TaskHandlers.class, "preFiltered"))
+      assertThatThrownBy(() -> gate(context, TaskHandlers.class, "owned"))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining(TaskHandlers.class.getName() + ".preFiltered")
-          .hasMessageContaining("@PreFilter")
-          .hasMessageContaining("every run of the task");
+          .hasMessageContaining(TaskHandlers.class.getName() + ".owned")
+          .hasMessageContaining("is a task tool whose access depends on its arguments")
+          .hasMessageContaining("hasRole");
     }
 
     @Test
@@ -1032,7 +1005,7 @@ class MethodSecurityHandlerAccessTest {
       ApplicationContext context = context(Handlers.class, AdminHandlers.class);
 
       assertThat(gate(context, Handlers.class, "owned").visibleToAll()).isTrue();
-      assertThat(gate(context, Handlers.class, "postFiltered").visibleToAll()).isTrue();
+      assertThat(gate(context, Handlers.class, "checkedResult").visibleToAll()).isTrue();
       assertThat(gate(context, AdminHandlers.class, "anything").visibleToAll()).isFalse();
     }
   }
@@ -1110,10 +1083,9 @@ class MethodSecurityHandlerAccessTest {
         HandlerGate gate =
             new MethodSecurityGate(
                 "Handler undecided",
-                false,
                 new SimpleMethodInvocation(new AdminHandlers(), method, new Object[0]),
                 List.of(undecided),
-                new CallChecks(null, null, null, null, null, null),
+                new CallChecks(null, null),
                 new Callers(
                     SecurityContextHolder.getContextHolderStrategy(),
                     new PlainIdentityAuthentications(),

@@ -17,8 +17,6 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -64,7 +62,6 @@ import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.access.RecordingGate;
-import org.jwcarman.clew.engine.access.SubjectGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -1053,46 +1050,6 @@ class ToolHandlersTaskTest {
 
       assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(gate.asked()).containsExactly(ALICE_ID);
-    }
-
-    @Test
-    void argument_dependent_task_tool_fails_startup() {
-      HandlerGate argumentDependent = SubjectGate.dependingOnArguments();
-      MethodRegistry registered = new MethodRegistry();
-
-      assertThatThrownBy(() -> gated("slow", argumentDependent, registered))
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageStartingWith("Tool 'slow' (")
-          .hasMessageContaining("is a task tool whose access depends on its arguments")
-          .hasMessageContaining("hasRole");
-    }
-
-    @Test
-    void an_argument_dependent_gate_on_a_plain_tool_starts() {
-      ToolRegistry registry = new ToolRegistry();
-      registry.register(
-          registered(
-                  Arrays.stream(TaskTools.class.getDeclaredMethods())
-                      .filter(m -> m.getName().equals("plain"))
-                      .findFirst()
-                      .orElseThrow(),
-                  new ToolSchemaGenerator(json))
-              .withGate(SubjectGate.dependingOnArguments()));
-      ExceptionTranslators none = new ExceptionTranslators(List.of());
-
-      assertThatCode(() ->
-              new ToolHandlers(
-                      registry,
-                      new ToolResultMapper(json),
-                      none,
-                      new HandlerFailures(none, json, json),
-                      json,
-                      new Replay(
-                          new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
-                      new ToolHandlers.Options(
-                          new ToolHandlers.Tasks(store, runner, settings, clock), true))
-                  .registerWith(new MethodRegistry()))
-          .doesNotThrowAnyException();
     }
   }
 }

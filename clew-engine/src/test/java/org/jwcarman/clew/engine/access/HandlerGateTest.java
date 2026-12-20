@@ -140,8 +140,7 @@ class HandlerGateTest {
     void open_access_hands_out_the_open_gate() {
       assertThat(HandlerAccess.OPEN.gate(handler("ping"), new Handlers()))
           .isSameAs(HandlerGate.OPEN);
-      assertThat(HandlerGate.OPEN.isOpen()).isTrue();
-      assertThat(HandlerGate.OPEN.argumentDependent()).isFalse();
+      assertThat(HandlerGate.OPEN.visibleToAll()).isTrue();
       assertThat(HandlerGate.OPEN.invoke(null, () -> "through")).isEqualTo("through");
     }
   }

@@ -191,14 +191,6 @@ public final class ToolHandlers {
       return;
     }
     for (RegisteredTool tool : tools.all()) {
-      if (tool.taskOptions().isPresent() && tool.invoker().gate().argumentDependent()) {
-        throw new IllegalStateException(
-            ("Tool '%s' (%s) is a task tool whose access depends on its arguments. A task tool may"
-                    + " hand off to a task before its arguments are bound, so it can only be"
-                    + " checked on its own: use an expression that does not name an argument"
-                    + " (such as hasRole or hasAuthority), or check the argument inside the tool.")
-                .formatted(tool.signature().name(), tool.signature().subject()));
-      }
       String name = tool.signature().name();
       headerArguments.put(name, headerArguments(tool));
       if (validateInput) {

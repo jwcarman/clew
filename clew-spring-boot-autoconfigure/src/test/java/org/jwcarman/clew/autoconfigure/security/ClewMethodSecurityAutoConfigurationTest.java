@@ -350,6 +350,25 @@ class ClewMethodSecurityAutoConfigurationTest {
     }
 
     @Test
+    void mode_global_fails_startup() {
+      SecurityContextHolderStrategy original = SecurityContextHolder.getContextHolderStrategy();
+      SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_GLOBAL);
+      try {
+        runner
+            .withUserConfiguration(ToolsConfig.class)
+            .run(context ->
+                assertThat(context)
+                    .getFailure()
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("MODE_GLOBAL")
+                    .hasMessageContaining("shares one Authentication across")
+                    .hasMessageContaining("Remove MODE_GLOBAL"));
+      } finally {
+        SecurityContextHolder.setContextHolderStrategy(original);
+      }
+    }
+
+    @Test
     void backs_off_without_spring_security() {
       runner
           .withClassLoader(new FilteredClassLoader(PreAuthorizeAuthorizationManager.class))

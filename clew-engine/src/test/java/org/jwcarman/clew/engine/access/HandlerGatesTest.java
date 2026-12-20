@@ -306,16 +306,6 @@ class HandlerGatesTest {
     private int asked;
 
     @Override
-    public boolean isOpen() {
-      return false;
-    }
-
-    @Override
-    public boolean argumentDependent() {
-      return false;
-    }
-
-    @Override
     public boolean permits(ClewIdentity caller) {
       asked++;
       return true;
@@ -687,18 +677,8 @@ class HandlerGatesTest {
     }
 
     @Override
-    public boolean isOpen() {
-      return false;
-    }
-
-    @Override
     public boolean visibleToAll() {
       return visibleToAll;
-    }
-
-    @Override
-    public boolean argumentDependent() {
-      return false;
     }
 
     @Override

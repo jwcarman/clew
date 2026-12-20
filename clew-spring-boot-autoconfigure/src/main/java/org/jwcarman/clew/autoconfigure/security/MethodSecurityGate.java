@@ -23,7 +23,6 @@ import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.expression.EvaluationContext;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationDeniedException;
@@ -61,8 +60,6 @@ final class MethodSecurityGate implements HandlerGate {
 
   private final String name;
 
-  private final boolean argumentDependent;
-
   private final MethodInvocation listInvocation;
 
   private final List<AuthorizationManager<MethodInvocation>> argumentFree;
@@ -75,7 +72,6 @@ final class MethodSecurityGate implements HandlerGate {
    * Creates the gate of one handler.
    *
    * @param name names the handler in logs
-   * @param argumentDependent whether its {@code @PreAuthorize} may read the arguments
    * @param listInvocation the handler's method on its bean, with null arguments
    * @param argumentFree the managers {@link #permits} asks, every one of which must grant
    * @param checks what {@link #invoke} applies around the call
@@ -83,22 +79,15 @@ final class MethodSecurityGate implements HandlerGate {
    */
   MethodSecurityGate(
       String name,
-      boolean argumentDependent,
       MethodInvocation listInvocation,
       List<AuthorizationManager<MethodInvocation>> argumentFree,
       CallChecks checks,
       Callers callers) {
     this.name = name;
-    this.argumentDependent = argumentDependent;
     this.listInvocation = listInvocation;
     this.argumentFree = List.copyOf(argumentFree);
     this.checks = checks;
     this.callers = callers;
-  }
-
-  @Override
-  public boolean isOpen() {
-    return false;
   }
 
   /**
@@ -110,14 +99,19 @@ final class MethodSecurityGate implements HandlerGate {
     return argumentFree.isEmpty();
   }
 
-  @Override
-  public boolean argumentDependent() {
-    return argumentDependent;
-  }
-
+  /**
+   * The list check. A check that fails rather than decides hides this entry from the caller's list
+   * with a WARN naming the handler, and never the failure's message, which may carry what the
+   * expression read; the rest of the list is still answered.
+   */
   @Override
   public boolean permits(ClewIdentity caller) {
-    return decide(caller, false);
+    try {
+      return decide(caller, false);
+    } catch (RuntimeException e) {
+      LOG.warn("{} is hidden from a list: its check failed with {}", name, e.getClass().getName());
+      return false;
+    }
   }
 
   @Override
@@ -176,13 +170,6 @@ final class MethodSecurityGate implements HandlerGate {
     Supplier<Authentication> supplier = () -> authentication;
     MethodInvocation invocation =
         new SimpleMethodInvocation(call.bean(), call.method(), call.arguments());
-    if (checks.preFilter() != null) {
-      EvaluationContext context =
-          checks.expressions().createEvaluationContext(supplier, invocation);
-      checks
-          .expressions()
-          .filter(preFilterTarget(context, invocation), checks.preFilter(), context);
-    }
     if (checks.preAuthorize() != null) {
       require(
           checks.preAuthorize().authorize(supplier, invocation),
@@ -191,11 +178,6 @@ final class MethodSecurityGate implements HandlerGate {
           "the call's arguments");
     }
     Object result = proceed.get();
-    if (checks.postFilter() != null) {
-      EvaluationContext context =
-          checks.expressions().createEvaluationContext(supplier, invocation);
-      result = checks.expressions().filter(result, checks.postFilter(), context);
-    }
     if (checks.postAuthorize() != null) {
       MethodInvocationResult returned = new MethodInvocationResult(invocation, result);
       require(
@@ -205,30 +187,6 @@ final class MethodSecurityGate implements HandlerGate {
           "the call's result");
     }
     return result;
-  }
-
-  /**
-   * The collection {@code @PreFilter} filters in place, found as Spring's interceptor finds it: the
-   * parameter its {@code filterTarget} names, or else, when that has no text, the method's only
-   * parameter.
-   */
-  private Object preFilterTarget(EvaluationContext context, MethodInvocation invocation) {
-    Object target;
-    if (checks.preFilterTarget().isBlank()) {
-      Object[] arguments = invocation.getArguments();
-      if (arguments.length != 1) {
-        throw new IllegalStateException(
-            name + ": @PreFilter needs a filterTarget on a method with more than one parameter");
-      }
-      target = arguments[0];
-    } else {
-      target = context.lookupVariable(checks.preFilterTarget());
-    }
-    if (target == null || target.getClass().isArray()) {
-      throw new IllegalStateException(
-          name + ": @PreFilter's target must be a collection, not null or an array");
-    }
-    return target;
   }
 
   private void require(
