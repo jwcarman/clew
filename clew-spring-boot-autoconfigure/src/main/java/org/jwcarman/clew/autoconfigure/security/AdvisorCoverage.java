@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.SequencedMap;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.springframework.aop.Advisor;
 import org.springframework.aop.Pointcut;
 import org.springframework.aop.PointcutAdvisor;
@@ -71,21 +72,19 @@ final class AdvisorCoverage {
 
   private static final String SECURED = Secured.class.getName();
 
-  /** Each probe method, by the annotation type it carries; JSR-250 only when it is present. */
+  /**
+   * Each probe method, by the annotation type it carries. Without Jakarta Annotations the JVM drops
+   * the JSR-250 probes' annotations, so no advisor that looks at annotations matches them and a
+   * JSR-250 type counts as uncovered: the check fails closed. Whether a handler's JSR-250
+   * annotations are looked for at all is {@link MethodSecurityHandlerAccess}'s decision alone.
+   */
   private final Map<String, Method> probes = new LinkedHashMap<>();
 
   private final Method none;
 
   /** Reads each probe method once. */
   AdvisorCoverage() {
-    boolean jsr250 =
-        ClassUtils.isPresent(
-            MethodSecurityHandlerAccess.ROLES_ALLOWED, AdvisorCoverage.class.getClassLoader());
-    PROBES.forEach((type, name) -> {
-      if (jsr250 || !MethodSecurityHandlerAccess.JSR_250.contains(type)) {
-        probes.put(type, probe(name));
-      }
-    });
+    PROBES.forEach((type, name) -> probes.put(type, probe(name)));
     this.none = probe("none");
   }
 
@@ -114,21 +113,18 @@ final class AdvisorCoverage {
    * @param method the handler method
    * @param userClass the class that declares the handler, not its proxy
    * @param bean the bean clew calls, which is the proxy when there is one
-   * @param annotationTypes the fully qualified names of the annotations the handler carries
+   * @param annotationTypes the fully qualified names of the annotations the handler carries; a type
+   *     with no probe counts as uncovered
    * @throws IllegalStateException naming every annotation no proxy applies, and the fix
    */
   void require(
       String handler, Method method, Class<?> userClass, Object bean, Set<String> annotationTypes) {
     List<Pointcut> pointcuts = annotationPointcuts(bean);
     List<String> uncovered =
-        probes.entrySet().stream()
-            .filter(probe -> annotationTypes.contains(probe.getKey()))
-            .filter(probe ->
-                pointcuts.stream()
-                    .noneMatch(pointcut ->
-                        matches(pointcut, probe.getValue(), MethodSecurityProbes.class)
-                            && matches(pointcut, method, userClass)))
-            .map(Map.Entry::getKey)
+        Stream.concat(
+                PROBES.keySet().stream().filter(annotationTypes::contains),
+                annotationTypes.stream().filter(type -> !PROBES.containsKey(type)).sorted())
+            .filter(type -> !covered(type, pointcuts, method, userClass))
             .toList();
     if (!uncovered.isEmpty()) {
       throw new IllegalStateException(
@@ -137,6 +133,20 @@ final class AdvisorCoverage {
                   + " default proxy mode (not AdviceMode.ASPECTJ).")
               .formatted(handler, names(uncovered), fix(uncovered)));
     }
+  }
+
+  /**
+   * Whether one of {@code pointcuts} matches both the probe of {@code type} and the handler method;
+   * never for a type with no probe.
+   */
+  private boolean covered(
+      String type, List<Pointcut> pointcuts, Method method, Class<?> userClass) {
+    Method probe = probes.get(type);
+    return probe != null
+        && pointcuts.stream()
+            .anyMatch(pointcut ->
+                matches(pointcut, probe, MethodSecurityProbes.class)
+                    && matches(pointcut, method, userClass));
   }
 
   /**

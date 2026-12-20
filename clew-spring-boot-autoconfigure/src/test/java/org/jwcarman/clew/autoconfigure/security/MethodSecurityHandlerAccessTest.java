@@ -456,7 +456,19 @@ class MethodSecurityHandlerAccessTest {
   @EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true, proxyTargetClass = true)
   static class MethodSecurity {}
 
+  /** Spring's default flags: pre/post only. */
+  @Configuration
+  @EnableMethodSecurity(proxyTargetClass = true)
+  static class DefaultFlags {}
+
   // ---------------------------------------------------------------- helpers
+
+  /** A context of {@code components} alone, with no proxy unless they declare one. */
+  private ApplicationContext bare(Class<?>... components) {
+    AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(components);
+    contexts.add(context);
+    return context;
+  }
 
   /** A context of {@code components} and the {@link MethodSecurity} proxy. */
   private ApplicationContext context(Class<?>... components) {
@@ -768,6 +780,45 @@ class MethodSecurityHandlerAccessTest {
       HandlerGate gate = gate(context, Handlers.class, "admin");
 
       assertThat(gate.invoke(call(context, Handlers.class, "admin"), () -> "ran")).isEqualTo("ran");
+    }
+  }
+
+  @Nested
+  class Proxy_coverage {
+
+    @Test
+    void pre_authorize_without_a_proxy_fails_startup() {
+      ApplicationContext context = bare(Handlers.class);
+
+      assertThatThrownBy(() -> gate(context, Handlers.class, "admin"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Handlers.class.getName() + ".admin carries @PreAuthorize,")
+          .hasMessageContaining("@EnableMethodSecurity (prePostEnabled must stay true)");
+    }
+
+    @Test
+    void secured_alone_under_the_default_proxy_fails_startup() {
+      ApplicationContext context = bare(DefaultFlags.class, Handlers.class);
+
+      assertThatThrownBy(() -> gate(context, Handlers.class, "secured"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Handlers.class.getName() + ".secured carries @Secured,")
+          .hasMessageContaining("@EnableMethodSecurity(securedEnabled = true),");
+    }
+
+    @Test
+    void roles_allowed_alone_under_the_default_proxy_fails_startup() {
+      ApplicationContext context = bare(DefaultFlags.class, Handlers.class);
+
+      assertThatThrownBy(() -> gate(context, Handlers.class, "rolesAllowed"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Handlers.class.getName() + ".rolesAllowed carries @RolesAllowed,")
+          .hasMessageContaining("@EnableMethodSecurity(jsr250Enabled = true),");
+    }
+
+    @Test
+    void an_unannotated_handler_needs_no_proxy() {
+      assertThat(gate(bare(Handlers.class), Handlers.class, "open")).isInstanceOf(CallerGate.class);
     }
   }
 

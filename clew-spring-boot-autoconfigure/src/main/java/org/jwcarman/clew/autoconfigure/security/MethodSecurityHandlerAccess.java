@@ -93,8 +93,10 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   /** Probed by name; {@code ClewRuntimeHints} lists it for a native image. */
   static final String ROLES_ALLOWED = "jakarta.annotation.security.RolesAllowed";
 
+  /** The JSR-250 annotation that admits everyone, by name: Jakarta Annotations is optional. */
   static final String PERMIT_ALL = "jakarta.annotation.security.PermitAll";
 
+  /** The JSR-250 annotation that refuses everyone, by name: Jakarta Annotations is optional. */
   static final String DENY_ALL = "jakarta.annotation.security.DenyAll";
 
   /** What a handler method is called when the access checks describe it. */

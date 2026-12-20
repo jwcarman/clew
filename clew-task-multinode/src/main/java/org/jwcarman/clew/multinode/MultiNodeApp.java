@@ -59,7 +59,10 @@ public class MultiNodeApp {
 
   public static final String USER_HEADER = "X-Test-User";
 
-  /** The property that makes every thread without a context read as signed in as bob. */
+  /**
+   * The property that makes every task-runner thread without a context read as signed in as bob;
+   * request threads are unaffected.
+   */
   public static final String STALE_CONTEXT = "multinode.stale-context";
 
   /** Whose context the stale one is. */

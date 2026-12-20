@@ -901,6 +901,23 @@ class AdvisorCoverageTest {
   }
 
   @Nested
+  class Unprobed_types {
+
+    @Test
+    void a_type_with_no_probe_counts_as_uncovered() {
+      Object bean = bean(PreAuthorizeOnMethod.class, EveryFlag.class);
+      Class<?> userClass = AopProxyUtils.ultimateTargetClass(bean);
+      Method method = handle(userClass);
+      Set<String> types = Set.of(PreAuthorize.class.getName(), "com.example.Audited");
+
+      assertThatThrownBy(() -> coverage.require(describe(bean), method, userClass, bean, types))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(describe(bean) + " carries @Audited,")
+          .hasMessageNotContaining("@PreAuthorize");
+    }
+  }
+
+  @Nested
   class Not_proxied {
 
     @Test
