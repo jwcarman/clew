@@ -38,6 +38,8 @@
              no rule is switched off. Sonar needs one non-empty source root, hence this pom. -->
         <sonar.sources>pom.xml</sonar.sources>
         <sonar.tests>src/main/java,src/test/java</sonar.tests>
+        <!-- A test fixture: the store modules' contract ITs exercise it, not PIT's unit tests. -->
+        <skipPitest>true</skipPitest>
     </properties>
 
     <dependencies>
