@@ -1,7 +1,8 @@
 -- clew's task table for MariaDB 10.6 or later, which clew-task-jdbc's JdbcTaskStore reads
 -- and writes. clew never runs this script: apply it with Flyway, Liquibase, spring.sql.init
--- or by hand before the application starts. It creates only what is missing, so it can run on
--- every startup (spring.sql.init.mode=always).
+-- or by hand before the application starts. It does nothing if the table exists, so it can run
+-- on every startup (spring.sql.init.mode=always), but it does not add an index to an existing
+-- table.
 --
 -- Another table name: replace clew_task throughout, index names included, and set
 -- clew.tasks.jdbc.table-name to the same name. Use letters, digits and underscore only.

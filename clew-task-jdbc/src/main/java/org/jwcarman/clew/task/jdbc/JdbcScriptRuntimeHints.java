@@ -13,20 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure.task.jdbc;
+package org.jwcarman.clew.task.jdbc;
 
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 
 /**
- * clew-task-jdbc's reference scripts, as resources of a native image. An application that applies
- * one with {@code spring.sql.init} names it by a classpath location Spring Boot's own hints do not
- * cover, so without this the image starts and fails to find the script. Registered through {@code
- * META-INF/spring/aot.factories}.
+ * This module's reference scripts, as resources of a native image. An application that applies one
+ * with {@code spring.sql.init} names it by a classpath location Spring Boot's own hints do not
+ * cover, so without this the image starts and fails to find the script. Registered through this
+ * module's {@code META-INF/spring/aot.factories}.
  */
 final class JdbcScriptRuntimeHints implements RuntimeHintsRegistrar {
 
-  /** The scripts, by the pattern {@link JdbcTaskTable#SCRIPT} names them with. */
+  /** The scripts, one per platform: {@code schema-postgresql.sql} and so on. */
   static final String SCRIPTS = "org/jwcarman/clew/task/jdbc/schema-*.sql";
 
   @Override

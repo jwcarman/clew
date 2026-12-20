@@ -36,6 +36,7 @@ import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration;
+import org.springframework.boot.jdbc.init.DataSourceScriptDatabaseInitializer;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import tools.jackson.databind.json.JsonMapper;
@@ -103,6 +104,17 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
             assertThat(context).hasSingleBean(TaskStore.class);
             assertThat(context.getBean(TaskStore.class)).isInstanceOf(InMemoryTaskStore.class);
           });
+    }
+
+    @Test
+    void the_store_is_created_after_the_database_is_initialized() {
+      withDataSource.run(context -> {
+        String[] initializers =
+            context.getBeanNamesForType(DataSourceScriptDatabaseInitializer.class);
+        assertThat(initializers).hasSize(1);
+        assertThat(context.getBeanFactory().getBeanDefinition("clewTaskStore").getDependsOn())
+            .contains(initializers[0]);
+      });
     }
 
     @Test
@@ -187,7 +199,9 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
       withoutTable.run(context ->
           assertThat(tableFailure(context))
               .hasMessageContaining("The JDBC task store's table 'clew_task' does not exist")
-              .hasMessageContaining("classpath:org/jwcarman/clew/task/jdbc/schema-h2.sql")
+              .hasMessageContaining(
+                  "spring.sql.init.mode=always and spring.sql.init.schema-locations="
+                      + "classpath:org/jwcarman/clew/task/jdbc/schema-h2.sql")
               .hasMessageContaining("clew.tasks.jdbc.table-name"));
     }
 

@@ -676,7 +676,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The JDBC task table is the application's to create. `clew-task-jdbc` ships one reference script
   each for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2, as
   `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`, to apply with Flyway, Liquibase,
-  `spring.sql.init` or by hand. Each creates only what is missing, so it can run on every startup.
+  `spring.sql.init` or by hand. Each can run on every startup: it does nothing if the table
+  exists (the PostgreSQL and H2 scripts also add a missing index).
   MariaDB uses `utf8mb4_nopad_bin` and MySQL `utf8mb4_0900_bin`, so both compare exactly, as
   PostgreSQL and H2 do. For another table name, edit the script and set
   `clew.tasks.jdbc.table-name` to match. The JDBC store is created after Spring Boot's database

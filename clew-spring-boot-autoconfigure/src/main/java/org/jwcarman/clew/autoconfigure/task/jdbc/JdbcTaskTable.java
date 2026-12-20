@@ -55,16 +55,17 @@ final class JdbcTaskTable {
 
   /** The message for a missing table on {@code platform}, a Spring Boot platform name. */
   static String missing(String platform, String tableName) {
+    String script = SCRIPT.formatted(SCRIPTED.contains(platform) ? platform : "<platform>");
     String create =
         SCRIPTED.contains(platform)
-            ? "Create it with " + SCRIPT.formatted(platform)
+            ? "Create it with " + script
             : "clew-task-jdbc has scripts for PostgreSQL, MySQL, MariaDB and H2 only; create it"
                 + " from one of them, "
-                + SCRIPT.formatted("<platform>");
-    return ("The JDBC task store's table '%s' does not exist. %s, through Flyway, Liquibase,"
-            + " spring.sql.init or by hand, or set clew.tasks.jdbc.table-name to the table you"
-            + " created.")
-        .formatted(tableName, create);
+                + script;
+    return ("The JDBC task store's table '%s' does not exist. %s, through Flyway, Liquibase or by"
+            + " hand, or with spring.sql.init.mode=always and spring.sql.init.schema-locations=%s;"
+            + " or set clew.tasks.jdbc.table-name to the table you created.")
+        .formatted(tableName, create, script);
   }
 
   private static String platform(DataSource dataSource) {

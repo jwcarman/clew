@@ -117,7 +117,8 @@ different prefixes.
 **JDBC.** The table is yours to create: clew never runs DDL. `clew-task-jdbc` ships one reference
 script per database, `org/jwcarman/clew/task/jdbc/schema-postgresql.sql`, `schema-mysql.sql`,
 `schema-mariadb.sql` or `schema-h2.sql`, to apply with Flyway, Liquibase, `spring.sql.init` or by
-hand. Each creates only what is missing, so it can run on every startup. With `spring.sql.init`:
+hand. Each can run on every startup: it does nothing if the table exists (the PostgreSQL and H2
+scripts also add a missing index). With `spring.sql.init`:
 
 ```properties
 spring.sql.init.mode=always

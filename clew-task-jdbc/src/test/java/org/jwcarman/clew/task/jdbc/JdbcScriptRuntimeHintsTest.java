@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure.task.jdbc;
+package org.jwcarman.clew.task.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,7 +33,7 @@ class JdbcScriptRuntimeHintsTest {
         .registerHints(hints, JdbcScriptRuntimeHintsTest.class.getClassLoader());
 
     for (String platform : new String[] {"postgresql", "mysql", "mariadb", "h2"}) {
-      String script = JdbcTaskTable.SCRIPT.formatted(platform).substring("classpath:".length());
+      String script = "org/jwcarman/clew/task/jdbc/schema-" + platform + ".sql";
       assertThat(getClass().getClassLoader().getResource(script)).isNotNull();
       assertThat(hints).matches(RuntimeHintsPredicates.resource().forResource(script));
     }

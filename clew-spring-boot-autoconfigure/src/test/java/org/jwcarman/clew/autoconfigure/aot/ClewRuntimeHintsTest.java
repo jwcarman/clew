@@ -152,15 +152,14 @@ class ClewRuntimeHintsTest {
                   .load(RuntimeHintsRegistrar.class)
                   .stream()
                   .map(registrar -> registrar.getClass().getName())
-                  .filter(name -> name.startsWith("org.jwcarman.clew."))
+                  .filter(name -> name.startsWith("org.jwcarman.clew.autoconfigure."))
                   .toList())
           .containsExactlyInAnyOrder(
               ClewRuntimeHints.class.getName(),
               "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2RuntimeHints",
               "org.jwcarman.clew.autoconfigure.security.MethodSecurityRuntimeHints",
               "org.jwcarman.clew.autoconfigure.stdio.StdioRuntimeHints",
-              "org.jwcarman.clew.autoconfigure.task.TaskStoreRuntimeHints",
-              "org.jwcarman.clew.autoconfigure.task.jdbc.JdbcScriptRuntimeHints");
+              "org.jwcarman.clew.autoconfigure.task.TaskStoreRuntimeHints");
     }
   }
 
