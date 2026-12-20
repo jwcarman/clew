@@ -737,7 +737,7 @@ class TaskConfigurationTest {
                       .withBean(Slow.class)
                       .run(context -> {
                         Heartbeat heartbeat = context.getBean(Heartbeat.class);
-                        try (Heartbeat.Handle _ =
+                        try (var _ =
                             heartbeat.every(
                                 Duration.ofMillis(10),
                                 () -> {
@@ -758,7 +758,7 @@ class TaskConfigurationTest {
             assertThat(event.getThrowableProxy().getClassName())
                 .isEqualTo(TickError.class.getName());
           });
-      assertThat(threadNames).allMatch(name -> name.startsWith("clew-heartbeat-"));
+      assertThat(threadNames).isNotEmpty().allMatch(name -> name.startsWith("clew-heartbeat-"));
     }
   }
 }
