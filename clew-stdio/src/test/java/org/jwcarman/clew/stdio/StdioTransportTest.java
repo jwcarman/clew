@@ -840,7 +840,7 @@ class StdioTransportTest {
       }
       try {
         unblock.await();
-      } catch (InterruptedException e) {
+      } catch (InterruptedException _) {
         Thread.currentThread().interrupt();
       }
       if (failOnUnblock.get()) {
@@ -856,7 +856,8 @@ class StdioTransportTest {
   }
 
   private void settle() throws InterruptedException {
-    Thread.sleep(300);
+    // Nothing signals that something did not happen; a bounded timed wait lets stray work surface.
+    assertThat(new CountDownLatch(1).await(300, TimeUnit.MILLISECONDS)).isFalse();
   }
 
   @Nested

@@ -249,8 +249,8 @@ class ResourceHandlersEdgesTest {
           withToken(json.getNodeFactory().stringNode("abc")));
 
       assertThat(sink.events()).hasSize(2);
-      assertThat(((JsonRpcNotification) sink.events().get(0)).params().toString())
-          .isEqualTo("{\"progressToken\":\"abc\",\"progress\":1.0,\"total\":2.0}");
+      assertThat(((JsonRpcNotification) sink.events().get(0)).params())
+          .hasToString("{\"progressToken\":\"abc\",\"progress\":1.0,\"total\":2.0}");
     }
 
     @Test

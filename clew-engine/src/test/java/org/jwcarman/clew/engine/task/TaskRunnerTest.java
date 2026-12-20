@@ -2936,7 +2936,8 @@ class TaskRunnerTest {
           }
         });
 
-        assertThatThrownBy(() -> single.handOff(unleased(ID), (task, ctx) -> RESULT))
+        TaskRecord failing = unleased(ID);
+        assertThatThrownBy(() -> single.handOff(failing, (task, ctx) -> RESULT))
             .isInstanceOf(IllegalStateException.class)
             .hasMessage(HookedStore.STORE_DOWN);
         TaskRecord next = single.handOff(unleased(OTHER), (task, ctx) -> RESULT);

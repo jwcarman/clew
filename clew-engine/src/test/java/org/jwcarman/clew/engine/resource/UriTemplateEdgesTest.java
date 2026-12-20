@@ -23,6 +23,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class UriTemplateEdgesTest {
@@ -94,25 +96,12 @@ class UriTemplateEdgesTest {
       assertThat(template.match("a://caf%c3%a9")).contains(Map.of("b", "café"));
     }
 
-    @Test
-    void a_non_hex_high_digit_is_malformed() {
+    @ParameterizedTest
+    @ValueSource(strings = {"a://x%G1", "a://x%1G", "a://x%4"})
+    void a_malformed_escape_does_not_match(String uri) {
       UriTemplate template = UriTemplate.parse("a://{b}");
 
-      assertThat(template.match("a://x%G1")).isEmpty();
-    }
-
-    @Test
-    void a_non_hex_low_digit_is_malformed() {
-      UriTemplate template = UriTemplate.parse("a://{b}");
-
-      assertThat(template.match("a://x%1G")).isEmpty();
-    }
-
-    @Test
-    void an_escape_cut_short_is_malformed() {
-      UriTemplate template = UriTemplate.parse("a://{b}");
-
-      assertThat(template.match("a://x%4")).isEmpty();
+      assertThat(template.match(uri)).isEmpty();
     }
 
     @Test

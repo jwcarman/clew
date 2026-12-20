@@ -124,7 +124,7 @@ class PromptHandlersEdgesTest {
       send("prompts/list", json.readTree("{}"), withToken(null));
       JsonNode result = ((JsonRpcResult) sink.responses().get(0)).result();
       return Stream.of(result.get("prompts"))
-          .flatMap(list -> list.valueStream())
+          .flatMap(JsonNode::valueStream)
           .filter(p -> p.get("name").asString().equals(name))
           .findFirst()
           .orElseThrow();
@@ -181,8 +181,8 @@ class PromptHandlersEdgesTest {
           withToken(json.getNodeFactory().stringNode("abc")));
 
       assertThat(sink.events()).hasSize(2);
-      assertThat(((JsonRpcNotification) sink.events().get(0)).params().toString())
-          .isEqualTo("{\"progressToken\":\"abc\",\"progress\":1.0,\"total\":2.0}");
+      assertThat(((JsonRpcNotification) sink.events().get(0)).params())
+          .hasToString("{\"progressToken\":\"abc\",\"progress\":1.0,\"total\":2.0}");
     }
 
     @Test
