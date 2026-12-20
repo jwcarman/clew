@@ -166,4 +166,27 @@ class RequestContextTest {
       assertThat(RequestContext.of(null).protocolVersion()).isNull();
     }
   }
+
+  @Nested
+  class Peer {
+
+    private final NetworkPeer peer = NetworkPeer.http("HTTP/1.1", "10.0.0.7", 51234);
+
+    @Test
+    void a_context_has_no_peer_unless_given_one() {
+      assertThat(RequestContext.of(META).peer()).isNull();
+      assertThat(new RequestContext(META, null, null, null).peer()).isNull();
+      assertThat(new RequestContext(META, null, null, null, true).peer()).isNull();
+    }
+
+    @Test
+    void with_peer_sets_it_and_the_other_withers_keep_it() {
+      RequestContext ctx = RequestContext.of(META).withPeer(peer);
+
+      assertThat(ctx.peer()).isSameAs(peer);
+      assertThat(ctx.withIdentity(ADA).peer()).isSameAs(peer);
+      assertThat(ctx.withParamHeaders(Map.of("r", "us")).peer()).isSameAs(peer);
+      assertThat(ctx.withoutHeaders().peer()).isSameAs(peer);
+    }
+  }
 }

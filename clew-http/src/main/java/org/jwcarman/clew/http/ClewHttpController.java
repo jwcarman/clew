@@ -32,6 +32,7 @@ import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.LogSafe;
+import org.jwcarman.clew.engine.NetworkPeer;
 import org.jwcarman.clew.engine.ProtocolVersions;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -227,7 +228,12 @@ public class ClewHttpController {
       context =
           RequestContext.of(RequestMeta.parse(request.params()))
               .withIdentity(identityOf(servletRequest))
-              .withParamHeaders(headerValidator.paramHeaders(headers));
+              .withParamHeaders(headerValidator.paramHeaders(headers))
+              .withPeer(
+                  NetworkPeer.http(
+                      servletRequest.getProtocol(),
+                      servletRequest.getRemoteAddr(),
+                      servletRequest.getRemotePort()));
     } catch (JsonRpcException e) {
       return writeError(response, HttpServletResponse.SC_BAD_REQUEST, request.id(), e);
     }

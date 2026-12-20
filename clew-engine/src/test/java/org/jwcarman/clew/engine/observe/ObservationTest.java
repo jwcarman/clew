@@ -50,6 +50,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.NetworkPeer;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -147,6 +148,56 @@ class ObservationTest {
       assertThat(high(context, "jsonrpc.request.id")).isEqualTo("7");
       assertThat(high(context, "mcp.resource.uri")).isNull();
       assertThat(context.getError()).isNull();
+    }
+
+    @Test
+    void an_http_peer_adds_network_protocol_name_and_version() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result(
+          "tools/call",
+          "{\"name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}",
+          server
+              .client(ObservedServer.PLAIN)
+              .withPeer(NetworkPeer.http("HTTP/1.1", "10.0.0.7", 51234)));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(low(context, "network.protocol.name")).isEqualTo("http");
+      assertThat(low(context, "network.protocol.version")).isEqualTo("1.1");
+      assertThat(low(context, "client.address")).isNull();
+      assertThat(high(context, "client.address")).isNull();
+      assertThat(high(context, "client.port")).isNull();
+    }
+
+    @Test
+    void stdio_has_no_network_protocol_keys() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result(
+          "tools/call",
+          "{\"name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}",
+          server.client(ObservedServer.PLAIN).withoutHeaders());
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(low(context, "network.protocol.name")).isNull();
+      assertThat(low(context, "network.protocol.version")).isNull();
+    }
+
+    @Test
+    void the_peer_reaches_the_context_with_its_client_only_when_recording_it() {
+      NetworkPeer peer = NetworkPeer.http("HTTP/2.0", "10.0.0.7", 51234);
+      ObservedServer off = server(TestObservationRegistry.create());
+      ObservedServer on =
+          new ObservedServer(new ClewObservations(TestObservationRegistry.create(), true), 1);
+      String params = "{\"name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}";
+
+      off.result("tools/call", params, off.client(ObservedServer.PLAIN).withPeer(peer));
+      on.result("tools/call", params, on.client(ObservedServer.PLAIN).withPeer(peer));
+
+      assertThat(last(off).getPeer().clientAddress()).isNull();
+      assertThat(last(off).getPeer().protocolVersion()).isEqualTo("2");
+      assertThat(last(on).getPeer().clientAddress()).isEqualTo("10.0.0.7");
+      assertThat(last(on).getPeer().clientPort()).isEqualTo(51234);
     }
 
     @Test

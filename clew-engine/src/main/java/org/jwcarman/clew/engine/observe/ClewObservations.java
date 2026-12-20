@@ -36,8 +36,10 @@ import tools.jackson.databind.JsonNode;
  * DefaultClewTaskObservationConvention}.
  *
  * @param registry the registry the observations are made in
+ * @param recordClientAddress whether a request's observation carries the client's address and port
+ *     (an IP address is personal data, so this is off unless the application asks for it)
  */
-public record ClewObservations(ObservationRegistry registry) {
+public record ClewObservations(ObservationRegistry registry, boolean recordClientAddress) {
 
   /** Observes nothing. */
   public static final ClewObservations NOOP = new ClewObservations(ObservationRegistry.NOOP);
@@ -51,6 +53,15 @@ public record ClewObservations(ObservationRegistry registry) {
   /** Requires the registry. */
   public ClewObservations {
     Objects.requireNonNull(registry, "registry");
+  }
+
+  /**
+   * Observations that do not record the client's address.
+   *
+   * @param registry the registry the observations are made in
+   */
+  public ClewObservations(ObservationRegistry registry) {
+    this(registry, false);
   }
 
   /** Whether nothing is observed: the registry is a no-op, or has no handler. */

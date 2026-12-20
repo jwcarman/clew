@@ -34,13 +34,16 @@ import org.jwcarman.clew.api.ClewIdentity;
  *     headers (SEP-2243) are an HTTP mechanism: when this is false, as over stdio, a tool's header
  *     requirements are not enforced. True for every context but one made by {@link
  *     #withoutHeaders()}
+ * @param peer the network peer the request came from; null if the transport has none, as stdio has
+ *     not
  */
 public record RequestContext(
     RequestMeta meta,
     ClewIdentity identity,
     Map<String, String> paramHeaders,
     Map<String, Object> attributes,
-    boolean carriesHeaders) {
+    boolean carriesHeaders,
+    NetworkPeer peer) {
 
   /** Defensively copies the maps, and reads a null identity as anonymous. */
   public RequestContext {
@@ -55,7 +58,25 @@ public record RequestContext(
       ClewIdentity identity,
       Map<String, String> paramHeaders,
       Map<String, Object> attributes) {
-    this(meta, identity, paramHeaders, attributes, true);
+    this(meta, identity, paramHeaders, attributes, true, null);
+  }
+
+  /**
+   * Creates a context with no network peer.
+   *
+   * @param meta the validated {@code _meta}, or null
+   * @param identity the caller's identity; null is treated as anonymous
+   * @param paramHeaders the raw {@code Mcp-Param-*} header values; null is treated as empty
+   * @param attributes transport-private attributes; null is treated as empty
+   * @param carriesHeaders whether the transport carries HTTP headers
+   */
+  public RequestContext(
+      RequestMeta meta,
+      ClewIdentity identity,
+      Map<String, String> paramHeaders,
+      Map<String, Object> attributes,
+      boolean carriesHeaders) {
+    this(meta, identity, paramHeaders, attributes, carriesHeaders, null);
   }
 
   /** Returns an unauthenticated context with no headers or attributes. */
@@ -73,7 +94,7 @@ public record RequestContext(
 
   /** Returns a copy with the given identity; null means anonymous. */
   public RequestContext withIdentity(ClewIdentity identity) {
-    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders);
+    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders, peer);
   }
 
   /**
@@ -82,7 +103,7 @@ public record RequestContext(
    * checked.
    */
   public RequestContext withParamHeaders(Map<String, String> paramHeaders) {
-    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders);
+    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders, peer);
   }
 
   /**
@@ -90,7 +111,17 @@ public record RequestContext(
    * Mcp-Param-*} values, and header requirements are not enforced for it.
    */
   public RequestContext withoutHeaders() {
-    return new RequestContext(meta, identity, Map.of(), attributes, false);
+    return new RequestContext(meta, identity, Map.of(), attributes, false, peer);
+  }
+
+  /**
+   * Returns a copy with the network peer the request came from.
+   *
+   * @param peer the peer; null for none
+   * @return the copy
+   */
+  public RequestContext withPeer(NetworkPeer peer) {
+    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders, peer);
   }
 
   /** Returns the protocol version declared for this request, or null if there is no meta. */

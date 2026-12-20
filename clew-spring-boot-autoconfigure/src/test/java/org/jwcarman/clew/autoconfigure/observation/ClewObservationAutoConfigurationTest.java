@@ -200,6 +200,17 @@ class ClewObservationAutoConfigurationTest {
     }
 
     @Test
+    void the_property_reaches_clew_observations() {
+      stdio("")
+          .run(context ->
+              assertThat(context.getBean(ClewObservations.class).recordClientAddress()).isFalse());
+      stdio("")
+          .withPropertyValues("clew.observability.record-client-address=true")
+          .run(context ->
+              assertThat(context.getBean(ClewObservations.class).recordClientAddress()).isTrue());
+    }
+
+    @Test
     void boots_registry_is_used_and_no_second_one_is_made() {
       stdio("")
           .withConfiguration(AutoConfigurations.of(ObservationAutoConfiguration.class))

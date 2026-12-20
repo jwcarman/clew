@@ -20,6 +20,7 @@ import io.micrometer.common.KeyValues;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationConvention;
 import java.util.List;
+import org.jwcarman.clew.engine.NetworkPeer;
 import org.jwcarman.clew.engine.ProtocolVersions;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.model.server.ProtocolVersion;
@@ -183,6 +184,13 @@ public class DefaultClewRequestObservationConvention
     String version = context.getProtocolVersion();
     if (version != null) {
       values = values.and(ProtocolVersions.isSupported(version) ? CURRENT_VERSION : OTHER_VERSION);
+    }
+    NetworkPeer peer = context.getPeer();
+    if (peer != null) {
+      values = values.and(NETWORK_PROTOCOL_NAME, peer.protocolName());
+      if (peer.protocolVersion() != null) {
+        values = values.and(NETWORK_PROTOCOL_VERSION, peer.protocolVersion());
+      }
     }
     return values.and(
         ClewRequestObservationContext.PIPE.equals(context.getNetworkTransport()) ? PIPE : TCP,

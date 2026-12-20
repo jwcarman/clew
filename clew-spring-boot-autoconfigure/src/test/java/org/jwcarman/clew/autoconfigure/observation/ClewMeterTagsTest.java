@@ -33,6 +33,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.engine.NetworkPeer;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext;
@@ -191,6 +192,32 @@ class ClewMeterTagsTest {
                 "clew.step.name",
                 "error");
       }
+    }
+
+    @Test
+    void opted_in_meters_still_carry_no_client_key() {
+      ClewObservations recording = new ClewObservations(registry, true);
+      NetworkPeer peer = NetworkPeer.http("HTTP/1.1", "10.0.0.7", 51234);
+      ClewRequestObservationContext context =
+          new ClewRequestObservationContext(
+              null,
+              new ClewRequestObservationContext.Subject("tools/call", null),
+              "7",
+              ProtocolVersion.CURRENT,
+              ADA,
+              ClewRequestObservationContext.TCP,
+              peer);
+      context.setTarget("echo");
+
+      recording.request(context).observe(() -> {});
+
+      Meter meter = meters.find(DURATION).timer();
+      assertThat(tagKeys(meter))
+          .contains("network.protocol.name", "network.protocol.version")
+          .doesNotContain("client.address", "client.port");
+      assertThat(ClewMeterTags.keysByMeter().get(DURATION))
+          .doesNotContain("client.address", "client.port");
+      assertThat(meters.scrape()).doesNotContain("10.0.0.7").doesNotContain("51234");
     }
 
     @Test

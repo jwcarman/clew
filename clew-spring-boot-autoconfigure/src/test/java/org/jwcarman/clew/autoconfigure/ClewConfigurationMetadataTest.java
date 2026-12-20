@@ -112,7 +112,8 @@ class ClewConfigurationMetadataTest {
               "clew.tasks.max-active-per-owner",
               "clew.banner.enabled",
               "clew.tools.validate-input",
-              "clew.tools.validate-output");
+              "clew.tools.validate-output",
+              "clew.observability.record-client-address");
       assertThat(properties.get("clew.tasks.ttl").get("defaultValue").asString()).isEqualTo("1h");
       assertThat(properties.get("clew.tasks.poll-interval").get("defaultValue").asString())
           .isEqualTo("1s");
@@ -216,6 +217,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addComponents(expected, "clew.banner.", ClewProperties.Banner.class);
       addComponents(expected, "clew.tools.", ClewProperties.Tools.class);
+      addComponents(expected, "clew.observability.", ClewProperties.Observability.class);
       addComponents(expected, "clew.oauth2.", ClewOAuth2Properties.class);
       addComponents(expected, "clew.stdio.", ClewStdioProperties.class);
 
@@ -306,6 +308,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.tasks.jdbc.", ClewJdbcTaskStoreProperties.class);
       addTypes(expected, "clew.banner.", ClewProperties.Banner.class);
       addTypes(expected, "clew.tools.", ClewProperties.Tools.class);
+      addTypes(expected, "clew.observability.", ClewProperties.Observability.class);
       addTypes(expected, "clew.oauth2.", ClewOAuth2Properties.class);
       addTypes(expected, "clew.stdio.", ClewStdioProperties.class);
 

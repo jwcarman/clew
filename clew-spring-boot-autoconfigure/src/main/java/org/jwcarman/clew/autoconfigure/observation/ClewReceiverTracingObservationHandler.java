@@ -23,6 +23,7 @@ import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.handler.PropagatingReceiverTracingObservationHandler;
 import io.micrometer.tracing.propagation.Propagator;
 import java.util.List;
+import org.jwcarman.clew.engine.NetworkPeer;
 import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import tools.jackson.databind.JsonNode;
 
@@ -43,6 +44,9 @@ final class ClewReceiverTracingObservationHandler
    * W3C baggage: it carries no parent, so a {@code _meta} with only baggage keeps the ambient one.
    */
   private static final String BAGGAGE = "baggage";
+
+  private static final String CLIENT_ADDRESS = "client.address";
+  private static final String CLIENT_PORT = "client.port";
 
   /** The propagator's fields other than baggage: the ones a parent comes from. */
   private final List<String> traceContextFields;
@@ -70,6 +74,21 @@ final class ClewReceiverTracingObservationHandler
       return builder.addLink(new Link(ambient));
     }
     return builder;
+  }
+
+  /**
+   * Adds {@code client.address} and {@code client.port} when the engine recorded the client. They
+   * go on the span only, never through a key value, so no meter can take them as tags, and the port
+   * is an integer.
+   */
+  @Override
+  public void tagSpan(ClewRequestObservationContext context, Span span) {
+    super.tagSpan(context, span);
+    NetworkPeer peer = context.getPeer();
+    if (peer != null && peer.clientAddress() != null) {
+      span.tag(CLIENT_ADDRESS, peer.clientAddress());
+      span.tag(CLIENT_PORT, (long) peer.clientPort());
+    }
   }
 
   /** Whether the request's {@code _meta} has any of the propagator's trace-context fields. */

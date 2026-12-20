@@ -231,7 +231,7 @@ public final class ClewEngine {
    * The observation context of a request: the registered method and target only, and the
    * client-sent strings sanitised.
    */
-  private static ClewRequestObservationContext observedRequest(
+  private ClewRequestObservationContext observedRequest(
       JsonRpcRequest request, RequestContext ctx, MethodHandler handler, String requestId) {
     JsonNode params = request.params();
     JsonNode uri =
@@ -249,7 +249,16 @@ public final class ClewEngine {
         ctx.identity(),
         ctx.carriesHeaders()
             ? ClewRequestObservationContext.TCP
-            : ClewRequestObservationContext.PIPE);
+            : ClewRequestObservationContext.PIPE,
+        observedPeer(ctx.peer()));
+  }
+
+  /** The peer an observation sees: the client's address and port only if they are recorded. */
+  private NetworkPeer observedPeer(NetworkPeer peer) {
+    if (peer == null || observations.recordClientAddress()) {
+      return peer;
+    }
+    return peer.withoutClient();
   }
 
   /**

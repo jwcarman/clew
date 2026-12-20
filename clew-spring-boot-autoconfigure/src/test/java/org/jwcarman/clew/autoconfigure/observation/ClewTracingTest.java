@@ -435,6 +435,73 @@ class ClewTracingTest {
   }
 
   @Nested
+  class Client_address {
+
+    private static final AttributeKey<String> ADDRESS = AttributeKey.stringKey("client.address");
+    private static final AttributeKey<Long> PORT = AttributeKey.longKey("client.port");
+
+    @Test
+    void the_http_span_has_network_protocol_name_and_version() {
+      traced()
+          .run(context -> {
+            post(mockMvc(context), CALL);
+
+            SpanData span = one(context.getBean(InMemorySpanExporter.class), TOOL_SPAN);
+            assertThat(span.getAttributes().get(AttributeKey.stringKey("network.protocol.name")))
+                .isEqualTo("http");
+            assertThat(span.getAttributes().get(AttributeKey.stringKey("network.protocol.version")))
+                .isEqualTo("1.1");
+          });
+    }
+
+    @Test
+    void off_by_default_no_client_attributes() {
+      traced()
+          .run(context -> {
+            post(mockMvc(context), CALL);
+
+            SpanData span = one(context.getBean(InMemorySpanExporter.class), TOOL_SPAN);
+            assertThat(span.getAttributes().get(ADDRESS)).isNull();
+            assertThat(span.getAttributes().get(PORT)).isNull();
+            assertThat(span.getAttributes().get(AttributeKey.stringKey("client.port"))).isNull();
+          });
+    }
+
+    @Test
+    void opted_in_the_span_has_client_address_and_an_integer_port() {
+      traced()
+          .withPropertyValues("clew.observability.record-client-address=true")
+          .run(context -> {
+            post(mockMvc(context), CALL);
+
+            SpanData span = one(context.getBean(InMemorySpanExporter.class), TOOL_SPAN);
+            assertThat(span.getAttributes().get(ADDRESS)).isEqualTo("127.0.0.1");
+            assertThat(span.getAttributes().get(PORT)).isNotNull();
+            assertThat(span.getAttributes().get(AttributeKey.stringKey("client.port"))).isNull();
+          });
+    }
+
+    @Test
+    void opted_in_stdio_still_has_no_client_attributes() {
+      tracedStdio()
+          .withPropertyValues("clew.observability.record-client-address=true")
+          .run(context -> {
+            serve(context, CALL);
+
+            SpanData span = one(context.getBean(InMemorySpanExporter.class), TOOL_SPAN);
+            assertThat(span.getAttributes().get(ADDRESS)).isNull();
+            assertThat(span.getAttributes().get(PORT)).isNull();
+            assertThat(span.getAttributes().get(AttributeKey.stringKey("network.protocol.name")))
+                .isNull();
+            assertThat(span.getAttributes().get(AttributeKey.stringKey("network.protocol.version")))
+                .isNull();
+            assertThat(span.getAttributes().get(AttributeKey.stringKey("network.transport")))
+                .isEqualTo("pipe");
+          });
+    }
+  }
+
+  @Nested
   class Stdio {
 
     @Test

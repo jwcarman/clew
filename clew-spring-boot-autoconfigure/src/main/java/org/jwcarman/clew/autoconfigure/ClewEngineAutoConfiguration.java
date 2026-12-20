@@ -267,8 +267,11 @@ public class ClewEngineAutoConfiguration {
    * the registry sees them.
    */
   @Bean
-  ClewObservations clewObservations(ObjectProvider<ObservationRegistry> registry) {
-    return new ClewObservations(registry.getIfAvailable(() -> ObservationRegistry.NOOP));
+  ClewObservations clewObservations(
+      ObjectProvider<ObservationRegistry> registry, ClewProperties properties) {
+    return new ClewObservations(
+        registry.getIfAvailable(() -> ObservationRegistry.NOOP),
+        properties.observability().recordClientAddress());
   }
 
   /** What every round needs, whether it is a replayed request's or a task's. */
