@@ -1207,7 +1207,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void the_method_security_probes_are_introspected_in_an_image() {
-      assertThat(ProbedNames.introspected()).contains(MethodSecurityProbes.NAME);
+      assertThat(ProbedNames.introspected()).contains(MethodSecurityProbes.class.getName());
     }
   }
 }

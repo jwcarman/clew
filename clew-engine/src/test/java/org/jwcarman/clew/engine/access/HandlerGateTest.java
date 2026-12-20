@@ -149,7 +149,7 @@ class HandlerGateTest {
   class Closed_gate {
 
     @Test
-    void gate_can_refuse_before_the_body_runs() {
+    void an_exception_from_the_gate_propagates_before_the_body_runs() {
       Handlers bean = new Handlers();
       IllegalStateException refusal = new IllegalStateException("no");
       HandlerInvoker invoker =

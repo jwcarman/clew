@@ -109,10 +109,9 @@ final class MethodSecurityGate implements HandlerGate {
   }
 
   /**
-   * The visibility check, for a list, a resource read or a completion. A check that fails rather
-   * than decides hides this entry from the caller with a WARN naming the handler, and never the
-   * failure's message, which may carry what the expression read; the rest of the list is still
-   * answered.
+   * The visibility check, for a list or a resource read. A check that fails rather than decides
+   * hides this entry from the caller with a WARN naming the handler, and never the failure's
+   * message, which may carry what the expression read; the rest of the list is still answered.
    */
   @Override
   public boolean permits(ClewIdentity caller) {

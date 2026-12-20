@@ -131,6 +131,9 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   private final SecurityAnnotationScanner<Secured> securedScanner =
       SecurityAnnotationScanners.requireUnique(Secured.class);
 
+  private final SecurityAnnotationScanner<HandleAuthorizationDenied> handleDenialScanner =
+      SecurityAnnotationScanners.requireUnique(HandleAuthorizationDenied.class);
+
   private final SecurityAnnotationScanner<AuthorizeReturnObject> returnObjectScanner =
       SecurityAnnotationScanners.requireUnique(AuthorizeReturnObject.class);
 
@@ -310,11 +313,8 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
    * and gets that value rather than a missing handler. A completion never calls the handler, so it
    * still asks every check ({@link MethodSecurityGate#permitsWithoutCalling}).
    */
-  private static boolean handlesDenial(Method method, Class<?> userClass) {
-    return MergedAnnotations.from(method, SearchStrategy.TYPE_HIERARCHY)
-            .isPresent(HandleAuthorizationDenied.class)
-        || MergedAnnotations.from(userClass, SearchStrategy.TYPE_HIERARCHY)
-            .isPresent(HandleAuthorizationDenied.class);
+  private boolean handlesDenial(Method method, Class<?> userClass) {
+    return handleDenialScanner.scan(method, userClass) != null;
   }
 
   /**

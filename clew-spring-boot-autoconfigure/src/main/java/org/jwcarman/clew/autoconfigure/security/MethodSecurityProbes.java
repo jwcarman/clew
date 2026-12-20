@@ -31,9 +31,6 @@ import org.springframework.security.access.prepost.PreFilter;
  */
 final class MethodSecurityProbes {
 
-  /** This class's name, for its native-image hint. */
-  static final String NAME = MethodSecurityProbes.class.getName();
-
   private MethodSecurityProbes() {}
 
   @PreAuthorize("true")

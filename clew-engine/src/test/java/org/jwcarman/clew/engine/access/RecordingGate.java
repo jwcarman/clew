@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewIdentity;
 
-/** A closed gate that records what it is asked, and can be told to refuse the call. */
+/** A closed gate that records what it is asked, and can be told to throw instead of proceeding. */
 public final class RecordingGate implements HandlerGate {
 
   /** One call the gate ran around: who called, and whether it was a step of a task. */

@@ -689,7 +689,6 @@ class AdvisorCoverageTest {
       assertThat(ReflectionUtils.findMethod(MethodSecurityProbes.class, "none").getAnnotations())
           .isEmpty();
       assertThat(MethodSecurityProbes.class.getAnnotations()).isEmpty();
-      assertThat(MethodSecurityProbes.NAME).isEqualTo(MethodSecurityProbes.class.getName());
     }
   }
 

@@ -39,8 +39,9 @@ import org.springframework.security.core.context.SecurityContextHolderStrategy;
  *       thread inherited.
  * </ul>
  *
- * <p>A refusal is published through the application's {@link AuthorizationEventPublisher}, as
- * Spring's method-security interceptors publish theirs, when it has one.
+ * <p>A refusal at call start is published through the application's {@link
+ * AuthorizationEventPublisher}, as Spring's method-security interceptors publish theirs, when it
+ * has one.
  */
 final class Callers {
 

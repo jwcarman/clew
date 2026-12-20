@@ -134,7 +134,8 @@ public class ClewEngineAutoConfiguration {
 
   /**
    * The prefix of each task execution's virtual thread name, followed by a counter. Public so a
-   * test harness can tell a task's runner thread from a request's.
+   * test harness can tell a task's runner thread from a request's. Not part of clew's API; it may
+   * change without notice.
    */
   public static final String TASK_THREAD_PREFIX = "clew-task-";
 
