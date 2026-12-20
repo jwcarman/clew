@@ -224,8 +224,8 @@ either, `tools/call` fails with JSON-RPC error -32000 "Too many active tasks" an
 stored. A node counts the task starts it has in flight along with the stored tasks, so calls on one
 node never pass a cap; calls racing on other nodes at the same instant can, by about one per node.
 The caps bound active tasks only: a finished task is not counted and stays in the store until its
-ttl, journal and all. They are no substitute for authentication or rate limiting, so put task
-tools behind one.
+ttl, journal and all. They are no substitute for authentication or
+[rate limiting](security.md#rate-limiting), so put task tools behind one.
 
 ### Expiry
 
