@@ -104,12 +104,13 @@
                             <!-- The container image (examples/everything/test-images.sh):
                                  spring-boot:build-image with -DskipNativeBuild=true, so the
                                  Paketo builder compiles the native image from the AOT-processed
-                                 jar and the host needs no GraalVM. The builder is pinned; its own
-                                 default run image is not the tiny one, so that is named too. -->
+                                 jar and the host needs no GraalVM. The builder and run image are
+                                 pinned, and bumped together by hand (the builder's own default run
+                                 image is the unpinned, non-tiny ubuntu-resolute-run). -->
                             <image>
                                 <name>ghcr.io/jwcarman/clew-everything-stdio:${everything.image.tag}</name>
                                 <builder>paketobuildpacks/ubuntu-resolute-builder:0.1.90</builder>
-                                <runImage>paketobuildpacks/ubuntu-resolute-run-tiny</runImage>
+                                <runImage>paketobuildpacks/ubuntu-resolute-run-tiny:0.0.66</runImage>
                                 <env>
                                     <BP_NATIVE_IMAGE>true</BP_NATIVE_IMAGE>
                                     <BP_JVM_VERSION>25</BP_JVM_VERSION>
