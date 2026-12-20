@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.http;
 
+import io.micrometer.context.ContextSnapshot;
 import io.micrometer.context.ContextSnapshotFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,6 +35,7 @@ import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ProtocolVersions;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -228,51 +230,61 @@ public class ClewHttpController {
     result.onTimeout(lifecycle::close);
     result.onError(_ -> lifecycle.close());
     HttpResponseSink sink = new HttpResponseSink(result, codec, lifecycle, timeout, startNanos);
-    start(() -> run(request, context, sink, lifecycle));
+    // A snapshot of the servlet thread's context: every ThreadLocal registered with Micrometer's
+    // context-propagation, such as the security context, the current observation and the MDC when
+    // their libraries register them. The request thread restores it.
+    ContextSnapshot snapshot = snapshots.captureAll();
+    threads.newThread(() -> run(snapshot, request, context, sink, lifecycle)).start();
     return result;
   }
 
   /**
-   * Runs {@code task} on a new virtual thread named {@code clew-request-N}, inside a snapshot of
-   * the calling (servlet) thread's context: every {@code ThreadLocal} registered with Micrometer's
-   * context-propagation, such as the security context, the current observation and the MDC when
-   * their libraries register them.
-   */
-  private void start(Runnable task) {
-    threads.newThread(snapshots.captureAll().wrap(task)).start();
-  }
-
-  /**
-   * Runs the request on its own thread. The engine sends its one response; the exchange is then
-   * completed, however the engine returned.
+   * Runs the request on its own thread, named {@code clew-request-N}, inside {@code snapshot}. Once
+   * the engine is entered it sends the one response, and the exchange is then completed however the
+   * engine returned. A failure before that, restoring the snapshot, gets an internal error here,
+   * since nothing else would answer it.
    */
   private void run(
+      ContextSnapshot snapshot,
       JsonRpcRequest request,
       RequestContext context,
       HttpResponseSink sink,
       RequestLifecycle lifecycle) {
-    try {
-      handle(request, context, sink, lifecycle);
+    boolean entered = false;
+    try (var _ = snapshot.setThreadLocals()) {
+      lifecycle.bind();
+      entered = true;
+      try {
+        engine.handle(request, context, sink);
+      } finally {
+        lifecycle.finish();
+        sink.complete();
+      }
     } catch (RuntimeException | Error e) {
       // Logged here, not left to the thread's uncaught-exception handler, which bypasses SLF4J.
       LOG.error("Request thread for {} failed", LogSafe.clientString(request.method()), e);
+      if (!entered) {
+        answerUnentered(request, sink);
+      }
       if (e instanceof VirtualMachineError fatal) {
         throw fatal;
       }
     }
   }
 
-  private void handle(
-      JsonRpcRequest request,
-      RequestContext context,
-      HttpResponseSink sink,
-      RequestLifecycle lifecycle) {
-    lifecycle.bind();
+  /** Answers a request that failed before the engine was entered, which owns every other answer. */
+  private void answerUnentered(JsonRpcRequest request, HttpResponseSink sink) {
     try {
-      engine.handle(request, context, sink);
-    } finally {
-      lifecycle.finish();
+      sink.respond(
+          engine.withServerInfo(
+              new JsonRpcError(
+                  request.id(),
+                  ErrorCodes.INTERNAL_ERROR,
+                  ErrorCodes.INTERNAL_ERROR_MESSAGE,
+                  null)));
       sink.complete();
+    } catch (RuntimeException e) {
+      LOG.error("Request {} could not be answered", LogSafe.clientString(request.method()), e);
     }
   }
 

@@ -28,6 +28,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
 import io.micrometer.context.ContextRegistry;
+import io.micrometer.context.ThreadLocalAccessor;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
@@ -895,6 +896,50 @@ class ClewHttpControllerTest {
         assertThat(body(response).path("result").path("inherited").isNull()).isTrue();
       } finally {
         INHERITED.remove();
+      }
+    }
+
+    @Test
+    void a_context_that_fails_to_restore_gets_an_internal_error_with_no_timeout() throws Exception {
+      String failingKey = "clew.test.failing";
+      ContextRegistry.getInstance()
+          .registerThreadLocalAccessor(
+              new ThreadLocalAccessor<String>() {
+                @Override
+                public Object key() {
+                  return failingKey;
+                }
+
+                @Override
+                public String getValue() {
+                  return "captured";
+                }
+
+                @Override
+                public void setValue(String value) {
+                  throw new IllegalStateException("cannot restore the context");
+                }
+
+                @Override
+                public void setValue() {
+                  // Nothing to clear.
+                }
+              });
+      try {
+        ClewHttpSettings noTimeout = new ClewHttpSettings(List.of(), MAX_BYTES, Duration.ZERO);
+
+        MockHttpServletResponse response = exchange(mvc(noTimeout), greet());
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(body(response).path("id").asInt()).isEqualTo(1);
+        assertThat(body(response).path("error").path("code").asInt())
+            .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+        assertThat(logs.list)
+            .anyMatch(event ->
+                event.getLevel() == Level.ERROR
+                    && event.getFormattedMessage().contains("tools/call"));
+      } finally {
+        ContextRegistry.getInstance().removeThreadLocalAccessor(failingKey);
       }
     }
   }
