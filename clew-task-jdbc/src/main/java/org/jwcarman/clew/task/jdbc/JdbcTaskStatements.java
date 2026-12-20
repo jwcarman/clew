@@ -22,6 +22,7 @@ import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.JOURNAL;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.LAST_UPDATED_AT;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.LEASE_EXPIRES_AT;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.LEASE_OWNER;
+import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.LEASE_TOKEN;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.NAMES;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OUTCOME;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.OWNER;
@@ -58,15 +59,29 @@ final class JdbcTaskStatements {
   private static final String BY_ID = WHERE + TASK_ID + SET + AND;
 
   /** Clears the lease. */
-  private static final String RELEASE = LEASE_OWNER + TO_NULL + COMMA + LEASE_EXPIRES_AT + TO_NULL;
+  private static final String RELEASE =
+      LEASE_OWNER + TO_NULL + COMMA + LEASE_EXPIRES_AT + TO_NULL + COMMA + LEASE_TOKEN + TO_NULL;
+
+  /** Takes a lease's owner, deadline and token: sets the lease. */
+  private static final String LEASE =
+      LEASE_OWNER + SET + COMMA + LEASE_EXPIRES_AT + SET + COMMA + LEASE_TOKEN + SET;
 
   /** Clears the input. */
   private static final String FORGET =
       PENDING_KEY + TO_NULL + COMMA + PENDING_REQUEST + TO_NULL + COMMA + INPUT_RESPONSES + TO_NULL;
 
-  /** Takes the held lease's owner and deadline: the fence of a running task's writes. */
+  /** Takes the held lease's owner, deadline and token: the fence of a running task's writes. */
   private static final String HELD =
-      state(TaskState.WORKING) + AND + LEASE_OWNER + SET + AND + LEASE_EXPIRES_AT + SET;
+      state(TaskState.WORKING)
+          + AND
+          + LEASE_OWNER
+          + SET
+          + AND
+          + LEASE_EXPIRES_AT
+          + SET
+          + AND
+          + LEASE_TOKEN
+          + SET;
 
   /** Takes now: the task has not expired. */
   private static final String LIVE = EXPIRES_AT + " > ?";
@@ -95,7 +110,6 @@ final class JdbcTaskStatements {
 
   final String insert;
   final String select;
-  final String selectLive;
   final String claim;
   final String renewLease;
   final String recordJournal;
@@ -141,7 +155,6 @@ final class JdbcTaskStatements {
             + String.join(COMMA, Collections.nCopies(NAMES.size(), "?"))
             + ")";
     select = "SELECT " + columns + " FROM " + tableName + WHERE + TASK_ID + SET;
-    selectLive = select + AND + LIVE;
     // The attempts are set first: MySQL and MariaDB assign left to right, each assignment seeing
     // the ones before it, so the old lease must still be in place when it is counted.
     claim =
@@ -153,17 +166,13 @@ final class JdbcTaskStatements {
             + LEASE_EXPIRES_AT
             + " IS NULL THEN 0 ELSE 1 END"
             + COMMA
-            + LEASE_OWNER
-            + SET
-            + COMMA
-            + LEASE_EXPIRES_AT
-            + SET
+            + LEASE
             + COMMA
             + LAST_UPDATED_AT
             + SET
             + BY_ID
             + ABANDONED;
-    renewLease = update + LEASE_OWNER + SET + COMMA + LEASE_EXPIRES_AT + SET + BY_ID + HELD;
+    renewLease = update + LEASE + BY_ID + HELD;
     recordJournal = update + JOURNAL + SET + BY_ID + HELD;
     reportStatus = update + STATUS_MESSAGE + SET + COMMA + LAST_UPDATED_AT + SET + BY_ID + HELD;
     complete =
@@ -207,11 +216,7 @@ final class JdbcTaskStatements {
             + INPUT_RESPONSES
             + SET
             + COMMA
-            + LEASE_OWNER
-            + SET
-            + COMMA
-            + LEASE_EXPIRES_AT
-            + SET
+            + LEASE
             + BY_ID
             + state(TaskState.INPUT_REQUIRED)
             + AND

@@ -74,7 +74,7 @@ class PostgresTaskStoreContractIT extends JdbcTaskStoreContract {
             TakeoverPolicy.RESUME,
             now,
             Duration.ofHours(1));
-    Lease lease = new Lease("node-a", now.plusSeconds(30));
+    Lease lease = new Lease("node-a", now.plusSeconds(30), "token-1");
     TaskRecord task =
         TaskRecord.of("nul", "exec-nul", request, JsonNodeFactory.instance.arrayNode())
             .withLease(lease);

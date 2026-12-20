@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -80,6 +79,7 @@ import tools.jackson.databind.node.ObjectNode;
 public abstract class TaskStoreContract {
 
   private static final String TASK_ID = "task-1";
+  private static final String TOKEN = "token-1";
   private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
 
   /** An integral claim beyond {@code Long}'s range. */
@@ -115,13 +115,12 @@ public abstract class TaskStoreContract {
   protected abstract TaskStore store();
 
   /**
-   * Returns the clock the contract builds its records from; the system UTC clock by default. An
-   * override must return the very clock the store under test uses: a store may judge expiry on
-   * reads by its own clock (the JDBC store does), so tasks built from another clock may read as
-   * expired, or not, when the contract expects otherwise.
+   * Whether the store's backend deletes a task by itself once its ttl is up (Redis key expiry), so
+   * that {@link TaskStore#get} may find an expired task absent; false by default, for a store that
+   * keeps every task until its own sweep deletes it.
    */
-  protected Clock clock() {
-    return Clock.systemUTC();
+  protected boolean expiresKeysItself() {
+    return false;
   }
 
   /**
@@ -132,10 +131,10 @@ public abstract class TaskStoreContract {
    */
   protected abstract void sweep();
 
-  /** When the test's tasks were created, read once from {@link #clock()}. */
+  /** When the test's tasks were created: the time the test first asks, to the millisecond. */
   private Instant start() {
     if (start == null) {
-      start = clock().instant().truncatedTo(ChronoUnit.MILLIS);
+      start = Instant.now().truncatedTo(ChronoUnit.MILLIS);
     }
     return start;
   }
@@ -145,9 +144,9 @@ public abstract class TaskStoreContract {
     return start().plusSeconds(seconds);
   }
 
-  /** A lease, built as a store builds one. */
+  /** A lease of the one claim the tests share: every lease has the same token. */
   private static Lease lease(String owner, Instant expiresAt) {
-    return Lease.builder().owner(owner).expiresAt(expiresAt).build();
+    return new Lease(owner, expiresAt, TOKEN);
   }
 
   /** A phase, built as a store builds one. */
@@ -161,9 +160,8 @@ public abstract class TaskStoreContract {
         .build();
   }
 
-  /** Active counts, built as a store builds them. */
   private static ActiveCounts counts(long owner, long total) {
-    return ActiveCounts.builder().owner(owner).total(total).build();
+    return new ActiveCounts(owner, total);
   }
 
   private Lease own() {
@@ -508,8 +506,8 @@ public abstract class TaskStoreContract {
               .attributes(TaskIdentity.attributes(ClewIdentity.ANONYMOUS, WIRE))
               .build();
 
-      store().create(working.toBuilder().request(request).build());
-      store().create(anonymous.toBuilder().request(anonymousRequest).build());
+      store().create(working.withRequest(request));
+      store().create(anonymous.withRequest(anonymousRequest));
 
       TaskRequest read = store().get(TASK_ID).orElseThrow().request();
       assertThat(read.owner()).isEqualTo(caller.key());
@@ -531,7 +529,7 @@ public abstract class TaskStoreContract {
       TaskRequest request = working.request();
       TaskRequest bare =
           request.toBuilder().attributes(JsonNodeFactory.instance.objectNode()).build();
-      TaskRecord task = working.toBuilder().request(bare).attempts(0).build();
+      TaskRecord task = working.withRequest(bare).withAttempts(0);
 
       store().create(task);
 
@@ -802,6 +800,28 @@ public abstract class TaskStoreContract {
       assertThat(store().renewLease(TASK_ID, own(), lease(NODE_A, at(50)))).isFalse();
 
       assertStored(before);
+    }
+
+    /** The owner's lease with the same deadline and another token, another claim's, is refused. */
+    @Test
+    void a_lease_with_another_token_is_refused() {
+      TaskRecord before = stored(leased(own()));
+      Lease anotherClaim = new Lease(NODE_A, own().expiresAt(), "token-2");
+
+      assertThat(store().renewLease(TASK_ID, anotherClaim, next())).isFalse();
+
+      assertStored(before);
+    }
+
+    /** The renewed lease is stored whole, its token included. */
+    @Test
+    void the_next_leases_token_is_stored() {
+      TaskRecord before = stored(leased(own()));
+      Lease anotherToken = new Lease(NODE_A, at(40), "token-2");
+
+      assertThat(store().renewLease(TASK_ID, own(), anotherToken)).isTrue();
+
+      assertStored(before.withLease(anotherToken));
     }
 
     /** A task with no lease is not renewed. */
@@ -1510,9 +1530,7 @@ public abstract class TaskStoreContract {
     /** A working task of {@code owner} whose ttl is a minute: it has expired at {@code at(60)}. */
     private TaskRecord shortLived(String taskId, String owner) {
       TaskRecord task = working(taskId, owner);
-      return task.toBuilder()
-          .request(task.request().toBuilder().ttl(Duration.ofMinutes(1)).build())
-          .build();
+      return task.withRequest(task.request().toBuilder().ttl(Duration.ofMinutes(1)).build());
     }
 
     /** An empty store counts nothing. */
@@ -1733,31 +1751,55 @@ public abstract class TaskStoreContract {
     }
   }
 
-  /** Expired tasks: absent to every read and every owner's operation, and swept safely. */
+  /**
+   * Expired tasks: read as stored (the caller judges expiry), refused by every owner's operation,
+   * and swept safely.
+   */
   @Nested
   class Expiry {
 
-    /** A task created long enough before now, by the store's clock, that its ttl is up. */
+    /** A task created long enough before the test that its ttl is up. */
     private TaskRecord expired(String taskId) {
       TaskRecord task = waiting(taskId, ALICE, KEY);
       TaskRequest request = task.request();
       TaskRequest old = request.toBuilder().createdAt(start().minus(TTL).minusSeconds(60)).build();
-      return task.toBuilder().request(old).lease(null).attempts(1).build();
+      return task.withRequest(old).withLease(null).withAttempts(1);
     }
 
     /**
-     * A task whose ttl is up, by the store's own clock, is absent: a read finds nothing, and it can
-     * be neither resumed nor cancelled, as if it had never been.
+     * {@link TaskStore#get} judges no expiry: it returns an expired task as stored. A backend that
+     * expires keys by itself may have deleted it already, so there the task is absent or as stored.
      */
     @Test
-    void an_expired_task_is_absent() {
-      stored(expired(TASK_ID));
-      Instant now = clock().instant();
+    void get_returns_an_expired_task_unless_the_backend_expires_keys_itself() {
+      TaskRecord task = stored(expired(TASK_ID));
 
-      assertThat(store().get(TASK_ID)).isEmpty();
+      Optional<List<Object>> read = store().get(TASK_ID).map(TaskStoreContract::content);
+
+      if (expiresKeysItself()) {
+        assertThat(read)
+            .satisfiesAnyOf(
+                found -> assertThat(found).isEmpty(),
+                found -> assertThat(found).contains(content(task)));
+      } else {
+        assertThat(read).contains(content(task));
+      }
+    }
+
+    /**
+     * A task whose ttl is up at the {@code now} they are given is neither resumed nor cancelled.
+     */
+    @Test
+    void resume_and_cancel_refuse_a_task_whose_ttl_is_up() {
+      TaskRecord task = stored(expired(TASK_ID));
+      Instant now = start();
+
       assertThat(store().resume(TASK_ID, ALICE, responses(KEY), own(), now)).isEmpty();
       assertThat(store().cancel(TASK_ID, ALICE, now)).isFalse();
-      assertThat(store().get(TASK_ID)).isEmpty();
+
+      if (!expiresKeysItself()) {
+        assertStored(task);
+      }
     }
 
     /** The store's sweep of expired tasks deletes no live one. */

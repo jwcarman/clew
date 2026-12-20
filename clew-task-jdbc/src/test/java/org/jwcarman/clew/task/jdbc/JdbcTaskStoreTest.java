@@ -27,11 +27,8 @@ import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLTransactionRollbackException;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -72,13 +69,12 @@ class JdbcTaskStoreTest {
   private static final String JOURNAL = "journal";
   private static final Instant NOW = Instant.parse("2030-01-01T00:00:00Z");
   private static final Duration TTL = Duration.ofHours(1);
-  private static final Lease OWN = new Lease("node-a", NOW.plusSeconds(30));
-  private static final Lease NEXT = new Lease("node-a", NOW.plusSeconds(40));
+  private static final Lease OWN = new Lease("node-a", NOW.plusSeconds(30), "token-1");
+  private static final Lease NEXT = new Lease("node-a", NOW.plusSeconds(40), "token-1");
   private static final JsonNode RESULT = JsonNodeFactory.instance.objectNode().put("answer", 42);
 
   private final JdbcTemplate jdbc = new JdbcTemplate(DATA_SOURCE);
-  private final MovableClock clock = new MovableClock(NOW);
-  private final JdbcTaskStore store = new JdbcTaskStore(DATA_SOURCE, TABLE, clock);
+  private final JdbcTaskStore store = new JdbcTaskStore(DATA_SOURCE, TABLE);
 
   @BeforeAll
   static void createTables() {
@@ -235,35 +231,6 @@ class JdbcTaskStoreTest {
     }
   }
 
-  /** A clock a test moves forward by hand. */
-  private static final class MovableClock extends Clock {
-
-    private Instant now;
-
-    MovableClock(Instant now) {
-      this.now = now;
-    }
-
-    void advance(Duration duration) {
-      now = now.plus(duration);
-    }
-
-    @Override
-    public ZoneId getZone() {
-      return ZoneOffset.UTC;
-    }
-
-    @Override
-    public Clock withZone(ZoneId zone) {
-      return this;
-    }
-
-    @Override
-    public Instant instant() {
-      return now;
-    }
-  }
-
   @Nested
   class The_probe {
 
@@ -408,7 +375,7 @@ class JdbcTaskStoreTest {
       store.create(task(TASK_ID));
       List<String> calls = new CopyOnWriteArrayList<>();
       JdbcTaskStore recorded =
-          new JdbcTaskStore(new TransactionCalls(DATA_SOURCE, calls).dataSource(), TABLE, clock);
+          new JdbcTaskStore(new TransactionCalls(DATA_SOURCE, calls).dataSource(), TABLE);
 
       assertThat(recorded.get(TASK_ID)).isPresent();
       assertThat(calls).isEmpty();
@@ -435,20 +402,8 @@ class JdbcTaskStoreTest {
   class Expiry {
 
     @Test
-    void an_expired_task_reads_as_absent() {
-      store.create(task(TASK_ID));
-
-      clock.advance(TTL);
-
-      assertThat(store.get(TASK_ID)).isEmpty();
-      assertThat(rows(TABLE)).isOne();
-    }
-
-    @Test
-    void a_task_short_of_its_ttl_is_read() {
-      store.create(task(TASK_ID));
-
-      clock.advance(TTL.minusMillis(1));
+    void an_expired_row_is_read_as_stored() {
+      store.create(JdbcFixture.task(TASK_ID, ALICE, NOW.minus(TTL), TTL));
 
       assertThat(store.get(TASK_ID)).isPresent();
     }
@@ -462,8 +417,9 @@ class JdbcTaskStoreTest {
 
     @Test
     void delete_expired_removes_only_expired_rows() {
-      store.create(task("old"));
+      // The younger first: a create sweeps by its own creation time, and the older's is earlier.
       store.create(JdbcFixture.task("young", ALICE, NOW.plus(TTL), TTL));
+      store.create(task("old"));
 
       int deleted = store.deleteExpired(NOW.plus(TTL));
 
@@ -474,9 +430,8 @@ class JdbcTaskStoreTest {
     @Test
     void a_failing_sweep_does_not_fail_the_create() {
       JdbcTaskStore failingSweeps =
-          new JdbcTaskStore(new FailingDeletes(DATA_SOURCE).dataSource(), TABLE, clock);
+          new JdbcTaskStore(new FailingDeletes(DATA_SOURCE).dataSource(), TABLE);
       failingSweeps.create(JdbcFixture.task("old", ALICE, NOW.minus(TTL), TTL));
-      clock.advance(Duration.ofMinutes(1));
 
       TaskRecord created = failingSweeps.create(task("new"));
 
@@ -488,9 +443,7 @@ class JdbcTaskStoreTest {
     void a_sweep_whose_transaction_cannot_start_does_not_fail_the_create() {
       AtomicInteger allowed = new AtomicInteger(Integer.MAX_VALUE);
       JdbcTaskStore rationed =
-          new JdbcTaskStore(
-              new RationedConnections(DATA_SOURCE, allowed).dataSource(), TABLE, clock);
-      clock.advance(Duration.ofMinutes(1));
+          new JdbcTaskStore(new RationedConnections(DATA_SOURCE, allowed).dataSource(), TABLE);
       // One connection for the insert; the sweep's transaction gets none.
       allowed.set(1);
 
@@ -503,15 +456,15 @@ class JdbcTaskStoreTest {
 
     @Test
     void a_create_sweeps_expired_rows_at_most_once_a_minute() {
+      store.create(task("first"));
       store.create(JdbcFixture.task("old", ALICE, NOW.minus(TTL), TTL));
 
-      store.create(task("first"));
-      assertThat(rows(TABLE)).isEqualTo(2);
+      store.create(JdbcFixture.task("second", ALICE, NOW.plusSeconds(59), TTL));
+      assertThat(rows(TABLE)).isEqualTo(3);
 
-      clock.advance(Duration.ofMinutes(1));
-      store.create(task("second"));
+      store.create(JdbcFixture.task("third", ALICE, NOW.plusSeconds(60), TTL));
       assertThat(jdbc.queryForList(TASK_IDS, String.class))
-          .containsExactlyInAnyOrder("first", "second");
+          .containsExactlyInAnyOrder("first", "second", "third");
     }
   }
 
@@ -540,7 +493,7 @@ class JdbcTaskStoreTest {
               "\"clew_task\"",
               "",
               ".clew")) {
-        assertThatThrownBy(() -> new JdbcTaskStore(untouchable, unsafe, clock))
+        assertThatThrownBy(() -> new JdbcTaskStore(untouchable, unsafe))
             .isExactlyInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("table name");
       }
@@ -548,12 +501,12 @@ class JdbcTaskStoreTest {
 
     @Test
     void a_schema_qualified_name_is_accepted() {
-      assertThat(new JdbcTaskStore(untouchable, "clew.clew_task", clock)).isNotNull();
+      assertThat(new JdbcTaskStore(untouchable, "clew.clew_task")).isNotNull();
     }
 
     @Test
     void a_custom_table_name_is_used() {
-      JdbcTaskStore custom = new JdbcTaskStore(DATA_SOURCE, CUSTOM_TABLE, clock);
+      JdbcTaskStore custom = new JdbcTaskStore(DATA_SOURCE, CUSTOM_TABLE);
 
       custom.create(task(TASK_ID));
 
@@ -615,6 +568,16 @@ class JdbcTaskStoreTest {
     }
 
     @Test
+    void a_leased_row_with_no_lease_token_fails_reads_loudly() {
+      store.create(task(TASK_ID).withLease(OWN));
+      jdbc.update(UPDATE + "lease_token = NULL");
+
+      assertThatThrownBy(() -> store.get(TASK_ID))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("The task's 'lease_token' is null");
+    }
+
+    @Test
     void a_task_with_no_client_capabilities_or_arguments_is_read_back_without_them() {
       TaskRecord bare =
           new TaskRecord(
@@ -658,6 +621,7 @@ class JdbcTaskStoreTest {
       assertThat(column("created_at", Long.class)).isEqualTo(NOW.toEpochMilli());
       assertThat(column("ttl_ms", Long.class)).isEqualTo(TTL.toMillis());
       assertThat(column("lease_owner", String.class)).isEqualTo(OWN.owner());
+      assertThat(column("lease_token", String.class)).isEqualTo(OWN.token());
       assertThat(column("attributes", String.class)).isEqualTo("{}");
       assertThat(column("attempts", Integer.class)).isZero();
     }
@@ -695,7 +659,7 @@ class JdbcTaskStoreTest {
 
     private JdbcTaskStore rejecting(String sqlState) {
       return new JdbcTaskStore(
-          new RejectedInserts(DATA_SOURCE, sqlState, failures, inserts).dataSource(), TABLE, clock);
+          new RejectedInserts(DATA_SOURCE, sqlState, failures, inserts).dataSource(), TABLE);
     }
 
     @Test

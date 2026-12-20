@@ -69,7 +69,7 @@ class MillisecondPrecisionTest {
 
   @Test
   void a_lease_keeps_milliseconds_of_its_deadline() {
-    Lease lease = new Lease("node-a", NANOS);
+    Lease lease = new Lease("node-a", NANOS, "token");
 
     assertThat(lease.expiresAt()).isEqualTo(MILLIS);
   }

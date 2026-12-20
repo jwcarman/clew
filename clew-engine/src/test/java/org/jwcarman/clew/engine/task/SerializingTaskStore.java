@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.engine.task;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import tools.jackson.databind.JsonNode;
@@ -28,8 +27,8 @@ import tools.jackson.databind.node.ObjectNode;
  */
 final class SerializingTaskStore extends ForwardingTaskStore {
 
-  SerializingTaskStore(Clock clock) {
-    super(new InMemoryTaskStore(clock));
+  SerializingTaskStore() {
+    super(new InMemoryTaskStore());
   }
 
   @Override

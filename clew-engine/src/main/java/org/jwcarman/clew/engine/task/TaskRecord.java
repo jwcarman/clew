@@ -92,9 +92,9 @@ public record TaskRecord(
     return new TaskRecord(taskId, executionId, request, phase, newJournal, input, lease, attempts);
   }
 
-  /** Returns a copy with the given input state, or none. */
-  public TaskRecord withInput(TaskInput newInput) {
-    return new TaskRecord(taskId, executionId, request, phase, journal, newInput, lease, attempts);
+  /** Returns a copy with the given request. */
+  public TaskRecord withRequest(TaskRequest newRequest) {
+    return new TaskRecord(taskId, executionId, newRequest, phase, journal, input, lease, attempts);
   }
 
   /** Returns a copy with the given lease, or none. */
@@ -232,23 +232,6 @@ public record TaskRecord(
    */
   public static Builder builder() {
     return new Builder();
-  }
-
-  /**
-   * Returns a builder that starts from this record's components.
-   *
-   * @return a new builder holding this record's components
-   */
-  public Builder toBuilder() {
-    return new Builder()
-        .taskId(taskId)
-        .executionId(executionId)
-        .request(request)
-        .phase(phase)
-        .journal(journal)
-        .input(input)
-        .lease(lease)
-        .attempts(attempts);
   }
 
   /**

@@ -61,7 +61,7 @@ class MysqlTaskStoreContractIT extends JdbcTaskStoreContract {
     private static final String ALICE = "alice";
     private static final Duration TTL = Duration.ofHours(1);
 
-    private final Instant now = clock().instant().truncatedTo(ChronoUnit.MILLIS);
+    private final Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
 
     @Test
     void an_owner_differing_only_in_case_owns_nothing() {

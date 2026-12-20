@@ -18,7 +18,6 @@ package org.jwcarman.clew.engine.task;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -145,8 +144,6 @@ public final class TaskRunner implements AutoCloseable {
   private final AtomicReference<ScheduledFuture<?>> heartbeat = new AtomicReference<>();
   private final ConcurrentHashMap<String, TaskExecution> executions = new ConcurrentHashMap<>();
   private final AtomicInteger running = new AtomicInteger();
-  // The end of the last lease minted per task, while the task holds a slot or runs here.
-  private final ConcurrentHashMap<String, Instant> lastLeaseEnds = new ConcurrentHashMap<>();
   private final AtomicBoolean closed = new AtomicBoolean();
 
   /**
@@ -256,11 +253,11 @@ public final class TaskRunner implements AutoCloseable {
     TaskRecord created;
     boolean stored = false;
     try {
-      created = working(store.create(initial.withLease(newLease(taskId, now))));
+      created = working(store.create(initial.withLease(newLease(now))));
       stored = true;
     } finally {
       if (!stored) {
-        release(taskId);
+        release();
       }
     }
     try {
@@ -315,7 +312,7 @@ public final class TaskRunner implements AutoCloseable {
       }
       return store.resume(taskId, owner, inputResponses, null, now).map(this::working);
     }
-    Lease lease = newLease(taskId, now);
+    Lease lease = newLease(now);
     return launch(
         read,
         () -> store.resume(taskId, owner, inputResponses, lease, now),
@@ -382,7 +379,7 @@ public final class TaskRunner implements AutoCloseable {
       }
       return Optional.empty();
     }
-    Lease lease = newLease(taskId, now);
+    Lease lease = newLease(now);
     // Whether the claim replaced an expired lease is what the store answers, not what the read
     // showed: another node may have claimed the task, run it and been lost since the read. The
     // store counts an attempt exactly then.
@@ -407,14 +404,8 @@ public final class TaskRunner implements AutoCloseable {
   private Optional<TaskRecord> failLost(
       TaskRecord read, Function<String, TaskWork> workFor, Instant now) {
     String taskId = read.taskId();
-    Lease lease = newLease(taskId, now);
-    TaskRecord task;
-    try {
-      task = acquired(taskId, () -> store.claim(taskId, lease, now), lease).orElse(null);
-    } finally {
-      // No slot was taken, so no release forgets the lease end newLease recorded.
-      forgetIdleLeaseEnd(taskId);
-    }
+    Lease lease = newLease(now);
+    TaskRecord task = acquired(taskId, () -> store.claim(taskId, lease, now), lease).orElse(null);
     if (task == null) {
       return Optional.empty();
     }
@@ -515,9 +506,7 @@ public final class TaskRunner implements AutoCloseable {
   private boolean released(TaskExecution execution, Lease held) {
     String taskId = execution.taskId();
     try {
-      return retry.writeAfterStop(
-          execution,
-          () -> store.renewLease(taskId, held, new Lease(held.owner(), clock.instant())));
+      return retry.writeAfterStop(execution, () -> store.renewLease(taskId, held, releaseOf(held)));
     } catch (RuntimeException e) {
       LOG.warn(
           "Releasing a lease of task {} as node {} closed failed; that lease expires instead",
@@ -531,11 +520,6 @@ public final class TaskRunner implements AutoCloseable {
   /** Whether an execution of the task is on this node's map, stopped or not. */
   boolean isRunning(String taskId) {
     return executions.containsKey(taskId);
-  }
-
-  /** How many tasks this node keeps a last lease end for. */
-  int trackedLeaseEnds() {
-    return lastLeaseEnds.size();
   }
 
   /** How many unconfirmed renewals the task's execution here keeps; 0 if it does not run here. */
@@ -651,7 +635,7 @@ public final class TaskRunner implements AutoCloseable {
       return Optional.of(task);
     } finally {
       if (!handed) {
-        release(taskId);
+        release();
       }
     }
   }
@@ -737,7 +721,7 @@ public final class TaskRunner implements AutoCloseable {
         if (mapped != null) {
           executions.remove(taskId, mapped);
         }
-        release(taskId);
+        release();
       }
     }
   }
@@ -882,22 +866,9 @@ public final class TaskRunner implements AutoCloseable {
     return running.getAndUpdate(count -> count < max ? count + 1 : count) < max;
   }
 
-  /**
-   * Frees the slot the task held, and forgets the task's last lease end unless an execution of it
-   * is still on the map.
-   */
-  private void release(String taskId) {
+  /** Frees the slot an execution held. */
+  private void release() {
     running.decrementAndGet();
-    forgetIdleLeaseEnd(taskId);
-  }
-
-  /**
-   * Forgets the task's last lease end unless an execution of it is on the map. Called after each
-   * change that can leave it idle (a slot freed, a renewal minted), so whichever of a racing
-   * release and renewal runs last finds the execution gone and drops the entry.
-   */
-  private void forgetIdleLeaseEnd(String taskId) {
-    lastLeaseEnds.computeIfPresent(taskId, (id, end) -> executions.containsKey(id) ? end : null);
   }
 
   /** A working task whose lease has run out, or that has none, and whose ttl has not. */
@@ -909,18 +880,24 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /**
-   * A new lease of this node for the task. Each one ends strictly later than the last this node
-   * minted for the task, so a lease names the claim that made it and comparing content tells which
-   * claim won. Other tasks' leases do not push it later: it ends a lease duration from {@code now}
-   * unless this task's last lease, minted within the same millisecond, already does.
+   * A new lease of this node, for a claim, a resume or a create: it ends a lease duration from
+   * {@code now}, and its new token tells it from every other claim's lease, this node's in the same
+   * millisecond included.
    */
-  private Lease newLease(String taskId, Instant now) {
-    Instant end =
-        lastLeaseEnds.merge(
-            taskId,
-            now.plus(settings.leaseDuration()).truncatedTo(ChronoUnit.MILLIS),
-            (last, next) -> next.isAfter(last) ? next : last.plusMillis(1));
-    return new Lease(settings.nodeId(), end);
+  private Lease newLease(Instant now) {
+    return new Lease(settings.nodeId(), now.plus(settings.leaseDuration()), TaskIds.newId());
+  }
+
+  /**
+   * The renewal of {@code held}: it ends a lease duration from {@code now}, and keeps the token.
+   */
+  private Lease renewalOf(Lease held, Instant now) {
+    return new Lease(held.owner(), now.plus(settings.leaseDuration()), held.token());
+  }
+
+  /** The release of {@code held}: it ends now, so it has expired, and it keeps the token. */
+  private Lease releaseOf(Lease held) {
+    return new Lease(held.owner(), clock.instant(), held.token());
   }
 
   /**
@@ -1037,9 +1014,7 @@ public final class TaskRunner implements AutoCloseable {
    */
   private void renew(TaskExecution execution) {
     Instant now = clock.instant();
-    Lease renewed = newLease(execution.taskId(), now);
-    // The execution may have ended, and released its entry, since the heartbeat read it.
-    forgetIdleLeaseEnd(execution.taskId());
+    Lease renewed = renewalOf(execution.lease(), now);
     execution.renewing(renewed, now);
     if (renewFromAny(execution, renewed) && !execution.expired(now)) {
       execution.renewed(renewed);
@@ -1090,7 +1065,7 @@ public final class TaskRunner implements AutoCloseable {
           });
     } finally {
       executions.remove(claimed.taskId(), execution);
-      release(claimed.taskId());
+      release();
     }
   }
 

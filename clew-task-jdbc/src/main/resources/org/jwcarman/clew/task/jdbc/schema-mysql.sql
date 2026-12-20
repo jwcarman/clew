@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS clew_task (
   last_updated_at     BIGINT        NOT NULL,
   lease_owner         VARCHAR(255),
   lease_expires_at    BIGINT,
+  lease_token         VARCHAR(32),
   attempts            INT           NOT NULL,
   pending_key         VARCHAR(1024),
   pending_request     LONGTEXT,

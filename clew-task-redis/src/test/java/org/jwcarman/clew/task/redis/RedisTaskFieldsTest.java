@@ -71,16 +71,20 @@ class RedisTaskFieldsTest {
     ObjectNode pending = JSON.createObjectNode().put("method", "elicitation/create");
     ObjectNode responses = JSON.createObjectNode();
     responses.putObject("ask").put("action", "accept");
-    return working()
-        .withInput(new TaskInput("ask", pending, responses))
-        .withLease(new Lease("node-a", NOW.plusSeconds(30)))
-        .withAttempts(3)
-        .withPhase(
-            new TaskPhase(
-                TaskState.COMPLETED,
-                "all done",
-                NOW.plusMillis(42),
-                JSON.createObjectNode().put("ok", true)));
+    TaskRecord base = working();
+    return new TaskRecord(
+        base.taskId(),
+        base.executionId(),
+        base.request(),
+        new TaskPhase(
+            TaskState.COMPLETED,
+            "all done",
+            NOW.plusMillis(42),
+            JSON.createObjectNode().put("ok", true)),
+        base.journal(),
+        new TaskInput("ask", pending, responses),
+        new Lease("node-a", NOW.plusSeconds(30), "token-1"),
+        3);
   }
 
   @Nested

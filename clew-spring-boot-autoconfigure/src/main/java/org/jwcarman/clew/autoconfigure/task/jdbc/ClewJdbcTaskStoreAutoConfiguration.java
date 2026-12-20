@@ -15,14 +15,12 @@
  */
 package org.jwcarman.clew.autoconfigure.task.jdbc;
 
-import java.time.Clock;
 import javax.sql.DataSource;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
 import org.jwcarman.clew.autoconfigure.task.ConditionalOnClewTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -61,13 +59,9 @@ public class ClewJdbcTaskStoreAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(TaskStore.class)
     @DependsOnDatabaseInitialization
-    JdbcTaskStore clewTaskStore(
-        DataSource dataSource,
-        ClewJdbcTaskStoreProperties properties,
-        ObjectProvider<Clock> applicationClock) {
+    JdbcTaskStore clewTaskStore(DataSource dataSource, ClewJdbcTaskStoreProperties properties) {
       JdbcTaskTable.require(dataSource, properties.tableName());
-      return new JdbcTaskStore(
-          dataSource, properties.tableName(), ClewEngineAutoConfiguration.clock(applicationClock));
+      return new JdbcTaskStore(dataSource, properties.tableName());
     }
   }
 }

@@ -30,11 +30,11 @@ import tools.jackson.databind.node.ArrayNode;
  * stored. An operation on a task the store does not hold changes nothing, and reports that, as a
  * failed guard does. {@link #create} must be visible to the next {@link #get}.
  *
- * <p>Some guards compare a stored lease with a given one. Leases compare by content, owner and
- * deadline, to the millisecond. The {@code now} an operation is given is what it stamps as the
- * phase's {@code lastUpdatedAt} and, where the guard says so, what it judges expiry by: a task has
- * expired once {@code now} reaches its creation time plus its ttl ({@link TaskRecord#expired}). The
- * store keeps no clock of its own for these.
+ * <p>Some guards compare a stored lease with a given one. Leases compare by content: owner,
+ * deadline to the millisecond, and token. The {@code now} an operation is given is what it stamps
+ * as the phase's {@code lastUpdatedAt} and, where the guard says so, what it judges expiry by: a
+ * task has expired once {@code now} reaches its creation time plus its ttl ({@link
+ * TaskRecord#expired}). The store keeps no clock of its own.
  *
  * <p>The store never mutates a JSON tree it is given or hands back. A record it returns is the
  * stored state, so compare content, never identity: a durable store returns decoded trees. The
@@ -53,15 +53,16 @@ import tools.jackson.databind.node.ArrayNode;
  * UnsupportedOperationException}, so a store written against an earlier version keeps compiling and
  * keeps working.
  *
- * <p>The records a store builds, {@link TaskRecord}, {@link TaskRequest}, {@link TaskPhase}, {@link
- * TaskInput}, {@link Lease} and {@link ActiveCounts}, are built through their builders ({@code
- * TaskRecord.builder()} and the rest), the stable construction path; each builder checks what its
- * record's constructor checks. The canonical constructors are not part of this contract: after 1.0
- * a record may gain a component, which a store that decodes through the constructor would no longer
- * compile against. A component added then has a builder default (null or zero), so a store that
- * never sets it keeps compiling and building, and reads the default back for its tasks; data a
- * store need not know about can travel in the request's {@linkplain TaskRequest#attributes
- * attributes} instead, which every store keeps untouched.
+ * <p>The wide records a store builds, {@link TaskRecord}, {@link TaskRequest}, {@link TaskPhase}
+ * and {@link TaskInput}, are built through their builders ({@code TaskRecord.builder()} and the
+ * rest), the stable construction path; each builder checks what its record's constructor checks.
+ * Their canonical constructors are not part of this contract: after 1.0 such a record may gain a
+ * component, which a store that decodes through the constructor would no longer compile against. A
+ * component added then has a builder default (null or zero), so a store that never sets it keeps
+ * compiling and building, and reads the default back for its tasks; data a store need not know
+ * about can travel in the request's {@linkplain TaskRequest#attributes attributes} instead, which
+ * every store keeps untouched. {@link Lease} and {@link ActiveCounts} are built through their
+ * constructors.
  */
 public interface TaskStore {
 
@@ -79,11 +80,11 @@ public interface TaskStore {
   TaskRecord create(TaskRecord initial);
 
   /**
-   * Returns the task, or empty if there is none. A task that has expired reads as absent: the store
-   * judges that by the clock it was built with, the application's clock (this is the one read that
-   * is given no {@code now}), so a task past its ttl is gone to every read whether or not it has
-   * been deleted yet. {@link #resume} and {@link #cancel} refuse an expired task by the {@code now}
-   * they are given.
+   * Returns the task as stored, or empty if there is none. Expiry is not checked: a task past its
+   * ttl is returned until the store deletes it, so the caller judges expiry ({@link
+   * TaskRecord#expired}). A backend that expires keys by itself (Redis) may have deleted it
+   * already. {@link #resume} and {@link #cancel} refuse an expired task by the {@code now} they are
+   * given.
    *
    * @param taskId the task
    * @return the stored task, if any

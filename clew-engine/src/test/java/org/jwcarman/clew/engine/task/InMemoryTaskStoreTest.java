@@ -19,11 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jwcarman.clew.engine.task.TaskFixtures.T0;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -40,8 +37,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class InMemoryTaskStoreTest {
 
-  private final SteppingClock clock = new SteppingClock(T0);
-  private final InMemoryTaskStore store = new InMemoryTaskStore(clock);
+  private final InMemoryTaskStore store = new InMemoryTaskStore();
 
   @Test
   void create_then_get_resolves_immediately() {
@@ -65,14 +61,14 @@ class InMemoryTaskStoreTest {
 
   @Test
   void a_claim_of_an_absent_task_is_empty() {
-    Lease lease = new Lease("node-a", T0.plusSeconds(30));
+    Lease lease = new Lease("node-a", T0.plusSeconds(30), "token");
 
     assertThat(store.claim("nope", lease, T0)).isEmpty();
   }
 
   @Test
   void a_claim_needs_a_task_id() {
-    Lease lease = new Lease("node-a", T0.plusSeconds(30));
+    Lease lease = new Lease("node-a", T0.plusSeconds(30), "token");
 
     assertThatThrownBy(() -> store.claim(null, lease, T0)).isInstanceOf(NullPointerException.class);
   }
@@ -80,7 +76,7 @@ class InMemoryTaskStoreTest {
   @Test
   void a_fenced_write_needs_the_held_lease() {
     store.create(TaskFixtures.working("t1"));
-    Lease next = new Lease("node-a", T0.plusSeconds(30));
+    Lease next = new Lease("node-a", T0.plusSeconds(30), "token");
 
     assertThatThrownBy(() -> store.renewLease("t1", null, next))
         .isInstanceOf(NullPointerException.class);
@@ -89,7 +85,7 @@ class InMemoryTaskStoreTest {
   @Test
   void a_settle_into_a_state_that_is_not_final_is_refused() {
     store.create(TaskFixtures.working("t1"));
-    Lease lease = new Lease("node-a", T0.plusSeconds(30));
+    Lease lease = new Lease("node-a", T0.plusSeconds(30), "token");
     JsonNode outcome = JsonNodeFactory.instance.objectNode();
 
     assertThatThrownBy(() -> store.settle("t1", lease, TaskState.WORKING, outcome, T0))
@@ -105,7 +101,7 @@ class InMemoryTaskStoreTest {
   @Test
   void a_claim_stores_and_returns_the_claimed_task() {
     store.create(TaskFixtures.working("t1"));
-    Lease lease = new Lease("node-a", T0.plusSeconds(30));
+    Lease lease = new Lease("node-a", T0.plusSeconds(30), "token");
 
     TaskRecord claimed = store.claim("t1", lease, T0).orElseThrow();
 
@@ -134,18 +130,14 @@ class InMemoryTaskStoreTest {
   void expired_records_are_evicted_no_more_than_once_a_minute() {
     store.create(TaskFixtures.working("old", Duration.ofSeconds(80)));
 
-    clock.advance(Duration.ofSeconds(61));
-    store.create(TaskFixtures.working("a"));
+    store.create(createdAt("a", T0.plusSeconds(61)));
     assertThat(store.get("old")).as("the sweep ran, but it is not yet expired").isPresent();
 
-    clock.advance(Duration.ofSeconds(30));
-    store.create(TaskFixtures.working("b"));
-    assertThat(store.get("old")).as("expired, so it reads as absent").isEmpty();
-    assertThat(holds("old")).as("expired, but the next sweep is not due").isTrue();
+    store.create(createdAt("b", T0.plusSeconds(91)));
+    assertThat(store.get("old")).as("expired, but the next sweep is not due").isPresent();
 
-    clock.advance(Duration.ofSeconds(30));
-    store.create(TaskFixtures.working("c"));
-    assertThat(holds("old")).as("the next sweep ran").isFalse();
+    store.create(createdAt("c", T0.plusSeconds(121)));
+    assertThat(store.get("old")).as("the next sweep ran").isEmpty();
     assertThat(store.get("a")).isPresent();
   }
 
@@ -153,44 +145,38 @@ class InMemoryTaskStoreTest {
   void a_sweep_that_is_not_due_leaves_expired_records_for_the_next_one() {
     store.create(TaskFixtures.working("short", Duration.ofSeconds(10)));
 
-    clock.advance(Duration.ofSeconds(59));
-    store.create(TaskFixtures.working("a"));
+    store.create(createdAt("a", T0.plusSeconds(59)));
+    assertThat(store.get("short")).isPresent();
+
+    store.create(createdAt("b", T0.plusSeconds(60)));
     assertThat(store.get("short")).isEmpty();
-    assertThat(holds("short")).isTrue();
-
-    clock.advance(Duration.ofSeconds(1));
-    store.create(TaskFixtures.working("b"));
-    assertThat(holds("short")).isFalse();
-  }
-
-  /**
-   * Whether the store still holds the task, swept or not: a read at {@code T0}, before any task
-   * expired, sees every record the store holds. The clock is put back afterwards.
-   */
-  private boolean holds(String taskId) {
-    Duration since = Duration.between(T0, clock.instant());
-    clock.advance(since.negated());
-    try {
-      return store.get(taskId).isPresent();
-    } finally {
-      clock.advance(since);
-    }
   }
 
   @Test
-  void an_expired_task_reads_as_absent_before_it_is_swept() {
-    store.create(TaskFixtures.working("short", Duration.ofSeconds(10)));
+  void a_sweep_judges_expiry_by_the_creation_time_of_the_task_being_created() {
+    store.create(TaskFixtures.working("short", Duration.ofSeconds(90)));
 
-    clock.advance(Duration.ofSeconds(9));
-    assertThat(store.get("short")).isPresent();
-    clock.advance(Duration.ofSeconds(1));
-    assertThat(store.get("short")).isEmpty();
-    assertThat(holds("short")).isTrue();
+    store.create(createdAt("a", T0.plusSeconds(89)));
+    assertThat(store.get("short")).as("live at the sweep, though not at its ttl").isPresent();
+  }
+
+  @Test
+  void get_returns_an_expired_task_until_it_is_swept() {
+    TaskRecord task = store.create(TaskFixtures.working("short", Duration.ofSeconds(10)));
+
+    assertThat(store.get("short")).containsSame(task);
+    assertThat(task.expired(T0.plusSeconds(10))).isTrue();
+  }
+
+  /** A working task created at {@code at}. */
+  private static TaskRecord createdAt(String taskId, Instant at) {
+    TaskRecord task = TaskFixtures.working(taskId);
+    return task.withRequest(task.request().toBuilder().createdAt(at).build());
   }
 
   private Boolean claim(CountDownLatch start, String owner) throws InterruptedException {
     start.await();
-    Lease mine = new Lease(owner, T0.plusSeconds(30));
+    Lease mine = new Lease(owner, T0.plusSeconds(30), "token");
     return store.claim("t1", mine, T0).isPresent();
   }
 
@@ -203,33 +189,5 @@ class InMemoryTaskStoreTest {
       }
     }
     return winners;
-  }
-
-  private static final class SteppingClock extends Clock {
-
-    private Instant now;
-
-    SteppingClock(Instant start) {
-      this.now = start;
-    }
-
-    void advance(Duration by) {
-      now = now.plus(by);
-    }
-
-    @Override
-    public ZoneOffset getZone() {
-      return ZoneOffset.UTC;
-    }
-
-    @Override
-    public Clock withZone(ZoneId zone) {
-      return this;
-    }
-
-    @Override
-    public Instant instant() {
-      return now;
-    }
   }
 }

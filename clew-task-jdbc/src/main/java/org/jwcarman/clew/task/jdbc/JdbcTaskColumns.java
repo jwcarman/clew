@@ -100,6 +100,9 @@ final class JdbcTaskColumns {
   /** When the lease ends, in epoch milliseconds; null when there is no lease. */
   static final String LEASE_EXPIRES_AT = "lease_expires_at";
 
+  /** The lease's token, which tells one claim's leases from another's; null when there is none. */
+  static final String LEASE_TOKEN = "lease_token";
+
   /** How many times the task has been started. */
   static final String ATTEMPTS = "attempts";
 
@@ -142,6 +145,7 @@ final class JdbcTaskColumns {
           LAST_UPDATED_AT,
           LEASE_OWNER,
           LEASE_EXPIRES_AT,
+          LEASE_TOKEN,
           ATTEMPTS,
           PENDING_KEY,
           PENDING_REQUEST,
@@ -181,6 +185,7 @@ final class JdbcTaskColumns {
       millis(phase.lastUpdatedAt()),
       text(lease == null ? null : lease.owner()),
       millis(lease == null ? null : lease.expiresAt()),
+      text(lease == null ? null : lease.token()),
       new SqlParameterValue(Types.INTEGER, task.attempts()),
       text(input == null ? null : input.pendingKey()),
       json(input == null ? null : input.pendingRequest()),
@@ -250,7 +255,7 @@ final class JdbcTaskColumns {
     if (owner == null) {
       return null;
     }
-    return Lease.builder().owner(owner).expiresAt(instant(row, LEASE_EXPIRES_AT)).build();
+    return new Lease(owner, instant(row, LEASE_EXPIRES_AT), required(row, LEASE_TOKEN));
   }
 
   /**

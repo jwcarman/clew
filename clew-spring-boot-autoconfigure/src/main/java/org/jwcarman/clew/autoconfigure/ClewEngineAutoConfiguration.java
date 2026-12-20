@@ -239,7 +239,7 @@ public class ClewEngineAutoConfiguration {
    * The one clock of replay and tasks: tokens, leases and task states are all stamped by it. It is
    * the application's {@link Clock} bean, else the system UTC clock; two fail startup.
    */
-  public static Clock clock(ObjectProvider<Clock> applicationClock) {
+  private static Clock clock(ObjectProvider<Clock> applicationClock) {
     return applicationClock.getIfAvailable(Clock::systemUTC);
   }
 
@@ -288,13 +288,10 @@ public class ClewEngineAutoConfiguration {
    */
   @Bean
   @ConditionalOnMissingBean
-  TaskStore clewTaskStore(
-      ClewProperties properties,
-      ResourceLoader resourceLoader,
-      ObjectProvider<Clock> applicationClock) {
+  TaskStore clewTaskStore(ClewProperties properties, ResourceLoader resourceLoader) {
     ClewTaskStores.requireMemoryAllowed(
         properties.tasks().store(), resourceLoader.getClassLoader());
-    return new InMemoryTaskStore(clock(applicationClock));
+    return new InMemoryTaskStore();
   }
 
   /**

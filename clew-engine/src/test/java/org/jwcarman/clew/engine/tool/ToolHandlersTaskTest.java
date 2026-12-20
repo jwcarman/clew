@@ -268,7 +268,7 @@ class ToolHandlersTaskTest {
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final Clock clock = Clock.fixed(T0, ZoneOffset.UTC);
-  private final InMemoryTaskStore memory = new InMemoryTaskStore(clock);
+  private final InMemoryTaskStore memory = new InMemoryTaskStore();
   private final CountingStore store = new CountingStore(memory);
   private final TaskSettings settings =
       new TaskSettings(

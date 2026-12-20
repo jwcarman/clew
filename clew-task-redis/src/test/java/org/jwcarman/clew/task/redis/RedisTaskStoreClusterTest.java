@@ -20,10 +20,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.redis.testcontainers.RedisContainer;
 import io.lettuce.core.cluster.SlotHash;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -55,7 +53,6 @@ import tools.jackson.databind.node.JsonNodeFactory;
 class RedisTaskStoreClusterTest {
 
   private static final Instant NOW = Instant.parse("2030-01-01T00:00:00Z");
-  private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
   /** A key argument of a call: the task's key, or a declared one. */
   private static final Pattern CALL = Pattern.compile("redis\\.call\\('(\\w+)', ([^,)]+)");
@@ -108,8 +105,8 @@ class RedisTaskStoreClusterTest {
 
   @Test
   void every_key_of_a_store_hashes_to_one_slot() {
-    RedisTaskStore store = new RedisTaskStore(redis, "clew:tasks:", CLOCK);
-    Lease lease = new Lease("node-a", NOW.plusSeconds(30));
+    RedisTaskStore store = new RedisTaskStore(redis, "clew:tasks:");
+    Lease lease = new Lease("node-a", NOW.plusSeconds(30), "token-1");
     store.create(task("named", "alice").withLease(lease));
     store.create(task("anonymous", null));
     store.countActive("alice", NOW);

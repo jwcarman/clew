@@ -24,6 +24,7 @@ import java.util.Objects;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import org.jwcarman.clew.engine.task.TaskIds;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -57,7 +58,7 @@ public final class RequestStateCodec {
   private static final int MIN_TOKEN_BYTES = HEADER_BYTES + NONCE_BYTES + TAG_BITS / Byte.SIZE;
   private static final int EMPTY_JOURNAL_BYTES = "[]".length();
   private static final int EMPTY_OBJECT_BYTES = "{}".length();
-  private static final String LONGEST_EXECUTION_ID = "x".repeat(ExecutionIds.LENGTH);
+  private static final String LONGEST_EXECUTION_ID = "x".repeat(TaskIds.LENGTH);
   private static final String TRANSFORMATION = "AES/GCM/NoPadding";
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();

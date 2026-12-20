@@ -17,7 +17,6 @@ package org.jwcarman.clew.autoconfigure.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -55,7 +54,7 @@ class TaskStoreSelectionTest {
           new DurableStoreClasses(DurableStoreClasses.REDIS, DurableStoreClasses.JDBC));
 
   private static TaskStore someStore() {
-    return new InMemoryTaskStore(Clock.systemUTC());
+    return new InMemoryTaskStore();
   }
 
   /** Claims the store a module would provide, so a test can see which store the condition picks. */

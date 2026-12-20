@@ -730,7 +730,7 @@ class ObservationTest {
               Duration.ofHours(1));
       server.store.create(
           TaskRecord.of(taskId, "exec-1", request, server.json.createArrayNode())
-              .withLease(new Lease("node-b", ObservedServer.T0.plusSeconds(30))));
+              .withLease(new Lease("node-b", ObservedServer.T0.plusSeconds(30), "token")));
       server.clock.advance(Duration.ofMinutes(1));
       return taskId;
     }

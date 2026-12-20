@@ -21,7 +21,6 @@ import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.ownerHash;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.text;
 
 import java.sql.SQLException;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -72,10 +71,11 @@ import tools.jackson.databind.node.ObjectNode;
  * data source must therefore be able to hand out a second connection to a thread that already holds
  * one.
  *
- * <p>A task whose ttl is up, by the store's clock, reads as absent. Expired rows are deleted after
- * a successful {@link #create}, at most once a minute, in a transaction of their own; that only
- * collects garbage, since reads already treat them as absent. A sweep that fails is logged at WARN
- * and does not fail the create, whose task is already stored.
+ * <p>The store keeps no clock: {@link #get} returns a row whatever its expiry, and the caller
+ * judges it. Expired rows are deleted after a successful {@link #create}, at most once a minute,
+ * judged by the created task's creation time, in a transaction of their own; that only collects
+ * garbage. A sweep that fails is logged at WARN and does not fail the create, whose task is already
+ * stored.
  */
 public final class JdbcTaskStore implements TaskStore {
 
@@ -93,8 +93,7 @@ public final class JdbcTaskStore implements TaskStore {
   private final JdbcTemplate jdbc;
   private final TransactionTemplate transactions;
   private final TransactionTemplate reads;
-  private final Clock clock;
-  private final AtomicReference<Instant> lastSweep;
+  private final AtomicReference<Instant> lastSweep = new AtomicReference<>(Instant.MIN);
 
   /**
    * Creates a store over the given table. Nothing is sent to the database until the first
@@ -102,21 +101,18 @@ public final class JdbcTaskStore implements TaskStore {
    *
    * @param dataSource the database that holds the table
    * @param tableName the table, as {@code name} or {@code schema.name}
-   * @param clock what reads and expiry sweeps take the time from
    * @throws IllegalArgumentException if the table name is not a plain or schema-qualified
    *     identifier
    */
-  public JdbcTaskStore(DataSource dataSource, String tableName, Clock clock) {
+  public JdbcTaskStore(DataSource dataSource, String tableName) {
     this.sql = new JdbcTaskStatements(tableName);
     Objects.requireNonNull(dataSource, "dataSource");
-    this.clock = Objects.requireNonNull(clock, "clock");
     this.jdbc = new JdbcTemplate(dataSource);
     DataSourceTransactionManager manager = new DataSourceTransactionManager(dataSource);
     this.transactions = new TransactionTemplate(manager);
     this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     this.reads = new TransactionTemplate(manager);
     this.reads.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
-    this.lastSweep = new AtomicReference<>(clock.instant());
   }
 
   /**
@@ -149,7 +145,7 @@ public final class JdbcTaskStore implements TaskStore {
     Objects.requireNonNull(initial, "initial");
     Object[] values = JdbcTaskColumns.values(initial);
     insert(initial.taskId(), values);
-    sweepIfDue();
+    sweepIfDue(initial.request().createdAt());
     return initial;
   }
 
@@ -163,9 +159,7 @@ public final class JdbcTaskStore implements TaskStore {
   @Override
   public Optional<TaskRecord> get(String taskId) {
     Objects.requireNonNull(taskId, TASK_ID_ARG);
-    Instant now = clock.instant();
-    return Objects.requireNonNull(
-        reads.execute(_ -> read(sql.selectLive, text(taskId), millis(now))), "result");
+    return Objects.requireNonNull(reads.execute(_ -> read(sql.select, text(taskId))), "result");
   }
 
   @Override
@@ -177,6 +171,7 @@ public final class JdbcTaskStore implements TaskStore {
         sql.claim,
         text(lease.owner()),
         millis(lease.expiresAt()),
+        text(lease.token()),
         millis(now),
         text(taskId),
         millis(now),
@@ -186,7 +181,13 @@ public final class JdbcTaskStore implements TaskStore {
   @Override
   public boolean renewLease(String taskId, Lease held, Lease next) {
     Objects.requireNonNull(next, "next");
-    return fenced(sql.renewLease, taskId, held, text(next.owner()), millis(next.expiresAt()));
+    return fenced(
+        sql.renewLease,
+        taskId,
+        held,
+        text(next.owner()),
+        millis(next.expiresAt()),
+        text(next.token()));
   }
 
   @Override
@@ -269,6 +270,7 @@ public final class JdbcTaskStore implements TaskStore {
                   json(kept),
                   text(lease == null ? null : lease.owner()),
                   millis(lease == null ? null : lease.expiresAt()),
+                  text(lease == null ? null : lease.token()),
                   text(taskId),
                   text(key),
                   millis(now)));
@@ -313,7 +315,7 @@ public final class JdbcTaskStore implements TaskStore {
     return inTransaction(() -> {
       long total = count(sql.countActive, millis(now));
       long owners = count(ownerStatement, ownerValues);
-      return ActiveCounts.builder().owner(Math.min(owners, total)).total(total).build();
+      return new ActiveCounts(Math.min(owners, total), total);
     });
   }
 
@@ -364,11 +366,10 @@ public final class JdbcTaskStore implements TaskStore {
   }
 
   /**
-   * Deletes the expired tasks if the last sweep was at least {@link #SWEEP_INTERVAL} ago. A sweep
-   * that fails is logged and left to the next one: it only collects garbage.
+   * Deletes the tasks expired at {@code now} if the last sweep was at least {@link #SWEEP_INTERVAL}
+   * before it. A sweep that fails is logged and left to the next one: it only collects garbage.
    */
-  private void sweepIfDue() {
-    Instant now = clock.instant();
+  private void sweepIfDue(Instant now) {
     // Of concurrent creates, only the one that moves the last sweep forward sweeps.
     Instant previous = lastSweep.getAndUpdate(last -> due(last, now) ? now : last);
     if (!due(previous, now)) {
@@ -397,6 +398,7 @@ public final class JdbcTaskStore implements TaskStore {
     all.add(text(taskId));
     all.add(text(held.owner()));
     all.add(millis(held.expiresAt()));
+    all.add(text(held.token()));
     Object[] parameters = all.toArray();
     return applied(inTransaction(() -> jdbc.update(statement, parameters)));
   }

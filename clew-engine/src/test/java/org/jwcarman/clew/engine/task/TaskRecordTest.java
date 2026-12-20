@@ -38,7 +38,7 @@ class TaskRecordTest {
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
   private static final Instant NOW = T0.plusSeconds(5);
   private static final String HALFWAY = "halfway";
-  private static final Lease LEASE = new Lease("node-a", T0.plusSeconds(30));
+  private static final Lease LEASE = new Lease("node-a", T0.plusSeconds(30), "token");
 
   private static ObjectNode answers(String key) {
     ObjectNode responses = NODES.objectNode();
@@ -269,10 +269,10 @@ class TaskRecordTest {
 
     @Test
     void claim_only_takes_a_free_or_expired_lease() {
-      Lease other = new Lease("node-b", NOW.plusSeconds(60));
+      Lease other = new Lease("node-b", NOW.plusSeconds(60), "token");
       TaskRecord free = TaskFixtures.working("t1");
       TaskRecord live = free.withLease(LEASE);
-      Lease lapsing = new Lease("node-c", NOW);
+      Lease lapsing = new Lease("node-c", NOW, "token");
       TaskRecord lapsed = free.withLease(lapsing);
 
       assertThat(free.claim(other, NOW).lease()).isEqualTo(other);
@@ -282,7 +282,7 @@ class TaskRecordTest {
 
     @Test
     void a_claim_of_an_expired_lease_counts_one_more_attempt() {
-      Lease expired = new Lease("node-b", NOW);
+      Lease expired = new Lease("node-b", NOW, "token");
       TaskRecord twice =
           TaskFixtures.working("t1").withAttempts(1).withLease(expired).claim(LEASE, NOW);
 
@@ -308,7 +308,7 @@ class TaskRecordTest {
       assertThat(task.cancel(NOW).attempts()).isEqualTo(3);
       assertThat(task.withPhase(task.phase()).attempts()).isEqualTo(3);
       assertThat(task.withJournal(NODES.arrayNode()).attempts()).isEqualTo(3);
-      assertThat(task.withInput(null).attempts()).isEqualTo(3);
+      assertThat(task.withRequest(task.request()).attempts()).isEqualTo(3);
       assertThat(task.withLease(null).attempts()).isEqualTo(3);
     }
 

@@ -59,7 +59,7 @@ public final class TaskJson {
    */
   public static String write(JsonNode tree) {
     Objects.requireNonNull(tree, "tree");
-    return MAPPER.writeValueAsString(exact(tree));
+    return MAPPER.writeValueAsString(decimalCopy(tree));
   }
 
   /**
@@ -79,30 +79,9 @@ public final class TaskJson {
   }
 
   /**
-   * {@code tree} with every float node as a {@code BigDecimal} node, so the first write already has
-   * the form every later round gives it: a copy if the tree holds a float node, else {@code tree}
-   * itself, so a float-free tree (a journal of strings and integers, say) is not copied.
+   * A copy of {@code tree} with every finite float node as a {@code BigDecimal} node, so the first
+   * write already has the form every later round gives it.
    */
-  static JsonNode exact(JsonNode tree) {
-    return holdsFloat(tree) ? decimalCopy(tree) : tree;
-  }
-
-  /** Whether {@code tree} is, or holds at any depth, a double or float node. */
-  private static boolean holdsFloat(JsonNode tree) {
-    if (tree.isDouble() || tree.isFloat()) {
-      return true;
-    }
-    if (tree.isContainer()) {
-      for (JsonNode child : tree.values()) {
-        if (holdsFloat(child)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  /** A copy of {@code tree} with every finite float node as a {@code BigDecimal} node. */
   private static JsonNode decimalCopy(JsonNode tree) {
     if (tree instanceof ObjectNode object) {
       ObjectNode copy = MAPPER.createObjectNode();

@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.task.jdbc;
 
+import java.time.Instant;
 import org.jwcarman.clew.task.tck.TaskStoreContract;
 
 /** The contract for a {@link JdbcTaskStore}, whose sweep deletes the expired rows. */
@@ -22,6 +23,6 @@ abstract class JdbcTaskStoreContract extends TaskStoreContract {
 
   @Override
   protected void sweep() {
-    ((JdbcTaskStore) store()).deleteExpired(clock().instant());
+    ((JdbcTaskStore) store()).deleteExpired(Instant.now());
   }
 }

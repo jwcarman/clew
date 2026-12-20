@@ -17,7 +17,6 @@ package org.jwcarman.clew.autoconfigure.task.redis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -123,7 +122,7 @@ class ClewRedisTaskStoreAutoConfigurationTest {
 
     @Test
     void an_application_store_replaces_the_redis_one() {
-      TaskStore own = new InMemoryTaskStore(Clock.systemUTC());
+      TaskStore own = new InMemoryTaskStore();
       withRedis
           .withBean("ownStore", TaskStore.class, () -> own)
           .run(context -> assertThat(context.getBean(TaskStore.class)).isSameAs(own));

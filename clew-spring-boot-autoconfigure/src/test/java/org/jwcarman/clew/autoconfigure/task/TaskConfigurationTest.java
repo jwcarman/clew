@@ -108,7 +108,7 @@ class TaskConfigurationTest {
 
   /** A store that counts creations, so a test can tell it was the one used. */
   public static class CountingStore implements TaskStore {
-    private final InMemoryTaskStore delegate = new InMemoryTaskStore(Clock.systemUTC());
+    private final InMemoryTaskStore delegate = new InMemoryTaskStore();
     final AtomicReference<Integer> created = new AtomicReference<>(0);
 
     @Override
@@ -223,7 +223,7 @@ class TaskConfigurationTest {
 
   /** A store that signals once a task it holds has settled as completed. */
   public static class CompletionSignalStore implements TaskStore {
-    private final InMemoryTaskStore delegate = new InMemoryTaskStore(Clock.systemUTC());
+    private final InMemoryTaskStore delegate = new InMemoryTaskStore();
     final CountDownLatch completed = new CountDownLatch(1);
 
     @Override
@@ -363,7 +363,7 @@ class TaskConfigurationTest {
     }
 
     @Test
-    void the_store_and_the_handlers_share_the_application_clock() {
+    void the_handlers_judge_expiry_by_the_application_clock() {
       MutableClock clock = new MutableClock(FIXED);
       runner
           .withBean(Slow.class)
@@ -698,7 +698,7 @@ class TaskConfigurationTest {
               now,
               Duration.ofHours(1));
       return TaskRecord.of(taskId, "exec-" + taskId, request, JSON.createArrayNode())
-          .withLease(new Lease(nodeId, now.plusSeconds(30)));
+          .withLease(new Lease(nodeId, now.plusSeconds(30), "token-1"));
     }
   }
 }

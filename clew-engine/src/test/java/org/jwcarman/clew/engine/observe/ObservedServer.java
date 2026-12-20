@@ -323,7 +323,7 @@ final class ObservedServer {
 
   final JsonMapper json = JsonMapper.builder().build();
   final MutableClock clock = new MutableClock();
-  final InMemoryTaskStore store = new InMemoryTaskStore(clock);
+  final InMemoryTaskStore store = new InMemoryTaskStore();
   final Seen seen = new Seen();
   final Recorder recorder = new Recorder();
   final TaskSettings settings;

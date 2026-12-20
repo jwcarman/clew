@@ -32,6 +32,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.observe.ClewMdc;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.Round.PendingInput;
+import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.model.InputRequiredResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -161,7 +162,7 @@ public final class Replay {
     String executionId;
     Journal journal;
     if (state == null) {
-      executionId = ExecutionIds.newId();
+      executionId = TaskIds.newId();
       journal = Journal.empty();
     } else {
       // A token holds the canonical tree as written, which can be longer than the client's text:

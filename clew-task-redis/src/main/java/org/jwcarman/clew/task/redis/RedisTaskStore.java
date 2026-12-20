@@ -18,7 +18,6 @@ package org.jwcarman.clew.task.redis;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -47,8 +46,8 @@ import tools.jackson.databind.node.ObjectNode;
  * for each part of the task ({@link RedisTaskFields}). Every operation is one Lua script that
  * checks its guard against the stored fields and writes only the fields its effect changes: a lease
  * renewal writes the lease and leaves the journal alone. Nothing is read first and nothing is
- * retried. Redis expires the key when the task's ttl is up, by Redis's clock; a read judges expiry
- * by the store's own clock, so a task whose ttl is up reads as absent even before Redis deletes it.
+ * retried. Redis expires the key when the task's ttl is up, by Redis's clock; until then a read
+ * returns the task as stored, and the caller judges its expiry.
  *
  * <p>The active tasks are also kept in sorted sets beside them, for {@link #countActive}: {@code
  * <prefix>active} holds every active task's key, and {@code <prefix>active:<SHA-256 hex of the
@@ -85,9 +84,9 @@ public final class RedisTaskStore implements TaskStore {
       """
       local key = KEYS[1]
       local function field(name) return redis.call('HGET', key, name) end
-      local function held(owner, expires)
+      local function held(owner, expires, token)
         return field('state') == 'WORKING' and field('lease_owner') == owner
-          and field('lease_expires_at') == expires
+          and field('lease_expires_at') == expires and field('lease_token') == token
       end
       local function live(now)
         return tonumber(field('created_at')) + tonumber(field('ttl_ms')) > tonumber(now)
@@ -102,10 +101,13 @@ public final class RedisTaskStore implements TaskStore {
         if named == '1' then return stored == owner end
         return not stored
       end
-      local function lease(owner, expires)
-        redis.call('HSET', key, 'lease_owner', owner, 'lease_expires_at', expires)
+      local function lease(owner, expires, token)
+        redis.call('HSET', key, 'lease_owner', owner, 'lease_expires_at', expires,
+          'lease_token', token)
       end
-      local function release() redis.call('HDEL', key, 'lease_owner', 'lease_expires_at') end
+      local function release()
+        redis.call('HDEL', key, 'lease_owner', 'lease_expires_at', 'lease_token')
+      end
       local function forget()
         redis.call('HDEL', key, 'pending_key', 'pending_request', 'input_responses')
       end
@@ -160,58 +162,61 @@ public final class RedisTaskStore implements TaskStore {
           String.class);
 
   /**
-   * Takes now, the lease owner and its deadline; counts one more attempt if an expired lease is
-   * replaced. Returns the task's fields, or none.
+   * Takes now, the lease owner, its deadline and its token; counts one more attempt if an expired
+   * lease is replaced. Returns the task's fields, or none.
    */
   private static final DefaultRedisScript<String> CLAIM =
       fetching(
           """
           if not abandoned(ARGV[1]) then return false end
           if field('lease_expires_at') then redis.call('HINCRBY', key, 'attempts', 1) end
-          lease(ARGV[2], ARGV[3])
+          lease(ARGV[2], ARGV[3], ARGV[4])
           redis.call('HSET', key, 'last_updated_at', ARGV[1])
           return fields()
           """);
 
-  /** Takes the held lease's owner and deadline, then the next lease's. */
+  /** Takes the held lease's owner, deadline and token, then the next lease's. */
   private static final DefaultRedisScript<Long> RENEW_LEASE =
       script(
           """
-          if not held(ARGV[1], ARGV[2]) then return 0 end
-          lease(ARGV[3], ARGV[4])
+          if not held(ARGV[1], ARGV[2], ARGV[3]) then return 0 end
+          lease(ARGV[4], ARGV[5], ARGV[6])
           return 1
           """);
 
-  /** Takes the held lease's owner and deadline, then the journal text. */
+  /** Takes the held lease's owner, deadline and token, then the journal text. */
   private static final DefaultRedisScript<Long> RECORD_JOURNAL =
       script(
           """
-          if not held(ARGV[1], ARGV[2]) then return 0 end
-          redis.call('HSET', key, 'journal', ARGV[3])
-          return 1
-          """);
-
-  /** Takes the held lease's owner and deadline, now, the message, and 1 if there is a message. */
-  private static final DefaultRedisScript<Long> REPORT_STATUS =
-      script(
-          """
-          if not held(ARGV[1], ARGV[2]) then return 0 end
-          redis.call('HSET', key, 'last_updated_at', ARGV[3])
-          status(ARGV[4], ARGV[5])
+          if not held(ARGV[1], ARGV[2], ARGV[3]) then return 0 end
+          redis.call('HSET', key, 'journal', ARGV[4])
           return 1
           """);
 
   /**
-   * Takes the held lease's owner and deadline, now, the state's name, the outcome text, and the
-   * failed status message and 1 if there is one; a completed task keeps its status message.
+   * Takes the held lease's owner, deadline and token, now, the message, and 1 if there is a
+   * message.
+   */
+  private static final DefaultRedisScript<Long> REPORT_STATUS =
+      script(
+          """
+          if not held(ARGV[1], ARGV[2], ARGV[3]) then return 0 end
+          redis.call('HSET', key, 'last_updated_at', ARGV[4])
+          status(ARGV[5], ARGV[6])
+          return 1
+          """);
+
+  /**
+   * Takes the held lease's owner, deadline and token, now, the state's name, the outcome text, and
+   * the failed status message and 1 if there is one; a completed task keeps its status message.
    */
   private static final DefaultRedisScript<Long> SETTLE =
       script(
           """
-          if not held(ARGV[1], ARGV[2]) then return 0 end
-          phase(ARGV[4], ARGV[3])
-          redis.call('HSET', key, 'outcome', ARGV[5])
-          if ARGV[4] == 'FAILED' then status(ARGV[6], ARGV[7]) end
+          if not held(ARGV[1], ARGV[2], ARGV[3]) then return 0 end
+          phase(ARGV[5], ARGV[4])
+          redis.call('HSET', key, 'outcome', ARGV[6])
+          if ARGV[5] == 'FAILED' then status(ARGV[7], ARGV[8]) end
           release()
           forget()
           deactivate()
@@ -219,25 +224,25 @@ public final class RedisTaskStore implements TaskStore {
           """);
 
   /**
-   * Takes the held lease's owner and deadline, now, the pending key, the pending request's text and
-   * the journal text.
+   * Takes the held lease's owner, deadline and token, now, the pending key, the pending request's
+   * text and the journal text.
    */
   private static final DefaultRedisScript<Long> AWAIT_INPUT =
       script(
           """
-          if not held(ARGV[1], ARGV[2]) then return 0 end
-          phase('INPUT_REQUIRED', ARGV[3])
-          redis.call('HSET', key, 'pending_key', ARGV[4], 'pending_request', ARGV[5],
-            'journal', ARGV[6])
+          if not held(ARGV[1], ARGV[2], ARGV[3]) then return 0 end
+          phase('INPUT_REQUIRED', ARGV[4])
+          redis.call('HSET', key, 'pending_key', ARGV[5], 'pending_request', ARGV[6],
+            'journal', ARGV[7])
           redis.call('HDEL', key, 'input_responses')
           release()
           return 1
           """);
 
   /**
-   * Takes now, the owner, 1 if there is an owner, the lease owner and its deadline (both empty for
-   * no lease), and then pairs of a response key and the text of the responses that keep only that
-   * key. Returns the task's fields, or none.
+   * Takes now, the owner, 1 if there is an owner, the lease owner, its deadline and its token (all
+   * empty for no lease), and then pairs of a response key and the text of the responses that keep
+   * only that key. Returns the task's fields, or none.
    */
   private static final DefaultRedisScript<String> RESUME =
       fetching(
@@ -247,13 +252,13 @@ public final class RedisTaskStore implements TaskStore {
           local pending = field('pending_key')
           if not pending then return false end
           local kept
-          for i = 6, #ARGV, 2 do
+          for i = 7, #ARGV, 2 do
             if ARGV[i] == pending then kept = ARGV[i + 1] break end
           end
           if not kept then return false end
           phase('WORKING', ARGV[1])
           redis.call('HSET', key, 'input_responses', kept)
-          if ARGV[5] ~= '' then lease(ARGV[4], ARGV[5]) end
+          if ARGV[5] ~= '' then lease(ARGV[4], ARGV[5], ARGV[6]) end
           return fields()
           """);
 
@@ -273,7 +278,6 @@ public final class RedisTaskStore implements TaskStore {
 
   private final StringRedisTemplate redis;
   private final String keyPrefix;
-  private final Clock clock;
 
   /**
    * The sorted set of every active task's key, {@code <prefix>active}, scored by the task's expiry;
@@ -288,13 +292,11 @@ public final class RedisTaskStore implements TaskStore {
    * @param redis the template whose connection holds the tasks
    * @param keyPrefix what every key of the store starts with, wrapped in braces unless it has a
    *     hash tag; not blank
-   * @param clock what reads judge a task's expiry by
    * @throws IllegalArgumentException if {@code keyPrefix} is blank
    */
-  public RedisTaskStore(StringRedisTemplate redis, String keyPrefix, Clock clock) {
+  public RedisTaskStore(StringRedisTemplate redis, String keyPrefix) {
     this.redis = Objects.requireNonNull(redis, "redis");
     this.keyPrefix = hashTagged(Objects.requireNonNull(keyPrefix, "keyPrefix"));
-    this.clock = Objects.requireNonNull(clock, "clock");
     this.active = this.keyPrefix + "active";
   }
 
@@ -373,9 +375,7 @@ public final class RedisTaskStore implements TaskStore {
     }
     Map<String, String> fields = new HashMap<>();
     hash.forEach((field, value) -> fields.put((String) field, (String) value));
-    // Redis deletes the key by its own clock; until it does, the store's clock decides.
-    Instant now = clock.instant();
-    return Optional.of(RedisTaskFields.fromFields(fields)).filter(task -> !task.expired(now));
+    return Optional.of(RedisTaskFields.fromFields(fields));
   }
 
   @Override
@@ -384,7 +384,10 @@ public final class RedisTaskStore implements TaskStore {
         CLAIM,
         only(taskId),
         List.of(
-            RedisTaskFields.millis(now), lease.owner(), RedisTaskFields.millis(lease.expiresAt())));
+            RedisTaskFields.millis(now),
+            lease.owner(),
+            RedisTaskFields.millis(lease.expiresAt()),
+            lease.token()));
   }
 
   @Override
@@ -392,7 +395,7 @@ public final class RedisTaskStore implements TaskStore {
     return run(
         RENEW_LEASE,
         only(taskId),
-        fenced(held, next.owner(), RedisTaskFields.millis(next.expiresAt())));
+        fenced(held, next.owner(), RedisTaskFields.millis(next.expiresAt()), next.token()));
   }
 
   @Override
@@ -450,9 +453,10 @@ public final class RedisTaskStore implements TaskStore {
   public Optional<TaskRecord> resume(
       String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
     List<String> arguments = new ArrayList<>(owned(now, owner));
-    // No lease is an empty owner and deadline: the task resumes held by no one.
+    // No lease is an empty owner, deadline and token: the task resumes held by no one.
     arguments.add(lease == null ? "" : lease.owner());
     arguments.add(lease == null ? "" : RedisTaskFields.millis(lease.expiresAt()));
+    arguments.add(lease == null ? "" : lease.token());
     // Each response as the responses the task would keep if its key were the pending one, so the
     // script needs no JSON of its own: it picks the pair whose key is pending.
     for (Entry<String, JsonNode> response : inputResponses.properties()) {
@@ -486,7 +490,7 @@ public final class RedisTaskStore implements TaskStore {
     int colon = counts.indexOf(':');
     long owned = Math.max(0, Long.parseLong(counts.substring(0, colon)));
     long total = Math.max(owned, Long.parseLong(counts.substring(colon + 1)));
-    return ActiveCounts.builder().owner(owned).total(total).build();
+    return new ActiveCounts(owned, total);
   }
 
   /**
@@ -508,11 +512,12 @@ public final class RedisTaskStore implements TaskStore {
     }
   }
 
-  /** The held lease's owner and deadline, followed by {@code rest}. */
+  /** The held lease's owner, deadline and token, followed by {@code rest}. */
   private static List<String> fenced(Lease held, String... rest) {
     List<String> arguments = new ArrayList<>();
     arguments.add(held.owner());
     arguments.add(RedisTaskFields.millis(held.expiresAt()));
+    arguments.add(held.token());
     arguments.addAll(List.of(rest));
     return arguments;
   }

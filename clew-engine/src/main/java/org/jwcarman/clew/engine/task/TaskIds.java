@@ -20,20 +20,24 @@ import java.util.Base64;
 import java.util.regex.Pattern;
 
 /**
- * Creates task IDs: 16 random bytes, base64url with no padding (22 characters). A task ID is the
- * bearer capability of its task, so logs name a task by its {@linkplain #shortId short ID} only.
+ * Creates the engine's random IDs, of tasks, executions and lease tokens: 16 random bytes,
+ * base64url with no padding (22 characters). A task ID is the bearer capability of its task, so
+ * logs name a task by its {@linkplain #shortId short ID} only.
  */
 public final class TaskIds {
 
+  /** The length of every ID {@link #newId()} gives. */
+  public static final int LENGTH = 22;
+
   private static final int BYTES = 16;
   private static final int SHORT_LENGTH = 8;
-  private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9_-]{22}");
+  private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9_-]{" + LENGTH + "}");
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
 
   private TaskIds() {}
 
-  /** Returns a new, unguessable task ID. */
+  /** Returns a new, unguessable ID. */
   public static String newId() {
     byte[] bytes = new byte[BYTES];
     RANDOM.nextBytes(bytes);

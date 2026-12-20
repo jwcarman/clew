@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jwcarman.clew.engine.task.TaskFixtures.T0;
 
 import java.time.Duration;
-import java.time.Instant;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -42,7 +41,7 @@ class TaskBuildersTest {
   private static final ObjectNode PENDING = NODES.objectNode().put("mode", "form");
   private static final ObjectNode RESPONSES = NODES.objectNode().put("name", "Ada");
   private static final Duration TTL = Duration.ofHours(1);
-  private static final Lease LEASE = new Lease("node-a", T0.plusSeconds(30));
+  private static final Lease LEASE = new Lease("node-a", T0.plusSeconds(30), "token");
 
   private static TaskRequest request() {
     return new TaskRequest(
@@ -158,14 +157,6 @@ class TaskBuildersTest {
           .hasMessage("journal");
       assertThatThrownBy(negative::build).isInstanceOf(IllegalArgumentException.class);
     }
-
-    @Test
-    void to_builder_copies_every_part() {
-      TaskRecord task = recordBuilder().build();
-
-      assertThat(task.toBuilder().build()).isEqualTo(task);
-      assertThat(task.toBuilder().attempts(3).build().attempts()).isEqualTo(3);
-    }
   }
 
   @Nested
@@ -215,43 +206,6 @@ class TaskBuildersTest {
       assertThatThrownBy(noKey::build)
           .isInstanceOf(NullPointerException.class)
           .hasMessage("pendingKey");
-    }
-  }
-
-  @Nested
-  class Lease_builder {
-
-    @Test
-    void builds_what_the_constructor_builds() {
-      Instant end = T0.plusSeconds(30);
-
-      assertThat(Lease.builder().owner("node-a").expiresAt(end).build()).isEqualTo(LEASE);
-    }
-
-    @Test
-    void validates_as_the_constructor_does() {
-      Lease.Builder noOwner = Lease.builder().expiresAt(T0);
-
-      assertThatThrownBy(noOwner::build)
-          .isInstanceOf(NullPointerException.class)
-          .hasMessage("owner");
-    }
-  }
-
-  @Nested
-  class Active_counts {
-
-    @Test
-    void builds_what_the_constructor_builds() {
-      assertThat(ActiveCounts.builder().owner(2).total(5).build())
-          .isEqualTo(new ActiveCounts(2, 5));
-    }
-
-    @Test
-    void validates_as_the_constructor_does() {
-      ActiveCounts.Builder overTotal = ActiveCounts.builder().owner(6).total(5);
-
-      assertThatThrownBy(overTotal::build).isInstanceOf(IllegalArgumentException.class);
     }
   }
 }

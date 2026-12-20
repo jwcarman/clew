@@ -32,7 +32,7 @@ import org.jwcarman.clew.api.TakeoverPolicy;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StoreRetryTest {
 
-  private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)));
+  private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)), "token");
 
   private final ManualClock clock = new ManualClock(T0);
   private final TrackedThreads threads = new TrackedThreads();
@@ -139,7 +139,8 @@ class StoreRetryTest {
     StoreRetry retry = new StoreRetry(clock, sleeps::add);
     // The own lease has 100 ms left, but a renewal the store may have applied has longer.
     clock.advance(Duration.ofSeconds(30).minus(Duration.ofMillis(100)));
-    execution.renewing(new Lease("node-a", T0.plus(Duration.ofSeconds(40))), clock.instant());
+    execution.renewing(
+        new Lease("node-a", T0.plus(Duration.ofSeconds(40)), "token"), clock.instant());
 
     assertThatThrownBy(() -> retry.write(execution, this::failing))
         .isInstanceOf(IllegalStateException.class)

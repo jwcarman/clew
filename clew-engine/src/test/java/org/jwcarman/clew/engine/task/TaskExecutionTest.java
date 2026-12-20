@@ -32,11 +32,12 @@ import org.jwcarman.clew.api.TakeoverPolicy;
 class TaskExecutionTest {
 
   private static final Instant DEADLINE = T0.plus(Duration.ofHours(1));
-  private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)));
-  private static final Lease RENEWED = new Lease("node-a", T0.plus(Duration.ofSeconds(40)));
-  private static final Lease LAST = new Lease("node-a", T0.plus(Duration.ofSeconds(60)));
-  private static final Lease LATER = new Lease("node-a", T0.plus(Duration.ofSeconds(50)));
-  private static final Lease OTHER = new Lease("node-b", T0.plus(Duration.ofSeconds(30)));
+  private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)), "token");
+  private static final Lease RENEWED =
+      new Lease("node-a", T0.plus(Duration.ofSeconds(40)), "token");
+  private static final Lease LAST = new Lease("node-a", T0.plus(Duration.ofSeconds(60)), "token");
+  private static final Lease LATER = new Lease("node-a", T0.plus(Duration.ofSeconds(50)), "token");
+  private static final Lease OTHER = new Lease("node-b", T0.plus(Duration.ofSeconds(30)), "token");
 
   private final TrackedThreads threads = new TrackedThreads();
 
