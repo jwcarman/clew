@@ -37,6 +37,19 @@ on:
 permissions:
   contents: read
 
+# Maven Central throttles GitHub's shared runners with HTTP 429, and Maven retries a 429 only three
+# times by default. These give it more room. Maven 3.9 (resolver 1.9) and Maven 3.10 (resolver 2)
+# name the settings differently, and each ignores the other's. Copied from jwcarman/.github's
+# maven-ci.yml (1.2.0), with its Maven cache steps below.
+env:
+  MAVEN_ARGS: >-
+    -Daether.connector.http.retryHandler.count=10
+    -Daether.connector.http.retryHandler.interval=10000
+    -Daether.connector.http.retryHandler.intervalMax=60000
+    -Daether.transport.http.retryHandler.count=10
+    -Daether.transport.http.retryHandler.interval=10000
+    -Daether.transport.http.retryHandler.intervalMax=60000
+
 concurrency:
   group: benchmarks
   cancel-in-progress: false
@@ -61,7 +74,21 @@ jobs:
         with:
           java-version: '25'
           distribution: 'liberica'
-          cache: maven
+
+      # The local repository and the Maven distribution the wrapper downloads. A pom change misses
+      # the exact key but restores the newest cache, so only the difference comes from Central.
+      # Pull requests read the default branch's cache; only a push to it saves one (see below).
+      - name: Restore the Maven cache
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-v1-${{ runner.os }}-benchmarks-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-v1-${{ runner.os }}-benchmarks-
+            maven-v1-${{ runner.os }}-
 
       - name: Build the benchmarks
         run: ./mvnw -B -ntp -pl clew-benchmarks -am -DskipTests -DskipITs package
@@ -80,6 +107,27 @@ jobs:
 
       - name: Run the benchmarks
         run: java -jar clew-benchmarks/target/clew-benchmarks.jar -rf json -rff jmh-result.json
+
+      # Saved from a push to the default branch only, when the poms changed. Snapshots are left
+      # out, so no stale build of clew's own modules comes back.
+      - name: Leave snapshots out of the Maven cache
+        if: >-
+          steps.maven-cache.outputs.cache-hit != 'true' &&
+          github.event_name == 'push' &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        run: find ~/.m2/repository -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
+
+      - name: Save the Maven cache
+        if: >-
+          steps.maven-cache.outputs.cache-hit != 'true' &&
+          github.event_name == 'push' &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
 
       - name: Store the results and compare them with the last run
         uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2

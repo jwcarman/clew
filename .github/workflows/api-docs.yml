@@ -33,7 +33,7 @@ permissions:
 jobs:
   # Builds the Javadoc for the tag onto the api-docs branch, then dispatches docs.yml to republish.
   api-docs:
-    uses: jwcarman/.github/.github/workflows/api-docs.yml@a9a1bd21bd1a99698c7a2ff17c30d68a10c25dc3 # 1.1.0
+    uses: jwcarman/.github/.github/workflows/api-docs.yml@7b70c9529b65441daa02c7c37ca3b1d049aa27ad # 1.2.0
     permissions:
       contents: write
       actions: write
