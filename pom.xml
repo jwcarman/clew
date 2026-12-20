@@ -251,6 +251,12 @@
                     <groupId>org.pitest</groupId>
                     <artifactId>pitest-maven</artifactId>
                     <configuration>
+                        <!-- Boundary mutants are almost always equivalent; STRONGER's remove-conditional
+                             survivors find removable defensive code. -->
+                        <mutators>
+                            <mutator>STRONGER</mutator>
+                            <mutator>-CONDITIONALS_BOUNDARY</mutator>
+                        </mutators>
                         <excludedTestClasses>
                             <excludedTestClass>org.jwcarman.clew.engine.*</excludedTestClass>
                         </excludedTestClasses>
