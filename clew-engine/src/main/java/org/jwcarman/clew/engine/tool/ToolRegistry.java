@@ -43,8 +43,9 @@ public final class ToolRegistry {
   /**
    * Registers a tool.
    *
-   * @throws IllegalStateException if a tool of the same name is already registered, or if the
-   *     registry was frozen because {@code tools/list} has already been built from it
+   * @throws IllegalStateException if a tool of the same name is already registered, naming both
+   *     methods, or if the registry was frozen because {@code tools/list} has already been built
+   *     from it
    */
   public void register(RegisteredTool tool) {
     String name = tool.signature().name();
@@ -52,8 +53,11 @@ public final class ToolRegistry {
       throw new IllegalStateException(
           "Cannot register tool '%s': the tool list was already published".formatted(name));
     }
-    if (byName.putIfAbsent(name, tool) != null) {
-      throw new IllegalStateException("Tool already registered: " + name);
+    RegisteredTool existing = byName.putIfAbsent(name, tool);
+    if (existing != null) {
+      throw new IllegalStateException(
+          "Duplicate tool name '%s': %s and %s both declare it; keep one"
+              .formatted(name, existing.signature().subject(), tool.signature().subject()));
     }
     ordered.add(tool);
   }

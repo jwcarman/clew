@@ -182,13 +182,15 @@ class ResourceRegistryTest {
     }
 
     @Test
-    void a_duplicate_uri_is_rejected_naming_it() throws Exception {
+    void a_duplicate_uri_is_rejected_naming_it_and_both_methods() throws Exception {
       registry.register(resource("first"));
       var again = resource("sameUri");
 
       assertThatThrownBy(() -> registry.register(again))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("test://first");
+          .hasMessageContaining("Duplicate resource URI 'test://first'")
+          .hasMessageContaining("Resource method " + Resources.class.getName() + ".first")
+          .hasMessageContaining("Resource method " + Resources.class.getName() + ".sameUri");
       assertThat(registry.resources()).hasSize(1);
     }
 

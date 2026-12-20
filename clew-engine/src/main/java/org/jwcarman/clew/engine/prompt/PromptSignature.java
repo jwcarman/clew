@@ -54,6 +54,11 @@ public record PromptSignature(
     icons = List.copyOf(icons);
   }
 
+  /** Names the prompt method in a startup error, as {@link HandlerMethod#describe} does. */
+  String subject() {
+    return HandlerMethod.describe(LABEL, handler.method(), handler.beanClass());
+  }
+
   /** Returns the prompt's arguments, in method parameter order; a context parameter is not one. */
   public List<PromptArgument> arguments() {
     return handler.parameters().stream()

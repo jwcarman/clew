@@ -101,13 +101,15 @@ class PromptRegistryTest {
     }
 
     @Test
-    void a_duplicate_name_is_rejected_naming_the_prompt() throws Exception {
+    void a_duplicate_name_is_rejected_naming_both_methods() throws Exception {
       registry.register(prompt("first"));
       var again = prompt("first");
 
       assertThatThrownBy(() -> registry.register(again))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("first");
+          .hasMessageContaining("Duplicate prompt name 'first'")
+          .hasMessageContaining("Prompt method " + Prompts.class.getName() + ".first")
+          .hasMessageContaining("both declare it");
     }
 
     @Test

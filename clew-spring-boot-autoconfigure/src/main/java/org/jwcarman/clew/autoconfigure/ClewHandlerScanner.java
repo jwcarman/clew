@@ -24,9 +24,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
@@ -126,19 +124,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
           ClewResourceTemplate.class,
           ClewCompletion.class);
 
-  /** Where a handler name or URI was first declared, for the duplicate message. */
-  private record Origin(String beanName, Method method) {
-    @Override
-    public String toString() {
-      return "bean '%s' (%s.%s)"
-          .formatted(beanName, method.getDeclaringClass().getName(), method.getName());
-    }
-  }
-
   /** One handler method found on a bean, waiting to be registered. */
   private record Found(String beanName, Class<?> userClass, Method method, Object bean) {
-    Origin origin() {
-      return new Origin(beanName, method);
+    /** Names the bean and the method, for a startup error. */
+    String declaration() {
+      return "bean '%s' (%s.%s)"
+          .formatted(beanName, method.getDeclaringClass().getName(), method.getName());
     }
   }
 
@@ -326,11 +317,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   private void registerTools(List<Found> found) {
-    Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewTool.class)) {
       ToolSignature signature =
           ToolSignature.of(handler.method(), handler.userClass(), annotationText);
-      requireUnique("tool name", signature.name(), handler, seen);
       String inputSchema = handler.method().getAnnotation(ClewTool.class).inputSchema();
       RegisteredTool tool =
           RegisteredTool.of(signature, schemas, handler.bean(), binding, !inputSchema.isEmpty());
@@ -351,7 +340,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private RegisteredTool withInputSchema(RegisteredTool tool, Found handler, String path) {
     String subject =
         "Tool '%s' declared by %s: its input schema resource '%s'"
-            .formatted(tool.signature().name(), handler.origin(), path);
+            .formatted(tool.signature().name(), handler.declaration(), path);
     ClassPathResource resource = new ClassPathResource(path, handler.userClass().getClassLoader());
     if (!resource.exists()) {
       throw new IllegalStateException(
@@ -379,11 +368,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   private void registerPrompts(List<Found> found) {
-    Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewPrompt.class)) {
       PromptSignature signature =
           PromptSignature.of(handler.method(), handler.userClass(), strings, annotationText);
-      requireUnique("prompt name", signature.name(), handler, seen);
       prompts.register(
           RegisteredPrompt.of(signature, handler.bean(), strings)
               .withGate(access.gate(signature.handler(), handler.bean())));
@@ -392,11 +379,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   private void registerResources(List<Found> found) {
-    Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewResource.class)) {
       ResourceSignature signature =
           ResourceSignature.of(handler.method(), handler.userClass(), annotationText);
-      requireUnique("resource URI", signature.uri(), handler, seen);
       resources.register(
           RegisteredResource.of(signature, handler.bean())
               .withGate(access.gate(signature.handler(), handler.bean())));
@@ -405,28 +390,14 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   /**
-   * Two templates that differ only in their variable names would match the same URIs, so they fail
-   * startup naming both beans; the registry rejects them too, as the engine's own backstop.
+   * Registers the resource templates. Two that differ only in their variable names would match the
+   * same URIs, so the registry refuses the second, naming both methods.
    */
   private void registerResourceTemplates(List<Found> found) {
-    Map<String, Seen> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewResourceTemplate.class)) {
       ResourceTemplateSignature signature =
           ResourceTemplateSignature.of(
               handler.method(), handler.userClass(), strings, annotationText);
-      Seen current = new Seen(signature.uriTemplate(), handler.origin());
-      Seen earlier = seen.putIfAbsent(signature.skeleton(), current);
-      if (earlier != null) {
-        throw new IllegalStateException(
-            ("Resource templates '%s', declared by %s, and '%s', declared by %s, differ only in"
-                    + " their variable names, so they match the same URIs; remove one or change"
-                    + " its literal text")
-                .formatted(
-                    earlier.uriTemplate(),
-                    earlier.origin(),
-                    current.uriTemplate(),
-                    current.origin()));
-      }
       resources.register(
           RegisteredResourceTemplate.of(signature, handler.bean(), strings)
               .withGate(access.gate(signature.handler(), handler.bean())));
@@ -435,22 +406,13 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   /**
-   * Two completers of the same argument fail startup naming both beans; the registry rejects them
-   * too, as the engine's own backstop, and checks each against its prompt or template.
+   * Registers the completers. The registry checks each against its prompt or template, and refuses
+   * a second completer of the same argument, naming both methods.
    */
   private void registerCompletions(List<Found> found) {
-    Map<String, Origin> seen = new HashMap<>();
     for (Found handler : annotated(found, ClewCompletion.class)) {
       CompletionSignature signature =
           CompletionSignature.of(handler.method(), handler.userClass(), strings, annotationText);
-      String target =
-          "argument '%s' of %s".formatted(signature.argument(), signature.ref().describe());
-      Origin earlier = seen.putIfAbsent(target, handler.origin());
-      if (earlier != null) {
-        throw new IllegalStateException(
-            "Duplicate completer of %s: declared by %s and by %s"
-                .formatted(target, earlier, handler.origin()));
-      }
       completions.register(
           RegisteredCompletion.of(signature, handler.bean(), strings)
               .withGate(access.gate(signature.handler(), handler.bean())));
@@ -471,21 +433,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         handler.method().getName());
   }
 
-  /** A template as written and where it was declared, for the duplicate message. */
-  private record Seen(String uriTemplate, Origin origin) {}
-
   private static List<Found> annotated(List<Found> found, Class<? extends Annotation> annotation) {
     return found.stream().filter(f -> f.method().isAnnotationPresent(annotation)).toList();
-  }
-
-  private static void requireUnique(
-      String key, String value, Found handler, Map<String, Origin> seen) {
-    Origin origin = handler.origin();
-    Origin earlier = seen.putIfAbsent(value, origin);
-    if (earlier != null) {
-      throw new IllegalStateException(
-          "Duplicate %s '%s': declared by %s and by %s".formatted(key, value, earlier, origin));
-    }
   }
 
   private boolean isMarked(String beanName) {

@@ -1171,17 +1171,16 @@ class ClewEngineAutoConfigurationTest {
     @Test
     void templates_that_differ_only_in_variable_names_fail_startup_naming_both() {
       runner
-          .withBean("first", Docs.class)
-          .withBean("second", OtherDocs.class)
+          .withBean(Docs.class)
+          .withBean(OtherDocs.class)
           .run(context -> {
             assertThat(context).hasFailed();
             assertThat(rootCause(context.getStartupFailure()).getMessage())
                 .contains("docs://{+path}")
                 .contains("docs://{+page}")
-                .contains("bean 'first'")
-                .contains("bean 'second'")
-                .contains("Docs.doc")
-                .contains("OtherDocs.page");
+                .contains("differ only in their variable names")
+                .contains("Resource template method " + Docs.class.getName() + ".doc")
+                .contains("Resource template method " + OtherDocs.class.getName() + ".page");
           });
     }
 
@@ -1198,18 +1197,16 @@ class ClewEngineAutoConfigurationTest {
     }
 
     @Test
-    void duplicate_resource_uri_fails_naming_both_beans() {
+    void duplicate_resource_uri_fails_naming_both_methods() {
       runner
-          .withBean("first", Readme.class)
-          .withBean("second", OtherReadme.class)
+          .withBean(Readme.class)
+          .withBean(OtherReadme.class)
           .run(context -> {
             assertThat(context).hasFailed();
             assertThat(rootCause(context.getStartupFailure()).getMessage())
                 .contains("Duplicate resource URI 'docs://readme'")
-                .contains("first")
-                .contains("second")
-                .contains("Readme.readme")
-                .contains("OtherReadme.other");
+                .contains("Resource method " + Readme.class.getName() + ".readme")
+                .contains("Resource method " + OtherReadme.class.getName() + ".other");
           });
     }
 
@@ -1272,20 +1269,19 @@ class ClewEngineAutoConfigurationTest {
     }
 
     @Test
-    void duplicate_completers_fail_startup_naming_both_beans() {
+    void duplicate_completers_fail_startup_naming_both_methods() {
       runner
           .withBean(Reviewer.class)
-          .withBean("first", ReviewCompleter.class)
-          .withBean("second", OtherReviewCompleter.class)
+          .withBean(ReviewCompleter.class)
+          .withBean(OtherReviewCompleter.class)
           .withBean(Docs.class)
           .run(context -> {
             assertThat(context).hasFailed();
             assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .contains("Duplicate completer of argument 'code' of prompt 'review'")
-                .contains("bean 'first'")
-                .contains("bean 'second'")
-                .contains("ReviewCompleter.codes")
-                .contains("OtherReviewCompleter.moreCodes");
+                .contains("both complete argument 'code' of prompt 'review'")
+                .contains("Completion method " + ReviewCompleter.class.getName() + ".codes")
+                .contains(
+                    "Completion method " + OtherReviewCompleter.class.getName() + ".moreCodes");
           });
     }
 
@@ -1314,34 +1310,30 @@ class ClewEngineAutoConfigurationTest {
     }
 
     @Test
-    void duplicate_prompt_name_fails_naming_both_beans() {
+    void duplicate_prompt_name_fails_naming_both_methods() {
       runner
-          .withBean("first", Reviewer.class)
-          .withBean("second", OtherReviewer.class)
+          .withBean(Reviewer.class)
+          .withBean(OtherReviewer.class)
           .run(context -> {
             assertThat(context).hasFailed();
             assertThat(rootCause(context.getStartupFailure()).getMessage())
                 .contains("Duplicate prompt name 'review'")
-                .contains("first")
-                .contains("second")
-                .contains("Reviewer.review")
-                .contains("OtherReviewer.critique");
+                .contains("Prompt method " + Reviewer.class.getName() + ".review")
+                .contains("Prompt method " + OtherReviewer.class.getName() + ".critique");
           });
     }
 
     @Test
-    void duplicate_tool_name_fails_startup_naming_both_beans() {
+    void duplicate_tool_name_fails_startup_naming_both_methods() {
       runner
-          .withBean("first", Greeter.class)
-          .withBean("second", OtherGreeter.class)
+          .withBean(Greeter.class)
+          .withBean(OtherGreeter.class)
           .run(context -> {
             assertThat(context).hasFailed();
             assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .contains("greet")
-                .contains("first")
-                .contains("second")
-                .contains("Greeter.greet")
-                .contains("OtherGreeter.hello");
+                .contains("Duplicate tool name 'greet'")
+                .contains("Tool method " + Greeter.class.getName() + ".greet")
+                .contains("Tool method " + OtherGreeter.class.getName() + ".hello");
           });
     }
   }

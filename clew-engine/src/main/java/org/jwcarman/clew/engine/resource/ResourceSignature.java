@@ -60,6 +60,11 @@ public record ResourceSignature(
     icons = List.copyOf(icons);
   }
 
+  /** Names the resource method in a startup error, as {@link HandlerMethod#describe} does. */
+  String subject() {
+    return HandlerMethod.describe(LABEL, handler.method(), handler.beanClass());
+  }
+
   /**
    * Derives the signature of {@code method}, annotated with {@link ClewResource}, as a resource of
    * {@code beanClass}.

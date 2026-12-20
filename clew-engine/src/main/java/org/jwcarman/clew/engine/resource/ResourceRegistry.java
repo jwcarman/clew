@@ -66,14 +66,18 @@ public final class ResourceRegistry {
   /**
    * Registers a resource.
    *
-   * @throws IllegalStateException if a resource at the same URI is already registered, or if the
-   *     registry was frozen because the resource handlers were already registered from it
+   * @throws IllegalStateException if a resource at the same URI is already registered, naming both
+   *     methods, or if the registry was frozen because the resource handlers were already
+   *     registered from it
    */
   public void register(RegisteredResource resource) {
     String uri = resource.signature().uri();
     requireNotFrozen("resource", uri);
-    if (byUri.putIfAbsent(uri, resource) != null) {
-      throw new IllegalStateException("Resource already registered: " + uri);
+    RegisteredResource existing = byUri.putIfAbsent(uri, resource);
+    if (existing != null) {
+      throw new IllegalStateException(
+          "Duplicate resource URI '%s': %s and %s both declare it; keep one"
+              .formatted(uri, existing.signature().subject(), resource.signature().subject()));
     }
     ordered.add(resource);
   }

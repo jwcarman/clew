@@ -94,13 +94,15 @@ class ToolRegistryTest {
     }
 
     @Test
-    void a_duplicate_name_is_rejected_naming_the_tool() throws Exception {
+    void a_duplicate_name_is_rejected_naming_both_methods() throws Exception {
       registry.register(tool("first"));
       var again = tool("first");
 
       assertThatThrownBy(() -> registry.register(again))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("first");
+          .hasMessageContaining("Duplicate tool name 'first'")
+          .hasMessageContaining("Tool method " + Tools.class.getName() + ".first")
+          .hasMessageContaining("both declare it");
     }
 
     @Test

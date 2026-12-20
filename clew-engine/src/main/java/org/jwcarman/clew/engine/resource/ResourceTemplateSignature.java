@@ -114,7 +114,7 @@ public final class ResourceTemplateSignature {
   }
 
   /** Returns the template with its variable names removed; equal skeletons match the same URIs. */
-  public String skeleton() {
+  String skeleton() {
     return template.skeleton();
   }
 
