@@ -34,9 +34,12 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ProtocolError;
@@ -67,6 +70,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PostFilter;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -327,6 +331,74 @@ class ClewMethodSecurityAutoConfigurationTest {
     }
   }
 
+  /**
+   * Handlers that ask for a substitute value. Spring does not substitute a {@code @Secured}
+   * refusal, so the secured prompt and template stay hidden from a refused caller; it does
+   * substitute a {@code @PreAuthorize} refusal, so the handled prompt is listed, but a completion
+   * never calls it, so its completions stay hidden.
+   */
+  public static class SecuredHandled {
+
+    @ClewPrompt(name = "handled_prompt", description = "For admins, or a substitute")
+    @PreAuthorize("hasRole('ADMIN')")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String handledPrompt(@Schema(description = "The code") String code) {
+      return code;
+    }
+
+    @ClewPrompt(name = "admin_prompt", description = "For admins")
+    @Secured("ROLE_ADMIN")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String adminPrompt(@Schema(description = "The code") String code) {
+      return code;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "admin://{+path}", description = "For admins")
+    @Secured("ROLE_ADMIN")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String adminDoc(@Schema(description = "The path") String path) {
+      return path;
+    }
+  }
+
+  /** Completes the arguments of {@link SecuredHandled}'s prompts and template. */
+  public static class SecuredHandledCompleter {
+
+    @ClewCompletion(prompt = "admin_prompt", argument = "code")
+    public List<String> codes(String code) {
+      return List.of(code);
+    }
+
+    @ClewCompletion(prompt = "handled_prompt", argument = "code")
+    public List<String> handledCodes(String code) {
+      return List.of(code);
+    }
+
+    @ClewCompletion(resourceTemplate = "admin://{+path}", argument = "path")
+    public List<String> paths(String path) {
+      return List.of(path);
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  @EnableMethodSecurity(securedEnabled = true)
+  static class SecuredHandledConfig {
+    @Bean
+    Substitute substitute() {
+      return new Substitute();
+    }
+
+    @Bean
+    SecuredHandled securedHandled() {
+      return new SecuredHandled();
+    }
+
+    @Bean
+    SecuredHandledCompleter securedHandledCompleter() {
+      return new SecuredHandledCompleter();
+    }
+  }
+
   @Configuration(proxyBeanMethods = false)
   static class LiftedConfig {
     @Bean
@@ -462,6 +534,26 @@ class ClewMethodSecurityAutoConfigurationTest {
     JsonRpcResponse created = callTool(context, tool, arguments);
     assertThat(created).isInstanceOf(JsonRpcResult.class);
     return awaitSettled(context, ((JsonRpcResult) created).result().get("taskId").asString());
+  }
+
+  /** Asks {@code completion/complete} for a completion of {@code ref}'s first argument. */
+  private static JsonRpcResponse complete(
+      AssertableApplicationContext context, String type, String ref) {
+    String key = "ref/prompt".equals(type) ? "name" : "uri";
+    String argument = "ref/prompt".equals(type) ? "code" : "path";
+    return send(
+        context,
+        "completion/complete",
+        "{\"ref\":{\"type\":\""
+            + type
+            + "\",\""
+            + key
+            + "\":\""
+            + ref
+            + "\"},\"argument\":{\"name\":\""
+            + argument
+            + "\",\"value\":\"a\"}}",
+        ALICE);
   }
 
   /** The structured content of a tool result. */
@@ -1025,6 +1117,66 @@ class ClewMethodSecurityAutoConfigurationTest {
                         .get("text")
                         .asString())
                 .isEqualTo("substitute");
+          });
+    }
+
+    @Test
+    void a_secured_prompt_with_it_gets_no_completions_for_a_refused_caller() {
+      runner
+          .withUserConfiguration(SecuredHandledConfig.class)
+          .run(context -> {
+            String hidden =
+                JSON.writeValueAsString(complete(context, "ref/prompt", "admin_prompt"));
+            String absent = JSON.writeValueAsString(complete(context, "ref/prompt", "nimda"));
+
+            assertThat(hidden)
+                .isEqualTo(absent.replace("nimda", "admin_prompt"))
+                .contains("Unknown prompt: admin_prompt");
+          });
+    }
+
+    @Test
+    void a_pre_authorize_prompt_with_it_is_listed_but_its_completions_stay_hidden() {
+      runner
+          .withUserConfiguration(SecuredHandledConfig.class)
+          .run(context -> {
+            JsonRpcResult prompts = (JsonRpcResult) send(context, "prompts/list", "{}", ALICE);
+            assertThat(
+                    prompts
+                        .result()
+                        .get("prompts")
+                        .valueStream()
+                        .map(p -> p.get("name").asString()))
+                .contains("handled_prompt")
+                .doesNotContain("admin_prompt");
+
+            String hidden =
+                JSON.writeValueAsString(complete(context, "ref/prompt", "handled_prompt"));
+            String absent = JSON.writeValueAsString(complete(context, "ref/prompt", "nimda"));
+
+            assertThat(hidden)
+                .isEqualTo(absent.replace("nimda", "handled_prompt"))
+                .contains("Unknown prompt: handled_prompt");
+          });
+    }
+
+    @Test
+    void a_secured_template_with_it_is_neither_completed_nor_read_by_a_refused_caller() {
+      runner
+          .withUserConfiguration(SecuredHandledConfig.class)
+          .run(context -> {
+            assertThat(errorCode(complete(context, "ref/resource", "admin://{+path}")))
+                .isEqualTo(ErrorCodes.INVALID_PARAMS);
+            String hidden =
+                JSON.writeValueAsString(
+                    send(context, "resources/read", "{\"uri\":\"admin://x\"}", ALICE));
+            String absent =
+                JSON.writeValueAsString(
+                    send(context, "resources/read", "{\"uri\":\"nimda://x\"}", ALICE));
+
+            assertThat(hidden)
+                .isEqualTo(absent.replace("nimda://x", "admin://x"))
+                .contains("Resource not found");
           });
     }
   }

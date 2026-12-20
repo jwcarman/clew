@@ -368,12 +368,32 @@ class MethodSecurityHandlerAccessTest {
     public String plain() {
       return "secret";
     }
+
+    /** Spring substitutes only for pre/post-authorize: a {@code @Secured} refusal still throws. */
+    @Secured("ROLE_ADMIN")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String secured() {
+      return "secret";
+    }
+
+    @RolesAllowed("ADMIN")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String rolesAllowed() {
+      return "secret";
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Secured("ROLE_USER")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String both() {
+      return "secret";
+    }
   }
 
   @HandleAuthorizationDenied(handlerClass = Substitute.class)
   public static class DeniedClass {
-    @Secured("ROLE_ADMIN")
-    public String secured() {
+    @PreAuthorize("hasRole('ADMIN')")
+    public String preAuthorized() {
       return "secret";
     }
   }
@@ -640,6 +660,7 @@ class MethodSecurityHandlerAccessTest {
               "Handler undecided",
               new SimpleMethodInvocation(new Handlers(), method, new Object[1]),
               List.of(undecided),
+              List.of(undecided),
               callers,
               new CallerGate(callers));
       try {
@@ -901,13 +922,50 @@ class MethodSecurityHandlerAccessTest {
       assertThat(gate.visibleToAll()).isTrue();
       assertThat(gate.permits(ClewIdentity.ANONYMOUS)).isTrue();
       assertThat(gate.admits(ClewIdentity.ANONYMOUS)).isTrue();
+      assertThat(gate.permitsWithoutCalling(ClewIdentity.ANONYMOUS))
+          .as("a completion never calls the handler, so nothing substitutes its refusal")
+          .isFalse();
     }
 
     @Test
     void on_the_class_the_handler_is_visible_to_all() {
       ApplicationContext context = context(Substitutes.class, DeniedClass.class);
 
-      assertThat(gate(context, DeniedClass.class, "secured").visibleToAll()).isTrue();
+      assertThat(gate(context, DeniedClass.class, "preAuthorized").visibleToAll()).isTrue();
+    }
+
+    @Test
+    void secured_with_handle_authorization_denied_stays_hidden() {
+      ApplicationContext context = context(Substitutes.class, DeniedHandlers.class);
+
+      HandlerGate gate = gate(context, DeniedHandlers.class, "secured");
+
+      assertThat(gate.visibleToAll()).isFalse();
+      assertThat(gate.permits(ClewIdentity.ANONYMOUS)).isFalse();
+    }
+
+    @Test
+    void jsr_250_with_handle_authorization_denied_stays_hidden() {
+      ApplicationContext context = context(Substitutes.class, DeniedHandlers.class);
+
+      HandlerGate gate = gate(context, DeniedHandlers.class, "rolesAllowed");
+
+      assertThat(gate.visibleToAll()).isFalse();
+      assertThat(gate.permits(ClewIdentity.ANONYMOUS)).isFalse();
+    }
+
+    @Test
+    void a_handled_pre_authorize_with_secured_is_hidden_from_a_caller_secured_refuses() {
+      ApplicationContext context = context(Substitutes.class, DeniedHandlers.class);
+      HandlerGate gate = gate(context, DeniedHandlers.class, "both");
+
+      signIn("alice", "ROLE_USER");
+      assertThat(gate.permits(ALICE)).as("refused only by the handled @PreAuthorize").isTrue();
+
+      assertThat(gate.permitsWithoutCalling(ALICE)).as("still refused by @PreAuthorize").isFalse();
+
+      signIn("alice");
+      assertThat(gate.permits(ALICE)).as("refused by @Secured").isFalse();
     }
 
     @Test
@@ -1026,6 +1084,7 @@ class MethodSecurityHandlerAccessTest {
             new MethodSecurityGate(
                 "Handler undecided",
                 new SimpleMethodInvocation(new AdminHandlers(), method, new Object[0]),
+                List.of(undecided),
                 List.of(undecided),
                 callers,
                 new CallerGate(callers));

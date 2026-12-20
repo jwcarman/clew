@@ -34,10 +34,13 @@ import org.springframework.security.core.Authentication;
  * decided at startup, so a call only evaluates.
  *
  * <ul>
- *   <li>{@link #permits} (for a list, a resource read or a completion) and {@link #admits} (at the
- *       start of a call) ask every argument-free manager ({@code @Secured}, the JSR-250 annotations
- *       and an argument-free {@code @PreAuthorize}) with an invocation built at startup whose
- *       arguments are all null.
+ *   <li>{@link #permits} (for a list or a resource read) and {@link #admits} (at the start of a
+ *       call) ask every argument-free manager ({@code @Secured}, the JSR-250 annotations and an
+ *       argument-free {@code @PreAuthorize}) with an invocation built at startup whose arguments
+ *       are all null; for a handler with {@code @HandleAuthorizationDenied}, all but the
+ *       {@code @PreAuthorize} one, whose refusal the proxy turns into the handler's value.
+ *   <li>{@link #permitsWithoutCalling} (for a completion of the handler's arguments) always asks
+ *       every argument-free manager: no proxy runs there to substitute a value.
  *   <li>{@link #invoke} only runs the call as its caller, through the {@link CallerGate} it shares
  *       with every unannotated handler. The method-security proxy on the bean checks around the
  *       call: every annotation, with the arguments and the result.
@@ -62,6 +65,8 @@ final class MethodSecurityGate implements HandlerGate {
 
   private final List<AuthorizationManager<MethodInvocation>> argumentFree;
 
+  private final List<AuthorizationManager<MethodInvocation>> withoutCalling;
+
   private final Callers callers;
 
   private final CallerGate calls;
@@ -71,7 +76,10 @@ final class MethodSecurityGate implements HandlerGate {
    *
    * @param name names the handler in logs
    * @param listInvocation the handler's method on its bean, with null arguments
-   * @param argumentFree the managers {@link #permits} asks, every one of which must grant
+   * @param argumentFree the managers {@link #permits} and {@link #admits} ask, every one of which
+   *     must grant
+   * @param withoutCalling the managers {@link #permitsWithoutCalling} asks: every argument-free
+   *     one, including any {@code argumentFree} leaves to the proxy's substitute value
    * @param callers who the caller is, and where refusals are reported
    * @param calls runs each call as its caller
    */
@@ -79,11 +87,13 @@ final class MethodSecurityGate implements HandlerGate {
       String name,
       MethodInvocation listInvocation,
       List<AuthorizationManager<MethodInvocation>> argumentFree,
+      List<AuthorizationManager<MethodInvocation>> withoutCalling,
       Callers callers,
       CallerGate calls) {
     this.name = name;
     this.listInvocation = listInvocation;
     this.argumentFree = List.copyOf(argumentFree);
+    this.withoutCalling = List.copyOf(withoutCalling);
     this.callers = callers;
     this.calls = calls;
   }
@@ -106,8 +116,23 @@ final class MethodSecurityGate implements HandlerGate {
    */
   @Override
   public boolean permits(ClewIdentity caller) {
+    return permits(caller, argumentFree);
+  }
+
+  /**
+   * The visibility check for what a completion reveals without calling the handler: every
+   * argument-free manager, so a refusal the proxy would turn into a value during a call still hides
+   * the handler's completions, where no proxy runs.
+   */
+  @Override
+  public boolean permitsWithoutCalling(ClewIdentity caller) {
+    return permits(caller, withoutCalling);
+  }
+
+  private boolean permits(
+      ClewIdentity caller, List<AuthorizationManager<MethodInvocation>> managers) {
     try {
-      return decide(caller, false);
+      return decide(caller, managers, false);
     } catch (RuntimeException e) {
       LOG.warn(
           "{} is hidden from the caller: its check failed with {}", name, e.getClass().getName());
@@ -117,19 +142,25 @@ final class MethodSecurityGate implements HandlerGate {
 
   @Override
   public boolean admits(ClewIdentity caller) {
-    return decide(caller, true);
+    return decide(caller, argumentFree, true);
   }
 
-  /** The argument-free decision; {@code reported} says whether a refusal is a refused call. */
-  private boolean decide(ClewIdentity caller, boolean reported) {
-    if (argumentFree.isEmpty()) {
+  /**
+   * The argument-free decision of {@code managers}; {@code reported} says whether a refusal is a
+   * refused call.
+   */
+  private boolean decide(
+      ClewIdentity caller,
+      List<AuthorizationManager<MethodInvocation>> managers,
+      boolean reported) {
+    if (managers.isEmpty()) {
       return true;
     }
     Authentication authentication = callers.live(caller);
     Supplier<Authentication> supplier = () -> authentication;
     AuthorizationResult refusal;
     try {
-      refusal = firstRefusal(supplier);
+      refusal = firstRefusal(managers, supplier);
       if (refusal == null) {
         return true;
       }
@@ -148,8 +179,9 @@ final class MethodSecurityGate implements HandlerGate {
    * Asks each argument-free manager in turn, and returns the first refusal, or null when every one
    * grants. A manager with no decision refuses with {@link #UNDECIDED}.
    */
-  private AuthorizationResult firstRefusal(Supplier<Authentication> supplier) {
-    for (AuthorizationManager<MethodInvocation> manager : argumentFree) {
+  private AuthorizationResult firstRefusal(
+      List<AuthorizationManager<MethodInvocation>> managers, Supplier<Authentication> supplier) {
+    for (AuthorizationManager<MethodInvocation> manager : managers) {
       AuthorizationResult result = manager.authorize(supplier, listInvocation);
       if (!granted(result)) {
         return result == null ? UNDECIDED : result;

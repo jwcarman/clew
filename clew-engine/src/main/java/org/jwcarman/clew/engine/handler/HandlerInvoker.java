@@ -116,6 +116,15 @@ public final class HandlerInvoker {
   }
 
   /**
+   * The argument-free check for what reveals this handler without calling it, such as the
+   * completions of its arguments (see {@link HandlerGate#permitsWithoutCalling}). True for {@link
+   * HandlerGate#OPEN}.
+   */
+  public boolean permitsWithoutCalling(ClewIdentity caller) {
+    return gate.permitsWithoutCalling(caller);
+  }
+
+  /**
    * The argument-free check at the start of a call: whether {@code caller} may call this handler.
    * The same decision as {@link #permits}, which a gate may report as a refused call. True for
    * {@link HandlerGate#OPEN}.

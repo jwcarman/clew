@@ -71,6 +71,19 @@ public interface HandlerGate {
   boolean permits(ClewIdentity caller);
 
   /**
+   * The argument-free check for what reveals this handler without calling it, such as the
+   * completions of its arguments: no proxy around the handler runs then, so nothing can turn a
+   * refusal into a value. Defaults to {@link #permits}; a gate whose {@link #permits} lets the
+   * handler itself decide some refusals during the call must answer them here instead.
+   *
+   * @param caller who is asking
+   * @return true if what is derived from the handler may be shown to {@code caller}
+   */
+  default boolean permitsWithoutCalling(ClewIdentity caller) {
+    return permits(caller);
+  }
+
+  /**
    * The argument-free check at the start of a call: the same decision as {@link #permits}, but a
    * refusal here refuses a call rather than hides an entry from a list, so an implementation may
    * report it, for example to an audit log.

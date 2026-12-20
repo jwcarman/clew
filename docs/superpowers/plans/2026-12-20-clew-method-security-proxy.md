@@ -170,9 +170,21 @@ GraalVM Liberica NIK 25.
      So a refused caller gets `CreateTaskResult`, then a failed task. Such a tool is listed to
      everyone anyway (7a Decision 2), so nothing leaks.
 9. **R9. `@HandleAuthorizationDenied`** (amends 7a Decision 3's "ignored").
-   - The proxy honours it. A handler that carries it, on the method or its class, is treated as
-     visible to all: clew skips its argument-free check, so the proxy decides and the handler's
-     substitute value reaches the caller.
+   - The proxy honours it, but only for pre/post-authorize: in Spring Security 7.2.1 only
+     `PreAuthorizeAuthorizationManager` and `PostAuthorizeAuthorizationManager` implement
+     `MethodAuthorizationDeniedHandler`, so a `@Secured` or JSR-250 refusal still throws.
+   - For a handler that carries it, on the method or its class, clew skips **only its argument-free
+     `@PreAuthorize` check** when it lists the handler and when a call starts. The proxy decides
+     that check, and the handler's substitute value reaches the caller. `@Secured` and JSR-250
+     still hide the handler, so a handler that also carries one of them stays hidden from a caller
+     that check refuses.
+   - **Completions never skip.** A completion of a prompt's or template's arguments never calls
+     the target, so no proxy runs and nothing substitutes. The target's visibility there
+     (`HandlerGate.permitsWithoutCalling`) asks every argument-free check, as before.
+   - **Resource matching.** A `@PreAuthorize` + `@HandleAuthorizationDenied` static resource or
+     template now matches for every caller, and the proxy substitutes on read. So for a refused
+     caller it shadows a lower-precedence template that would once have answered. This is
+     accepted, because the developer asked for the substitute.
    - Why: the developer asked for a graceful denial. Hiding the tool would silently override that.
 10. **R10. The other refusals.**
     - **`MODE_GLOBAL` stays.** clew still installs a rebuilt `Authentication` on task threads and
@@ -536,7 +548,8 @@ GraalVM Liberica NIK 25.
   - delete `requireNoFilter` and `requireTaskCompatible`, and the `@ClewTask` branch;
   - the filter scanners now only feed `annotationTypes`;
   - a handler whose method or user class carries `@HandleAuthorizationDenied` (found with
-    `MergedAnnotations`, `TYPE_HIERARCHY`) gets an empty `argumentFree` list, as R9 says;
+    `MergedAnnotations`, `TYPE_HIERARCHY`) leaves out only its argument-free `@PreAuthorize`
+    manager from `argumentFree`, and its completions still ask every check, as R9 says;
   - its class comment and `gate`'s `@throws` drop the filter and task-tool refusals.
 - Modify the comments that say filters fail startup: the security `package-info.java`, and
   `ClewMethodSecurityAutoConfiguration`'s first class-comment bullet.

@@ -82,9 +82,12 @@ import org.springframework.util.ClassUtils;
  * {@code @PreAuthorize} expression may read the arguments. A handler with no argument-free check
  * (no method-security annotation, or only filters, {@code @PostAuthorize} or a
  * {@code @PreAuthorize} that reads the arguments) is visible to all, so its lists stay prebuilt,
- * but still runs each call as its caller (see {@link Callers}). So is a handler with
- * {@code @HandleAuthorizationDenied} on its method or class: the developer asked for a refusal to
- * become a value, so clew leaves the decision to the proxy rather than hide the handler.
+ * but still runs each call as its caller (see {@link Callers}). A handler with
+ * {@code @HandleAuthorizationDenied} on its method or class skips only its argument-free
+ * {@code @PreAuthorize} check, the one refusal Spring turns into a value: the developer asked for
+ * that value, so clew leaves the decision to the proxy rather than hide the handler. Its
+ * {@code @Secured} and JSR-250 checks still hide it, and a completion of its arguments, which never
+ * calls it, still asks every check.
  *
  * <p>A call refused at its start is published through the application's {@link
  * AuthorizationEventPublisher}, when it has exactly one.
@@ -278,27 +281,34 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
       return unannotated;
     }
 
-    List<AuthorizationManager<MethodInvocation>> argumentFree = new ArrayList<>(3);
-    if (!handlesDenial(method, userClass)) {
-      if (pre != null && !ArgumentReferences.references(pre.value())) {
-        argumentFree.add(preAuthorize);
-      }
-      if (roles != null) {
-        argumentFree.add(secured);
-      }
-      if (jsr) {
-        argumentFree.add(jsr250);
-      }
+    List<AuthorizationManager<MethodInvocation>> withoutCalling = new ArrayList<>(3);
+    boolean argumentFreePre = pre != null && !ArgumentReferences.references(pre.value());
+    if (argumentFreePre) {
+      withoutCalling.add(preAuthorize);
+    }
+    if (roles != null) {
+      withoutCalling.add(secured);
+    }
+    if (jsr) {
+      withoutCalling.add(jsr250);
+    }
+    List<AuthorizationManager<MethodInvocation>> argumentFree = new ArrayList<>(withoutCalling);
+    if (argumentFreePre && handlesDenial(method, userClass)) {
+      argumentFree.remove(preAuthorize);
     }
     Object[] noValues = new Object[method.getParameterCount()];
     MethodInvocation listInvocation = new SimpleMethodInvocation(bean, method, noValues);
-    return new MethodSecurityGate(name, listInvocation, argumentFree, callers, unannotated);
+    return new MethodSecurityGate(
+        name, listInvocation, argumentFree, withoutCalling, callers, unannotated);
   }
 
   /**
    * Whether the handler asks, with {@code @HandleAuthorizationDenied} on its method or its class
-   * (found as Spring finds it), for a refusal to become a value: then the proxy alone decides, so
-   * the caller sees the handler and gets that value rather than a missing handler.
+   * (found as Spring finds it), for a refusal to become a value. Spring substitutes the value only
+   * for a pre/post-authorize refusal ({@code @Secured} and JSR-250 refusals still throw), so only
+   * the argument-free {@code @PreAuthorize} check is left to the proxy: the caller sees the handler
+   * and gets that value rather than a missing handler. A completion never calls the handler, so it
+   * still asks every check ({@link MethodSecurityGate#permitsWithoutCalling}).
    */
   private static boolean handlesDenial(Method method, Class<?> userClass) {
     return MergedAnnotations.from(method, SearchStrategy.TYPE_HIERARCHY)
