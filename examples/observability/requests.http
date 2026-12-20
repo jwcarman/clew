@@ -39,7 +39,7 @@ Mcp-Name: check_conditions
   }
 }
 
-### read_gauge on the broken gauge: JSON-RPC error -32050. error.type=-32050, status ERROR "Gauge offline"
+### read_gauge on the broken gauge: JSON-RPC error 1001. error.type=1001, status ERROR "Gauge offline"
 POST http://localhost:{{port}}/mcp
 Content-Type: application/json
 Accept: application/json, text/event-stream
@@ -130,6 +130,25 @@ Mcp-Name: survey_trail
   "params": {
     "name": "survey_trail",
     "arguments": {"trailId": "fernhollow-loop", "checkpoints": 3},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### survey_trail of an unknown trail: a task whose first checkpoint fails, so its round ends clew.task.outcome=failed
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: survey_trail
+
+{
+  "jsonrpc": "2.0",
+  "id": 12,
+  "method": "tools/call",
+  "params": {
+    "name": "survey_trail",
+    "arguments": {"trailId": "lost-canyon", "checkpoints": 3},
     "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
   }
 }

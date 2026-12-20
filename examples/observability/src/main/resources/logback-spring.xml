@@ -19,13 +19,16 @@
 <!-- Boot's console logging, plus the OpenTelemetry appender, which sends each event to the SDK
      that LogExport installs. The SDK exports it over OTLP with the span's trace ID. -->
 <configuration>
-    <include resource="org/springframework/boot/logging/logback/base.xml"/>
+    <!-- Boot's defaults and console appender only: base.xml would add its FILE appender too. -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
     <appender name="OTEL" class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
         <!-- clew's MDC keys (mcp.method.name, gen_ai.tool.name, clew.task.id...) become log
              attributes. -->
         <mdcAttributesIncluded>*</mdcAttributesIncluded>
     </appender>
     <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
         <appender-ref ref="OTEL"/>
     </root>
 </configuration>

@@ -38,20 +38,27 @@ it generates at startup. Set one with `openssl rand -base64 32` for real use.
 
 ## Walk through it
 
-1. **An error spike.** "Errors/s by error.type" has two lines: `-32050`, the broken gauge's own
+1. **An error spike.** "Errors/s by error.type" has two lines: `1001`, the broken gauge's own
    JSON-RPC error, and `_OTHER`, a tool result with `isError: true`. The unknown tool's `-32602` is
    not there: a caller's mistake is not an error, though its `rpc.status_code` is on the metric.
-   In PromQL a success has no `error_type` label, so failures are `error_type!=""`.
-2. **Open a trace.** In "Recent MCP traces" click a trace ID. Request spans are named
+   In PromQL a success has no `error_type` label, so failures are `error_type!=""`. The generator
+   fails about one call in ten on purpose, so "Error ratio" is red.
+   `1001` is an application code: JSON-RPC reserves -32768 to -32000, and MCP and clew use codes
+   in that range, so an application's own codes go outside it.
+2. **Open a trace.** "Recent MCP spans" lists the server's request spans, named
    `tools/call check_conditions`, `prompts/get trip_briefing`, `completion/complete trip_briefing`
-   or `resources/read`; a failed one is in status ERROR, described by the JSON-RPC message.
-3. **The parent and the link.** Every other request the generator sends carries its own CLIENT
-   span's `traceparent` in `_meta`. There the request span is a child of that client span, and the
-   HTTP server span (`http post /mcp`, in a trace of its own) is attached as a link. Without
-   `_meta` trace context, the HTTP span is the parent and there is no link.
+   or `resources/read`, with their tool, `error.type` and `rpc.status_code`. Click a trace ID to
+   open the trace; a failed span is in status ERROR, described by the JSON-RPC message.
+3. **The parent and the link.** Every other request the generator sends is made inside an MCP
+   CLIENT span, named and keyed as the conventions' client span is, and carries that span's
+   `traceparent` in `_meta`. There the request span is a child of the client span, and the HTTP
+   server span (`http post /mcp`, in a trace of its own) is attached as a link. Without `_meta`
+   trace context, the HTTP span is the parent and there is no link. The client span records a
+   failure by the server's rules too.
 4. **A task.** Every tenth request starts `survey_trail` as a task. Each round is a root span,
-   `clew.task.round survey_trail`, with a `clew.step checkpoint-n` child for each checkpoint. "Task
-   rounds by outcome" counts the rounds by `clew.task.outcome`.
+   `clew.task.round survey_trail`, with a `clew.step checkpoint-n` child for each checkpoint. Every
+   third survey is of an unknown trail and fails, so "Task rounds by outcome" shows `completed` and
+   `failed`.
 5. **From a trace to its logs.** Copy a trace ID into the `trace_id` box at the top of the
    dashboard: "Logs" shows that request's log lines. Each carries clew's MDC keys
    (`mcp.method.name`, `jsonrpc.request.id`, `gen_ai.tool.name`, `clew.execution.id`, and
@@ -66,10 +73,11 @@ The `method` and `tool` boxes filter the metric panels.
 |-------|--------|--------------|-------------|
 | `check_conditions` with a known trail (`heron-marsh`) | success | absent | unset |
 | `check_conditions` with any other trail | `isError: true` | `_OTHER` | ERROR, no description |
-| `read_gauge` with gauge `broken` | JSON-RPC error `-32050` | `-32050` | ERROR, "Gauge offline" |
+| `read_gauge` with gauge `broken` | JSON-RPC error `1001` | `1001` | ERROR, "Gauge offline" |
 | `read_gauge` with any other gauge | success after 10 to 300 ms | absent | unset |
 | A tool that does not exist | JSON-RPC error `-32602` | absent | unset |
 | `trip_briefing` with an unknown trail | JSON-RPC error `-32602` | absent | unset |
+| `survey_trail` with an unknown trail | a task that fails at its first checkpoint | none on the round; `clew.task.outcome=failed` | unset |
 
 The trail ids are in `trailhead://notices`: `cinder-ridge`, `heron-marsh`, `fernhollow-loop` and
 `aspen-switchbacks`.

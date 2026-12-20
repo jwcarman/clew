@@ -311,10 +311,38 @@
           "legendFormat": "errors"
         }
       ],
+      "description": "Failed operations over all operations: orange from 1%, red from 5%. The traffic generator fails about one call in ten on purpose, so expect red.",
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
-          "decimals": 1
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          }
         },
         "overrides": []
       }
@@ -342,19 +370,30 @@
           "refId": "A",
           "expr": "sum by (clew_task_outcome) (increase(clew_task_round_duration_seconds_count[$__range]))",
           "legendFormat": "{{clew_task_outcome}}",
-          "instant": true
+          "instant": true,
+          "range": false
         }
       ],
-      "description": "clew.task.round.duration over the dashboard's time range, per clew.task.outcome.",
+      "description": "clew.task.round.duration over the dashboard's time range, per clew.task.outcome. The generator's survey of an unknown trail fails.",
       "options": {
         "orientation": "horizontal",
         "displayMode": "basic",
+        "showUnfilled": true,
+        "namePlacement": "left",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
           "values": false
         }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "displayName": "${__field.labels.clew_task_outcome}"
+        },
+        "overrides": []
       }
     },
     {
@@ -393,7 +432,7 @@
     {
       "id": 9,
       "type": "table",
-      "title": "Recent MCP traces",
+      "title": "Recent MCP spans",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -412,12 +451,13 @@
           },
           "refId": "A",
           "queryType": "traceql",
-          "tableType": "traces",
+          "tableType": "spans",
           "limit": 20,
-          "query": "{ resource.service.name = \"trailhead-observability\" && span.mcp.method.name != nil }"
+          "spss": 3,
+          "query": "{ resource.service.name = \"trailhead-observability\" && kind = server && span.mcp.method.name != nil } | select(name, span.gen_ai.tool.name, span.error.type, span.rpc.status_code)"
         }
       ],
-      "description": "Traces with an MCP request span. Click a trace ID to open it."
+      "description": "The server's MCP request spans, newest first. Click a trace ID to open the trace."
     },
     {
       "id": 10,

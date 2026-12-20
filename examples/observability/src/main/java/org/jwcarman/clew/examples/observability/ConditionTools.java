@@ -40,6 +40,13 @@ public class ConditionTools {
   /** The gauge that is always offline. */
   static final String BROKEN_GAUGE = "broken";
 
+  /**
+   * The app's own JSON-RPC error code for an offline gauge. JSON-RPC reserves -32768 to -32000 for
+   * the protocol, and MCP and clew use codes in -32099 to -32000, so an application's code goes
+   * outside that range.
+   */
+  static final int GAUGE_OFFLINE = 1001;
+
   private static final Logger LOG = LoggerFactory.getLogger(ConditionTools.class);
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final int MIN_GAUGE_MILLIS = 10;
@@ -58,15 +65,15 @@ public class ConditionTools {
   }
 
   /**
-   * Gauge {@code broken} fails with a JSON-RPC error of the app's own (-32050), which is an error:
-   * {@code error.type=-32050} and span status ERROR described by "Gauge offline". Any other gauge
-   * answers after 10 to 300 ms of work, which spreads the latency panels.
+   * Gauge {@code broken} fails with a JSON-RPC error of the app's own ({@link #GAUGE_OFFLINE}),
+   * which is an error: {@code error.type=1001} and span status ERROR described by "Gauge offline".
+   * Any other gauge answers after 10 to 300 ms of work, which spreads the latency panels.
    */
   @ClewTool(description = "Reads a stream gauge", readOnly = Hint.TRUE)
   public String readGauge(@Schema(description = "A gauge id, such as north-fork") String gaugeId) {
     if (BROKEN_GAUGE.equals(gaugeId)) {
       LOG.warn("Gauge {} is offline", gaugeId);
-      throw new ClewProtocolException(ProtocolError.of(-32050, "Gauge offline"));
+      throw new ClewProtocolException(ProtocolError.of(GAUGE_OFFLINE, "Gauge offline"));
     }
     long millis = MIN_GAUGE_MILLIS + RANDOM.nextInt(MAX_GAUGE_MILLIS - MIN_GAUGE_MILLIS + 1);
     // Stands in for a slow device read.

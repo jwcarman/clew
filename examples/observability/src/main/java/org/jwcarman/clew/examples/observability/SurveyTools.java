@@ -21,8 +21,11 @@ import jakarta.validation.constraints.Positive;
 import java.util.ArrayList;
 import java.util.List;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.examples.observability.Trails.Trail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -38,7 +41,10 @@ public class SurveyTools {
 
   /**
    * Each round of the task is a root span, {@code clew.task.round survey_trail}, and each
-   * checkpoint a {@code clew.step checkpoint-n} span under it.
+   * checkpoint a {@code clew.step checkpoint-n} span under it. A survey of an unknown trail fails
+   * at its first checkpoint with a JSON-RPC error, which fails the task: the round ends {@code
+   * clew.task.outcome=failed}. (A {@code ClewToolException} would complete it with an {@code
+   * isError} result instead.)
    */
   @ClewTask
   @ClewTool(description = "Surveys a trail checkpoint by checkpoint")
@@ -56,7 +62,11 @@ public class SurveyTools {
   }
 
   private static String walk(String trailId, int checkpoint) {
-    LOG.info("Checkpoint {} of {} walked", checkpoint, trailId);
-    return "%s, checkpoint %d: trail clear".formatted(trailId, checkpoint);
+    Trail trail =
+        Trails.find(trailId)
+            .orElseThrow(
+                () -> new ClewProtocolException(ProtocolError.invalidParams("Unknown trail")));
+    LOG.info("Checkpoint {} of {} walked", checkpoint, trail.id());
+    return "%s, checkpoint %d: trail clear".formatted(trail.name(), checkpoint);
   }
 }

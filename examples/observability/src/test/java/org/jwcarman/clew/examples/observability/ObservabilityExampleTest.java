@@ -153,11 +153,11 @@ class ObservabilityExampleTest {
 
       SpanData span = awaitSpan("tools/call read_gauge");
 
-      assertThat(response.error().path("code").asInt()).isEqualTo(-32050);
+      assertThat(response.error().path("code").asInt()).isEqualTo(ConditionTools.GAUGE_OFFLINE);
       assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
       assertThat(span.getStatus().getDescription()).isEqualTo("Gauge offline");
-      assertThat(attribute(span, ERROR_TYPE)).isEqualTo("-32050");
-      assertThat(attribute(span, STATUS_CODE)).isEqualTo("-32050");
+      assertThat(attribute(span, ERROR_TYPE)).isEqualTo("1001");
+      assertThat(attribute(span, STATUS_CODE)).isEqualTo("1001");
     }
 
     @Test
@@ -253,6 +253,29 @@ class ObservabilityExampleTest {
           .containsExactlyInAnyOrder("clew.step checkpoint-1", "clew.step checkpoint-2");
       assertThat(steps)
           .allSatisfy(step -> assertThat(step.getParentSpanId()).isEqualTo(round.getSpanId()));
+    }
+
+    @Test
+    void a_survey_of_an_unknown_trail_ends_its_round_failed() {
+      String taskId =
+          client
+              .callTool("survey_trail", Map.of("trailId", "lost-canyon", "checkpoints", 2))
+              .result()
+              .path("taskId")
+              .asString();
+
+      JsonNode task = client.awaitTask(taskId);
+
+      assertThat(task.path("status").asString()).isEqualTo("failed");
+      await()
+          .atMost(DEADLINE)
+          .until(
+              () ->
+                  meters
+                      .find("clew.task.round.duration")
+                      .tag("clew.task.outcome", "failed")
+                      .timer(),
+              timer -> timer != null && timer.count() > 0);
     }
   }
 
