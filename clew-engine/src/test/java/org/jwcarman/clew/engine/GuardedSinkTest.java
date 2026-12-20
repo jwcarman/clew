@@ -105,6 +105,23 @@ class GuardedSinkTest {
       assertThat(refusing.responded()).isTrue();
       assertThat(refusing.tryRespond(result)).isFalse();
     }
+
+    @Test
+    void the_last_answer_after_a_response_sends_nothing() {
+      sink.respond(result);
+
+      sink.respondLast(result);
+
+      assertThat(delegate.responses()).hasSize(1);
+    }
+
+    @Test
+    void the_last_answer_is_sent_once() {
+      sink.respondLast(result);
+      sink.respondLast(result);
+
+      assertThat(delegate.responses()).hasSize(1);
+    }
   }
 
   /** A transport that cannot write any response, and so writes nothing. */
@@ -149,6 +166,24 @@ class GuardedSinkTest {
               .start(() -> {
                 try {
                   sink.tryRespond(result);
+                } catch (IllegalStateException e) {
+                  seen[0] = e;
+                }
+              });
+      other.join();
+
+      assertThat(seen[0]).hasMessageContaining("request thread");
+      assertThat(delegate.events()).isEmpty();
+    }
+
+    @Test
+    void the_last_answer_from_another_thread_is_rejected() throws Exception {
+      var seen = new IllegalStateException[1];
+      Thread other =
+          Thread.ofVirtual()
+              .start(() -> {
+                try {
+                  sink.respondLast(result);
                 } catch (IllegalStateException e) {
                   seen[0] = e;
                 }

@@ -145,4 +145,12 @@ class StoreRetryTest {
         .hasMessage("store down 2");
     assertThat(sleeps).containsExactly(Duration.ofMillis(50));
   }
+
+  @Test
+  void a_refused_write_after_stop_reports_the_refusal() {
+    StoreRetry retry = new StoreRetry(clock, sleeps::add);
+
+    assertThat(retry.writeAfterStop(execution, () -> calls.incrementAndGet() < 0)).isFalse();
+    assertThat(calls).hasValue(1);
+  }
 }

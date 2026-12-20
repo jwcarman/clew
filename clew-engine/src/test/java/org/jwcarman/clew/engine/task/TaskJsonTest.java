@@ -27,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.DecimalNode;
+import tools.jackson.databind.node.FloatNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -107,5 +108,13 @@ class TaskJsonTest {
   @Test
   void trailing_text_is_rejected() {
     assertThatThrownBy(() -> TaskJson.read("{} {}")).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void a_float_is_written_as_the_decimal_it_is() {
+    ObjectNode tree = JSON.createObjectNode();
+    tree.set("float", FloatNode.valueOf(1.0E10f));
+
+    assertThat(TaskJson.write(tree)).isEqualTo("{\"float\":1.0E+10}");
   }
 }
