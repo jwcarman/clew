@@ -32,12 +32,14 @@ class DashboardTest {
 
   private static final Set<String> KEYS = Set.of("expr", "query", "uid");
 
+  private static JsonNode dashboard;
+
   private static String queries;
 
   @BeforeAll
   static void readDashboard() {
     // Maven runs the tests from the module's directory.
-    JsonNode dashboard = JsonMapper.builder().build().readTree(Path.of("grafana/clew-mcp.json"));
+    dashboard = JsonMapper.builder().build().readTree(Path.of("grafana/clew-mcp.json"));
     StringBuilder all = new StringBuilder();
     collect(dashboard, all);
     queries = all.toString();
@@ -84,5 +86,35 @@ class DashboardTest {
             "clew_step_duration_seconds_bucket",
             "tempo",
             "loki");
+  }
+
+  @Test
+  void task_rounds_are_coloured_by_outcome_not_by_count() {
+    JsonNode panel =
+        dashboard
+            .get("panels")
+            .valueStream()
+            .filter(node -> "Task rounds by outcome".equals(node.path("title").asString()))
+            .findFirst()
+            .orElseThrow();
+    JsonNode fieldConfig = panel.path("fieldConfig");
+    assertThat(fieldConfig.path("defaults").path("color").path("mode").asString())
+        .isEqualTo("fixed");
+    assertThat(fixedColour(fieldConfig, "completed")).isEqualTo("green");
+    assertThat(fixedColour(fieldConfig, "failed")).isEqualTo("red");
+  }
+
+  /** The fixed colour a {@code byName} override gives the series {@code name}, else null. */
+  private static String fixedColour(JsonNode fieldConfig, String name) {
+    return fieldConfig
+        .path("overrides")
+        .valueStream()
+        .filter(override -> "byName".equals(override.path("matcher").path("id").asString()))
+        .filter(override -> name.equals(override.path("matcher").path("options").asString()))
+        .flatMap(override -> override.path("properties").valueStream())
+        .filter(property -> "color".equals(property.path("id").asString()))
+        .map(property -> property.path("value").path("fixedColor").asString())
+        .findFirst()
+        .orElse(null);
   }
 }

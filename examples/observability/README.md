@@ -30,8 +30,9 @@ Open <http://localhost:3000> (no login), then Dashboards, "clew MCP". The metric
 10 seconds and Prometheus queries look back a few minutes, so give the panels a minute or two.
 
 Grafana uses host port 3000, bound to localhost on purpose: it logs everyone in as admin and the
-OTLP receivers accept anything, so `compose.yaml` publishes nothing to the network. The OTLP ports, 4317 and 4318, are published on ports Docker picks;
-Boot reads them and points the trace, metric and log exporters there, so nothing names them.
+OTLP receivers accept anything, so `compose.yaml` publishes nothing to the network. The OTLP
+ports, 4317 and 4318, are published on ports Docker picks; Boot reads them and points the trace,
+metric and log exporters there, so nothing names them.
 
 The app logs a warning that it has no `clew.replay.active-key`: it seals request state with a key
 it generates at startup. Set one with `openssl rand -base64 32` for real use.
@@ -65,7 +66,8 @@ it generates at startup. Set one with `openssl rand -base64 32` for real use.
    `clew.task.id` in a task round) as attributes. The image's Tempo data source also links each
    span to its logs.
 
-The `method` and `tool` boxes filter the metric panels.
+The `method` and `tool` boxes filter the metric panels; the task panels, which have no method,
+by `tool` only.
 
 ## What to make fail
 
@@ -77,7 +79,7 @@ The `method` and `tool` boxes filter the metric panels.
 | `read_gauge` with any other gauge | success after 10 to 300 ms | absent | unset |
 | A tool that does not exist | JSON-RPC error `-32602` | absent | unset |
 | `trip_briefing` with an unknown trail | JSON-RPC error `-32602` | absent | unset |
-| `survey_trail` with an unknown trail | a task that fails at its first checkpoint | none on the round; `clew.task.outcome=failed` | unset |
+| `survey_trail` with an unknown trail | a task that fails at its first checkpoint | absent on the round; `clew.task.outcome=failed` | unset |
 
 The trail ids are in `trailhead://notices`: `cinder-ridge`, `heron-marsh`, `fernhollow-loop` and
 `aspen-switchbacks`.
