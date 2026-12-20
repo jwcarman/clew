@@ -65,7 +65,7 @@ caller's `Authentication` on task threads.
 GraalVM Liberica NIK 25.
 
 **Spec:**
-- This plan's Decisions. They supersede 7a Decisions 3 and 7, and amend 7a Decisions 5, 8 and 10.
+- This plan's Decisions. They supersede 7a Decisions 3 and 7, and amend 7a Decisions 5 and 8.
 - `docs/superpowers/plans/2026-12-19-clew-method-security.md`: Decisions 1, 2, 4, 6 and 9 stand.
 - `docs/superpowers/specs/2026-12-17-clew-design.md`: §9.3 (identity, takeover) and §11
   "Method security (M7a)".
@@ -123,10 +123,11 @@ GraalVM Liberica NIK 25.
    - `permits` filters lists and `admits` runs when a call starts. Both work as they do today:
      Spring's `PreAuthorizeAuthorizationManager`, `SecuredAuthorizationManager` and
      `Jsr250AuthorizationManager`, with null arguments, for argument-free annotations only.
-   - **Consequence.** An argument-free expression is evaluated twice per allowed call: once by
-     clew to decide visibility, once by the proxy. A `@bean` method with side effects in such an
-     expression runs twice. An argument-dependent expression, `@PostAuthorize` and the filters
-     now run once.
+   - **Consequence.** An argument-free expression is evaluated twice per allowed tool or prompt
+     call: once by clew (`admits`), once by the proxy. A `resources/read` evaluates it three
+     times: `permits` while resolving the URI, `admits` on the match, then the proxy. A `@bean`
+     method with side effects in such an expression runs that often. An argument-dependent
+     expression, `@PostAuthorize` and the filters now run once.
    - Why: the alternative is to let the proxy decide alone and map its denial. That gives a hidden
      tool -32001 instead of the unknown-name error. Argument binding and schema errors would also
      reach the caller before the denial, and both reveal that the tool exists.
@@ -186,7 +187,8 @@ GraalVM Liberica NIK 25.
 11. **R11. Native.**
     - Spring AOT generates the CGLIB proxy classes at build time, and `Advised` and the pointcuts
       work at run time.
-    - `MethodSecurityProbes` joins `ClewRuntimeHints`, with its declared methods introspected.
+    - `MethodSecurityProbes` joins `ClewRuntimeHints` by name, with its declared methods
+      introspected.
     - `clewPrePostAuthorizeHints` is deleted. Spring's `PrePostMethodSecurityConfiguration`
       declares the same `PrePostAuthorizeHintsRegistrar` whenever `prePostEnabled` is on, and R2
       requires that for any pre/post annotation.
@@ -205,7 +207,7 @@ GraalVM Liberica NIK 25.
     - `examples/secured`: `securedEnabled = true`;
     - `clew-native-smoke`: `securedEnabled = true, jsr250Enabled = true`;
     - `clew-task-multinode`: the default;
-    - `clew-benchmarks`' fixture context: `securedEnabled = true, jsr250Enabled = true`;
+    - `clew-benchmarks`' fixture context: `jsr250Enabled = true` (its fixtures carry no `@Secured`);
     - the autoconfigure test contexts that carry annotations.
 14. **R14. Docs and the migration note.**
     - The CHANGELOG `[Unreleased]` entries are edited in place, Added-only, with no Changed entry
@@ -229,9 +231,13 @@ GraalVM Liberica NIK 25.
   - Module gate: `./mvnw -pl <modules> -am -Pci verify`.
   - Dependents compile: `./mvnw -q -pl <module> -amd -DskipTests test-compile`, whenever a
     signature changes.
-  - Examples: `./mvnw -Pci verify -f examples/pom.xml -Dexamples.skipITs=false`.
+  - Examples, from the root (never `-f examples/pom.xml`: that resolves clew from `~/.m2`, which
+    holds main): `./mvnw -B -Pci verify -Dexamples.skipITs=false`.
+  - JVM smoke: `./mvnw -pl clew-native-smoke -am verify -Dit.test=JvmSmokeIT -Dtest=none
+    -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`.
   - Multinode: `./mvnw -pl clew-task-multinode -am verify` (needs Docker).
-  - Conformance at the gate: `CLEW_CONFORMANCE_PORT=8091 clew-conformance/run-conformance.sh`.
+  - Conformance in a task: `CLEW_CONFORMANCE_PORT=8093 clew-conformance/run-conformance.sh`.
+    Port 8091 is used only by the controller's gate (Task 5), never by an agent.
   - Native, locally: `CLEW_CONFORMANCE_PORT=8093 CLEW_SMOKE_PORT=8094 ./native-acceptance.sh`;
     and on hodor: `./native-acceptance.sh --host hodor`, all legs.
   - Agents bind only ports 8093–8095.
@@ -255,18 +261,21 @@ GraalVM Liberica NIK 25.
    `@EnableMethodSecurity(prePostEnabled = false, securedEnabled = true)`.** This is the case that
    broke 7a's detection. Startup must fail, naming `@PreAuthorize`. Task 1 has
    `an_owner_pre_authorize_beside_secured_fails_naming_pre_authorize`.
-2. **A hidden tool called by name.** The caller gets the unknown-name error byte for byte, and
-   the proxy publishes no event. Task 2 keeps `denied_call_is_indistinguishable_from_unknown` and
-   adds `a_hidden_tool_called_by_name_never_reaches_the_proxy`.
+2. **A hidden tool called by name.** The caller gets the unknown-name error byte for byte. clew
+   publishes its one call-start refusal; the proxy publishes nothing. The engine's
+   `denied_call_is_indistinguishable_from_unknown_for_a_tool`, `_for_a_prompt` and
+   `_for_a_resource` (`HandlerGatesTest`, fake gate) stay; Task 2 adds
+   `a_hidden_tool_called_by_name_never_reaches_the_proxy`.
 3. **A takeover whose runner thread holds a stale `SecurityContext`.** The proxy must judge the
-   rebuilt owner. Task 4 runs `takeover_runs_with_the_rebuilt_owner` in `clew-task-multinode`,
-   now enforced only by the proxy.
+   rebuilt owner. Task 1 makes the multinode `secured` tool's expression owner-specific, so a
+   proxy that saw the stale `bob` would refuse; Task 4 runs `takeover_runs_with_the_rebuilt_owner`.
 4. **A handler bean created before the auto-proxy creator** (injected into a `BeanPostProcessor`).
    It is not proxied, so startup must fail rather than run unenforced. Task 1 has
    `a_handler_bean_created_before_the_proxy_creator_fails_startup`.
 5. **An annotation on an interface method, a super-interface, an overridden superclass method, a
    superclass's class level, or a meta-annotation or template.** The proxy must refuse a caller
-   for each. Task 1 has `every_declared_placement_is_covered_and_enforced_by_the_proxy`.
+   for each. Task 1's `every_declared_placement_is_covered_and_enforced_by_the_proxy` runs all
+   eight placements.
 
 ---
 
@@ -279,17 +288,34 @@ GraalVM Liberica NIK 25.
 - Modify:
   - `MethodSecurityHandlerAccess.java` (call the check in `gate`);
   - `clew-spring-boot-autoconfigure/pom.xml` (`jakarta.annotation-api` moves from test scope to
-    optional compile scope, for the probe's JSR-250 annotations).
+    optional compile scope, for the probe's JSR-250 annotations);
+  - the poms of `clew-benchmarks`, `clew-task-multinode` and `clew-native-smoke`: add
+    `spring-security-config` (compile), which holds `@EnableMethodSecurity`. Today the first two
+    lack it and the smoke app has it only at runtime, through `clew-oauth2`.
+  - `ClewMethodSecurityAutoConfiguration.java`: delete `clewPrePostAuthorizeHints` and the class
+    comment's bullet for it (R11). Once `PolicyConfig`'s context declares `@EnableMethodSecurity`,
+    Spring's registrar and clew's both exist, and `pre_post_authorize_hints_are_contributed`'s
+    `getBean` fails.
+  - the class comments that say no `@EnableMethodSecurity` is needed: `SmokeGuardedTools.java`
+    and `examples/secured/.../RangerTools.java`.
 - Add `@EnableMethodSecurity` (R13) to:
   - `examples/secured/.../TrailheadSecuredApp.java`;
-  - `clew-native-smoke/.../SmokeApp.java` (also fix its class comment);
-  - `clew-task-multinode/.../MultiNodeApp.java`;
-  - `clew-benchmarks/.../SpringSecurityFixtures.java`, which now registers the fixture tools as a
-    bean of its context and gates the proxied bean;
-  - the contexts in `MethodSecurityHandlerAccessTest`, `ClewMethodSecurityAutoConfigurationTest`,
-    `MethodSecurityGateTest`, `MethodSecurityIT` and `actuate/AuditingObservationHandlerTest`
-    whose handlers carry annotations. The `NoProxy` cases of `MethodSecurityHandlerAccessTest`
-    move to `AdvisorCoverageTest`.
+  - `clew-native-smoke/.../SmokeApp.java`;
+  - `clew-task-multinode/.../MultiNodeApp.java`. The `secured` tool's expression becomes
+    `@PreAuthorize("authentication.name == 'alice'")`, so a proxy that judged the stale `bob`
+    would refuse (Review Focus 3);
+  - `clew-benchmarks/.../SpringSecurityFixtures.java`, which now registers `FixtureTools` as a
+    bean of its context. `Fixtures.java` builds each guarded tool from that proxied bean, for
+    both the invoker and the gate; today `registered` and `gated` use the unproxied static `BEAN`,
+    so the benchmarks would measure no enforcement;
+  - the contexts in `MethodSecurityHandlerAccessTest`, `ClewMethodSecurityAutoConfigurationTest`
+    (`PolicyConfig` included), `MethodSecurityGateTest`, `MethodSecurityIT` and
+    `actuate/AuditingObservationHandlerTest` whose handlers carry annotations.
+- Delete `MethodSecurityHandlerAccessTest`'s `Every_annotation_is_enforced`. The coverage check
+  makes it fail at `gate` (the secured-only owner case, and the `MethodSecurity`/`SecuredOnly`
+  params), and `AdvisorCoverageTest` proves its cases.
+- Replace `pre_post_authorize_hints_are_contributed` with
+  `clew_contributes_no_security_hints_registrar`, on a context with no annotated handler.
 - Test: `AdvisorCoverageTest.java` (new).
 
 **Interfaces:**
@@ -299,8 +325,9 @@ GraalVM Liberica NIK 25.
     - `void require(String handler, Method method, Class<?> userClass, Object bean, Set<String>
       annotationTypes)`. `annotationTypes` holds fully qualified annotation type names. It throws
       `IllegalStateException`.
-  - `final class MethodSecurityProbes`. It has no class-level annotation. Each package-private
-    method carries exactly one annotation:
+  - `final class MethodSecurityProbes`, with `static final String NAME`, its class name, for the
+    native hint. It has no class-level annotation. Each package-private method carries exactly
+    one annotation:
     - `preAuthorize()` carries `@PreAuthorize("true")`;
     - `postAuthorize()` carries `@PostAuthorize("true")`;
     - `preFilter()` carries `@PreFilter("true")`;
@@ -321,14 +348,17 @@ GraalVM Liberica NIK 25.
     - `each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix`. A
       `@ParameterizedTest` over the eight annotations. The message contains the handler's
       `HandlerMethod.describe` text, `@<Simple>`, and the fix for its family.
-    - `an_unannotated_handler_needs_no_proxy`.
+    - `an_unannotated_handler_needs_no_proxy`: `assertThatNoException()` on `require` with an
+      empty set.
     - `a_plain_advisor_matching_everything_does_not_count`: a `DefaultPointcutAdvisor` bean.
     - `an_authorization_advisor_matching_everything_does_not_count`: an
       `AuthorizationManagerBeforeMethodInterceptor(Pointcut.TRUE, manager)` bean with
       `ROLE_INFRASTRUCTURE`.
     - `the_message_lists_every_uncovered_annotation_and_one_fix`: a handler with `@PreAuthorize`,
-      `@Secured` and `@RolesAllowed`. The message is exactly the copy in Step 3, with
-      `@EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true)`.
+      `@Secured` and `@RolesAllowed`. The message is exactly the copy in Step 3, with `{fix}` =
+      `@EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true) (prePostEnabled must stay true)`.
+    - `every_probe_carries_the_annotation_it_is_named_for`: each probe method's one annotation is
+      its type-name constant.
   - `With_default_enable_method_security`:
     - `pre_and_post_annotations_are_covered` (four cases);
     - `secured_fails_naming_secured_enabled`;
@@ -339,36 +369,33 @@ GraalVM Liberica NIK 25.
       message names `@PreAuthorize` and not `@Secured`.
   - `With_jsr_250_only`: `jsr_250_annotations_are_covered`, `pre_authorize_fails`.
   - `With_every_flag`: `every_annotation_is_covered`.
-  - `With_method_observations`: `an_observation_registry_bean_changes_nothing`.
+  - `With_method_observations`: `an_observation_registry_bean_changes_nothing`. A covered
+    annotation passes (`assertThatNoException()`), and an uncovered one fails with the same
+    message as without the registry.
   - `Custom_advisors`: `a_custom_pre_authorize_advisor_bean_counts`. It uses
     `prePostEnabled = false` and an `@Role(ROLE_INFRASTRUCTURE)` bean built with
     `AuthorizationManagerBeforeMethodInterceptor.preAuthorize()`, as Spring's reference guide
     shows.
-  - `Placements`: `every_declared_placement_is_covered_and_enforced_by_the_proxy` (Review Focus 5),
-    parameterized over method, class, interface method and interface type, and over JDK and
-    CGLIB proxies (`proxyTargetClass` false and true).
+  - `Placements` (Review Focus 5):
+    - `every_declared_placement_is_covered_and_enforced_by_the_proxy`, one `@ParameterizedTest`
+      under CGLIB over eight placements: the seven of `SmokeDeclaredGuards` (interface method,
+      super-interface method, an interface reached only through an abstract base, overridden
+      superclass method, class level, superclass's class level, meta-annotation) and a template
+      meta-annotation with an `AnnotationTemplateExpressionDefaults` bean. Under
+      `@EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true)`, `require` passes, and
+      a direct call through the proxied bean, with a refused `Authentication` in the holder,
+      throws `AccessDeniedException`.
+    - `the_rule_holds_for_jdk_proxies`: method, class, interface method and interface type with
+      `proxyTargetClass = false`. This proves the rule only; clew's scanner refuses JDK proxies.
   - `With_boot_aop_auto_configuration`: `the_rule_holds_under_boot_aop_auto_configuration`
     (CGLIB forced, a foreign `DefaultPointcutAdvisor` present).
   - `Spike_gaps` (cases the spike did not run): `permit_all_and_deny_all_are_covered_with_jsr250`,
-    `a_superclass_placement_is_covered`, `a_meta_annotation_is_covered`,
-    `handle_authorization_denied_does_not_affect_coverage`.
+    `handle_authorization_denied_does_not_affect_coverage` (`assertThatNoException()` with it
+    beside a covered `@PreAuthorize`, and the same failure as without it beside an uncovered one).
   - Start from the spike's `AdvisorCoverageSpikeTest` (worktree
     `/Users/jcarman/IdeaProjects/clew-spike`, deleted after Task 1): reuse its matrix and its
     enforcement assertion (call through the bean as a refused caller; covered must throw, or must
     filter for `@PreFilter`/`@PostFilter`).
-    - The cases mirror `SmokeDeclaredGuards`:
-      - an interface method;
-      - a super-interface method;
-      - an interface reached only through an abstract base;
-      - an overridden superclass method;
-      - the class level;
-      - a superclass's class level;
-      - a meta-annotation;
-      - a template meta-annotation with an `AnnotationTemplateExpressionDefaults` bean.
-    - Under `@EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true)`, `require`
-      passes.
-    - A direct call through the proxied bean, with a refused `Authentication` in the holder,
-      throws `AccessDeniedException`.
   - `Not_proxied`: `a_handler_bean_created_before_the_proxy_creator_fails_startup` (Review Focus
     4). A static `BeanPostProcessor` bean depends on the handler bean.
 - [ ] **Step 2: Run the tests and see them fail.** Run
@@ -386,8 +413,10 @@ GraalVM Liberica NIK 25.
     matches = pointcut.getClassFilter().matches(c) && pointcut.getMethodMatcher().matches(m, c)
     ```
 
-  - **The probes.** Map each probe to its type name by reading its single annotation with
-    `MergedAnnotations`. Report uncovered types in the probe order.
+  - **The probes.** Key each probe method by a fixed type-name constant, not by reading its
+    annotation: Jakarta Annotations is optional, and without it the JVM silently drops the JSR-250
+    annotations. Build the JSR-250 probes only when `MethodSecurityHandlerAccess.ROLES_ALLOWED`
+    is present. Report uncovered types in the probe order.
   - **The message** (exact copy; `{fix}` is defined below):
 
     > `{handler} carries {annotations}, which no Spring Security method-security proxy applies to
@@ -402,12 +431,15 @@ GraalVM Liberica NIK 25.
     - When a pre/post annotation is uncovered, append ` (prePostEnabled must stay true)` to
       `{fix}`.
   - **Where it runs.** In `gate`, call `require` after the annotations are found and before the
-    gate is built, only when `annotationTypes` is non-empty.
-- [ ] **Step 4: Update the in-repo apps and test contexts** (R13), so that `-Pci verify` passes.
+    gate is built, only when `annotationTypes` is non-empty. It runs before the early
+    `return unannotated`, so a handler whose only annotations are filters (from Task 3) is still
+    checked.
+- [ ] **Step 4: Update the in-repo apps, poms and test contexts** (R13 and the Files above), so
+  that `-Pci verify` passes.
 - [ ] **Step 5: Verify.** Run
   `./mvnw -pl clew-spring-boot-autoconfigure,clew-benchmarks,clew-native-smoke,clew-task-multinode -am -Pci verify`
-  and the examples command. Expected: PASS. During this task clew and the proxy both enforce,
-  which is today's behaviour for a proxied app.
+  and the examples command from the Global Constraints. Expected: PASS. During this task clew and
+  the proxy both enforce, which is today's behaviour for a proxied app.
 - [ ] **Step 6: Commit** as `feat(security): fail startup when no method-security proxy applies an annotation`.
 
 ### Task 2: Spring enforces at call time; the seam narrows
@@ -423,39 +455,50 @@ GraalVM Liberica NIK 25.
 - Modify in autoconfigure:
   - `Callers.java`: `Object runAs(ClewIdentity caller, boolean taskRun, Supplier<Object> body)`.
     `body` no longer receives the `Authentication`.
-  - `CallerGate.java`.
-  - `MethodSecurityGate.java`: `invoke` is `callers.runAs(...)` only. Delete `check`, `require`,
-    the `CallChecks` field and the constructor parameter.
-  - `MethodSecurityHandlerAccess.java`: delete `postAuthorize` and its setup. `argumentFree` stays.
+  - `CallerGate.java`: `invoke` is `callers.runAs(caller, taskRun, proceed)`.
+  - `MethodSecurityGate.java`: holds the handler access's `CallerGate` and delegates `invoke` to
+    it, so the two gates share one `invoke`. Delete `check`, `require`, `ACCESS_DENIED`, the
+    `CallChecks` field and constructor parameter, and the imports they leave unused
+    (`MethodInvocationResult`, `SimpleMethodInvocation`, `GatedCall`). Rewrite the class comment's
+    `invoke` bullet: the proxy checks around the call.
+  - `MethodSecurityHandlerAccess.java`: delete `postAuthorize` and its setup. `argumentFree`
+    stays. Its class comment no longer says clew enforces whether or not a proxy wraps the bean.
+  - `AccessDeniedTranslator.java` and the security `package-info.java`: their comments name the
+    proxy, not clew's own checks, as what throws during a call.
 - Update the tests that use the old signature:
-  - `RecordingGate`, `SubjectGate`, `HandlerGateTest`, `HandlerGatesTest`;
+  - `RecordingGate` (records `record Call(ClewIdentity caller, boolean taskRun)`), `SubjectGate`,
+    `HandlerGateTest`, `HandlerGatesTest`;
   - `ObservedServer`, `ResourceHandlersEdgesTest`, `TaskRunnerTest`;
   - `MethodSecurityHandlerAccessTest`, `ClewMethodSecurityAutoConfigurationTest`.
 
 **Interfaces:**
-- Consumes `AdvisorCoverage` from Task 1.
+- Consumes Task 1's test contexts, which declare `@EnableMethodSecurity`.
 - Produces:
   - `HandlerGate.invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed)`;
   - `Callers.runAs(ClewIdentity, boolean, Supplier<Object>)`.
 
 - [ ] **Step 1: Write the failing tests.**
-  - Engine, `HandlerGateTest`:
-    - `closed_gate_sees_the_caller_and_whether_it_is_a_task_run`, which replaces
-      `closed_gate_sees_bound_arguments`;
-    - `TaskRunnerTest` asserts `taskRun` through the fake's recorded pairs.
+  - Engine:
+    - `HandlerGateTest`: delete `closed_gate_sees_bound_arguments`. The existing
+      `a_task_run_context_marks_the_call_as_a_task_run` and `a_missing_context_is_anonymous`
+      assert on `RecordingGate`'s `Call` records instead of `GatedCall`; add no new test.
+    - `TaskRunnerTest` asserts `taskRun` through the `Call` records.
   - Autoconfigure, new `@Nested class Spring_enforces` in
     `ClewMethodSecurityAutoConfigurationTest`. It runs through the engine harness, with
     `@EnableMethodSecurity` and a counting `@bean` policy:
     - `an_argument_dependent_check_runs_once_per_call`: the policy count is 1. A wrong `#owner`
       gets -32001 and the body counter stays 0.
-    - `an_argument_free_check_runs_at_the_call_start_and_in_the_proxy`: the count is 2. This pins
+    - `an_argument_free_check_runs_at_the_call_start_and_in_the_proxy`: the count is 2 for a
+      `tools/call`, and 3 for a `resources/read` (`permits`, `admits`, the proxy). This pins
       R3's documented cost.
     - `post_authorize_is_applied_by_the_proxy`: a refused result gets -32001, and the body counter
       is 1.
     - `a_proxy_refusal_is_published_once`: one `AuthorizationDeniedEvent` for an argument-dependent
       refusal.
     - `a_hidden_tool_called_by_name_never_reaches_the_proxy` (Review Focus 2): the error equals
-      that of an absent tool, and no event is published.
+      that of an absent tool, and the body counter stays 0. Exactly one
+      `AuthorizationDeniedEvent` is published, clew's call-start refusal (R5), whose source is
+      clew's list invocation (a `SimpleMethodInvocation`); none comes from the proxy.
     - `a_task_run_installs_the_rebuilt_caller_for_the_proxy`: `@PreAuthorize("hasAuthority('X')")`
       on a task tool. The live caller holds `X`, and the rebuilt caller lacks it. The task fails
       with -32001 (R6).
@@ -466,7 +509,6 @@ GraalVM Liberica NIK 25.
       - `an_empty_holder_checks_the_arguments_against_the_rebuilt_caller`;
       - `names_from_p_or_unknown_variables_are_checked_at_the_call`;
       - `invoke_of_an_argument_free_gate_leaves_the_decision_to_permits`;
-      - all of `Every_annotation_is_enforced`;
       - `a_call_refused_on_its_arguments_is_published`;
       - `a_result_refused_after_the_call_is_published`;
     - in `MethodSecurityGateTest`: nothing; both of its tests are on `permits` and `admits`.
@@ -480,6 +522,9 @@ GraalVM Liberica NIK 25.
   - Run `./mvnw -q -pl clew-engine -amd -DskipTests test-compile` (dependents, including the
     benchmarks).
   - Then `./mvnw -pl clew-engine,clew-spring-boot-autoconfigure,clew-benchmarks -am -Pci verify`.
+  - Then the JVM smoke and examples commands from the Global Constraints: this task is where clew
+    stops checking at call time, so their owner, `@PostAuthorize` and task scenarios must now
+    pass through the proxy alone.
   - Then conformance on port 8093.
   - Expected: PASS, and conformance unchanged.
 - [ ] **Step 5: Commit** as `refactor(security): Spring's proxy enforces at call time; clew only asks and installs the caller`.
@@ -491,7 +536,10 @@ GraalVM Liberica NIK 25.
   - delete `requireNoFilter` and `requireTaskCompatible`, and the `@ClewTask` branch;
   - the filter scanners now only feed `annotationTypes`;
   - a handler whose method or user class carries `@HandleAuthorizationDenied` (found with
-    `MergedAnnotations`, `TYPE_HIERARCHY`) gets an empty `argumentFree` list, as R9 says.
+    `MergedAnnotations`, `TYPE_HIERARCHY`) gets an empty `argumentFree` list, as R9 says;
+  - its class comment and `gate`'s `@throws` drop the filter and task-tool refusals.
+- Modify the comments that say filters fail startup: the security `package-info.java`, and
+  `ClewMethodSecurityAutoConfiguration`'s first class-comment bullet.
 - Tests: `MethodSecurityHandlerAccessTest`, `ClewMethodSecurityAutoConfigurationTest`,
   `MethodSecurityIT`.
 
@@ -500,12 +548,16 @@ GraalVM Liberica NIK 25.
 - Produces no new types.
 
 - [ ] **Step 1: Write the failing tests.** All run under `@EnableMethodSecurity`, through the
-  engine harness unless noted.
+  engine harness unless noted. Spring's filters clear and refill the collection, so every
+  `@PostFilter` tool here returns a new `ArrayList`, never `List.of` or `Stream.toList()`.
   - `Filters`, replacing the five startup-failure tests:
     - `pre_filter_filters_the_bound_argument`: `@PreFilter("filterObject != 'secret'")` on a
       `List<String>` parameter. The tool echoes `["a"]` for `["a","secret"]`.
     - `post_filter_filters_the_result`.
     - `a_filter_only_handler_is_visible_to_all`.
+    - `a_filter_only_handler_without_a_proxy_fails_startup`: in `MethodSecurityHandlerAccessTest`,
+      with no `@EnableMethodSecurity`, `gate` throws naming `@PreFilter`. This pins that a
+      filter-only handler reaches `require` before the `unannotated` return.
   - `Task_tools`, replacing its two startup-failure tests:
     - `post_authorize_on_a_task_tool_fails_the_task_forbidden`;
     - `an_argument_dependent_task_tool_is_listed_and_checked_on_each_run`: the right owner
@@ -517,8 +569,11 @@ GraalVM Liberica NIK 25.
   - `MethodSecurityIT`: `a_task_whose_post_authorize_refuses_fails_forbidden`, over HTTP with a
     JWT.
 - [ ] **Step 2: Run the tests and see them fail.** Run
-  `./mvnw -pl clew-spring-boot-autoconfigure -am -Dtest='MethodSecurityHandlerAccessTest,ClewMethodSecurityAutoConfigurationTest' test -Dsurefire.failIfNoSpecifiedTests=false`.
-  Expected: they fail at startup with the old refusals. Quote the output.
+  `./mvnw -pl clew-spring-boot-autoconfigure -am -Dtest='MethodSecurityHandlerAccessTest,ClewMethodSecurityAutoConfigurationTest' test -Dsurefire.failIfNoSpecifiedTests=false`,
+  then `./mvnw -pl clew-spring-boot-autoconfigure -am verify -Dit.test=MethodSecurityIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`
+  (a failsafe IT, which `test` never runs). Expected: the filter and task-tool tests fail at
+  startup with the old refusals; the `Handle_authorization_denied` test fails because the tool
+  is hidden from the refused caller. Quote the output.
 - [ ] **Step 3: Implement** the deletions and the R9 rule.
 - [ ] **Step 4: Verify.** Run `./mvnw -pl clew-spring-boot-autoconfigure -am -Pci verify`.
   Expected: PASS.
@@ -527,32 +582,38 @@ GraalVM Liberica NIK 25.
 ### Task 4: Native, multinode and the example
 
 **Files:**
-- Modify:
-  - `ClewMethodSecurityAutoConfiguration.java`: delete `clewPrePostAuthorizeHints` and the class
-    comment's bullet for it;
-  - `aot/ClewRuntimeHints.java`: add `MethodSecurityProbes` with
-    `MemberCategory.INTROSPECT_DECLARED_METHODS`.
+- Modify `aot/ClewRuntimeHints.java`. `MethodSecurityProbes` is package-private in `security`,
+  so write its name out, as the probes are, in a new `introspectedNames()` list. Register each
+  name with `registerType(TypeReference.of(name), MemberCategory.INTROSPECT_DECLARED_METHODS)`.
+  `probedNames()` registers bare types with no member category, so the probe class doesn't
+  belong there. (`clewPrePostAuthorizeHints` already went in Task 1.)
+- Modify the test opener `aot/ProbedNames.java`: add `introspected()`.
 - In `clew-native-smoke`:
   - `SmokeGuardedTools.java`: a `@PostFilter("filterObject.startsWith('PERM_')")` tool,
-    `my_authorities`, that returns the caller's authority names;
+    `my_authorities`, that returns the caller's authority names in a new `ArrayList` (Spring's
+    filter clears and refills it, so not `Stream.toList()`);
   - `SmokeScenarios.java`: `assertAPostFilterKeepsOnlyMatchingEntries`, wired into `JvmSmokeIT`
     and `NativeSmokeIT`.
 - `examples/secured`: an IT for its new behaviour is not needed. The existing
   `a_hiker_signing_as_the_ranger_is_forbidden` is now proved by the proxy alone.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `ClewMethodSecurityAutoConfigurationTest`: replace `pre_post_authorize_hints_are_contributed`
-    with `clew_contributes_no_security_hints_registrar`.
-    `every_class_this_package_probes_is_a_native_hint` gains `MethodSecurityProbes`.
+  - `ClewRuntimeHintsTest`: `every_introspected_name_has_its_declared_methods_introspected`.
+    For each name in `introspectedNames()`, it asserts
+    `RuntimeHintsPredicates.reflection().onType(TypeReference.of(name)).withMemberCategory(INTROSPECT_DECLARED_METHODS)`.
+  - `ClewMethodSecurityAutoConfigurationTest`: `the_method_security_probes_are_introspected_in_an_image`
+    asserts that `ProbedNames.introspected()` (a new opener beside `all()`) contains
+    `MethodSecurityProbes.NAME`.
   - `assertAPostFilterKeepsOnlyMatchingEntries`.
-- [ ] **Step 2: Run the tests and see them fail.** Run
-  `./mvnw -pl clew-native-smoke -am verify -Dit.test=JvmSmokeIT`. Expected: the new scenario
-  fails.
+- [ ] **Step 2: Run the tests and see them fail.** Run the JVM smoke command from the Global
+  Constraints. Expected: the new scenario fails.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Verify.**
   - Multinode: `./mvnw -pl clew-task-multinode -am verify`. Expected:
-    `takeover_runs_with_the_rebuilt_owner` passes, now through the proxy (Review Focus 3).
-  - Examples, with ITs.
+    `takeover_runs_with_the_rebuilt_owner` passes. With Task 1's owner-specific expression, the
+    proxy refuses the stale `bob`, so completion proves it judged the rebuilt owner (Review
+    Focus 3).
+  - Examples, with ITs, by the command in the Global Constraints.
   - Native on the Mac: `CLEW_CONFORMANCE_PORT=8093 CLEW_SMOKE_PORT=8094 ./native-acceptance.sh`.
   - Native on hodor: `./native-acceptance.sh --host hodor`.
   - Expected: every leg passes. If a placement or the proxy fails only in native, log it in the
@@ -568,18 +629,22 @@ GraalVM Liberica NIK 25.
     - the topic table gains `@PreFilter`/`@PostFilter` and `@HandleAuthorizationDenied`;
     - "What startup refuses" adds R2 and R15, keeps R10, and drops the filter and task-tool
       items;
-    - "Double evaluation" is rewritten as R3's cost;
+    - "Double evaluation" is rewritten as R3's cost: twice per tool or prompt call, three times
+      per `resources/read`;
     - "Tasks" states R6 and R8.
   - `docs/guides/native-image.md`: "Method security works without `@EnableMethodSecurity`"
     becomes R11.
   - `docs/guides/observability.md` "Denials": R5's split.
   - `llms.txt` lines 87–91.
-  - Design §11 "Method security (M7a)": rows 3, 7, 8 and 10 per R1–R9.
+  - `examples/secured/README.md`: the "no `@EnableMethodSecurity` and no proxy" line (around line
+    168) and its task section ("access is decided once") per R6 and R13.
+  - Design §11 "Method security (M7a)": rows 2 (the proxy checks at call time), 3, 5 (the proxy
+    sees the rebuilt caller), 7 and 8 per R1–R9. Design §9.3 "Takeover runs with identity only":
+    the proxy checks each run as the rebuilt owner.
   - Roadmap row 7a: "reworked 2026-12-20, [plan](2026-12-20-clew-method-security-proxy.md)".
   - The 7a plan: one line under Decisions 3 and 7, "Superseded 2026-12-20 by R1/R6–R8 of the
-    proxy plan".
-  - 7a carry-overs: close the "recheck the copied `@PreFilter` target lookup" note; clew no longer
-    filters.
+    proxy plan", and one under Decisions 5 and 8, "Amended 2026-12-20 by R6 and R5 of the proxy
+    plan".
   - **CHANGELOG `[Unreleased]`, edited in place.** Replace the "Spring method security on
     handlers" entry (around line 874) with this, then check that every line is ≤100 characters
     with `awk 'length > 100' CHANGELOG.md`:
@@ -605,12 +670,12 @@ GraalVM Liberica NIK 25.
     ```
 
   - Commit as `docs: method security through Spring's proxy`.
-- [ ] **Gate.**
+- [ ] **Gate** (run by the controller, not an agent).
   - `./mvnw -Pci clean verify` in a detached worktree;
   - javadoc with 0 warnings;
-  - examples with ITs;
+  - examples with ITs, by the command in the Global Constraints;
   - multinode;
-  - conformance on port 8091;
+  - conformance on port 8091 (the controller's port; agents stay on 8093–8095);
   - native on the Mac and on hodor through `native-acceptance.sh`;
   - coverage ≥95% per module;
   - zero SonarCloud issues on a draft PR;
