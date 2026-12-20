@@ -109,7 +109,8 @@ public class ConformanceTasks {
   public String confirmDelete(
       @ClewParam(description = "The file to delete") String filename, ClewContext ctx) {
     String found = ctx.step("lookup", String.class, () -> filename);
-    Confirm answer = ctx.elicitOrThrow("confirm", "Delete %s?".formatted(found), Confirm.class);
+    Confirm answer =
+        ctx.elicit("confirm", "Delete %s?".formatted(found), Confirm.class).orElseThrow();
     return answer.confirm() ? "Deleted %s".formatted(found) : "Kept %s".formatted(found);
   }
 
@@ -117,15 +118,15 @@ public class ConformanceTasks {
   @ClewTask
   public String multiInput(ClewContext ctx) {
     ctx.step("prepare", String.class, () -> "prepared");
-    Answer first = ctx.elicitOrThrow("first", "First answer?", Answer.class);
-    Answer second = ctx.elicitOrThrow("second", "Second answer?", Answer.class);
+    Answer first = ctx.elicit("first", "First answer?", Answer.class).orElseThrow();
+    Answer second = ctx.elicit("second", "Second answer?", Answer.class).orElseThrow();
     return "Answers: %s, %s".formatted(first.name(), second.name());
   }
 
   @ClewTool(name = "test_tool_with_task", description = "Asks for a name, then greets it as a task")
   @ClewTask(required = true)
   public String toolWithTask(ClewContext ctx) {
-    Name answer = ctx.elicitOrThrow("user_name", "What is your name?", Name.class);
+    Name answer = ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow();
     return ctx.step("greet", String.class, () -> "Hello, %s!".formatted(answer.name()));
   }
 

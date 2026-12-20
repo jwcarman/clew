@@ -64,7 +64,7 @@ public class StdioTestApp {
 
     @ClewTool(description = "Asks for a name and greets it")
     public String ask(ClewContext ctx) {
-      return "Hello, " + ctx.elicitOrThrow("who", "Who are you?", Name.class).name();
+      return "Hello, " + ctx.elicit("who", "Who are you?", Name.class).orElseThrow().name();
     }
 
     @ClewTool(description = "Computes a number as a task")

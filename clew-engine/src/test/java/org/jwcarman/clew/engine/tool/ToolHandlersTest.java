@@ -233,7 +233,8 @@ class ToolHandlersTest {
 
     @ClewTool
     public String insisting(ClewContext ctx) {
-      return "Hello " + ctx.elicitOrThrow("user_name", "What is your name?", Name.class).name();
+      return "Hello "
+          + ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow().name();
     }
 
     @ClewTool

@@ -176,7 +176,7 @@ public final class ResourceHandlers {
             .orElseThrow(() -> notFound(READ_METHOD, uri));
     String label = match.label();
     ReplayRequest request = ReplayRequest.of(READ_METHOD, uri, wire.createObjectNode(), params);
-    Round round = replay.begin(request, ctx);
+    Round round = replay.begin(request, ctx, false);
     HandlerContext context =
         new HandlerContext(
             ctx.identity(),
@@ -210,13 +210,13 @@ public final class ResourceHandlers {
       // Reading the returned list is still the resource's code: a list that throws is its failure.
       problem = contentsProblem(value);
     } catch (RuntimeException e) {
-      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false);
+      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false, null);
       if (settled.isPresent()) {
         return settled.get();
       }
       throw failures.toProtocolFailure(label, e);
     }
-    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true);
+    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true, null);
     if (settled.isPresent()) {
       return settled.get();
     }

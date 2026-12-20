@@ -37,7 +37,6 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewElicitationDeclinedException;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
@@ -47,6 +46,7 @@ import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
@@ -105,7 +105,8 @@ class HandlerContextTest {
             : wire.createObjectNode().set("inputResponses", wire.readTree(inputResponses));
     return replay.begin(
         ReplayRequest.of("tools/call", "import", wire.createObjectNode(), params),
-        new RequestContext(null, null, Map.of(), Map.of()));
+        new RequestContext(null, null, Map.of(), Map.of()),
+        false);
   }
 
   private HandlerContext journaled(Round round) {
@@ -423,7 +424,7 @@ class HandlerContextTest {
       assertThatThrownBy(() -> context.elicit("has space", MESSAGE, Name.class))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith("A name must match");
-      assertThatThrownBy(() -> context.elicitOrThrow(tooLong, MESSAGE, Name.class))
+      assertThatThrownBy(() -> context.elicit(tooLong, MESSAGE, Name.class))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith("A name must match");
     }
@@ -520,14 +521,6 @@ class HandlerContextTest {
   class Elicitation {
 
     @Test
-    void an_unnamed_elicit_returns_the_users_answer() {
-      ElicitResult<Name> result =
-          journaled(round(answer("elicit-0", "decline", null))).elicit(MESSAGE, Name.class);
-
-      assertThat(result).isInstanceOf(Declined.class);
-    }
-
-    @Test
     void elicit_returns_the_users_answer() {
       ElicitResult<Name> result =
           journaled(round(answer(KEY, "decline", null))).elicit(KEY, MESSAGE, Name.class);
@@ -545,64 +538,33 @@ class HandlerContextTest {
     }
 
     @Test
-    void an_accepted_unnamed_elicit_returns_the_users_value() {
+    void the_form_customizer_reaches_the_round() {
       ElicitResult<Name> result =
-          journaled(round(answer("elicit-0", "accept", "{\"name\":\"Ada\"}")))
-              .elicit(MESSAGE, Name.class);
+          journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")))
+              .elicit(
+                  KEY,
+                  MESSAGE,
+                  Name.class,
+                  form -> form.choose("name", List.of("Ada", "Grace"), name -> name));
 
       assertThat(result).isEqualTo(new Accepted<>(new Name("Ada")));
     }
 
     @Test
-    void an_unnamed_elicit_is_keyed_by_its_position() {
-      HandlerContext context = journaled(round(answer("elicit-1", "accept", "{\"name\":\"Ada\"}")));
-      context.step("lookup", String.class, () -> "x");
+    void an_answer_outside_the_customized_choices_is_invalid() {
+      HandlerContext context = journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")));
 
-      assertThat(context.elicitOrThrow(MESSAGE, Name.class)).isEqualTo(new Name("Ada"));
+      assertThatThrownBy(() ->
+              context.elicit(
+                  KEY, MESSAGE, Name.class, form -> form.choose("name", List.of("Grace"), n -> n)))
+          .isInstanceOf(InvalidParams.class);
     }
 
     @Test
-    void elicit_or_throw_returns_accepted_value() {
-      Name name =
-          journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")))
-              .elicitOrThrow(KEY, MESSAGE, Name.class);
-
-      assertThat(name).isEqualTo(new Name("Ada"));
-    }
-
-    @Test
-    void elicit_or_throw_declined_throws_declined() {
+    void a_null_name_is_rejected() {
       HandlerContext context = journaled(round(answer(KEY, "decline", null)));
 
-      assertThatThrownBy(() -> context.elicitOrThrow(KEY, MESSAGE, Name.class))
-          .isInstanceOfSatisfying(
-              ClewElicitationDeclinedException.class,
-              e -> {
-                assertThat(e.isCancelled()).isFalse();
-                assertThat(e.code()).isEqualTo("ELICITATION_DECLINED");
-              });
-    }
-
-    @Test
-    void elicit_or_throw_cancelled_throws_cancelled() {
-      HandlerContext context = journaled(round(answer("elicit-0", "cancel", null)));
-
-      assertThatThrownBy(() -> context.elicitOrThrow(MESSAGE, Name.class))
-          .isInstanceOfSatisfying(
-              ClewElicitationDeclinedException.class,
-              e -> {
-                assertThat(e.isCancelled()).isTrue();
-                assertThat(e.code()).isEqualTo("ELICITATION_CANCELLED");
-              });
-    }
-
-    @Test
-    void a_null_name_is_rejected_rather_than_taken_as_unnamed() {
-      HandlerContext context = journaled(round(answer("elicit-0", "decline", null)));
-
       assertThatThrownBy(() -> context.elicit(null, MESSAGE, Name.class))
-          .isInstanceOf(NullPointerException.class);
-      assertThatThrownBy(() -> context.elicitOrThrow(null, MESSAGE, Name.class))
           .isInstanceOf(NullPointerException.class);
     }
 
@@ -617,7 +579,7 @@ class HandlerContextTest {
               wire,
               replay.ephemeral("completion/complete"));
 
-      assertThatThrownBy(() -> context.elicit(MESSAGE, Name.class))
+      assertThatThrownBy(() -> context.elicit(KEY, MESSAGE, Name.class))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("Elicitation is not available in completion/complete");
     }
@@ -708,30 +670,15 @@ class HandlerContextTest {
     void elicit_from_another_thread_throws() throws Exception {
       HandlerContext context = journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")));
 
-      RuntimeException named = onAnotherThread(() -> context.elicit(KEY, MESSAGE, Name.class));
-      RuntimeException unnamed = onAnotherThread(() -> context.elicit(MESSAGE, Name.class));
+      RuntimeException plain = onAnotherThread(() -> context.elicit(KEY, MESSAGE, Name.class));
+      RuntimeException customized =
+          onAnotherThread(() -> context.elicit(KEY, MESSAGE, Name.class, form -> {}));
 
-      assertThat(List.of(named, unnamed))
+      assertThat(List.of(plain, customized))
           .allSatisfy(failure ->
               assertThat(failure)
                   .isInstanceOf(IllegalStateException.class)
                   .hasMessage("ClewContext.elicit must be called on the handler's own thread"));
-    }
-
-    @Test
-    void elicit_or_throw_from_another_thread_throws() throws Exception {
-      HandlerContext context = journaled(round(answer(KEY, "accept", "{\"name\":\"Ada\"}")));
-
-      RuntimeException named =
-          onAnotherThread(() -> context.elicitOrThrow(KEY, MESSAGE, Name.class));
-      RuntimeException unnamed = onAnotherThread(() -> context.elicitOrThrow(MESSAGE, Name.class));
-
-      assertThat(List.of(named, unnamed))
-          .allSatisfy(failure ->
-              assertThat(failure)
-                  .isInstanceOf(IllegalStateException.class)
-                  .hasMessage(
-                      "ClewContext.elicitOrThrow must be called on the handler's own thread"));
     }
 
     @Test

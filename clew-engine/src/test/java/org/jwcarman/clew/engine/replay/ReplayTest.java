@@ -41,6 +41,7 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,10 +51,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.Choice;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.ElicitOptions;
+import org.jwcarman.clew.api.ElicitForm;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.engine.RequestContext;
@@ -244,7 +244,7 @@ class ReplayTest {
 
   /** Runs a handler as a handler class does: the handler, then one settle. */
   private Outcome run(ReplayRequest request, RequestContext ctx, Function<Round, String> handler) {
-    Round round = replay.begin(request, ctx);
+    Round round = replay.begin(request, ctx, false);
     String value = null;
     RuntimeException thrown = null;
     try {
@@ -252,7 +252,7 @@ class ReplayTest {
     } catch (RuntimeException e) {
       thrown = e;
     }
-    Optional<JsonNode> settled = replay.settle(round, request, ctx, LABEL, thrown == null);
+    Optional<JsonNode> settled = replay.settle(round, request, ctx, LABEL, thrown == null, null);
     if (settled.isEmpty() && thrown != null) {
       throw thrown;
     }
@@ -280,7 +280,7 @@ class ReplayTest {
   }
 
   private void assertRejected(ReplayRequest request, RequestContext ctx, String message) {
-    assertInvalidParams(catchThrowable(() -> replay.begin(request, ctx)), message);
+    assertInvalidParams(catchThrowable(() -> replay.begin(request, ctx, false)), message);
   }
 
   /** A token with a well-formed version 1 header naming {@code keyId}, and garbage after it. */
@@ -294,8 +294,8 @@ class ReplayTest {
 
     @Test
     void first_round_without_state_gets_a_fresh_execution() {
-      Round first = replay.begin(request(null, null), ANONYMOUS);
-      Round second = replay.begin(request(null, null), ANONYMOUS);
+      Round first = replay.begin(request(null, null), ANONYMOUS, false);
+      Round second = replay.begin(request(null, null), ANONYMOUS, false);
 
       assertThat(first.executionId()).hasSize(22).isNotEqualTo(second.executionId());
       assertThat(first.journal()).isEqualTo(Journal.empty());
@@ -366,7 +366,7 @@ class ReplayTest {
               null,
               Map.of(),
               Map.of());
-      Round round = replay.begin(request, none);
+      Round round = replay.begin(request, none, false);
 
       Throwable thrown = catchThrowable(() -> greeter(round));
 
@@ -378,7 +378,7 @@ class ReplayTest {
 
     @Test
     void a_context_without_meta_has_no_capabilities() {
-      Round round = replay.begin(request(null, null), RequestContext.of(null));
+      Round round = replay.begin(request(null, null), RequestContext.of(null), false);
 
       Throwable thrown = catchThrowable(() -> greeter(round));
 
@@ -518,7 +518,7 @@ class ReplayTest {
       Outcome first = handle(call(GREET, overflow, params(null, null)), ANONYMOUS);
 
       Round retry =
-          replay.begin(call(GREET, overflow, params(first.requestState(), ADA)), ANONYMOUS);
+          replay.begin(call(GREET, overflow, params(first.requestState(), ADA)), ANONYMOUS, false);
 
       JsonNode canonical = JSON.readTree("{\"a\":\"Infinity\"}");
       assertThat(first.round().arguments()).isEqualTo(canonical);
@@ -594,7 +594,7 @@ class ReplayTest {
       // is written as: twenty of them outgrow the limit's slack for the issued-at time.
       String arguments = "{\"a\":[" + String.join(",", Collections.nCopies(20, "1e10")) + "]}";
       ReplayRequest first = call(GREET, arguments, params(null, null));
-      replay = replay(handle(first, ANONYMOUS).round().journal().encodedSize(JSON));
+      replay = replay(handle(first, ANONYMOUS).round().journal().encodedSize());
       String state = handle(first, ANONYMOUS).requestState();
 
       // No answer: the journal stays exactly at the cap, so the token is as long as it can be.
@@ -865,11 +865,11 @@ class ReplayTest {
       RequestContext owner = context(PRINCIPAL);
       RequestContext other = context("other");
       List<Throwable> failures = new ArrayList<>();
-      failures.add(catchThrowable(() -> replay.begin(tampered, owner)));
-      failures.add(catchThrowable(() -> replay.begin(retry, other)));
-      failures.add(catchThrowable(() -> replay.begin(unknown, owner)));
+      failures.add(catchThrowable(() -> replay.begin(tampered, owner, false)));
+      failures.add(catchThrowable(() -> replay.begin(retry, other, false)));
+      failures.add(catchThrowable(() -> replay.begin(unknown, owner, false)));
       clock.advance(Duration.ofHours(1));
-      failures.add(catchThrowable(() -> replay.begin(retry, owner)));
+      failures.add(catchThrowable(() -> replay.begin(retry, owner, false)));
 
       assertThat(failures)
           .hasSize(4)
@@ -1026,7 +1026,7 @@ class ReplayTest {
             Thread.ofPlatform()
                 .start(() -> {
                   awaitQuietly(start);
-                  outcomes.add(catchThrowable(() -> replay.begin(request, ANONYMOUS)));
+                  outcomes.add(catchThrowable(() -> replay.begin(request, ANONYMOUS, false)));
                 }));
       }
       start.countDown();
@@ -1055,9 +1055,9 @@ class ReplayTest {
       ReplayRequest tamperedRequest = request(state + "A", ADA);
       ReplayRequest unknownRequest = request(underKey(9), ADA);
       JsonRpcException tampered =
-          (JsonRpcException) catchThrowable(() -> replay.begin(tamperedRequest, ANONYMOUS));
+          (JsonRpcException) catchThrowable(() -> replay.begin(tamperedRequest, ANONYMOUS, false));
       JsonRpcException unknown =
-          (JsonRpcException) catchThrowable(() -> replay.begin(unknownRequest, ANONYMOUS));
+          (JsonRpcException) catchThrowable(() -> replay.begin(unknownRequest, ANONYMOUS, false));
 
       assertThat(unknown).isExactlyInstanceOf(tampered.getClass());
       assertThat(unknown.code()).isEqualTo(tampered.code());
@@ -1076,16 +1076,16 @@ class ReplayTest {
     void settle_requires_a_round() {
       ReplayRequest request = request(null, null);
 
-      assertThatThrownBy(() -> replay.settle(null, request, ANONYMOUS, LABEL, true))
+      assertThatThrownBy(() -> replay.settle(null, request, ANONYMOUS, LABEL, true, null))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("round");
     }
 
     @Test
     void settle_requires_a_request() {
-      Round round = replay.begin(request(null, null), ANONYMOUS);
+      Round round = replay.begin(request(null, null), ANONYMOUS, false);
 
-      assertThatThrownBy(() -> replay.settle(round, null, ANONYMOUS, LABEL, true))
+      assertThatThrownBy(() -> replay.settle(round, null, ANONYMOUS, LABEL, true, null))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("request");
     }
@@ -1093,9 +1093,9 @@ class ReplayTest {
     @Test
     void settle_requires_a_context() {
       ReplayRequest request = request(null, null);
-      Round round = replay.begin(request, ANONYMOUS);
+      Round round = replay.begin(request, ANONYMOUS, false);
 
-      assertThatThrownBy(() -> replay.settle(round, request, null, LABEL, true))
+      assertThatThrownBy(() -> replay.settle(round, request, null, LABEL, true, null))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("ctx");
     }
@@ -1103,9 +1103,9 @@ class ReplayTest {
     @Test
     void settle_requires_a_label() {
       ReplayRequest request = request(null, null);
-      Round round = replay.begin(request, ANONYMOUS);
+      Round round = replay.begin(request, ANONYMOUS, false);
 
-      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, null, true))
+      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, null, true, null))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("label");
     }
@@ -1156,11 +1156,11 @@ class ReplayTest {
     @Test
     void swallowed_over_cap_then_return_is_internal_error_with_warn() {
       replay = replay(100);
-      Round round = replay.begin(request(null, null), ANONYMOUS);
+      Round round = replay.begin(request(null, null), ANONYMOUS, false);
       catchThrowable(() -> round.step("big", String.class, k -> "x".repeat(200)));
       ReplayRequest request = request(null, null);
 
-      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, LABEL, true))
+      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, LABEL, true, null))
           .isInstanceOf(InternalError.class);
       assertThat(logged(Level.WARN)).hasSize(1);
     }
@@ -1472,12 +1472,12 @@ class ReplayTest {
     }
 
     @Test
-    void the_plain_settle_cannot_hand_off() {
+    void settle_without_a_handoff_cannot_hand_off() {
       ReplayRequest request = request(null, ADA);
       Round round = replay.begin(request, ANONYMOUS, true);
       catchThrowable(() -> worker(round));
 
-      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, LABEL, false))
+      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, LABEL, false, null))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("tool 'greet' cannot hand off to a task");
     }
@@ -1509,23 +1509,15 @@ class ReplayTest {
           .hasMessage("Invalid input response 'user_name'");
       assertThat(started).isEmpty();
     }
-
-    @Test
-    void settle_requires_a_handoff() {
-      ReplayRequest request = request(null, ADA);
-      Round round = replay.begin(request, ANONYMOUS, true);
-
-      assertThatThrownBy(() -> replay.settle(round, request, ANONYMOUS, LABEL, true, null))
-          .isInstanceOf(NullPointerException.class)
-          .hasMessage("handoff");
-    }
   }
 
   @Nested
   class Options {
 
-    private static final List<Choice> CITIES =
-        List.of(Choice.of("cle", "Cleveland"), Choice.of("cin", "Cincinnati"));
+    record City(String code, String name) {}
+
+    private static final List<City> CITIES =
+        List.of(new City("cle", "Cleveland"), new City("cin", "Cincinnati"));
     private static final String CLE =
         "{\"trip\":{\"action\":\"accept\",\"content\":{\"city\":\"cle\",\"count\":2}}}";
     private static final String CITY_NAME =
@@ -1533,7 +1525,11 @@ class ReplayTest {
 
     private final List<Trip> seen = new ArrayList<>();
 
-    private String trip(Round round, ElicitOptions options) {
+    private static ElicitForm cities(ElicitForm form) {
+      return form.choose("city", CITIES, City::code, City::name);
+    }
+
+    private String trip(Round round, Consumer<ElicitForm> options) {
       ElicitResult<Trip> result = round.elicit("trip", "Where to?", Trip.class, options);
       if (result instanceof Accepted<Trip> accepted) {
         seen.add(accepted.value());
@@ -1554,8 +1550,7 @@ class ReplayTest {
 
     @Test
     void the_form_sent_carries_the_choices_and_defaults() {
-      ElicitOptions options =
-          ElicitOptions.create().choices("city", CITIES).defaultValue("count", 3);
+      Consumer<ElicitForm> options = form -> cities(form).defaultValue("count", 3);
 
       Outcome first = run(request(null, null), ANONYMOUS, round -> trip(round, options));
 
@@ -1566,7 +1561,7 @@ class ReplayTest {
 
     @Test
     void an_answer_in_the_choices_reaches_the_handler() {
-      ElicitOptions options = ElicitOptions.create().choices("city", CITIES);
+      Consumer<ElicitForm> options = Options::cities;
       Outcome first = run(request(null, null), ANONYMOUS, round -> trip(round, options));
 
       Outcome second =
@@ -1578,7 +1573,7 @@ class ReplayTest {
 
     @Test
     void answers_outside_the_choices_are_rejected_and_the_handler_never_sees_them() {
-      ElicitOptions options = ElicitOptions.create().choices("city", CITIES);
+      Consumer<ElicitForm> options = Options::cities;
       Outcome first = run(request(null, null), ANONYMOUS, round -> trip(round, options));
 
       Throwable thrown =
@@ -1595,7 +1590,7 @@ class ReplayTest {
 
     @Test
     void the_rejection_is_the_same_as_for_any_other_bad_answer() {
-      ElicitOptions options = ElicitOptions.create().choices("city", CITIES);
+      Consumer<ElicitForm> options = Options::cities;
       Outcome first = run(request(null, null), ANONYMOUS, round -> trip(round, options));
       String wrongType =
           "{\"trip\":{\"action\":\"accept\",\"content\":{\"city\":\"cle\",\"count\":\"x\"}}}";
@@ -1612,7 +1607,7 @@ class ReplayTest {
 
     @Test
     void options_may_change_between_rounds() {
-      Function<ElicitOptions, Function<Round, String>> handler =
+      Function<Consumer<ElicitForm>, Function<Round, String>> handler =
           options ->
               round -> {
                 String city = trip(round, options);
@@ -1621,26 +1616,19 @@ class ReplayTest {
               };
       String sure = "{\"sure\":{\"action\":\"accept\",\"content\":{\"ok\":true}}}";
       Outcome first =
-          run(
-              request(null, null),
-              ANONYMOUS,
-              handler.apply(ElicitOptions.create().defaultValue("count", 1)));
+          run(request(null, null), ANONYMOUS, handler.apply(form -> form.defaultValue("count", 1)));
       Outcome second =
           run(
               request(first.requestState(), null),
               ANONYMOUS,
-              handler.apply(
-                  ElicitOptions.create().choices("city", CITIES).defaultValue("count", 9)));
+              handler.apply(form -> cities(form).defaultValue("count", 9)));
       Outcome third =
-          run(
-              request(second.requestState(), CLE),
-              ANONYMOUS,
-              handler.apply(ElicitOptions.create().choices("city", CITIES)));
+          run(request(second.requestState(), CLE), ANONYMOUS, handler.apply(Options::cities));
       Outcome fourth =
           run(
               request(third.requestState(), sure),
               ANONYMOUS,
-              handler.apply(ElicitOptions.create().choices("city", List.of(Choice.of("nyc")))));
+              handler.apply(form -> form.choose("city", List.of("nyc"), city -> city)));
 
       assertThat(sentSchema(first).at("/properties/count/default").asInt()).isEqualTo(1);
       assertThat(sentSchema(second).at("/properties/count/default").asInt()).isEqualTo(9);
@@ -1656,7 +1644,7 @@ class ReplayTest {
               run(
                   request(null, null),
                   ANONYMOUS,
-                  round -> trip(round, ElicitOptions.create().choices("count", CITIES))));
+                  round -> trip(round, form -> form.choose("count", CITIES, City::code))));
 
       assertThat(thrown)
           .isExactlyInstanceOf(IllegalArgumentException.class)
@@ -1676,7 +1664,7 @@ class ReplayTest {
               ANONYMOUS,
               round ->
                   round
-                      .elicit("trip", "Where to?", Trip.class, ElicitOptions.create())
+                      .elicit("trip", "Where to?", Trip.class, form -> {})
                       .getClass()
                       .getSimpleName());
 

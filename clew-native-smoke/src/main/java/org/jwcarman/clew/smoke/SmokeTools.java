@@ -41,8 +41,12 @@ public class SmokeTools {
   /** A step result, named only in {@link #tally}'s body. */
   public record Receipt(String id, int total) {}
 
-  /** How the user feels: an enum component of {@link Answer}. */
+  /**
+   * How the user feels: an enum component of {@link Answer}. A constant's {@code @Schema(title)} is
+   * read reflectively from its field, so the native image must keep it.
+   */
   public enum Mood {
+    @Schema(title = "Calm")
     CALM,
     BUSY
   }
@@ -82,7 +86,7 @@ public class SmokeTools {
   /** Elicits an {@link Answer} and echoes it. */
   @ClewTool(name = "ask", description = "Asks how the user is and echoes the answer")
   public String ask(ClewContext ctx) {
-    Answer answer = ctx.elicitOrThrow("answer", "How are you?", Answer.class);
+    Answer answer = ctx.elicit("answer", "How are you?", Answer.class).orElseThrow();
     return "mood %s name %s nickname %s".formatted(answer.mood(), answer.name(), answer.nickname());
   }
 

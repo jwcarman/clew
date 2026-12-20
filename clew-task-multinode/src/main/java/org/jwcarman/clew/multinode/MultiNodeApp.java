@@ -191,7 +191,7 @@ public class MultiNodeApp {
     @ClewTask
     public String ask(ClewContext ctx) {
       ctx.step("before", String.class, () -> Probe.ran(node, "before"));
-      Who who = ctx.elicitOrThrow("name", "What is your name?", Who.class);
+      Who who = ctx.elicit("name", "What is your name?", Who.class).orElseThrow();
       ctx.step("after", String.class, () -> Probe.ran(node, "after"));
       return "Hello, " + who.name() + "!";
     }

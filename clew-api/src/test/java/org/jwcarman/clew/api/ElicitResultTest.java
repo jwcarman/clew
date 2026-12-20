@@ -78,6 +78,39 @@ class ElicitResultTest {
   }
 
   @Nested
+  class Or_else_throw {
+
+    @Test
+    void or_else_throw_returns_the_accepted_value() {
+      ElicitResult<String> result = new ElicitResult.Accepted<>(YES);
+
+      assertThat(result.orElseThrow()).isEqualTo(YES);
+    }
+
+    @Test
+    void or_else_throw_throws_declined() {
+      ElicitResult<String> result = new ElicitResult.Declined<>();
+
+      assertThatThrownBy(result::orElseThrow)
+          .isExactlyInstanceOf(ClewElicitationDeclinedException.class)
+          .hasMessage("The user declined the request")
+          .extracting(e -> ((ClewElicitationDeclinedException) e).isCancelled())
+          .isEqualTo(false);
+    }
+
+    @Test
+    void or_else_throw_throws_cancelled() {
+      ElicitResult<String> result = new ElicitResult.Cancelled<>();
+
+      assertThatThrownBy(result::orElseThrow)
+          .isExactlyInstanceOf(ClewElicitationDeclinedException.class)
+          .hasMessage("The user cancelled the request")
+          .extracting(e -> ((ClewElicitationDeclinedException) e).isCancelled())
+          .isEqualTo(true);
+    }
+  }
+
+  @Nested
   class Switching {
 
     @Test

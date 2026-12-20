@@ -125,7 +125,7 @@ final class TestEngines {
     /** Asks the user a question, which a client without the elicitation capability cannot get. */
     @ClewTool
     public String ask(ClewContext ctx) {
-      return ctx.elicitOrThrow("user_name", "What is your name?", Name.class).name();
+      return ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow().name();
     }
 
     /** Reports two progress steps, then answers. */

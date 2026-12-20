@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.api;
 
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jwcarman.specular.TypeRef;
@@ -45,7 +46,7 @@ import org.jwcarman.specular.TypeRef;
  * @ClewTool
  * public String book(String city, ClewContext ctx) {
  *   Quote quote = ctx.step("quote", Quote.class, () -> pricing.quote(city));
- *   ctx.elicitOrThrow("confirm", "Book at " + quote.price() + "?", Confirm.class);
+ *   ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
  *   return ctx.step("book", String.class, key -> bookings.book(quote, key.value()));
  * }
  * }</pre>
@@ -67,8 +68,8 @@ import org.jwcarman.specular.TypeRef;
  *       diverges on the next round (retrying the same step is fine). To fall back, do it inside the
  *       step's work, or let the failure propagate; a round that catches and continues logs one
  *       WARN.
- *   <li>Each elicit in an execution needs a distinct name. Unnamed elicits are keyed by position
- *       ({@code elicit-<position>}), so they are fine in loops.
+ *   <li>Each elicit in an execution needs a distinct name. In a loop, build one from the loop's
+ *       index ({@code "item-" + i}).
  * </ol>
  *
  * <p>A round that reaches a different call from the one recorded at its position, or that returns
@@ -192,36 +193,30 @@ public interface ClewContext {
   <T> T step(String name, TypeRef<T> type, Function<StepKey, T> work);
 
   /**
-   * Asks the user to fill in a {@code type}, keyed by its position ({@code elicit-<position>}). On
-   * a round that recorded the answer, returns it; with no answer yet, stops the round and the
-   * client is asked.
+   * Asks the user to fill in a {@code type}, keyed by {@code name}, which the client answers under.
+   * On a round that recorded the answer, returns it; with no answer yet, stops the round and the
+   * client is asked. Each elicit in an execution needs its own name: in a loop, build one ({@code
+   * "item-" + i}).
+   *
+   * <pre>{@code
+   * Confirm confirm = ctx.elicit("confirm", "Book it?", Confirm.class).orElseThrow();
+   * }</pre>
    *
    * <p>{@code type} must be a record whose components are strings, booleans, integers, numbers,
    * enums, lists or sets of an enum, or an {@code Optional} of one of these. Every non-{@code
-   * Optional} component is required. A component the application's {@code JsonMapper} ignores when
-   * it reads (with {@code @JsonIgnore} or read-only access, for one) is never asked for, so it must
-   * be an {@code Optional}. The mapper must build the record through its canonical constructor. A
-   * client without the elicitation capability gets -32021.
-   *
-   * @param message the message shown to the user
-   * @param type the record the user fills in
-   * @param <T> the record type
-   * @return the user's answer: accepted with a value, declined or cancelled
-   * @throws IllegalArgumentException if the type cannot be elicited
-   * @throws IllegalStateException if called from another thread or inside a step's work, or where
-   *     elicitation is not available
-   */
-  <T> ElicitResult<T> elicit(String message, Class<T> type);
-
-  /**
-   * Asks the user to fill in a {@code type}, keyed by {@code name}, which the client answers under.
-   * Each elicit in an execution needs its own name.
+   * Optional} component is required. An enum component offers its constants as choices, each titled
+   * by the Swagger {@code @Schema(title)} on the constant, or by its name. A component the
+   * application's {@code JsonMapper} ignores when it reads (with {@code @JsonIgnore} or read-only
+   * access, for one) is never asked for, so it must be an {@code Optional}. The mapper must build
+   * the record through its canonical constructor. A client without the elicitation capability gets
+   * -32021.
    *
    * @param name the input request's key, matching {@code [A-Za-z0-9_.-]{1,64}}
    * @param message the message shown to the user
-   * @param type the record the user fills in, as for {@link #elicit(String, Class)}
+   * @param type the record the user fills in
    * @param <T> the record type
-   * @return the user's answer: accepted with a value, declined or cancelled
+   * @return the user's answer: accepted with a value, declined or cancelled; {@link
+   *     ElicitResult#orElseThrow()} gives the value or fails the call
    * @throws IllegalArgumentException if the name is invalid or an earlier elicit in this execution
    *     used it, or if the type cannot be elicited
    * @throws IllegalStateException if called from another thread or inside a step's work, or where
@@ -230,96 +225,30 @@ public interface ClewContext {
   <T> ElicitResult<T> elicit(String name, String message, Class<T> type);
 
   /**
-   * Asks as {@link #elicit(String, Class)} does, and returns the accepted value.
-   *
-   * <p>A decline or cancel throws {@link ClewElicitationDeclinedException}. In a tool that is a
-   * tool error the model sees; in a prompt or resource the client gets an internal error, and the
-   * server logs it at DEBUG, since a user's decline is not a server fault.
-   *
-   * @param message the message shown to the user
-   * @param type the record the user fills in
-   * @param <T> the record type
-   * @return the accepted value
-   * @throws ClewElicitationDeclinedException if the user declined or cancelled
-   * @throws IllegalArgumentException if the type cannot be elicited
-   * @throws IllegalStateException if called from another thread or inside a step's work, or where
-   *     elicitation is not available
-   */
-  <T> T elicitOrThrow(String message, Class<T> type);
-
-  /**
-   * Asks as {@link #elicit(String, String, Class)} does, and returns the accepted value.
-   *
-   * <p>A decline or cancel throws {@link ClewElicitationDeclinedException}, as for {@link
-   * #elicitOrThrow(String, Class)}.
-   *
-   * @param name the input request's key, matching {@code [A-Za-z0-9_.-]{1,64}}
-   * @param message the message shown to the user
-   * @param type the record the user fills in
-   * @param <T> the record type
-   * @return the accepted value
-   * @throws ClewElicitationDeclinedException if the user declined or cancelled
-   * @throws IllegalArgumentException if the name is invalid or an earlier elicit in this execution
-   *     used it, or if the type cannot be elicited
-   * @throws IllegalStateException if called from another thread or inside a step's work, or where
-   *     elicitation is not available
-   */
-  <T> T elicitOrThrow(String name, String message, Class<T> type);
-
-  /**
-   * Asks as {@link #elicit(String, String, Class)} does, with defaults and choices known only at
-   * run time merged into the form.
-   *
-   * <pre>{@code
-   * ElicitResult<Trip> result =
-   *     ctx.elicit(
-   *         "trip",
-   *         "Plan your trip",
-   *         Trip.class,
-   *         ElicitOptions.create()
-   *             .defaultValue("count", 3)
-   *             .choices("city", List.of(Choice.of("cle", "Cleveland"))));
-   * }</pre>
-   *
-   * @param name the input request's key, matching {@code [A-Za-z0-9_.-]{1,64}}
-   * @param message the message shown to the user
-   * @param type the record the user fills in, as for {@link #elicit(String, Class)}
-   * @param options the defaults and choices; they may differ between rounds of one request
-   * @param <T> the record type
-   * @return the user's answer: accepted with a value, declined or cancelled
-   * @throws IllegalArgumentException if the name is invalid or an earlier elicit in this execution
-   *     used it, if the type cannot be elicited, or if the options name a component the record does
-   *     not have, put choices on a component that is not a {@code String}, {@code List<String>} or
-   *     {@code Set<String>}, or give a default that does not fit; the message names the record and
-   *     the component
-   * @throws IllegalStateException if called from another thread or inside a step's work, or where
-   *     elicitation is not available
-   */
-  <T> ElicitResult<T> elicit(String name, String message, Class<T> type, ElicitOptions options);
-
-  /**
-   * Asks as {@link #elicit(String, String, Class, ElicitOptions)} does, and returns the accepted
-   * value.
-   *
-   * <p>A decline or cancel throws {@link ClewElicitationDeclinedException}, as for {@link
-   * #elicitOrThrow(String, Class)}.
+   * Asks as {@link #elicit(String, String, Class)} does, with choices and defaults known only at
+   * run time merged into the form by {@code form}.
    *
    * <pre>{@code
    * Trip trip =
-   *     ctx.elicitOrThrow(
-   *         "trip", "Plan your trip", Trip.class, ElicitOptions.create().defaultValue("count", 3));
+   *     ctx.elicit("trip", "Plan your trip", Trip.class, form -> form
+   *             .choose("city", cities, City::code, City::name)
+   *             .defaultValue("count", 3))
+   *         .orElseThrow();
    * }</pre>
    *
    * @param name the input request's key, matching {@code [A-Za-z0-9_.-]{1,64}}
    * @param message the message shown to the user
-   * @param type the record the user fills in
-   * @param options the defaults and choices
+   * @param type the record the user fills in, as for {@link #elicit(String, String, Class)}
+   * @param form customizes the form; called on every round, so its choices and defaults may differ
+   *     between rounds of one request
    * @param <T> the record type
-   * @return the accepted value
-   * @throws ClewElicitationDeclinedException if the user declined or cancelled
-   * @throws IllegalArgumentException as for {@link #elicit(String, String, Class, ElicitOptions)}
+   * @return the user's answer: accepted with a value, declined or cancelled
+   * @throws IllegalArgumentException if the name is invalid or an earlier elicit in this execution
+   *     used it, if the type cannot be elicited, or if the form names a component the record does
+   *     not have, puts choices on a component that cannot take them, or gives a default that does
+   *     not fit; the message names the record and the component
    * @throws IllegalStateException if called from another thread or inside a step's work, or where
    *     elicitation is not available
    */
-  <T> T elicitOrThrow(String name, String message, Class<T> type, ElicitOptions options);
+  <T> ElicitResult<T> elicit(String name, String message, Class<T> type, Consumer<ElicitForm> form);
 }

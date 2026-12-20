@@ -148,9 +148,9 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
     assertThat(asked.path(RESULT_TYPE).asString()).as(asked.toString()).isEqualTo("input_required");
     JsonNode form =
         asked.path("inputRequests").path("answer").path("params").path("requestedSchema");
-    assertThat(strings(form.path("properties").path("mood").path("enum")))
-        .as(form.toString())
-        .containsExactly("CALM", "BUSY");
+    JsonNode moods = form.path("properties").path("mood").path("oneOf");
+    assertThat(fields(moods, "const")).as(form.toString()).containsExactly("CALM", "BUSY");
+    assertThat(fields(moods, "title")).as(form.toString()).containsExactly("Calm", "BUSY");
     assertThat(form.path("properties").path("name").path("title").asString())
         .isEqualTo("Your name");
     assertThat(form.path("properties").path(NICKNAME).path("maxLength").asInt()).isEqualTo(8);
@@ -508,6 +508,12 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
   private static List<String> strings(JsonNode array) {
     List<String> values = new ArrayList<>();
     array.forEach(value -> values.add(value.asString()));
+    return values;
+  }
+
+  private static List<String> fields(JsonNode array, String field) {
+    List<String> values = new ArrayList<>();
+    array.forEach(value -> values.add(value.path(field).asString()));
     return values;
   }
 }

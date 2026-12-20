@@ -191,27 +191,27 @@ class ReplayIT {
 
     @ClewTool(description = "Asks who")
     public String ask(ClewContext ctx) {
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       return "Hello, " + who.name();
     }
 
     @ClewTool(description = "Asks for a titled field")
     public String askTitled(ClewContext ctx) {
-      return ctx.elicitOrThrow("titled", "Your name?", Titled.class).name();
+      return ctx.elicit("titled", "Your name?", Titled.class).orElseThrow().name();
     }
 
     @ClewTool(description = "Asks twice, with a step between")
     public String multi(ClewContext ctx) {
       String first = ctx.step("first", String.class, () -> "A");
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       String second = ctx.step("second", String.class, () -> "B");
-      Day day = ctx.elicitOrThrow("day", "Which day?", Day.class);
+      Day day = ctx.elicit("day", "Which day?", Day.class).orElseThrow();
       return first + second + who.name() + day.day();
     }
 
     @ClewTool(description = "Records the key of a step that runs after the first answer")
     public String keyed(ClewContext ctx) {
-      ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       ctx.step(
           "charge",
           String.class,
@@ -219,27 +219,27 @@ class ReplayIT {
             STEP_KEYS.add(key.value());
             return "charged";
           });
-      Day day = ctx.elicitOrThrow("day", "Which day?", Day.class);
+      Day day = ctx.elicit("day", "Which day?", Day.class).orElseThrow();
       return "done " + day.day();
     }
 
     @ClewTool(description = "Records a step result bigger than a small journal cap")
     public String big(ClewContext ctx) {
       ctx.step("big", String.class, () -> "x".repeat(2048));
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       return "Hello, " + who.name();
     }
 
     @ClewTool(description = "Quotes a price, asks to book at it, and books")
     public String book(ClewContext ctx) {
       Quote quote = ctx.step("quote", Quote.class, () -> new Quote(new BigDecimal("12.50")));
-      ctx.elicitOrThrow("confirm", "Book at " + quote.price() + "?", Confirm.class);
+      ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
       return "Booked at " + quote.price();
     }
 
     @ClewTool(description = "Asks who, then echoes its amount")
     public String amount(double amount, ClewContext ctx) {
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       return who.name() + " sent " + amount;
     }
 
@@ -247,7 +247,7 @@ class ReplayIT {
     public String drifty(ClewContext ctx) {
       int run = DRIFT.getAndIncrement();
       ctx.step("step-" + run, String.class, () -> "v");
-      Who who = ctx.elicitOrThrow("who", "Who are you?", Who.class);
+      Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       return "Hello, " + who.name();
     }
   }

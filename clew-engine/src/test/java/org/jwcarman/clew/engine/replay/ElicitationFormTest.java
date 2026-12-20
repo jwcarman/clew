@@ -216,8 +216,10 @@ class ElicitationFormTest {
       assertThat(property(Bounded.class, "sizes"))
           .isEqualTo(
               json(
-                  "{\"type\":\"array\",\"items\":{\"type\":\"string\","
-                      + "\"enum\":[\"SMALL\",\"LARGE\"]},\"minItems\":1,\"maxItems\":2}"));
+                  "{\"type\":\"array\",\"items\":{\"anyOf\":["
+                      + "{\"const\":\"SMALL\",\"title\":\"SMALL\"},"
+                      + "{\"const\":\"LARGE\",\"title\":\"LARGE\"}]},"
+                      + "\"minItems\":1,\"maxItems\":2}"));
     }
 
     @Test
@@ -239,7 +241,7 @@ class ElicitationFormTest {
       assertThat(schema.at("/properties/flag")).isEqualTo(json("{\"type\":\"boolean\"}"));
       // A default that is no number, or no value of the enum, is not offered.
       assertThat(schema.at("/properties/notANumber")).isEqualTo(json("{\"type\":\"integer\"}"));
-      assertThat(keywords(schema.at("/properties/notAValue"))).containsExactly("type", "enum");
+      assertThat(keywords(schema.at("/properties/notAValue"))).containsExactly("type", "oneOf");
     }
 
     @ParameterizedTest
@@ -563,7 +565,9 @@ class ElicitationFormTest {
     @Test
     void a_required_component_is_still_required() {
       assertThat(rejection(Leaving.class, "{\"required\":[\"SMALL\"]}"))
-          .isEqualTo("must is required");
+          .isEqualTo(
+              "The elicited content does not match the requested schema:"
+                  + " /must: required property 'must' not found");
     }
 
     @Test

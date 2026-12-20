@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.replay;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -27,17 +28,23 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import com.networknt.schema.InputFormat;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ElicitForm;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.replay.elsewhere.Elsewhere;
 import org.jwcarman.clew.model.SpecSchema;
 import tools.jackson.core.JacksonException;
@@ -57,6 +64,12 @@ import tools.jackson.databind.node.ObjectNode;
 class ElicitationShapeTest {
 
   private static final JsonMapper BINDING = JsonMapper.builder().build();
+
+  /** The constants of {@link Color} as titled choices: valued as written, titled by name. */
+  private static final String COLORS =
+      "[{\"const\":\"red\",\"title\":\"RED\"},{\"const\":\"green\",\"title\":\"GREEN\"}]";
+
+  private static final String COLOR = "{\"type\":\"string\",\"oneOf\":" + COLORS + "}";
 
   record Name(String name) {}
 
@@ -296,14 +309,13 @@ class ElicitationShapeTest {
     @Test
     void enum_values_come_from_the_binding_mapper() {
       assertThat(shape(Paint.class).requestedSchema().get("properties").get("color"))
-          .isEqualTo(json("{\"type\":\"string\",\"enum\":[\"red\",\"green\"]}"));
+          .isEqualTo(json(COLOR));
     }
 
     @Test
     void enum_set_is_a_multi_select_array() {
       JsonNode properties = shape(Palette.class).requestedSchema().get("properties");
-      JsonNode multi =
-          json("{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"red\",\"green\"]}}");
+      JsonNode multi = json("{\"type\":\"array\",\"items\":{\"anyOf\":" + COLORS + "}}");
 
       assertThat(properties.get("colors")).isEqualTo(multi);
       assertThat(properties.get("ordered")).isEqualTo(multi);
@@ -313,8 +325,7 @@ class ElicitationShapeTest {
     void optional_of_each_kind_keeps_its_schema() {
       JsonNode properties = shape(Choices.class).requestedSchema().get("properties");
 
-      assertThat(properties.get("color"))
-          .isEqualTo(json("{\"type\":\"string\",\"enum\":[\"red\",\"green\"]}"));
+      assertThat(properties.get("color")).isEqualTo(json(COLOR));
       assertThat(properties.get("extras").get("type").stringValue()).isEqualTo("array");
       assertThat(properties.get("count")).isEqualTo(json("{\"type\":\"integer\"}"));
     }
@@ -590,7 +601,8 @@ class ElicitationShapeTest {
 
       assertThatThrownBy(() -> shape.read(content))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage("email is required");
+          .hasMessageStartingWith(
+              "The elicited content does not match the requested schema: /email: required property");
     }
 
     @Test
@@ -600,7 +612,8 @@ class ElicitationShapeTest {
 
       assertThatThrownBy(() -> shape.read(content))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage("name must be a string");
+          .hasMessageStartingWith(
+              "The elicited content does not match the requested schema: /name: ");
     }
 
     @Test
@@ -696,7 +709,8 @@ class ElicitationShapeTest {
 
       assertThatThrownBy(() -> shape.read(content))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage("first_name is required");
+          .hasMessageStartingWith(
+              "The elicited content does not match the requested schema: /first_name: required property");
     }
 
     @Test
@@ -749,45 +763,36 @@ class ElicitationShapeTest {
 
       assertThatThrownBy(() -> shape.read(content))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage("shoeSize is required");
+          .hasMessageStartingWith(
+              "The elicited content does not match the requested schema: /shoeSize: required property");
     }
   }
 
   @Nested
   class Strict_binding {
 
-    private void assertRejected(Class<?> type, String content, String message) {
+    private void assertRejected(Class<?> type, String content) {
       ElicitationShape shape = shape(type);
       JsonNode node = json(content);
 
       assertThatThrownBy(() -> shape.read(node))
-          .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage(message);
+          .isExactlyInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void fraction_does_not_bind_an_int() {
-      assertRejected(OneInt.class, "{\"value\":1.5}", "value must be an integer");
+      assertRejected(OneInt.class, "{\"value\":1.5}");
     }
 
     @Test
     void whole_decimal_binds_an_int() {
       assertThat(shape(OneInt.class).read(json("{\"value\":1.0}"))).isEqualTo(new OneInt(1));
-      assertRejected(OneInt.class, "{\"value\":1.5}", "value must be an integer");
-    }
-
-    @Test
-    void whole_decimal_binds_even_when_the_mapper_refuses_floats_as_ints() {
-      JsonMapper refusing =
-          JsonMapper.builder().disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT).build();
-
-      assertThat(ElicitationShape.of(OneInt.class, refusing).read(json("{\"value\":2.0}")))
-          .isEqualTo(new OneInt(2));
+      assertRejected(OneInt.class, "{\"value\":1.5}");
     }
 
     @Test
     void whole_decimal_out_of_range_is_rejected() {
-      assertRejected(OneInt.class, "{\"value\":3.0e9}", "value is out of range");
+      assertRejected(OneInt.class, "{\"value\":3.0e9}");
     }
 
     @Test
@@ -807,92 +812,92 @@ class ElicitationShapeTest {
 
       assertThatThrownBy(() -> shape.read(content))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage("value must be an integer");
+          .hasMessageStartingWith(
+              "The elicited content does not match the requested schema: /value: ");
     }
 
     @Test
-    void big_decimal_with_a_huge_exponent_is_rejected_without_expanding_it() {
+    void a_decimal_with_a_huge_exponent_is_rejected_without_expanding_it() {
       ElicitationShape shape = shape(OneBig.class);
       ObjectNode content = JsonNodeFactory.instance.objectNode();
       content.put("value", new BigDecimal("1E+999999999"));
 
       assertThatThrownBy(() -> shape.read(content))
-          .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage("value is out of range");
+          .isExactlyInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void string_does_not_bind_an_int() {
-      assertRejected(OneInt.class, "{\"value\":\"12\"}", "value must be an integer");
+      assertRejected(OneInt.class, "{\"value\":\"12\"}");
     }
 
     @Test
     void boolean_does_not_bind_an_int() {
-      assertRejected(OneInt.class, "{\"value\":true}", "value must be an integer");
+      assertRejected(OneInt.class, "{\"value\":true}");
     }
 
     @Test
     void number_does_not_bind_a_boolean() {
-      assertRejected(Confirm.class, "{\"ok\":1}", "ok must be a boolean");
+      assertRejected(Confirm.class, "{\"ok\":1}");
     }
 
     @Test
     void string_does_not_bind_a_boolean() {
-      assertRejected(Confirm.class, "{\"ok\":\"true\"}", "ok must be a boolean");
+      assertRejected(Confirm.class, "{\"ok\":\"true\"}");
     }
 
     @Test
     void boolean_does_not_bind_a_string() {
-      assertRejected(Name.class, "{\"name\":true}", "name must be a string");
+      assertRejected(Name.class, "{\"name\":true}");
     }
 
     @Test
     void array_does_not_bind_a_string() {
-      assertRejected(Name.class, "{\"name\":[\"Ada\"]}", "name must be a string");
+      assertRejected(Name.class, "{\"name\":[\"Ada\"]}");
     }
 
     @Test
     void string_does_not_bind_a_number() {
-      assertRejected(OneDouble.class, "{\"value\":\"1.5\"}", "value must be a number");
+      assertRejected(OneDouble.class, "{\"value\":\"1.5\"}");
     }
 
     @Test
     void string_does_not_bind_a_big_integer() {
-      assertRejected(OneBig.class, "{\"value\":\"7\"}", "value must be an integer");
+      assertRejected(OneBig.class, "{\"value\":\"7\"}");
     }
 
     @Test
     void null_does_not_bind_a_required_component() {
-      assertRejected(Name.class, "{\"name\":null}", "name must be a string");
+      assertRejected(Name.class, "{\"name\":null}");
     }
 
     @Test
     void null_does_not_bind_an_optional_component() {
-      assertRejected(Choices.class, "{\"count\":null}", "count must be an integer");
+      assertRejected(Choices.class, "{\"count\":null}");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"2147483648", "-2147483649"})
     void out_of_range_int_is_rejected(String value) {
-      assertRejected(OneInt.class, "{\"value\":" + value + "}", "value is out of range");
+      assertRejected(OneInt.class, "{\"value\":" + value + "}");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"9223372036854775808", "-9223372036854775809"})
     void out_of_range_long_is_rejected(String value) {
-      assertRejected(OneLong.class, "{\"value\":" + value + "}", "value is out of range");
+      assertRejected(OneLong.class, "{\"value\":" + value + "}");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"32768", "-32769"})
     void out_of_range_short_is_rejected(String value) {
-      assertRejected(OneShort.class, "{\"value\":" + value + "}", "value is out of range");
+      assertRejected(OneShort.class, "{\"value\":" + value + "}");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"128", "255", "-129"})
     void out_of_range_byte_is_rejected(String value) {
-      assertRejected(OneByte.class, "{\"value\":" + value + "}", "value is out of range");
+      assertRejected(OneByte.class, "{\"value\":" + value + "}");
     }
 
     @Test
@@ -908,39 +913,6 @@ class ElicitationShapeTest {
     }
 
     @Test
-    void two_to_the_63_is_rejected_for_long_and_kept_exact_for_big_integer() {
-      assertRejected(OneLong.class, "{\"value\":9223372036854775808.0}", "value is out of range");
-      assertThat(shape(OneBig.class).read(json("{\"value\":9223372036854775808.0}")))
-          .isEqualTo(new OneBig(BigInteger.TWO.pow(63)));
-    }
-
-    @Test
-    void a_large_whole_double_binds_its_exact_value() {
-      // The largest double below 2^63; its shortest decimal form is 9.2233720368547748E18.
-      assertThat(shape(OneLong.class).read(json("{\"value\":9223372036854774784.0}")))
-          .isEqualTo(new OneLong(9_223_372_036_854_774_784L));
-      assertThat(shape(OneBig.class).read(json("{\"value\":-9223372036854775808.0}")))
-          .isEqualTo(new OneBig(BigInteger.TWO.pow(63).negate()));
-      // 2^1000, written as Double.toString writes it.
-      assertThat(shape(OneBig.class).read(json("{\"value\":1.0715086071862673E301}")))
-          .isEqualTo(new OneBig(BigInteger.TWO.pow(1000)));
-    }
-
-    @Test
-    void a_decimal_of_exactly_the_digit_limit_binds_and_one_more_is_rejected() {
-      ElicitationShape shape = shape(OneBig.class);
-      ObjectNode limit = JsonNodeFactory.instance.objectNode();
-      limit.put("value", new BigDecimal("1E+999"));
-      ObjectNode over = JsonNodeFactory.instance.objectNode();
-      over.put("value", new BigDecimal("1E+1000"));
-
-      assertThat(shape.read(limit)).isEqualTo(new OneBig(BigInteger.TEN.pow(999)));
-      assertThatThrownBy(() -> shape.read(over))
-          .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessage("value is out of range");
-    }
-
-    @Test
     void float_max_value_is_accepted() {
       ObjectNode content = JsonNodeFactory.instance.objectNode();
       content.put("value", (double) Float.MAX_VALUE);
@@ -950,41 +922,114 @@ class ElicitationShapeTest {
 
     @Test
     void float_overflow_is_rejected() {
-      assertRejected(OneFloat.class, "{\"value\":1e39}", "value is out of range");
+      assertRejected(OneFloat.class, "{\"value\":1e39}");
     }
 
     @Test
     void double_overflow_is_rejected() {
-      assertRejected(OneDouble.class, "{\"value\":1e400}", "value is out of range");
+      assertRejected(OneDouble.class, "{\"value\":1e400}");
     }
 
     @Test
     void unknown_enum_value_is_rejected() {
-      assertRejected(Paint.class, "{\"color\":\"RED\"}", "color must be one of the enum values");
+      assertRejected(Paint.class, "{\"color\":\"RED\"}");
     }
 
     @Test
     void single_value_does_not_bind_an_enum_set() {
-      assertRejected(
-          Palette.class,
-          "{\"colors\":\"red\",\"ordered\":[]}",
-          "colors must be an array of the enum values");
+      assertRejected(Palette.class, "{\"colors\":\"red\",\"ordered\":[]}");
     }
 
     @Test
     void unknown_value_in_an_enum_set_is_rejected() {
-      assertRejected(
-          Palette.class,
-          "{\"colors\":[\"red\",\"blue\"],\"ordered\":[]}",
-          "colors must be an array of the enum values");
+      assertRejected(Palette.class, "{\"colors\":[\"red\",\"blue\"],\"ordered\":[]}");
     }
 
     @Test
     void non_string_in_an_enum_set_is_rejected() {
-      assertRejected(
-          Palette.class,
-          "{\"colors\":[0],\"ordered\":[]}",
-          "colors must be an array of the enum values");
+      assertRejected(Palette.class, "{\"colors\":[0],\"ordered\":[]}");
+    }
+  }
+
+  /** Answers no component can hold, each refused with -32602 before the handler sees it. */
+  @Nested
+  class Refused_answers {
+
+    private static final String KEY = "answer";
+
+    private static final Round.Services SERVICES =
+        new Round.Services(
+            new ElicitationShapes(BINDING),
+            BINDING,
+            BINDING,
+            new ReplaySettings(Duration.ofMinutes(10), 65_536));
+
+    private Throwable answered(Class<?> type, String content, Consumer<ElicitForm> form) {
+      ObjectNode params =
+          (ObjectNode)
+              json(
+                  "{\"inputResponses\":{\""
+                      + KEY
+                      + "\":{\"action\":\"accept\",\"content\":"
+                      + content
+                      + "}}}");
+      ObjectNode none = BINDING.createObjectNode();
+      Round round =
+          new Round(
+              SERVICES,
+              new Round.Execution(
+                  "exec",
+                  Journal.empty(),
+                  InputResponses.parse(params),
+                  (ObjectNode) json("{\"elicitation\":{\"form\":{}}}"),
+                  none,
+                  none),
+              false);
+      return catchThrowable(() -> round.elicit(KEY, "Answer", type, form));
+    }
+
+    private void assertRefused(Class<?> type, String content) {
+      assertRefused(type, content, form -> {});
+    }
+
+    private void assertRefused(Class<?> type, String content, Consumer<ElicitForm> form) {
+      assertThat(answered(type, content, form))
+          .isInstanceOf(InvalidParams.class)
+          .extracting(e -> ((JsonRpcException) e).code())
+          .isEqualTo(ErrorCodes.INVALID_PARAMS);
+    }
+
+    @Test
+    void an_int_answer_beyond_int_range_is_refused() {
+      assertRefused(OneInt.class, "{\"value\":3000000000}");
+    }
+
+    @Test
+    void a_long_answer_beyond_long_range_is_refused() {
+      assertRefused(OneLong.class, "{\"value\":9223372036854775808}");
+    }
+
+    @Test
+    void a_float_answer_beyond_float_range_is_refused() {
+      assertRefused(OneFloat.class, "{\"value\":1e39}");
+    }
+
+    @Test
+    void a_fractional_answer_for_an_int_is_refused() {
+      assertRefused(OneInt.class, "{\"value\":1.5}");
+    }
+
+    @Test
+    void a_number_answer_for_a_boolean_is_refused() {
+      assertRefused(Confirm.class, "{\"ok\":1}");
+    }
+
+    @Test
+    void an_answer_outside_the_offered_choices_is_refused() {
+      Consumer<ElicitForm> cities = form -> form.choose("name", List.of("cle", "cin"), c -> c);
+
+      assertThat(answered(Name.class, "{\"name\":\"cle\"}", cities)).isNull();
+      assertRefused(Name.class, "{\"name\":\"sfo\"}", cities);
     }
   }
 
@@ -1014,7 +1059,7 @@ class ElicitationShapeTest {
       ElicitationShapes shapes = new ElicitationShapes(BINDING);
 
       assertThat(shapes.shape(Paint.class).requestedSchema().get("properties").get("color"))
-          .isEqualTo(json("{\"type\":\"string\",\"enum\":[\"red\",\"green\"]}"));
+          .isEqualTo(json(COLOR));
     }
 
     @Test

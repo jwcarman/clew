@@ -604,7 +604,7 @@ class TaskRunnerTest {
   static TaskWork parkAfterOneStep(AtomicInteger stepTwoRuns) {
     return (task, ctx) -> {
       ctx.step("one", String.class, () -> "a");
-      Name name = ctx.elicitOrThrow("name", "Your name?", Name.class);
+      Name name = ctx.elicit("name", "Your name?", Name.class).orElseThrow();
       ctx.step(
           "two",
           String.class,
@@ -766,7 +766,7 @@ class TaskRunnerTest {
             ctx.progress(Progress.of(1).withMessage("one"));
             ctx.step("one", String.class, () -> "a");
             ctx.progress(Progress.of(2).withMessage("asking"));
-            Name name = ctx.elicitOrThrow("name", "Your name?", Name.class);
+            Name name = ctx.elicit("name", "Your name?", Name.class).orElseThrow();
             ctx.progress(Progress.of(3).withMessage("hello " + name.name()));
             return RESULT;
           };
@@ -2379,7 +2379,7 @@ class TaskRunnerTest {
               (task, ctx) -> {
                 ctx.progress(Progress.of(1).withMessage("halfway"));
                 ctx.step("one", String.class, () -> "a");
-                ctx.elicitOrThrow("name", "Your name?", Name.class);
+                ctx.elicit("name", "Your name?", Name.class).orElseThrow();
                 return RESULT;
               });
       threads.joinAll();

@@ -111,6 +111,12 @@ class ToolValidationTest {
     }
 
     @ClewTool
+    public String scale(float factor) {
+      runs.incrementAndGet();
+      return "scale " + factor;
+    }
+
+    @ClewTool
     public String limited(@ClewParam(header = "Limit") Integer limit) {
       runs.incrementAndGet();
       return "limit " + limit;
@@ -231,6 +237,19 @@ class ToolValidationTest {
       assertThat(result.at(TEXT).asString())
           .isEqualTo("/quantity: required property 'quantity' not found");
       assertThat(bean.runs).hasValue(0);
+    }
+
+    @Test
+    void a_float_argument_beyond_float_range_is_refused() {
+      MethodRegistry methods = register(tool("scale"));
+
+      JsonNode beyond = call(methods, "scale", "{\"factor\": 1e39}");
+      JsonNode within = call(methods, "scale", "{\"factor\": 1.5}");
+
+      assertThat(beyond.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(beyond.at(TEXT).asString()).startsWith("/factor: must have a maximum value of");
+      assertThat(within.at(TEXT).asString()).isEqualTo("scale 1.5");
+      assertThat(bean.runs).hasValue(1);
     }
 
     @Test

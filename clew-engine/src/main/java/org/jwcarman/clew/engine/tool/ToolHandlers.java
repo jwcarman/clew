@@ -320,13 +320,13 @@ public final class ToolHandlers {
         throw TasksExtension.missing();
       }
     }
-    Round round = replay.begin(request, ctx);
+    Round round = replay.begin(request, ctx, false);
     String label = label(tool.signature().name());
     return execute(
         tool,
         round.arguments(),
         context(tool, round, ctx, sink),
-        thrown -> replay.settle(round, request, ctx, label, thrown == null));
+        thrown -> replay.settle(round, request, ctx, label, thrown == null, null));
   }
 
   /**

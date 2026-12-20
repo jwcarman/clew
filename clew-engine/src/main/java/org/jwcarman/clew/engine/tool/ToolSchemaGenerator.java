@@ -102,7 +102,9 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Keywords: Jakarta Validation constraints and Swagger {@code @Schema} annotations add keywords
  * (see {@link AnnotationModules}) when their jars are on the class path; a {@code Map}'s values are
  * described under {@code additionalProperties}. {@code OptionalInt} and {@code OptionalLong} are
- * described as {@code integer}, {@code OptionalDouble} as {@code number}.
+ * described as {@code integer}, {@code OptionalDouble} as {@code number}. A {@code float}, {@code
+ * double} or {@code byte} (and their wrappers and {@code OptionalDouble}) is bounded by its range,
+ * so a value it would bind wrongly (as an infinity, or a negative byte) is refused.
  *
  * <p>Known gaps, where the schema can disagree with binding: {@code @JsonUnwrapped} is not handled,
  * so an unwrapped child may get a wrong {@code required} set; a {@code @Nullable} on a type
@@ -132,23 +134,45 @@ public final class ToolSchemaGenerator {
   private static final String FORMAT = "format";
 
   /**
+   * A number type's JSON type and the range it binds without loss, given as {@code minimum} and
+   * {@code maximum}.
+   */
+  private record Range(String type, Number minimum, Number maximum) {}
+
+  private static final Range FLOAT_RANGE = new Range("number", -Float.MAX_VALUE, Float.MAX_VALUE);
+  private static final Range DOUBLE_RANGE =
+      new Range("number", -Double.MAX_VALUE, Double.MAX_VALUE);
+  private static final Range BYTE_RANGE = new Range(INTEGER, Byte.MIN_VALUE, Byte.MAX_VALUE);
+
+  /**
+   * The number types the binding mapper would read wrongly beyond their range, rather than refuse:
+   * a {@code float} or {@code double} reads a number past its largest finite value as an infinity,
+   * and a {@code byte} reads 128 to 255 as negative.
+   */
+  private static final Map<Class<?>, Range> RANGES =
+      Map.of(
+          float.class, FLOAT_RANGE,
+          Float.class, FLOAT_RANGE,
+          double.class, DOUBLE_RANGE,
+          Double.class, DOUBLE_RANGE,
+          OptionalDouble.class, DOUBLE_RANGE,
+          byte.class, BYTE_RANGE,
+          Byte.class, BYTE_RANGE);
+
+  /**
    * The types whose generator default disagrees with what the binding mapper writes and reads, with
-   * the type (and format) that agrees: the primitive {@code Optional}s, which the generator does
-   * not know; a {@code byte}, which Jackson writes as a number; a {@code byte[]} (base64) and
-   * {@code char[]}, which it writes as one string; a {@code LocalTime}, which has no offset, so is
-   * not an RFC 3339 {@code time}; a {@code Duration} or {@code Period}, which may be negative
-   * ({@code PT-1M}), so is not an RFC 3339 {@code duration}; a {@code URI}, which may be relative;
-   * and {@code URL}, {@code Locale}, {@code Year}, {@code YearMonth}, {@code MonthDay} and {@code
-   * ZoneOffset}, which it writes as scalars. Each entry is the definition's keywords and values, in
-   * pairs.
+   * the type (and format) that agrees: the {@code OptionalInt} and {@code OptionalLong}, which the
+   * generator does not know; a {@code byte[]} (base64) and {@code char[]}, which it writes as one
+   * string; a {@code LocalTime}, which has no offset, so is not an RFC 3339 {@code time}; a {@code
+   * Duration} or {@code Period}, which may be negative ({@code PT-1M}), so is not an RFC 3339
+   * {@code duration}; a {@code URI}, which may be relative; and {@code URL}, {@code Locale}, {@code
+   * Year}, {@code YearMonth}, {@code MonthDay} and {@code ZoneOffset}, which it writes as scalars.
+   * Each entry is the definition's keywords and values, in pairs.
    */
   private static final Map<Class<?>, List<String>> FIXED_TYPES =
       Map.ofEntries(
           Map.entry(OptionalInt.class, List.of(TYPE, INTEGER)),
           Map.entry(OptionalLong.class, List.of(TYPE, INTEGER)),
-          Map.entry(OptionalDouble.class, List.of(TYPE, "number")),
-          Map.entry(byte.class, List.of(TYPE, INTEGER)),
-          Map.entry(Byte.class, List.of(TYPE, INTEGER)),
           Map.entry(byte[].class, List.of(TYPE, STRING, "contentEncoding", "base64")),
           Map.entry(char[].class, List.of(TYPE, STRING)),
           Map.entry(LocalTime.class, List.of(TYPE, STRING)),
@@ -272,12 +296,20 @@ public final class ToolSchemaGenerator {
 
   /**
    * The definition of {@code type} where the generator's own would disagree with binding, or null
-   * to leave it to the generator: a {@link #FIXED_TYPES} entry, inline; a {@link JsonNode}, any
-   * value; an enum, the values the binding mapper writes for its constants (so {@code @JsonValue},
-   * {@code @JsonProperty}, {@code @EnumNaming} and the mapper's enum features all count), with
-   * their type when they share one.
+   * to leave it to the generator: a {@link #RANGES} entry, bounded, inline; a {@link #FIXED_TYPES}
+   * entry, inline; a {@link JsonNode}, any value; an enum, the values the binding mapper writes for
+   * its constants (so {@code @JsonValue}, {@code @JsonProperty}, {@code @EnumNaming} and the
+   * mapper's enum features all count), with their type when they share one.
    */
   private static CustomDefinition customDefinition(Class<?> type, ObjectMapper binding) {
+    Range range = RANGES.get(type);
+    if (range != null) {
+      ObjectNode definition = binding.createObjectNode();
+      definition.put(TYPE, range.type());
+      definition.set("minimum", binding.valueToTree(range.minimum()));
+      definition.set("maximum", binding.valueToTree(range.maximum()));
+      return inline(definition);
+    }
     List<String> fixed = FIXED_TYPES.get(type);
     if (fixed != null) {
       ObjectNode definition = binding.createObjectNode();

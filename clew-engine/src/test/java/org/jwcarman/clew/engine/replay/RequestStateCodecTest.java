@@ -339,34 +339,21 @@ class RequestStateCodecTest {
       assertInvalid(null);
     }
 
-    // Each rejection's reason is for the server's DEBUG log; the client sees the same message.
+    // An authenticated plaintext was written by clew, so whatever is wrong with it is one reason.
     @ParameterizedTest
-    @CsvSource(
-        delimiter = '|',
-        quoteCharacter = '`',
-        value = {
-          "``|payload is not a JSON object",
-          "not json|payload is not valid",
-          "[]|payload is not a JSON object",
-          "{}|payload has no arguments object",
-          "{\"m\":1,\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":[]}|payload has no string \"m\"",
-          "{\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":[]}|payload has no string \"m\"",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":[],\"i\":1,\"x\":\"e\",\"j\":[]}|payload has no arguments object",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"p\":7,\"i\":1,\"x\":\"e\",\"j\":[]}|payload principal is not a string",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":\"1\",\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1.0,\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1.5,\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":99999999999999999999,\"x\":\"e\",\"j\":[]}|payload has no issued-at time",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"j\":[]}|payload has no string \"x\"",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":{}}|payload is not valid",
-          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":[{\"k\":\"?\"}]}|payload is not valid"
+    @ValueSource(
+        strings = {
+          "",
+          "not json",
+          "[]",
+          "{}",
+          "{\"m\":\"tools/call\",\"t\":\"x\",\"a\":{},\"i\":1,\"x\":\"e\",\"j\":[{\"k\":\"?\"}]}"
         })
-    void authenticated_garbage_json_gives_its_reason(String plaintext, String reason)
+    void authenticated_garbage_is_not_a_valid_payload(String plaintext)
         throws GeneralSecurityException {
       String token = forge(activeKey, plaintext.getBytes(StandardCharsets.UTF_8));
 
-      assertReason(token, reason);
+      assertReason(token, "payload is not valid");
     }
 
     @Test
@@ -375,7 +362,7 @@ class RequestStateCodecTest {
       String token = forge(activeKey, new byte[0]);
 
       assertThat(URL_DECODER.decode(token)).hasSize(1 + 8 + 12 + 16);
-      assertReason(token, "payload is not a JSON object");
+      assertReason(token, "payload is not valid");
     }
 
     @Test
@@ -426,9 +413,9 @@ class RequestStateCodecTest {
     /** A payload with the longest issued-at time and a journal of exactly {@code journalBytes}. */
     private TokenPayload fullest(String principal, int journalBytes) {
       Journal empty = Journal.empty();
-      int base = empty.append(stepOf("")).encodedSize(wire);
+      int base = empty.append(stepOf("")).encodedSize();
       Journal journal = empty.append(stepOf("v".repeat(journalBytes - base)));
-      assertThat(journal.encodedSize(wire)).isEqualTo(journalBytes);
+      assertThat(journal.encodedSize()).isEqualTo(journalBytes);
       return new TokenPayload(
           "tools/call",
           "greet",

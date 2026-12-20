@@ -158,7 +158,7 @@ class TasksIT {
     @ClewTask
     public String confirm(ClewContext ctx) {
       String file = ctx.step("lookup", String.class, () -> "a.txt");
-      Confirm answer = ctx.elicitOrThrow("confirm", "Delete " + file + "?", Confirm.class);
+      Confirm answer = ctx.elicit("confirm", "Delete " + file + "?", Confirm.class).orElseThrow();
       return answer.ok() ? "Deleted " + file : "Kept " + file;
     }
 
@@ -184,7 +184,7 @@ class TasksIT {
     @ClewTool(description = "Asks for a name, then greets it as a task")
     @ClewTask(required = true)
     public String named(ClewContext ctx) {
-      Who who = ctx.elicitOrThrow("user_name", "What is your name?", Who.class);
+      Who who = ctx.elicit("user_name", "What is your name?", Who.class).orElseThrow();
       return ctx.step("greet", String.class, () -> "Hello, " + who.name() + "!");
     }
   }

@@ -134,7 +134,7 @@ public final class PromptHandlers {
     requireStringValues(arguments);
     String promptName = prompt.signature().name();
     ReplayRequest request = ReplayRequest.of("prompts/get", promptName, arguments, params);
-    Round round = replay.begin(request, ctx);
+    Round round = replay.begin(request, ctx, false);
     HandlerContext context =
         new HandlerContext(
             ctx.identity(),
@@ -165,13 +165,13 @@ public final class PromptHandlers {
       // Reading the returned list is still the prompt's code: a list that throws is its failure.
       problem = messagesProblem(value);
     } catch (RuntimeException e) {
-      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false);
+      Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false, null);
       if (settled.isPresent()) {
         return settled.get();
       }
       throw failures.toProtocolFailure(label, e);
     }
-    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true);
+    Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true, null);
     if (settled.isPresent()) {
       return settled.get();
     }

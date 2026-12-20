@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -35,11 +36,9 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code "v"} omitted while pending. The array structure is clew's wire format, written by clew's
  * wire mapper; the values inside it are trees written by the application's binding mapper.
  *
- * <p>The encoded size is kept as the journal grows: each entry is written once, the first time a
- * size is asked for after it was added, so sizing a journal after every append costs as much in all
- * as writing it once. Every size must be asked for with the same wire mapper. Each entry's wire
- * object is built once, when the entry is added, and shared by every {@link #toJson} array: those
- * objects and the values in them must never be changed.
+ * <p>Each entry's wire object is built once, when the entry is added, and written once then to
+ * learn its encoded size, so sizing a journal never writes it again. The objects are shared by
+ * every {@link #toJson} array: they and the values in them must never be changed.
  */
 final class Journal {
 
@@ -47,33 +46,28 @@ final class Journal {
   private static final String NAME = "n";
   private static final String FINGERPRINT = "f";
   private static final String VALUE = "v";
-  private static final Journal EMPTY = new Journal(List.of(), List.of(), Sizes.NONE);
+  private static final ObjectMapper WIRE = JsonRpcCodec.wireMapper();
+  private static final Journal EMPTY = new Journal(List.of(), List.of());
+
+  /**
+   * One entry's wire object, with its size as clew's wire mapper writes it.
+   *
+   * @param node the entry's wire object
+   * @param bytes its encoded size in UTF-8 bytes
+   */
+  private record Written(ObjectNode node, int bytes) {}
 
   private final List<JournalEntry> entries;
 
   /** Each entry's wire object, by position. */
-  private final List<ObjectNode> nodes;
+  private final List<Written> written;
 
-  /** The encoded sizes of the entries known so far; replaced, never changed, as more are known. */
-  private Sizes sizes;
+  private final int bytes;
 
-  private Journal(List<JournalEntry> entries, List<ObjectNode> nodes, Sizes sizes) {
+  private Journal(List<JournalEntry> entries, List<Written> written) {
     this.entries = entries;
-    this.nodes = nodes;
-    this.sizes = sizes;
-  }
-
-  /**
-   * The encoded sizes of the first {@code count} entries.
-   *
-   * @param count how many entries, from the first, are sized
-   * @param bytes the sum of their sizes, each entry written on its own
-   * @param lastBytes the size of the last of them; unknown (-1) only when an answer replaced the
-   *     entry after them, which is never answered again, so it is never needed
-   */
-  private record Sizes(int count, int bytes, int lastBytes) {
-    static final Sizes NONE = new Sizes(0, 0, 0);
-    static final int UNKNOWN = -1;
+    this.written = written;
+    this.bytes = written.stream().mapToInt(Written::bytes).sum();
   }
 
   /** The journal with no entries. */
@@ -101,10 +95,9 @@ final class Journal {
     }
     List<JournalEntry> copy = new ArrayList<>(entries);
     copy.add(entry);
-    List<ObjectNode> nodesCopy = new ArrayList<>(nodes);
-    nodesCopy.add(node(entry));
-    // Every entry sized here is still in the copy, unchanged.
-    return new Journal(List.copyOf(copy), List.copyOf(nodesCopy), sizes);
+    List<Written> writtenCopy = new ArrayList<>(written);
+    writtenCopy.add(written(entry));
+    return new Journal(List.copyOf(copy), List.copyOf(writtenCopy));
   }
 
   /**
@@ -119,14 +112,9 @@ final class Journal {
     List<JournalEntry> copy = new ArrayList<>(entries);
     JournalEntry answered = last.withValue(value);
     copy.set(last.position(), answered);
-    List<ObjectNode> nodesCopy = new ArrayList<>(nodes);
-    nodesCopy.set(last.position(), node(answered));
-    Sizes known = sizes;
-    if (known.count() == entries.size()) {
-      // The answered entry was sized while pending: drop it, keep the rest.
-      known = new Sizes(known.count() - 1, known.bytes() - known.lastBytes(), Sizes.UNKNOWN);
-    }
-    return new Journal(List.copyOf(copy), List.copyOf(nodesCopy), known);
+    List<Written> writtenCopy = new ArrayList<>(written);
+    writtenCopy.set(last.position(), written(answered));
+    return new Journal(List.copyOf(copy), List.copyOf(writtenCopy));
   }
 
   /** The entry at {@code position}, if there is one. */
@@ -153,12 +141,15 @@ final class Journal {
   /** The journal as clew's wire JSON, built with clew's wire mapper. */
   ArrayNode toJson(ObjectMapper wire) {
     ArrayNode array = wire.createArrayNode();
-    nodes.forEach(array::add);
+    written.forEach(entry -> array.add(entry.node()));
     return array;
   }
 
-  /** The entry's wire object: a container clew builds, holding the entry's value tree. */
-  private static ObjectNode node(JournalEntry entry) {
+  /**
+   * The entry's wire object, a container clew builds holding the entry's value tree, and its size
+   * as clew's wire mapper writes it.
+   */
+  private static Written written(JournalEntry entry) {
     ObjectNode node = JsonNodeFactory.instance.objectNode();
     node.put(KIND, entry.kind().wireName());
     node.put(NAME, entry.name());
@@ -166,87 +157,59 @@ final class Journal {
     if (!entry.pending()) {
       node.set(VALUE, entry.value());
     }
-    return node;
+    return new Written(node, WIRE.writeValueAsBytes(node).length);
   }
 
-  /**
-   * The size in UTF-8 bytes of the journal written by clew's wire mapper. Only the entries not
-   * sized before are written.
-   */
-  int encodedSize(ObjectMapper wire) {
-    Sizes known = sizes;
-    int count = known.count();
-    if (count < entries.size()) {
-      int bytes = known.bytes();
-      int last = known.lastBytes();
-      for (int i = count; i < entries.size(); i++) {
-        last = wire.writeValueAsBytes(nodes.get(i)).length;
-        bytes += last;
-      }
-      // Sizes is immutable, so a racing reader sees either the old or the new one, both correct.
-      known = new Sizes(entries.size(), bytes, last);
-      sizes = known;
-    }
+  /** The size in UTF-8 bytes of the journal written by clew's wire mapper. */
+  int encodedSize() {
     // The brackets, the entries, and a comma between each two.
-    return 2 + known.bytes() + Math.max(0, entries.size() - 1);
+    return 2 + bytes + Math.max(0, entries.size() - 1);
   }
 
   /**
-   * Reads a journal from its wire JSON.
+   * Reads a journal from its wire JSON. The journal was written by clew, into a token it sealed or
+   * a task store it trusts, so a malformed one is not told apart from any other.
    *
    * @throws IllegalArgumentException if the JSON is not an array of well-formed entries, or an
-   *     entry other than a final elicit has no value
+   *     entry other than the last has no value
    */
   static Journal fromJson(JsonNode node) {
-    if (node == null || !node.isArray()) {
-      throw new IllegalArgumentException("A journal must be a JSON array");
-    }
-    List<JournalEntry> entries = new ArrayList<>(node.size());
-    List<ObjectNode> nodes = new ArrayList<>(node.size());
-    int last = node.size() - 1;
-    for (int position = 0; position <= last; position++) {
-      JournalEntry entry = entry(node.get(position), position, position == last);
-      entries.add(entry);
-      nodes.add(node(entry));
-    }
-    return new Journal(List.copyOf(entries), List.copyOf(nodes), Sizes.NONE);
-  }
-
-  private static JournalEntry entry(JsonNode node, int position, boolean isLast) {
-    if (!node.isObject()) {
-      throw malformed(position, "is not an object");
-    }
-    Kind kind = kind(node.get(KIND), position);
-    String name = string(node, NAME, position);
-    String fingerprint = string(node, FINGERPRINT, position);
-    JsonNode value = node.get(VALUE);
-    if (value == null && !isLast) {
-      throw malformed(position, "has no value, but only the last entry can be pending");
-    }
-    return new JournalEntry(position, kind, name, fingerprint, value);
-  }
-
-  private static Kind kind(JsonNode node, int position) {
-    if (node != null && node.isString()) {
-      for (Kind kind : Kind.values()) {
-        if (kind.wireName().equals(node.stringValue())) {
-          return kind;
+    List<JournalEntry> entries = new ArrayList<>();
+    List<Written> written = new ArrayList<>();
+    try {
+      if (!node.isArray()) {
+        throw new IllegalArgumentException("a journal is an array");
+      }
+      int last = node.size() - 1;
+      for (int position = 0; position <= last; position++) {
+        JsonNode entry = node.get(position);
+        JsonNode value = entry.get(VALUE);
+        if (value == null && position != last) {
+          throw new IllegalArgumentException("only the last journal entry can be pending");
         }
+        JournalEntry read =
+            new JournalEntry(
+                position,
+                kind(entry.get(KIND).stringValue()),
+                entry.get(NAME).stringValue(),
+                entry.get(FINGERPRINT).stringValue(),
+                value);
+        entries.add(read);
+        written.add(written(read));
+      }
+    } catch (RuntimeException e) {
+      throw new IllegalArgumentException("The journal is malformed", e);
+    }
+    return new Journal(List.copyOf(entries), List.copyOf(written));
+  }
+
+  private static Kind kind(String wireName) {
+    for (Kind kind : Kind.values()) {
+      if (kind.wireName().equals(wireName)) {
+        return kind;
       }
     }
-    throw malformed(position, "has an unknown kind");
-  }
-
-  private static String string(JsonNode entry, String field, int position) {
-    JsonNode node = entry.get(field);
-    if (node == null || !node.isString()) {
-      throw malformed(position, "needs a string \"" + field + "\"");
-    }
-    return node.stringValue();
-  }
-
-  private static IllegalArgumentException malformed(int position, String problem) {
-    return new IllegalArgumentException("Journal entry " + position + " " + problem);
+    throw new IllegalArgumentException("unknown journal entry kind");
   }
 
   @Override

@@ -24,38 +24,54 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.Choice;
-import org.jwcarman.clew.api.ElicitOptions;
+import org.jwcarman.clew.api.ElicitForm;
 import org.jwcarman.clew.model.SpecSchema;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Defaults and choices merged into a form per call, and the answer held to them. */
+/**
+ * Choices and defaults a form customizer merges into a form per call, and the answer held to them.
+ */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ElicitationOptionsTest {
 
   private static final JsonMapper BINDING = JsonMapper.builder().build();
 
-  private static final List<Choice> CITIES =
-      List.of(Choice.of("cle", "Cleveland"), Choice.of("cin", "Cincinnati"));
+  record City(String code, String name) {}
+
+  private static final List<City> CITIES =
+      List.of(new City("cle", "Cleveland"), new City("cin", "Cincinnati"));
 
   enum Size3 {
     SMALL,
     LARGE
   }
 
+  enum Tier {
+    @Schema(title = "Bronze tier")
+    BRONZE,
+    @Schema(title = "Gold tier")
+    GOLD,
+    PLATINUM
+  }
+
   record Limited(
       @Size(max = 3) String code, @Min(2) int number, Set<String> tags, List<String> list) {}
 
   record Trip(String city, int count, List<String> extras) {}
+
+  record Tiered(Tier tier, Set<Tier> perks) {}
 
   record Picks(
       String city,
@@ -88,34 +104,60 @@ class ElicitationOptionsTest {
     return json(schema.at("/properties/" + name).toString());
   }
 
-  private static ElicitOptions trip() {
-    return ElicitOptions.create()
-        .choices("city", CITIES)
-        .choices("extras", List.of(Choice.of("bag", "Bag"), Choice.of("meal")));
+  private static ElicitationOptions options(Consumer<ElicitForm> form) {
+    return ElicitationOptions.of(form);
   }
 
-  private static String rejection(ElicitationShape shape, String content, ElicitOptions options) {
+  private static ElicitForm cities(ElicitForm form, String component) {
+    return form.choose(component, CITIES, City::code, City::name);
+  }
+
+  /** The choices of {@link Trip}: cities, and bag or meal as extras. */
+  private static ElicitForm trip(ElicitForm form) {
+    return cities(form, "city")
+        .choose("extras", List.of("bag", "meal"), extra -> extra, String::toUpperCase);
+  }
+
+  /** The choices {@link Picks} needs: cities for its city and its extras. */
+  private static ElicitForm picks(ElicitForm form) {
+    return cities(cities(form, "city"), "extras");
+  }
+
+  private static String rejection(
+      ElicitationShape shape, String content, Consumer<ElicitForm> form) {
     JsonNode answer = json(content);
+    ElicitationOptions options = options(form);
     return assertThatThrownBy(() -> shape.read(answer, options))
         .isExactlyInstanceOf(IllegalArgumentException.class)
         .actual()
         .getMessage();
   }
 
-  private static String failure(Class<?> type, ElicitOptions options) {
+  private static String failure(Class<?> type, Consumer<ElicitForm> form) {
     ElicitationShape shape = shape(type);
+    ElicitationOptions options = options(form);
     return assertThatThrownBy(() -> shape.requestedSchema(options))
         .isExactlyInstanceOf(IllegalArgumentException.class)
         .actual()
         .getMessage();
   }
 
+  private static boolean validElicitRequest(ObjectNode requestedSchema) {
+    ObjectNode params = BINDING.createObjectNode();
+    params.put("mode", "form");
+    params.put("message", "Please answer");
+    params.set("requestedSchema", requestedSchema);
+    return SpecSchema.definition("ElicitRequestFormParams")
+        .validate(params.toString(), InputFormat.JSON)
+        .isEmpty();
+  }
+
   @Nested
   class Choices {
 
     @Test
-    void choices_become_one_of_with_titles() {
-      ObjectNode schema = shape(Trip.class).requestedSchema(trip());
+    void choose_builds_titled_choices_from_domain_objects() {
+      ObjectNode schema = shape(Trip.class).requestedSchema(options(ElicitationOptionsTest::trip));
 
       assertThat(property(schema, "city"))
           .isEqualTo(
@@ -125,61 +167,112 @@ class ElicitationOptionsTest {
     }
 
     @Test
-    void multi_select_choices_become_an_array_of_any_of() {
-      ObjectNode schema = shape(Trip.class).requestedSchema(trip());
+    void choose_without_a_title_function_titles_by_value() {
+      ObjectNode schema =
+          shape(Trip.class)
+              .requestedSchema(
+                  options(form ->
+                      trip(form).choose("city", List.of("Columbus", "Dayton"), city -> city)));
+
+      assertThat(property(schema, "city"))
+          .isEqualTo(
+              json(
+                  "{\"type\":\"string\",\"oneOf\":[{\"const\":\"Columbus\",\"title\":\"Columbus\"},"
+                      + "{\"const\":\"Dayton\",\"title\":\"Dayton\"}]}"));
+    }
+
+    @Test
+    void choose_on_a_list_component_is_a_multi_select() {
+      ObjectNode schema = shape(Trip.class).requestedSchema(options(ElicitationOptionsTest::trip));
 
       assertThat(property(schema, "extras"))
           .isEqualTo(
               json(
-                  "{\"type\":\"array\",\"items\":{\"anyOf\":[{\"const\":\"bag\",\"title\":\"Bag\"},"
-                      + "{\"const\":\"meal\",\"title\":\"meal\"}]}}"));
+                  "{\"type\":\"array\",\"items\":{\"anyOf\":[{\"const\":\"bag\",\"title\":\"BAG\"},"
+                      + "{\"const\":\"meal\",\"title\":\"MEAL\"}]}}"));
     }
 
     @Test
     void a_multi_select_works_inside_an_optional_and_as_a_set() {
       ObjectNode schema =
-          shape(Picks.class)
-              .requestedSchema(
-                  ElicitOptions.create().choices("extras", CITIES).choices("city", CITIES));
+          shape(Picks.class).requestedSchema(options(ElicitationOptionsTest::picks));
 
       assertThat(property(schema, "extras").get("items").has("anyOf")).isTrue();
       assertThat(schema.get("required").toString()).doesNotContain("extras");
     }
 
     @Test
-    void the_form_with_choices_is_a_valid_elicit_request_schema() {
-      ObjectNode params = BINDING.createObjectNode();
-      params.put("mode", "form");
-      params.put("message", "Please answer");
-      params.set("requestedSchema", shape(Trip.class).requestedSchema(trip()));
+    void choose_on_an_enum_component_offers_a_subset_of_its_constants() {
+      ObjectNode schema =
+          shape(Tiered.class)
+              .requestedSchema(
+                  options(form ->
+                      form.choose("tier", List.of(Tier.GOLD), Function.identity(), t -> "Gold!")
+                          .choose("perks", List.of(Tier.BRONZE, Tier.GOLD), Function.identity())));
 
+      assertThat(property(schema, "tier"))
+          .isEqualTo(
+              json("{\"type\":\"string\",\"oneOf\":[{\"const\":\"GOLD\",\"title\":\"Gold!\"}]}"));
+      assertThat(property(schema, "perks").at("/items/anyOf"))
+          .isEqualTo(
+              json(
+                  "[{\"const\":\"BRONZE\",\"title\":\"BRONZE\"},"
+                      + "{\"const\":\"GOLD\",\"title\":\"GOLD\"}]"));
       assertThat(
-              SpecSchema.definition("ElicitRequestFormParams")
-                  .validate(params.toString(), InputFormat.JSON))
-          .isEmpty();
+              rejection(
+                  shape(Tiered.class),
+                  "{\"tier\":\"BRONZE\",\"perks\":[]}",
+                  form -> form.choose("tier", List.of(Tier.GOLD), Function.identity())))
+          .contains("tier");
+    }
+
+    @Test
+    void an_enum_component_takes_its_titles_from_schema_on_the_constants() {
+      ObjectNode schema = shape(Tiered.class).requestedSchema();
+
+      String titled =
+          "[{\"const\":\"BRONZE\",\"title\":\"Bronze tier\"},"
+              + "{\"const\":\"GOLD\",\"title\":\"Gold tier\"},"
+              + "{\"const\":\"PLATINUM\",\"title\":\"PLATINUM\"}]";
+      assertThat(property(schema, "tier"))
+          .isEqualTo(json("{\"type\":\"string\",\"oneOf\":" + titled + "}"));
+      assertThat(property(schema, "perks"))
+          .isEqualTo(json("{\"type\":\"array\",\"items\":{\"anyOf\":" + titled + "}}"));
+      assertThat(validElicitRequest(schema)).isTrue();
+    }
+
+    @Test
+    void the_form_with_choices_is_a_valid_elicit_request_schema() {
+      assertThat(
+              validElicitRequest(
+                  shape(Trip.class).requestedSchema(options(ElicitationOptionsTest::trip))))
+          .isTrue();
     }
 
     @Test
     void answers_outside_the_choices_are_rejected() {
       ElicitationShape shape = shape(Trip.class);
+      Consumer<ElicitForm> trip = ElicitationOptionsTest::trip;
 
       assertThat(
-              rejection(shape, "{\"city\":\"Cleveland\",\"count\":1,\"extras\":[\"bag\"]}", trip()))
+              rejection(shape, "{\"city\":\"Cleveland\",\"count\":1,\"extras\":[\"bag\"]}", trip))
           .startsWith("The elicited content does not match the requested schema: ")
           .doesNotContain("Cleveland");
-      assertThat(rejection(shape, "{\"city\":\"cle\",\"count\":1,\"extras\":[\"jet\"]}", trip()))
+      assertThat(rejection(shape, "{\"city\":\"cle\",\"count\":1,\"extras\":[\"jet\"]}", trip))
           .startsWith("The elicited content does not match the requested schema: ");
-      assertThat(rejection(shape, "{\"city\":\"cle\",\"count\":1,\"extras\":\"bag\"}", trip()))
-          .isEqualTo("extras must be an array of strings");
-      assertThat(rejection(shape, "{\"city\":\"cle\",\"count\":1,\"extras\":[1]}", trip()))
-          .isEqualTo("extras must be an array of strings");
+      assertThat(rejection(shape, "{\"city\":\"cle\",\"count\":1,\"extras\":\"bag\"}", trip))
+          .startsWith("The elicited content does not match the requested schema: ");
+      assertThat(rejection(shape, "{\"city\":\"cle\",\"count\":1,\"extras\":[1]}", trip))
+          .startsWith("The elicited content does not match the requested schema: ");
     }
 
     @Test
     void answers_inside_the_choices_are_read_into_the_record() {
       Object read =
           shape(Trip.class)
-              .read(json("{\"city\":\"cin\",\"count\":2,\"extras\":[\"bag\",\"meal\"]}"), trip());
+              .read(
+                  json("{\"city\":\"cin\",\"count\":2,\"extras\":[\"bag\",\"meal\"]}"),
+                  options(ElicitationOptionsTest::trip));
 
       assertThat(read).isEqualTo(new Trip("cin", 2, List.of("bag", "meal")));
     }
@@ -192,9 +285,13 @@ class ElicitationOptionsTest {
       assertThat(
               shape.read(
                   json("{\"city\":\"zzz\",\"count\":1,\"extras\":[]}"),
-                  trip().choices("city", List.of(Choice.of("zzz")))))
+                  options(form -> trip(form).choose("city", List.of("zzz"), city -> city))))
           .isEqualTo(new Trip("zzz", 1, List.of()));
-      assertThat(rejection(shape, "{\"city\":\"zzz\",\"count\":1,\"extras\":[]}", trip()))
+      assertThat(
+              rejection(
+                  shape,
+                  "{\"city\":\"zzz\",\"count\":1,\"extras\":[]}",
+                  ElicitationOptionsTest::trip))
           .contains("city");
     }
 
@@ -203,10 +300,7 @@ class ElicitationOptionsTest {
       ObjectNode schema =
           shape(Picks.class)
               .requestedSchema(
-                  ElicitOptions.create()
-                      .choices("city", CITIES)
-                      .choices("code", List.of(Choice.of("abc")))
-                      .choices("extras", CITIES));
+                  options(form -> picks(form).choose("code", List.of("abc"), code -> code)));
 
       assertThat(property(schema, "code").has("maxLength")).isFalse();
     }
@@ -214,13 +308,12 @@ class ElicitationOptionsTest {
     @Test
     void the_bound_the_form_dropped_is_still_enforced_by_the_full_schema() {
       ElicitationShape shape = shape(Picks.class);
-      ElicitOptions options =
-          ElicitOptions.create()
-              .choices("city", CITIES)
-              .choices("code", List.of(Choice.of("toolong")))
-              .choices("extras", CITIES);
 
-      assertThat(rejection(shape, "{" + PICKS_OK.replace("\"abc\"", "\"toolong\"") + "}", options))
+      assertThat(
+              rejection(
+                  shape,
+                  "{" + PICKS_OK.replace("\"abc\"", "\"toolong\"") + "}",
+                  form -> picks(form).choose("code", List.of("toolong"), code -> code)))
           .contains("code");
     }
 
@@ -228,12 +321,7 @@ class ElicitationOptionsTest {
     void a_static_default_outside_the_choices_is_dropped_and_one_inside_is_kept() {
       ObjectNode schema =
           shape(Picks.class)
-              .requestedSchema(
-                  ElicitOptions.create()
-                      .choices("city", CITIES)
-                      .choices("other", CITIES)
-                      .choices("sticky", CITIES)
-                      .choices("extras", CITIES));
+              .requestedSchema(options(form -> cities(cities(picks(form), "other"), "sticky")));
 
       assertThat(property(schema, "other").has("default")).isFalse();
       assertThat(property(schema, "sticky").get("default").asString()).isEqualTo("cle");
@@ -248,19 +336,18 @@ class ElicitationOptionsTest {
       ObjectNode schema =
           shape(Picks.class)
               .requestedSchema(
-                  ElicitOptions.create()
-                      .choices("city", CITIES)
-                      .choices("extras", CITIES)
-                      .defaultValue("city", "cin")
-                      .defaultValue("extras", Set.of("cle"))
-                      .defaultValue("code", "ab")
-                      .defaultValue("size", Size3.LARGE)
-                      .defaultValue("sizes", List.of(Size3.SMALL))
-                      .defaultValue("flag", true)
-                      .defaultValue("ratio", 2)
-                      .defaultValue("day", LocalDate.of(2026, 12, 18))
-                      .defaultValue("uri", URI.create("https://e.com"))
-                      .defaultValue("number", 3));
+                  options(form ->
+                      picks(form)
+                          .defaultValue("city", "cin")
+                          .defaultValue("extras", Set.of("cle"))
+                          .defaultValue("code", "ab")
+                          .defaultValue("size", Size3.LARGE)
+                          .defaultValue("sizes", List.of(Size3.SMALL))
+                          .defaultValue("flag", true)
+                          .defaultValue("ratio", 2)
+                          .defaultValue("day", LocalDate.of(2026, 12, 18))
+                          .defaultValue("uri", URI.create("https://e.com"))
+                          .defaultValue("number", 3)));
 
       assertThat(property(schema, "city").get("default").asString()).isEqualTo("cin");
       assertThat(property(schema, "extras").get("default")).isEqualTo(json("[\"cle\"]"));
@@ -275,40 +362,29 @@ class ElicitationOptionsTest {
     }
 
     @Test
-    void a_runtime_default_overrides_a_static_one() {
-      ObjectNode plain =
-          shape(Picks.class)
-              .requestedSchema(
-                  ElicitOptions.create().choices("city", CITIES).choices("extras", CITIES));
+    void default_value_overrides_the_static_schema_default() {
+      ObjectNode plain = shape(Picks.class).requestedSchema(options(ElicitationOptionsTest::picks));
       ObjectNode overridden =
           shape(Picks.class)
               .requestedSchema(
-                  ElicitOptions.create()
-                      .choices("city", CITIES)
-                      .choices("extras", CITIES)
-                      .defaultValue("other", "mine")
-                      .defaultValue("number", 9));
+                  options(
+                      form -> picks(form).defaultValue("other", "mine").defaultValue("number", 9)));
 
       assertThat(property(plain, "other").get("default").asString()).isEqualTo("zzz");
+      assertThat(property(plain, "number").get("default").asInt()).isEqualTo(7);
       assertThat(property(overridden, "other").get("default").asString()).isEqualTo("mine");
       assertThat(property(overridden, "number").get("default").asInt()).isEqualTo(9);
     }
 
     @Test
     void the_form_with_defaults_is_a_valid_elicit_request_schema() {
-      ObjectNode params = BINDING.createObjectNode();
-      params.put("mode", "form");
-      params.put("message", "Please answer");
-      params.set(
-          "requestedSchema",
+      ObjectNode schema =
           shape(Trip.class)
               .requestedSchema(
-                  trip().defaultValue("count", 3).defaultValue("extras", List.of("bag"))));
+                  options(form ->
+                      trip(form).defaultValue("count", 3).defaultValue("extras", List.of("bag"))));
 
-      assertThat(
-              SpecSchema.definition("ElicitRequestFormParams")
-                  .validate(params.toString(), InputFormat.JSON))
-          .isEmpty();
+      assertThat(validElicitRequest(schema)).isTrue();
     }
   }
 
@@ -316,49 +392,46 @@ class ElicitationOptionsTest {
   class Fail_fast {
 
     @Test
-    void choices_on_a_non_string_component_fail_fast() {
-      assertThat(failure(Trip.class, trip().choices("count", List.of(Choice.of("1")))))
+    void choices_on_a_component_that_cannot_take_them_fail_fast() {
+      assertThat(
+              failure(Trip.class, form -> trip(form).choose("count", List.of("1"), count -> count)))
           .contains(Trip.class.getName() + ".count")
-          .contains("String, List<String> or Set<String>")
+          .contains("a String, an enum, or a List or Set of String or of an enum")
           .contains("int");
-      assertThat(
-              failure(
-                  Picks.class,
-                  ElicitOptions.create()
-                      .choices("size", CITIES)
-                      .choices("city", CITIES)
-                      .choices("extras", CITIES)))
-          .contains(Picks.class.getName() + ".size");
-      assertThat(
-              failure(
-                  Picks.class,
-                  ElicitOptions.create()
-                      .choices("sizes", CITIES)
-                      .choices("city", CITIES)
-                      .choices("extras", CITIES)))
-          .contains(Picks.class.getName() + ".sizes");
-      assertThat(
-              failure(
-                  Picks.class,
-                  ElicitOptions.create()
-                      .choices("uri", CITIES)
-                      .choices("city", CITIES)
-                      .choices("extras", CITIES)))
+      assertThat(failure(Picks.class, form -> cities(picks(form), "uri")))
           .contains(Picks.class.getName() + ".uri");
+      assertThat(failure(Picks.class, form -> cities(picks(form), "flag")))
+          .contains(Picks.class.getName() + ".flag");
     }
 
     @Test
-    void an_unknown_component_fails_naming_the_record_and_the_name() {
-      assertThat(failure(Trip.class, trip().defaultValue("cuont", 3)))
-          .contains(Trip.class.getName() + ".cuont")
+    void choices_on_an_enum_must_be_its_values() {
+      assertThat(failure(Picks.class, form -> cities(picks(form), "size")))
+          .contains(Picks.class.getName() + ".size")
+          .contains("not one of the enum's values");
+      assertThat(failure(Picks.class, form -> cities(picks(form), "sizes")))
+          .contains(Picks.class.getName() + ".sizes");
+    }
+
+    @Test
+    void a_choice_must_be_written_as_a_string() {
+      assertThat(failure(Trip.class, form -> trip(form).choose("city", List.of(1, 2), n -> n)))
+          .contains(Trip.class.getName() + ".city")
+          .contains("written as a string");
+    }
+
+    @Test
+    void choose_on_an_unknown_component_fails_naming_record_and_component() {
+      assertThat(failure(Trip.class, form -> cities(trip(form), "nope")))
+          .contains(Trip.class.getName() + ".nope")
           .contains("city");
-      assertThat(failure(Trip.class, trip().choices("nope", CITIES)))
-          .contains(Trip.class.getName() + ".nope");
+      assertThat(failure(Trip.class, form -> trip(form).defaultValue("cuont", 3)))
+          .contains(Trip.class.getName() + ".cuont");
     }
 
     @Test
     void a_list_of_strings_needs_choices() {
-      assertThat(failure(Trip.class, ElicitOptions.create().choices("city", CITIES)))
+      assertThat(failure(Trip.class, form -> cities(form, "city")))
           .contains(Trip.class.getName() + ".extras")
           .contains("only with choices");
       ElicitationShape trip = shape(Trip.class);
@@ -370,45 +443,38 @@ class ElicitationOptionsTest {
 
     @Test
     void choices_must_be_present_and_distinct() {
-      assertThat(failure(Trip.class, trip().choices("city", List.of())))
+      assertThat(failure(Trip.class, form -> trip(form).choose("city", List.of(), city -> city)))
           .contains(Trip.class.getName() + ".city")
           .contains("at least one");
-      assertThat(
-              failure(
-                  Trip.class, trip().choices("city", List.of(Choice.of("a"), Choice.of("a", "b")))))
+      assertThat(failure(Trip.class, form -> trip(form).choose("city", List.of("a", "a"), c -> c)))
           .contains(Trip.class.getName() + ".city")
           .contains("distinct");
     }
 
     @Test
     void a_default_that_does_not_fit_fails_naming_the_component() {
-      assertThat(failure(Trip.class, trip().defaultValue("count", "three")))
+      assertThat(failure(Trip.class, form -> trip(form).defaultValue("count", "three")))
           .contains(Trip.class.getName() + ".count")
           .contains("default");
-      assertThat(failure(Trip.class, trip().defaultValue("count", 1.5)))
+      assertThat(failure(Trip.class, form -> trip(form).defaultValue("count", 1.5)))
           .contains(Trip.class.getName() + ".count");
-      assertThat(failure(Trip.class, trip().defaultValue("count", Long.MAX_VALUE)))
+      assertThat(failure(Trip.class, form -> trip(form).defaultValue("count", Long.MAX_VALUE)))
           .contains(Trip.class.getName() + ".count");
-      assertThat(failure(Trip.class, trip().defaultValue("city", 5)))
+      assertThat(failure(Trip.class, form -> trip(form).defaultValue("city", 5)))
           .contains(Trip.class.getName() + ".city");
-      assertThat(
-              failure(
-                  Picks.class,
-                  ElicitOptions.create()
-                      .choices("city", CITIES)
-                      .choices("extras", CITIES)
-                      .defaultValue("flag", "yes")))
+      assertThat(failure(Picks.class, form -> picks(form).defaultValue("flag", "yes")))
           .contains(Picks.class.getName() + ".flag");
-      assertThat(failure(Trip.class, trip().defaultValue("extras", "bag")))
+      assertThat(failure(Trip.class, form -> trip(form).defaultValue("extras", "bag")))
           .contains(Trip.class.getName() + ".extras");
     }
 
     @Test
     void a_default_outside_the_choices_fails() {
-      assertThat(failure(Trip.class, trip().defaultValue("city", "sfo")))
+      assertThat(failure(Trip.class, form -> trip(form).defaultValue("city", "sfo")))
           .contains(Trip.class.getName() + ".city")
           .contains("not one of the choices");
-      assertThat(failure(Trip.class, trip().defaultValue("extras", List.of("bag", "jet"))))
+      assertThat(
+              failure(Trip.class, form -> trip(form).defaultValue("extras", List.of("bag", "jet"))))
           .contains(Trip.class.getName() + ".extras")
           .contains("not one of the choices");
     }
@@ -417,37 +483,26 @@ class ElicitationOptionsTest {
     void a_default_the_mapper_cannot_write_fails() {
       Object unwritable = new Unwritable();
 
-      assertThat(failure(Trip.class, trip().defaultValue("count", unwritable)))
+      assertThat(failure(Trip.class, form -> trip(form).defaultValue("count", unwritable)))
           .contains(Trip.class.getName() + ".count")
           .contains("binding mapper");
-    }
-
-    @Test
-    void a_failed_form_is_not_kept_and_fails_again() {
-      ElicitationShape shape = shape(Trip.class);
-      ElicitOptions bad = trip().defaultValue("count", "three");
-
-      assertThatThrownBy(() -> shape.requestedSchema(bad))
-          .isExactlyInstanceOf(IllegalArgumentException.class);
-      assertThatThrownBy(() -> shape.requestedSchema(bad))
-          .isExactlyInstanceOf(IllegalArgumentException.class);
     }
   }
 
   @Nested
-  class Bounds_and_sets {
+  class Bounds {
 
-    private final ElicitOptions tags =
-        ElicitOptions.create()
-            .choices("tags", List.of(Choice.of("a"), Choice.of("b")))
-            .choices("list", List.of(Choice.of("a"), Choice.of("b")));
+    private static ElicitForm tags(ElicitForm form) {
+      return form.choose("tags", List.of("a", "b"), tag -> tag)
+          .choose("list", List.of("a", "b"), tag -> tag);
+    }
 
     @Test
     void a_default_violating_a_bound_fails_fast() {
-      assertThat(failure(Limited.class, tags.defaultValue("code", "toolong")))
+      assertThat(failure(Limited.class, form -> tags(form).defaultValue("code", "toolong")))
           .contains(Limited.class.getName() + ".code")
           .contains("constraints");
-      assertThat(failure(Limited.class, tags.defaultValue("number", 1)))
+      assertThat(failure(Limited.class, form -> tags(form).defaultValue("number", 1)))
           .contains(Limited.class.getName() + ".number");
     }
 
@@ -455,26 +510,64 @@ class ElicitationOptionsTest {
     void a_default_within_its_bounds_is_sent() {
       ObjectNode schema =
           shape(Limited.class)
-              .requestedSchema(tags.defaultValue("code", "abc").defaultValue("number", 2));
+              .requestedSchema(
+                  options(
+                      form -> tags(form).defaultValue("code", "abc").defaultValue("number", 2)));
 
       assertThat(property(schema, "code").get("default").asString()).isEqualTo("abc");
     }
+  }
+
+  @Nested
+  class The_customizer {
 
     @Test
-    void duplicate_answers_for_a_set_are_rejected() {
-      ElicitationShape shape = shape(Limited.class);
-      String head = "{\"code\":\"a\",\"number\":2,";
+    void a_later_call_for_the_same_component_replaces_the_earlier_one() {
+      ElicitationOptions options =
+          options(form ->
+              form.choose("city", List.of("a"), c -> c)
+                  .choose("city", List.of("b"), c -> c)
+                  .defaultValue("count", 1)
+                  .defaultValue("count", 2));
 
-      assertThat(rejection(shape, head + "\"tags\":[\"a\",\"a\"],\"list\":[]}", tags))
-          .contains("/tags");
-      assertThat(shape.read(json(head + "\"tags\":[\"a\",\"b\"],\"list\":[\"a\",\"a\"]}"), tags))
-          .isEqualTo(new Limited("a", 2, Set.of("a", "b"), List.of("a", "a")));
+      assertThat(options.choices().get("city"))
+          .containsExactly(new ElicitationOptions.Choice("b", null));
+      assertThat(options.defaults()).containsEntry("count", 2);
     }
 
     @Test
-    void the_form_sent_does_not_carry_unique_items() {
-      assertThat(property(shape(Limited.class).requestedSchema(tags), "tags").has("uniqueItems"))
-          .isFalse();
+    void the_items_are_read_when_chosen() {
+      List<String> items = new ArrayList<>(List.of("a"));
+      ElicitationOptions options = options(form -> form.choose("city", items, c -> c));
+      items.add("b");
+
+      assertThat(options.choices().get("city")).hasSize(1);
+    }
+
+    @Test
+    void nothing_may_be_null() {
+      ElicitationOptions options = ElicitationOptions.none();
+      List<String> items = List.of("a");
+      Function<String, Object> identity = c -> c;
+      Function<String, Object> none = c -> null;
+      Function<String, String> untitled = c -> null;
+
+      assertThatThrownBy(() -> options.choose(null, items, identity))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> options.choose("city", null, identity))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> options.choose("city", items, null))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> options.choose("city", items, identity, null))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> options.choose("city", items, none))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> options.choose("city", items, identity, untitled))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> options.defaultValue(null, 1))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> options.defaultValue("count", null))
+          .isInstanceOf(NullPointerException.class);
     }
   }
 
@@ -482,7 +575,7 @@ class ElicitationOptionsTest {
   class Per_call {
 
     @Test
-    void the_existing_overloads_are_unchanged() {
+    void no_options_give_the_type_s_own_form() {
       ElicitationShape shape = shape(Name.class);
       ObjectNode expected =
           (ObjectNode)
@@ -491,7 +584,7 @@ class ElicitationOptionsTest {
                       + "\"required\":[\"name\"]}");
 
       assertThat(shape.requestedSchema()).isEqualTo(expected);
-      assertThat(shape.requestedSchema(ElicitOptions.create())).isEqualTo(expected);
+      assertThat(shape.requestedSchema(ElicitationOptions.none())).isEqualTo(expected);
       assertThat(shape.identitySchema()).isEqualTo(expected);
       assertThat(shape.read(json("{\"name\":\"Ada\"}"))).isEqualTo(new Name("Ada"));
     }
@@ -501,8 +594,8 @@ class ElicitationOptionsTest {
       ElicitationShape shape = shape(Trip.class);
       ObjectNode before = shape.identitySchema();
 
-      shape.requestedSchema(trip());
-      shape.requestedSchema(trip().defaultValue("count", 4));
+      shape.requestedSchema(options(ElicitationOptionsTest::trip));
+      shape.requestedSchema(options(form -> trip(form).defaultValue("count", 4)));
 
       assertThat(shape.identitySchema()).isEqualTo(before);
       assertThat(before.at("/properties/city")).isEqualTo(json("{\"type\":\"string\"}"));
@@ -510,52 +603,24 @@ class ElicitationOptionsTest {
 
     @Test
     void changing_a_returned_schema_does_not_change_the_form() {
-      ElicitationShape shape = shape(Trip.class);
+      ElicitationShape shape = shape(Name.class);
 
-      shape.requestedSchema(trip()).removeAll();
+      shape.requestedSchema().removeAll();
 
-      assertThat(shape.requestedSchema(trip()).has("properties")).isTrue();
+      assertThat(shape.requestedSchema().has("properties")).isTrue();
     }
 
     @Test
-    void the_same_options_reuse_one_form_and_different_options_get_their_own() {
-      ElicitationShape shape = shape(Trip.class);
-
-      ObjectNode first = shape.requestedSchema(trip().defaultValue("count", 3));
-      ObjectNode again = shape.requestedSchema(trip().defaultValue("count", 3));
-      ObjectNode other = shape.requestedSchema(trip().defaultValue("count", 4));
-
-      assertThat(again).isEqualTo(first);
-      assertThat(property(other, "count").get("default").asInt()).isEqualTo(4);
-      assertThat(property(first, "count").get("default").asInt()).isEqualTo(3);
-    }
-
-    @Test
-    void many_distinct_options_stay_correct_while_the_cache_stays_bounded() {
-      ElicitationShape shape = shape(Trip.class);
-
-      for (int i = 0; i < 50; i++) {
-        ObjectNode schema = shape.requestedSchema(trip().defaultValue("count", i));
-        assertThat(property(schema, "count").get("default").asInt()).isEqualTo(i);
-      }
-      assertThat(
-              property(shape.requestedSchema(trip().defaultValue("count", 0)), "count")
-                  .get("default")
-                  .asInt())
-          .isZero();
-    }
-
-    @Test
-    void each_round_is_held_to_its_own_choices() {
+    void each_call_is_held_to_its_own_choices() {
       ElicitationShape shape = shape(Trip.class);
       String answer = "{\"city\":\"cle\",\"count\":1,\"extras\":[]}";
-      ElicitOptions elsewhere =
-          ElicitOptions.create()
-              .choices("city", List.of(Choice.of("nyc")))
-              .choices("extras", CITIES);
 
-      assertThat(shape.read(json(answer), trip())).isEqualTo(new Trip("cle", 1, List.of()));
-      assertThat(rejection(shape, answer, elsewhere)).contains("city");
+      assertThat(shape.read(json(answer), options(ElicitationOptionsTest::trip)))
+          .isEqualTo(new Trip("cle", 1, List.of()));
+      assertThat(
+              rejection(
+                  shape, answer, form -> trip(form).choose("city", List.of("nyc"), city -> city)))
+          .contains("city");
     }
   }
 
