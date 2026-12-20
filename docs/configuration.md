@@ -98,6 +98,14 @@ See [Tools](guides/tools.md#validation).
 | `clew.tools.validate-input` | `boolean` | `true` | Whether each tool call's arguments are checked against the tool's advertised input schema before they are bound. A call that breaks it gets an isError result listing the violations, and the tool never runs. |
 | `clew.tools.validate-output` | `boolean` | `false` | Whether each structured tool result is checked against the tool's output schema; meant for tests and CI. A result that breaks it becomes an isError result, "Tool result does not match its output schema", and a warning names the tool. |
 
+## Observability
+
+What clew's observations record. See [Observability](guides/observability.md#client-address).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.observability.record-client-address` | `boolean` | `false` | Whether each request's span carries client.address and client.port. Off by default, because a client's IP address is personal data. They go on spans only, never on metrics. Behind a proxy, set the server's forwarded-header strategy so they describe the real client. |
+
 ## Banner
 
 The startup banner.
@@ -127,5 +135,8 @@ With `clew-oauth2` on the classpath. See [Security](guides/security.md).
 - `management.observations.enable.*`, `management.metrics.enable.*`,
   `management.metrics.distribution.*` and `management.auditevents.enabled`: see
   [Observability](guides/observability.md).
+- `server.request.header.forwarded.strategy` and `management.otlp.metrics.export.base-time-unit`:
+  see [Client address](guides/observability.md#client-address) and
+  [Prometheus and OTLP](guides/observability.md#prometheus-and-otlp).
 
 `clew.http.request-timeout` replaces `spring.mvc.async.request-timeout` for the MCP endpoint.
