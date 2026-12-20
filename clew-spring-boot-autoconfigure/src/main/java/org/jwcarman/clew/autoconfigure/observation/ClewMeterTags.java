@@ -24,7 +24,10 @@ import java.util.Map;
 import org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention;
 import org.jwcarman.clew.engine.observe.DefaultClewTaskObservationConvention;
 
-/** The tag keys of clew's meters, and the filter that keeps them to those keys. */
+/**
+ * The tag keys of clew's meters, and the filter that drops Micrometer's own {@code error} tag from
+ * them.
+ */
 final class ClewMeterTags {
 
   private static final String ERROR = "error";

@@ -79,7 +79,8 @@ final class ClewReceiverTracingObservationHandler
   /**
    * Adds {@code client.address} and {@code client.port} when the engine recorded the client. They
    * go on the span only, never through a key value, so no meter can take them as tags, and the port
-   * is an integer.
+   * is an integer. A port the container does not know (-1, as behind a {@code Forwarded} header
+   * that names none) is left out.
    */
   @Override
   public void tagSpan(ClewRequestObservationContext context, Span span) {
@@ -87,7 +88,9 @@ final class ClewReceiverTracingObservationHandler
     NetworkPeer peer = context.getPeer();
     if (peer != null && peer.clientAddress() != null) {
       span.tag(CLIENT_ADDRESS, peer.clientAddress());
-      span.tag(CLIENT_PORT, (long) peer.clientPort());
+      if (peer.clientPort() > 0) {
+        span.tag(CLIENT_PORT, peer.clientPort());
+      }
     }
   }
 

@@ -51,7 +51,7 @@ public record ClewProperties(
    * @param recordClientAddress whether each request's span carries {@code client.address} and
    *     {@code client.port}; {@code false} by default, because a client's IP address is personal
    *     data. They go on spans only, never on metrics. Behind a proxy, set {@code
-   *     server.forward-headers-strategy} so they describe the real client
+   *     server.request.header.forwarded.strategy} so they describe the real client
    */
   public record Observability(@DefaultValue("false") boolean recordClientAddress) {}
 

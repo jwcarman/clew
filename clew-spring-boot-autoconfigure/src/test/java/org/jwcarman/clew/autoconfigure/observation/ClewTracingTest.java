@@ -500,6 +500,25 @@ class ClewTracingTest {
     }
 
     @Test
+    void opted_in_an_unknown_port_leaves_client_port_absent() {
+      traced()
+          .withPropertyValues("clew.observability.record-client-address=true")
+          .run(context -> {
+            perform(
+                mockMvc(context),
+                request(CALL)
+                    .with(request -> {
+                      request.setRemotePort(-1);
+                      return request;
+                    }));
+
+            SpanData span = one(context.getBean(InMemorySpanExporter.class), TOOL_SPAN);
+            assertThat(span.getAttributes().get(ADDRESS)).isEqualTo("127.0.0.1");
+            assertThat(span.getAttributes().get(PORT)).isNull();
+          });
+    }
+
+    @Test
     void opted_in_stdio_still_has_no_client_attributes() {
       tracedStdio()
           .withPropertyValues("clew.observability.record-client-address=true")
