@@ -21,12 +21,23 @@ package org.jwcarman.clew.benchmarks;
  */
 public final class FixturePolicy {
 
+  private final boolean open;
+
+  /**
+   * Creates the policy.
+   *
+   * @param open whether it admits every caller
+   */
+  public FixturePolicy(boolean open) {
+    this.open = open;
+  }
+
   /**
    * Admits every caller, so the gate's cost is the bean reference and the call, not a decision.
    *
-   * @return true
+   * @return whether the policy is open
    */
   public boolean open() {
-    return true;
+    return open;
   }
 }

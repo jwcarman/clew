@@ -237,7 +237,7 @@ class ObservationTest {
     }
 
     @Test
-    void an_escaping_error_is_the_error_and_its_class_the_error_type() {
+    void an_escaping_error_propagates_unchanged_and_the_observation_is_stopped() {
       ObservedServer server = server(TestObservationRegistry.create());
       server.methods.register(
           "test/error",
@@ -245,13 +245,15 @@ class ObservationTest {
             throw new StackOverflowError("deep");
           });
 
-      assertThatThrownBy(() -> server.send("test/error", "{}", server.client(ObservedServer.PLAIN)))
-          .isInstanceOf(StackOverflowError.class);
+      RequestContext client = server.client(ObservedServer.PLAIN);
 
+      assertThatThrownBy(() -> server.send("test/error", "{}", client))
+          .isExactlyInstanceOf(StackOverflowError.class)
+          .hasMessage("deep");
+
+      // last() reads the stopped contexts: the observation was stopped on the way out.
       ClewRequestObservationContext context = last(server);
       assertThat(context.isResponded()).isFalse();
-      assertThat(context.getError()).isInstanceOf(StackOverflowError.class);
-      assertThat(low(context, "error.type")).isEqualTo(StackOverflowError.class.getName());
       assertThat(low(context, "rpc.response.status_code")).isEqualTo("none");
     }
 

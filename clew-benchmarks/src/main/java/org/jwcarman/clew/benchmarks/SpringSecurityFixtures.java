@@ -60,7 +60,7 @@ final class SpringSecurityFixtures implements AutoCloseable {
         "benchmarkIdentities",
         IdentityAuthentications.class,
         () -> SpringSecurityFixtures::rebuilt);
-    context.registerBean("policy", FixturePolicy.class, FixturePolicy::new);
+    context.registerBean("policy", FixturePolicy.class, () -> new FixturePolicy(true));
     if (holder != null) {
       context.registerBean("benchmarkHolder", SecurityContextHolderStrategy.class, holder);
     }

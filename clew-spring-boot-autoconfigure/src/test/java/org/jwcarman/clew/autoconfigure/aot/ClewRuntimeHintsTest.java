@@ -81,8 +81,7 @@ class ClewRuntimeHintsTest {
       List<Class<?>> classes = modelClasses();
 
       assertThat(classes)
-          .contains(CallToolResult.class, ContentBlock.class, ServerCapabilities.Tools.class);
-      assertThat(classes)
+          .contains(CallToolResult.class, ContentBlock.class, ServerCapabilities.Tools.class)
           .allSatisfy(type ->
               assertThat(hints)
                   .as(type.getName())
@@ -119,8 +118,7 @@ class ClewRuntimeHintsTest {
       List<String> present = names.stream().filter(n -> ClassUtils.isPresent(n, LOADER)).toList();
 
       assertThat(present)
-          .contains("jakarta.annotation.Nullable", "org.springframework.lang.Nullable");
-      assertThat(present)
+          .contains("jakarta.annotation.Nullable", "org.springframework.lang.Nullable")
           .allSatisfy(name ->
               assertThat(hints).as(name).matches(REFLECTION.onType(TypeReference.of(name))));
     }
@@ -133,8 +131,8 @@ class ClewRuntimeHintsTest {
               .filter(n -> !ClassUtils.isPresent(n, LOADER))
               .toList();
 
-      assertThat(absent).contains("androidx.annotation.Nullable");
       assertThat(absent)
+          .contains("androidx.annotation.Nullable")
           .allSatisfy(name ->
               assertThat(hints)
                   .as(name)

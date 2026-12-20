@@ -64,6 +64,9 @@ import org.springframework.context.annotation.Configuration;
     afterName = "org.springframework.boot.actuate.autoconfigure.audit.AuditAutoConfiguration")
 public class ClewActuatorAutoConfiguration {
 
+  /** Only the nested configurations hold beans; Spring instantiates this class reflectively. */
+  private ClewActuatorAutoConfiguration() {}
+
   @Configuration(proxyBeanMethods = false)
   @ConditionalOnClass({HealthIndicator.class, ConditionalOnEnabledHealthIndicator.class})
   static class Health {

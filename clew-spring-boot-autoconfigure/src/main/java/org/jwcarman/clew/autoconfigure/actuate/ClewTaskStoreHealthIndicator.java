@@ -43,7 +43,7 @@ public final class ClewTaskStoreHealthIndicator implements HealthIndicator {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewTaskStoreHealthIndicator.class);
 
-  private final TaskStore store;
+  private final TaskStore taskStore;
   private final String name;
 
   /**
@@ -52,17 +52,17 @@ public final class ClewTaskStoreHealthIndicator implements HealthIndicator {
    * @param store the application's task store
    */
   public ClewTaskStoreHealthIndicator(TaskStore store) {
-    this.store = store;
+    this.taskStore = store;
     this.name = storeName(store);
   }
 
   @Override
   public Health health() {
-    if (store instanceof InMemoryTaskStore) {
+    if (taskStore instanceof InMemoryTaskStore) {
       return Health.up().withDetail(STORE, name).build();
     }
     try {
-      store.get(TaskIds.newId());
+      taskStore.get(TaskIds.newId());
       return Health.up().withDetail(STORE, name).build();
     } catch (RuntimeException e) {
       LOG.warn("The {} task store failed its health check", name, e);

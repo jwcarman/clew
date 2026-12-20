@@ -118,6 +118,7 @@ final class JdbcTaskStatements {
   final String countActive;
   final String countOwnerNamed;
   final String countOwnerAnonymous;
+  final String probe;
 
   /**
    * Builds the statements for a table.
@@ -134,6 +135,7 @@ final class JdbcTaskStatements {
               + tableName
               + "'");
     }
+    probe = "SELECT 1 FROM " + tableName + WHERE + "1 = 0";
     String update = "UPDATE " + tableName + " SET ";
     String columns = String.join(COMMA, NAMES);
     insert =

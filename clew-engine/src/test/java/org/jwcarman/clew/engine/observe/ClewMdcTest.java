@@ -64,7 +64,7 @@ class ClewMdcTest {
   }
 
   private static void assertNoClewKeys() {
-    assertThat(CLEW_KEYS).allSatisfy(key -> assertThat(MDC.get(key)).as(key).isNull());
+    assertThat(CLEW_KEYS.stream().filter(key -> MDC.get(key) != null).toList()).isEmpty();
   }
 
   @Nested
@@ -130,12 +130,12 @@ class ClewMdcTest {
             throw new StackOverflowError("deep");
           });
 
-      assertThatThrownBy(() ->
-              server.engine.handle(
-                  new JsonRpcRequest(
-                      server.json.getNodeFactory().numberNode(1), "test/error", null),
-                  client(),
-                  new RecordingSink()))
+      JsonRpcRequest request =
+          new JsonRpcRequest(server.json.getNodeFactory().numberNode(1), "test/error", null);
+      RequestContext client = client();
+      RecordingSink sink = new RecordingSink();
+
+      assertThatThrownBy(() -> server.engine.handle(request, client, sink))
           .isInstanceOf(StackOverflowError.class);
 
       assertNoClewKeys();

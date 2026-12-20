@@ -171,7 +171,7 @@ public final class ClewEngine {
     MethodHandler handler = registry.find(request.method()).orElse(null);
     String method =
         handler == null ? DefaultClewRequestObservationConvention.OTHER : request.method();
-    try (ClewMdc.Scope _ = ClewMdc.forRequest(method, ClewObservations.requestId(request.id()))) {
+    try (var _ = ClewMdc.forRequest(method, ClewObservations.requestId(request.id()))) {
       if (observations.isNoop()) {
         // Nothing observes: no context is built, and the path is the one it was without them.
         respond(request, ctx, handler, new GuardedSink(transport, this::withServerInfo), null);
@@ -188,12 +188,10 @@ public final class ClewEngine {
     Observation observation = observations.request(observed).start();
     GuardedSink sink =
         new GuardedSink(transport, response -> withServerInfo(recordResponse(observed, response)));
-    try (Observation.Scope _ = observation.openScope()) {
+    // A RuntimeException is answered with -32603 and recorded there. An Error escapes the engine
+    // unrecorded here: the transport's own observation and the audit see it.
+    try (var _ = observation.openScope()) {
       respond(request, ctx, handler, sink, observation);
-    } catch (Error e) {
-      // A RuntimeException is answered with -32603 and recorded there; an Error escapes the engine.
-      observation.error(e);
-      throw e;
     } finally {
       observation.stop();
     }
@@ -238,9 +236,10 @@ public final class ClewEngine {
     String protocolVersion = ctx.protocolVersion();
     return new ClewRequestObservationContext(
         params == null ? null : params.get(META),
-        handler == null ? null : request.method(),
-        target,
-        uri != null && uri.isString() ? LogSafe.clientString(uri.asString()) : null,
+        new ClewRequestObservationContext.Subject(
+            handler == null ? null : request.method(),
+            target,
+            uri != null && uri.isString() ? LogSafe.clientString(uri.asString()) : null),
         ClewObservations.requestId(request.id()),
         protocolVersion == null ? null : LogSafe.clientString(protocolVersion),
         ctx.identity(),

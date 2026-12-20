@@ -300,7 +300,7 @@ class AuditingObservationHandlerTest {
     }
 
     @Test
-    void an_escaping_error_is_outcome_error() {
+    void an_escaping_error_is_outcome_incomplete() {
       runner.run(context -> {
         assertThatThrownBy(
                 () -> send(context, ALICE, PLAIN, "tools/call", "{\"name\":\"overflow\"}"))
@@ -308,7 +308,7 @@ class AuditingObservationHandlerTest {
 
         assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
             .containsEntry("name", "overflow")
-            .containsEntry("outcome", "error")
+            .containsEntry("outcome", "incomplete")
             .doesNotContainKey("code");
       });
     }

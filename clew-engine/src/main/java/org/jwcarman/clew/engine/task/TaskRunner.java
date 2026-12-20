@@ -1038,8 +1038,7 @@ public final class TaskRunner implements AutoCloseable {
 
   private void run(TaskExecution execution, TaskRecord claimed, TaskWork work) {
     String tool = claimed.request().toolName();
-    try (ClewMdc.Scope _ =
-        ClewMdc.forTask(tool, TaskIds.shortId(claimed.taskId()), claimed.executionId())) {
+    try (var _ = ClewMdc.forTask(tool, TaskIds.shortId(claimed.taskId()), claimed.executionId())) {
       observeRound(
           claimed,
           round -> {
@@ -1228,7 +1227,7 @@ public final class TaskRunner implements AutoCloseable {
   private static ClewIdentity ownerOf(TaskRecord task) {
     try {
       return TaskIdentity.of(task.request());
-    } catch (IllegalStateException e) {
+    } catch (IllegalStateException _) {
       return null;
     }
   }

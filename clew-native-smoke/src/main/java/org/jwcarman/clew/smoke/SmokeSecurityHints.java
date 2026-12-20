@@ -38,6 +38,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 @ImportRuntimeHints(SmokeSecurityHints.JwtAuthenticationHints.class)
 public class SmokeSecurityHints {
 
+  /** Only the nested registrar does anything; Spring instantiates this class reflectively. */
+  private SmokeSecurityHints() {}
+
   /** The public methods of {@link JwtAuthenticationToken}, which SpEL reads properties through. */
   static final class JwtAuthenticationHints implements RuntimeHintsRegistrar {
 

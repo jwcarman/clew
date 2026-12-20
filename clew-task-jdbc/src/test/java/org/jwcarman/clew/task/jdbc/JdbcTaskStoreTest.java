@@ -265,6 +265,23 @@ class JdbcTaskStoreTest {
   }
 
   @Nested
+  class The_probe {
+
+    @Test
+    void reads_no_row_of_the_table() {
+      JdbcTemplate jdbc = new JdbcTemplate(DATA_SOURCE);
+
+      assertThat(jdbc.queryForList(JdbcTaskStore.probe(TABLE))).isEmpty();
+    }
+
+    @Test
+    void refuses_a_name_that_is_not_an_identifier() {
+      assertThatThrownBy(() -> JdbcTaskStore.probe("clew_task; DROP TABLE clew_task"))
+          .isExactlyInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Nested
   class Writing_only_what_changed {
 
     /** A journal text no rewrite would produce: only an untouched column keeps it. */

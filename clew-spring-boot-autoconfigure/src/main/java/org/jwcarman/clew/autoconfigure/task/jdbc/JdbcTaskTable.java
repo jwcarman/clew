@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure.task.jdbc;
 import java.sql.DatabaseMetaData;
 import java.util.Set;
 import javax.sql.DataSource;
+import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
 import org.springframework.boot.jdbc.DatabaseDriver;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -46,8 +47,7 @@ final class JdbcTaskTable {
    */
   static void require(DataSource dataSource, String tableName) {
     try {
-      // The name was checked to be an identifier when the properties were bound.
-      new JdbcTemplate(dataSource).queryForList("SELECT 1 FROM " + tableName + " WHERE 1 = 0");
+      new JdbcTemplate(dataSource).queryForList(JdbcTaskStore.probe(tableName));
     } catch (BadSqlGrammarException e) {
       throw new IllegalStateException(missing(platform(dataSource), tableName), e);
     }

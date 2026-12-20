@@ -56,13 +56,21 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   private Instant taskChangedAt;
 
   /**
-   * Creates the context of one request.
+   * What a request is for, sanitised: the registered method, the registered target and the resource
+   * URI.
    *
-   * @param meta the request's {@code _meta}, the carrier of its trace context; null for none
    * @param method the method, if registered; null otherwise
    * @param target the registered tool or prompt name, or resource URI or template, the request
    *     names; null for none
    * @param resourceUri the sanitised URI a {@code resources/read} asked for; null for none
+   */
+  public record Subject(String method, String target, String resourceUri) {}
+
+  /**
+   * Creates the context of one request.
+   *
+   * @param meta the request's {@code _meta}, the carrier of its trace context; null for none
+   * @param subject what the request is for
    * @param requestId the sanitised request ID
    * @param protocolVersion the sanitised protocol version; null for none
    * @param identity the caller
@@ -70,18 +78,16 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
    */
   public ClewRequestObservationContext(
       JsonNode meta,
-      String method,
-      String target,
-      String resourceUri,
+      Subject subject,
       String requestId,
       String protocolVersion,
       ClewIdentity identity,
       String networkTransport) {
     super(ClewRequestObservationContext::metaValue, Kind.SERVER);
     setCarrier(meta);
-    this.method = method;
-    this.target = target;
-    this.resourceUri = resourceUri;
+    this.method = subject.method();
+    this.target = subject.target();
+    this.resourceUri = subject.resourceUri();
     this.requestId = requestId;
     this.protocolVersion = protocolVersion;
     this.identity = identity;

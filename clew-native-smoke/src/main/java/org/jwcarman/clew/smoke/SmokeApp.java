@@ -60,15 +60,21 @@ public class SmokeApp {
   /** The bean {@code write_note}'s expression refers to as {@code @smokePolicy}. */
   @Bean
   SmokePolicy smokePolicy() {
-    return new SmokePolicy();
+    return new SmokePolicy(true);
   }
 
   /** A policy an expression calls by bean reference. */
   public static final class SmokePolicy {
 
-    /** Whether writing is open; always. */
+    private final boolean open;
+
+    SmokePolicy(boolean open) {
+      this.open = open;
+    }
+
+    /** Whether writing is open. */
     public boolean open() {
-      return true;
+      return open;
     }
   }
 }

@@ -103,6 +103,14 @@ public final class ClewMdc {
       return previous;
     }
 
+    private static void set(String key, String value) {
+      if (value == null) {
+        MDC.remove(key);
+      } else {
+        MDC.put(key, value);
+      }
+    }
+
     @Override
     public void close() {
       set(METHOD, method);
@@ -110,14 +118,6 @@ public final class ClewMdc {
       set(TOOL, tool);
       set(EXECUTION_ID, executionId);
       set(TASK_ID, taskId);
-    }
-  }
-
-  private static void set(String key, String value) {
-    if (value == null) {
-      MDC.remove(key);
-    } else {
-      MDC.put(key, value);
     }
   }
 }

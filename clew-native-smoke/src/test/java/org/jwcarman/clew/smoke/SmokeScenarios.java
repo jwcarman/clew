@@ -118,7 +118,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
   // Scenarios
   // ------------------------------------------------------------------------------------------
 
-  void unauthenticated_calls_get_401_with_resource_metadata() {
+  void assertUnauthenticatedCallsGet401WithResourceMetadata() {
     HttpResponse<String> response = post(null, "tools/list", null, JSON.createObjectNode());
 
     assertThat(response.statusCode()).as(response.body()).isEqualTo(401);
@@ -134,7 +134,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(document.path("authorization_servers").path(0).asString()).isEqualTo(ISSUER);
   }
 
-  void a_task_with_steps_completes() {
+  void assertATaskWithStepsCompletes() {
     JsonNode created = result(callTool(READ, "tally", Map.of("count", 3)));
     assertThat(created.path(RESULT_TYPE).asString()).as(created.toString()).isEqualTo("task");
 
@@ -144,7 +144,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(text(task.path("result"))).isEqualTo("receipt T-3 total 60 from R-1,R-2,R-3");
   }
 
-  void an_elicitation_round_trips() {
+  void assertAnElicitationRoundTrips() {
     JsonNode asked = result(callTool(READ, "ask", Map.of()));
     assertThat(asked.path(RESULT_TYPE).asString()).as(asked.toString()).isEqualTo("input_required");
     JsonNode form =
@@ -165,7 +165,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(text(answered)).isEqualTo("mood BUSY name Ada nickname ada");
   }
 
-  void an_invalid_elicitation_answer_is_refused() {
+  void assertAnInvalidElicitationAnswerIsRefused() {
     JsonNode asked = result(callTool(READ, "ask", Map.of()));
 
     JsonNode error =
@@ -178,7 +178,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(error.path(MESSAGE).asString()).isEqualTo(INVALID_ANSWER);
   }
 
-  void annotation_keywords_validate_and_appear_in_the_schema() {
+  void assertAnnotationKeywordsValidateAndAppearInTheSchema() {
     JsonNode schema = tool(READ, "check_in").path("inputSchema");
     JsonNode properties = schema.path("properties");
     assertThat(properties.path("code").path("pattern").asString())
@@ -197,7 +197,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
         .startsWith("/code: does not match the regex pattern");
   }
 
-  void a_translated_error_carries_its_data() {
+  void assertATranslatedErrorCarriesItsData() {
     JsonNode error = error(callTool(READ, "refuse", Map.of()));
 
     assertThat(error.path(CODE).asInt()).as(error.toString()).isEqualTo(SmokeErrors.REFUSED);
@@ -206,7 +206,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(error.path("data").path("detail").asString()).isEqualTo("not today");
   }
 
-  void an_inherited_generic_tool_binds() {
+  void assertAnInheritedGenericToolBinds() {
     JsonNode filed =
         result(callTool(READ, "catalog", Map.of("item", Map.of("id", "E-9", "total", 9))));
 
@@ -215,7 +215,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(entry.path("total").asInt()).isEqualTo(9);
   }
 
-  void a_template_prompt_renders() {
+  void assertATemplatePromptRenders() {
     ObjectNode params = JSON.createObjectNode();
     params.put("name", "greeting");
     params.putObject("arguments").put("name", "Ada");
@@ -227,48 +227,48 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
         .isEqualTo("Hello, Ada! The smoke has cleared.\n");
   }
 
-  void tools_list_has_generated_schemas() {
+  void assertToolsListHasGeneratedSchemas() {
     JsonNode properties = tool(READ, "tally").path("inputSchema").path("properties");
 
     assertThat(properties.isEmpty()).as(properties.toString()).isFalse();
     assertThat(properties.path("count").path("type").asString()).isEqualTo("integer");
   }
 
-  void a_list_shows_only_what_the_token_permits() {
+  void assertAListShowsOnlyWhatTheTokenPermits() {
     assertThat(toolNames(READ))
         .contains("read_note", "sign", "whoami")
         .doesNotContain("write_note", "audit_log", "seal");
   }
 
-  void a_jsr250_tool_is_refused_at_call_time() {
+  void assertAJsr250ToolIsRefusedAtCallTime() {
     assertRefused("audit_log", Map.of(), "the audit log");
   }
 
-  void a_pre_authorize_tool_is_refused_at_call_time() {
+  void assertAPreAuthorizeToolIsRefusedAtCallTime() {
     assertRefused("write_note", Map.of("text", "hi"), "wrote hi");
   }
 
-  void an_interface_methods_guard_refuses_at_call_time() {
+  void assertAnInterfaceMethodsGuardRefusesAtCallTime() {
     assertRefused("purge_archive", Map.of(), "archive purged");
   }
 
-  void a_super_interface_methods_guard_refuses_at_call_time() {
+  void assertASuperInterfaceMethodsGuardRefusesAtCallTime() {
     assertRefused("close_ledger", Map.of(), "ledger closed");
   }
 
-  void a_superclass_methods_guard_refuses_at_call_time() {
+  void assertASuperclassMethodsGuardRefusesAtCallTime() {
     assertRefused("wipe_cache", Map.of(), "cache wiped");
   }
 
-  void a_class_level_guard_refuses_at_call_time() {
+  void assertAClassLevelGuardRefusesAtCallTime() {
     assertRefused("export_audit", Map.of(), "audit exported");
   }
 
-  void a_superclass_class_level_guard_refuses_at_call_time() {
+  void assertASuperclassClassLevelGuardRefusesAtCallTime() {
     assertRefused("export_report", Map.of(), "report exported");
   }
 
-  void a_meta_annotation_guard_refuses_at_call_time() {
+  void assertAMetaAnnotationGuardRefusesAtCallTime() {
     assertRefused("shred_note", Map.of(), "note shredded");
   }
 
@@ -286,13 +286,13 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(refused.path(MESSAGE).asString()).isEqualTo("Unknown tool: " + name);
   }
 
-  void a_bean_reference_is_evaluated() {
+  void assertABeanReferenceIsEvaluated() {
     JsonNode wrote = result(callTool(READ_WRITE, "write_note", Map.of("text", "hi")));
 
     assertThat(text(wrote)).isEqualTo("wrote hi");
   }
 
-  void an_argument_dependent_check_refuses_another_signer() {
+  void assertAnArgumentDependentCheckRefusesAnotherSigner() {
     assertThat(text(result(callTool(READ, "sign", Map.of("signer", SUBJECT)))))
         .isEqualTo("signed by " + SUBJECT);
 
@@ -301,11 +301,11 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(refused.path(CODE).asInt()).as(refused.toString()).isEqualTo(-32001);
   }
 
-  void post_authorize_reads_the_returned_value() {
+  void assertPostAuthorizeReadsTheReturnedValue() {
     assertThat(text(result(callTool(READ, "whoami", Map.of())))).isEqualTo(SUBJECT);
   }
 
-  void a_task_run_rebuilds_the_jwt_caller() {
+  void assertATaskRunRebuildsTheJwtCaller() {
     JsonNode created = result(callTool(READ_WRITE, "seal", Map.of()));
     assertThat(created.path(RESULT_TYPE).asString()).as(created.toString()).isEqualTo("task");
 
@@ -318,7 +318,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
         .doesNotContain("SCOPE_");
   }
 
-  void health_reports_the_store() {
+  void assertHealthReportsTheStore() {
     JsonNode health = actuator("/actuator/health");
 
     JsonNode store = health.path("components").path("clewTaskStore");
@@ -326,7 +326,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(store.path("details").path("store").asString()).isEqualTo(this.store);
   }
 
-  void info_has_clew_counts() {
+  void assertInfoHasClewCounts() {
     JsonNode info = actuator("/actuator/info");
 
     JsonNode clew = info.path("clew");
@@ -345,7 +345,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(info.toString()).doesNotContain("check_in", "write_note", "greeting");
   }
 
-  void a_call_records_an_observation_metric() {
+  void assertACallRecordsAnObservationMetric() {
     result(callTool(READ, "whoami", Map.of()));
 
     JsonNode metric = actuator("/actuator/metrics/mcp.server.operation.duration");
@@ -363,7 +363,7 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertThat(count.path("value").asDouble()).as(metric.toString()).isPositive();
   }
 
-  void a_call_is_audited() {
+  void assertACallIsAudited() {
     JsonNode passed =
         result(callTool(READ, "check_in", Map.of("code", "AUDIT", "label", "hush1234")));
     assertThat(text(passed)).isEqualTo("checked in AUDIT as hush1234 (null)");

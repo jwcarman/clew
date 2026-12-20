@@ -110,11 +110,9 @@ public final class AuditingObservationHandler implements ObservationHandler<Obse
     if (request.getErrorCode() != null) {
       data.put(ClewAuditEvents.OUTCOME, ClewAuditEvents.ERROR);
       data.put(ClewAuditEvents.CODE, request.getErrorCode());
-    } else if (request.getError() != null) {
-      // An Error escaped the engine, and no response was sent.
-      data.put(ClewAuditEvents.OUTCOME, ClewAuditEvents.ERROR);
     } else if (!request.isResponded()) {
-      // Cancelled or disconnected: the handler may have run, but nobody was told it succeeded.
+      // Cancelled, disconnected, or an Error escaped the engine: the handler may have run, but
+      // nobody was told it succeeded.
       data.put(ClewAuditEvents.OUTCOME, ClewAuditEvents.INCOMPLETE);
     } else if (request.isError()) {
       data.put(ClewAuditEvents.OUTCOME, ClewAuditEvents.TOOL_ERROR);

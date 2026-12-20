@@ -59,27 +59,27 @@ class NativeSmokeIT {
 
     @Test
     void tools_list_has_generated_schemas() {
-      scenarios().tools_list_has_generated_schemas();
+      scenarios().assertToolsListHasGeneratedSchemas();
     }
 
     @Test
     void annotation_keywords_validate_and_appear_in_the_schema() {
-      scenarios().annotation_keywords_validate_and_appear_in_the_schema();
+      scenarios().assertAnnotationKeywordsValidateAndAppearInTheSchema();
     }
 
     @Test
     void a_translated_error_carries_its_data() {
-      scenarios().a_translated_error_carries_its_data();
+      scenarios().assertATranslatedErrorCarriesItsData();
     }
 
     @Test
     void an_inherited_generic_tool_binds() {
-      scenarios().an_inherited_generic_tool_binds();
+      scenarios().assertAnInheritedGenericToolBinds();
     }
 
     @Test
     void a_template_prompt_renders() {
-      scenarios().a_template_prompt_renders();
+      scenarios().assertATemplatePromptRenders();
     }
   }
 
@@ -88,17 +88,17 @@ class NativeSmokeIT {
 
     @Test
     void a_task_with_steps_completes() {
-      scenarios().a_task_with_steps_completes();
+      scenarios().assertATaskWithStepsCompletes();
     }
 
     @Test
     void an_elicitation_round_trips() {
-      scenarios().an_elicitation_round_trips();
+      scenarios().assertAnElicitationRoundTrips();
     }
 
     @Test
     void an_invalid_elicitation_answer_is_refused() {
-      scenarios().an_invalid_elicitation_answer_is_refused();
+      scenarios().assertAnInvalidElicitationAnswerIsRefused();
     }
   }
 
@@ -107,22 +107,22 @@ class NativeSmokeIT {
 
     @Test
     void health_reports_the_store() {
-      scenarios().health_reports_the_store();
+      scenarios().assertHealthReportsTheStore();
     }
 
     @Test
     void info_has_clew_counts() {
-      scenarios().info_has_clew_counts();
+      scenarios().assertInfoHasClewCounts();
     }
 
     @Test
     void a_call_records_an_observation_metric() {
-      scenarios().a_call_records_an_observation_metric();
+      scenarios().assertACallRecordsAnObservationMetric();
     }
 
     @Test
     void a_call_is_audited() {
-      scenarios().a_call_is_audited();
+      scenarios().assertACallIsAudited();
     }
   }
 
@@ -131,72 +131,72 @@ class NativeSmokeIT {
 
     @Test
     void unauthenticated_calls_get_401_with_resource_metadata() {
-      scenarios().unauthenticated_calls_get_401_with_resource_metadata();
+      scenarios().assertUnauthenticatedCallsGet401WithResourceMetadata();
     }
 
     @Test
     void a_list_shows_only_what_the_token_permits() {
-      scenarios().a_list_shows_only_what_the_token_permits();
+      scenarios().assertAListShowsOnlyWhatTheTokenPermits();
     }
 
     @Test
     void a_jsr250_tool_is_refused_at_call_time() {
-      scenarios().a_jsr250_tool_is_refused_at_call_time();
+      scenarios().assertAJsr250ToolIsRefusedAtCallTime();
     }
 
     @Test
     void a_pre_authorize_tool_is_refused_at_call_time() {
-      scenarios().a_pre_authorize_tool_is_refused_at_call_time();
+      scenarios().assertAPreAuthorizeToolIsRefusedAtCallTime();
     }
 
     @Test
     void an_interface_methods_guard_refuses_at_call_time() {
-      scenarios().an_interface_methods_guard_refuses_at_call_time();
+      scenarios().assertAnInterfaceMethodsGuardRefusesAtCallTime();
     }
 
     @Test
     void a_super_interface_methods_guard_refuses_at_call_time() {
-      scenarios().a_super_interface_methods_guard_refuses_at_call_time();
+      scenarios().assertASuperInterfaceMethodsGuardRefusesAtCallTime();
     }
 
     @Test
     void a_superclass_methods_guard_refuses_at_call_time() {
-      scenarios().a_superclass_methods_guard_refuses_at_call_time();
+      scenarios().assertASuperclassMethodsGuardRefusesAtCallTime();
     }
 
     @Test
     void a_class_level_guard_refuses_at_call_time() {
-      scenarios().a_class_level_guard_refuses_at_call_time();
+      scenarios().assertAClassLevelGuardRefusesAtCallTime();
     }
 
     @Test
     void a_superclass_class_level_guard_refuses_at_call_time() {
-      scenarios().a_superclass_class_level_guard_refuses_at_call_time();
+      scenarios().assertASuperclassClassLevelGuardRefusesAtCallTime();
     }
 
     @Test
     void a_meta_annotation_guard_refuses_at_call_time() {
-      scenarios().a_meta_annotation_guard_refuses_at_call_time();
+      scenarios().assertAMetaAnnotationGuardRefusesAtCallTime();
     }
 
     @Test
     void a_bean_reference_is_evaluated() {
-      scenarios().a_bean_reference_is_evaluated();
+      scenarios().assertABeanReferenceIsEvaluated();
     }
 
     @Test
     void an_argument_dependent_check_refuses_another_signer() {
-      scenarios().an_argument_dependent_check_refuses_another_signer();
+      scenarios().assertAnArgumentDependentCheckRefusesAnotherSigner();
     }
 
     @Test
     void post_authorize_reads_the_returned_value() {
-      scenarios().post_authorize_reads_the_returned_value();
+      scenarios().assertPostAuthorizeReadsTheReturnedValue();
     }
 
     @Test
     void a_task_run_rebuilds_the_jwt_caller() {
-      scenarios().a_task_run_rebuilds_the_jwt_caller();
+      scenarios().assertATaskRunRebuildsTheJwtCaller();
     }
   }
 
