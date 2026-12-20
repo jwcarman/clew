@@ -33,6 +33,8 @@
     <description>An MCP server on the stdio starter, driven as a subprocess over real pipes (not published)</description>
 
     <properties>
+        <!-- A test fixture: PIT has no unit tests of its own to run here. -->
+        <skipPitest>true</skipPitest>
         <!-- Fixture module: it neither deploys nor leaves an SBOM, sources or Javadoc for the
              release files to pick up. -->
         <maven.deploy.skip>true</maven.deploy.skip>

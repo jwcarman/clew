@@ -33,6 +33,8 @@
     <description>Conformance suite that exercises Clew against the MCP specification (not published)</description>
 
     <properties>
+        <!-- A test fixture: PIT has no unit tests of its own to run here. -->
+        <skipPitest>true</skipPitest>
         <!-- Test-only module: it neither deploys nor leaves an SBOM for the release files to pick up. -->
         <maven.deploy.skip>true</maven.deploy.skip>
         <skipPublishing>true</skipPublishing>
