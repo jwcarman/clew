@@ -157,7 +157,7 @@ run_on_host() {
 
   # The remote script gets the same options, minus --host.
   local skip=false arg
-  for arg in "${ARGS[@]}"; do
+  for arg in ${ARGS[@]+"${ARGS[@]}"}; do
     if [[ "${skip}" == true ]]; then
       skip=false
     elif [[ "${arg}" == "--host" ]]; then
@@ -203,7 +203,7 @@ if [[ "${USE_MISE}" == true && -z "${CLEW_NATIVE_ACCEPTANCE_IN_MISE:-}" ]]; then
   echo "Installing the toolchain with mise (${JAVA_SPEC}, ${NODE_SPEC})..."
   mise install "${JAVA_SPEC}" "${NODE_SPEC}" || die "mise install failed"
   export CLEW_NATIVE_ACCEPTANCE_IN_MISE=1
-  exec mise exec "${JAVA_SPEC}" "${NODE_SPEC}" -- bash "${SELF}" "${ARGS[@]}"
+  exec mise exec "${JAVA_SPEC}" "${NODE_SPEC}" -- bash "${SELF}" ${ARGS[@]+"${ARGS[@]}"}
 fi
 command -v native-image >/dev/null 2>&1 || die "native-image is not on the path (a GraalVM JDK is required)"
 command -v npx >/dev/null 2>&1 || die "npx is not on the path (Node.js is required)"
