@@ -67,6 +67,7 @@ final class HttpResponseSink implements ResponseSink {
   private final long startNanos;
   private ResponseBodyEmitter emitter;
   private Mode mode = Mode.UNDECIDED;
+  private boolean responded;
 
   /**
    * Creates a sink that hands its response to {@code result}. The request may run for {@code
@@ -100,6 +101,7 @@ final class HttpResponseSink implements ResponseSink {
       return;
     }
     String json = codec.write(r).toString();
+    responded = true;
     if (mode == Mode.UNDECIDED) {
       mode = Mode.JSON;
       handOver(
@@ -127,19 +129,34 @@ final class HttpResponseSink implements ResponseSink {
   }
 
   /**
-   * Hands a failure that left the request's thread to Spring MVC: as the request's error result if
-   * nothing was handed over yet, or by completing the emitter with it once a response has started.
-   * A request that was closed (the client went away, the exchange failed or it timed out) has its
-   * answer from Spring already, so its failure is only logged, at DEBUG.
+   * Answers a failure that left the request's thread. Once the response is an event stream with no
+   * response on it yet, {@code answer} is sent as its last event, as MCP has the response end the
+   * request's stream, and the stream completes. Otherwise the failure goes to Spring MVC: as the
+   * request's error result if nothing was handed over yet, or by completing the emitter with it
+   * once a response has been sent. A request that was closed (the client went away, the exchange
+   * failed or it timed out) has its answer from Spring already, so its failure is only logged, at
+   * DEBUG.
+   *
+   * @param failure the failure, for Spring MVC
+   * @param answer the internal error for the request, with the server info
+   * @return whether {@code answer} was sent on the event stream
    */
-  void fail(RuntimeException failure) {
+  boolean fail(RuntimeException failure, JsonRpcResponse answer) {
     if (lifecycle.isClosed()) {
       LOG.debug("Request closed; its failure is dropped", failure);
-    } else if (emitter != null) {
+      return false;
+    }
+    if (mode == Mode.SSE && !responded) {
+      respond(answer);
+      complete();
+      return true;
+    }
+    if (emitter != null) {
       emitter.completeWithError(failure);
     } else if (!result.setErrorResult(failure)) {
       LOG.debug("Request already ended; its failure is dropped", failure);
     }
+    return false;
   }
 
   private static int statusOf(JsonRpcResponse r) {

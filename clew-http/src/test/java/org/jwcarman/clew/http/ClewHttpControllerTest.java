@@ -454,20 +454,23 @@ class ClewHttpControllerTest {
     }
 
     @Test
-    void an_exception_after_the_stream_switched_to_sse_ends_the_stream() throws Exception {
+    void an_exception_after_the_stream_switched_to_sse_is_answered_by_the_last_event()
+        throws Exception {
       MockHttpServletResponse response = exchange(stamping(), call("test/notify-then-error"));
 
-      // The stream has started, so nothing can be added to it: it ends with the one event it has.
       List<String> events = List.of(response.getContentAsString().split("\n\n"));
-      assertThat(events)
-          .singleElement()
-          .asString()
-          .startsWith(EVENT_PREFIX)
-          .contains("notifications/progress");
+      assertThat(events).hasSize(2);
+      assertThat(events.getFirst()).startsWith(EVENT_PREFIX).contains("notifications/progress");
+      JsonNode last = TestEngines.JSON.readTree(events.get(1).substring(EVENT_PREFIX.length()));
+      assertThat(last.path("id").asInt()).isEqualTo(1);
+      assertThat(last.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(last.path("error").path("data").path("_meta").path(KEY)).isEqualTo(info);
       assertThat(logs.list)
           .singleElement()
-          .extracting(ILoggingEvent::getLevel)
-          .isEqualTo(Level.ERROR);
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getFormattedMessage()).isEqualTo("Request 1 failed");
+          });
     }
 
     @Test

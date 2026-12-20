@@ -275,15 +275,22 @@ public class ClewHttpController {
       }
       sink.complete();
     } catch (RuntimeException e) {
-      sink.fail(new RequestFailure(e));
+      JsonRpcError error =
+          new JsonRpcError(
+              request.id(), ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
+      if (sink.fail(new RequestFailure(e), engine.withServerInfo(error)) && LOG.isErrorEnabled()) {
+        // Answered on the event stream, so the exception handler, which logs, is not reached.
+        LOG.error("Request {} failed", LogSafe.clientString(String.valueOf(request.id())), e);
+      }
     }
   }
 
   /**
    * Answers a request whose thread failed with one JSON-RPC internal error carrying the request's
-   * id, written like every other response, with the server info, and logged once at ERROR. If the
-   * response had already started, as an event stream or a JSON body, it cannot change any more: the
-   * failure is only logged, and the exchange ends with it.
+   * id, written like every other response, with the server info, and logged once at ERROR. A
+   * request whose event stream had started is answered on the stream instead (see {@link
+   * HttpResponseSink#fail}) and never reaches this handler. If a response had already been sent, it
+   * cannot change any more: the failure is only logged, and the exchange ends with it.
    */
   @ExceptionHandler
   ResponseEntity<String> requestFailed(
