@@ -216,7 +216,7 @@ Each family has a flag. `@EnableMethodSecurity` alone covers the first row:
 | Topic | Behaviour |
 |---|---|
 | Lists | `tools/list`, `prompts/list`, `resources/list` and `resources/templates/list` leave out what the caller may not use |
-| Hidden | Same error as a name that never existed: -32602 `Unknown tool`, `Unknown prompt` or `Resource not found` |
+| Hidden | Calling a hidden handler by name gets the same error as a name that never existed: -32602 `Unknown tool`, `Unknown prompt` or `Resource not found` |
 | Denied during a call | -32001 `Forbidden`, no data. Covers argument-dependent checks, `@PostAuthorize` and downstream secured beans |
 | Filters | `@PreFilter` and `@PostFilter` apply to the handler's argument and result, as on any Spring bean |
 | `@HandleAuthorizationDenied` | The proxy's substitute value reaches the caller. It lifts only the argument-free `@PreAuthorize` visibility check: `@Secured` and JSR-250 checks still hide the handler, because Spring substitutes only for pre/post-authorize |
@@ -255,8 +255,7 @@ Argument-dependent expressions, `@PostAuthorize` and the filters run once.
 ### Tasks
 
 - Every task run, resume and takeover goes through the proxy as the rebuilt caller (see below).
-  Access is no longer decided once at acceptance. Revoking a role is still not seen, because the
-  rebuilt caller comes from a snapshot of claims.
+  Revoking a role is not seen, because the rebuilt caller comes from a snapshot of claims.
 - A run the proxy refuses fails the task with -32001 `Forbidden`. The authorities a task needs
   must therefore come from claims listed in `clew.oauth2.identity-claims`: list `scope` for
   `SCOPE_` authorities.

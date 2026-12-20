@@ -2,8 +2,8 @@
 
 Trailhead rangers: an MCP server that is an OAuth2 resource server, with Keycloak as the
 authorization server. Spring's own `@PreAuthorize` decides who may use which tool. clew hides
-what a caller may not use, refuses what an argument rules out, and rebuilds the caller for a
-task that runs after the request is gone.
+what a caller may not use, Spring's proxy refuses at call time, and clew rebuilds the caller for
+a task that runs after the request is gone.
 
 ## Run it
 

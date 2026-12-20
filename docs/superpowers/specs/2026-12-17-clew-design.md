@@ -1124,8 +1124,9 @@ Native is a first-class target, not a follow-up.
   plan Decision 20).
 - Hints are registered through `META-INF/spring/aot.factories`: autoconfigure's lists
   `ClewRuntimeHints` (for the Spring-free modules) and one registrar per package beside the code it
-  serves, and `clew-task-jdbc` registers its scripts in its own. Method security without
-  `@EnableMethodSecurity` declares Spring Security's own `PrePostAuthorizeHintsRegistrar`.
+  serves, and `clew-task-jdbc` registers its scripts in its own. Method security needs the
+  application's `@EnableMethodSecurity`; Spring then declares `PrePostAuthorizeHintsRegistrar`
+  itself, and clew registers only the hint for its method-security probe class.
 - **Hints follow failures** (M9 plan Decision 20). The images were built before any other M9 work,
   and every hint answers a failure a native run showed, except the names clew probes with
   `Class.forName`, whose absence fails silently (Decision 8).
