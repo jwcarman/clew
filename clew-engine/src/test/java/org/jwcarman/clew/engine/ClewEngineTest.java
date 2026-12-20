@@ -30,6 +30,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
@@ -371,6 +373,51 @@ class ClewEngineTest {
       var error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(error.id()).isEqualTo(NODES.numberNode(7));
+    }
+
+    /** A sink that throws {@code failure} on every response, as a transport that cannot write. */
+    private ResponseSink failingWith(Throwable failure) {
+      return new ResponseSink() {
+        @Override
+        public void notify(JsonRpcNotification n) {
+          sink.notify(n);
+        }
+
+        @Override
+        public void respond(JsonRpcResponse r) {
+          switch (failure) {
+            case RuntimeException e -> throw e;
+            case Error e -> throw e;
+            default -> throw new IllegalStateException(failure);
+          }
+        }
+      };
+    }
+
+    static List<Throwable> unsendable() {
+      return List.of(
+          new IllegalStateException("the transport is gone"),
+          new AssertionError("the transport asserts"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("unsendable")
+    void a_virtual_machine_error_is_not_replaced_by_a_failure_to_answer(Throwable unsent) {
+      registry.register(
+          "deep",
+          (p, ctx, s) -> {
+            throw new StackOverflowError("deep");
+          });
+      JsonRpcRequest deep = request("deep");
+      ResponseSink failing = failingWith(unsent);
+
+      assertThatThrownBy(() -> engine.handle(deep, CTX, failing))
+          .isExactlyInstanceOf(StackOverflowError.class)
+          .hasMessage("deep");
+      assertThat(logs.list)
+          .filteredOn(e -> e.getLevel() == Level.ERROR)
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .contains("Request deep could not be answered");
     }
 
     @Test

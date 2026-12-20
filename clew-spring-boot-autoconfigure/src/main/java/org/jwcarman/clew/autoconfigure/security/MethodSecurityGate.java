@@ -37,17 +37,18 @@ import org.springframework.security.util.SimpleMethodInvocation;
  * decided at startup, so a call only evaluates.
  *
  * <ul>
- *   <li>{@link #permits} (for a list) and {@link #admits} (at the start of a call) ask every
- *       argument-free manager ({@code @Secured}, the JSR-250 annotations and an argument-free
- *       {@code @PreAuthorize}) with an invocation built at startup whose arguments are all null.
+ *   <li>{@link #permits} (for a list, a resource read or a completion) and {@link #admits} (at the
+ *       start of a call) ask every argument-free manager ({@code @Secured}, the JSR-250 annotations
+ *       and an argument-free {@code @PreAuthorize}) with an invocation built at startup whose
+ *       arguments are all null.
  *   <li>{@link #invoke} applies the {@link CallChecks}, which need the arguments or the result, to
  *       the bound call; it does not repeat what {@link #admits} decided.
  * </ul>
  *
  * <p>Who the caller is, and when its authentication is installed for the call, is {@link Callers}'s
  * rule. A refused call, at its start or around it, is reported through {@link Callers#refused}; an
- * entry hidden from a list is not. A manager that returns no decision for an annotation clew found
- * counts as a refusal: the two lookups disagree, and clew fails closed.
+ * entry hidden from the caller is not. A manager that returns no decision for an annotation clew
+ * found counts as a refusal: the two lookups disagree, and clew fails closed.
  */
 final class MethodSecurityGate implements HandlerGate {
 
@@ -100,16 +101,18 @@ final class MethodSecurityGate implements HandlerGate {
   }
 
   /**
-   * The list check. A check that fails rather than decides hides this entry from the caller's list
-   * with a WARN naming the handler, and never the failure's message, which may carry what the
-   * expression read; the rest of the list is still answered.
+   * The visibility check, for a list, a resource read or a completion. A check that fails rather
+   * than decides hides this entry from the caller with a WARN naming the handler, and never the
+   * failure's message, which may carry what the expression read; the rest of the list is still
+   * answered.
    */
   @Override
   public boolean permits(ClewIdentity caller) {
     try {
       return decide(caller, false);
     } catch (RuntimeException e) {
-      LOG.warn("{} is hidden from a list: its check failed with {}", name, e.getClass().getName());
+      LOG.warn(
+          "{} is hidden from the caller: its check failed with {}", name, e.getClass().getName());
       return false;
     }
   }

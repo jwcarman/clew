@@ -177,9 +177,27 @@ class TaskStoreSelectionTest {
                   .rootCause()
                   .isExactlyInstanceOf(IllegalStateException.class)
                   .hasMessage(
-                      "clew.tasks.store is redis, but clew-task-redis is not on the classpath; add"
-                          + " the org.jwcarman.clew:clew-task-redis dependency, or set"
-                          + " clew.tasks.store=memory"));
+                      "clew.tasks.store is redis, but no clew-task-redis store is configured; add"
+                          + " the org.jwcarman.clew:clew-task-redis dependency (its"
+                          + " auto-configuration not excluded), or set clew.tasks.store=memory"));
+    }
+
+    @Test
+    void property_redis_with_its_auto_configuration_excluded_fails_without_blaming_the_classpath() {
+      new ApplicationContextRunner()
+          .withConfiguration(
+              AutoConfigurations.of(
+                  ClewJdbcTaskStoreAutoConfiguration.class,
+                  ClewEngineAutoConfiguration.class,
+                  DataRedisAutoConfiguration.class))
+          .withPropertyValues("spring.data.redis.host=127.0.0.1", STORE + "redis")
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .isExactlyInstanceOf(IllegalStateException.class)
+                  .hasMessageContaining("no clew-task-redis store is configured")
+                  .hasMessageNotContaining("classpath"));
     }
 
     @Test

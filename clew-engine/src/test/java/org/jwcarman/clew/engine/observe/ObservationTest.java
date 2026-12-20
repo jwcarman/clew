@@ -545,6 +545,27 @@ class ObservationTest {
     }
 
     @Test
+    void a_failing_on_error_for_a_handler_exception_is_logged_as_the_observations_failure() {
+      NullPointerException failure = new NullPointerException("no message to tag");
+      ObservedServer server = failingServer(Phase.ERROR, failure);
+      server.methods.register(
+          "test/thrown",
+          (params, ctx, sink) -> {
+            throw new IllegalStateException("the handler broke");
+          });
+
+      JsonRpcResponse response =
+          server.send("test/thrown", "{}", server.client(ObservedServer.PLAIN));
+
+      assertThat(response).isInstanceOf(JsonRpcError.class);
+      assertThat(((JsonRpcError) response).code()).isEqualTo(-32603);
+      assertThat(errorsWith(server, failure))
+          .singleElement()
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .isEqualTo("Observation of request test/thrown failed to record an error");
+    }
+
+    @Test
     void a_failing_stop_does_not_hide_a_virtual_machine_error() {
       IllegalStateException failure = new IllegalStateException("the meter is full");
       ObservedServer server = failingServer(Phase.STOP, failure);

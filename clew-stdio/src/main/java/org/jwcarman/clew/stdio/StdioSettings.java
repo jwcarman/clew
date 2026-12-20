@@ -42,7 +42,7 @@ public record StdioSettings(int maxMessageBytes, Duration shutdownGrace) {
    * @throws IllegalArgumentException if a setting is invalid
    */
   public StdioSettings {
-    Objects.requireNonNull(shutdownGrace, "shutdown-grace");
+    Objects.requireNonNull(shutdownGrace, "shutdown-grace: must not be null");
     if (maxMessageBytes <= 0) {
       throw new IllegalArgumentException("max-message-bytes: must be positive");
     }

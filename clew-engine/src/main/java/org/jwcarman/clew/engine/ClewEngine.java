@@ -160,10 +160,9 @@ public final class ClewEngine {
       if (!sink.responded() && !sink.cancelRequested()) {
         try {
           answerUnanswered(request, sink);
-        } catch (RuntimeException unsent) {
+        } catch (RuntimeException | Error unsent) {
           // The transport cannot write; a VirtualMachineError must still be the one that leaves.
-          LOG.error(
-              "Request {} could not be answered", LogSafe.clientString(request.method()), unsent);
+          couldNotAnswer(request, e, unsent);
         }
       }
       if (e instanceof VirtualMachineError fatal) {
@@ -273,9 +272,29 @@ public final class ClewEngine {
                 + " an internal error",
             LogSafe.clientString(request.method()));
       }
-      answerUnanswered(request, sink);
+      if (error instanceof VirtualMachineError) {
+        try {
+          answerUnanswered(request, sink);
+        } catch (RuntimeException | Error lastFailed) {
+          couldNotAnswer(request, error, lastFailed);
+        }
+      } else {
+        answerUnanswered(request, sink);
+      }
     }
     if (error instanceof VirtualMachineError fatal) {
+      throw fatal;
+    }
+  }
+
+  /**
+   * Logs that a request could not be answered at all, as its failure leaves: {@code failure} goes
+   * on to the caller if it is a {@link VirtualMachineError}; otherwise one that {@code unsent} is
+   * leaves instead, and anything else ends here.
+   */
+  private static void couldNotAnswer(JsonRpcRequest request, Throwable failure, Throwable unsent) {
+    LOG.error("Request {} could not be answered", LogSafe.clientString(request.method()), unsent);
+    if (!(failure instanceof VirtualMachineError) && unsent instanceof VirtualMachineError fatal) {
       throw fatal;
     }
   }
@@ -395,9 +414,7 @@ public final class ClewEngine {
     if (LOG.isWarnEnabled()) {
       LOG.warn("Unhandled exception in handler for {}", LogSafe.clientString(request.method()), e);
     }
-    if (observation != null) {
-      observation.error(e);
-    }
+    recordError(observation, e, request);
     return internalError(request.id());
   }
 

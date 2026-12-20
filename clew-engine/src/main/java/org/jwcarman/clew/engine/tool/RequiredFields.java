@@ -85,13 +85,13 @@ final class RequiredFields {
 
   boolean isRequired(FieldScope field) {
     refuseOptionalityAnnotation(field);
-    if (isOptionalType(field)) {
-      return false;
-    }
     Class<?> type = ToolSchemaGenerator.describedType(field);
     Introspected bean = introspected(type);
     List<Annotated> members = bean.members(field);
     refuseJsonOptionality(field, members);
+    if (isOptionalType(field)) {
+      return false;
+    }
     if (nullable(field, members)) {
       if (field.getType().getErasedType().isPrimitive()) {
         throw new Refused(
@@ -111,15 +111,15 @@ final class RequiredFields {
    */
   boolean isNullable(FieldScope field) {
     refuseOptionalityAnnotation(field);
+    Introspected bean = introspected(ToolSchemaGenerator.describedType(field));
+    List<Annotated> members = bean.members(field);
+    refuseJsonOptionality(field, members);
     if (isOptionalType(field)) {
       return true;
     }
     if (field.getType().getErasedType().isPrimitive()) {
       return false;
     }
-    Introspected bean = introspected(ToolSchemaGenerator.describedType(field));
-    List<Annotated> members = bean.members(field);
-    refuseJsonOptionality(field, members);
     return nullable(field, members);
   }
 

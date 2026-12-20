@@ -54,8 +54,8 @@ public record ClewHttpSettings(
    * @throws IllegalArgumentException if a setting is invalid
    */
   public ClewHttpSettings {
-    Objects.requireNonNull(allowedOrigins, "allowed-origins");
-    Objects.requireNonNull(requestTimeout, "request-timeout");
+    Objects.requireNonNull(allowedOrigins, "allowed-origins: must not be null");
+    Objects.requireNonNull(requestTimeout, "request-timeout: must not be null");
     allowedOrigins.forEach(ClewHttpSettings::requireOrigin);
     allowedOrigins = List.copyOf(allowedOrigins);
     if (maxRequestBytes <= 0) {

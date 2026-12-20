@@ -293,9 +293,10 @@ public class ClewEngineAutoConfiguration {
    * Where tasks live: in memory, unless a store module or the application supplies a {@link
    * TaskStore}, which is what lets tasks outlive a node and be taken over by another. The store
    * modules' auto-configurations run first, so when {@code clew.tasks.store} names a durable store
-   * and this bean is still wanted, that store's module is absent: startup fails rather than hide
-   * the mistake behind memory. A blank {@code clew.tasks.store} binds as unset but matches no
-   * store's condition, so it fails here too rather than pick memory over a durable module.
+   * and this bean is still wanted, that store's module is absent or its auto-configuration is
+   * excluded: startup fails rather than hide the mistake behind memory. A blank {@code
+   * clew.tasks.store} binds as unset but matches no store's condition, so it fails here too rather
+   * than pick memory over a durable module.
    */
   @Bean
   @ConditionalOnMissingBean(TaskStore.class)
@@ -309,8 +310,9 @@ public class ClewEngineAutoConfiguration {
     if (store != null && store != ClewProperties.TaskStoreType.MEMORY) {
       String module = "clew-task-" + store.name().toLowerCase(Locale.ROOT);
       throw new IllegalStateException(
-          ("clew.tasks.store is %s, but %s is not on the classpath; add the"
-                  + " org.jwcarman.clew:%s dependency, or set clew.tasks.store=memory")
+          ("clew.tasks.store is %s, but no %s store is configured; add the"
+                  + " org.jwcarman.clew:%s dependency (its auto-configuration not excluded), or set"
+                  + " clew.tasks.store=memory")
               .formatted(store.name().toLowerCase(Locale.ROOT), module, module));
     }
     return new InMemoryTaskStore();

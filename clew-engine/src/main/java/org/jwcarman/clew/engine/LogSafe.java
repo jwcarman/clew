@@ -42,7 +42,7 @@ public final class LogSafe {
     if (value == null) {
       return "null";
     }
-    if (value.length() <= maxLength && value.chars().noneMatch(LogSafe::dropped)) {
+    if (value.length() <= maxLength && keepsEverything(value)) {
       return value;
     }
     StringBuilder safe = new StringBuilder(Math.min(value.length(), maxLength));
@@ -57,6 +57,16 @@ public final class LogSafe {
       safe.append(c);
     }
     return safe.toString();
+  }
+
+  /** Whether no character of {@code value} is dropped, checked without a stream or a copy. */
+  private static boolean keepsEverything(String value) {
+    for (int i = 0; i < value.length(); i++) {
+      if (dropped(value.charAt(i))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Whether {@code c} is a control character or a Unicode line separator. */

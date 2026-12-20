@@ -106,6 +106,10 @@ class ToolSchemaRequiredTest {
       @Schema(description = "The wind") @JsonProperty(value = "wind", required = true)
           String wind) {}
 
+  record OptionalForced(
+      @Schema(description = "The wind") @JsonProperty(isRequired = OptBoolean.TRUE)
+          Optional<String> wind) {}
+
   /** The opt-out sits on the getter, not the field. */
   public static class GetterOptOut {
     @Schema(description = "The gust")
@@ -349,6 +353,11 @@ class ToolSchemaRequiredTest {
 
     @ClewTool(description = "Forced")
     public String forced(@Schema(description = "The value") Forced value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Optional forced")
+    public String optionalForced(@Schema(description = "The value") OptionalForced value) {
       return String.valueOf(value);
     }
 
@@ -630,6 +639,16 @@ class ToolSchemaRequiredTest {
           .hasMessageContaining("component 'wind' of " + Forced.class.getName())
           .hasMessageContaining("@JsonProperty(required = true)")
           .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void json_property_is_required_on_an_optional_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("optionalForced");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'wind' of " + OptionalForced.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = TRUE)");
     }
 
     @Test
