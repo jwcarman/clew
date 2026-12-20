@@ -28,7 +28,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param authorizationServers the authorization servers whose tokens this server accepts, listed in
  *     the protected resource metadata; {@code spring.security.oauth2.resourceserver.jwt.issuer-uri}
  *     when unset
- * @param scopes the scopes the metadata and the challenges advertise; never {@code offline_access}
+ * @param scopes the scopes the metadata and the challenges advertise; each without whitespace,
+ *     {@code "} or {@code \}
  * @param identityClaims the token claims copied into the caller's {@code ClewIdentity}; none by
  *     default
  */

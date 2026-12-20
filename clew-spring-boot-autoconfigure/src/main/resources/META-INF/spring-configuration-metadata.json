@@ -319,7 +319,7 @@
     {
       "name": "clew.oauth2.scopes",
       "type": "java.util.List<java.lang.String>",
-      "description": "The scopes the protected resource metadata and the WWW-Authenticate challenges advertise; never offline_access.",
+      "description": "The scopes the protected resource metadata and the WWW-Authenticate challenges advertise; each without whitespace, quotes or backslashes.",
       "sourceType": "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2Properties"
     },
     {
