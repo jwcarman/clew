@@ -75,7 +75,7 @@ public class ConditionTools {
       LOG.warn("Gauge {} is offline", gaugeId);
       throw new ClewProtocolException(ProtocolError.of(GAUGE_OFFLINE, "Gauge offline"));
     }
-    long millis = MIN_GAUGE_MILLIS + RANDOM.nextInt(MAX_GAUGE_MILLIS - MIN_GAUGE_MILLIS + 1);
+    long millis = (long) MIN_GAUGE_MILLIS + RANDOM.nextInt(MAX_GAUGE_MILLIS - MIN_GAUGE_MILLIS + 1);
     // Stands in for a slow device read.
     LockSupport.parkNanos(Duration.ofMillis(millis).toNanos());
     LOG.info("Gauge {} read in {} ms", gaugeId, millis);

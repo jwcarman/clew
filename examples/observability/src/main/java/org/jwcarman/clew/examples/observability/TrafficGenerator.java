@@ -74,6 +74,10 @@ public class TrafficGenerator {
   private static final List<String> GAUGES = List.of("north-fork", "south-fork", "cedar-creek");
   private static final String UNKNOWN_TRAIL = "lost-canyon";
   private static final String TOOL_NAME = "gen_ai.tool.name";
+  private static final String TRAIL_ID = "trailId";
+  private static final String SURVEY_TRAIL = "survey_trail";
+  private static final String ARGUMENTS = "arguments";
+  private static final String TRIP_BRIEFING = "trip_briefing";
   private static final String PROMPT_NAME = "gen_ai.prompt.name";
   private static final String ERROR_TYPE = "error.type";
   private static final String STATUS_CODE = "rpc.status_code";
@@ -127,12 +131,12 @@ public class TrafficGenerator {
     this.propagator = propagator;
     this.mix =
         List.of(
-            new Weighted(28, () -> tool("check_conditions", "trailId", anyTrail())),
+            new Weighted(28, () -> tool("check_conditions", TRAIL_ID, anyTrail())),
             new Weighted(28, () -> tool("read_gauge", "gaugeId", pick(GAUGES))),
-            new Weighted(6, () -> tool("check_conditions", "trailId", UNKNOWN_TRAIL)),
+            new Weighted(6, () -> tool("check_conditions", TRAIL_ID, UNKNOWN_TRAIL)),
             new Weighted(6, () -> tool("read_gauge", "gaugeId", ConditionTools.BROKEN_GAUGE)),
-            new Weighted(4, () -> tool("summon_helicopter", "trailId", anyTrail())),
-            new Weighted(8, () -> tool("plan_route", "trailId", anyTrail())),
+            new Weighted(4, () -> tool("summon_helicopter", TRAIL_ID, anyTrail())),
+            new Weighted(8, () -> tool("plan_route", TRAIL_ID, anyTrail())),
             new Weighted(6, this::briefing),
             new Weighted(5, this::completion),
             new Weighted(5, () -> read("trailhead://notices")),
@@ -288,9 +292,9 @@ public class TrafficGenerator {
   private Call survey(long tick) {
     String trailId = tick % (SURVEY_EVERY * 3) == 0 ? UNKNOWN_TRAIL : anyTrail();
     ObjectNode params = JSON.createObjectNode();
-    params.put("name", "survey_trail");
-    params.putObject("arguments").put("trailId", trailId).put("checkpoints", 3);
-    return new Call(TOOLS_CALL, "survey_trail", params, toolAttributes("survey_trail"));
+    params.put("name", SURVEY_TRAIL);
+    params.putObject(ARGUMENTS).put(TRAIL_ID, trailId).put("checkpoints", 3);
+    return new Call(TOOLS_CALL, SURVEY_TRAIL, params, toolAttributes(SURVEY_TRAIL));
   }
 
   private static Map<String, String> toolAttributes(String tool) {
@@ -300,22 +304,22 @@ public class TrafficGenerator {
   private static Call tool(String tool, String argument, String value) {
     ObjectNode params = JSON.createObjectNode();
     params.put("name", tool);
-    params.putObject("arguments").put(argument, value);
+    params.putObject(ARGUMENTS).put(argument, value);
     return new Call(TOOLS_CALL, tool, params, toolAttributes(tool));
   }
 
   private Call briefing() {
     ObjectNode params = JSON.createObjectNode();
-    params.put("name", "trip_briefing");
-    params.putObject("arguments").put("trailId", anyTrail());
-    return new Call("prompts/get", "trip_briefing", params, Map.of(PROMPT_NAME, "trip_briefing"));
+    params.put("name", TRIP_BRIEFING);
+    params.putObject(ARGUMENTS).put(TRAIL_ID, anyTrail());
+    return new Call("prompts/get", TRIP_BRIEFING, params, Map.of(PROMPT_NAME, TRIP_BRIEFING));
   }
 
   private Call completion() {
     ObjectNode params = JSON.createObjectNode();
-    params.putObject("ref").put("type", "ref/prompt").put("name", "trip_briefing");
-    params.putObject("argument").put("name", "trailId").put("value", anyTrail().substring(0, 1));
-    return new Call("completion/complete", null, params, Map.of(PROMPT_NAME, "trip_briefing"));
+    params.putObject("ref").put("type", "ref/prompt").put("name", TRIP_BRIEFING);
+    params.putObject("argument").put("name", TRAIL_ID).put("value", anyTrail().substring(0, 1));
+    return new Call("completion/complete", null, params, Map.of(PROMPT_NAME, TRIP_BRIEFING));
   }
 
   private static Call read(String uri) {

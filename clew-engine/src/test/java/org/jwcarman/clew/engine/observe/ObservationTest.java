@@ -20,8 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.common.KeyValue;
-import io.micrometer.core.instrument.Meter;
-import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.observation.DefaultMeterObservationHandler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.GlobalObservationConvention;
@@ -39,9 +37,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -448,14 +444,14 @@ class ObservationTest {
       RecordingSink sink = new RecordingSink();
       sink.timeOutByTransport();
 
-      assertThatThrownBy(() ->
-              server.engine.handle(
-                  new JsonRpcRequest(
-                      server.json.getNodeFactory().numberNode(7),
-                      "test/cancelled",
-                      server.json.readTree("{}")),
-                  server.client(ObservedServer.PLAIN),
-                  sink))
+      JsonRpcRequest request =
+          new JsonRpcRequest(
+              server.json.getNodeFactory().numberNode(7),
+              "test/cancelled",
+              server.json.readTree("{}"));
+      RequestContext client = server.client(ObservedServer.PLAIN);
+
+      assertThatThrownBy(() -> server.engine.handle(request, client, sink))
           .isInstanceOf(IllegalStateException.class);
 
       assertThat(low(last(server), "error.type")).isEqualTo("timeout");
@@ -1214,9 +1210,5 @@ class ObservationTest {
           tracer.traceContextBuilder().traceId(parts[1]).spanId(parts[2]).sampled(true).build();
       return tracer.spanBuilder().setParent(parent);
     }
-  }
-
-  private static Set<String> tagKeys(Meter meter) {
-    return meter.getId().getTags().stream().map(Tag::getKey).collect(Collectors.toSet());
   }
 }

@@ -47,7 +47,7 @@ public class NoticeResources {
   public String trail(
       @Schema(description = "A trail id, as listed in trailhead://notices") String id) {
     return Trails.find(id)
-        .map(trail -> "# %s\n\n%d miles\n".formatted(trail.name(), trail.miles()))
+        .map(trail -> "# " + trail.name() + "\n\n" + trail.miles() + " miles\n")
         .orElse(null);
   }
 }

@@ -388,12 +388,12 @@ class ClewTracingTest {
   }
 
   /** The one span of a call of {@code method} on {@code name}, exported. */
-  private SpanData spanOf(String method, String name) throws Exception {
+  private SpanData spanOf(String method, String name) {
     return spanOf(method, name, method + " " + name);
   }
 
   /** The one span, named {@code spanName}, of a call of {@code method} on {@code name}. */
-  private SpanData spanOf(String method, String name, String spanName) throws Exception {
+  private SpanData spanOf(String method, String name, String spanName) {
     AtomicReference<SpanData> span = new AtomicReference<>();
     traced()
         .withBean(Failers.class)
@@ -408,7 +408,7 @@ class ClewTracingTest {
   class Status {
 
     @Test
-    void an_internal_error_is_status_error_described_by_its_message() throws Exception {
+    void an_internal_error_is_status_error_described_by_its_message() {
       SpanData span = spanOf("prompts/get", "crashing");
 
       assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
@@ -420,7 +420,7 @@ class ClewTracingTest {
     }
 
     @Test
-    void an_is_error_result_is_status_error_without_a_description() throws Exception {
+    void an_is_error_result_is_status_error_without_a_description() {
       SpanData span = spanOf("tools/call", "failing");
 
       assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
@@ -430,7 +430,7 @@ class ClewTracingTest {
     }
 
     @Test
-    void an_unknown_tool_leaves_the_status_unset() throws Exception {
+    void an_unknown_tool_leaves_the_status_unset() {
       SpanData span = spanOf("tools/call", "nothing", "tools/call");
 
       assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.UNSET);

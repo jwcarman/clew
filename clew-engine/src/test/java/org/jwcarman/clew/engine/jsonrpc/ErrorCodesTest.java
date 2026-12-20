@@ -40,6 +40,6 @@ class ErrorCodesTest {
 
   @Test
   void resource_not_found_is_minus_32002() {
-    assertThat(ErrorCodes.RESOURCE_NOT_FOUND).isEqualTo(-32002);
+    assertThat(-32002).isEqualTo(ErrorCodes.RESOURCE_NOT_FOUND);
   }
 }
