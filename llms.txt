@@ -10,8 +10,8 @@ so do not assume a type or annotation exists until the docs describe it. The rul
 - Target Java 25 and Spring Boot 4. `clew-api` and `clew-model` are the contract (semver).
   Elsewhere only the types the guides name as public are stable (the store classes,
   `ClewOAuth2Configurer`, `JwtIdentityResolver`, `TaskStore`, `TaskStoreContract`, the override
-  beans, `ClewAuditEvents`); the rest of the engine, HTTP, stdio and autoconfigure is internal. Model types live in packages by spec
-  area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task}`.
+  beans, `ClewAuditEvents`); the rest of the engine, HTTP, stdio and autoconfigure is internal.
+  Model types live in packages by spec area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task}`.
 - A handler is a public instance method on a singleton Spring bean; annotate the concrete method.
   The default name is the method name in snake_case (`getWeather` is `get_weather`).
 - Describe everything a model reads. A blank `description` on the annotation, or a missing

@@ -195,8 +195,11 @@ serializer or deserializer is invisible to the schema generator: annotate the ty
 Once the application has started, clew logs one INFO banner with the clew version, the MCP
 version and the transport, then a row each for tools, prompts, resources, templates, completions
 and task tools, with the count and, when there are ten or fewer, their names. Rows for the
-pluggable pieces follow: the task store (with task tools), how callers are identified (over HTTP),
-whether observations are on, and any of the beans above that you replaced:
+pluggable pieces follow: the task store (with task tools; a replaced `TaskStore` shows here, by
+its class), how callers are identified (over HTTP; a replaced `ClewIdentityResolver` shows here,
+marked replaced), and whether observations are on. A replaced `ToolRegistry`,
+`ExceptionTranslators`, `StringConverter` or `ClewPromptTemplates` bean gets a row of its own, and
+an `IdentityAuthentications` bean gets none:
 
 ```text
 clew 0.1.0 · MCP 2026-07-28 · Streamable HTTP at /mcp

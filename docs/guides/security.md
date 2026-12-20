@@ -311,7 +311,8 @@ clew has no rate limiter of its own. Put one in front of it, at the gateway or i
 **Every MCP method arrives at one path.** A client posts each JSON-RPC message to `/mcp`, so a rule
 on the path alone counts `tools/call`, `tools/list` and `tasks/get` as the same thing. To limit
 methods apart, key on the `Mcp-Method` header, and on `Mcp-Name` for one tool or prompt. A client
-must send both (see [Transports](transports.md#streamable-http)), and clew rejects a request whose
+sends `Mcp-Method` on every message and `Mcp-Name` on the methods that name a tool, prompt,
+resource or task (see [Transports](transports.md#streamable-http)), and clew rejects a request whose
 headers disagree with its body with HTTP 400 before anything runs, so a client cannot spend a
 cheap method's budget on an expensive call. `Mcp-Name` may arrive in its `=?base64?...?=` form; a
 rule that matches tool names must decode it or treat the encoded form as another name.

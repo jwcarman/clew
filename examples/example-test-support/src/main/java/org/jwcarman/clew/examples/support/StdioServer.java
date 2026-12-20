@@ -51,6 +51,7 @@ public final class StdioServer {
   public static final JsonMapper JSON = JsonMapper.builder().build();
 
   private static final Duration DEADLINE = Duration.ofSeconds(60);
+  private static final Duration KILL_WAIT = Duration.ofSeconds(5);
 
   private final Process process;
   private final OutputStream stdin;
@@ -162,7 +163,7 @@ public final class StdioServer {
       stdin.write((line + "\n").getBytes(StandardCharsets.UTF_8));
       stdin.flush();
     } catch (IOException e) {
-      throw new UncheckedIOException(e);
+      throw new UncheckedIOException("the server is gone; stderr:\n" + stderr(), e);
     }
   }
 
@@ -209,9 +210,15 @@ public final class StdioServer {
     }
   }
 
-  /** Stops the process at once; for a test's cleanup. */
+  /** Stops the process and its descendants at once; for a test's cleanup. */
   public void kill() {
     killed = true;
+    process.descendants().forEach(ProcessHandle::destroyForcibly);
     process.destroyForcibly();
+    try {
+      process.waitFor(KILL_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+    }
   }
 }

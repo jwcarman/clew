@@ -41,8 +41,9 @@ import org.springframework.web.servlet.DispatcherServlet;
  * startup with an ambiguous mapping, and a {@code @Primary} one is unsupported.
  *
  * <p>{@code clew-http} and Spring MVC are optional dependencies of the auto-configuration: without
- * either one this class backs off and the engine still starts. Only this class refers to {@code
- * clew-http} types.
+ * either one this class backs off and the engine still starts. Elsewhere in the auto-configuration
+ * only the OAuth2 auto-configuration and the startup banner's identity row refer to {@code
+ * clew-http} types, and each of them guards that reference.
  */
 @AutoConfiguration(after = ClewEngineAutoConfiguration.class)
 @ConditionalOnWebApplication(type = Type.SERVLET)
