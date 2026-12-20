@@ -35,7 +35,8 @@ import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
  * <p>The lease fences the execution's writes: a write applies only while the stored lease is this
  * execution's own. The execution holds exactly one lease, and a lock serializes its renewal against
  * the execution's fenced writes, so a write is never made under a lease a renewal is replacing. A
- * renewal skips an execution whose write is in flight rather than wait for it.
+ * renewal does not wait for an execution whose write is in flight: it is owed instead, and the
+ * write's thread makes it before it releases the lock.
  */
 final class TaskExecution {
 
@@ -46,6 +47,7 @@ final class TaskExecution {
   private final ReentrantLock lock = new ReentrantLock();
   private final AtomicReference<Instant> lastStatus = new AtomicReference<>();
   private final AtomicReference<Outcome> stopReason = new AtomicReference<>();
+  private final AtomicReference<Runnable> owedRenewal = new AtomicReference<>();
   private volatile Lease lease;
   private volatile boolean stopped;
 
@@ -106,7 +108,7 @@ final class TaskExecution {
 
   /**
    * Makes a write fenced by the lease, holding the lock, so no renewal replaces the lease while the
-   * write is made.
+   * write is made. A renewal owed while the lock was held is made before the lock is released.
    *
    * @param write the store write, given the lease; whether it applied
    * @return whether the write applied
@@ -116,26 +118,40 @@ final class TaskExecution {
     try {
       return write.test(lease);
     } finally {
-      lock.unlock();
+      try {
+        Runnable owed = owedRenewal.getAndSet(null);
+        if (owed != null) {
+          owed.run();
+        }
+      } finally {
+        lock.unlock();
+      }
     }
   }
 
   /**
-   * Renews the lease, holding the lock, so no fenced write is made while the lease is replaced. An
-   * execution whose lock is held, by a write in flight, is not renewed now: the heartbeat does not
-   * wait on one execution's store call to renew the others, and the next heartbeat tries again.
+   * Renews the lease, holding the lock, so no fenced write is made while the lease is replaced. The
+   * heartbeat does not wait on one execution's store call to renew the others: when a write holds
+   * the lock, the renewal is owed instead, and {@code owed} runs on the write's thread before it
+   * releases the lock, as a write that holds the lock on every heartbeat would otherwise never be
+   * renewed. A renewal owed when the write had already checked for one is made by the next write or
+   * the next heartbeat.
    *
    * @param renewal the store call, given the lease held; the lease the store now holds for this
    *     execution, or null if it holds none of this execution's; what it throws leaves the lease as
    *     it was
-   * @return whether the execution still holds the task, as far as it knows: true, too, when it was
-   *     busy and not renewed
+   * @param owed what renews the lease when a write holds the lock; it runs holding the lock, so it
+   *     may call this method again, and what it throws reaches the write's caller
+   * @return whether the execution still holds the task, as far as it knows: true, too, when the
+   *     renewal was owed
    */
-  boolean renew(UnaryOperator<Lease> renewal) {
+  boolean renew(UnaryOperator<Lease> renewal, Runnable owed) {
     if (!lock.tryLock()) {
+      owedRenewal.set(owed);
       return true;
     }
     try {
+      owedRenewal.set(null);
       Lease stored = renewal.apply(lease);
       if (stored == null) {
         return false;

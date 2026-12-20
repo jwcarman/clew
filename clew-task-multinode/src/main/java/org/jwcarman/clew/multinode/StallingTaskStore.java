@@ -22,10 +22,12 @@ import tools.jackson.databind.node.ArrayNode;
 /**
  * A node's task store whose journal writes wait at the node's {@value Probe#JOURNAL} gate before
  * they reach the store, as a write stalled by a long pause or a slow network would. The write holds
- * its execution's lock meanwhile, so the node's heartbeat skips it and its lease lapses; once
- * another node takes the task over, the stalled write is a zombie's. Each journal write the store
- * refuses is counted in {@link Probe} as a run of {@value Probe#REFUSED_JOURNAL}. Everything else
- * goes to the store as it is.
+ * its execution's lock meanwhile, so the node's heartbeat cannot renew the lease, only owe the
+ * write a renewal it makes once it returns, and the lease lapses; once another node takes the task
+ * over, the stalled write is a zombie's. Everything that needs the lock waits for the stalled
+ * write, renewals and releases included: a node that closes releases its leases under the same
+ * lock. Each journal write the store refuses is counted in {@link Probe} as a run of {@value
+ * Probe#REFUSED_JOURNAL}. Everything else goes to the store as it is.
  */
 final class StallingTaskStore extends ForwardingTaskStore {
 

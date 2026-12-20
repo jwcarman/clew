@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.UnaryOperator;
@@ -40,6 +41,11 @@ class TaskExecutionTest {
   private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)), "token");
   private static final Lease RENEWED =
       new Lease("node-a", T0.plus(Duration.ofSeconds(40)), "token");
+
+  private static final Runnable NOT_OWED =
+      () -> {
+        throw new AssertionError("the renewal was owed");
+      };
 
   private final TrackedThreads threads = new TrackedThreads();
 
@@ -92,7 +98,7 @@ class TaskExecutionTest {
     void a_renewal_the_store_holds_replaces_the_lease() {
       TaskExecution execution = execution();
 
-      assertThat(execution.renew(held -> RENEWED)).isTrue();
+      assertThat(execution.renew(held -> RENEWED, NOT_OWED)).isTrue();
 
       assertThat(execution.lease()).isEqualTo(RENEWED);
       List<Lease> seen = new ArrayList<>();
@@ -105,10 +111,12 @@ class TaskExecutionTest {
       TaskExecution execution = execution();
       List<Lease> held = new ArrayList<>();
 
-      execution.renew(lease -> {
-        held.add(lease);
-        return RENEWED;
-      });
+      execution.renew(
+          lease -> {
+            held.add(lease);
+            return RENEWED;
+          },
+          NOT_OWED);
 
       assertThat(held).containsExactly(OWN);
     }
@@ -117,33 +125,69 @@ class TaskExecutionTest {
     void a_renewal_that_finds_no_lease_of_its_own_keeps_the_lease_and_reports_the_loss() {
       TaskExecution execution = execution();
 
-      assertThat(execution.renew(held -> null)).isFalse();
+      assertThat(execution.renew(held -> null, NOT_OWED)).isFalse();
 
       assertThat(execution.lease()).isEqualTo(OWN);
     }
 
     @Test
-    void a_renewal_while_a_write_is_in_flight_is_skipped() {
+    void
+        a_renewal_while_a_write_is_in_flight_is_owed_and_made_before_the_write_releases_the_lock() {
       TaskExecution execution = execution();
-      AtomicBoolean renewed = new AtomicBoolean();
+      AtomicBoolean renewedByHeartbeat = new AtomicBoolean();
       AtomicBoolean held = new AtomicBoolean();
+      List<String> events = new CopyOnWriteArrayList<>();
 
       execution.fenced(lease -> {
         Thread renewer =
             Thread.ofVirtual()
                 .start(() ->
                     held.set(
-                        execution.renew(next -> {
-                          renewed.set(true);
-                          return RENEWED;
-                        })));
+                        execution.renew(
+                            next -> {
+                              renewedByHeartbeat.set(true);
+                              return RENEWED;
+                            },
+                            () -> events.add("owed renewal"))));
+        awaitEnd(renewer);
+        events.add("write");
+        return true;
+      });
+      events.add("lock released");
+
+      // The heartbeat did not wait for the write; the write's thread renewed before releasing.
+      assertThat(held).isTrue();
+      assertThat(renewedByHeartbeat).isFalse();
+      assertThat(events).containsExactly("write", "owed renewal", "lock released");
+    }
+
+    @Test
+    void an_owed_renewal_runs_once_on_the_writes_thread_holding_the_lock() {
+      TaskExecution execution = execution();
+      List<Thread> payers = new ArrayList<>();
+      List<Lease> renewedFrom = new ArrayList<>();
+      Thread writer = Thread.currentThread();
+      Runnable owed =
+          () -> {
+            payers.add(Thread.currentThread());
+            execution.renew(
+                lease -> {
+                  renewedFrom.add(lease);
+                  return RENEWED;
+                },
+                () -> {});
+          };
+
+      execution.fenced(lease -> {
+        Thread renewer = Thread.ofVirtual().start(() -> execution.renew(next -> RENEWED, owed));
         awaitEnd(renewer);
         return true;
       });
+      execution.fenced(lease -> true);
 
-      assertThat(held).isTrue();
-      assertThat(renewed).isFalse();
-      assertThat(execution.lease()).isEqualTo(OWN);
+      assertThat(payers).containsExactly(writer);
+      assertThat(renewedFrom).containsExactly(OWN);
+      assertThat(execution.lease()).isEqualTo(RENEWED);
     }
 
     @Test
@@ -154,7 +198,8 @@ class TaskExecutionTest {
             throw new IllegalStateException("store down");
           };
 
-      assertThatThrownBy(() -> execution.renew(failing)).isInstanceOf(IllegalStateException.class);
+      assertThatThrownBy(() -> execution.renew(failing, NOT_OWED))
+          .isInstanceOf(IllegalStateException.class);
 
       assertThat(execution.lease()).isEqualTo(OWN);
       assertThat(execution.fenced(held -> true)).isTrue();

@@ -394,7 +394,7 @@ public final class TaskRunner implements AutoCloseable {
    * task, full or without the tool, and its running count is left as it was. A claim that took over
    * nothing (since the read, the task was resumed with no lease, waiting for room) runs the task
    * like any claim if this node has the tool and room; otherwise the lease just claimed lapses,
-   * logged at WARN.
+   * logged at WARN, and the next claim, finding it expired, fails the task as lost.
    */
   private Optional<TaskRecord> failLost(
       TaskRecord read, Function<String, TaskWork> workFor, Instant now) {
@@ -411,7 +411,8 @@ public final class TaskRunner implements AutoCloseable {
     if (work == null || !reserve()) {
       LOG.warn(
           "Task {} (tool '{}') was resumed with no lease since it was read, and node {} claimed it"
-              + " without the room or the tool to run it; its lease lapses",
+              + " without the room or the tool to run it; its lease lapses, and the next claim"
+              + " fails it as lost",
           TaskIds.shortId(taskId),
           read.request().toolName(),
           settings.nodeId());
@@ -779,7 +780,9 @@ public final class TaskRunner implements AutoCloseable {
         LOST,
         "lost",
         () -> {
-          if (previous == null) {
+          // With no lease read, or one claimed and lost again since the read, the lease taken over
+          // is not the read's.
+          if (previous == null || claimed.attempts() > read.attempts() + 1) {
             LOG.warn(
                 "Task {} (tool '{}') was lost: node {} took over a lease taken since it was read,"
                     + " and its takeover policy is FAIL; the task failed with \"{}\"",
@@ -922,7 +925,7 @@ public final class TaskRunner implements AutoCloseable {
   /** Renews every lease; the failures of one tick are logged once, at WARN. */
   private void beat() {
     int failures = 0;
-    String firstTask = null;
+    TaskExecution firstTask = null;
     RuntimeException firstFailure = null;
     for (TaskExecution execution : executions.values()) {
       if (!execution.stopped()) {
@@ -931,7 +934,7 @@ public final class TaskRunner implements AutoCloseable {
         } catch (RuntimeException e) {
           failures++;
           if (firstFailure == null) {
-            firstTask = execution.taskId();
+            firstTask = execution;
             firstFailure = e;
           }
         }
@@ -939,23 +942,24 @@ public final class TaskRunner implements AutoCloseable {
     }
     if (firstFailure != null && LOG.isWarnEnabled()) {
       LOG.warn(
-          "Renewing the lease of task {} failed ({} failed in this heartbeat); the next heartbeat"
-              + " tries again",
-          TaskIds.shortId(firstTask),
+          "Renewing the lease of task {} failed ({} failed in this heartbeat); {}",
+          TaskIds.shortId(firstTask.taskId()),
           failures,
+          afterFailedRenewal(firstTask),
           firstFailure);
     }
   }
 
   /**
-   * Renews the execution's lease, unless a write of the execution is in flight, which the next
-   * heartbeat waits out; one that finds the task cancelled, expired or under another lease stops
-   * the execution. A renewal whose outcome the store leaves unknown is resolved by {@link
-   * #renewed}.
+   * Renews the execution's lease; one that finds the task cancelled, expired or under another lease
+   * stops the execution. While a write of the execution is in flight the renewal is owed, and the
+   * write's thread makes it, by {@link #renewOwed}, before it releases the lock. A renewal whose
+   * outcome the store leaves unknown is resolved by {@link #renewed}.
    */
   private void renew(TaskExecution execution) {
     Instant now = clock.instant();
-    if (execution.renew(held -> renewed(execution, held, renewalOf(held, now)))
+    if (execution.renew(
+            held -> renewed(execution, held, renewalOf(held, now)), () -> renewOwed(execution))
         && !execution.expired(now)) {
       return;
     }
@@ -969,12 +973,45 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /**
+   * Makes a renewal the heartbeat owed an execution whose write held the lock, on the write's
+   * thread, as the heartbeat would have: a failure is logged at WARN and the next heartbeat tries
+   * again. An execution stopped, or off the map because it is settling, is not renewed.
+   */
+  private void renewOwed(TaskExecution execution) {
+    if (execution.stopped() || executions.get(execution.taskId()) != execution) {
+      return;
+    }
+    try {
+      renew(execution);
+    } catch (RuntimeException e) {
+      LOG.warn(
+          "Renewing the lease of task {} failed; {}",
+          TaskIds.shortId(execution.taskId()),
+          afterFailedRenewal(execution),
+          e);
+    }
+  }
+
+  /**
+   * What follows a renewal that failed: the execution stops if the failure left it unsure whether
+   * it still holds the task, and otherwise the next heartbeat tries again.
+   */
+  private String afterFailedRenewal(TaskExecution execution) {
+    return execution.stopped()
+        ? "whether it still holds the task could not be confirmed, so it stops on node "
+            + settings.nodeId()
+        : "the next heartbeat tries again";
+  }
+
+  /**
    * Renews {@code held} to {@code next}: {@code next} if the store holds it now, null if the task
    * is no longer this execution's. A renewal that throws may have applied before its reply was
    * lost, so the task is read back: if it is working under {@code held}, the renewal did not apply,
    * and the failure escapes, the lease kept for the next heartbeat; under {@code next}, it applied;
    * under neither, the task is no longer this execution's. A read back that throws too stops the
-   * execution, as a refused write does, and the renewal's failure escapes.
+   * execution, as a refused write does, and the renewal's failure escapes. A renewal that lands
+   * after a read back that saw {@code held} leaves the store holding a lease the execution does not
+   * know: its next renewal and writes are refused, and it stops, as it would on a lost lease.
    */
   private Lease renewed(TaskExecution execution, Lease held, Lease next) {
     String taskId = execution.taskId();
@@ -1000,8 +1037,10 @@ public final class TaskRunner implements AutoCloseable {
         throw e;
       }
       if (next.equals(stored)) {
-        LOG.debug(
-            "The renewal of task {} threw after the store applied it", TaskIds.shortId(taskId));
+        if (LOG.isDebugEnabled()) {
+          LOG.debug(
+              "The renewal of task {} threw after the store applied it", TaskIds.shortId(taskId));
+        }
         return next;
       }
       return null;

@@ -415,10 +415,11 @@ class MultiNodeIT {
 
     /**
      * A's journal write stalls inside the store, as a long pause or a network stall would stall it.
-     * The write holds A's execution lock, so A's heartbeat skips it, A's lease lapses, and a read
-     * through B takes the task over. The write then reaches the store, which refuses it under A's
-     * lapsed lease: the zombie neither records nor settles anything, and B's run completes the
-     * task. No local lock protects against such a writer; the store's fence does.
+     * The write holds A's execution lock, so A's heartbeat can only owe it a renewal, which the
+     * write would make once it returned; A's lease lapses meanwhile, and a read through B takes the
+     * task over. The write then reaches the store, which refuses it under A's lapsed lease: the
+     * zombie neither records nor settles anything, and B's run completes the task. No local lock
+     * protects against such a writer; the store's fence does.
      */
     @OverEachStore
     void a_zombie_writer_cannot_overwrite_the_new_holder(String store) {
