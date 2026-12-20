@@ -33,6 +33,12 @@
     <name>Clew Example: everything</name>
     <description>clew everything: one labyrinth of handlers showing every feature, served over Streamable HTTP and stdio (not published)</description>
 
+    <properties>
+        <!-- The tag the native profile's spring-boot:build-image gives both container images;
+             examples/everything/test-images.sh passes its own. -->
+        <everything.image.tag>local</everything.image.tag>
+    </properties>
+
     <modules>
         <module>everything-core</module>
         <module>everything-http</module>

@@ -100,6 +100,24 @@
                     <plugin>
                         <groupId>org.springframework.boot</groupId>
                         <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <!-- The container image (examples/everything/test-images.sh):
+                                 spring-boot:build-image with -DskipNativeBuild=true, so the
+                                 Paketo builder compiles the native image from the AOT-processed
+                                 jar and the host needs no GraalVM. The builder is pinned; its own
+                                 default run image is not the tiny one, so that is named too. -->
+                            <image>
+                                <name>ghcr.io/jwcarman/clew-everything-stdio:${everything.image.tag}</name>
+                                <builder>paketobuildpacks/ubuntu-resolute-builder:0.1.90</builder>
+                                <runImage>paketobuildpacks/ubuntu-resolute-run-tiny</runImage>
+                                <env>
+                                    <BP_NATIVE_IMAGE>true</BP_NATIVE_IMAGE>
+                                    <BP_JVM_VERSION>25</BP_JVM_VERSION>
+                                    <BP_OCI_SOURCE>https://github.com/jwcarman/clew</BP_OCI_SOURCE>
+                                    <BP_OCI_DESCRIPTION>clew everything: every MCP feature clew supports, served over stdio (docker run -i --rm)</BP_OCI_DESCRIPTION>
+                                </env>
+                            </image>
+                        </configuration>
                         <executions>
                             <execution>
                                 <id>process-aot</id>
@@ -130,6 +148,14 @@
                             <classesDirectory>${project.build.outputDirectory}</classesDirectory>
                         </configuration>
                         <executions>
+                            <execution>
+                                <!-- The GraalVM reachability metadata, copied into the jar, so
+                                     the container build sees it as compile-no-fork does. -->
+                                <id>add-reachability-metadata</id>
+                                <goals>
+                                    <goal>add-reachability-metadata</goal>
+                                </goals>
+                            </execution>
                             <execution>
                                 <id>build-native</id>
                                 <goals>

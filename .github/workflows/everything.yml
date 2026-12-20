@@ -1,0 +1,282 @@
+#
+# Copyright © 2026 James Carman
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+# clew everything's two native container images, ghcr.io/jwcarman/clew-everything (HTTP) and
+# ghcr.io/jwcarman/clew-everything-stdio, for linux/amd64 and linux/arm64. Each architecture builds
+# both images on its own runner and tests them with examples/everything/test-images.sh (the same
+# script contributors run locally) before anything is pushed. Then each image's two per-arch tags
+# (<version>-amd64, <version>-arm64) are joined into one multi-arch image, tagged <version> and,
+# on a release, latest, with a build provenance attestation pushed beside it.
+#
+# It runs after a successful "Publish to Maven Central" (a release) and never gates it: a failure
+# here fails nothing else. A dispatch re-runs it:
+#   - with a tag and push: re-publishes that release's images; latest moves only if asked;
+#   - with no tag (push must be false): a dry run of main's head at its pom version, which builds
+#     and tests both images on both architectures and pushes nothing.
+
+name: Everything images
+
+on:
+  # workflow_run always runs the default branch's copy of this file, whatever the release's commit
+  # holds; the images themselves are built from the release's commit.
+  workflow_run:
+    workflows: ["Publish to Maven Central"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'A release tag (MAJOR.MINOR.PATCH) to build; empty for a dry run of main'
+        type: string
+        required: false
+        default: ''
+      push:
+        description: 'Push the images (needs a tag)'
+        type: boolean
+        default: false
+      latest:
+        description: 'Also move latest to this tag (needs push)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One image run at a time, and none cancelled: a dry run must not cancel a release's run.
+concurrency:
+  group: everything-images
+  cancel-in-progress: false
+
+# Maven Central throttles GitHub's shared runners with HTTP 429; these give Maven room to retry.
+# Copied from jwcarman/.github's maven-ci.yml (1.2.0). No Maven cache: the image jobs hold
+# packages: write, and 1.2.0 keeps caches out of workflows that hold credentials.
+env:
+  MAVEN_ARGS: >-
+    -Daether.connector.http.retryHandler.count=10
+    -Daether.connector.http.retryHandler.interval=10000
+    -Daether.connector.http.retryHandler.intervalMax=60000
+    -Daether.transport.http.retryHandler.count=10
+    -Daether.transport.http.retryHandler.interval=10000
+    -Daether.transport.http.retryHandler.intervalMax=60000
+
+jobs:
+  # Which commit, which version, and whether to push and move latest.
+  resolve:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      version: ${{ steps.resolve.outputs.version }}
+      push: ${{ steps.resolve.outputs.push }}
+      latest: ${{ steps.resolve.outputs.latest }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Resolve the commit and version
+        id: resolve
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUSH: ${{ inputs.push }}
+          INPUT_LATEST: ${{ inputs.latest }}
+        run: |
+          release='^[0-9]+\.[0-9]+\.[0-9]+$'
+          git fetch --no-tags origin main
+          if [ "$EVENT" = workflow_run ]; then
+            # The release's commit carries exactly one bare MAJOR.MINOR.PATCH tag: the release's.
+            sha="$RUN_SHA"
+            tags=$(git tag --points-at "$sha" | grep -E "$release" || true)
+            count=$(grep -c . <<< "$tags" || true)
+            if [ "$count" -ne 1 ]; then
+              echo "::error::expected one release tag on $sha, found $count: $(tr '\n' ' ' <<< "$tags")"
+              exit 1
+            fi
+            version="$tags"
+            push=true
+            latest=true
+          elif [ -n "$INPUT_TAG" ]; then
+            grep -Eq "$release" <<< "$INPUT_TAG" || { echo "::error::not a release version: '$INPUT_TAG'"; exit 1; }
+            sha=$(git rev-parse --verify "refs/tags/$INPUT_TAG^{commit}") || { echo "::error::no tag '$INPUT_TAG'"; exit 1; }
+            version="$INPUT_TAG"
+            push="$INPUT_PUSH"
+            latest="$INPUT_LATEST"
+          else
+            # The dry run before a release has a tag: main's head, at its pom version.
+            if [ "$INPUT_PUSH" != false ]; then
+              echo "::error::a dispatch without a tag is a dry run; push needs a release tag"
+              exit 1
+            fi
+            sha=$(git rev-parse origin/main)
+            version=$(git show "$sha:pom.xml" | python3 -c 'import sys, xml.etree.ElementTree as ET; print(ET.parse(sys.stdin).getroot().find("{http://maven.apache.org/POM/4.0.0}version").text)')
+            version="${version%-SNAPSHOT}"
+            grep -Eq "$release" <<< "$version" || { echo "::error::main's pom version is not MAJOR.MINOR.PATCH(-SNAPSHOT): '$version'"; exit 1; }
+            push=false
+            latest="$INPUT_LATEST"
+          fi
+          if [ "$latest" = true ] && [ "$push" != true ]; then
+            echo "::error::latest moves only with push"
+            exit 1
+          fi
+          # Images are built from main only, as releases are cut from main only.
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$sha is not on main"
+            exit 1
+          fi
+          {
+            echo "sha=$sha"
+            echo "version=$version"
+            echo "push=$push"
+            echo "latest=$latest"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building $sha as $version (push: $push, latest: $latest)"
+
+  # Both images, built and tested on each architecture's own runner; pushed per arch on a release.
+  image:
+    needs: resolve
+    runs-on: ${{ matrix.runner }}
+    # Two buildpack native builds, a reactor install and both image ITs.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+
+      # A JDK, for Maven: the Paketo builder brings its own GraalVM.
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'liberica'
+
+      - name: Show Docker
+        run: docker info
+
+      - name: Set version
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: ./mvnw -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      - name: Build and test the images
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: examples/everything/test-images.sh --tag "$VERSION-$ARCH"
+
+      - name: Upload the logs and reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: everything-images-${{ matrix.arch }}
+          path: |
+            target/test-images
+            examples/everything/everything-http/target/failsafe-reports
+            examples/everything/everything-stdio/target/failsafe-reports
+          if-no-files-found: ignore
+          retention-days: 5
+
+      - name: Log in to ghcr.io
+        if: needs.resolve.outputs.push == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the per-arch images
+        if: needs.resolve.outputs.push == 'true'
+        env:
+          TAG: ${{ needs.resolve.outputs.version }}-${{ matrix.arch }}
+        run: |
+          docker push "ghcr.io/jwcarman/clew-everything:$TAG"
+          docker push "ghcr.io/jwcarman/clew-everything-stdio:$TAG"
+
+  # Per image: one multi-arch image from the two per-arch tags, and its provenance.
+  publish:
+    needs: [resolve, image]
+    if: needs.resolve.outputs.push == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      # request a GitHub OIDC token to sign the attestation through Sigstore
+      id-token: write
+      # store the attestation in GitHub's attestation store
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [clew-everything, clew-everything-stdio]
+    steps:
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create the multi-arch image
+        id: index
+        env:
+          IMAGE: ghcr.io/jwcarman/${{ matrix.image }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          LATEST: ${{ needs.resolve.outputs.latest }}
+        run: |
+          tags=(--tag "$IMAGE:$VERSION")
+          if [ "$LATEST" = true ]; then
+            tags+=(--tag "$IMAGE:latest")
+          fi
+          docker buildx imagetools create "${tags[@]}" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          manifest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}')
+          platforms=$(jq -r '.manifests[].platform | "\(.os)/\(.architecture)"' <<< "$manifest" | sort -u)
+          echo "$IMAGE:$VERSION platforms:"
+          echo "$platforms"
+          for platform in linux/amd64 linux/arm64; do
+            grep -qx "$platform" <<< "$platforms" || { echo "::error::$IMAGE:$VERSION has no $platform image"; exit 1; }
+          done
+          digest=$(jq -r '.digest' <<< "$manifest")
+          grep -Eq '^sha256:[0-9a-f]{64}$' <<< "$digest" || { echo "::error::no index digest for $IMAGE:$VERSION"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      # SLSA build provenance for the multi-arch index, pushed to ghcr.io beside the image and
+      # stored in GitHub's attestation store, where `gh attestation verify oci://...` finds it.
+      # No storage record: those are for organization-owned repositories only.
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/jwcarman/${{ matrix.image }}
+          subject-digest: ${{ steps.index.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false

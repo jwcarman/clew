@@ -24,6 +24,24 @@ stdio, or the first 200 over HTTP) and the median peak RSS, for each. Logs are i
 Set `CLEW_CONFORMANCE_PORT`, `CLEW_SMOKE_PORT` or `CLEW_EVERYTHING_PORT` (default 8098) when the
 default ports are taken.
 
+**Container images.** clew everything also ships as two native container images,
+`ghcr.io/jwcarman/clew-everything` (HTTP, port 8080) and `ghcr.io/jwcarman/clew-everything-stdio`,
+built by `./mvnw -Pnative spring-boot:build-image` with Paketo's builder and its tiny run image,
+which runs as a non-root user. To build and test both on your own machine:
+
+```bash
+examples/everything/test-images.sh
+```
+
+It needs a JDK 25 and Docker, not GraalVM: the native image is compiled inside the builder. It
+builds both images tagged `local`, runs `EverythingHttpRemoteIT` against the HTTP container on
+port 8098 (`CLEW_EVERYTHING_PORT`) and `EverythingStdioIT` against `docker run -i --rm` of the
+stdio image, and fails if either runs no tests or leaves a container running. `--tag <tag>` picks
+another tag and `--skip-build` tests images already built. On an Apple silicon Mac the builder's
+native compile peaks at about 6 GB, so give Docker Desktop 8 GB of memory or more. The release
+workflow, `.github/workflows/everything.yml`, runs the same script on linux/amd64 and linux/arm64
+before it publishes either image.
+
 Build with Spring Boot's `native` profile. With `spring-boot-starter-parent` as the parent:
 
 ```bash
