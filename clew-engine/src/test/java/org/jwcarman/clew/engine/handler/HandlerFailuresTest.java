@@ -561,11 +561,8 @@ class HandlerFailuresTest {
     }
 
     @Test
-    void a_renderer_that_fails_is_an_internal_error_hiding_its_message_with_one_warning() {
-      Supplier<JsonNode> failing =
-          () -> {
-            throw new IllegalStateException("renderer secret");
-          };
+    void a_value_the_renderer_cannot_write_is_an_internal_error_with_one_warning() {
+      Supplier<JsonNode> failing = () -> json.valueToTree(new Unserializable());
 
       assertThatThrownBy(() -> HandlerFailures.write(LABEL, failing))
           .isInstanceOf(JsonRpcException.InternalError.class)
@@ -578,8 +575,21 @@ class HandlerFailuresTest {
                 .isEqualTo(
                     "The result of prompt 'greeting' could not be written; the client was told"
                         + " only \"Internal error\"");
-            assertThat(event.getThrowableProxy().getMessage()).isEqualTo("renderer secret");
+            assertThat(event.getThrowableProxy().getMessage()).contains("cannot serialize");
           });
+    }
+
+    @Test
+    void any_other_renderer_failure_leaves_for_the_transport() {
+      Supplier<JsonNode> failing =
+          () -> {
+            throw new IllegalStateException("renderer bug");
+          };
+
+      assertThatThrownBy(() -> HandlerFailures.write(LABEL, failing))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage("renderer bug");
+      assertThat(warnings()).isEmpty();
     }
   }
 

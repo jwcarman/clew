@@ -29,6 +29,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -86,7 +87,7 @@ public final class HandlerFailures {
     JsonNode data;
     try {
       data = error.data() == null ? null : mapper.valueToTree(error.data());
-    } catch (RuntimeException e) {
+    } catch (JacksonException e) {
       LOG.warn(
           "The data of protocol error {} from {} could not be serialized; the client was told only"
               + " \"{}\"",
@@ -103,11 +104,12 @@ public final class HandlerFailures {
    * Returns the JSON-RPC error for an exception a prompt, resource or completion handler threw.
    *
    * <p>A cancellation or a {@link JsonRpcException} is rethrown as it is; a bad argument is invalid
-   * params naming it; an {@link Error} cause of clew's invoker wrapper is rethrown; a translator's
-   * {@link ProtocolError} or a {@link ClewProtocolException} is sent; a {@link
-   * ClewElicitationDeclinedException} (the user declined or cancelled, not a server fault) is an
-   * internal error logged at DEBUG; anything else, a tool's {@link ToolError} or {@link
-   * ClewToolException} included, is logged at WARN and the client gets only an internal error.
+   * params naming it; an {@link Error} cause of clew's invoker wrapper is rethrown, and ends the
+   * request's thread; a translator's {@link ProtocolError} or a {@link ClewProtocolException} is
+   * sent; a {@link ClewElicitationDeclinedException} (the user declined or cancelled, not a server
+   * fault) is an internal error logged at DEBUG; anything else, a tool's {@link ToolError} or
+   * {@link ClewToolException} included, is logged at WARN and the client gets only an internal
+   * error.
    *
    * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
    */
@@ -160,7 +162,7 @@ public final class HandlerFailures {
    *
    * <p>A cancellation or a {@link JsonRpcException} is rethrown as it is, and so is an {@link
    * Error} (an assertion, {@code OutOfMemoryError}, a linkage failure): none is a handler failure
-   * to translate or downgrade, and an {@code Error} reaches the transport, which logs it at ERROR.
+   * to translate or downgrade. Nothing catches an {@code Error}: it ends the request's thread.
    *
    * @throws RuntimeException {@code thrown} itself, if it is a cancellation or a JSON-RPC error
    * @throws Error {@code thrown} or its cause, if it is one
@@ -237,18 +239,18 @@ public final class HandlerFailures {
   }
 
   /**
-   * Runs {@code render}, which builds and serializes a handler's result. A failure there (a value
-   * the application mapper cannot write, such as a {@code _meta} value, or a clew bug) is not a
-   * protocol error the handler chose, so it is an internal error and its text never reaches the
-   * client.
+   * Runs {@code render}, which builds and serializes a handler's result. A value the application
+   * mapper cannot write (such as a {@code _meta} value) is not a protocol error the handler chose,
+   * so it is an internal error and its text never reaches the client. Any other failure is a clew
+   * bug and leaves for the transport, which answers it the same way.
    *
    * @param label names the handler in the log, for example {@code prompt 'greeting'}
-   * @throws JsonRpcException.InternalError if {@code render} throws
+   * @throws JsonRpcException.InternalError if {@code render} cannot write a value
    */
   public static JsonNode write(String label, Supplier<JsonNode> render) {
     try {
       return render.get();
-    } catch (RuntimeException e) {
+    } catch (JacksonException e) {
       LOG.warn(
           "The result of {} could not be written; the client was told only \"{}\"",
           label,
