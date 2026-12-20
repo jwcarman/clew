@@ -426,18 +426,14 @@ class ObservationTest {
       ObservedServer server = new ObservedServer(ClewObservations.NOOP);
       servers.add(server);
 
-      server.result("test/counted", "{}", server.client(ObservedServer.PLAIN));
-
-      assertThat(server.observedCalls).hasValue(0);
+      assertThat(server.contextsBuiltForCounted()).isZero();
     }
 
     @Test
     void an_observing_registry_builds_one_request_context() {
       ObservedServer server = server(TestObservationRegistry.create());
 
-      server.result("test/counted", "{}", server.client(ObservedServer.PLAIN));
-
-      assertThat(server.observedCalls).hasValue(1);
+      assertThat(server.contextsBuiltForCounted()).isEqualTo(1);
       assertThat(server.stopped(ClewRequestObservationContext.class)).hasSize(1);
     }
   }

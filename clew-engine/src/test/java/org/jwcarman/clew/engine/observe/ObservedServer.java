@@ -97,6 +97,7 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -274,6 +275,28 @@ final class ObservedServer {
     }
   }
 
+  /**
+   * Request params that count how often their {@code _meta} is read. The engine reads it only to
+   * build a request's observation context, so the count is the number of contexts built.
+   */
+  static final class MetaCountingParams extends ObjectNode {
+    private static final long serialVersionUID = 1L;
+
+    final transient AtomicInteger metaReads = new AtomicInteger();
+
+    MetaCountingParams() {
+      super(JsonNodeFactory.instance);
+    }
+
+    @Override
+    public JsonNode get(String name) {
+      if ("_meta".equals(name)) {
+        metaReads.incrementAndGet();
+      }
+      return super.get(name);
+    }
+  }
+
   /** A clock tests move forward. */
   static final class MutableClock extends Clock {
     private volatile Instant now = T0;
@@ -305,7 +328,6 @@ final class ObservedServer {
   final Recorder recorder = new Recorder();
   final TaskSettings settings;
   final MethodRegistry methods = new MethodRegistry();
-  final AtomicInteger observedCalls = new AtomicInteger();
   final CountingGate itemGate = new CountingGate();
   final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private final Logger engineLogger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
@@ -400,15 +422,8 @@ final class ObservedServer {
     new ResourceHandlers(resources, new ResourceResultMapper(json), failures, json, replay)
         .registerWith(methods);
     new TaskHandlers(store, runner, settings, tools::workFor, json, clock).registerWith(methods);
-    // Counts the calls that ran inside an observation, which only a request context opens.
-    methods.register(
-        "test/counted",
-        (params, ctx, sink) -> {
-          if (observations.registry().getCurrentObservation() != null) {
-            observedCalls.incrementAndGet();
-          }
-          return json.createObjectNode();
-        });
+    // Answers at once; MetaCountingParams counts the request contexts built for it.
+    methods.register("test/counted", (params, ctx, sink) -> json.createObjectNode());
     methods.register(
         "test/boom",
         (params, ctx, sink) -> {
@@ -462,6 +477,21 @@ final class ObservedServer {
     engine.handle(new JsonRpcRequest(id, method, json.readTree(params)), ctx, sink);
     assertThat(sink.responses()).hasSize(1);
     return sink.responses().get(0);
+  }
+
+  /**
+   * Sends {@code test/counted} with params that count their {@code _meta} reads, and returns how
+   * many request contexts the engine built for it.
+   */
+  int contextsBuiltForCounted() {
+    MetaCountingParams params = new MetaCountingParams();
+    RecordingSink sink = new RecordingSink();
+    engine.handle(
+        new JsonRpcRequest(json.getNodeFactory().numberNode(7), "test/counted", params),
+        client(PLAIN),
+        sink);
+    assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+    return params.metaReads.get();
   }
 
   /** Sends one request and returns its result. */
