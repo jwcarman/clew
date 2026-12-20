@@ -1,24 +1,28 @@
 # Native Image
 
-A clew application builds as a GraalVM native image, over HTTP and over stdio. CI builds four
-images every week and on demand (Liberica NIK 25), not on pull requests or pushes: the conformance
-app, against which the full MCP conformance suite runs; a secured app with OAuth2, method
-security, validation, prompts, tasks and Actuator, once on JDBC and once on Redis; and a stdio
-app, driven as a subprocess.
+A clew application builds as a GraalVM native image, over HTTP and over stdio. CI runs five legs
+every week and on demand (Liberica NIK 25), not on pull requests or pushes: the conformance app,
+against which the full MCP conformance suite runs; a secured app with OAuth2, method security,
+validation, prompts, tasks and Actuator, once on JDBC and once on Redis; a stdio app, driven as a
+subprocess; and clew everything, whose HTTP and stdio images run the same tests as its JVM build.
 
-Contributors run the same four legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
+Contributors run the same five legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
 Node.js LTS with [mise](https://mise.jdx.dev) (never touching your mise config), builds the images,
 runs each against its tests (the redis leg starts a `redis:8-alpine` container, which needs Docker)
-and prints a table of results, test counts, build times and binary sizes. Logs are in
+and prints a table of results, test counts, build times and binary sizes. The `everything` leg
+then starts each of its two apps three times on the JVM (`java -jar`) and three times native, and
+prints a second table: the median startup (launch to the first `server/discover` reply over
+stdio, or the first 200 over HTTP) and the median peak RSS, for each. Logs are in
 `target/native-acceptance/`. Its options:
 
 | Option | Does |
 |---|---|
-| `--leg <name>` | Runs only that leg; repeatable. The legs are `conformance`, `jdbc`, `redis` and `stdio`; all four run by default |
+| `--leg <name>` | Runs only that leg; repeatable. The legs are `conformance`, `jdbc`, `redis`, `stdio` and `everything`; all five run by default |
 | `--host <ssh-host>` | Runs the committed `HEAD` on another machine, over a git bundle and a throwaway clone that is deleted afterwards. The working tree must be clean, and the remote needs git, mise and, for the redis leg, Docker |
-| `--no-mise` | Uses the `native-image`, Java and `npx` already on the path instead of mise's toolchain, for CI runners that install GraalVM and Node.js themselves |
+| `--no-mise` | Uses the `native-image`, Java and `npx` already on the path instead of mise's toolchain, for CI runners that install GraalVM and Node.js themselves (only the conformance leg needs `npx`) |
 
-Set `CLEW_CONFORMANCE_PORT` or `CLEW_SMOKE_PORT` when the default ports are taken.
+Set `CLEW_CONFORMANCE_PORT`, `CLEW_SMOKE_PORT` or `CLEW_EVERYTHING_PORT` (default 8098) when the
+default ports are taken.
 
 Build with Spring Boot's `native` profile. With `spring-boot-starter-parent` as the parent:
 

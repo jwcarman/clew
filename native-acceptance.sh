@@ -16,28 +16,33 @@
 #
 
 # clew's native acceptance suite: builds each GraalVM native image and runs it against the tests
-# its JVM build passes. The same four legs run weekly in .github/workflows/native.yml.
+# its JVM build passes. The same five legs run weekly in .github/workflows/native.yml.
 #
 #   conformance  the conformance app, against the full MCP conformance suite
 #   jdbc         the secured smoke app on the JDBC task store (in-memory H2)
 #   redis        the secured smoke app on the Redis task store (a redis:8-alpine container the
 #                script starts as clew-acceptance-redis on port 6390, and stops on exit)
 #   stdio        the stdio app, driven as a subprocess by StdioProcessIT
+#   everything   clew everything over HTTP (EverythingHttpRemoteIT against the binary on port
+#                8098) and over stdio (EverythingStdioIT); then each app's startup and peak RSS,
+#                on the JVM and native, median of three runs
 #
-# Usage: ./native-acceptance.sh [--leg conformance|jdbc|redis|stdio]... [--host <ssh-host>] [--no-mise]
+# Usage: ./native-acceptance.sh [--leg conformance|jdbc|redis|stdio|everything]... [--host <ssh-host>] [--no-mise]
 #
-#   --leg <name>   Run only this leg; repeatable. All four legs run by default.
+#   --leg <name>   Run only this leg; repeatable. All five legs run by default.
 #   --host <host>  Run on another machine over ssh (key-based: BatchMode is on). The committed
 #                  HEAD travels as a git bundle, which is cloned into a temporary directory under
 #                  the remote home and deleted afterwards. The working tree must be clean. The
 #                  remote needs git, mise and, for the redis leg, docker.
 #   --no-mise      Use the native-image, Java and npx already on the path instead of mise's
-#                  toolchain. For CI, whose runners install GraalVM and Node.js themselves.
+#                  toolchain. For CI, whose runners install GraalVM and Node.js themselves. npx is
+#                  needed only for the conformance leg.
 #
 # Needs mise (the toolchain is Liberica NIK 25 and Node.js LTS, installed by mise but never written
-# into any mise config), curl, openssl, and, for the redis leg, a running Docker daemon. Network
-# access is needed the first time. One log per leg lands in target/native-acceptance/. Set
-# CLEW_CONFORMANCE_PORT (default 8081) or CLEW_SMOKE_PORT (default 8092) when those ports are taken.
+# into any mise config), curl, openssl, perl, and, for the redis leg, a running Docker daemon.
+# Network access is needed the first time. One log per leg lands in target/native-acceptance/. Set
+# CLEW_CONFORMANCE_PORT (default 8081), CLEW_SMOKE_PORT (default 8092) or CLEW_EVERYTHING_PORT
+# (default 8098) when those ports are taken.
 #
 # The reactor modules the legs need are installed once (clean, no tests) into target/native-m2,
 # never into ~/.m2; each leg then builds its own image with -Pnative and no -am. Exits non-zero if any leg fails.
@@ -49,7 +54,7 @@ NODE_SPEC="node@lts"
 REDIS_NAME="clew-acceptance-redis"
 REDIS_PORT=6390
 REDIS_IMAGE="redis:8-alpine"
-ALL_LEGS=(conformance jdbc redis stdio)
+ALL_LEGS=(conformance jdbc redis stdio everything)
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 ROOT="$(dirname "${SELF}")"
@@ -73,8 +78,8 @@ while [[ $# -gt 0 ]]; do
     --leg)
       [[ $# -ge 2 ]] || die "--leg needs a value"
       case "$2" in
-        conformance | jdbc | redis | stdio) LEGS+=("$2") ;;
-        *) die "unknown leg '$2' (conformance, jdbc, redis or stdio)" ;;
+        conformance | jdbc | redis | stdio | everything) LEGS+=("$2") ;;
+        *) die "unknown leg '$2' (conformance, jdbc, redis, stdio or everything)" ;;
       esac
       shift 2
       ;;
@@ -175,6 +180,7 @@ if [[ "${USE_MISE}" == true && -z "${CLEW_NATIVE_ACCEPTANCE_IN_MISE:-}" ]]; then
   command -v mise >/dev/null 2>&1 || missing+=("mise (https://mise.jdx.dev)")
   command -v curl >/dev/null 2>&1 || missing+=("curl")
   command -v openssl >/dev/null 2>&1 || missing+=("openssl")
+  command -v perl >/dev/null 2>&1 || missing+=("perl")
   if has_leg redis; then
     if ! command -v docker >/dev/null 2>&1; then
       missing+=("docker (the redis leg starts ${REDIS_IMAGE})")
@@ -193,9 +199,11 @@ if [[ "${USE_MISE}" == true && -z "${CLEW_NATIVE_ACCEPTANCE_IN_MISE:-}" ]]; then
   exec mise exec "${JAVA_SPEC}" "${NODE_SPEC}" -- bash "${SELF}" ${ARGS[@]+"${ARGS[@]}"}
 fi
 command -v native-image >/dev/null 2>&1 || die "native-image is not on the path (a GraalVM JDK is required)"
-command -v npx >/dev/null 2>&1 || die "npx is not on the path (Node.js is required)"
+if has_leg conformance; then
+  command -v npx >/dev/null 2>&1 || die "npx is not on the path (the conformance leg needs Node.js)"
+fi
 if [[ "${USE_MISE}" == false ]]; then
-  for tool in curl openssl; do
+  for tool in curl openssl perl; do
     command -v "${tool}" >/dev/null 2>&1 || die "${tool} is required"
   done
   if has_leg redis && ! docker info >/dev/null 2>&1; then
@@ -213,6 +221,9 @@ OUT="${ROOT}/target/native-acceptance"
 export MAVEN_ARGS="-Dmaven.repo.local=${ROOT}/target/native-m2 -Dmaven.repo.local.tail=${HOME}/.m2/repository${MAVEN_ARGS:+ ${MAVEN_ARGS}}"
 INSTALL_TMP="$(mktemp)"
 REDIS_STARTED=false
+# The everything leg's HTTP binary, and the process a measurement started, while they run.
+EVERYTHING_PID=""
+MEASURE_PID=""
 RES_LEG=()
 RES_STATUS=()
 RES_TESTS=()
@@ -222,6 +233,13 @@ RES_SIZE=()
 # shellcheck disable=SC2329 # invoked through the trap
 cleanup() {
   rm -f "${INSTALL_TMP}"
+  local pid
+  for pid in "${EVERYTHING_PID}" "${MEASURE_PID}"; do
+    if [[ -n "${pid}" ]]; then
+      pkill -9 -P "${pid}" 2>/dev/null || true
+      kill -9 "${pid}" 2>/dev/null || true
+    fi
+  done
   if [[ "${REDIS_STARTED}" == true ]]; then
     docker stop "${REDIS_NAME}" >/dev/null 2>&1 || true
     REDIS_STARTED=false
@@ -353,6 +371,292 @@ leg_stdio() {
   return "${status}"
 }
 
+# ---------------------------------------------------------------------------------------------
+# The everything leg: two images, their tests, then JVM-vs-native startup and peak RSS.
+# ---------------------------------------------------------------------------------------------
+EVERYTHING_HTTP="examples/everything/everything-http"
+EVERYTHING_STDIO="examples/everything/everything-stdio"
+EVERYTHING_PORT="${CLEW_EVERYTHING_PORT:-8098}"
+EVERYTHING_DISCOVER_URL="http://127.0.0.1:${EVERYTHING_PORT}/mcp"
+PROTOCOL_VERSION="2026-07-28"
+DISCOVER_REQUEST="{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"${PROTOCOL_VERSION}\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+JVM_LOG_FLAGS=(-Xlog:disable -Xlog:all=warning:stderr)
+READY_TIMEOUT_SECONDS=60
+STOP_TIMEOUT_SECONDS=30
+MEASURE_RUNS=3
+# Filled by leg_everything for run_leg and the summary.
+LEG_TESTS=""
+LEG_SIZE=""
+MEASURED=""
+MEDIAN_STARTUP=""
+MEDIAN_RSS=""
+PERF_APP=()
+PERF_JVM_STARTUP=()
+PERF_NATIVE_STARTUP=()
+PERF_JVM_RSS=()
+PERF_NATIVE_RSS=()
+
+# Milliseconds since the epoch: bash 5's clock if there is one, else perl's (macOS ships bash 3.2).
+now_ms() {
+  if [[ -n "${EPOCHREALTIME:-}" ]]; then
+    local micros="${EPOCHREALTIME/[.,]/}"
+    echo $((micros / 1000))
+  else
+    perl -MTime::HiRes=time -e 'printf "%d\n", time() * 1000'
+  fi
+}
+
+# Prints the HTTP status of a server/discover request, or 000 if nothing answered.
+discover_status() {
+  curl -s -o /dev/null -w '%{http_code}' --max-time 2 -X POST "${EVERYTHING_DISCOVER_URL}" \
+    -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+    -H "MCP-Protocol-Version: ${PROTOCOL_VERSION}" -H 'Mcp-Method: server/discover' \
+    -d "${DISCOVER_REQUEST}" || true
+}
+
+# Waits until the process is answering server/discover with 200; fails if it exits first or
+# takes longer than READY_TIMEOUT_SECONDS.
+await_discover() {
+  local pid="$1" deadline=$((SECONDS + READY_TIMEOUT_SECONDS))
+  until [[ "$(discover_status)" == 200 ]]; do
+    kill -0 "${pid}" 2>/dev/null || { echo "The server exited during startup." >&2; return 1; }
+    ((SECONDS < deadline)) || { echo "No 200 on server/discover after ${READY_TIMEOUT_SECONDS}s." >&2; return 1; }
+  done
+}
+
+# Waits up to STOP_TIMEOUT_SECONDS for the process to exit, and kills it (and its children) if it
+# has not: a hung shutdown must not hang the run, nor pass unnoticed.
+await_exit() {
+  local pid="$1" _
+  for _ in $(seq 1 $((STOP_TIMEOUT_SECONDS * 10))); do
+    kill -0 "${pid}" 2>/dev/null || break
+    sleep 0.1
+  done
+  if kill -0 "${pid}" 2>/dev/null; then
+    echo "The server did not exit within ${STOP_TIMEOUT_SECONDS}s; killed it." >&2
+    pkill -9 -P "${pid}" 2>/dev/null || true
+    kill -9 "${pid}" 2>/dev/null || true
+    wait "${pid}" 2>/dev/null || true
+    return 1
+  fi
+  wait "${pid}" 2>/dev/null || true
+}
+
+# Sends SIGTERM to the process, or with "timed", to the child /usr/bin/time runs; then await_exit.
+stop_process() {
+  local pid="$1" target="$1"
+  if [[ "${2:-}" == timed ]]; then
+    target="$(pgrep -P "${pid}" || true)"
+  fi
+  [[ -z "${target}" ]] || kill "${target}" 2>/dev/null || true
+  await_exit "${pid}"
+}
+
+# "timed" on macOS, where a measured process runs under /usr/bin/time -l; empty elsewhere.
+timed() {
+  if on_macos; then
+    echo timed
+  fi
+}
+
+# Peak RSS in KiB: from /proc while the process runs (Linux), or from /usr/bin/time -l's report
+# in the file after it exits (macOS, where it is in bytes).
+peak_rss_proc() {
+  awk '/^VmHWM:/ { print $2 }' "/proc/$1/status" 2>/dev/null || true
+}
+peak_rss_time() {
+  awk '/maximum resident set size/ { printf "%d\n", $1 / 1024 }' "$1"
+}
+
+on_macos() {
+  [[ "$(uname -s)" == Darwin ]]
+}
+
+# Starts a stdio server, sends server/discover, and sets MEASURED to "<startup ms> <peak RSS KiB>":
+# launch to the reply, and the peak over the run (it exits when its standard input closes). The
+# measure functions set globals rather than print, so they run in this shell, and the cleanup trap
+# sees MEASURE_PID.
+measure_stdio() {
+  local dir start end line rss="" status=0
+  dir="$(mktemp -d)"
+  mkfifo "${dir}/in" "${dir}/out"
+  start="$(now_ms)"
+  if on_macos; then
+    /usr/bin/time -l "$@" <"${dir}/in" >"${dir}/out" 2>"${dir}/err" &
+  else
+    "$@" <"${dir}/in" >"${dir}/out" 2>"${dir}/err" &
+  fi
+  MEASURE_PID=$!
+  exec 7>"${dir}/in" 8<"${dir}/out"
+  printf '%s\n' "${DISCOVER_REQUEST}" >&7
+  if read -r -t "${READY_TIMEOUT_SECONDS}" line <&8 && [[ "${line}" == *'"result"'* ]]; then
+    end="$(now_ms)"
+    on_macos || rss="$(peak_rss_proc "${MEASURE_PID}")"
+  else
+    echo "No server/discover reply from: $*" >&2
+    status=1
+  fi
+  # Closing standard input stops a stdio server; one that did not answer is stopped with SIGTERM.
+  exec 7>&- 8<&-
+  if [[ ${status} -eq 0 ]]; then
+    await_exit "${MEASURE_PID}" || status=1
+  else
+    stop_process "${MEASURE_PID}" "$(timed)" || true
+  fi
+  MEASURE_PID=""
+  on_macos && rss="$(peak_rss_time "${dir}/err")"
+  cat "${dir}/err" >&2
+  rm -rf "${dir}"
+  [[ ${status} -eq 0 && -n "${rss}" ]] || return 1
+  MEASURED="$((end - start)) ${rss}"
+}
+
+# Starts an HTTP server on EVERYTHING_PORT and sets MEASURED to "<startup ms> <peak RSS KiB>":
+# launch to the first 200 on server/discover, and the peak until it is stopped with SIGTERM.
+measure_http() {
+  local dir start end rss="" status=0
+  dir="$(mktemp -d)"
+  start="$(now_ms)"
+  if on_macos; then
+    /usr/bin/time -l "$@" --server.port="${EVERYTHING_PORT}" --server.address=127.0.0.1 >"${dir}/log" 2>&1 &
+  else
+    "$@" --server.port="${EVERYTHING_PORT}" --server.address=127.0.0.1 >"${dir}/log" 2>&1 &
+  fi
+  MEASURE_PID=$!
+  if await_discover "${MEASURE_PID}"; then
+    end="$(now_ms)"
+    on_macos || rss="$(peak_rss_proc "${MEASURE_PID}")"
+  else
+    status=1
+  fi
+  stop_process "${MEASURE_PID}" "$(timed)" || status=1
+  MEASURE_PID=""
+  on_macos && rss="$(peak_rss_time "${dir}/log")"
+  cat "${dir}/log" >&2
+  rm -rf "${dir}"
+  [[ ${status} -eq 0 && -n "${rss}" ]] || return 1
+  MEASURED="$((end - start)) ${rss}"
+}
+
+# Prints the median of its arguments.
+median() {
+  printf '%s\n' "$@" | sort -n | sed -n "$((($# + 1) / 2))p"
+}
+
+# Runs one measurement MEASURE_RUNS times and sets MEDIAN_STARTUP ("<ms> ms") and MEDIAN_RSS
+# ("<MiB> MiB"); both are a dash if any run failed. A failure is logged and never fails the leg: the
+# numbers are reported, not asserted.
+measure_median() {
+  local kind="$1" run ok startups=() rsss=()
+  shift
+  MEDIAN_STARTUP="-"
+  MEDIAN_RSS="-"
+  for run in $(seq 1 "${MEASURE_RUNS}"); do
+    echo "-- measure ${kind} run ${run}: $*" >>"${LOG}"
+    MEASURED=""
+    ok=false
+    case "${kind}" in
+      http) if measure_http "$@" 2>>"${LOG}"; then ok=true; fi ;;
+      stdio) if measure_stdio "$@" 2>>"${LOG}"; then ok=true; fi ;;
+    esac
+    if [[ "${ok}" != true ]]; then
+      echo "-- measurement failed: $*" >>"${LOG}"
+      return 0
+    fi
+    echo "-- ${MEASURED% *} ms, ${MEASURED#* } KiB" >>"${LOG}"
+    startups+=("${MEASURED% *}")
+    rsss+=("${MEASURED#* }")
+  done
+  MEDIAN_STARTUP="$(median "${startups[@]}") ms"
+  MEDIAN_RSS="$(($(median "${rsss[@]}") / 1024)) MiB"
+}
+
+# Records one app's JVM and native medians for the summary.
+measure_app() {
+  local app="$1" kind="$2" jar="$3" binary="$4"
+  PERF_APP+=("${app}")
+  measure_median "${kind}" java "${JVM_LOG_FLAGS[@]}" -jar "${jar}"
+  PERF_JVM_STARTUP+=("${MEDIAN_STARTUP}")
+  PERF_JVM_RSS+=("${MEDIAN_RSS}")
+  measure_median "${kind}" "${binary}"
+  PERF_NATIVE_STARTUP+=("${MEDIAN_STARTUP}")
+  PERF_NATIVE_RSS+=("${MEDIAN_RSS}")
+}
+
+# Adds "passed/run" counts; fails (printing the sum so far) when either has no tests.
+add_counts() {
+  local a="$1" b="$2"
+  if [[ "${a}" != */* || "${b}" != */* || "${a#*/}" -eq 0 || "${b#*/}" -eq 0 ]]; then
+    return 1
+  fi
+  printf '%d/%d' $((${a%/*} + ${b%/*})) $((${a#*/} + ${b#*/}))
+}
+
+# Prints the failsafe counts of the log lines from line $1 on.
+counts_since() {
+  local part
+  part="$(mktemp)"
+  tail -n +"$1" "${LOG}" >"${part}"
+  surefire_counts "${part}"
+  rm -f "${part}"
+}
+
+leg_everything() {
+  local http_binary="${ROOT}/${EVERYTHING_HTTP}/target/clew-everything-http"
+  local stdio_binary="${ROOT}/${EVERYTHING_STDIO}/target/clew-everything-stdio"
+  local start=${SECONDS} status=0 from stdio_counts http_counts http_jars stdio_jars
+  LEG_BINARY=""
+
+  # stdio: the image is built in package and EverythingStdioIT runs against it in the same command.
+  from=$(($(wc -l <"${LOG}") + 1))
+  logged ./mvnw -B -Pnative -pl "${EVERYTHING_STDIO}" clean verify -Dit.test=EverythingStdioIT -Dtest=none \
+    -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false \
+    -Dexamples.skipITs=false -Dclew.everything.stdio.command="${stdio_binary}" || status=1
+  stdio_counts="$(counts_since "${from}")"
+
+  # HTTP: build the image, start it, run EverythingHttpRemoteIT against it, stop it.
+  logged ./mvnw -B -Pnative -pl "${EVERYTHING_HTTP}" clean package -DskipTests || status=1
+  LEG_BUILD=$(duration $((SECONDS - start)))
+  http_counts="-"
+  if [[ -x "${http_binary}" ]]; then
+    if [[ "$(discover_status)" != 000 ]]; then
+      echo "Port ${EVERYTHING_PORT} is already in use; stop whatever is listening there first." >>"${LOG}"
+      status=1
+    else
+      "${http_binary}" --server.port="${EVERYTHING_PORT}" --server.address=127.0.0.1 \
+        >"${OUT}/everything-http-app.log" 2>&1 &
+      EVERYTHING_PID=$!
+      if await_discover "${EVERYTHING_PID}" 2>>"${LOG}"; then
+        from=$(($(wc -l <"${LOG}") + 1))
+        logged ./mvnw -B -pl "${EVERYTHING_HTTP}" verify -Dit.test=EverythingHttpRemoteIT -Dtest=none \
+          -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false \
+          -Dexamples.skipITs=false -Dclew.everything.http.url="${EVERYTHING_DISCOVER_URL}" || status=1
+        http_counts="$(counts_since "${from}")"
+      else
+        status=1
+      fi
+      stop_process "${EVERYTHING_PID}" 2>>"${LOG}" || status=1
+      EVERYTHING_PID=""
+    fi
+  fi
+
+  LEG_SIZE="http $(size_of "${http_binary}"), stdio $(size_of "${stdio_binary}")"
+  echo "-- tests: http ${http_counts}, stdio ${stdio_counts}" >>"${LOG}"
+  if ! LEG_TESTS="$(add_counts "${http_counts}" "${stdio_counts}")"; then
+    echo "-- a module ran no tests (http ${http_counts}, stdio ${stdio_counts})" >>"${LOG}"
+    LEG_TESTS="http ${http_counts}, stdio ${stdio_counts}"
+    status=1
+  fi
+  [[ ${status} -eq 0 ]] || return 1
+
+  # JVM against native, after the tests: the executable jars come from the same builds.
+  http_jars=("${ROOT}/${EVERYTHING_HTTP}"/target/example-everything-http-*.jar)
+  stdio_jars=("${ROOT}/${EVERYTHING_STDIO}"/target/example-everything-stdio-*.jar)
+  echo "== everything: measuring JVM against native (${MEASURE_RUNS} runs each)"
+  measure_app http http "${http_jars[0]}" "${http_binary}"
+  measure_app stdio stdio "${stdio_jars[0]}" "${stdio_binary}"
+}
+
 # conformance: passed/total over the active and draft passes ("Total: N passed, M failed") and the
 # tasks scenarios ("Passed: n/m, ..."). Failures the expected-failures files list count as failed.
 conformance_counts() {
@@ -369,24 +673,33 @@ run_leg() {
   : >"${LOG}"
   LEG_BUILD="-"
   LEG_BINARY=""
+  LEG_TESTS=""
+  LEG_SIZE=""
   echo "== ${leg}: building and testing (log: ${LOG})"
   case "${leg}" in
     conformance) leg_conformance || status=$? ;;
     jdbc) leg_smoke jdbc || status=$? ;;
     redis) leg_smoke redis || status=$? ;;
     stdio) leg_stdio || status=$? ;;
+    everything) leg_everything || status=$? ;;
     *) die "unknown leg ${leg}" ;;
   esac
   local counts
   if [[ "${leg}" == conformance ]]; then
     counts="$(conformance_counts "${LOG}")"
+  elif [[ -n "${LEG_TESTS}" ]]; then
+    counts="${LEG_TESTS}"
   else
     counts="$(surefire_counts "${LOG}")"
   fi
   RES_LEG+=("${leg}")
   RES_BUILD+=("${LEG_BUILD}")
   RES_TESTS+=("${counts}")
-  RES_SIZE+=("$(size_of "${LEG_BINARY}")")
+  if [[ -n "${LEG_SIZE}" ]]; then
+    RES_SIZE+=("${LEG_SIZE}")
+  else
+    RES_SIZE+=("$(size_of "${LEG_BINARY}")")
+  fi
   if [[ ${status} -eq 0 ]]; then
     RES_STATUS+=("PASS")
   else
@@ -403,6 +716,7 @@ MODULES=()
 has_leg conformance && MODULES+=(clew-conformance)
 { has_leg jdbc || has_leg redis; } && MODULES+=(clew-native-smoke)
 has_leg stdio && MODULES+=(clew-stdio-it)
+has_leg everything && MODULES+=(examples/everything/everything-http examples/everything/everything-stdio)
 PL="$(IFS=,; echo "${MODULES[*]}")"
 
 native_image_version="$(native-image --version | head -n 1)"
@@ -443,7 +757,17 @@ for i in "${!RES_LEG[@]}"; do
     "${RES_BUILD[$i]}" "${RES_SIZE[$i]}"
   [[ "${RES_STATUS[$i]}" == PASS ]] || failed=1
 done
+if [[ ${#PERF_APP[@]} -gt 0 ]]; then
+  echo
+  echo "  everything, JVM against native (median of ${MEASURE_RUNS} runs)"
+  printf '  %-6s %-12s %-15s %-9s %s\n' "App" "JVM startup" "Native startup" "JVM RSS" "Native RSS"
+  for i in "${!PERF_APP[@]}"; do
+    printf '  %-6s %-12s %-15s %-9s %s\n' "${PERF_APP[$i]}" "${PERF_JVM_STARTUP[$i]}" \
+      "${PERF_NATIVE_STARTUP[$i]}" "${PERF_JVM_RSS[$i]}" "${PERF_NATIVE_RSS[$i]}"
+  done
+  echo "  (startup: launch to the first server/discover reply, over stdio, or 200, over HTTP; RSS: peak resident set.)"
+fi
 echo
 echo "  Logs: ${OUT}"
-echo "  (stdio's build time includes its subprocess tests; conformance counts include the failures its expected-failures files list.)"
+echo "  (stdio's and everything's build times include their tests; conformance counts include the failures its expected-failures files list.)"
 exit "${failed}"

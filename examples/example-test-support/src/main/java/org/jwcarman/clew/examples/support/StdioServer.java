@@ -210,6 +210,11 @@ public final class StdioServer {
     }
   }
 
+  /** Asks the process to stop, as a client or a terminal does: SIGTERM on Unix. */
+  public void terminate() {
+    process.destroy();
+  }
+
   /** Stops the process and its descendants at once; for a test's cleanup. */
   public void kill() {
     killed = true;

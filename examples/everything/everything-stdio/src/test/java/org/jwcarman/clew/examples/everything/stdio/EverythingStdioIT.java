@@ -49,6 +49,7 @@ class EverythingStdioIT {
   private static final Set<String> TERMINAL = Set.of("completed", "failed", "cancelled");
   private static final Duration TASK_DEADLINE = Duration.ofSeconds(60);
   private static final Duration SHUTDOWN_GRACE = Duration.ofSeconds(10);
+  private static final Duration SIGTERM_DEADLINE = Duration.ofSeconds(2);
 
   private StdioServer server;
   private int nextId = 1;
@@ -133,6 +134,16 @@ class EverythingStdioIT {
 
       await().atMost(SHUTDOWN_GRACE).until(() -> !server.alive());
       assertThat(server.awaitExit()).isZero();
+    }
+
+    @Test
+    void exits_promptly_on_sigterm() {
+      launch();
+      server.result(send("tools/list", JSON.createObjectNode()));
+
+      server.terminate();
+
+      await().atMost(SIGTERM_DEADLINE).until(() -> !server.alive());
     }
   }
 

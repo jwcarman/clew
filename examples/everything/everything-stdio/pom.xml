@@ -49,11 +49,6 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.jwcarman.clew</groupId>
-            <artifactId>clew-model</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
             <groupId>org.awaitility</groupId>
             <artifactId>awaitility</artifactId>
             <scope>test</scope>
@@ -68,9 +63,84 @@
     <build>
         <plugins>
             <plugin>
+                <!-- An executable jar, for java -jar. -->
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- The classes, not the repackaged jar (whose classes sit under BOOT-INF), so
+                     EverythingStdioIT can launch the app from its own classpath. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+                </configuration>
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <!-- The native stdio image (native-acceptance.sh's everything leg): Spring AOT, then a
+                 GraalVM native image named clew-everything-stdio, built in package so
+                 EverythingStdioIT runs against it in integration-test. No native-image flag is
+                 needed; one would go in META-INF/native-image/org.jwcarman.clew/
+                 example-everything-stdio/native-image.properties, not here, so the container
+                 build uses it too. -->
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>process-aot</id>
+                                <goals>
+                                    <goal>process-aot</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <!-- -Pnative runs EverythingStdioIT against the image only: a run that
+                             fell back to the JVM would pass and prove nothing about native. -->
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <clew.everything.stdio.command>${project.build.directory}/clew-everything-stdio</clew.everything.stdio.command>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <configuration>
+                            <imageName>clew-everything-stdio</imageName>
+                            <!-- The classes, not the repackaged jar (whose classes sit under
+                                 BOOT-INF), as Spring Boot's own native profile does. -->
+                            <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>build-native</id>
+                                <goals>
+                                    <goal>compile-no-fork</goal>
+                                </goals>
+                                <phase>package</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

@@ -63,9 +63,63 @@
     <build>
         <plugins>
             <plugin>
+                <!-- An executable jar, for java -jar. -->
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <!-- The native HTTP image (native-acceptance.sh's everything leg): Spring AOT, then a
+                 GraalVM native image named clew-everything-http, built in package. The leg starts
+                 it and runs EverythingHttpRemoteIT against it. No native-image flag is needed;
+                 one would go in META-INF/native-image/org.jwcarman.clew/example-everything-http/
+                 native-image.properties, not here, so the container build uses it too. -->
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>process-aot</id>
+                                <goals>
+                                    <goal>process-aot</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <configuration>
+                            <imageName>clew-everything-http</imageName>
+                            <!-- The classes, not the repackaged jar (whose classes sit under
+                                 BOOT-INF), as Spring Boot's own native profile does. -->
+                            <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>build-native</id>
+                                <goals>
+                                    <goal>compile-no-fork</goal>
+                                </goals>
+                                <phase>package</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
