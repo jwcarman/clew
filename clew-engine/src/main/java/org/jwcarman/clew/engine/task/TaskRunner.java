@@ -85,8 +85,9 @@ import tools.jackson.databind.node.ObjectNode;
  * WARN. A node whose registry lacks the task's tool runs nothing of it: it stores an answer to the
  * task with no lease, as a full node does, and claims nothing, so a node of an older version in a
  * rolling deploy neither ends nor loses a task a newer node can run. A task whose lease expired
- * under the FAIL policy is claimed like any other, by a node with room and the tool, and that claim
- * fails it as lost instead of running it.
+ * under the FAIL policy is failed by any node, with the tool or without it and full or not: its
+ * execution is lost whichever node notices, so the node claims it, on no slot, and fails it under
+ * that claim.
  *
  * <p>A task is started at most {@link TaskSettings#maxAttempts()} times: its first execution
  * counts, and so does each start after it had run, which the store counts in {@link
@@ -330,16 +331,16 @@ public final class TaskRunner implements AutoCloseable {
   /**
    * Takes over a working task whose lease has expired. With {@link TakeoverPolicy#RESUME} this node
    * claims the lease atomically and runs the task again, replaying its journal; with {@link
-   * TakeoverPolicy#FAIL} it claims the lease the same way, on a slot of its own like any claim, and
-   * then fails the task under it with {@code -32603 "Task execution was lost"}, freeing the slot. A
-   * failure the store refuses or throws on leaves the task to the claimed lease: once that expires,
-   * the next read claims it again and fails it as lost. A working task with no lease was never
-   * started, so nothing was lost: it is claimed and run whatever its policy. A task with a live
-   * lease, one not working, one running here, or one claimed first by another node is left alone,
-   * and so is a task to claim while this node is at its cap or lacks the task's tool. A takeover is
-   * logged at INFO and a failure by policy at WARN, each naming the previous lease's owner and how
-   * long ago it expired. A takeover of an expired lease past {@link TaskSettings#maxAttempts()}
-   * fails the task instead of running it, logged at WARN.
+   * TakeoverPolicy#FAIL} it claims the lease the same way, on no slot and with no tool, and then
+   * fails the task under it with {@code -32603 "Task execution was lost"}, whether or not this node
+   * is full or has the tool. A failure the store refuses or throws on leaves the task to the
+   * claimed lease: once that expires, the next read claims it again and fails it as lost. A working
+   * task with no lease was never started, so nothing was lost: it is claimed and run whatever its
+   * policy. A task with a live lease, one not working, one running here, or one claimed first by
+   * another node is left alone, and so is a task to run while this node is at its cap or lacks the
+   * task's tool. A takeover is logged at INFO and a failure by policy at WARN, each naming the
+   * previous lease's owner and how long ago it expired. A takeover of an expired lease past {@link
+   * TaskSettings#maxAttempts()} fails the task instead of running it, logged at WARN.
    *
    * <p>The read may be stale: since it, another node may have claimed the task, run it and been
    * lost. Whether this node's claim took over an expired lease is therefore decided by the store's
@@ -360,6 +361,12 @@ public final class TaskRunner implements AutoCloseable {
     String taskId = read.taskId();
     if (closed.get() || !abandoned(read, now) || runsHere(taskId)) {
       return Optional.empty();
+    }
+    // FAIL applies only to a lease that expired: an execution existed and was lost, whichever node
+    // notices, so failing it needs neither a slot nor the tool. A task with no lease is waiting for
+    // room, so it is claimed like any other whatever its policy.
+    if (read.lease() != null && read.request().onTakeover() == TakeoverPolicy.FAIL) {
+      return failLost(read, workFor, now);
     }
     TaskWork work = workOf(read, workFor);
     if (work == null) {
@@ -387,6 +394,50 @@ public final class TaskRunner implements AutoCloseable {
         tookOver,
         work,
         task -> claimed(read, tookOver.test(task), now));
+  }
+
+  /**
+   * Takes over a FAIL-policy task whose lease the read showed expired, and fails it as lost under
+   * the lease just claimed. The claim takes no slot and asks for no tool, so any node fails the
+   * task, full or without the tool, and its running count is left as it was. A claim that took over
+   * nothing (since the read, the task was resumed with no lease, waiting for room) runs the task
+   * like any claim if this node has the tool and room; otherwise the lease just claimed lapses,
+   * logged at WARN.
+   */
+  private Optional<TaskRecord> failLost(
+      TaskRecord read, Function<String, TaskWork> workFor, Instant now) {
+    String taskId = read.taskId();
+    Lease lease = newLease(taskId, now);
+    TaskRecord task;
+    try {
+      task = acquired(taskId, () -> store.claim(taskId, lease, now), lease).orElse(null);
+    } finally {
+      // No slot was taken, so no release forgets the lease end newLease recorded.
+      forgetIdleLeaseEnd(taskId);
+    }
+    if (task == null) {
+      return Optional.empty();
+    }
+    if (task.attempts() > read.attempts()) {
+      return Optional.of(lostOnClaim(read, task));
+    }
+    TaskWork work = workOf(read, workFor);
+    if (work == null || !reserve()) {
+      LOG.warn(
+          "Task {} (tool '{}') was resumed with no lease since it was read, and node {} claimed it"
+              + " without the room or the tool to run it; its lease lapses",
+          TaskIds.shortId(taskId),
+          read.request().toolName(),
+          settings.nodeId());
+      return Optional.of(task);
+    }
+    return launch(
+        read,
+        () -> Optional.of(task),
+        lease,
+        claimed -> false,
+        work,
+        claimed -> claimed(read, false, now));
   }
 
   /**

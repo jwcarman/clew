@@ -224,17 +224,10 @@ class TaskTakeoverTest {
     @Test
     void fail_policy_marks_the_task_failed_with_execution_lost() {
       store.create(claimed(ID, NODE_A, TakeoverPolicy.FAIL));
-      AtomicBoolean ran = new AtomicBoolean();
+      AtomicBoolean asked = new AtomicBoolean();
       clock.advance(LEASE);
 
-      Optional<TaskRecord> taken =
-          nodeB.takeOverIfAbandoned(
-              stored(),
-              tool ->
-                  (task, ctx) -> {
-                    ran.set(true);
-                    return RESULT;
-                  });
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), never(asked));
 
       ObjectNode lost = JSON.createObjectNode();
       lost.put("code", -32603);
@@ -243,22 +236,22 @@ class TaskTakeoverTest {
       assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
       assertThat(stored().phase().outcome()).isEqualTo(lost);
       assertThat(stored().lease()).isNull();
-      assertThat(ran).isFalse();
+      assertThat(asked).isFalse();
       assertThat(threads.threads()).isEmpty();
     }
 
     @Test
-    void a_node_without_the_tool_leaves_a_lost_fail_policy_task_alone() {
-      // A FAIL-policy takeover is a claim like any other, so it needs the tool; a node with it
-      // fails the task.
+    void a_node_without_the_tool_still_fails_a_lost_fail_policy_task() {
+      // The execution is lost whichever node notices, so failing it needs no tool.
       store.create(claimed(ID, NODE_A, TakeoverPolicy.FAIL));
       clock.advance(LEASE);
-      TaskRecord before = stored();
 
-      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(before, tool -> null);
+      Optional<TaskRecord> taken = nodeB.takeOverIfAbandoned(stored(), tool -> null);
 
-      assertThat(taken).isEmpty();
-      assertThat(stored()).isEqualTo(before);
+      assertThat(taken).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().outcome().get("message").asString())
+          .isEqualTo("Task execution was lost");
       assertThat(threads.threads()).isEmpty();
     }
   }

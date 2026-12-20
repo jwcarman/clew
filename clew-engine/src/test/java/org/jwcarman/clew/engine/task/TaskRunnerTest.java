@@ -1858,18 +1858,21 @@ class TaskRunnerTest {
     }
 
     @Test
-    void a_full_node_leaves_a_lost_fail_policy_task_to_a_node_with_room()
+    void an_expired_lease_still_fails_a_fail_policy_task_on_a_full_node()
         throws InterruptedException {
-      // A FAIL-policy takeover claims on a slot like any other, so a full node claims nothing.
       fill();
-      TaskRecord lost = claimed(ID, NODE_B, TakeoverPolicy.FAIL);
-      store.create(lost);
+      store.create(claimed(ID, NODE_B, TakeoverPolicy.FAIL));
       clock.advance(LEASE);
 
-      assertThat(full.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT)).isEmpty();
+      assertThat(full.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT)).isPresent();
+      // The failure took no slot and freed none: the node is still full.
+      TaskRecord parked = full.handOff(unleased("task-3"), (t, ctx) -> RESULT);
 
-      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
-      assertThat(stored().lease()).isEqualTo(lost.lease());
+      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(stored().phase().statusMessage()).isEqualTo("Task execution was lost");
+      assertThat(stored().lease()).isNull();
+      assertThat(parked.lease()).isNull();
+      assertThat(threads.threads()).hasSize(1);
     }
 
     /** A handoff after {@code taking} finds a free slot: the new task runs under a live lease. */
@@ -3062,7 +3065,8 @@ class TaskRunnerTest {
         Optional<TaskRecord> after =
             single.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT);
         List<Write> calls = store.calls();
-        // The takeover's slot is freed, no more and no less: one execution fills the node.
+        // The takeover took no slot and freed none: the count is still 0, so one execution fills
+        // the node.
         TaskRecord running = single.handOff(unleased(OTHER), filling);
         filling.started.await();
         TaskRecord parked = single.handOff(unleased("task-3"), (task, ctx) -> RESULT);
@@ -3081,6 +3085,82 @@ class TaskRunnerTest {
         filling.release.countDown();
         single.close();
       }
+    }
+
+    @Test
+    void fail_policy_takeover_on_a_full_node_claims_then_settles_failed()
+        throws InterruptedException {
+      TaskRunner single = capped(1);
+      Blocking filling = new Blocking();
+      try {
+        single.handOff(unleased(OTHER), filling);
+        filling.started.await();
+        TaskRecord read = lostByNodeB();
+
+        Optional<TaskRecord> after = single.takeOverIfAbandoned(read, tool -> null);
+        List<Write> calls = store.calls();
+        // The count is still 1: the node is full, so a handoff runs nothing.
+        TaskRecord parked = single.handOff(unleased("task-3"), (task, ctx) -> RESULT);
+
+        assertThat(calls).containsExactly(Write.CLAIM, Write.SETTLE);
+        assertThat(store.settleLeases()).isEqualTo(store.claimLeases());
+        TaskRecord failed = stored();
+        assertThat(failed.phase().outcome()).isEqualTo(error(-32603, LOST));
+        assertThat(after).contains(failed);
+        assertThat(parked.lease()).isNull();
+      } finally {
+        filling.release.countDown();
+        single.close();
+      }
+    }
+
+    /**
+     * Reads the FAIL-policy task as lost by node B; then, before this node's claim, node B's
+     * execution asks for input under its expired lease and the answer resumes it with no lease, so
+     * the claim takes over nothing.
+     */
+    private TaskRecord readLostThenResumedWithNoLease() {
+      TaskRecord read = lostByNodeB();
+      Instant now = clock.instant();
+      Lease nodeB = read.lease();
+      assertThat(
+              store.awaitInput(
+                  ID, nodeB, "name", JSON.createObjectNode(), JSON.createArrayNode(), now))
+          .isTrue();
+      assertThat(store.resume(ID, TaskFixtures.ALICE, ANSWER, null, now)).isPresent();
+      return read;
+    }
+
+    @Test
+    void a_stale_read_of_a_task_resumed_with_no_lease_runs_it() throws InterruptedException {
+      TaskRecord read = readLostThenResumedWithNoLease();
+
+      Optional<TaskRecord> after = runner.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT);
+      threads.joinAll();
+
+      assertThat(after).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(stored().attempts()).isZero();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_stale_read_of_a_task_resumed_with_no_lease_without_the_tool_leaves_its_lease_to_lapse() {
+      TaskRecord read = readLostThenResumedWithNoLease();
+
+      Optional<TaskRecord> after = runner.takeOverIfAbandoned(read, tool -> null);
+
+      assertThat(after).isPresent();
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease().owner()).isEqualTo(NODE_A);
+      assertThat(threads.threads()).isEmpty();
+      assertThat(runner.trackedLeaseEnds()).isZero();
+      assertThat(warnings())
+          .singleElement()
+          .extracting(TaskRunnerTest::rendered)
+          .asString()
+          .contains("Task " + TaskIds.shortId(ID) + " (tool 'job')")
+          .contains("its lease lapses");
     }
 
     @Test
