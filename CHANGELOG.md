@@ -249,6 +249,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Error responses omit an unknown `id` and echo the request's `id` once the message has parsed.
   A plain JSON error is HTTP 400 for client errors (-32700, -32600, -32602, -32020, -32021,
   -32022), 404 for an unknown method (-32601) and 200 for the server's own errors.
+- One edge per transport for an exception that leaves the engine: over HTTP it goes to Spring MVC,
+  and an exception handler on clew's controller alone answers it with -32603 and the request's
+  `id`; over stdio the request thread writes that -32603 line. Both log it once at ERROR, and
+  neither answers a cancelled request. An `Error` is never caught.
 - Request envelope checks on the Streamable HTTP transport, all before dispatch: every request
   must carry `_meta` with `io.modelcontextprotocol/protocolVersion` and
   `io.modelcontextprotocol/clientCapabilities` (an object; `clientInfo` stays optional), and a

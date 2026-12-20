@@ -247,14 +247,17 @@ class TaskRunnerTest {
     }
   }
 
-  /** Waits until the thread is parked, as on a lock; fails if it never is. */
-  static void awaitWaiting(Thread thread) throws InterruptedException {
+  /**
+   * Waits until the thread is parked, as on a lock; fails if it never is. A thread's state has no
+   * signal to wait on, so this spins until it changes.
+   */
+  static void awaitWaiting(Thread thread) {
     long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
     while (thread.getState() != Thread.State.WAITING) {
       if (System.nanoTime() > deadline) {
         throw new AssertionError(thread.getName() + " never waited");
       }
-      Thread.sleep(1);
+      Thread.onSpinWait();
     }
   }
 
@@ -2013,19 +2016,6 @@ class TaskRunnerTest {
           .extracting(ILoggingEvent::getFormattedMessage)
           .asString()
           .contains("the next heartbeat tries again");
-    }
-
-    @Test
-    void an_error_in_a_tick_does_not_stop_the_heartbeat() throws InterruptedException {
-      renewAfterFailingOnce(() -> {
-        throw new Boom(STORE_DOWN);
-      });
-
-      assertThat(heartbeat.delaysNanos()).hasSize(3);
-      assertThat(warnings()).hasSize(1);
-      assertThat(warnings().getFirst().getThrowableProxy().getClassName())
-          .isEqualTo(Boom.class.getName());
-      assertThat(warnings().getFirst().getThrowableProxy().getMessage()).isEqualTo(STORE_DOWN);
     }
 
     @Test

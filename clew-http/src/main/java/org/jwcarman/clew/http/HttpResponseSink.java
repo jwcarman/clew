@@ -126,6 +126,22 @@ final class HttpResponseSink implements ResponseSink {
     }
   }
 
+  /**
+   * Hands a failure that left the request's thread to Spring MVC: as the request's error result if
+   * nothing was handed over yet, or by completing the emitter with it once a response has started.
+   * A request that was closed (the client went away, the exchange failed or it timed out) has its
+   * answer from Spring already, so its failure is only logged, at DEBUG.
+   */
+  void fail(RuntimeException failure) {
+    if (lifecycle.isClosed()) {
+      LOG.debug("Request closed; its failure is dropped", failure);
+    } else if (emitter != null) {
+      emitter.completeWithError(failure);
+    } else if (!result.setErrorResult(failure)) {
+      LOG.debug("Request already ended; its failure is dropped", failure);
+    }
+  }
+
   private static int statusOf(JsonRpcResponse r) {
     return r instanceof JsonRpcError e ? ErrorStatus.httpStatus(e.code()) : 200;
   }

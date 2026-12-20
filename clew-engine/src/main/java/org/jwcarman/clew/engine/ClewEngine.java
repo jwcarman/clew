@@ -15,9 +15,7 @@
  */
 package org.jwcarman.clew.engine;
 
-import io.micrometer.observation.Observation;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.internal.Cancellation;
@@ -42,20 +40,20 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Transport-agnostic core: dispatches one parsed JSON-RPC message to its handler.
  *
- * <p>Handling is synchronous on the caller's thread. The transport cancels a request by
- * interrupting that thread and reporting it through {@link ResponseSink#cancelRequested()}; a
- * request that fails after its transport cancelled it gets <strong>no response</strong>, which is
- * logged at DEBUG, and the thread's interrupt flag is set. Every other request gets exactly one
- * response: the handler's, the error its failure maps to, or an internal error (-32603). A request
- * that fails with an {@link InterruptedException} in the failure's cause chain, or while its thread
- * is interrupted, but that its transport did not cancel, is a stray interrupt: its client is still
- * waiting, so the engine clears the interrupt, logs a WARN that the request ended without a
- * response, and sends the internal error. An {@link Error} gets the internal error too and is
- * logged at ERROR; only a {@link VirtualMachineError} is rethrown, once that response is sent. The
- * guarantee covers the whole request, not only its handler: a failure in setting up or ending its
- * MDC or its observation, or in sending its response, is logged at ERROR and answered with the
- * internal error if the request is still unanswered, and a handler that fails to stop the
- * observation after the response is only logged. The transport has nothing to answer for.
+ * <p>Handling is synchronous on the caller's thread. A handler answers a request with its result or
+ * by throwing a {@link JsonRpcException}, which becomes the JSON-RPC error it carries; a handler
+ * that returns null, or a request that otherwise ends with nothing sent, gets an internal error
+ * (-32603), logged at WARN. The transport cancels a request by interrupting that thread and
+ * reporting it through {@link ResponseSink#cancelRequested()}; a request that fails with a {@link
+ * JsonRpcException} after its transport cancelled it gets <strong>no response</strong>, which is
+ * logged at DEBUG, and the thread's interrupt flag is set. One that fails with a {@link
+ * JsonRpcException} while its thread is interrupted, but that its transport did not cancel, is a
+ * stray interrupt: its client is still waiting, so the engine clears the interrupt and sends the
+ * internal error.
+ *
+ * <p>Any other exception, from the handler, the MDC, the observation or the sink, is not caught: it
+ * leaves {@link #handle}, recorded on the request's observation first, and the transport answers
+ * it, since only the transport knows how. The engine sends nothing more for it.
  *
  * <p>The engine keeps no record of running requests. A {@code notifications/cancelled}, like every
  * notification, is answered by the transport and never reaches the engine: a plain call is
@@ -83,8 +81,7 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code isError} of a tool result, is recorded on it, whoever sends the response. While the
  * request runs, its method and ID are in the MDC under the {@link ClewMdc} keys; the handler may
  * add the tool and execution ID, and every clew key gets back its earlier value however the request
- * ends, a rethrown {@link VirtualMachineError} included. Over stdio the request thread is the
- * transport's, and gets the same keys.
+ * ends. Over stdio the request thread is the transport's, and gets the same keys.
  */
 public final class ClewEngine {
 
@@ -118,21 +115,18 @@ public final class ClewEngine {
    * Handles one parsed message.
    *
    * <p>A request is dispatched and gets exactly one response through the sink, unless its transport
-   * cancelled it. A notification is ignored at DEBUG and the sink receives nothing; the transports
-   * answer notifications themselves and never pass them here.
+   * cancelled it or an exception leaves. A notification is ignored at DEBUG and the sink receives
+   * nothing; the transports answer notifications themselves and never pass them here.
    *
    * @throws IllegalArgumentException if the message is a response, which a server never receives
-   * @throws VirtualMachineError if handling the request threw one; it is logged at ERROR and
-   *     rethrown after the response
+   * @throws RuntimeException any exception other than a handler's protocol error, from the handler,
+   *     the MDC, the observation or the sink; the request is then unanswered, for the transport to
+   *     answer, unless its sink took a response first
    */
   public void handle(JsonRpcMessage message, RequestContext ctx, ResponseSink sink) {
     switch (message) {
       case JsonRpcRequest request -> handleRequest(request, ctx, sink);
-      case JsonRpcNotification notification -> {
-        if (LOG.isDebugEnabled()) {
-          LOG.debug("Ignoring notification {}", LogSafe.clientString(notification.method()));
-        }
-      }
+      case JsonRpcNotification notification -> ignore(notification);
       case JsonRpcResponse response ->
           throw new IllegalArgumentException(
               "A server does not accept JSON-RPC responses: "
@@ -140,42 +134,18 @@ public final class ClewEngine {
     }
   }
 
-  /**
-   * Handles a request inside one guard, which every response goes through, so that whatever fails,
-   * and wherever, the request gets one response: setting up or ending its MDC or its observation
-   * included. A failure outside {@link #respond} is logged at ERROR, once, and the request is
-   * answered with an internal error unless it already was or its transport cancelled it; nothing
-   * but a {@link VirtualMachineError} leaves.
-   */
-  private void handleRequest(JsonRpcRequest request, RequestContext ctx, ResponseSink transport) {
-    // Set once the observation has started, so that the response is recorded on it.
-    AtomicReference<ClewRequestObservationContext> observed = new AtomicReference<>();
-    GuardedSink sink =
-        new GuardedSink(
-            transport, response -> withServerInfo(recordResponse(observed.get(), response)));
-    try {
-      handleGuarded(request, ctx, sink, observed);
-    } catch (RuntimeException | Error e) {
-      LOG.error("Request {} failed", LogSafe.clientString(request.method()), e);
-      if (!sink.responded() && !sink.cancelRequested()) {
-        try {
-          answerUnanswered(request, sink);
-        } catch (RuntimeException | Error unsent) {
-          // The transport cannot write; a VirtualMachineError must still be the one that leaves.
-          couldNotAnswer(request, e, unsent);
-        }
-      }
-      if (e instanceof VirtualMachineError fatal) {
-        throw fatal;
-      }
+  private static void ignore(JsonRpcNotification notification) {
+    if (LOG.isDebugEnabled()) {
+      LOG.debug("Ignoring notification {}", LogSafe.clientString(notification.method()));
     }
   }
 
-  private void handleGuarded(
-      JsonRpcRequest request,
-      RequestContext ctx,
-      GuardedSink sink,
-      AtomicReference<ClewRequestObservationContext> observed) {
+  /**
+   * Handles a request under its MDC and, unless nothing observes, its observation. An exception
+   * that escapes, from setting up or ending either, from dispatch or from the sink, leaves for the
+   * transport to answer; the observation records it first.
+   */
+  private void handleRequest(JsonRpcRequest request, RequestContext ctx, ResponseSink transport) {
     MethodHandler handler = registry.find(request.method()).orElse(null);
     String method =
         handler == null ? DefaultClewRequestObservationConvention.OTHER : request.method();
@@ -183,154 +153,52 @@ public final class ClewEngine {
     try (var _ = ClewMdc.forRequest(method, requestId)) {
       if (observations.isNoop()) {
         // Nothing observes: no context is built, and the path is the one it was without them.
-        respond(request, ctx, handler, sink, null);
+        respond(request, ctx, handler, new GuardedSink(transport, this::withServerInfo));
       } else {
         ClewRequestObservationContext context = observedRequest(request, ctx, handler, requestId);
-        Observation observation = observations.request(context).start();
-        observed.set(context);
-        try (var _ = observation.openScope()) {
-          respond(request, ctx, handler, sink, observation);
-        } finally {
-          stop(observation, request);
-        }
+        GuardedSink sink =
+            new GuardedSink(
+                transport, response -> withServerInfo(recordResponse(context, response)));
+        observations.request(context).observe(() -> respond(request, ctx, handler, sink));
       }
     }
   }
 
   /**
-   * Stops the request's observation. A handler failing to stop it is logged and goes no further,
-   * unless it fails with a {@link VirtualMachineError}: the response is sent by then, and a {@link
-   * VirtualMachineError} on its way out must stay the one that leaves.
-   */
-  private static void stop(Observation observation, JsonRpcRequest request) {
-    try {
-      observation.stop();
-    } catch (RuntimeException | Error e) {
-      if (e instanceof VirtualMachineError fatal) {
-        throw fatal;
-      }
-      LOG.error(
-          "Observation of request {} failed to stop", LogSafe.clientString(request.method()), e);
-    }
-  }
-
-  /**
-   * Dispatches the request and sends its one response: the handler's, or else the engine's. A
-   * request that ends with no response sent, and that its transport did not cancel, gets an
-   * internal error. A {@link VirtualMachineError} is rethrown once that response is sent, for the
-   * caller to log; any other {@link Error} is answered and logged like an unexpected exception.
-   *
-   * @param observation the request's observation, given an unexpected failure; null for none
+   * Dispatches the request and sends its one response: the handler's, or the protocol error it
+   * threw. A request that ends with no response sent, and that its transport did not cancel, gets
+   * an internal error. Any other exception leaves.
    */
   private static void respond(
-      JsonRpcRequest request,
-      RequestContext ctx,
-      MethodHandler handler,
-      GuardedSink sink,
-      Observation observation) {
+      JsonRpcRequest request, RequestContext ctx, MethodHandler handler, GuardedSink sink) {
     JsonRpcResponse response;
-    Error error = null;
     try {
       response = dispatch(request, ctx, handler, sink);
-    } catch (RuntimeException e) {
-      response = failureResponse(request, e, sink, observation);
-    } catch (Error e) {
-      error = e;
-      response = null;
-      if (!(e instanceof VirtualMachineError)) {
-        LOG.error("Request {} failed with an Error", LogSafe.clientString(request.method()), e);
-      }
-      recordError(observation, e, request);
+    } catch (JsonRpcException e) {
+      response = protocolError(request, e, sink);
     }
-    boolean unsent = false;
-    if (response != null) {
-      try {
-        if (!sink.tryRespond(response) && LOG.isWarnEnabled()) {
-          LOG.warn(
-              "Handler for {} already responded; engine response dropped",
-              LogSafe.clientString(request.method()));
-        }
-      } catch (RuntimeException | Error e) {
-        // Nothing reached the client, so it is answered below; a VirtualMachineError is rethrown
-        // once it is, and logged by the caller.
-        unsent = true;
-        if (e instanceof VirtualMachineError fatal) {
-          error = fatal;
-        } else {
-          LOG.error(
-              "Response to request {} could not be sent",
-              LogSafe.clientString(request.method()),
-              e);
-        }
-        recordError(observation, e, request);
-      }
+    if (response != null && !sink.tryRespond(response) && LOG.isWarnEnabled()) {
+      LOG.warn(
+          "Handler for {} already responded; engine response dropped",
+          LogSafe.clientString(request.method()));
     }
     if (!sink.responded() && !sink.cancelRequested()) {
-      if (error == null && !unsent && LOG.isWarnEnabled()) {
+      if (LOG.isWarnEnabled()) {
         LOG.warn(
             "Request {} ended without a response although its transport did not cancel it; sent"
                 + " an internal error",
             LogSafe.clientString(request.method()));
       }
-      if (error instanceof VirtualMachineError) {
-        try {
-          answerUnanswered(request, sink);
-        } catch (RuntimeException | Error lastFailed) {
-          couldNotAnswer(request, error, lastFailed);
-        }
-      } else {
-        answerUnanswered(request, sink);
-      }
-    }
-    if (error instanceof VirtualMachineError fatal) {
-      throw fatal;
+      answerUnanswered(request, sink);
     }
   }
 
-  /**
-   * Logs that a request could not be answered at all, as its failure leaves: {@code failure} goes
-   * on to the caller if it is a {@link VirtualMachineError}; otherwise one that {@code unsent} is
-   * leaves instead, and anything else ends here.
-   */
-  private static void couldNotAnswer(JsonRpcRequest request, Throwable failure, Throwable unsent) {
-    LOG.error("Request {} could not be answered", LogSafe.clientString(request.method()), unsent);
-    if (!(failure instanceof VirtualMachineError) && unsent instanceof VirtualMachineError fatal) {
-      throw fatal;
-    }
-  }
-
-  /**
-   * Sends an internal error to a client that still waits for an answer. It is the last answer: if
-   * it fails too, the failure is the caller's to log, and nothing is tried again.
-   */
+  /** Sends an internal error to a client that still waits for an answer. */
   private static void answerUnanswered(JsonRpcRequest request, GuardedSink sink) {
     // An interrupt that made the engine judge the request cancelled no longer matters, and it
     // would fail the transport's write.
     Thread.interrupted();
     sink.respondLast(internalError(request.id()));
-  }
-
-  /**
-   * Records an unexpected failure on the request's observation, if it has one. A handler failing to
-   * record it is logged and goes no further, unless it fails with a {@link VirtualMachineError}:
-   * the failure being recorded, a {@link VirtualMachineError} included, must stay the one that
-   * leaves.
-   */
-  private static void recordError(Observation observation, Throwable e, JsonRpcRequest request) {
-    if (observation == null) {
-      return;
-    }
-    try {
-      observation.error(e);
-    } catch (RuntimeException | Error failure) {
-      if (failure instanceof VirtualMachineError fatal) {
-        throw fatal;
-      }
-      LOG.error(
-          "Observation of request {} failed to record an error",
-          LogSafe.clientString(request.method()),
-          failure);
-    }
   }
 
   /**
@@ -385,18 +253,17 @@ public final class ClewEngine {
           "Method not found: " + LogSafe.clientString(request.method()));
     }
     JsonNode result = handler.handle(request.params(), ctx, sink);
-    if (result == null) {
-      throw new IllegalStateException("Handler for " + request.method() + " returned null");
-    }
-    return new JsonRpcResult(request.id(), result);
+    // A handler that broke its contract and returned null is answered as a request left unanswered.
+    return result == null ? null : new JsonRpcResult(request.id(), result);
   }
 
   /**
-   * Returns the response for a failed request, or null if the request was cancelled: its transport
-   * cancelled it, or it failed with an interrupt, which only a transport's cancel should cause.
+   * Returns the error response for a protocol error the request failed with, or null if the request
+   * was cancelled: its transport cancelled it, or it failed while interrupted, which only a
+   * transport's cancel should cause.
    */
-  private static JsonRpcResponse failureResponse(
-      JsonRpcRequest request, RuntimeException e, ResponseSink sink, Observation observation) {
+  private static JsonRpcResponse protocolError(
+      JsonRpcRequest request, JsonRpcException e, ResponseSink sink) {
     if (sink.cancelRequested()) {
       if (LOG.isDebugEnabled()) {
         LOG.debug("Request {} cancelled; no response sent", LogSafe.clientString(request.method()));
@@ -408,14 +275,7 @@ public final class ClewEngine {
       // A stray interrupt, not the transport's cancel: answered as a request left unanswered.
       return null;
     }
-    if (e instanceof JsonRpcException clew) {
-      return new JsonRpcError(request.id(), clew.code(), clew.getMessage(), clew.data());
-    }
-    if (LOG.isWarnEnabled()) {
-      LOG.warn("Unhandled exception in handler for {}", LogSafe.clientString(request.method()), e);
-    }
-    recordError(observation, e, request);
-    return internalError(request.id());
+    return new JsonRpcError(request.id(), e.code(), e.getMessage(), e.data());
   }
 
   private static JsonRpcError internalError(JsonNode id) {

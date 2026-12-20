@@ -53,8 +53,8 @@ on the interface or superclass method a handler implements is found in an image 
   ```
 
   A record without hints fails with GraalVM's own error, `UnsupportedFeatureError: Record components
-  not available for record class <Type>`, which names it; the server logs it at ERROR and the client
-  gets -32603. A plain class (not a record) used as error data fails silently instead: it is
+  not available for record class <Type>`, which names it. That is an `Error`, which clew does not
+  catch: it ends the request's thread, and the request goes unanswered. A plain class (not a record) used as error data fails silently instead: it is
   written as `{}`.
 - **Templates outside `prompts/**`.** A native image holds only the resources registered at build
   time. Register other paths yourself (`load` says so when a template is missing in an image):

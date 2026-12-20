@@ -30,7 +30,6 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
@@ -114,31 +113,15 @@ class ClewMdcTest {
     @Test
     void mdc_is_restored_when_the_handler_throws() {
       MDC.put("mcp.method", "outer");
-
-      JsonRpcError error = (JsonRpcError) server.send("test/boom", "{}", client());
-
-      assertThat(error.code()).isEqualTo(-32603);
-      assertThat(MDC.get("mcp.method")).isEqualTo("outer");
-      assertThat(MDC.get("mcp.request.id")).isNull();
-    }
-
-    @Test
-    void mdc_is_restored_when_an_error_escapes() {
-      server.methods.register(
-          "test/error",
-          (params, ctx, sink) -> {
-            throw new StackOverflowError("deep");
-          });
-
       JsonRpcRequest request =
-          new JsonRpcRequest(server.json.getNodeFactory().numberNode(1), "test/error", null);
+          new JsonRpcRequest(server.json.getNodeFactory().numberNode(1), "test/boom", null);
       RequestContext client = client();
       RecordingSink sink = new RecordingSink();
 
       assertThatThrownBy(() -> server.engine.handle(request, client, sink))
-          .isInstanceOf(StackOverflowError.class);
-
-      assertNoClewKeys();
+          .isInstanceOf(IllegalStateException.class);
+      assertThat(MDC.get("mcp.method")).isEqualTo("outer");
+      assertThat(MDC.get("mcp.request.id")).isNull();
     }
 
     @Test

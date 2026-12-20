@@ -30,8 +30,6 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
@@ -191,45 +189,17 @@ class ClewEngineTest {
     }
 
     @Test
-    void unchecked_exception_becomes_internal_error_without_leaking_details() {
-      registry.register(
-          "boom",
-          (p, ctx, s) -> {
-            throw new IllegalStateException("secret database password");
-          });
-
-      engine.handle(request("boom"), CTX, sink);
-
-      var error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(error.message()).doesNotContain("secret");
-      assertThat(error.data()).isNull();
-    }
-
-    @Test
-    void unchecked_exception_is_logged_at_warn_with_its_stack_trace() {
+    void an_unchecked_exception_leaves_the_engine_for_the_transport_to_answer() {
       var failure = new IllegalStateException("secret database password");
       registry.register(
           "boom",
           (p, ctx, s) -> {
             throw failure;
           });
+      JsonRpcRequest boom = request("boom");
 
-      engine.handle(request("boom"), CTX, sink);
-
-      assertThat(logs.list)
-          .filteredOn(e -> e.getLevel() == Level.WARN)
-          .singleElement()
-          .satisfies(e -> assertThat(e.getThrowableProxy().getMessage()).contains("secret"));
-    }
-
-    @Test
-    void a_null_result_becomes_internal_error() {
-      registry.register("null", (p, ctx, s) -> null);
-
-      engine.handle(request("null"), CTX, sink);
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThatThrownBy(() -> engine.handle(boom, CTX, sink)).isSameAs(failure);
+      assertThat(sink.events()).isEmpty();
     }
   }
 
@@ -321,14 +291,8 @@ class ClewEngineTest {
     }
 
     @Test
-    void a_handler_that_never_responds_gets_one_internal_error() {
-      // The engine judges a wrapped InterruptedException a cancellation and sends nothing for it;
-      // the transport did not cancel, so the client still waits for its answer.
-      registry.register(
-          "silent",
-          (p, ctx, s) -> {
-            throw new IllegalStateException(new InterruptedException("not a cancellation"));
-          });
+    void a_handler_that_returns_nothing_gets_one_internal_error() {
+      registry.register("silent", (p, ctx, s) -> null);
 
       engine.handle(request("silent"), CTX, sink);
 
@@ -343,9 +307,10 @@ class ClewEngineTest {
     }
 
     @Test
-    void a_virtual_machine_error_from_sending_the_result_gets_an_internal_error_and_is_rethrown() {
+    void a_result_that_cannot_be_sent_leaves_the_engine_unanswered() {
       registry.register("answers", (p, ctx, s) -> NODES.objectNode());
-      ResponseSink overflowing =
+      var unsendable = new IllegalStateException("serializing the result");
+      ResponseSink failing =
           new ResponseSink() {
             @Override
             public void notify(JsonRpcNotification n) {
@@ -354,10 +319,7 @@ class ClewEngineTest {
 
             @Override
             public void respond(JsonRpcResponse r) {
-              if (r instanceof JsonRpcResult) {
-                throw new StackOverflowError("serializing the result");
-              }
-              sink.respond(r);
+              throw unsendable;
             }
 
             @Override
@@ -365,59 +327,10 @@ class ClewEngineTest {
               return sink.cancelRequested();
             }
           };
+      JsonRpcRequest answers = request("answers");
 
-      assertThatThrownBy(() -> engine.handle(request("answers"), CTX, overflowing))
-          .isExactlyInstanceOf(StackOverflowError.class)
-          .hasMessage("serializing the result");
-
-      var error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
-    }
-
-    /** A sink that throws {@code failure} on every response, as a transport that cannot write. */
-    private ResponseSink failingWith(Throwable failure) {
-      return new ResponseSink() {
-        @Override
-        public void notify(JsonRpcNotification n) {
-          sink.notify(n);
-        }
-
-        @Override
-        public void respond(JsonRpcResponse r) {
-          switch (failure) {
-            case RuntimeException e -> throw e;
-            case Error e -> throw e;
-            default -> throw new IllegalStateException(failure);
-          }
-        }
-      };
-    }
-
-    static List<Throwable> unsendable() {
-      return List.of(
-          new IllegalStateException("the transport is gone"),
-          new AssertionError("the transport asserts"));
-    }
-
-    @ParameterizedTest
-    @MethodSource("unsendable")
-    void a_virtual_machine_error_is_not_replaced_by_a_failure_to_answer(Throwable unsent) {
-      registry.register(
-          "deep",
-          (p, ctx, s) -> {
-            throw new StackOverflowError("deep");
-          });
-      JsonRpcRequest deep = request("deep");
-      ResponseSink failing = failingWith(unsent);
-
-      assertThatThrownBy(() -> engine.handle(deep, CTX, failing))
-          .isExactlyInstanceOf(StackOverflowError.class)
-          .hasMessage("deep");
-      assertThat(logs.list)
-          .filteredOn(e -> e.getLevel() == Level.ERROR)
-          .extracting(ILoggingEvent::getFormattedMessage)
-          .contains("Request deep could not be answered");
+      assertThatThrownBy(() -> engine.handle(answers, CTX, failing)).isSameAs(unsendable);
+      assertThat(sink.events()).isEmpty();
     }
 
     @Test
@@ -425,7 +338,7 @@ class ClewEngineTest {
       registry.register(
           "cancelled",
           (p, ctx, s) -> {
-            throw new IllegalStateException(new InterruptedException("cancelled"));
+            throw new JsonRpcException.InternalError("cancelled");
           });
       sink.cancelByTransport();
 
@@ -441,51 +354,12 @@ class ClewEngineTest {
           "early",
           (p, ctx, s) -> {
             s.respond(new JsonRpcResult(NODES.numberNode(7), NODES.objectNode()));
-            throw new IllegalStateException("after the response");
+            throw new JsonRpcException.InvalidParams("after the response");
           });
 
       engine.handle(request("early"), CTX, sink);
 
       assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
-    }
-
-    @Test
-    void a_virtual_machine_error_is_rethrown_after_the_one_response() {
-      registry.register(
-          "deep",
-          (p, ctx, s) -> {
-            throw new StackOverflowError("deep");
-          });
-      JsonRpcRequest deep = request("deep");
-
-      assertThatThrownBy(() -> engine.handle(deep, CTX, sink))
-          .isExactlyInstanceOf(StackOverflowError.class)
-          .hasMessage("deep");
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-    }
-
-    @Test
-    void an_assertion_error_gets_the_one_internal_error_and_is_not_rethrown() {
-      registry.register(
-          "asserts",
-          (p, ctx, s) -> {
-            throw new AssertionError("a failed assertion");
-          });
-
-      engine.handle(request("asserts"), CTX, sink);
-
-      var error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(error.message()).isEqualTo(ErrorCodes.INTERNAL_ERROR_MESSAGE);
-      assertThat(logs.list)
-          .filteredOn(e -> e.getLevel() == Level.ERROR)
-          .singleElement()
-          .satisfies(e -> {
-            assertThat(e.getFormattedMessage()).isEqualTo("Request asserts failed with an Error");
-            assertThat(e.getThrowableProxy().getClassName())
-                .isEqualTo(AssertionError.class.getName());
-          });
-      assertThat(warnings()).isEmpty();
     }
 
     @Test
@@ -564,11 +438,11 @@ class ClewEngineTest {
   class Cancellation_by_interrupt {
 
     @Test
-    void a_cancelled_request_that_fails_with_an_interrupt_logs_no_error() {
+    void a_cancelled_request_that_fails_logs_no_error() {
       registry.register(
           "cancelled",
           (p, ctx, s) -> {
-            throw new IllegalStateException(new InterruptedException("cancelled"));
+            throw new JsonRpcException.InternalError("cancelled");
           });
       sink.cancelByTransport();
 
@@ -585,7 +459,7 @@ class ClewEngineTest {
       registry.register(
           "cancelled",
           (p, ctx, s) -> {
-            throw new IllegalStateException(new InterruptedException("cancelled"));
+            throw new JsonRpcException.InternalError("cancelled");
           });
       sink.cancelByTransport();
 
@@ -599,7 +473,7 @@ class ClewEngineTest {
       registry.register(
           "cancelled",
           (p, ctx, s) -> {
-            throw new IllegalStateException(new InterruptedException());
+            throw new JsonRpcException.InternalError("cancelled");
           });
       sink.cancelByTransport();
 
@@ -620,7 +494,7 @@ class ClewEngineTest {
           "stray",
           (p, ctx, s) -> {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("something else");
+            throw new JsonRpcException.InvalidParams("late");
           });
 
       engine.handle(request("stray"), CTX, sink);
@@ -636,20 +510,6 @@ class ClewEngineTest {
                     "Request stray ended without a response although its transport did not"
                         + " cancel it; sent an internal error");
           });
-    }
-
-    @Test
-    void a_clew_exception_on_an_interrupted_thread_gets_an_internal_error() {
-      registry.register(
-          "stray",
-          (p, ctx, s) -> {
-            Thread.currentThread().interrupt();
-            throw new JsonRpcException.InvalidParams("late");
-          });
-
-      engine.handle(request("stray"), CTX, sink);
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
     }
   }
 
@@ -684,28 +544,6 @@ class ClewEngineTest {
 
       assertThat(Thread.currentThread().isInterrupted()).isFalse();
       assertThat(cancelledSeen).isTrue();
-    }
-
-    @Test
-    void a_failure_after_the_transports_cancel_sends_no_response() {
-      registry.register(
-          "swallowed",
-          (p, ctx, s) -> {
-            throw new IllegalStateException("thrown after the interrupt was swallowed");
-          });
-      sink.cancelByTransport();
-
-      engine.handle(request("swallowed"), CTX, sink);
-
-      assertThat(sink.events()).isEmpty();
-      assertThat(Thread.currentThread().isInterrupted()).isTrue();
-      assertThat(logs.list)
-          .singleElement()
-          .satisfies(event -> {
-            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
-            assertThat(event.getFormattedMessage())
-                .isEqualTo("Request swallowed cancelled; no response sent");
-          });
     }
 
     @Test

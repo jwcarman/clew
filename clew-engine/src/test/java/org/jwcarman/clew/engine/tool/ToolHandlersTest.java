@@ -273,11 +273,6 @@ class ToolHandlersTest {
       return new Sum(a + b);
     }
 
-    @ClewTool(description = "Fails assertion")
-    public String failsAssertion() {
-      throw new AssertionError("an Error, not an Exception");
-    }
-
     @ClewTool(description = "Missing sum")
     public Sum missingSum() {
       return null;
@@ -588,7 +583,7 @@ class ToolHandlersTest {
       assertThat(result.get("cacheScope").asString()).isEqualTo("private");
       assertThat(result.has("nextCursor")).isFalse();
       JsonNode listed = result.get("tools");
-      assertThat(listed).hasSize(35);
+      assertThat(listed).hasSize(34);
       JsonNode greet = find(listed, "greet");
       assertThat(greet.get("title").asString()).isEqualTo("Greeter");
       assertThat(greet.get("description").asString()).isEqualTo("Says hello");
@@ -842,14 +837,6 @@ class ToolHandlersTest {
     }
 
     @Test
-    void an_error_thrown_by_a_tool_is_an_internal_error_not_a_tool_failure() {
-      call("{\"name\":\"fails_assertion\"}");
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(warnings()).isEmpty();
-    }
-
-    @Test
     void protocol_exception_from_a_tool_is_a_json_rpc_error() {
       call("{\"name\":\"protocol_failure\"}");
 
@@ -883,25 +870,24 @@ class ToolHandlersTest {
     }
 
     @Test
-    void a_tool_interrupted_by_its_transport_gets_no_response_and_keeps_the_interrupt() {
+    void a_tool_interrupted_by_its_transport_leaves_the_engine_unanswered() {
       sink.cancelByTransport();
       Thread.currentThread().interrupt();
 
-      call("{\"name\":\"cancelled\"}");
-
+      assertThatThrownBy(() -> call("{\"name\":\"cancelled\"}"))
+          .hasRootCauseInstanceOf(InterruptedException.class);
       assertThat(sink.responses()).isEmpty();
-      assertThat(Thread.currentThread().isInterrupted()).isTrue();
     }
 
     /**
-     * The engine cannot tell a stray interrupt from a cancellation, so it asks its transport: this
-     * one did not cancel, so its client still waits and gets an internal error.
+     * A cancellation is not a tool failure, so it is not turned into one: it leaves the engine, and
+     * the transport, which knows whether it cancelled, answers it.
      */
     @Test
-    void an_interrupt_in_the_cause_chain_without_the_transports_cancel_gets_an_internal_error() {
-      call("{\"name\":\"stray_interrupt\"}");
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+    void an_interrupt_in_the_cause_chain_leaves_the_engine_for_the_transport_to_answer() {
+      assertThatThrownBy(() -> call("{\"name\":\"stray_interrupt\"}"))
+          .hasRootCauseInstanceOf(InterruptedException.class);
+      assertThat(sink.responses()).isEmpty();
     }
   }
 

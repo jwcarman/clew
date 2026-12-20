@@ -111,11 +111,6 @@ class AuditingObservationHandlerTest {
       throw new IllegalStateException("The connection is gone");
     }
 
-    @ClewTool(description = "Overflow")
-    public String overflow() {
-      throw new StackOverflowError("deep");
-    }
-
     @ClewPrompt(description = "Greeting")
     public String greeting(@Schema(description = "The name") String name) {
       return "Hello " + name;
@@ -247,20 +242,6 @@ class AuditingObservationHandlerTest {
         assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
             .containsEntry("name", "abandoned")
             .containsEntry("outcome", "incomplete");
-      });
-    }
-
-    @Test
-    void a_virtual_machine_error_is_audited_as_the_internal_error_it_was_answered_with() {
-      runner.run(context -> {
-        assertThatThrownBy(
-                () -> send(context, ALICE, PLAIN, "tools/call", "{\"name\":\"overflow\"}"))
-            .isInstanceOf(StackOverflowError.class);
-
-        assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
-            .containsEntry("name", "overflow")
-            .containsEntry("outcome", "error")
-            .containsEntry("code", -32603);
       });
     }
 
@@ -489,19 +470,18 @@ class AuditingObservationHandlerTest {
         RequestContext.of(
                 new RequestMeta(ProtocolVersion.CURRENT, (ObjectNode) JSON.readTree(PLAIN), null))
             .withIdentity(identity);
-    try {
-      context
-          .getBean(ClewEngine.class)
-          .handle(
-              new JsonRpcRequest(
-                  JSON.getNodeFactory().numberNode(1),
-                  "tools/call",
-                  JSON.readTree("{\"name\":\"" + name + "\"}")),
-              ctx,
-              sink);
-    } finally {
-      assertThat(Thread.interrupted()).isTrue();
-    }
+    ClewEngine engine = context.getBean(ClewEngine.class);
+    JsonRpcRequest request =
+        new JsonRpcRequest(
+            JSON.getNodeFactory().numberNode(1),
+            "tools/call",
+            JSON.readTree("{\"name\":\"" + name + "\"}"));
+    // A cancellation is no tool failure: it leaves the engine, for the transport, which wrote
+    // nothing for it, to log.
+    assertThatThrownBy(() -> engine.handle(request, ctx, sink))
+        .isInstanceOf(IllegalStateException.class);
+    // Clear the interrupt the abandoned tool left.
+    Thread.interrupted();
     return sink.responses;
   }
 

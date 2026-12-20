@@ -8,7 +8,12 @@ The same handlers serve both transports. Add one starter per application:
 | `clew-stdio-spring-boot-starter` | stdio | No web stack |
 
 Over either, every request gets exactly one response, and a notification gets none (HTTP answers
-it with 202, stdio drops it). `notifications/cancelled` is accepted and ignored on both: cancel a
+it with 202, stdio drops it). A handler answers with its result, or by throwing a
+`ClewProtocolException` for its JSON-RPC error; tools, prompts, resources and completers turn their
+other exceptions into the errors their guides describe. An exception that still leaves clew's
+engine is answered by the transport with one internal error (-32603) that carries the request's
+id, and logged at ERROR. An `Error` is never caught: it ends the request's thread, and the request
+may go unanswered. `notifications/cancelled` is accepted and ignored on both: cancel a
 task with `tasks/cancel` (see [Tasks and Task Stores](tasks.md)).
 
 ## Streamable HTTP
@@ -53,9 +58,16 @@ runs on its own virtual thread named `clew-request-N`, inside a context-propagat
 servlet thread, so registered thread-local context (the security context, the current observation,
 MDC) reaches the handler.
 
+**An exception that leaves the engine.** It is handed to Spring MVC, and an exception handler of
+clew's own controller, which applies to that controller only, answers it with the internal error,
+HTTP 200, through the same server info and writing as any other response. Once the response has
+switched to a stream, nothing more can be written to it, so the stream just ends. Your other
+controllers keep Spring Boot's default error handling.
+
 **Cancellation and the timeout.** A plain call is cancelled when its stream closes (the client
 disconnects or the exchange fails) or when `clew.http.request-timeout` passes. Either way the
-handler's thread is interrupted and nothing more is written to the client.
+handler's thread is interrupted and nothing more is written to the client: an exception it ends
+with is logged at DEBUG only.
 
 `clew.http.request-timeout` is the one timeout of the MCP endpoint: it overrides
 `spring.mvc.async.request-timeout`, which does not apply to it. The time is counted from the

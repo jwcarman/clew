@@ -98,12 +98,6 @@ final class TestEngines {
       throw new ClewToolException("kaboom");
     }
 
-    /** Fails with an {@link Error}, which must take the transport's error path. */
-    @ClewTool(description = "Fails assertion")
-    public String failsAssertion() {
-      throw new AssertionError("an Error from a tool");
-    }
-
     /** Reports the propagated caller and the name of the thread the tool runs on. */
     @ClewTool(description = "Who am i")
     public String whoAmI() {
@@ -179,7 +173,7 @@ final class TestEngines {
    * Returns an engine with the tools, {@code test/notify}, {@code test/principal} (echoes the
    * context's principal), {@code test/param-headers} (echoes the context's {@code Mcp-Param-*}
    * headers), {@code test/fail}, {@code test/error}, {@code test/notify-then-error} (notifies, then
-   * fails with an {@link Error}) and the extras.
+   * fails with an exception that leaves the engine) and the extras.
    */
   static ClewEngine create(Consumer<MethodRegistry> extras) {
     return create(extras, null, ClewObservations.NOOP);
@@ -237,14 +231,14 @@ final class TestEngines {
     methods.register(
         "test/error",
         (params, ctx, sink) -> {
-          throw new AssertionError("an Error, not an Exception");
+          throw new IllegalStateException("a handler that broke");
         });
     methods.register(
         "test/notify-then-error",
         (params, ctx, sink) -> {
           sink.notify(
               new JsonRpcNotification("notifications/progress", JSON.readTree("{\"progress\":1}")));
-          throw new AssertionError("an Error after the stream switched to SSE");
+          throw new IllegalStateException("a handler that broke after the stream switched to SSE");
         });
     extras.accept(methods);
     return new ClewEngine(methods, serverInfo, observations);

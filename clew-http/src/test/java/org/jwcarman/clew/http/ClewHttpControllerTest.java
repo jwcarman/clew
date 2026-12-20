@@ -61,6 +61,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -87,10 +89,13 @@ class ClewHttpControllerTest {
     }
   }
 
-  /** A result value whose one property fails to read with an {@link Error}. */
-  public static class Unloadable {
-    public String getValue() {
-      throw new ExceptionInInitializerError("the value's class failed to initialize");
+  /** A controller of the application's own, beside clew's. */
+  @RestController
+  static class PlainController {
+
+    @GetMapping("/plain")
+    String plain() {
+      throw new IllegalStateException("not clew's");
     }
   }
 
@@ -422,7 +427,7 @@ class ClewHttpControllerTest {
     }
 
     @Test
-    void an_error_escaping_the_engine_carries_server_info() throws Exception {
+    void an_exception_escaping_the_engine_carries_server_info() throws Exception {
       assertThat(stampedBy(call("test/error"))).isEqualTo(info);
     }
 
@@ -449,15 +454,20 @@ class ClewHttpControllerTest {
     }
 
     @Test
-    void an_error_after_the_stream_switched_to_sse_carries_server_info() throws Exception {
+    void an_exception_after_the_stream_switched_to_sse_ends_the_stream() throws Exception {
       MockHttpServletResponse response = exchange(stamping(), call("test/notify-then-error"));
 
-      assertThat(response.getContentType()).startsWith("text/event-stream");
+      // The stream has started, so nothing can be added to it: it ends with the one event it has.
       List<String> events = List.of(response.getContentAsString().split("\n\n"));
-      assertThat(events).hasSize(2);
-      JsonNode error = TestEngines.JSON.readTree(events.get(1).substring(EVENT_PREFIX.length()));
-      assertThat(error.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(error.path("error").path("data").path("_meta").path(KEY)).isEqualTo(info);
+      assertThat(events)
+          .singleElement()
+          .asString()
+          .startsWith(EVENT_PREFIX)
+          .contains("notifications/progress");
+      assertThat(logs.list)
+          .singleElement()
+          .extracting(ILoggingEvent::getLevel)
+          .isEqualTo(Level.ERROR);
     }
 
     @Test
@@ -914,7 +924,8 @@ class ClewHttpControllerTest {
     }
 
     @Test
-    void a_context_that_fails_to_restore_gets_an_internal_error_with_no_timeout() throws Exception {
+    void a_context_that_fails_to_restore_gets_one_internal_error_with_no_timeout()
+        throws Exception {
       String failingKey = "clew.test.failing";
       ContextRegistry.getInstance()
           .registerThreadLocalAccessor(
@@ -951,7 +962,7 @@ class ClewHttpControllerTest {
         assertThat(logs.list)
             .anyMatch(event ->
                 event.getLevel() == Level.ERROR
-                    && event.getFormattedMessage().contains("tools/call"));
+                    && event.getFormattedMessage().equals("Request 1 failed"));
       } finally {
         ContextRegistry.getInstance().removeThreadLocalAccessor(failingKey);
       }
@@ -1098,23 +1109,32 @@ class ClewHttpControllerTest {
   class Failures {
 
     @Test
-    void an_error_thrown_by_a_handler_still_gets_a_terminal_response() throws Exception {
+    void an_exception_escaping_the_engine_gets_one_internal_error_with_its_id() throws Exception {
       MockHttpServletResponse response = exchange(call("test/error"));
 
       assertThat(response.getStatus()).isEqualTo(200);
-      assertThat(body(response).path("error").path("code").asInt())
-          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
-    }
-
-    @Test
-    void an_error_thrown_by_a_tool_gets_an_internal_error_with_its_id() throws Exception {
-      MockHttpServletResponse response = exchange(tool("fails_assertion"));
-
       assertThat(body(response).path("id").asInt()).isEqualTo(1);
       assertThat(body(response).path("error").path("code").asInt())
           .isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(body(response).path("error").path("message").asString())
-          .isEqualTo("Internal error");
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getFormattedMessage()).isEqualTo("Request 1 failed");
+            assertThat(event.getThrowableProxy().getMessage()).isEqualTo("a handler that broke");
+          });
+    }
+
+    @Test
+    void an_exception_from_another_controller_is_not_answered_by_clew() {
+      MockMvc mvc =
+          MockMvcBuilders.standaloneSetup(controller(engine, DEFAULTS), new PlainController())
+              .build();
+      MockHttpServletRequestBuilder plain = get("/plain");
+
+      assertThatThrownBy(() -> mvc.perform(plain))
+          .hasRootCauseInstanceOf(IllegalStateException.class)
+          .hasRootCauseMessage("not clew's");
       assertThat(logs.list).isEmpty();
     }
   }
@@ -1147,27 +1167,6 @@ class ClewHttpControllerTest {
           exchange(
               MockMvcBuilders.standaloneSetup(controller(unserializable, noTimeout)).build(),
               call("test/unserializable"));
-
-      assertThat(body(response).path("id").asInt()).isEqualTo(1);
-      assertThat(body(response).path("error").path("code").asInt())
-          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
-    }
-
-    @Test
-    void a_result_that_fails_to_serialize_with_an_error_gets_an_internal_error_with_no_timeout()
-        throws Exception {
-      ClewEngine unloadable =
-          TestEngines.create(methods ->
-              methods.register(
-                  "test/unloadable",
-                  (params, ctx, sink) ->
-                      TestEngines.JSON.createObjectNode().putPOJO("value", new Unloadable())));
-      ClewHttpSettings noTimeout = new ClewHttpSettings(List.of(), MAX_BYTES, Duration.ZERO);
-
-      MockHttpServletResponse response =
-          exchange(
-              MockMvcBuilders.standaloneSetup(controller(unloadable, noTimeout)).build(),
-              call("test/unloadable"));
 
       assertThat(body(response).path("id").asInt()).isEqualTo(1);
       assertThat(body(response).path("error").path("code").asInt())

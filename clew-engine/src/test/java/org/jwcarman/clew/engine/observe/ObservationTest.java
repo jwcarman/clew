@@ -18,7 +18,6 @@ package org.jwcarman.clew.engine.observe;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.common.KeyValue;
 import io.micrometer.core.instrument.Meter;
@@ -56,6 +55,7 @@ import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
@@ -225,42 +225,20 @@ class ObservationTest {
     }
 
     @Test
-    void an_internal_failure_sets_error_type_and_the_error() {
+    void an_escaping_failure_is_recorded_as_the_error_and_leaves() {
       ObservedServer server = server(TestObservationRegistry.create());
+      RequestContext client = server.client(ObservedServer.PLAIN);
 
-      JsonRpcError error =
-          (JsonRpcError) server.send("test/boom", "{}", server.client(ObservedServer.PLAIN));
+      assertThatThrownBy(() -> server.send("test/boom", "{}", client))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("the vault is on fire");
 
-      assertThat(error.code()).isEqualTo(-32603);
       ClewRequestObservationContext context = last(server);
-      assertThat(low(context, "error.type")).isEqualTo("-32603");
-      assertThat(low(context, "rpc.response.status_code")).isEqualTo("-32603");
+      assertThat(context.isResponded()).isFalse();
       assertThat(low(context, "mcp.method.name")).isEqualTo("test/boom");
       assertThat(context.getError())
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("the vault is on fire");
-    }
-
-    @Test
-    void a_virtual_machine_error_is_answered_recorded_and_rethrown_unchanged() {
-      ObservedServer server = server(TestObservationRegistry.create());
-      server.methods.register(
-          "test/error",
-          (params, ctx, sink) -> {
-            throw new StackOverflowError("deep");
-          });
-
-      RequestContext client = server.client(ObservedServer.PLAIN);
-
-      assertThatThrownBy(() -> server.send("test/error", "{}", client))
-          .isExactlyInstanceOf(StackOverflowError.class)
-          .hasMessage("deep");
-
-      // last() reads the stopped contexts: the observation was stopped on the way out.
-      ClewRequestObservationContext context = last(server);
-      assertThat(context.isResponded()).isTrue();
-      assertThat(low(context, "rpc.response.status_code")).isEqualTo("-32603");
-      assertThat(context.getError()).isExactlyInstanceOf(StackOverflowError.class);
     }
 
     @Test
@@ -269,7 +247,7 @@ class ObservationTest {
       server.methods.register(
           "test/cancelled",
           (params, ctx, sink) -> {
-            throw new IllegalStateException(new InterruptedException("cancelled"));
+            throw new JsonRpcException.InternalError("cancelled");
           });
       RecordingSink sink = new RecordingSink();
       sink.cancelByTransport();
@@ -449,7 +427,6 @@ class ObservationTest {
     /** Where a failing handler fails. */
     enum Phase {
       START,
-      ERROR,
       STOP
     }
 
@@ -460,11 +437,6 @@ class ObservationTest {
         @Override
         public void onStart(ClewRequestObservationContext context) {
           failIn(Phase.START);
-        }
-
-        @Override
-        public void onError(ClewRequestObservationContext context) {
-          failIn(Phase.ERROR);
         }
 
         @Override
@@ -492,94 +464,33 @@ class ObservationTest {
       return server;
     }
 
-    private static List<ILoggingEvent> errorsWith(ObservedServer server, Throwable failure) {
-      return server.logs.list.stream()
-          .filter(event -> event.getLevel() == Level.ERROR)
-          .filter(event ->
-              event.getThrowableProxy() != null
-                  && failure.getMessage().equals(event.getThrowableProxy().getMessage()))
-          .toList();
-    }
-
     @Test
-    void a_failing_start_gets_one_internal_error() {
+    void a_failing_start_leaves_the_engine_unanswered() {
       IllegalStateException failure = new IllegalStateException("the tracer is down");
       ObservedServer server = failingServer(Phase.START, failure);
-
-      JsonRpcResponse response =
-          server.send("test/counted", "{}", server.client(ObservedServer.PLAIN));
-
-      assertThat(response).isInstanceOf(JsonRpcError.class);
-      assertThat(((JsonRpcError) response).code()).isEqualTo(-32603);
-      assertThat(errorsWith(server, failure)).hasSize(1);
-    }
-
-    @Test
-    void a_failing_stop_after_the_response_sends_nothing_more_and_is_logged() {
-      IllegalStateException failure = new IllegalStateException("the meter is full");
-      ObservedServer server = failingServer(Phase.STOP, failure);
-
-      // send asserts that exactly one response was sent.
-      JsonRpcResponse response =
-          server.send("test/counted", "{}", server.client(ObservedServer.PLAIN));
-
-      assertThat(response).isInstanceOf(JsonRpcResult.class);
-      assertThat(errorsWith(server, failure)).hasSize(1);
-    }
-
-    @Test
-    void a_failing_on_error_does_not_hide_a_virtual_machine_error() {
-      NullPointerException failure = new NullPointerException("no message to tag");
-      ObservedServer server = failingServer(Phase.ERROR, failure);
-      server.methods.register(
-          "test/error",
-          (params, ctx, sink) -> {
-            throw new StackOverflowError("deep");
-          });
+      RecordingSink sink = new RecordingSink();
+      JsonRpcRequest request = counted(server);
       RequestContext client = server.client(ObservedServer.PLAIN);
 
-      assertThatThrownBy(() -> server.send("test/error", "{}", client))
-          .isExactlyInstanceOf(StackOverflowError.class)
-          .hasMessage("deep");
-      assertThat(errorsWith(server, failure)).hasSize(1);
+      assertThatThrownBy(() -> server.engine.handle(request, client, sink)).isSameAs(failure);
+      assertThat(sink.responses()).isEmpty();
     }
 
     @Test
-    void a_failing_on_error_for_a_handler_exception_is_logged_as_the_observations_failure() {
-      NullPointerException failure = new NullPointerException("no message to tag");
-      ObservedServer server = failingServer(Phase.ERROR, failure);
-      server.methods.register(
-          "test/thrown",
-          (params, ctx, sink) -> {
-            throw new IllegalStateException("the handler broke");
-          });
-
-      JsonRpcResponse response =
-          server.send("test/thrown", "{}", server.client(ObservedServer.PLAIN));
-
-      assertThat(response).isInstanceOf(JsonRpcError.class);
-      assertThat(((JsonRpcError) response).code()).isEqualTo(-32603);
-      assertThat(errorsWith(server, failure))
-          .singleElement()
-          .extracting(ILoggingEvent::getFormattedMessage)
-          .isEqualTo("Observation of request test/thrown failed to record an error");
-    }
-
-    @Test
-    void a_failing_stop_does_not_hide_a_virtual_machine_error() {
+    void a_failing_stop_leaves_the_engine_after_the_one_response() {
       IllegalStateException failure = new IllegalStateException("the meter is full");
       ObservedServer server = failingServer(Phase.STOP, failure);
-      server.methods.register(
-          "test/error",
-          (params, ctx, sink) -> {
-            throw new StackOverflowError("deep");
-          });
+      RecordingSink sink = new RecordingSink();
+      JsonRpcRequest request = counted(server);
       RequestContext client = server.client(ObservedServer.PLAIN);
 
-      assertThatThrownBy(() -> server.send("test/error", "{}", client))
-          .isExactlyInstanceOf(StackOverflowError.class)
-          .hasMessage("deep");
-      assertThat(errorsWith(server, failure)).hasSize(1);
+      assertThatThrownBy(() -> server.engine.handle(request, client, sink)).isSameAs(failure);
+      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+    }
+
+    private static JsonRpcRequest counted(ObservedServer server) {
+      return new JsonRpcRequest(
+          server.json.getNodeFactory().numberNode(7), "test/counted", server.json.readTree("{}"));
     }
   }
 

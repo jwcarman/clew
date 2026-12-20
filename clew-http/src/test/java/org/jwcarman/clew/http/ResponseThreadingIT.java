@@ -57,7 +57,10 @@ import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebSer
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 @SpringBootTest(
@@ -256,12 +259,23 @@ class ResponseThreadingIT {
     }
   }
 
+  /** A controller of the application's own, beside clew's. */
+  @RestController
+  static class PlainController {
+
+    @GetMapping("/plain")
+    String plain() {
+      throw new IllegalStateException("not clew's");
+    }
+  }
+
   /** An embedded Tomcat and Spring MVC around the controller, with the recording filter. */
   @SpringBootConfiguration
   @ImportAutoConfiguration({
     TomcatServletWebServerAutoConfiguration.class,
     DispatcherServletAutoConfiguration.class,
-    WebMvcAutoConfiguration.class
+    WebMvcAutoConfiguration.class,
+    ErrorMvcAutoConfiguration.class
   })
   static class App {
 
@@ -289,6 +303,11 @@ class ResponseThreadingIT {
         STREAM_INTERRUPTED.set(true);
       }
       return TestEngines.JSON.readTree("{\"done\":true}");
+    }
+
+    @Bean
+    PlainController plainController() {
+      return new PlainController();
     }
 
     @Bean
@@ -407,12 +426,27 @@ class ResponseThreadingIT {
     }
 
     @Test
-    void the_internal_error_for_an_error_sets_headers_on_a_container_thread() throws Exception {
+    void the_internal_error_for_an_escaping_exception_sets_headers_on_a_container_thread()
+        throws Exception {
       HttpResponse<String> response = post("test/error");
 
       assertThat(response.statusCode()).isEqualTo(200);
-      assertThat(response.body()).contains("\"code\":-32603");
+      assertThat(response.body()).contains("\"id\":1").contains("\"code\":-32603");
       assertWrittenOnlyOnContainerThreads();
+    }
+
+    @Test
+    void another_controllers_exception_gets_boots_own_error_handling() throws Exception {
+      HttpResponse<String> response =
+          send(
+              HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/plain"))
+                  .timeout(Duration.ofSeconds(5))
+                  .header("Accept", "application/json")
+                  .GET()
+                  .build());
+
+      assertThat(response.statusCode()).isEqualTo(500);
+      assertThat(response.body()).doesNotContain("jsonrpc").doesNotContain("-32603");
     }
   }
 

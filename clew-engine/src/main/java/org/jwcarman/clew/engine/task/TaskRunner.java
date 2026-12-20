@@ -116,8 +116,7 @@ import tools.jackson.databind.node.ObjectNode;
  * dropped, as a later one replaces it.
  *
  * <p>The heartbeat is a one-shot job that schedules the next one when it ends, however it ends, so
- * nothing thrown in one tick stops the ticks after it; what ends a tick abruptly, an {@link Error}
- * included, is logged once at WARN.
+ * no exception thrown in one tick stops the ticks after it; it is logged once at WARN.
  */
 public final class TaskRunner implements AutoCloseable {
 
@@ -409,13 +408,15 @@ public final class TaskRunner implements AutoCloseable {
     }
     TaskWork work = workOf(read, workFor);
     if (work == null || !reserve()) {
-      LOG.warn(
-          "Task {} (tool '{}') was resumed with no lease since it was read, and node {} claimed it"
-              + " without the room or the tool to run it; its lease lapses, and the next claim"
-              + " fails it as lost",
-          TaskIds.shortId(taskId),
-          read.request().toolName(),
-          settings.nodeId());
+      if (LOG.isWarnEnabled()) {
+        LOG.warn(
+            "Task {} (tool '{}') was resumed with no lease since it was read, and node {} claimed it"
+                + " without the room or the tool to run it; its lease lapses, and the next claim"
+                + " fails it as lost",
+            TaskIds.shortId(taskId),
+            read.request().toolName(),
+            settings.nodeId());
+      }
       return Optional.of(task);
     }
     return launch(
@@ -898,28 +899,21 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /**
-   * One heartbeat; the next is scheduled however this one ends. What ends it abruptly is logged
-   * once at WARN, and an {@link Error} is then rethrown.
+   * One heartbeat; the next is scheduled however this one ends. An exception that ends it is logged
+   * once at WARN.
    */
   private void tick() {
     try {
       beat();
     } catch (RuntimeException e) {
-      tickEnded(e);
-    } catch (Error e) {
-      tickEnded(e);
-      throw e;
+      LOG.warn(
+          "A heartbeat on node {} ended with {}; the next heartbeat runs as scheduled",
+          settings.nodeId(),
+          e.getClass().getName(),
+          e);
     } finally {
       armHeartbeat();
     }
-  }
-
-  private void tickEnded(Throwable thrown) {
-    LOG.warn(
-        "A heartbeat on node {} ended with {}; the next heartbeat runs as scheduled",
-        settings.nodeId(),
-        thrown.getClass().getName(),
-        thrown);
   }
 
   /** Renews every lease; the failures of one tick are logged once, at WARN. */
@@ -1351,14 +1345,16 @@ public final class TaskRunner implements AutoCloseable {
       return Optional.of(failed(taskId, error(failure.get()), now));
     }
     if (round.overCap().isPresent()) {
-      LOG.warn(
-          "The journal of task {} (tool '{}') is {} bytes, over {} ({} bytes); record smaller"
-              + " step results",
-          TaskIds.shortId(taskId),
-          tool,
-          round.overCap().getAsInt(),
-          CAP,
-          settings.maxJournalBytes());
+      if (LOG.isWarnEnabled()) {
+        LOG.warn(
+            "The journal of task {} (tool '{}') is {} bytes, over {} ({} bytes); record smaller"
+                + " step results",
+            TaskIds.shortId(taskId),
+            tool,
+            round.overCap().getAsInt(),
+            CAP,
+            settings.maxJournalBytes());
+      }
       return Optional.of(failed(taskId, error(ErrorCodes.INTERNAL_ERROR, OVER_CAP, null), now));
     }
     if (round.suspended()) {
@@ -1379,13 +1375,15 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   private Settlement unexpected(String taskId, String tool, Throwable thrown, Instant now) {
-    LOG.warn(
-        "Task {} (tool '{}') failed with {}; the task failed with \"{}\"",
-        TaskIds.shortId(taskId),
-        tool,
-        thrown.getClass().getName(),
-        ErrorCodes.INTERNAL_ERROR_MESSAGE,
-        thrown);
+    if (LOG.isWarnEnabled()) {
+      LOG.warn(
+          "Task {} (tool '{}') failed with {}; the task failed with \"{}\"",
+          TaskIds.shortId(taskId),
+          tool,
+          thrown.getClass().getName(),
+          ErrorCodes.INTERNAL_ERROR_MESSAGE,
+          thrown);
+    }
     return failed(
         taskId, error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null), now);
   }
@@ -1395,12 +1393,14 @@ public final class TaskRunner implements AutoCloseable {
    * Throwable) when the round had decided nothing; the Throwable itself propagates to the thread.
    */
   private Settlement abnormal(String taskId, String tool, Instant now) {
-    LOG.warn(
-        "Task {} (tool '{}') ended abruptly with an Error or other Throwable; the task failed with"
-            + " \"{}\"",
-        TaskIds.shortId(taskId),
-        tool,
-        ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    if (LOG.isWarnEnabled()) {
+      LOG.warn(
+          "Task {} (tool '{}') ended abruptly with an Error or other Throwable; the task failed with"
+              + " \"{}\"",
+          TaskIds.shortId(taskId),
+          tool,
+          ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    }
     return failed(
         taskId, error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null), now);
   }

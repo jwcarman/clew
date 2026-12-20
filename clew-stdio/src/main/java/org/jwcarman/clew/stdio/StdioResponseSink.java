@@ -34,6 +34,7 @@ final class StdioResponseSink implements ResponseSink {
   private final LineWriter writer;
   private final JsonRpcCodec codec;
   private final AtomicBoolean cancelled;
+  private boolean responded;
 
   /** Creates a sink that writes through {@code writer} until {@code cancelled} is set. */
   StdioResponseSink(LineWriter writer, JsonRpcCodec codec, AtomicBoolean cancelled) {
@@ -53,7 +54,13 @@ final class StdioResponseSink implements ResponseSink {
   public void respond(JsonRpcResponse r) {
     if (!dropped()) {
       writer.write(codec.write(r));
+      responded = true;
     }
+  }
+
+  /** Returns whether a response was written; only the request thread calls it. */
+  boolean responded() {
+    return responded;
   }
 
   /** Returns whether the transport cancelled this request; callable from any thread. */

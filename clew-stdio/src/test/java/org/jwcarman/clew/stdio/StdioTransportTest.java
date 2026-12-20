@@ -72,13 +72,6 @@ class StdioTransportTest {
     }
   }
 
-  /** A result value whose one property fails to read with an {@link Error}. */
-  public static class Unloadable {
-    public String getValue() {
-      throw new ExceptionInInitializerError("the value's class failed to initialize");
-    }
-  }
-
   /** Set on the reader's thread; a request thread must not inherit it. */
   private static final InheritableThreadLocal<String> INHERITED = new InheritableThreadLocal<>();
 
@@ -141,12 +134,7 @@ class StdioTransportTest {
         .register(
             "test/error",
             (params, ctx, sink) -> {
-              throw new AssertionError("an Error from a handler");
-            })
-        .register(
-            "test/fatal",
-            (params, ctx, sink) -> {
-              throw new OutOfMemoryError("a fatal Error from a handler");
+              throw new IllegalStateException("a handler that broke");
             });
   }
 
@@ -561,22 +549,8 @@ class StdioTransportTest {
   class Failures {
 
     @Test
-    void a_handler_error_gets_an_internal_error() {
+    void a_handler_exception_that_leaves_the_engine_gets_one_internal_error_with_its_id() {
       in.line(request(1, "test/error")).end();
-
-      transport().run();
-
-      assertThat(outputLines().getFirst().path("error").path("code").asInt())
-          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(logged(Level.ERROR, "failed with an Error")).isTrue();
-    }
-
-    @Test
-    void a_result_that_fails_to_serialize_gets_an_internal_error() {
-      registry.register(
-          "test/unserializable",
-          (params, ctx, sink) -> WIRE.createObjectNode().putPOJO("value", new Unserializable()));
-      in.line(request(1, "test/unserializable")).end();
 
       transport().run();
 
@@ -587,14 +561,15 @@ class StdioTransportTest {
             assertThat(response.path("error").path("code").asInt())
                 .isEqualTo(ErrorCodes.INTERNAL_ERROR);
           });
+      assertThat(logged(Level.ERROR, "Request thread for test/error failed")).isTrue();
     }
 
     @Test
-    void a_result_that_fails_to_serialize_with_an_error_gets_an_internal_error() {
+    void a_result_that_fails_to_serialize_gets_an_internal_error() {
       registry.register(
-          "test/unloadable",
-          (params, ctx, sink) -> WIRE.createObjectNode().putPOJO("value", new Unloadable()));
-      in.line(request(1, "test/unloadable")).end();
+          "test/unserializable",
+          (params, ctx, sink) -> WIRE.createObjectNode().putPOJO("value", new Unserializable()));
+      in.line(request(1, "test/unserializable")).end();
 
       transport().run();
 
@@ -642,30 +617,6 @@ class StdioTransportTest {
                 .isEqualTo(ErrorCodes.INTERNAL_ERROR);
           });
       assertThat(logged(Level.ERROR, "test/echo")).isTrue();
-    }
-
-    @Test
-    void a_fatal_error_is_answered_then_rethrown_on_its_thread() throws InterruptedException {
-      CountDownLatch uncaught = new CountDownLatch(1);
-      // Replaces the JVM-wide handler: safe only while Surefire runs this module's tests serially.
-      Thread.UncaughtExceptionHandler original = Thread.getDefaultUncaughtExceptionHandler();
-      Thread.setDefaultUncaughtExceptionHandler((thread, e) -> {
-        if (e instanceof OutOfMemoryError) {
-          uncaught.countDown();
-        }
-      });
-      try {
-        in.line(request(1, "test/fatal")).end();
-
-        transport().run();
-
-        assertThat(uncaught.await(10, TimeUnit.SECONDS)).isTrue();
-      } finally {
-        Thread.setDefaultUncaughtExceptionHandler(original);
-      }
-      assertThat(outputLines().getFirst().path("error").path("code").asInt())
-          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(logged(Level.ERROR, "Request thread for test/fatal failed")).isTrue();
     }
 
     @Test
