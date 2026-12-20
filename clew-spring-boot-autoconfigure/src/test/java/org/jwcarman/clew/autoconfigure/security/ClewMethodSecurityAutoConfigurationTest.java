@@ -52,9 +52,6 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.server.ProtocolVersion;
-import org.springframework.aot.hint.MemberCategory;
-import org.springframework.aot.hint.RuntimeHints;
-import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
@@ -64,7 +61,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.aot.hint.PrePostAuthorizeHintsRegistrar;
 import org.springframework.security.aot.hint.SecurityHintsRegistrar;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -98,6 +94,10 @@ class ClewMethodSecurityAutoConfigurationTest {
           .withConfiguration(
               AutoConfigurations.of(
                   ClewEngineAutoConfiguration.class, ClewMethodSecurityAutoConfiguration.class));
+
+  /** The runner with the method-security proxy startup requires for annotated handlers. */
+  private final ApplicationContextRunner proxied =
+      runner.withUserConfiguration(MethodSecurity.class);
 
   @AfterEach
   void clearHolder() {
@@ -149,36 +149,12 @@ class ClewMethodSecurityAutoConfigurationTest {
     }
   }
 
-  /** A bean an expression calls by reference, as {@code @policy.open()}. */
-  public static class Policy {
-    public boolean open() {
-      return true;
-    }
-  }
-
-  public static class PolicyTools {
-    @ClewTool(description = "Write")
-    @PreAuthorize("isAuthenticated() and @policy.open()")
-    public String write() {
-      return "written";
-    }
-  }
-
-  @Configuration(proxyBeanMethods = false)
-  static class PolicyConfig {
-    @Bean
-    Policy policy() {
-      return new Policy();
-    }
-
-    @Bean
-    PolicyTools policyTools() {
-      return new PolicyTools();
-    }
-  }
-
   @Configuration(proxyBeanMethods = false)
   @EnableMethodSecurity
+  static class MethodSecurity {}
+
+  /** A downstream bean; its proxy comes from {@link MethodSecurity}. */
+  @Configuration(proxyBeanMethods = false)
   static class DownstreamConfig {
     @Bean
     Downstream downstream() {
@@ -331,7 +307,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void every_handler_gets_its_gate() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             assertThat(gateOf(context, "open")).isInstanceOf(CallerGate.class);
@@ -341,7 +317,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void an_application_identities_bean_replaces_clews() {
-      runner
+      proxied
           .withUserConfiguration(OwnIdentities.class, ToolsConfig.class)
           .run(context -> {
             assertThat(context).hasSingleBean(IdentityAuthentications.class);
@@ -355,7 +331,7 @@ class ClewMethodSecurityAutoConfigurationTest {
       SecurityContextHolderStrategy original = SecurityContextHolder.getContextHolderStrategy();
       SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_GLOBAL);
       try {
-        runner
+        proxied
             .withUserConfiguration(ToolsConfig.class)
             .run(context ->
                 assertThat(context)
@@ -416,7 +392,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void live_context_is_used_for_plain_calls() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             for (String tool : List.of("open", "secured")) {
@@ -434,7 +410,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void empty_holder_gets_the_rebuilt_authentication_during_the_call_only() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             for (String tool : List.of("open", "secured")) {
@@ -448,7 +424,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void task_run_replaces_any_inherited_context() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             for (String tool : List.of("open", "secured")) {
@@ -466,7 +442,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void a_task_run_of_an_unannotated_tool_lets_downstream_beans_see_the_owner() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class, DownstreamConfig.class)
           .run(context -> {
             Downstream downstream = context.getBean(Downstream.class);
@@ -480,7 +456,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void the_previous_context_is_restored_when_the_body_throws() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             signIn("mallory");
@@ -504,7 +480,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void a_secured_tool_is_not_listed() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             JsonRpcResult list = (JsonRpcResult) overStdio(context, "tools/list", "{}");
@@ -517,7 +493,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void calling_a_secured_tool_gets_the_error_of_a_name_that_never_existed() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             String secured = JSON.writeValueAsString(callOverStdio(context, "secured"));
@@ -531,7 +507,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void an_open_tool_runs_as_an_anonymous_token() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             SEEN.set(null);
@@ -548,7 +524,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void access_denied_maps_to_forbidden() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             for (String tool : List.of("refuses", "denied")) {
@@ -567,7 +543,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void application_translator_outranks_clews() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class, OwnTranslator.class)
           .run(context -> {
             JsonRpcError error = (JsonRpcError) callTool(context, "refuses");
@@ -579,7 +555,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void an_unordered_application_translator_outranks_clews() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class, UnorderedTranslator.class)
           .run(context -> {
             JsonRpcError error = (JsonRpcError) callTool(context, "refuses");
@@ -603,25 +579,11 @@ class ClewMethodSecurityAutoConfigurationTest {
   class Native_hints {
 
     @Test
-    void pre_post_authorize_hints_are_contributed() {
-      runner
-          .withUserConfiguration(PolicyConfig.class)
-          .run(context -> {
-            // Spring's registrar grants every declared method of the named bean's class; the
-            // predicate's onMethodInvocation would demand INVOKE_PUBLIC_METHODS for a public one.
-            RuntimeHints hints = new RuntimeHints();
-            context
-                .getBeanProvider(SecurityHintsRegistrar.class)
-                .forEach(registrar -> registrar.registerHints(hints, context.getBeanFactory()));
-
-            assertThat(context.getBean(SecurityHintsRegistrar.class))
-                .isInstanceOf(PrePostAuthorizeHintsRegistrar.class);
-            assertThat(hints)
-                .matches(
-                    RuntimeHintsPredicates.reflection()
-                        .onType(Policy.class)
-                        .withMemberCategory(MemberCategory.INVOKE_DECLARED_METHODS));
-          });
+    void clew_contributes_no_security_hints_registrar() {
+      runner.run(context -> {
+        assertThat(context).hasNotFailed();
+        assertThat(context).doesNotHaveBean(SecurityHintsRegistrar.class);
+      });
     }
   }
 

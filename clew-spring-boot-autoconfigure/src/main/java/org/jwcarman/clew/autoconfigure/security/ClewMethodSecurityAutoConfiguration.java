@@ -19,18 +19,14 @@ import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
-import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Role;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.aot.hint.PrePostAuthorizeHintsRegistrar;
-import org.springframework.security.aot.hint.SecurityHintsRegistrar;
 import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
@@ -43,15 +39,13 @@ import org.springframework.security.core.context.SecurityContextHolderStrategy;
  *   <li>the {@link HandlerAccess} the handler scanner asks for each handler's gate, which enforces
  *       {@code @PreAuthorize}, {@code @Secured}, the JSR-250 annotations and {@code @PostAuthorize}
  *       with Spring's own managers, refuses {@code @PreFilter} and {@code @PostFilter} at startup,
+ *       fails startup unless an {@code @EnableMethodSecurity} proxy also applies each annotation,
  *       and runs each call as its caller;
  *   <li>an {@link IdentityAuthentications} that rebuilds a caller with no live authentication, as
  *       for every task run, unless the application (or clew-oauth2's auto-configuration) has one;
  *   <li>a {@link ClewExceptionTranslator} that answers an {@link AccessDeniedException} with -32001
  *       {@code Forbidden}, at the lowest precedence, so an application's translator for the same
  *       type wins;
- *   <li>Spring Security's own {@link PrePostAuthorizeHintsRegistrar}, which registers at build time
- *       the beans a {@code @PreAuthorize} or {@code @PostAuthorize} expression names ({@code
- *       @policy.open()}), so a native image can call them;
  *   <li>a startup check that refuses {@code SecurityContextHolder}'s {@code MODE_GLOBAL}, which
  *       would share one {@code Authentication} across every MCP request.
  * </ul>
@@ -114,17 +108,5 @@ public class ClewMethodSecurityAutoConfiguration {
   @Order(Ordered.LOWEST_PRECEDENCE)
   ClewExceptionTranslator<AccessDeniedException> clewAccessDeniedTranslator() {
     return new AccessDeniedTranslator();
-  }
-
-  /**
-   * Spring Security declares this registrar only under {@code @EnableMethodSecurity}, which clew
-   * does not require. Without it, a native image cannot call a bean an expression names, and the
-   * call fails with an {@code Error}. It is static, as Spring's is, so asking for it at build time
-   * creates nothing else. With {@code @EnableMethodSecurity} both run, and register the same hints.
-   */
-  @Bean
-  @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-  static SecurityHintsRegistrar clewPrePostAuthorizeHints() {
-    return new PrePostAuthorizeHintsRegistrar();
   }
 }

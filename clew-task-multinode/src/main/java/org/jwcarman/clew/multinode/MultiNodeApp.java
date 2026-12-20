@@ -25,6 +25,7 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -35,6 +36,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -45,9 +47,11 @@ import org.springframework.security.core.context.SecurityContextImpl;
  * One node of the multi-node tests: the clew starter, task tools that count their steps' runs in
  * {@link Probe}, and a filter that takes the caller's principal from {@value #USER_HEADER}. The
  * tests start it more than once in one JVM, each node with its own {@code clew.tasks.node-id}.
+ * Spring's method-security proxy applies the {@code secured} tool's check on every run.
  */
 @SpringBootConfiguration
 @EnableAutoConfiguration
+@EnableMethodSecurity
 public class MultiNodeApp {
 
   /** The test header a filter turns into the request's {@link Principal}. */
@@ -114,9 +118,10 @@ public class MultiNodeApp {
   }
 
   /**
-   * Plants a stale context: a thread holding no authentication is read as signed in as {@value
-   * #STALE_USER}, as a pooled thread would be that a previous request left its context on. A run
-   * that took its caller from the holder rather than from the task's owner would see it.
+   * Plants a stale context: a task's runner thread holding no authentication is read as signed in
+   * as {@value #STALE_USER}, as a pooled thread would be that a previous request left its context
+   * on. A run that took its caller from the holder rather than from the task's owner would see it,
+   * and so would the method-security proxy. Request threads read the real caller.
    */
   @Bean
   @ConditionalOnProperty(STALE_CONTEXT)
@@ -124,7 +129,10 @@ public class MultiNodeApp {
     return new StaleContextStrategy();
   }
 
-  /** The thread-local strategy, except that an empty context reads as the stale user's. */
+  /**
+   * The thread-local strategy, except that an empty context on a task's runner thread (named by
+   * {@link ClewEngineAutoConfiguration#TASK_THREAD_PREFIX}) reads as the stale user's.
+   */
   private static final class StaleContextStrategy implements SecurityContextHolderStrategy {
 
     private final ThreadLocal<SecurityContext> contexts = new ThreadLocal<>();
@@ -140,10 +148,24 @@ public class MultiNodeApp {
       if (held != null && held.getAuthentication() != null) {
         return held;
       }
+      if (!onTaskRunner()) {
+        // Spring's thread-local strategy: an empty context is created once and kept.
+        if (held == null) {
+          held = createEmptyContext();
+          contexts.set(held);
+        }
+        return held;
+      }
       SecurityContext stale = createEmptyContext();
       stale.setAuthentication(
           UsernamePasswordAuthenticationToken.authenticated(STALE_USER, null, List.of()));
       return stale;
+    }
+
+    private static boolean onTaskRunner() {
+      return Thread.currentThread()
+          .getName()
+          .startsWith(ClewEngineAutoConfiguration.TASK_THREAD_PREFIX);
     }
 
     @Override
@@ -196,9 +218,10 @@ public class MultiNodeApp {
       return "Hello, " + who.name() + "!";
     }
 
+    /** Only alice's: a run judged as the stale {@value MultiNodeApp#STALE_USER} is refused. */
     @ClewTool(description = "Runs one step, which records its caller and waits at its gate")
     @ClewTask
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("authentication.name == 'alice'")
     public String secured(ClewContext ctx) {
       return ctx.step(
           SECURED_STEP,

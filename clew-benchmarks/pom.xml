@@ -70,6 +70,11 @@
             <artifactId>spring-security-core</artifactId>
         </dependency>
         <dependency>
+            <!-- @EnableMethodSecurity, whose proxy applies the guarded tools' annotations. -->
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-config</artifactId>
+        </dependency>
+        <dependency>
             <!-- @RolesAllowed on the costliest guarded fixtures. -->
             <groupId>jakarta.annotation</groupId>
             <artifactId>jakarta.annotation-api</artifactId>

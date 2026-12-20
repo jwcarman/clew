@@ -38,6 +38,7 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.ReflectionUtils;
 
@@ -71,7 +72,9 @@ class MethodSecurityGateTest {
     }
   }
 
+  /** The policy bean, and the method-security proxy startup requires for the annotation. */
   @Configuration(proxyBeanMethods = false)
+  @EnableMethodSecurity(proxyTargetClass = true)
   static class Beans {
     @Bean
     Policy policy() {

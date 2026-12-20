@@ -18,7 +18,9 @@ package org.jwcarman.clew.autoconfigure.security;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.aopalliance.intercept.MethodInvocation;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.engine.access.HandlerAccess;
@@ -69,8 +71,9 @@ import org.springframework.util.ClassUtils;
  * <p>The annotations clew does not apply, {@code @PreFilter}, {@code @PostFilter} and
  * {@code @AuthorizeReturnObject}, fail startup rather than being ignored.
  *
- * <p>clew enforces the annotations whether or not a method-security proxy wraps the bean: a proxy
- * that also enforces them checks the call a second time, to the same outcome.
+ * <p>Each annotation it finds must also be applied by a Spring Security method-security proxy on
+ * the bean, or startup fails ({@link AdvisorCoverage}). clew enforces the annotations too, so the
+ * proxy checks the call a second time, to the same outcome.
  *
  * <p>Everything a gate needs is worked out here, once per handler: which annotations apply (found
  * as Spring finds them, on the method, its class, interfaces and meta-annotations), and whether the
@@ -90,15 +93,15 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   /** Probed by name; {@code ClewRuntimeHints} lists it for a native image. */
   static final String ROLES_ALLOWED = "jakarta.annotation.security.RolesAllowed";
 
+  static final String PERMIT_ALL = "jakarta.annotation.security.PermitAll";
+
+  static final String DENY_ALL = "jakarta.annotation.security.DenyAll";
+
   /** What a handler method is called when the access checks describe it. */
   private static final String HANDLER = "Handler";
 
   /** The JSR-250 annotations, by type name: Jakarta Annotations is optional. */
-  private static final List<String> JSR_250 =
-      List.of(
-          ROLES_ALLOWED,
-          "jakarta.annotation.security.PermitAll",
-          "jakarta.annotation.security.DenyAll");
+  static final List<String> JSR_250 = List.of(ROLES_ALLOWED, PERMIT_ALL, DENY_ALL);
 
   private final PreAuthorizeAuthorizationManager preAuthorize;
 
@@ -122,6 +125,8 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
 
   private final SecurityAnnotationScanner<AuthorizeReturnObject> returnObjectScanner =
       SecurityAnnotationScanners.requireUnique(AuthorizeReturnObject.class);
+
+  private final AdvisorCoverage coverage = new AdvisorCoverage();
 
   private final Callers callers;
 
@@ -247,7 +252,8 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
    * Returns the gate of {@code handler}.
    *
    * @throws IllegalStateException if the handler carries {@code @AuthorizeReturnObject},
-   *     {@code @PreFilter} or {@code @PostFilter}, which clew does not apply, or a
+   *     {@code @PreFilter} or {@code @PostFilter}, which clew does not apply; if no Spring Security
+   *     method-security proxy on {@code bean} applies an annotation it carries; or if a
    *     {@code @ClewTask} tool carries {@code @PostAuthorize} or a {@code @PreAuthorize} that reads
    *     its arguments, which clew cannot apply to a task
    */
@@ -260,11 +266,16 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     PreAuthorize pre = preAuthorizeScanner.scan(method, userClass);
     PostAuthorize post = postAuthorizeScanner.scan(method, userClass);
     Secured roles = securedScanner.scan(method, userClass);
-    boolean jsr = jsr250 != null && hasJsr250(method, userClass);
+    List<String> jsrTypes = jsr250 == null ? List.of() : jsr250Types(method, userClass);
+    boolean jsr = !jsrTypes.isEmpty();
+    String name = HandlerMethod.describe(HANDLER, method, userClass);
+    Set<String> annotationTypes = annotationTypes(pre, post, roles, jsrTypes);
+    if (!annotationTypes.isEmpty()) {
+      coverage.require(name, method, userClass, bean, annotationTypes);
+    }
     if (pre == null && post == null && roles == null && !jsr) {
       return unannotated;
     }
-    String name = HandlerMethod.describe(HANDLER, method, userClass);
     boolean argumentDependent = pre != null && ArgumentReferences.references(pre.value());
     if (method.isAnnotationPresent(ClewTask.class)) {
       requireTaskCompatible(name, post != null, argumentDependent);
@@ -355,15 +366,29 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
             .formatted(HandlerMethod.describe(HANDLER, method, userClass)));
   }
 
-  private static boolean hasJsr250(Method method, Class<?> userClass) {
+  /** The names of the annotation types found, for the proxy-coverage check. */
+  private static Set<String> annotationTypes(
+      PreAuthorize pre, PostAuthorize post, Secured roles, List<String> jsrTypes) {
+    Set<String> types = new HashSet<>(jsrTypes);
+    if (pre != null) {
+      types.add(PreAuthorize.class.getName());
+    }
+    if (post != null) {
+      types.add(PostAuthorize.class.getName());
+    }
+    if (roles != null) {
+      types.add(Secured.class.getName());
+    }
+    return types;
+  }
+
+  /** The JSR-250 annotation types on the method or its class, found as Spring finds them. */
+  private static List<String> jsr250Types(Method method, Class<?> userClass) {
     MergedAnnotations onMethod = MergedAnnotations.from(method, SearchStrategy.TYPE_HIERARCHY);
     MergedAnnotations onClass = MergedAnnotations.from(userClass, SearchStrategy.TYPE_HIERARCHY);
-    for (String type : JSR_250) {
-      if (onMethod.isPresent(type) || onClass.isPresent(type)) {
-        return true;
-      }
-    }
-    return false;
+    return JSR_250.stream()
+        .filter(type -> onMethod.isPresent(type) || onClass.isPresent(type))
+        .toList();
   }
 
   /** Reads {@code GrantedAuthorityDefaults}; loaded only once that class is known to be present. */

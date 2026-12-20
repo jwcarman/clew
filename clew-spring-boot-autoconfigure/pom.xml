@@ -184,6 +184,13 @@
             <artifactId>spring-security-oauth2-resource-server</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- Optional: the JSR-250 annotations on the method-security probes. Without it the JVM drops
+             them, and no handler can carry one. -->
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <optional>true</optional>
+        </dependency>
         <!-- Optional and at compile scope: JwtIdentityAuthentications builds a Jwt, whose supertypes
              live here, though only the tests call them. -->
         <dependency>
@@ -265,12 +272,6 @@
             <optional>true</optional>
         </dependency>
 
-        <dependency>
-            <!-- The JSR-250 annotations the method-security tests put on handlers. -->
-            <groupId>jakarta.annotation</groupId>
-            <artifactId>jakarta.annotation-api</artifactId>
-            <scope>test</scope>
-        </dependency>
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>

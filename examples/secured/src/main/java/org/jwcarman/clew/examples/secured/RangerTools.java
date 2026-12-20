@@ -31,8 +31,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Trail tools guarded by Spring's own {@code @PreAuthorize}. Spring Security turns each scope in
- * the token into a {@code SCOPE_} authority, and clew checks the annotations itself: no
- * {@code @EnableMethodSecurity} is needed.
+ * the token into a {@code SCOPE_} authority, and the {@code @EnableMethodSecurity} proxy on {@link
+ * TrailheadSecuredApp} applies the annotations.
  */
 @Component
 public class RangerTools {

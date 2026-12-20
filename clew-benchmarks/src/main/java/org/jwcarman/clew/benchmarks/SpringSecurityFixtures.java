@@ -23,7 +23,9 @@ import org.jwcarman.clew.autoconfigure.security.IdentityAuthentications;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContext;
@@ -34,7 +36,9 @@ import org.springframework.security.core.context.SecurityContextImpl;
  * The method-security gates, built as Spring Boot builds them: the auto-configuration in a bare
  * application context, with an {@link IdentityAuthentications} that gives every caller the {@code
  * SCOPE_read} authority and the {@code agent} role, and the {@code policy} bean ({@link
- * FixturePolicy}) that expressions reference.
+ * FixturePolicy}) that expressions reference. The fixture tools are a bean of the context, so
+ * Spring's method-security proxy applies their annotations too, as it does in an application: each
+ * guarded tool runs on, and is gated for, that proxied bean.
  *
  * <p>The caller's authentication is either rebuilt from its identity on every use ({@link
  * #rebuilding()}, which is a task run, or a transport that sets no authentication) or already in
@@ -61,6 +65,8 @@ final class SpringSecurityFixtures implements AutoCloseable {
         IdentityAuthentications.class,
         () -> SpringSecurityFixtures::rebuilt);
     context.registerBean("policy", FixturePolicy.class, () -> new FixturePolicy(true));
+    context.registerBean("fixtureTools", FixtureTools.class);
+    context.register(MethodSecurity.class);
     if (holder != null) {
       context.registerBean("benchmarkHolder", SecurityContextHolderStrategy.class, holder);
     }
@@ -89,15 +95,21 @@ final class SpringSecurityFixtures implements AutoCloseable {
     return context.getBean(HandlerAccess.class);
   }
 
-  /** Returns {@code tools}, each behind its gate. */
+  /** Returns {@code tools}, each run on the proxied fixture bean and behind its gate. */
   List<RegisteredTool> gated(List<RegisteredTool> tools) {
-    return tools.stream().map(tool -> Fixtures.gated(tool, access())).toList();
+    FixtureTools bean = context.getBean(FixtureTools.class);
+    return tools.stream().map(tool -> Fixtures.gated(tool, access(), bean)).toList();
   }
 
   @Override
   public void close() {
     context.close();
   }
+
+  /** The proxy the application declares; the fixtures carry {@code @RolesAllowed}. */
+  @Configuration(proxyBeanMethods = false)
+  @EnableMethodSecurity(jsr250Enabled = true, proxyTargetClass = true)
+  static class MethodSecurity {}
 
   /** A holder that always holds the authenticated caller, and keeps no other context. */
   private static final class Fixed implements SecurityContextHolderStrategy {

@@ -18,12 +18,15 @@ package org.jwcarman.clew.examples.secured;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 
 /**
  * Trailhead rangers: an MCP server that is an OAuth2 resource server. clew-oauth2 registers the
- * security filter chain, so there is none here.
+ * security filter chain, so there is none here. Spring's method-security proxy applies the tools'
+ * {@code @PreAuthorize} and {@code @Secured}; without it, startup fails.
  */
 @SpringBootApplication
+@EnableMethodSecurity(securedEnabled = true)
 public class TrailheadSecuredApp {
 
   public static void main(String[] args) {

@@ -31,8 +31,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 /**
- * Tools gated by Spring's method-security annotations, which clew checks itself (no
- * {@code @EnableMethodSecurity}). Authorities are {@code PERM_} plus each scope.
+ * Tools gated by Spring's method-security annotations, which the {@code @EnableMethodSecurity}
+ * proxy on {@link SmokeApp} applies. Authorities are {@code PERM_} plus each scope.
  */
 @Component
 public class SmokeGuardedTools {

@@ -25,9 +25,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 /**
  * The tools the benchmarks call: one without arguments, and one that binds a nested record and
  * returns a record, so its listing carries an output schema, a hint and an icon as a real tool's
- * would.
+ * would. Not final: the guarded benchmarks call them through Spring's method-security proxy.
  */
-public final class FixtureTools {
+public class FixtureTools {
 
   /** The innermost level of the nested argument. */
   public record Address(

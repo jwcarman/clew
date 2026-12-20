@@ -20,6 +20,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.actuate.audit.InMemoryAuditEventRepository;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 
@@ -27,9 +28,11 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
  * The native smoke app: an OAuth2 resource server (a static public key) whose tools exercise what
  * the conformance app does not: Jakarta and Swagger keywords, method security, task stores and
  * types a handler names only in its body, and Actuator's health, info, metrics and audit events.
- * Each task store is a separate native image.
+ * Each task store is a separate native image. Spring's method-security proxy applies every
+ * annotation the guarded tools carry, {@code @Secured} and JSR-250 included.
  */
 @SpringBootApplication
+@EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true)
 public class SmokeApp {
 
   public static void main(String[] args) {

@@ -51,7 +51,6 @@ import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.slf4j.LoggerFactory;
-import org.springframework.aop.support.AopUtils;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -452,23 +451,20 @@ class MethodSecurityHandlerAccessTest {
     }
   }
 
-  /** No method-security proxy at all. */
+  /** The method-security proxy every context has, which startup requires for each annotation. */
   @Configuration
-  static class NoProxy {}
-
-  @Configuration
-  @EnableMethodSecurity
+  @EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true, proxyTargetClass = true)
   static class MethodSecurity {}
-
-  @Configuration
-  @EnableMethodSecurity(prePostEnabled = false, securedEnabled = true)
-  static class SecuredOnly {}
 
   // ---------------------------------------------------------------- helpers
 
+  /** A context of {@code components} and the {@link MethodSecurity} proxy. */
   private ApplicationContext context(Class<?>... components) {
-    AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(components);
+    AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
     contexts.add(context);
+    context.register(MethodSecurity.class);
+    context.register(components);
+    context.refresh();
     return context;
   }
 
@@ -545,6 +541,23 @@ class MethodSecurityHandlerAccessTest {
       assertThat(gate(context, Handlers.class, "byBean").permits(ALICE)).isFalse();
       assertThat(gate(context, Handlers.class, "secured").permits(ALICE)).isFalse();
       assertThat(gate(context, Handlers.class, "user").permits(ALICE)).isTrue();
+    }
+
+    @Test
+    void jsr_250_annotations_are_evaluated_by_spring() {
+      ApplicationContext context = context(Handlers.class);
+      HandlerGate rolesAllowed = gate(context, Handlers.class, "rolesAllowed");
+      HandlerGate denyAll = gate(context, Handlers.class, "denyAll");
+      HandlerGate permitAll = gate(context, Handlers.class, "permitAll");
+
+      signIn("bob", "ROLE_USER");
+      assertThat(rolesAllowed.permits(ALICE)).isFalse();
+      assertThat(denyAll.permits(ALICE)).isFalse();
+      assertThat(permitAll.permits(ALICE)).isTrue();
+
+      signIn("alice", "ROLE_ADMIN");
+      assertThat(rolesAllowed.permits(ALICE)).isTrue();
+      assertThat(denyAll.permits(ALICE)).isFalse();
     }
 
     @Test
@@ -759,68 +772,6 @@ class MethodSecurityHandlerAccessTest {
   }
 
   @Nested
-  class Every_annotation_is_enforced {
-
-    @Test
-    void an_owner_check_is_enforced_under_a_secured_only_proxy() {
-      ApplicationContext context = context(SecuredOnly.class, Handlers.class);
-      Handlers bean = context.getBean(Handlers.class);
-      HandlerGate gate = gate(context, Handlers.class, "securedAndOwned");
-      signIn("alice", "ROLE_USER");
-      AtomicBoolean ran = new AtomicBoolean();
-
-      assertThat(AopUtils.isAopProxy(bean)).isTrue();
-      assertThat(gate.permits(ALICE)).isTrue();
-      GatedCall wrongOwner = call(context, Handlers.class, "securedAndOwned", "bob");
-      Supplier<Object> body =
-          () -> {
-            ran.set(true);
-            return bean.securedAndOwned("bob");
-          };
-      assertThatThrownBy(() -> gate.invoke(wrongOwner, body))
-          .isInstanceOf(AuthorizationDeniedException.class);
-      assertThat(ran).isFalse();
-    }
-
-    @ParameterizedTest
-    @ValueSource(classes = {NoProxy.class, MethodSecurity.class, SecuredOnly.class})
-    void jsr_250_annotations_are_enforced_with_or_without_a_proxy(Class<?> proxy) {
-      ApplicationContext context = context(proxy, Handlers.class);
-      HandlerGate rolesAllowed = gate(context, Handlers.class, "rolesAllowed");
-      HandlerGate denyAll = gate(context, Handlers.class, "denyAll");
-      HandlerGate permitAll = gate(context, Handlers.class, "permitAll");
-
-      signIn("bob", "ROLE_USER");
-      assertThat(rolesAllowed.permits(ALICE)).isFalse();
-      assertThat(denyAll.permits(ALICE)).isFalse();
-      assertThat(permitAll.permits(ALICE)).isTrue();
-
-      signIn("alice", "ROLE_ADMIN");
-      assertThat(rolesAllowed.permits(ALICE)).isTrue();
-      assertThat(denyAll.permits(ALICE)).isFalse();
-    }
-
-    @ParameterizedTest
-    @ValueSource(classes = {NoProxy.class, MethodSecurity.class, SecuredOnly.class})
-    void post_authorize_refuses_on_the_returned_value_after_the_body_ran(Class<?> proxy) {
-      ApplicationContext context = context(proxy, Handlers.class);
-      HandlerGate gate = gate(context, Handlers.class, "checkedResult");
-      GatedCall call = call(context, Handlers.class, "checkedResult");
-      AtomicBoolean ran = new AtomicBoolean();
-      Supplier<Object> body = proceed(ran, "alice");
-
-      signIn("bob");
-      assertThat(gate.permits(ALICE)).isTrue();
-      assertThatThrownBy(() -> gate.invoke(call, body))
-          .isInstanceOf(AuthorizationDeniedException.class);
-      assertThat(ran).isTrue();
-
-      signIn("alice");
-      assertThat(gate.invoke(call, body)).isEqualTo("alice");
-    }
-  }
-
-  @Nested
   class Filters {
 
     @Test
@@ -981,8 +932,7 @@ class MethodSecurityHandlerAccessTest {
 
     @Test
     void a_granted_authority_defaults_role_prefix_means_what_it_means_to_spring() {
-      ApplicationContext context =
-          context(ScopePrefix.class, MethodSecurity.class, BeanHandlers.class);
+      ApplicationContext context = context(ScopePrefix.class, BeanHandlers.class);
       BeanHandlers proxy = context.getBean(BeanHandlers.class);
       HandlerGate gate = gate(context, BeanHandlers.class, "admin");
 
