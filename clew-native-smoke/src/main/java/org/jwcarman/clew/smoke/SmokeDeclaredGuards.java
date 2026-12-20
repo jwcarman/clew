@@ -71,6 +71,30 @@ public final class SmokeDeclaredGuards {
     }
   }
 
+  /**
+   * Declares the guard of {@link VaultTools#sealVault}, on an interface no class names directly.
+   */
+  public interface Vault {
+    @PreAuthorize("hasAuthority('PERM_smoke:write')")
+    String sealVault();
+  }
+
+  /** Adds nothing: {@link VaultBase} implements it, and {@link VaultTools} extends that. */
+  public interface AuditedVault extends Vault {}
+
+  /** Implements {@link AuditedVault} and declares no handler method. */
+  public abstract static class VaultBase implements AuditedVault {}
+
+  /** Guarded by an interface method reached through its superclass's interface. */
+  @Component
+  public static class VaultTools extends VaultBase {
+    @Override
+    @ClewTool(name = "seal_vault", description = "Seals the vault")
+    public String sealVault() {
+      return "vault sealed";
+    }
+  }
+
   /** Declares the guard of {@link CacheTools#wipeCache}. */
   public abstract static class CacheBase {
     @Secured("PERM_smoke:write")

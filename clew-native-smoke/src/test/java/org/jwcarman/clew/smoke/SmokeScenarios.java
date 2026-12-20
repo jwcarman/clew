@@ -255,6 +255,10 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
     assertRefused("close_ledger", Map.of(), "ledger closed");
   }
 
+  void assertAnInheritedSuperInterfaceGuardRefusesAtCallTime() {
+    assertRefused("seal_vault", Map.of(), "vault sealed");
+  }
+
   void assertASuperclassMethodsGuardRefusesAtCallTime() {
     assertRefused("wipe_cache", Map.of(), "cache wiped");
   }

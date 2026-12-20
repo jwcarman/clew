@@ -148,6 +148,11 @@ class NativeSmokeIT {
     }
 
     @Test
+    void an_inherited_super_interface_guard_refuses_at_call_time() {
+      scenarios().assertAnInheritedSuperInterfaceGuardRefusesAtCallTime();
+    }
+
+    @Test
     void a_superclass_methods_guard_refuses_at_call_time() {
       scenarios().assertASuperclassMethodsGuardRefusesAtCallTime();
     }
