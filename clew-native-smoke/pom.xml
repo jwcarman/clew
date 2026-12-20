@@ -259,6 +259,16 @@
                             <!-- The classes, not the repackaged jar (whose classes sit under
                                  BOOT-INF), as Spring Boot's own native profile does. -->
                             <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+                            <!-- Netty on JDK 25 frees direct buffers through Arena.ofShared, which a
+                                 native image without shared arena support blocks on: the Redis
+                                 image hung on SIGTERM in Lettuce's event loop threads
+                                 (https://github.com/netty/netty/issues/17172). Initializing
+                                 CleanerJava25 at run time is refused, since netty-common's own
+                                 native-image.properties initializes it at build time. -->
+                            <buildArgs>
+                                <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
+                                <buildArg>-H:+SharedArenaSupport</buildArg>
+                            </buildArgs>
                         </configuration>
                         <executions>
                             <execution>
