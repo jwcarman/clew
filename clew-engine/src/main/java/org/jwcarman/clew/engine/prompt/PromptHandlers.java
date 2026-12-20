@@ -102,7 +102,8 @@ public final class PromptHandlers {
               ? listResult
               : VisibleList.of(listResult, "prompts", invokers, ctx.identity());
         });
-    registry.register("prompts/get", MethodHandler.withTarget(this::get, this::observedTarget));
+    registry.register(
+        "prompts/get", MethodHandler.withTarget(this::get, (params, _) -> observedTarget(params)));
   }
 
   /** The registered prompt a {@code prompts/get} names, whether or not its caller may get it. */

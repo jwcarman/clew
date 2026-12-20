@@ -51,9 +51,15 @@ import org.springframework.context.ApplicationEventPublisher;
  * ended and published its own state; its timestamp is still the earlier one. So a repository may
  * list a task's states out of order, and a consumer orders them by timestamp.
  *
- * <p>Denials are not audited here: a refused call publishes Spring Security's own {@code
- * AuthorizationDeniedEvent} (see clew's method security), which Boot records as {@code
- * AUTHORIZATION_FAILURE}.
+ * <p>A refused call is still audited as a call ({@code outcome=error}, {@code code} -32602, the
+ * answer clew gives a hidden tool), a record of the call. The denial itself is Spring Security's
+ * {@code AuthorizationDeniedEvent}, which Boot stores as {@code AUTHORIZATION_FAILURE}.
+ *
+ * <p>Audit rides on clew's observations: this handler sees only the observations the registry
+ * makes. Disabling {@code mcp.server.operation.duration} (or {@code clew.task.round}) through
+ * {@code management.observations.enable.*} or an {@code ObservationPredicate} also stops the call
+ * (or task-state) audit. To drop the metric and keep the audit, deny the meter instead, for example
+ * with {@code management.metrics.enable.mcp.server.operation.duration=false}.
  *
  * <p>A failing audit repository is not caught, as Boot's own {@code AuditListener} does not catch
  * it either: it is the application's own code.

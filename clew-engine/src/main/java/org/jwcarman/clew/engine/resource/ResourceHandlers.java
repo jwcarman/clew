@@ -129,10 +129,13 @@ public final class ResourceHandlers {
         READ_METHOD,
         MethodHandler.withTarget(
             this::read,
-            params -> {
+            (params, ctx) -> {
+              // The entry read would choose for this caller: a hidden entry is never named.
               JsonNode uri = params == null ? null : params.get("uri");
               return uri != null && uri.isString()
-                  ? resources.registeredTarget(uri.asString())
+                  ? resources
+                      .resolve(uri.asString(), invoker -> invoker.permits(ctx.identity()))
+                      .map(ResourceMatch::target)
                   : Optional.empty();
             }));
   }

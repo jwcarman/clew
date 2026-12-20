@@ -139,9 +139,13 @@ Spring Security 7.2.1 (its `SecurityHintsRegistrar`s), Micrometer Observation (a
    - Task rounds set them on the runner's thread. The heartbeat thread sets none.
    - Over stdio the request thread is the transport's `clew-request-N` virtual thread; the same
      wrapper in `ClewEngine.handleRequest` covers it.
-5. **Hint ownership.** (updated 2026-12-19)
-   - Modules that already depend on Spring own their hints through `META-INF/spring/aot.factories`:
-     `clew-http`, `clew-oauth2`, `clew-task-jdbc` and `clew-task-redis`.
+5. **Hint ownership.** (updated 2026-12-19, after Task 5)
+   - Only `clew-task-jdbc` has its own `META-INF/spring/aot.factories`, for its SQL scripts
+     (`JdbcScriptRuntimeHints`).
+   - The OAuth2, task-store, stdio and method-security probes are registered by one registrar per
+     autoconfigure package, beside the code that probes them (`ClewOAuth2RuntimeHints`,
+     `TaskStoreRuntimeHints`, `StdioRuntimeHints`, `MethodSecurityRuntimeHints`), listed in
+     autoconfigure's `aot.factories`. `clew-http` and `clew-task-redis` need none.
    - The Spring-free modules (`clew-model`, `clew-api`, `clew-engine`, `clew-stdio`) get theirs
      from `ClewRuntimeHints` in autoconfigure. It scans `org.jwcarman.clew.model` with
      `ClassPathScanningCandidateComponentProvider`, default filters off (mocapi lesson 2), so a

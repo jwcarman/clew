@@ -359,7 +359,7 @@ final class ObservedServer {
         "test/counted",
         MethodHandler.withTarget(
             (params, ctx, sink) -> json.createObjectNode(),
-            params -> {
+            (params, _) -> {
               targetReads.incrementAndGet();
               return Optional.empty();
             }));

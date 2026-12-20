@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -256,6 +257,16 @@ class HandlerGatesTest {
       assertThat(sink.responses()).hasSize(1);
       responses.add(sink.responses().get(0));
       return sink.responses().get(0);
+    }
+
+    /** What an observation of the request names as its target, for {@code caller}. */
+    Optional<String> target(String method, String params, ClewIdentity caller) {
+      RequestContext ctx =
+          RequestContext.of(
+                  new RequestMeta(
+                      ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null))
+              .withIdentity(caller);
+      return methods.find(method).orElseThrow().observedTarget(json.readTree(params), ctx);
     }
 
     JsonNode result(String method, String params, ClewIdentity caller) {
@@ -506,6 +517,23 @@ class HandlerGatesTest {
       assertThat(rig.result("resources/read", "{\"uri\":\"docs://secret\"}", BOB).toString())
           .contains("template secret")
           .doesNotContain("secret doc");
+    }
+
+    @Test
+    void the_observed_target_is_the_entry_that_serves_the_caller() {
+      Rig rig =
+          new Rig()
+              .resource("secretDoc", ALICE_ONLY)
+              .template("anyDoc", HandlerGate.OPEN)
+              .template("vault", ALICE_ONLY)
+              .started();
+      String secret = "{\"uri\":\"docs://secret\"}";
+      String vault = "{\"uri\":\"vault://1\"}";
+
+      assertThat(rig.target("resources/read", secret, ALICE)).contains("docs://secret");
+      assertThat(rig.target("resources/read", secret, BOB)).contains("docs://{name}");
+      assertThat(rig.target("resources/read", vault, ALICE)).contains("vault://{id}");
+      assertThat(rig.target("resources/read", vault, BOB)).isEmpty();
     }
 
     @Test

@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.engine.observe;
 
-import java.util.Map;
 import org.slf4j.MDC;
 
 /**
@@ -55,25 +54,6 @@ public final class ClewMdc {
   }
 
   /**
-   * Sets {@code values} in the MDC until the returned scope closes. A null value removes the key
-   * for the scope's duration.
-   *
-   * @param values the keys and their values, null values allowed
-   * @return the scope, which puts back each key's earlier value when closed
-   */
-  public static Scope with(Map<String, String> values) {
-    String[] keys = new String[values.size()];
-    String[] next = new String[keys.length];
-    int i = 0;
-    for (Map.Entry<String, String> entry : values.entrySet()) {
-      keys[i] = entry.getKey();
-      next[i] = entry.getValue();
-      i++;
-    }
-    return open(keys, next);
-  }
-
-  /**
    * Sets the method and request ID of a request, and clears the other clew keys, until the returned
    * scope closes; a handler may set {@link #TOOL}, {@link #EXECUTION_ID} or {@link #TASK_ID} inside
    * it, and closing the scope puts back all five.
@@ -95,19 +75,6 @@ public final class ClewMdc {
    */
   public static Scope forTask(String tool, String shortTaskId, String executionId) {
     return new Saved(null, null, tool, executionId, shortTaskId);
-  }
-
-  private static Scope open(String[] keys, String[] values) {
-    String[] previous = new String[keys.length];
-    for (int i = 0; i < keys.length; i++) {
-      previous[i] = MDC.get(keys[i]);
-      set(keys[i], values[i]);
-    }
-    return () -> {
-      for (int i = 0; i < keys.length; i++) {
-        set(keys[i], previous[i]);
-      }
-    };
   }
 
   /**

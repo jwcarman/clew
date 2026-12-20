@@ -16,7 +16,7 @@
 package org.jwcarman.clew.engine.dispatch;
 
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import tools.jackson.databind.JsonNode;
@@ -47,9 +47,10 @@ public interface MethodHandler {
    * before the handler runs, so it must not fail: params of any shape give empty.
    *
    * @param params the request params, or null if the request had none
+   * @param ctx the request context, for a target that depends on what the caller may see
    * @return the registered target; empty for none, the default
    */
-  default Optional<String> observedTarget(JsonNode params) {
+  default Optional<String> observedTarget(JsonNode params, RequestContext ctx) {
     return Optional.empty();
   }
 
@@ -57,10 +58,10 @@ public interface MethodHandler {
    * Returns {@code handler} with {@code target} as its {@link #observedTarget}.
    *
    * @param handler handles the request
-   * @param target finds the registered target the params name
+   * @param target finds the registered target the params name, for the caller of the context
    */
   static MethodHandler withTarget(
-      MethodHandler handler, Function<JsonNode, Optional<String>> target) {
+      MethodHandler handler, BiFunction<JsonNode, RequestContext, Optional<String>> target) {
     return new MethodHandler() {
       @Override
       public JsonNode handle(JsonNode params, RequestContext ctx, ResponseSink sink) {
@@ -68,8 +69,8 @@ public interface MethodHandler {
       }
 
       @Override
-      public Optional<String> observedTarget(JsonNode params) {
-        return target.apply(params);
+      public Optional<String> observedTarget(JsonNode params, RequestContext ctx) {
+        return target.apply(params, ctx);
       }
     };
   }

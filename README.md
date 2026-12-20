@@ -998,6 +998,14 @@ or `DefaultClewTaskObservationConvention`. `GlobalObservationConvention`, `Obser
 whose `getName()` returns a name renames rounds and steps alike, which is why steps carry
 `clew.task.outcome=none` too.
 
+**Turning observations off.** `management.observations.enable.*` and `ObservationPredicate` beans
+see each observation's name. `enable.mcp=false` turns off requests (`mcp.server.operation.duration`)
+only; `enable.clew=false` turns off task rounds and steps; `enable.clew.task=false` turns off rounds
+only, and `enable.clew.step=false` steps only. A task convention that renames them is switched by
+its own name. Turning off requests or rounds also turns off their audit (see
+[Health, info and audit](#health-info-and-audit)); to drop a metric only, use
+`management.metrics.enable.*`.
+
 **MDC.** While it handles a request or runs a task round, the engine sets these MDC keys, then
 restores each key's previous value. It never clears the MDC, so your keys and the tracer's
 `traceId` and `spanId` stay.
@@ -1064,7 +1072,8 @@ conditions of Boot's own `AuditListener`), each call and each task state change 
 | `MCP_TASK_STATE` | A task became `working`, `input_required`, `completed`, `failed` or `cancelled`, reported once across the cluster by the node whose store write made the change |
 
 - **Principal:** the caller's `ClewIdentity.subject()`, or `anonymousUser` (always over stdio).
-- **Call data:** `name` (a resource's registered URI or URI template, never the expanded URI);
+- **Call data:** `name` (a resource's registered URI or URI template, never the expanded URI: the
+  entry that served the caller, so a hidden resource a template stands in for is never named);
   `outcome`, one of `success`, `tool_error`, `error` (with `code`, the JSON-RPC code) and
   `incomplete` (no response was sent: the call was cancelled or the client went away); `issuer`
   when the identity has one.
@@ -1073,6 +1082,13 @@ conditions of Boot's own `AuditListener`), each call and each task state change 
 - Each event carries the time its change happened. A task's `working` is published when its
   request ends, which can be after its first round has published `completed`, so order a task's
   states by timestamp.
+
+**Audit rides on the observations.** clew's audit is an `ObservationHandler`: it sees only the
+observations the registry makes. Turning off `mcp.server.operation.duration` (with
+`management.observations.enable.mcp=false`, `enable.all=false` or an `ObservationPredicate`) also
+turns off the call audit, and turning off `clew.task.round` turns off the task-state audit of
+rounds. To drop the metric and keep the audit, deny the meter instead:
+`management.metrics.enable.mcp.server.operation.duration=false`.
 
 An `isError` result is `outcome=tool_error` in the audit, a call that reached the tool and failed
 there, and `error.type=tool_error` on the observation. Neither is an infrastructure failure: a

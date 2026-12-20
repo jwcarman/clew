@@ -18,7 +18,6 @@ package org.jwcarman.clew.engine.observe;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -206,30 +205,6 @@ class ClewMdcTest {
           .containsEntry("mcp.execution.id", server.store.get(taskId).orElseThrow().executionId())
           .doesNotContainKeys("mcp.method", "mcp.request.id");
       assertNoClewKeys();
-    }
-  }
-
-  @Nested
-  class Scopes {
-
-    @Test
-    void with_sets_and_puts_back_each_key() {
-      MDC.put("a", "before");
-      Map<String, String> values = new HashMap<>();
-      values.put("a", "during");
-      values.put("b", "new");
-      values.put("c", null);
-      MDC.put("c", "kept");
-
-      try (ClewMdc.Scope _ = ClewMdc.with(values)) {
-        assertThat(MDC.get("a")).isEqualTo("during");
-        assertThat(MDC.get("b")).isEqualTo("new");
-        assertThat(MDC.get("c")).isNull();
-      }
-
-      assertThat(MDC.get("a")).isEqualTo("before");
-      assertThat(MDC.get("b")).isNull();
-      assertThat(MDC.get("c")).isEqualTo("kept");
     }
   }
 }

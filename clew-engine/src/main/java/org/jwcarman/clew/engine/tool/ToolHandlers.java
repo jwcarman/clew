@@ -265,7 +265,8 @@ public final class ToolHandlers {
               ? listResult
               : VisibleList.of(listResult, "tools", invokers, ctx.identity());
         });
-    registry.register("tools/call", MethodHandler.withTarget(this::call, this::observedTarget));
+    registry.register(
+        "tools/call", MethodHandler.withTarget(this::call, (params, _) -> observedTarget(params)));
   }
 
   /** The registered tool a {@code tools/call} names, whether or not its caller may call it. */

@@ -147,7 +147,8 @@ public final class ResourceRegistry {
               resource.invoker(),
               resource.signature().mimeType(),
               Map.of(),
-              "resource '" + uri + "'"));
+              "resource '" + uri + "'",
+              resource.signature().uri()));
     }
     if (uri.length() > MAX_TEMPLATE_URI_LENGTH) {
       return Optional.empty();
@@ -162,29 +163,8 @@ public final class ResourceRegistry {
                 template.invoker(),
                 signature.mimeType(),
                 variables.get(),
-                "resource template '" + signature.uriTemplate() + "'"));
-      }
-    }
-    return Optional.empty();
-  }
-
-  /**
-   * Returns what an observation names a read of {@code uri} by: the URI of the static resource at
-   * exactly that URI, else the URI template of the first template that matches it, whatever the
-   * caller may see; never the URI itself when a template matches, since its variables are the
-   * read's arguments. Empty if nothing is registered for it.
-   */
-  public Optional<String> registeredTarget(String uri) {
-    RegisteredResource resource = byUri.get(uri);
-    if (resource != null) {
-      return Optional.of(resource.signature().uri());
-    }
-    if (uri.length() > MAX_TEMPLATE_URI_LENGTH) {
-      return Optional.empty();
-    }
-    for (RegisteredResourceTemplate template : templates.get()) {
-      if (template.signature().template().match(uri).isPresent()) {
-        return Optional.of(template.signature().uriTemplate());
+                "resource template '" + signature.uriTemplate() + "'",
+                signature.uriTemplate()));
       }
     }
     return Optional.empty();

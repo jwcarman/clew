@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import java.time.Duration;
@@ -44,10 +45,12 @@ import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.autoconfigure.ClewActuatorAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
+import org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
@@ -61,9 +64,11 @@ import org.springframework.boot.actuate.audit.AuditEventRepository;
 import org.springframework.boot.actuate.audit.InMemoryAuditEventRepository;
 import org.springframework.boot.actuate.autoconfigure.audit.AuditAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration;
 import org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.security.access.prepost.PreAuthorize;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -76,6 +81,8 @@ import tools.jackson.databind.node.ObjectNode;
 class AuditingObservationHandlerTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final String DURATION = "mcp.server.operation.duration";
+  private static final String LOGIN = "{\"name\":\"login\",\"arguments\":{\"password\":\"x\"}}";
   private static final String ISSUER = "https://issuer.example.com";
   private static final ClewIdentity ALICE = new ClewIdentity(ISSUER, "alice", Map.of());
   private static final String PLAIN = "{}";
@@ -130,6 +137,22 @@ class AuditingObservationHandlerTest {
     @ClewResourceTemplate(uriTemplate = "files://{+path}", name = "file")
     public String file(String path) {
       return path;
+    }
+  }
+
+  /** A tool and a resource that only an admin may see. */
+  public static class Guarded {
+    @ClewTool
+    @PreAuthorize("hasRole('ADMIN')")
+    public String purge() {
+      return "purged";
+    }
+
+    /** Overlaps {@code files://{+path}}, which serves this URI to anyone else. */
+    @ClewResource(uri = "files://admin/notes", name = "notes")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String notes() {
+      return "admin notes";
     }
   }
 
@@ -338,6 +361,82 @@ class AuditingObservationHandlerTest {
         assertThat(event.getPrincipal()).isEqualTo("bob");
         assertThat(event.getData()).doesNotContainKey("issuer");
       });
+    }
+  }
+
+  @Nested
+  class Refusals {
+
+    private final ApplicationContextRunner secured =
+        runner
+            .withConfiguration(AutoConfigurations.of(ClewMethodSecurityAutoConfiguration.class))
+            .withBean(Guarded.class);
+
+    @Test
+    void a_refused_call_is_audited_as_an_error_with_its_registered_name() {
+      secured.run(context -> {
+        JsonRpcResponse response =
+            send(context, ALICE, PLAIN, "tools/call", "{\"name\":\"purge\"}");
+        assertThat(response).isInstanceOf(JsonRpcError.class);
+
+        AuditEvent event = single(context, ClewAuditEvents.TOOL_CALL);
+        assertThat(event.getPrincipal()).isEqualTo("alice");
+        assertThat(event.getData())
+            .containsEntry("name", "purge")
+            .containsEntry("outcome", "error")
+            .containsEntry("code", -32602);
+      });
+    }
+
+    @Test
+    void a_read_names_the_entry_that_served_it_not_a_hidden_one() {
+      secured.run(context -> {
+        JsonNode read =
+            result(
+                send(context, ALICE, PLAIN, "resources/read", "{\"uri\":\"files://admin/notes\"}"));
+        assertThat(read.toString()).doesNotContain("admin notes");
+
+        assertThat(single(context, ClewAuditEvents.RESOURCE_READ).getData())
+            .containsEntry("name", "files://{+path}")
+            .containsEntry("outcome", "success");
+      });
+    }
+  }
+
+  @Nested
+  class Switches {
+
+    @Test
+    void turning_off_the_request_observation_turns_off_the_call_audit() {
+      runner
+          .withPropertyValues("management.observations.enable.mcp=false")
+          .run(context -> {
+            send(context, ALICE, PLAIN, "tools/call", LOGIN);
+
+            assertThat(events(context)).isEmpty();
+          });
+    }
+
+    @Test
+    void denying_the_meter_drops_only_the_meter() {
+      ApplicationContextRunner metered =
+          runner
+              .withConfiguration(AutoConfigurations.of(MetricsAutoConfiguration.class))
+              .withBean(SimpleMeterRegistry.class);
+      metered.run(context -> {
+        send(context, ALICE, PLAIN, "tools/call", LOGIN);
+
+        assertThat(context.getBean(SimpleMeterRegistry.class).find(DURATION).timer()).isNotNull();
+      });
+      metered
+          .withPropertyValues("management.metrics.enable." + DURATION + "=false")
+          .run(context -> {
+            send(context, ALICE, PLAIN, "tools/call", LOGIN);
+
+            assertThat(context.getBean(SimpleMeterRegistry.class).find(DURATION).timer()).isNull();
+            assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
+                .containsEntry("outcome", "success");
+          });
     }
   }
 

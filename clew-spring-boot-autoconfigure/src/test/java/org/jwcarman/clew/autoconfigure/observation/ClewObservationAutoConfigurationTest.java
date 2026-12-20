@@ -30,6 +30,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.GlobalObservationConvention;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
+import io.micrometer.observation.ObservationPredicate;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.tck.TestObservationRegistry;
 import java.io.ByteArrayInputStream;
@@ -324,6 +325,93 @@ class ClewObservationAutoConfigurationTest {
       ClewTaskObservationContext round =
           new ClewTaskObservationContext(Kind.ROUND, null, null, null, null);
       observations.task(round).observe(() -> {});
+    }
+  }
+
+  @Nested
+  class BootsSwitches {
+
+    /** Boot's registry, a handler that records every observation's name, and the properties. */
+    private ApplicationContextRunner switched(ObservationRecorder recorder, String... properties) {
+      return stdio(CALL)
+          .withConfiguration(AutoConfigurations.of(ObservationAutoConfiguration.class))
+          .withBean(ObservationHandler.class, () -> recorder)
+          .withPropertyValues(properties);
+    }
+
+    /** Serves the call, then observes one round and one step outside any request. */
+    private void observeAll(AssertableApplicationContext context) {
+      serveStdin(context);
+      ClewObservations observations = context.getBean(ClewObservations.class);
+      observations
+          .task(new ClewTaskObservationContext(Kind.ROUND, null, null, null, null))
+          .observe(() -> {});
+      observations.observeStep("step", () -> "done");
+    }
+
+    @Test
+    void enable_clew_task_false_turns_off_rounds_only() {
+      ObservationRecorder recorder = new ObservationRecorder();
+      switched(recorder, "management.observations.enable.clew.task=false")
+          .run(context -> {
+            observeAll(context);
+
+            assertThat(recorder.names).containsExactly(DURATION, "clew.step");
+          });
+    }
+
+    @Test
+    void enable_clew_false_turns_off_rounds_and_steps_and_keeps_requests() {
+      ObservationRecorder recorder = new ObservationRecorder();
+      switched(recorder, "management.observations.enable.clew=false")
+          .run(context -> {
+            observeAll(context);
+
+            assertThat(recorder.names).containsExactly(DURATION);
+          });
+    }
+
+    @Test
+    void enable_mcp_false_turns_off_requests_and_keeps_rounds_and_steps() {
+      ObservationRecorder recorder = new ObservationRecorder();
+      switched(recorder, "management.observations.enable.mcp=false")
+          .run(context -> {
+            observeAll(context);
+
+            assertThat(recorder.names).containsExactly("clew.task.round", "clew.step");
+          });
+    }
+
+    @Test
+    void a_predicate_bean_sees_the_names() {
+      ObservationRecorder recorder = new ObservationRecorder();
+      List<String> tested = new ArrayList<>();
+      switched(recorder)
+          .withBean(
+              ObservationPredicate.class,
+              () ->
+                  (name, observed) -> {
+                    tested.add(name);
+                    return !"clew.step".equals(name);
+                  })
+          .run(context -> {
+            observeAll(context);
+
+            assertThat(tested).containsExactly(DURATION, "clew.task.round", "clew.step");
+            assertThat(recorder.names).containsExactly(DURATION, "clew.task.round");
+          });
+    }
+
+    @Test
+    void a_task_convention_without_a_name_keeps_the_kinds_names_for_the_switches() {
+      ObservationRecorder recorder = new ObservationRecorder();
+      switched(recorder, "management.observations.enable.clew.step=false")
+          .withBean(DefaultClewTaskObservationConvention.class)
+          .run(context -> {
+            observeAll(context);
+
+            assertThat(recorder.names).containsExactly(DURATION, "clew.task.round");
+          });
     }
   }
 

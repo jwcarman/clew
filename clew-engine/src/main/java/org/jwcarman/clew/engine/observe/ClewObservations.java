@@ -15,7 +15,9 @@
  */
 package org.jwcarman.clew.engine.observe;
 
+import io.micrometer.common.KeyValues;
 import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationConvention;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.ObservationView;
 import java.util.Objects;
@@ -54,6 +56,10 @@ public record ClewObservations(
       new DefaultClewRequestObservationConvention();
   private static final DefaultClewTaskObservationConvention DEFAULT_TASK =
       new DefaultClewTaskObservationConvention();
+  private static final NamedTaskConvention DEFAULT_ROUND =
+      new NamedTaskConvention(DEFAULT_TASK, DefaultClewTaskObservationConvention.ROUND);
+  private static final NamedTaskConvention DEFAULT_STEP =
+      new NamedTaskConvention(DEFAULT_TASK, DefaultClewTaskObservationConvention.STEP);
 
   /** Requires the registry. */
   public ClewObservations {
@@ -79,15 +85,60 @@ public record ClewObservations(
    * convention is used if there is one, else a global convention registered on the registry for
    * task contexts, else the default one. A convention that returns a name renames both kinds.
    *
+   * <p>Observation predicates see the name: {@value DefaultClewTaskObservationConvention#ROUND} or
+   * {@value DefaultClewTaskObservationConvention#STEP}, or the convention's own. A global
+   * convention registered directly on the registry that gives no name is Micrometer's to apply, and
+   * predicates see no name for it; give it a name, or supply it as the task convention.
+   *
    * @param context the round or step
    */
   public Observation task(ClewTaskObservationContext context) {
     if (registry.isNoop()) {
       return Observation.NOOP;
     }
-    // A convention that gives no name leaves this one, which is the default convention's way.
-    context.setName(DefaultClewTaskObservationConvention.nameOf(context.getKind()));
-    return Observation.createNotStarted(task, DEFAULT_TASK, () -> context, registry);
+    // Micrometer's predicates (Boot's management.observations.enable.* among them) test the
+    // convention's name, so each convention the engine supplies gives one: the kind's, unless the
+    // convention names it. A convention that gives no name leaves the kind's name on the context.
+    String name = DefaultClewTaskObservationConvention.nameOf(context.getKind());
+    context.setName(name);
+    ObservationConvention<ClewTaskObservationContext> custom =
+        task == null || task.getName() != null ? task : new NamedTaskConvention(task, name);
+    return Observation.createNotStarted(
+        custom,
+        context.getKind() == Kind.STEP ? DEFAULT_STEP : DEFAULT_ROUND,
+        () -> context,
+        registry);
+  }
+
+  /** A task convention that gives {@code name} as its name and leaves the rest to {@code keys}. */
+  private record NamedTaskConvention(
+      ObservationConvention<ClewTaskObservationContext> keys, String name)
+      implements ObservationConvention<ClewTaskObservationContext> {
+
+    @Override
+    public String getName() {
+      return name;
+    }
+
+    @Override
+    public String getContextualName(ClewTaskObservationContext context) {
+      return keys.getContextualName(context);
+    }
+
+    @Override
+    public KeyValues getLowCardinalityKeyValues(ClewTaskObservationContext context) {
+      return keys.getLowCardinalityKeyValues(context);
+    }
+
+    @Override
+    public KeyValues getHighCardinalityKeyValues(ClewTaskObservationContext context) {
+      return keys.getHighCardinalityKeyValues(context);
+    }
+
+    @Override
+    public boolean supportsContext(Observation.Context context) {
+      return keys.supportsContext(context);
+    }
   }
 
   /**

@@ -1082,7 +1082,11 @@ its Actuator module is present, each needing no web server (a stdio app reads th
   arguments, request IDs, tokens or claims. Constants are in `ClewAuditEvents`.
 - **Denials** are Spring Security's own: a refused call publishes `AuthorizationDeniedEvent`
   through the application's `AuthorizationEventPublisher` (§11, method security), which Boot
-  records as `AUTHORIZATION_FAILURE`.
+  records as `AUTHORIZATION_FAILURE`. The refused call is also audited as an `MCP_*` call with
+  `outcome=error`.
+- **Audit rides on the observations.** Disabling `mcp.server.operation.duration` or
+  `clew.task.round` through `management.observations.enable.*` or a predicate also stops that
+  audit; denying the meter (`management.metrics.enable.*`) drops only the metric.
 
 ## 13. GraalVM native
 
