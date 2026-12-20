@@ -48,13 +48,13 @@ class HandlerNamesTest {
   class Default_name {
 
     @Test
-    void default_name_is_kebab_case_of_method_name() throws NoSuchMethodException {
-      assertThat(HandlerNames.defaultName(method("getWeather"))).isEqualTo("get-weather");
+    void the_default_name_is_snake_case() throws NoSuchMethodException {
+      assertThat(HandlerNames.defaultName(method("getWeather"))).isEqualTo("get_weather");
     }
 
     @Test
-    void acronyms_become_one_kebab_word() throws NoSuchMethodException {
-      assertThat(HandlerNames.defaultName(method("getURLForId"))).isEqualTo("get-url-for-id");
+    void acronyms_become_one_snake_case_word() throws NoSuchMethodException {
+      assertThat(HandlerNames.defaultName(method("getURLForId"))).isEqualTo("get_url_for_id");
     }
 
     @Test
@@ -68,7 +68,7 @@ class HandlerNamesTest {
 
     @Test
     void an_empty_declared_name_means_the_default() throws NoSuchMethodException {
-      assertThat(HandlerNames.nameOrDefault("", method("getWeather"))).isEqualTo("get-weather");
+      assertThat(HandlerNames.nameOrDefault("", method("getWeather"))).isEqualTo("get_weather");
     }
 
     @Test

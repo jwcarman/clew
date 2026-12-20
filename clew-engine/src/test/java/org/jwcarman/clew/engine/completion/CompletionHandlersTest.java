@@ -25,6 +25,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.AbstractList;
 import java.util.Arrays;
@@ -95,26 +96,28 @@ class CompletionHandlersTest {
   private static final String TEMPLATE = "files://{bucket}/{+path}";
 
   public static class Primitives {
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name, Optional<String> tone) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The tone") Optional<String> tone) {
       return name + tone;
     }
 
-    @ClewPrompt(name = "many")
+    @ClewPrompt(description = "Many")
     public String many(
-        String empty,
-        String holey,
-        String boom,
-        String toolish,
-        String rejects,
-        String lots,
-        String count,
-        String uncompleted,
-        String exploding,
-        String unwritable,
-        String noCompletion,
-        String noValues,
-        String nullValue) {
+        @Schema(description = "The empty") String empty,
+        @Schema(description = "The holey") String holey,
+        @Schema(description = "The boom") String boom,
+        @Schema(description = "The toolish") String toolish,
+        @Schema(description = "The rejects") String rejects,
+        @Schema(description = "The lots") String lots,
+        @Schema(description = "The count") String count,
+        @Schema(description = "The uncompleted") String uncompleted,
+        @Schema(description = "The exploding") String exploding,
+        @Schema(description = "The unwritable") String unwritable,
+        @Schema(description = "The no completion") String noCompletion,
+        @Schema(description = "The no values") String noValues,
+        @Schema(description = "The null value") String nullValue) {
       return empty
           + holey
           + boom
@@ -130,17 +133,21 @@ class CompletionHandlersTest {
           + nullValue;
     }
 
-    @ClewPrompt(name = "asks")
-    public String asks(String eliciting, String stepping) {
+    @ClewPrompt(description = "Asks")
+    public String asks(
+        @Schema(description = "The eliciting") String eliciting,
+        @Schema(description = "The stepping") String stepping) {
       return eliciting + stepping;
     }
 
-    @ClewResourceTemplate(uriTemplate = TEMPLATE)
-    public String file(String bucket, String path) {
+    @ClewResourceTemplate(uriTemplate = TEMPLATE, description = "File")
+    public String file(
+        @Schema(description = "The bucket") String bucket,
+        @Schema(description = "The path") String path) {
       return bucket + path;
     }
 
-    @ClewResource(uri = "files://readme")
+    @ClewResource(uri = "files://readme", description = "Readme")
     public String readme() {
       return "Read me";
     }

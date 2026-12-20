@@ -40,7 +40,7 @@ import org.jwcarman.clew.model.resource.TextResourceContents;
 class ResourceSignatureTest {
 
   static class Resources {
-    @ClewResource(uri = "test://readme")
+    @ClewResource(uri = "test://readme", description = "Read me")
     public String readMe() {
       return "";
     }
@@ -55,97 +55,97 @@ class ResourceSignatureTest {
       return "";
     }
 
-    @ClewResource(uri = "relative/path")
+    @ClewResource(uri = "relative/path", description = "Relative")
     public String relative() {
       return "";
     }
 
-    @ClewResource(uri = "")
+    @ClewResource(uri = "", description = "Empty")
     public String empty() {
       return "";
     }
 
-    @ClewResource(uri = "test://has space")
+    @ClewResource(uri = "test://has space", description = "Malformed")
     public String malformed() {
       return "";
     }
 
-    @ClewResource(uri = "test://café")
+    @ClewResource(uri = "test://café", description = "Non ascii")
     public String nonAscii() {
       return "";
     }
 
-    @ClewResource(uri = "test://parameter")
+    @ClewResource(uri = "test://parameter", description = "Parameter")
     public String parameter(String id) {
       return id;
     }
 
-    @ClewResource(uri = "test://context")
+    @ClewResource(uri = "test://context", description = "With context")
     public String withContext(ClewContext arg0) {
       return "";
     }
 
-    @ClewResource(uri = "test://bytes")
+    @ClewResource(uri = "test://bytes", description = "Bytes")
     public byte[] bytes() {
       return new byte[0];
     }
 
-    @ClewResource(uri = "test://contents")
+    @ClewResource(uri = "test://contents", description = "Contents")
     public ResourceContents contents() {
       return null;
     }
 
-    @ClewResource(uri = "test://text-contents")
+    @ClewResource(uri = "test://text-contents", description = "Text contents")
     public TextResourceContents textContents() {
       return null;
     }
 
-    @ClewResource(uri = "test://blob-contents")
+    @ClewResource(uri = "test://blob-contents", description = "Blob contents")
     public BlobResourceContents blobContents() {
       return null;
     }
 
-    @ClewResource(uri = "test://list")
+    @ClewResource(uri = "test://list", description = "List")
     public List<ResourceContents> list() {
       return List.of();
     }
 
-    @ClewResource(uri = "test://text-list")
+    @ClewResource(uri = "test://text-list", description = "Text list")
     public ArrayList<TextResourceContents> textList() {
       return new ArrayList<>();
     }
 
-    @ClewResource(uri = "test://wildcard-list")
+    @ClewResource(uri = "test://wildcard-list", description = "Wildcard list")
     public List<? extends ResourceContents> wildcardList() {
       return List.of();
     }
 
-    @ClewResource(uri = "test://result")
+    @ClewResource(uri = "test://result", description = "Result")
     public ReadResourceResult result() {
       return null;
     }
 
-    @ClewResource(uri = "test://number")
+    @ClewResource(uri = "test://number", description = "Number")
     public Integer number() {
       return 1;
     }
 
-    @ClewResource(uri = "test://nothing")
+    @ClewResource(uri = "test://nothing", description = "Nothing")
     public void nothing() {
       // returns nothing
     }
 
-    @ClewResource(uri = "test://strings")
+    @ClewResource(uri = "test://strings", description = "Strings")
     public List<String> strings() {
       return List.of();
     }
 
-    @ClewResource(uri = "test://content-block")
+    @ClewResource(uri = "test://content-block", description = "Content block")
     public TextContent contentBlock() {
       return TextContent.of("");
     }
 
-    @ClewResource(uri = "test://wildcard-objects")
+    @ClewResource(uri = "test://wildcard-objects", description = "Wildcard objects")
     public List<? extends Object> wildcardObjects() {
       return List.of();
     }
@@ -170,8 +170,8 @@ class ResourceSignatureTest {
   class Naming {
 
     @Test
-    void default_name_is_kebab_case() {
-      assertThat(signature("readMe").name()).isEqualTo("read-me");
+    void the_default_name_is_snake_case() {
+      assertThat(signature("readMe").name()).isEqualTo("read_me");
     }
 
     @Test
@@ -186,11 +186,10 @@ class ResourceSignatureTest {
     }
 
     @Test
-    void empty_title_description_and_mime_type_are_null() {
+    void empty_title_and_mime_type_are_null() {
       var sig = signature("readMe");
 
       assertThat(sig.title()).isNull();
-      assertThat(sig.description()).isNull();
       assertThat(sig.mimeType()).isNull();
     }
   }

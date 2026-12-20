@@ -35,7 +35,9 @@ public final class SmokeCatalog {
    * @param id the entry's identifier
    * @param total the entry's total
    */
-  public record Entry(String id, int total) {}
+  public record Entry(
+      @Schema(description = "The entry's identifier") String id,
+      @Schema(description = "The entry's total") int total) {}
 
   /** Files an item and hands it back. */
   public abstract static class Catalog<T> {

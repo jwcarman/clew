@@ -59,12 +59,12 @@ public class ConformanceTasks {
   /** The answer to each of {@code multi_input}'s two requests. */
   public record Answer(String name, boolean confirm) {}
 
-  @ClewTool(name = "greet", description = "Greets someone by name, synchronously")
+  @ClewTool(description = "Greets someone by name, synchronously")
   public String greet(@Schema(description = "Who to greet") String name) {
     return "Hello, %s!".formatted(name);
   }
 
-  @ClewTool(name = "slow_compute", description = "Works for a number of seconds, as a task")
+  @ClewTool(description = "Works for a number of seconds, as a task")
   @ClewTask
   public String slowCompute(
       @Schema(description = "How many seconds to work") int seconds,
@@ -81,7 +81,7 @@ public class ConformanceTasks {
     return label == null ? done : "%s (%s)".formatted(done, label);
   }
 
-  @ClewTool(name = "failing_job", description = "Works for about a second, then fails")
+  @ClewTool(description = "Works for about a second, then fails")
   @ClewTask(required = true)
   public String failingJob(ClewContext ctx) {
     ctx.step(
@@ -94,7 +94,7 @@ public class ConformanceTasks {
     throw new ClewToolException("The job failed");
   }
 
-  @ClewTool(name = "protocol_error_job", description = "Fails with a protocol error")
+  @ClewTool(description = "Fails with a protocol error")
   @ClewTask
   public String protocolErrorJob(ClewContext ctx) {
     return ctx.step(
@@ -105,7 +105,7 @@ public class ConformanceTasks {
         });
   }
 
-  @ClewTool(name = "confirm_delete", description = "Asks for confirmation, then deletes a file")
+  @ClewTool(description = "Asks for confirmation, then deletes a file")
   @ClewTask
   public String confirmDelete(
       @Schema(description = "The file to delete") String filename, ClewContext ctx) {
@@ -115,7 +115,7 @@ public class ConformanceTasks {
     return answer.confirm() ? "Deleted %s".formatted(found) : "Kept %s".formatted(found);
   }
 
-  @ClewTool(name = "multi_input", description = "Asks two questions, one after the other")
+  @ClewTool(description = "Asks two questions, one after the other")
   @ClewTask
   public String multiInput(ClewContext ctx) {
     ctx.step("prepare", String.class, () -> "prepared");

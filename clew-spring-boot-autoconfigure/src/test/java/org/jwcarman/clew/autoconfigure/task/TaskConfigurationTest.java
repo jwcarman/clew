@@ -78,7 +78,7 @@ class TaskConfigurationTest {
 
   /** A task tool that takes no context, so it becomes a task before it runs. */
   public static class Slow {
-    @ClewTool
+    @ClewTool(description = "Slow")
     @ClewTask
     public String slow() {
       return "done";
@@ -87,7 +87,7 @@ class TaskConfigurationTest {
 
   /** A tool that is not a task tool. */
   public static class Plain {
-    @ClewTool
+    @ClewTool(description = "Plain")
     public String plain() {
       return "plain";
     }

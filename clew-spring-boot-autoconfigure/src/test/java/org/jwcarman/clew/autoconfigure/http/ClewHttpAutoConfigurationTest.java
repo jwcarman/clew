@@ -284,7 +284,7 @@ class ClewHttpAutoConfigurationTest {
     private static String whoIs(MockMvc mvc) throws Exception {
       String body =
           ("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{"
-                  + "\"name\":\"who-is\",\"_meta\":{"
+                  + "\"name\":\"who_is\",\"_meta\":{"
                   + "\"io.modelcontextprotocol/protocolVersion\":\"%s\","
                   + "\"io.modelcontextprotocol/clientCapabilities\":{}}}}")
               .formatted(ProtocolVersion.CURRENT);
@@ -295,7 +295,7 @@ class ClewHttpAutoConfigurationTest {
                       .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
                       .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
                       .header("Mcp-Method", "tools/call")
-                      .header("Mcp-Name", "who-is")
+                      .header("Mcp-Name", "who_is")
                       .content(body))
               .andReturn();
       while (result.getRequest().isAsyncStarted()) {

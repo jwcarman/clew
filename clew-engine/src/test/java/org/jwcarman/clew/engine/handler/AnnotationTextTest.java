@@ -89,7 +89,7 @@ class AnnotationTextTest {
       return String.valueOf(trip);
     }
 
-    @ClewTool
+    @ClewTool(description = "Bare")
     public String bare() {
       return "";
     }
@@ -193,7 +193,6 @@ class AnnotationTextTest {
       ToolSignature signature = ToolSignature.of(declared("bare"), Handlers.class, UPPER_CASE);
 
       assertThat(signature.title()).isNull();
-      assertThat(signature.description()).isNull();
     }
   }
 

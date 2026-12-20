@@ -60,13 +60,13 @@ public @interface ClewResource {
   /** The resource's absolute URI, printable ASCII only. */
   String uri();
 
-  /** The resource name; empty means the method name converted to kebab-case. */
+  /** The resource name; empty means the method name in snake_case. */
   String name() default "";
 
   /** A human-readable title; empty means none. */
   String title() default "";
 
-  /** A description of what the resource holds; empty means none. */
+  /** What the resource holds. Required: blank (after {@code ${...}} resolution) fails startup. */
   String description() default "";
 
   /** The MIME type of the resource's contents, such as {@code text/plain}; empty means none. */

@@ -19,6 +19,7 @@ package org.jwcarman.clew.engine.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -51,54 +52,57 @@ class CustomInputSchemaTest {
   private static final String OBJECT = "object";
 
   public static class Tools {
-    @ClewTool
+    @ClewTool(description = "Register")
     public String register(
-        String name,
-        Optional<String> email,
-        @ClewParam(header = "Region") String region,
+        @Schema(description = "The name") String name,
+        @Schema(description = "The email") Optional<String> email,
+        @Schema(description = "The region") @ClewParam(header = "Region") String region,
         ClewContext ctx) {
       return name + email + region + ctx;
     }
 
-    @ClewTool
+    @ClewTool(description = "Typed")
     public String typed(
-        @ClewParam(header = "Region") String region,
-        @ClewParam(header = "Sky") Sky sky,
-        @ClewParam(header = "Id") UUID id,
-        @ClewParam(header = "Count") long count,
-        @ClewParam(header = "Limit") Optional<Integer> limit,
-        @ClewParam(header = "Big") BigInteger big,
-        @ClewParam(header = "Flag") Boolean flag,
-        @ClewParam(header = "Quiet") Optional<Boolean> quiet,
-        @ClewParam(header = "Size") int size,
-        @ClewParam(header = "On") boolean on,
-        @ClewParam(header = "Mood") Optional<Sky> mood,
-        @ClewParam(header = "Trace") Optional<UUID> trace) {
+        @Schema(description = "The region") @ClewParam(header = "Region") String region,
+        @Schema(description = "The sky") @ClewParam(header = "Sky") Sky sky,
+        @Schema(description = "The id") @ClewParam(header = "Id") UUID id,
+        @Schema(description = "The count") @ClewParam(header = "Count") long count,
+        @Schema(description = "The limit") @ClewParam(header = "Limit") Optional<Integer> limit,
+        @Schema(description = "The big") @ClewParam(header = "Big") BigInteger big,
+        @Schema(description = "The flag") @ClewParam(header = "Flag") Boolean flag,
+        @Schema(description = "The quiet") @ClewParam(header = "Quiet") Optional<Boolean> quiet,
+        @Schema(description = "The size") @ClewParam(header = "Size") int size,
+        @Schema(description = "The on") @ClewParam(header = "On") boolean on,
+        @Schema(description = "The mood") @ClewParam(header = "Mood") Optional<Sky> mood,
+        @Schema(description = "The trace") @ClewParam(header = "Trace") Optional<UUID> trace) {
       return region + sky + id + count + limit + big + flag + quiet + size + on + mood + trace;
     }
 
-    @ClewTool
-    public String recordHeader(@ClewParam(header = "Item") Item item) {
+    @ClewTool(description = "Record header")
+    public String recordHeader(
+        @Schema(description = "The item") @ClewParam(header = "Item") Item item) {
       return String.valueOf(item);
     }
 
-    @ClewTool
-    public String tagged(@ClewParam(header = "Tags") List<String> tags) {
+    @ClewTool(description = "Tagged")
+    public String tagged(
+        @Schema(description = "The tags") @ClewParam(header = "Tags") List<String> tags) {
       return String.valueOf(tags);
     }
 
-    @ClewTool
-    public String counted(int count) {
+    @ClewTool(description = "Counted")
+    public String counted(@Schema(description = "The count") int count) {
       return String.valueOf(count);
     }
 
-    @ClewTool
-    public String ratio(@ClewParam(header = "Ratio") double ratio) {
+    @ClewTool(description = "Ratio")
+    public String ratio(
+        @Schema(description = "The ratio") @ClewParam(header = "Ratio") double ratio) {
       return String.valueOf(ratio);
     }
   }
 
-  record Item(String sku) {}
+  record Item(@Schema(description = "The sku") String sku) {}
 
   enum Sky {
     CLEAR,
@@ -579,7 +583,7 @@ class CustomInputSchemaTest {
 
       assertThatThrownBy(() -> tool.withInputSchema(supplied))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageStartingWith("Tool 'record-header'")
+          .hasMessageStartingWith("Tool 'record_header'")
           .hasMessageContaining("'item'")
           .hasMessageContaining(Item.class.getTypeName());
     }

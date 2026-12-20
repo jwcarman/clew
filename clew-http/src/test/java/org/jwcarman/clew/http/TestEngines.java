@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.http;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.time.Clock;
 import java.util.Arrays;
@@ -82,54 +83,55 @@ final class TestEngines {
 
   /** Tools the transport tests call. */
   public static class Tools {
-    @ClewTool
-    public String greet(String name) {
+    @ClewTool(description = "Greet")
+    public String greet(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
 
-    @ClewTool
+    @ClewTool(description = "Boom")
     public String boom() {
       throw new ClewToolException("kaboom");
     }
 
     /** Fails with an {@link Error}, which must take the transport's error path. */
-    @ClewTool
+    @ClewTool(description = "Fails assertion")
     public String failsAssertion() {
       throw new AssertionError("an Error from a tool");
     }
 
     /** Reports the propagated caller and the name of the thread the tool runs on. */
-    @ClewTool
+    @ClewTool(description = "Who am i")
     public String whoAmI() {
       return CALLER.get() + " on " + Thread.currentThread().getName();
     }
 
     /** Reports the identity the handler's context carries, claims included. */
-    @ClewTool
+    @ClewTool(description = "Who is")
     public String whoIs(ClewContext ctx) {
       return ctx.identity() + " " + ctx.identity().claims();
     }
 
     /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */
-    @ClewTool
+    @ClewTool(description = "Stray interrupt")
     public String strayInterrupt() {
       throw new IllegalStateException(new InterruptedException("not a cancellation"));
     }
 
     /** Mirrors its argument into the {@code Mcp-Param-Region} header. */
-    @ClewTool
-    public String route(@ClewParam(header = "Region") String region) {
+    @ClewTool(description = "Route")
+    public String route(
+        @Schema(description = "The region") @ClewParam(header = "Region") String region) {
       return "routed to " + region;
     }
 
     /** Asks the user a question, which a client without the elicitation capability cannot get. */
-    @ClewTool
+    @ClewTool(description = "Ask")
     public String ask(ClewContext ctx) {
       return ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow().name();
     }
 
     /** Reports two progress steps, then answers. */
-    @ClewTool
+    @ClewTool(description = "Progress")
     public String progress(ClewContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2).withMessage("half"));
       ctx.progress(Progress.of(2).withTotal(2));
@@ -140,7 +142,7 @@ final class TestEngines {
      * Reports progress, waits until the response has switched to SSE, reports again, then answers
      * whether anything interrupted it: the switch must not.
      */
-    @ClewTool
+    @ClewTool(description = "Slow progress")
     public String slowProgress(ClewContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       boolean interrupted = false;

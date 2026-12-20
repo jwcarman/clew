@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -71,20 +72,20 @@ class DiscoverHandlerTest {
           new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
 
   public static class Tools {
-    @ClewTool
+    @ClewTool(description = "Ping")
     public String ping() {
       return "pong";
     }
   }
 
   public static class Prompts {
-    @ClewPrompt
+    @ClewPrompt(description = "Hello")
     public String hello() {
       return "Hello";
     }
 
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }
@@ -97,7 +98,7 @@ class DiscoverHandlerTest {
   }
 
   public static class Resources {
-    @ClewResource(uri = "test://readme")
+    @ClewResource(uri = "test://readme", description = "Readme")
     public String readme() {
       return "Read me";
     }

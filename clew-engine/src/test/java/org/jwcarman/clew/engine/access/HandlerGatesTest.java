@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -97,53 +98,55 @@ class HandlerGatesTest {
       "{\"name\":\"route\",\"arguments\":{\"region\":\"eu\",\"count\":1}}";
 
   public static class Handlers {
-    @ClewTool
+    @ClewTool(description = "Open")
     public String open() {
       return "open";
     }
 
-    @ClewTool
+    @ClewTool(description = "Secret")
     public String secret() {
       return "secret";
     }
 
-    @ClewTool
-    public String route(@ClewParam(header = "Region") String region, int count) {
+    @ClewTool(description = "Route")
+    public String route(
+        @Schema(description = "The region") @ClewParam(header = "Region") String region,
+        @Schema(description = "The count") int count) {
       return region + count;
     }
 
-    @ClewPrompt(name = "open-prompt")
-    public String openPrompt(String who) {
+    @ClewPrompt(name = "open-prompt", description = "Open prompt")
+    public String openPrompt(@Schema(description = "The who") String who) {
       return "hello " + who;
     }
 
-    @ClewPrompt(name = "secret-prompt")
-    public String secretPrompt(String who) {
+    @ClewPrompt(name = "secret-prompt", description = "Secret prompt")
+    public String secretPrompt(@Schema(description = "The who") String who) {
       return "psst " + who;
     }
 
-    @ClewPrompt(name = "mixed-prompt")
-    public String mixedPrompt(String who) {
+    @ClewPrompt(name = "mixed-prompt", description = "Mixed prompt")
+    public String mixedPrompt(@Schema(description = "The who") String who) {
       return "mixed " + who;
     }
 
-    @ClewResource(uri = "docs://open")
+    @ClewResource(uri = "docs://open", description = "Open doc")
     public String openDoc() {
       return "open doc";
     }
 
-    @ClewResource(uri = "docs://secret")
+    @ClewResource(uri = "docs://secret", description = "Secret doc")
     public String secretDoc() {
       return "secret doc";
     }
 
-    @ClewResourceTemplate(uriTemplate = "docs://{name}")
-    public String anyDoc(String name) {
+    @ClewResourceTemplate(uriTemplate = "docs://{name}", description = "Any doc")
+    public String anyDoc(@Schema(description = "The name") String name) {
       return "template " + name;
     }
 
-    @ClewResourceTemplate(uriTemplate = "vault://{id}")
-    public String vault(String id) {
+    @ClewResourceTemplate(uriTemplate = "vault://{id}", description = "Vault")
+    public String vault(@Schema(description = "The id") String id) {
       return "vault " + id;
     }
   }

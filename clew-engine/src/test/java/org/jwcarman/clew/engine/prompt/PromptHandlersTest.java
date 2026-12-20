@@ -96,16 +96,16 @@ class PromptHandlersTest {
   }
 
   public static class Prompts {
-    @ClewPrompt(name = "greeting", title = "Greeting", description = "Greets someone")
+    @ClewPrompt(title = "Greeting", description = "Greets someone")
     public String greeting(
         @Schema(description = "Who to greet") String name,
-        Optional<Tone> tone,
-        @Nullable Integer times) {
+        @Schema(description = "The tone") Optional<Tone> tone,
+        @Schema(description = "The times") @Nullable Integer times) {
       return "Hello, %s (%s, %s)".formatted(name, tone.orElse(Tone.CASUAL), times);
     }
 
     @ClewPrompt(description = "Embeds a resource")
-    public List<PromptMessage> embedded(String uri) {
+    public List<PromptMessage> embedded(@Schema(description = "The uri") String uri) {
       return List.of(
           PromptMessage.of(
               Role.USER,
@@ -114,59 +114,61 @@ class PromptHandlersTest {
           PromptMessage.of(Role.USER, TextContent.of("Process it.")));
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Whole")
     public GetPromptResult whole() {
       return GetPromptResult.of(PromptMessage.of(Role.ASSISTANT, TextContent.of("as is")))
           .withDescription("its own");
     }
 
-    @ClewPrompt
-    public String contextual(ClewContext arg0, String topic) {
+    @ClewPrompt(description = "Contextual")
+    public String contextual(ClewContext arg0, @Schema(description = "The topic") String topic) {
       return "About " + topic + (arg0 == null ? " without" : " with") + " a context";
     }
 
-    @ClewPrompt
-    public String withId(UUID id, Optional<LocalDate> since) {
+    @ClewPrompt(description = "With id")
+    public String withId(
+        @Schema(description = "The id") UUID id,
+        @Schema(description = "The since") Optional<LocalDate> since) {
       return "Item %s since %s".formatted(id, since.map(LocalDate::toString).orElse("ever"));
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Boom")
     public String boom() {
       throw new IllegalStateException("prompt secret");
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Toolish")
     public String toolish() {
       throw new ClewToolException("tool secret");
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Rejects")
     public String rejects() {
       throw new ClewProtocolException(
           ProtocolError.invalidParams("Topic too long").withData(Map.of("max", 10)));
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Missing")
     public String missing() {
       return null;
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Holey")
     public List<PromptMessage> holey() {
       return Arrays.asList(PromptMessage.of(Role.USER, TextContent.of("a")), null);
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Exploding list")
     public List<PromptMessage> explodingList() {
       return new ExplodingList();
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Result without messages")
     public GetPromptResult resultWithoutMessages() {
       return new GetPromptResult(null, ResultType.COMPLETE, null, null);
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Result holding null")
     public GetPromptResult resultHoldingNull() {
       return new GetPromptResult(
           null,
@@ -175,7 +177,7 @@ class PromptHandlersTest {
           Arrays.asList(PromptMessage.of(Role.USER, TextContent.of("a")), null));
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Unwritable meta")
     public GetPromptResult unwritableMeta() {
       return GetPromptResult.of(PromptMessage.of(Role.USER, TextContent.of("a")))
           .withMeta(Map.of("bad", new Unwritable()));
@@ -305,8 +307,8 @@ class PromptHandlersTest {
       assertThat(greeting.get("arguments"))
           .hasToString(
               "[{\"name\":\"name\",\"description\":\"Who to greet\",\"required\":true},"
-                  + "{\"name\":\"tone\",\"required\":false},"
-                  + "{\"name\":\"times\",\"required\":false}]");
+                  + "{\"name\":\"tone\",\"description\":\"The tone\",\"required\":false},"
+                  + "{\"name\":\"times\",\"description\":\"The times\",\"required\":false}]");
     }
 
     @Test
@@ -316,7 +318,7 @@ class PromptHandlersTest {
       JsonNode contextual = onlyResult().get("prompts").get(1);
       assertThat(contextual.get("name").asString()).isEqualTo("contextual");
       assertThat(contextual.get("arguments"))
-          .hasToString("[{\"name\":\"topic\",\"required\":true}]");
+          .hasToString("[{\"name\":\"topic\",\"description\":\"The topic\",\"required\":true}]");
     }
 
     @Test
@@ -427,7 +429,7 @@ class PromptHandlersTest {
     @Test
     void arguments_are_converted_from_their_strings() {
       get(
-          "{\"name\":\"with-id\",\"arguments\":"
+          "{\"name\":\"with_id\",\"arguments\":"
               + "{\"id\":\"123e4567-e89b-12d3-a456-426614174000\",\"since\":\"2026-12-18\"}}");
 
       assertThat(text(onlyResult(), 0))
@@ -436,7 +438,7 @@ class PromptHandlersTest {
 
     @Test
     void a_value_that_fails_conversion_is_invalid_params_naming_it_without_the_value() {
-      get("{\"name\":\"with-id\",\"arguments\":{\"id\":\"not-a-uuid\"}}");
+      get("{\"name\":\"with_id\",\"arguments\":{\"id\":\"not-a-uuid\"}}");
 
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
@@ -564,7 +566,7 @@ class PromptHandlersTest {
 
     @Test
     void a_list_that_fails_while_read_is_the_prompts_failure_and_a_warning() {
-      get("{\"name\":\"exploding-list\"}");
+      get("{\"name\":\"exploding_list\"}");
 
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
@@ -573,13 +575,13 @@ class PromptHandlersTest {
           .singleElement()
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
-            assertThat(event.getFormattedMessage()).contains("prompt 'exploding-list'");
+            assertThat(event.getFormattedMessage()).contains("prompt 'exploding_list'");
           });
     }
 
     @Test
     void a_result_without_messages_is_the_prompts_failure_and_a_warning() {
-      get("{\"name\":\"result-without-messages\"}");
+      get("{\"name\":\"result_without_messages\"}");
 
       assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(warnings())
@@ -587,14 +589,14 @@ class PromptHandlersTest {
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage())
-                .contains("prompt 'result-without-messages'")
+                .contains("prompt 'result_without_messages'")
                 .contains("null messages");
           });
     }
 
     @Test
     void a_result_holding_a_null_message_is_the_prompts_failure_and_a_warning() {
-      get("{\"name\":\"result-holding-null\"}");
+      get("{\"name\":\"result_holding_null\"}");
 
       assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(warnings())
@@ -602,14 +604,14 @@ class PromptHandlersTest {
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage())
-                .contains("prompt 'result-holding-null'")
+                .contains("prompt 'result_holding_null'")
                 .contains("null message");
           });
     }
 
     @Test
     void a_meta_value_the_application_mapper_cannot_write_is_internal_error_and_a_warning() {
-      get("{\"name\":\"unwritable-meta\"}");
+      get("{\"name\":\"unwritable_meta\"}");
 
       assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(warnings())
@@ -617,7 +619,7 @@ class PromptHandlersTest {
           .satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(HandlerFailures.class.getName());
             assertThat(event.getFormattedMessage())
-                .contains("prompt 'unwritable-meta'")
+                .contains("prompt 'unwritable_meta'")
                 .contains("could not be written");
             assertThat(event.getThrowableProxy()).isNotNull();
           });
@@ -667,8 +669,8 @@ class PromptHandlersTest {
      * Records a step named after its run, so every retry diverges, then asks. It catches whatever
      * the round throws, and then returns or, with {@code outcome} "throw", throws its own failure.
      */
-    @ClewPrompt
-    public String swallowing(ClewContext ctx, String outcome) {
+    @ClewPrompt(description = "Swallowing")
+    public String swallowing(ClewContext ctx, @Schema(description = "The outcome") String outcome) {
       try {
         ctx.step("step-" + RUNS.getAndIncrement(), String.class, () -> "v");
         ctx.elicit("user_context", "More?", Context.class);
@@ -687,8 +689,8 @@ class PromptHandlersTest {
           ctx.elicit("user_context", "What context should the prompt use?", Context.class));
     }
 
-    @ClewPrompt
-    public String askAbout(ClewContext ctx, String topic) {
+    @ClewPrompt(description = "Ask about")
+    public String askAbout(ClewContext ctx, @Schema(description = "The topic") String topic) {
       return topic + ": " + answer(ctx.elicit("user_context", "More?", Context.class));
     }
 
@@ -842,10 +844,10 @@ class PromptHandlersTest {
 
     @Test
     void prompt_retry_returns_get_prompt_result_with_messages() {
-      String state = firstState("{\"name\":\"ask-about\",\"arguments\":{\"topic\":\"tax\"}}");
+      String state = firstState("{\"name\":\"ask_about\",\"arguments\":{\"topic\":\"tax\"}}");
 
       getAs(
-          "{\"name\":\"ask-about\",\"arguments\":{\"topic\":\"tax\"},\"requestState\":\"%s\",\"inputResponses\":%s}"
+          "{\"name\":\"ask_about\",\"arguments\":{\"topic\":\"tax\"},\"requestState\":\"%s\",\"inputResponses\":%s}"
               .formatted(state, ADA));
 
       JsonNode result = onlyResult();
@@ -869,10 +871,10 @@ class PromptHandlersTest {
 
     @Test
     void prompt_retry_with_other_arguments_is_rejected() {
-      String state = firstState("{\"name\":\"ask-about\",\"arguments\":{\"topic\":\"tax\"}}");
+      String state = firstState("{\"name\":\"ask_about\",\"arguments\":{\"topic\":\"tax\"}}");
 
       getAs(
-          "{\"name\":\"ask-about\",\"arguments\":{\"topic\":\"fees\"},\"requestState\":\"%s\",\"inputResponses\":%s}"
+          "{\"name\":\"ask_about\",\"arguments\":{\"topic\":\"fees\"},\"requestState\":\"%s\",\"inputResponses\":%s}"
               .formatted(state, ADA));
 
       assertThat(onlyError().code()).isEqualTo(ErrorCodes.INVALID_PARAMS);

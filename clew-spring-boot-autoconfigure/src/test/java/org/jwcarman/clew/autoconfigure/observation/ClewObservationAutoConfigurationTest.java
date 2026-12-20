@@ -33,6 +33,7 @@ import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationPredicate;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.tck.TestObservationRegistry;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -97,8 +98,8 @@ class ClewObservationAutoConfigurationTest {
 
   /** A tool to call. */
   public static class Greeter {
-    @ClewTool
-    public String greet(String name) {
+    @ClewTool(description = "Greet")
+    public String greet(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }

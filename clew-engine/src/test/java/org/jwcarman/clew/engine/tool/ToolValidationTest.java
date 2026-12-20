@@ -24,6 +24,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.sun.net.httpserver.HttpServer;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -88,56 +89,60 @@ class ToolValidationTest {
   public static class Tools {
     private final AtomicInteger runs = new AtomicInteger();
 
-    @ClewTool
-    public String order(String code, String size, int quantity) {
+    @ClewTool(description = "Order")
+    public String order(
+        @Schema(description = "The code") String code,
+        @Schema(description = "The size") String size,
+        @Schema(description = "The quantity") int quantity) {
       runs.incrementAndGet();
       return code + " " + size + " " + quantity;
     }
 
-    @ClewTool
-    public String named(Named value) {
+    @ClewTool(description = "Named")
+    public String named(@Schema(description = "The value") Named value) {
       runs.incrementAndGet();
       return value.name();
     }
 
-    @ClewTool
-    public String tally(Map<String, Integer> counts) {
+    @ClewTool(description = "Tally")
+    public String tally(@Schema(description = "The counts") Map<String, Integer> counts) {
       runs.incrementAndGet();
       return String.valueOf(counts.size());
     }
 
-    @ClewTool
-    public Sum sum(int total) {
+    @ClewTool(description = "Sum")
+    public Sum sum(@Schema(description = "The total") int total) {
       runs.incrementAndGet();
       return new Sum(total);
     }
 
-    @ClewTool
-    public String scale(float factor) {
+    @ClewTool(description = "Scale")
+    public String scale(@Schema(description = "The factor") float factor) {
       runs.incrementAndGet();
       return "scale " + factor;
     }
 
-    @ClewTool
-    public String small(byte value) {
+    @ClewTool(description = "Small")
+    public String small(@Schema(description = "The value") byte value) {
       runs.incrementAndGet();
       return "small " + value;
     }
 
-    @ClewTool
-    public String large(long value) {
+    @ClewTool(description = "Large")
+    public String large(@Schema(description = "The value") long value) {
       runs.incrementAndGet();
       return "large " + value;
     }
 
-    @ClewTool
-    public String limited(@ClewParam(header = "Limit") Integer limit) {
+    @ClewTool(description = "Limited")
+    public String limited(
+        @Schema(description = "The limit") @ClewParam(header = "Limit") Integer limit) {
       runs.incrementAndGet();
       return "limit " + limit;
     }
   }
 
-  record Named(@Size(max = 10) String name) {}
+  record Named(@Schema(description = "The name") @Size(max = 10) String name) {}
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final Tools bean = new Tools();

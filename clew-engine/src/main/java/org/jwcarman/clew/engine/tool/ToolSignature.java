@@ -27,6 +27,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -40,7 +41,7 @@ import org.jwcarman.clew.model.tool.ToolAnnotations;
  * description, and the {@link HandlerMethod} that is the single source for its input schema, output
  * schema and argument binding.
  *
- * <p>{@code title} and {@code description} are null when the annotation leaves them empty.
+ * <p>{@code title} is null when the annotation leaves it empty; {@code description} is required.
  */
 public record ToolSignature(
     String name,
@@ -93,8 +94,10 @@ public record ToolSignature(
    *
    * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}
    * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method, if the tool name
-   *     cannot travel in the {@code Mcp-Name} header, or if a {@code @ClewParam(header)} is not
-   *     letters, digits and {@code -}, or repeats another parameter's ignoring case
+   *     cannot travel in the {@code Mcp-Name} header, if a {@code @ClewParam(header)} is not
+   *     letters, digits and {@code -}, or repeats another parameter's ignoring case, or if the
+   *     tool, an argument or a component of a record argument has no description (see {@link
+   *     Descriptions})
    */
   public static ToolSignature of(Method method, Class<?> beanClass) {
     return of(method, beanClass, AnnotationText.VERBATIM);
@@ -113,15 +116,22 @@ public record ToolSignature(
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     HeaderSafe.requireName(subject, name);
     requireHeaders(subject, handler.parameters());
+    String description =
+        Descriptions.requireHandler(
+            "ClewTool",
+            method,
+            beanClass,
+            tool == null
+                ? null
+                : AnnotationText.resolve(
+                    text, subject, "@ClewTool description", tool.description()));
+    Descriptions.requireParameters(handler);
     return new ToolSignature(
         name,
         tool == null
             ? null
             : emptyToNull(AnnotationText.resolve(text, subject, "@ClewTool title", tool.title())),
-        tool == null
-            ? null
-            : emptyToNull(
-                AnnotationText.resolve(text, subject, "@ClewTool description", tool.description())),
+        description,
         tool == null ? null : annotations(tool),
         IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
         handler);

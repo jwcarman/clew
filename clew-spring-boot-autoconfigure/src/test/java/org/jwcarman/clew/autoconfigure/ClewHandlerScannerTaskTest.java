@@ -38,13 +38,13 @@ class ClewHandlerScannerTaskTest {
 
   /** A required task tool whose takeover fails the task, and a plain tool. */
   public static class Mixed {
-    @ClewTool
+    @ClewTool(description = "Report")
     @ClewTask(required = true, onTakeover = TakeoverPolicy.FAIL)
     public String report() {
       return "report";
     }
 
-    @ClewTool
+    @ClewTool(description = "Plain")
     public String plain() {
       return "plain";
     }

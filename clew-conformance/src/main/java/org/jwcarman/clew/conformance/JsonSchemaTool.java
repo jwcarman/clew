@@ -16,6 +16,7 @@
 
 package org.jwcarman.clew.conformance;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Optional;
 import org.jwcarman.clew.api.ClewTool;
 
@@ -28,18 +29,20 @@ import org.jwcarman.clew.api.ClewTool;
 public class JsonSchemaTool {
 
   /** A postal address. */
-  public record Address(String street, String city) {}
+  public record Address(
+      @Schema(description = "The street") String street,
+      @Schema(description = "The city") String city) {}
 
   @ClewTool(
       name = "json_schema_2020_12_tool",
       description = "Tool with JSON Schema 2020-12 features",
       inputSchema = "org/jwcarman/clew/conformance/json-schema-2020-12-tool.json")
   public String register(
-      Optional<String> name,
-      Optional<Address> address,
-      Optional<String> contactMethod,
-      Optional<String> phone,
-      Optional<String> email) {
+      @Schema(description = "The name") Optional<String> name,
+      @Schema(description = "The address") Optional<Address> address,
+      @Schema(description = "The contact method") Optional<String> contactMethod,
+      @Schema(description = "The phone") Optional<String> phone,
+      @Schema(description = "The email") Optional<String> email) {
     return "Registered " + name.orElse("anonymous");
   }
 }

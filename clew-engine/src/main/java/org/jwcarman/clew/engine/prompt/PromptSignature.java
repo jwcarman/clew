@@ -21,6 +21,7 @@ import java.util.Objects;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
@@ -96,17 +97,23 @@ public record PromptSignature(
     ClewPrompt prompt = method.getAnnotation(ClewPrompt.class);
     String name = HandlerNames.nameOrDefault(prompt == null ? "" : prompt.name(), method);
     HeaderSafe.requireName(subject, name);
+    String description =
+        Descriptions.requireHandler(
+            "ClewPrompt",
+            method,
+            beanClass,
+            prompt == null
+                ? null
+                : AnnotationText.resolve(
+                    text, subject, "@ClewPrompt description", prompt.description()));
+    Descriptions.requireParameters(handler);
     return new PromptSignature(
         name,
         prompt == null
             ? null
             : emptyToNull(
                 AnnotationText.resolve(text, subject, "@ClewPrompt title", prompt.title())),
-        prompt == null
-            ? null
-            : emptyToNull(
-                AnnotationText.resolve(
-                    text, subject, "@ClewPrompt description", prompt.description())),
+        description,
         IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
         handler);
   }

@@ -39,10 +39,7 @@ public class RangerTools {
 
   /** Any client with {@code trails:read}. The report names the client that asked for it. */
   @PreAuthorize("hasAuthority('SCOPE_trails:read')")
-  @ClewTool(
-      name = "trail_report",
-      description = "Reports a trail's condition",
-      readOnly = Hint.TRUE)
+  @ClewTool(description = "Reports a trail's condition", readOnly = Hint.TRUE)
   public String trailReport(
       @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
       ClewContext ctx) {
@@ -55,9 +52,9 @@ public class RangerTools {
    * calling it gets the same error as a tool that does not exist.
    */
   @PreAuthorize("hasAuthority('SCOPE_trails:write')")
-  @ClewTool(name = "close_trail", description = "Closes a trail")
+  @ClewTool(description = "Closes a trail")
   public String closeTrail(
-      @Schema(description = "A trail id") String trailId,
+      @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
       @Schema(description = "Why the trail is closed") String reason) {
     return "%s is closed: %s".formatted(trailId, reason);
   }
@@ -74,9 +71,9 @@ public class RangerTools {
    */
   @Secured("SCOPE_trails:read")
   @PreAuthorize("#signer == authentication.name")
-  @ClewTool(name = "sign_logbook", description = "Signs a trail's logbook in your own name")
+  @ClewTool(description = "Signs a trail's logbook in your own name")
   public String signLogbook(
-      @Schema(description = "A trail id") String trailId,
+      @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
       @Schema(description = "Your subject (the sub of your token)") String signer) {
     return "%s signed the logbook at %s".formatted(signer, trailId);
   }
@@ -89,8 +86,10 @@ public class RangerTools {
    */
   @ClewTask
   @PreAuthorize("hasAuthority('SCOPE_trails:write')")
-  @ClewTool(name = "survey_trail", description = "Surveys a trail, as a task")
-  public String surveyTrail(@Schema(description = "A trail id") String trailId, ClewContext ctx) {
+  @ClewTool(description = "Surveys a trail, as a task")
+  public String surveyTrail(
+      @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
+      ClewContext ctx) {
     // azp names the client application: fine for saying which client, never for ownership.
     Object client = ctx.identity().claims().get("azp");
     return ctx.step(

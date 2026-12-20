@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -36,23 +37,23 @@ class ClewHandlerScannerRegistrationLogTest {
 
   /** One handler of every kind. */
   public static class Handlers {
-    @ClewTool(name = "get-weather")
-    public String weather(String city) {
+    @ClewTool(name = "get-weather", description = "Weather")
+    public String weather(@Schema(description = "The city") String city) {
       return city;
     }
 
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The name") String name) {
       return name;
     }
 
-    @ClewResource(uri = "config://app", name = "app-config")
+    @ClewResource(uri = "config://app", name = "app-config", description = "Config")
     public String config() {
       return "{}";
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://{+path}", name = "file")
-    public String file(String path) {
+    @ClewResourceTemplate(uriTemplate = "files://{+path}", description = "File")
+    public String file(@Schema(description = "The path") String path) {
       return path;
     }
 

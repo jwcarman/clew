@@ -51,13 +51,13 @@ class ClewTaskTest {
 
   static class Fixture {
 
-    @ClewTool
+    @ClewTool(description = "Defaults")
     @ClewTask
     void defaults() {
       // Empty on purpose: a fixture whose annotations the tests read by reflection.
     }
 
-    @ClewTool
+    @ClewTool(description = "Explicit")
     @ClewTask(required = true, onTakeover = TakeoverPolicy.FAIL)
     void explicit() {
       // Empty on purpose: a fixture whose annotations the tests read by reflection.

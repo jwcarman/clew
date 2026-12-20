@@ -38,12 +38,12 @@ import tools.jackson.databind.json.JsonMapper;
 class ToolRegistryTest {
 
   public static class Tools {
-    @ClewTool
+    @ClewTool(description = "First")
     public String first() {
       return "1";
     }
 
-    @ClewTool
+    @ClewTool(description = "Second")
     public String second() {
       return "2";
     }

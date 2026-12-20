@@ -41,7 +41,7 @@ public class SurveyTools {
    * that is replayed, on another node or after a restart, skips the checkpoints already done.
    */
   @ClewTask
-  @ClewTool(name = "survey_trail", description = "Surveys a trail checkpoint by checkpoint")
+  @ClewTool(description = "Surveys a trail checkpoint by checkpoint")
   public SurveyReport surveyTrail(
       @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
       @Schema(description = "How many checkpoints to walk, 1 to 10") @Positive @Max(10)
@@ -57,11 +57,9 @@ public class SurveyTools {
   }
 
   /** An ordinary tool next to the task tool: it answers in the same request. */
-  @ClewTool(
-      name = "trail_status",
-      description = "Reports the condition of a trail",
-      readOnly = Hint.TRUE)
-  public String trailStatus(@Schema(description = "A trail id") String trailId) {
+  @ClewTool(description = "Reports the condition of a trail", readOnly = Hint.TRUE)
+  public String trailStatus(
+      @Schema(description = "A trail id, such as fernhollow-loop") String trailId) {
     return "%s is open".formatted(trailId);
   }
 

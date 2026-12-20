@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.conformance;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Base64;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -49,7 +50,7 @@ public class ConformanceResources {
       name = "template-data",
       description = "A resource template that substitutes its id",
       mimeType = "application/json")
-  public String templateData(String id) {
+  public String templateData(@Schema(description = "The id") String id) {
     return JsonNodeFactory.instance
         .objectNode()
         .put("id", id)

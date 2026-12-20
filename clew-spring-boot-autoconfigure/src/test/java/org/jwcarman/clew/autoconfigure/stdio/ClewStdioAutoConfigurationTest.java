@@ -21,6 +21,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -68,8 +69,8 @@ class ClewStdioAutoConfigurationTest {
 
   /** A tool to call over the transport. */
   public static class Greeter {
-    @ClewTool
-    public String greet(String name) {
+    @ClewTool(description = "Greet")
+    public String greet(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }

@@ -33,7 +33,7 @@ class HeaderSafeTest {
   class Accepted {
 
     @ParameterizedTest
-    @ValueSource(strings = {"get-weather", "spaced name", "a", "~!@#$%^&*()"})
+    @ValueSource(strings = {"get_weather", "spaced name", "a", "~!@#$%^&*()"})
     void printable_ascii_has_no_problem(String value) {
       assertThat(HeaderSafe.problem(value)).isEmpty();
     }

@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.Observation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -83,72 +84,72 @@ class AuditingObservationHandlerTest {
 
   /** Tools, a prompt and resources to call. */
   public static class Handlers {
-    @ClewTool
-    public String login(String password) {
+    @ClewTool(description = "Login")
+    public String login(@Schema(description = "The password") String password) {
       return "welcome";
     }
 
-    @ClewTool
+    @ClewTool(description = "Refuse")
     public String refuse() {
       throw new ClewToolException("not today");
     }
 
-    @ClewTool
+    @ClewTool(description = "Broken")
     public String broken() {
       throw new ClewProtocolException(ProtocolError.of(-32050, "Broken"));
     }
 
     /** Stops as a cancelled call does: its work was interrupted. */
-    @ClewTool
+    @ClewTool(description = "Cancelled")
     public String cancelled() {
       throw new IllegalStateException(new InterruptedException("cancelled"));
     }
 
     /** Fails as a call whose client went away does: the transport interrupted its thread. */
-    @ClewTool
+    @ClewTool(description = "Abandoned")
     public String abandoned() {
       Thread.currentThread().interrupt();
       throw new IllegalStateException("The connection is gone");
     }
 
-    @ClewTool
+    @ClewTool(description = "Overflow")
     public String overflow() {
       throw new StackOverflowError("deep");
     }
 
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The name") String name) {
       return "Hello " + name;
     }
 
-    @ClewResource(uri = "config://app", name = "config")
+    @ClewResource(uri = "config://app", description = "Config")
     public String config() {
       return "{}";
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://{+path}", name = "file")
-    public String file(String path) {
+    @ClewResourceTemplate(uriTemplate = "files://{+path}", description = "File")
+    public String file(@Schema(description = "The path") String path) {
       return path;
     }
   }
 
   /** A tool and a resource that only an admin may see. */
   public static class Guarded {
-    @ClewTool
+    @ClewTool(description = "Purge")
     @PreAuthorize("hasRole('ADMIN')")
     public String purge() {
       return "purged";
     }
 
     /** Guarded, with nothing to fall back to: a refused read. */
-    @ClewResourceTemplate(uriTemplate = "vault://{id}", name = "vault")
+    @ClewResourceTemplate(uriTemplate = "vault://{id}", description = "Vault")
     @PreAuthorize("hasRole('ADMIN')")
-    public String vault(String id) {
+    public String vault(@Schema(description = "The id") String id) {
       return "vault " + id;
     }
 
     /** Overlaps {@code files://{+path}}, which serves this URI to anyone else. */
-    @ClewResource(uri = "files://admin/notes", name = "notes")
+    @ClewResource(uri = "files://admin/notes", description = "Notes")
     @PreAuthorize("hasRole('ADMIN')")
     public String notes() {
       return "admin notes";

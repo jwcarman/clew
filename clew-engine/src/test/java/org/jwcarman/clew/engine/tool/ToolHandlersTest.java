@@ -184,18 +184,18 @@ class ToolHandlersTest {
     final AtomicInteger lookups = new AtomicInteger();
     volatile boolean diverge;
 
-    @ClewTool
+    @ClewTool(description = "Ask")
     public String ask(ClewContext ctx) {
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
 
-    @ClewTool
+    @ClewTool(description = "Lookup then ask")
     public String lookupThenAsk(ClewContext ctx) {
       String id = ctx.step("lookup", String.class, () -> "id-" + lookups.incrementAndGet());
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class)) + " " + id;
     }
 
-    @ClewTool
+    @ClewTool(description = "Swallowing")
     public String swallowing(ClewContext ctx) {
       try {
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
@@ -204,7 +204,7 @@ class ToolHandlersTest {
       }
     }
 
-    @ClewTool
+    @ClewTool(description = "Tolerant")
     public String tolerant(ClewContext ctx) {
       try {
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
@@ -213,7 +213,7 @@ class ToolHandlersTest {
       }
     }
 
-    @ClewTool
+    @ClewTool(description = "Divergent")
     public String divergent(ClewContext ctx) {
       try {
         ctx.step(diverge ? "other" : "lookup", String.class, () -> "x");
@@ -226,19 +226,20 @@ class ToolHandlersTest {
     /** Each round's untyped values, as the application's mapper bound them. */
     final List<Map<String, Object>> untypedValues = new CopyOnWriteArrayList<>();
 
-    @ClewTool
-    public String untyped(Map<String, Object> values, ClewContext ctx) {
+    @ClewTool(description = "Untyped")
+    public String untyped(
+        @Schema(description = "The values") Map<String, Object> values, ClewContext ctx) {
       untypedValues.add(values);
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
 
-    @ClewTool
+    @ClewTool(description = "Insisting")
     public String insisting(ClewContext ctx) {
       return "Hello "
           + ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow().name();
     }
 
-    @ClewTool
+    @ClewTool(description = "Progress then ask")
     public String progressThenAsk(ClewContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
@@ -253,196 +254,201 @@ class ToolHandlersTest {
 
   public static class Tools {
     /** Each kind of parameter that may be null or left out without a {@code @ClewParam}. */
-    @ClewTool(name = "nullables")
+    @ClewTool(description = "Nullables")
     public String nullables(
-        @Nullable String alert, OptionalInt limit, OptionalLong big, OptionalDouble ratio) {
+        @Schema(description = "The alert") @Nullable String alert,
+        @Schema(description = "The limit") OptionalInt limit,
+        @Schema(description = "The big") OptionalLong big,
+        @Schema(description = "The ratio") OptionalDouble ratio) {
       return alert + "/" + limit + "/" + big + "/" + ratio;
     }
 
-    @ClewTool(name = "greet", title = "Greeter", description = "Says hello")
+    @ClewTool(title = "Greeter", description = "Says hello")
     public String greet(@Schema(description = "Who to greet") String name) {
       return "Hello, " + name;
     }
 
-    @ClewTool
-    public Sum add(int a, int b) {
+    @ClewTool(description = "Add")
+    public Sum add(@Schema(description = "The a") int a, @Schema(description = "The b") int b) {
       return new Sum(a + b);
     }
 
-    @ClewTool
+    @ClewTool(description = "Fails assertion")
     public String failsAssertion() {
       throw new AssertionError("an Error, not an Exception");
     }
 
-    @ClewTool
+    @ClewTool(description = "Missing sum")
     public Sum missingSum() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Missing text")
     public String missingText() {
       return null;
     }
 
-    @ClewTool
+    @ClewTool(description = "Nothing")
     public void nothing() {
       // returns nothing
     }
 
-    @ClewTool
+    @ClewTool(description = "Boom")
     public String boom() {
       throw new IllegalStateException("kaboom");
     }
 
-    @ClewTool
+    @ClewTool(description = "Silent")
     public String silent() {
       throw new IllegalStateException();
     }
 
-    @ClewTool
+    @ClewTool(description = "Reject")
     public String reject() {
       throw new JsonRpcException.InvalidParams("nope");
     }
 
-    @ClewTool
+    @ClewTool(description = "Npe")
     public String npe() {
       throw new NullPointerException("secret pointer");
     }
 
-    @ClewTool
+    @ClewTool(description = "Illegal arg")
     public String illegalArg() {
       throw new IllegalArgumentException("secret argument");
     }
 
-    @ClewTool
+    @ClewTool(description = "Visible")
     public String visible() {
       throw new ClewToolException("shown to the model");
     }
 
-    @ClewTool
+    @ClewTool(description = "Coded")
     public String coded() {
       throw new ClewToolException(
           ToolError.of("coded failure").withCode("E42").withDetails(Map.of("id", 7)));
     }
 
-    @ClewTool
+    @ClewTool(description = "Code only")
     public String codeOnly() {
       throw new ClewToolException(ToolError.of("code only").withCode("E43"));
     }
 
-    @ClewTool
+    @ClewTool(description = "Order missing")
     public String orderMissing() throws OrderNotFound {
       throw new OrderNotFound("order 7 is secret");
     }
 
-    @ClewTool
+    @ClewTool(description = "Locked")
     public String locked() {
       throw new AccountLocked("account 9 is secret");
     }
 
-    @ClewTool
+    @ClewTool(description = "Special")
     public String special() {
       throw new SpecialToolException("original message");
     }
 
-    @ClewTool
+    @ClewTool(description = "Shaky")
     public String shaky() {
       throw new ShakyToolException("shaky own message");
     }
 
-    @ClewTool
+    @ClewTool(description = "Fragile")
     public String fragile() {
       throw new Fragile("fragile input");
     }
 
-    @ClewTool
+    @ClewTool(description = "Nullish")
     public String nullish() {
       throw new ReturnsNothing();
     }
 
-    @ClewTool
+    @ClewTool(description = "Protocol failure")
     public String protocolFailure() {
       throw new ClewProtocolException(
           ProtocolError.of(-32000, "Unknown city").withData(Map.of("city", "Atlantis")),
           new IllegalStateException("cause secret"));
     }
 
-    @ClewTool
+    @ClewTool(description = "City missing")
     public String cityMissing() {
       throw new CityMissing("city secret");
     }
 
-    @ClewTool
+    @ClewTool(description = "Blank message")
     public String blankMessage() {
       throw new ClewToolException(" ");
     }
 
-    @ClewTool
+    @ClewTool(description = "Wrapped visible")
     public String wrappedVisible() {
       throw new RuntimeException("outer", new ClewToolException("inner visible"));
     }
 
-    @ClewTool
+    @ClewTool(description = "Wrapped translated")
     public String wrappedTranslated() {
       throw new RuntimeException("outer", new AccountLocked("account 9 is secret"));
     }
 
-    @ClewTool
+    @ClewTool(description = "Bad details")
     public String badDetails() {
       throw new ClewToolException(
           ToolError.of("has details").withCode("E1").withDetails(new Unserializable()));
     }
 
-    @ClewTool
+    @ClewTool(description = "Unserializable")
     public Unserializable unserializable() {
       return new Unserializable();
     }
 
     /** Blocks until its thread is interrupted, as a transport does to cancel a request. */
-    @ClewTool
+    @ClewTool(description = "Cancelled")
     public String cancelled() throws InterruptedException {
       new CountDownLatch(1).await();
       return "never";
     }
 
     /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */
-    @ClewTool
+    @ClewTool(description = "Stray interrupt")
     public String strayInterrupt() {
       throw new IllegalStateException(new InterruptedException("not a cancellation"));
     }
 
     /** Mirrors three arguments into {@code Mcp-Param-*} headers. */
-    @ClewTool
+    @ClewTool(description = "Route")
     public String route(
-        @ClewParam(header = "Region") String region,
-        @ClewParam(header = "Priority") Optional<Integer> priority,
-        @ClewParam(header = "Verbose") Optional<Boolean> verbose,
-        String query) {
+        @Schema(description = "The region") @ClewParam(header = "Region") String region,
+        @Schema(description = "The priority") @ClewParam(header = "Priority")
+            Optional<Integer> priority,
+        @Schema(description = "The verbose") @ClewParam(header = "Verbose")
+            Optional<Boolean> verbose,
+        @Schema(description = "The query") String query) {
       return "%s %s %s %s".formatted(region, priority.orElse(null), verbose.orElse(null), query);
     }
 
     /** Mirrors an enum and a long argument into headers. */
-    @ClewTool
+    @ClewTool(description = "Route more")
     public String routeMore(
-        @ClewParam(header = "Sky") Optional<Sky> sky,
-        @ClewParam(header = "Count") Optional<Long> count) {
+        @Schema(description = "The sky") @ClewParam(header = "Sky") Optional<Sky> sky,
+        @Schema(description = "The count") @ClewParam(header = "Count") Optional<Long> count) {
       return sky.orElse(null) + " " + count.orElse(null);
     }
 
     /** Reports two progress steps, then whether it saw a cancellation. */
-    @ClewTool
+    @ClewTool(description = "Steps")
     public String steps(ClewContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       ctx.progress(Progress.of(2).withTotal(2).withMessage("done"));
       return ctx.isCancelled() ? "cancelled" : "finished";
     }
 
-    @ClewTool
+    @ClewTool(description = "Result without content")
     public CallToolResult resultWithoutContent() {
       return new CallToolResult(null, ResultType.COMPLETE, null, null, null);
     }
 
-    @ClewTool
+    @ClewTool(description = "Result holding null")
     public CallToolResult resultHoldingNull() {
       return new CallToolResult(
           null, ResultType.COMPLETE, Arrays.asList(TextContent.of("a"), null), null, null);
@@ -710,21 +716,21 @@ class ToolHandlersTest {
 
     @Test
     void null_from_a_tool_with_an_output_schema_is_a_generic_tool_error_and_a_warning() {
-      call("{\"name\":\"missing-sum\"}");
+      call("{\"name\":\"missing_sum\"}");
 
       assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
       assertThat(warnings())
           .singleElement()
           .satisfies(event ->
               assertThat(event.getFormattedMessage())
-                  .contains("'missing-sum'")
+                  .contains("'missing_sum'")
                   .contains("returned null")
                   .contains("structured result"));
     }
 
     @Test
     void null_from_a_text_tool_is_still_empty_content() {
-      call("{\"name\":\"missing-text\"}");
+      call("{\"name\":\"missing_text\"}");
 
       JsonNode result = onlyResult();
       assertThat(result.get("content")).isEmpty();
@@ -841,7 +847,7 @@ class ToolHandlersTest {
           new JsonRpcRequest(
               json.getNodeFactory().numberNode(7),
               "tools/call",
-              json.readTree("{\"name\":\"fails-assertion\"}"));
+              json.readTree("{\"name\":\"fails_assertion\"}"));
 
       assertThatThrownBy(() -> engine.handle(request, CTX, sink))
           .isExactlyInstanceOf(AssertionError.class)
@@ -852,7 +858,7 @@ class ToolHandlersTest {
 
     @Test
     void protocol_exception_from_a_tool_is_a_json_rpc_error() {
-      call("{\"name\":\"protocol-failure\"}");
+      call("{\"name\":\"protocol_failure\"}");
 
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(-32000);
@@ -864,7 +870,7 @@ class ToolHandlersTest {
 
     @Test
     void translator_protocol_error_is_a_json_rpc_error() {
-      call("{\"name\":\"city-missing\"}");
+      call("{\"name\":\"city_missing\"}");
 
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
@@ -900,7 +906,7 @@ class ToolHandlersTest {
      */
     @Test
     void an_interrupt_in_the_cause_chain_leaves_the_answer_to_the_transport() {
-      call("{\"name\":\"stray-interrupt\"}");
+      call("{\"name\":\"stray_interrupt\"}");
 
       assertThat(sink.responses()).isEmpty();
     }
@@ -958,7 +964,7 @@ class ToolHandlersTest {
 
     @Test
     void an_illegal_argument_exception_message_is_hidden() {
-      assertHiddenWithHint("illegal-arg");
+      assertHiddenWithHint("illegal_arg");
     }
 
     @Test
@@ -1009,7 +1015,7 @@ class ToolHandlersTest {
 
     @Test
     void a_code_without_details_omits_the_details_key() {
-      call("{\"name\":\"code-only\"}");
+      call("{\"name\":\"code_only\"}");
 
       JsonNode error = onlyResult().get("_meta").get("org.jwcarman.clew/error");
       assertThat(error.get("code").asString()).isEqualTo("E43");
@@ -1029,7 +1035,7 @@ class ToolHandlersTest {
 
     @Test
     void a_checked_domain_exception_is_translated_with_code_and_details() {
-      call("{\"name\":\"order-missing\"}");
+      call("{\"name\":\"order_missing\"}");
 
       JsonNode result = onlyResult();
       assertThat(errorText(result)).isEqualTo("No such order");
@@ -1105,7 +1111,7 @@ class ToolHandlersTest {
 
     @Test
     void a_wrapped_clew_tool_exception_stays_generic() {
-      call("{\"name\":\"wrapped-visible\"}");
+      call("{\"name\":\"wrapped_visible\"}");
 
       JsonNode result = onlyResult();
       assertThat(errorText(result)).isEqualTo("Tool execution failed");
@@ -1115,7 +1121,7 @@ class ToolHandlersTest {
 
     @Test
     void a_wrapped_translated_type_stays_generic() {
-      call("{\"name\":\"wrapped-translated\"}");
+      call("{\"name\":\"wrapped_translated\"}");
 
       JsonNode result = onlyResult();
       assertThat(errorText(result)).isEqualTo("Tool execution failed");
@@ -1125,27 +1131,27 @@ class ToolHandlersTest {
 
     @Test
     void a_returned_result_without_content_is_a_generic_tool_error_and_a_warning() {
-      call("{\"name\":\"result-without-content\"}");
+      call("{\"name\":\"result_without_content\"}");
 
       assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
       assertThat(warnings())
           .singleElement()
           .satisfies(event ->
               assertThat(event.getFormattedMessage())
-                  .contains("'result-without-content'")
+                  .contains("'result_without_content'")
                   .contains("null content"));
     }
 
     @Test
     void a_returned_result_holding_a_null_block_is_a_generic_tool_error_and_a_warning() {
-      call("{\"name\":\"result-holding-null\"}");
+      call("{\"name\":\"result_holding_null\"}");
 
       assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
       assertThat(warnings())
           .singleElement()
           .satisfies(event ->
               assertThat(event.getFormattedMessage())
-                  .contains("'result-holding-null'")
+                  .contains("'result_holding_null'")
                   .contains("null content block"));
     }
   }
@@ -1155,7 +1161,7 @@ class ToolHandlersTest {
 
     @Test
     void a_blank_clew_tool_exception_message_is_a_generic_tool_failure() {
-      call("{\"name\":\"blank-message\"}");
+      call("{\"name\":\"blank_message\"}");
 
       assertThat(errorText(onlyResult())).isEqualTo("Tool execution failed");
       assertThat(warnings()).hasSize(1);
@@ -1163,7 +1169,7 @@ class ToolHandlersTest {
 
     @Test
     void unserializable_details_are_an_internal_error() {
-      call("{\"name\":\"bad-details\"}");
+      call("{\"name\":\"bad_details\"}");
 
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
@@ -1370,7 +1376,7 @@ class ToolHandlersTest {
     private void routeMore(String arguments, Map<String, String> headers) {
       send(
           "tools/call",
-          "{\"name\":\"route-more\",\"arguments\":" + arguments + "}",
+          "{\"name\":\"route_more\",\"arguments\":" + arguments + "}",
           CTX.withParamHeaders(headers));
     }
 
@@ -1681,9 +1687,9 @@ class ToolHandlersTest {
 
     @Test
     void retry_with_state_and_answer_returns_call_tool_result() {
-      String state = firstState("lookup-then-ask");
+      String state = firstState("lookup_then_ask");
 
-      callAs(elicitingClient(), retryParams("lookup-then-ask", state, ADA));
+      callAs(elicitingClient(), retryParams("lookup_then_ask", state, ADA));
 
       JsonNode result = onlyResult();
       assertThat(result.get("resultType").stringValue()).isEqualTo("complete");
@@ -1759,7 +1765,7 @@ class ToolHandlersTest {
     void progress_then_elicit_ends_with_input_required_as_the_last_event() {
       callAs(
           context("{\"elicitation\":{}}", json.getNodeFactory().stringNode("abc")),
-          "{\"name\":\"progress-then-ask\"}");
+          "{\"name\":\"progress_then_ask\"}");
 
       assertThat(sink.events()).hasSize(2);
       assertThat(sink.events().get(0)).isInstanceOf(JsonRpcNotification.class);

@@ -117,24 +117,24 @@ class ClewMethodSecurityAutoConfigurationTest {
   }
 
   public static class Tools {
-    @ClewTool
+    @ClewTool(description = "Open")
     public String open() {
       SEEN.set(HOLDER.getContext().getAuthentication());
       return "open";
     }
 
-    @ClewTool
+    @ClewTool(description = "Secured")
     @PreAuthorize("isAuthenticated()")
     public String secured() {
       return "secured";
     }
 
-    @ClewTool
+    @ClewTool(description = "Refuses")
     public String refuses() {
       throw new AccessDeniedException(SECRET);
     }
 
-    @ClewTool
+    @ClewTool(description = "Denied")
     public String denied() {
       throw new AuthorizationDeniedException(SECRET, new AuthorizationDecision(false));
     }
@@ -156,7 +156,7 @@ class ClewMethodSecurityAutoConfigurationTest {
   }
 
   public static class PolicyTools {
-    @ClewTool
+    @ClewTool(description = "Write")
     @PreAuthorize("isAuthenticated() and @policy.open()")
     public String write() {
       return "written";

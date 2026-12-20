@@ -40,7 +40,7 @@ public class TrailPrompts {
   }
 
   /** A prompt returns the message text. An {@code Optional} parameter is an optional argument. */
-  @ClewPrompt(name = "hike_briefing", description = "A briefing request for one trail")
+  @ClewPrompt(description = "A briefing request for one trail")
   public String hikeBriefing(
       @Schema(description = "A trail id, as listed in trails://index") String trailId,
       @Schema(description = "relaxed, steady or brisk; steady when left out")

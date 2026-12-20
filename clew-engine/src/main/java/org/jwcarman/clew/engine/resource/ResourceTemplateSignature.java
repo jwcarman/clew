@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -160,14 +161,20 @@ public final class ResourceTemplateSignature {
     requireVariablesAsParameters(subject, template, handler);
     StringSourced.requireConvertible(handler, LABEL, converter);
     ResourceSignature.requireResourceResult(handler, subject);
+    String description =
+        Descriptions.requireHandler(
+            "ClewResourceTemplate",
+            method,
+            beanClass,
+            AnnotationText.resolve(
+                text, subject, "@ClewResourceTemplate description", annotation.description()));
+    Descriptions.requireParameters(handler);
     return new ResourceTemplateSignature(
         HandlerNames.nameOrDefault(annotation.name(), method),
         ResourceSignature.emptyToNull(
             AnnotationText.resolve(
                 text, subject, "@ClewResourceTemplate title", annotation.title())),
-        ResourceSignature.emptyToNull(
-            AnnotationText.resolve(
-                text, subject, "@ClewResourceTemplate description", annotation.description())),
+        description,
         ResourceSignature.emptyToNull(annotation.mimeType()),
         IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
         handler,

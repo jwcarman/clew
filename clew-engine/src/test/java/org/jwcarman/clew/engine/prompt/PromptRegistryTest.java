@@ -37,12 +37,12 @@ import tools.jackson.databind.json.JsonMapper;
 class PromptRegistryTest {
 
   public static class Prompts {
-    @ClewPrompt
+    @ClewPrompt(description = "First")
     public String first() {
       return "1";
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Second")
     public String second() {
       return "2";
     }

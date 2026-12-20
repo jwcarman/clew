@@ -408,7 +408,7 @@ class ClewHttpControllerTest {
 
     @Test
     void an_internal_error_for_a_request_left_unanswered_carries_server_info() throws Exception {
-      assertThat(stampedBy(tool("stray-interrupt"))).isEqualTo(info);
+      assertThat(stampedBy(tool("stray_interrupt"))).isEqualTo(info);
     }
 
     @Test
@@ -851,7 +851,7 @@ class ClewHttpControllerTest {
     void a_registered_thread_local_reaches_the_tool_on_a_named_request_thread() throws Exception {
       TestEngines.CALLER.set("ada");
 
-      MockHttpServletResponse response = exchange(tool("who-am-i"));
+      MockHttpServletResponse response = exchange(tool("who_am_i"));
 
       String text = body(response).path("result").path("content").path(0).path("text").asString();
       assertThat(text).startsWith("ada on clew-request-");
@@ -941,7 +941,7 @@ class ClewHttpControllerTest {
                       engine, codec, ClewHttpSettings.defaults(), request -> resolved))
               .build();
 
-      assertThat(whoIs(mvc, tool("who-is"))).isEqualTo(resolved + " " + resolved.claims());
+      assertThat(whoIs(mvc, tool("who_is"))).isEqualTo(resolved + " " + resolved.claims());
     }
 
     @Test
@@ -960,7 +960,7 @@ class ClewHttpControllerTest {
 
     @Test
     void by_default_a_tool_sees_the_servlet_principal_as_its_subject() throws Exception {
-      String text = whoIs(mvc(), tool("who-is").principal(() -> "alice"));
+      String text = whoIs(mvc(), tool("who_is").principal(() -> "alice"));
 
       assertThat(text).isEqualTo(new ClewIdentity(null, "alice", Map.of()) + " {}");
     }
@@ -985,7 +985,7 @@ class ClewHttpControllerTest {
 
     @Test
     void by_default_an_anonymous_request_gives_the_anonymous_identity() throws Exception {
-      assertThat(whoIs(mvc(), tool("who-is"))).isEqualTo(ClewIdentity.ANONYMOUS + " {}");
+      assertThat(whoIs(mvc(), tool("who_is"))).isEqualTo(ClewIdentity.ANONYMOUS + " {}");
     }
   }
 
@@ -1058,7 +1058,7 @@ class ClewHttpControllerTest {
 
     @Test
     void an_error_thrown_by_a_tool_takes_the_transports_error_path() throws Exception {
-      MockHttpServletResponse response = exchange(tool("fails-assertion"));
+      MockHttpServletResponse response = exchange(tool("fails_assertion"));
 
       assertThat(body(response).path("id").asInt()).isEqualTo(1);
       assertThat(body(response).path("error").path("code").asInt())
@@ -1079,7 +1079,7 @@ class ClewHttpControllerTest {
     @Test
     void an_engine_that_returns_without_responding_to_a_connected_client_gets_an_internal_error()
         throws Exception {
-      MockHttpServletResponse response = exchange(tool("stray-interrupt"));
+      MockHttpServletResponse response = exchange(tool("stray_interrupt"));
 
       assertThat(response.getStatus()).isEqualTo(200);
       assertThat(response.getContentType()).startsWith("application/json");

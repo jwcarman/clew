@@ -46,12 +46,12 @@ class WithoutJakartaValidationTest {
       @Schema(description = "An age") int age) {}
 
   static class Tools {
-    @ClewTool
-    public Annotated annotated(Annotated value) {
+    @ClewTool(description = "Annotated")
+    public Annotated annotated(@Schema(description = "The value") Annotated value) {
       return value;
     }
 
-    @ClewTool
+    @ClewTool(description = "Direct")
     public String direct(
         @NotBlank @Size(max = 4) @Schema(description = "A name", example = "Ann") String name) {
       return name;

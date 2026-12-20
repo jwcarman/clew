@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.tool;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.Nullable;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest.Address;
@@ -25,19 +26,23 @@ import org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest.Address;
  */
 class JakartaTools {
 
-  record Declared(@Nullable String note, String plain) {}
+  record Declared(
+      @Schema(description = "The note") @Nullable String note,
+      @Schema(description = "The plain") String plain) {}
 
   abstract static class AddressMixin {
     @Nullable String city;
   }
 
-  @ClewTool
-  public Declared declared(Declared declared) {
+  @ClewTool(description = "Declared")
+  public Declared declared(@Schema(description = "The declared") Declared declared) {
     return declared;
   }
 
-  @ClewTool
-  public String params(@Nullable Address home, int count) {
+  @ClewTool(description = "Params")
+  public String params(
+      @Schema(description = "The home") @Nullable Address home,
+      @Schema(description = "The count") int count) {
     return "";
   }
 }

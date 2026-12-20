@@ -69,7 +69,7 @@ class ReplayConfigurationTest {
 
   /** A tool that journals a step, so it needs the replay. */
   public static class Stepper {
-    @ClewTool
+    @ClewTool(description = "Stepped")
     public String stepped(ClewContext ctx) {
       return ctx.step("greeting", String.class, () -> "hello");
     }
@@ -77,7 +77,7 @@ class ReplayConfigurationTest {
 
   /** A tool that takes no context. */
   public static class Plain {
-    @ClewTool
+    @ClewTool(description = "Plain")
     public String plain() {
       return "plain";
     }

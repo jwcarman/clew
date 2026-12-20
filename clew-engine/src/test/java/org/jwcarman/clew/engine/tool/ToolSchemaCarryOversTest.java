@@ -21,9 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.OptBoolean;
-import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -46,28 +46,40 @@ import tools.jackson.databind.node.ObjectNode;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolSchemaCarryOversTest {
 
-  record Address(String street, int number) {}
+  record Address(
+      @Schema(description = "The street") String street,
+      @Schema(description = "The number") int number) {}
 
-  record Order(String id, Optional<Address> ship, Address bill) {}
+  record Order(
+      @Schema(description = "The id") String id,
+      @Schema(description = "The ship") Optional<Address> ship,
+      @Schema(description = "The bill") Address bill) {}
 
-  record Directory(Map<String, Address> byCity, Map<String, List<Address>> byRegion) {}
+  record Directory(
+      @Schema(description = "The by city") Map<String, Address> byCity,
+      @Schema(description = "The by region") Map<String, List<Address>> byRegion) {}
 
   enum Only {
     ONE
   }
 
   record Opted(
-      @JsonProperty(value = "alias", isRequired = OptBoolean.FALSE) String alias,
-      @JsonProperty(isRequired = OptBoolean.FALSE) int count,
-      String name) {}
+      @Schema(description = "The alias")
+          @JsonProperty(value = "alias", isRequired = OptBoolean.FALSE)
+          String alias,
+      @Schema(description = "The count") @JsonProperty(isRequired = OptBoolean.FALSE) int count,
+      @Schema(description = "The name") String name) {}
 
   record Included(
-      @JsonInclude(JsonInclude.Include.ALWAYS) @JsonProperty(isRequired = OptBoolean.FALSE)
+      @Schema(description = "The always")
+          @JsonInclude(JsonInclude.Include.ALWAYS)
+          @JsonProperty(isRequired = OptBoolean.FALSE)
           String always,
-      @JsonProperty(isRequired = OptBoolean.FALSE) String byDefault,
-      String name) {}
+      @Schema(description = "The by default") @JsonProperty(isRequired = OptBoolean.FALSE)
+          String byDefault,
+      @Schema(description = "The name") String name) {}
 
-  record PrimitiveComponent(@Nullable int count) {}
+  record PrimitiveComponent(@Schema(description = "The count") @Nullable int count) {}
 
   public static class PrimitiveField {
     @Nullable private int count;
@@ -82,48 +94,49 @@ class ToolSchemaCarryOversTest {
   }
 
   static class Tools {
-    @ClewTool
-    public int orders(List<Order> orders) {
+    @ClewTool(description = "Orders")
+    public int orders(@Schema(description = "The orders") List<Order> orders) {
       return orders.size();
     }
 
-    @ClewTool
-    public String labels(Map<String, String> labels) {
+    @ClewTool(description = "Labels")
+    public String labels(@Schema(description = "The labels") Map<String, String> labels) {
       return labels.toString();
     }
 
-    @ClewTool
-    public Directory directory(Directory directory) {
+    @ClewTool(description = "Directory")
+    public Directory directory(@Schema(description = "The directory") Directory directory) {
       return directory;
     }
 
-    @ClewTool
-    public String single(@Nullable Only only) {
+    @ClewTool(description = "Single")
+    public String single(@Schema(description = "The only") @Nullable Only only) {
       return String.valueOf(only);
     }
 
-    @ClewTool
-    public Opted opted(Opted opted) {
+    @ClewTool(description = "Opted")
+    public Opted opted(@Schema(description = "The opted") Opted opted) {
       return opted;
     }
 
-    @ClewTool
-    public Included included(Included included) {
+    @ClewTool(description = "Included")
+    public Included included(@Schema(description = "The included") Included included) {
       return included;
     }
 
-    @ClewTool
-    public String primitiveParameter(@Nullable int count) {
+    @ClewTool(description = "Primitive parameter")
+    public String primitiveParameter(@Schema(description = "The count") @Nullable int count) {
       return String.valueOf(count);
     }
 
-    @ClewTool
-    public String primitiveComponent(PrimitiveComponent component) {
+    @ClewTool(description = "Primitive component")
+    public String primitiveComponent(
+        @Schema(description = "The component") PrimitiveComponent component) {
       return component.toString();
     }
 
-    @ClewTool
-    public PrimitiveField primitiveField(String name) {
+    @ClewTool(description = "Primitive field")
+    public PrimitiveField primitiveField(@Schema(description = "The name") String name) {
       return new PrimitiveField();
     }
   }
@@ -147,8 +160,10 @@ class ToolSchemaCarryOversTest {
     return required == null ? List.of() : required.valueStream().map(JsonNode::asString).toList();
   }
 
-  private static Schema compiled(JsonNode schema) {
-    return SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12).getSchema(schema);
+  private static List<?> errors(JsonNode schema, JsonNode instance) {
+    return SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
+        .getSchema(schema)
+        .validate(instance);
   }
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
@@ -182,10 +197,8 @@ class ToolSchemaCarryOversTest {
       assertThat(labels.get("type").asString()).isEqualTo("object");
       assertThat(labels.get("additionalProperties"))
           .isEqualTo(mapper.readTree("{\"type\": \"string\"}"));
-      assertThat(compiled(schema).validate(mapper.readTree("{\"labels\": {\"a\": \"b\"}}")))
-          .isEmpty();
-      assertThat(compiled(schema).validate(mapper.readTree("{\"labels\": {\"a\": 1}}")))
-          .isNotEmpty();
+      assertThat(errors(schema, mapper.readTree("{\"labels\": {\"a\": \"b\"}}"))).isEmpty();
+      assertThat(errors(schema, mapper.readTree("{\"labels\": {\"a\": 1}}"))).isNotEmpty();
     }
 
     @Test
@@ -215,8 +228,8 @@ class ToolSchemaCarryOversTest {
       ObjectNode bad = good.deepCopy();
       ((ObjectNode) bad.at("/directory/byCity")).putObject("Rome").put("street", 5);
 
-      assertThat(compiled(schema).validate(good)).isEmpty();
-      assertThat(compiled(schema).validate(bad)).isNotEmpty();
+      assertThat(errors(schema, good)).isEmpty();
+      assertThat(errors(schema, bad)).isNotEmpty();
     }
   }
 
@@ -229,11 +242,12 @@ class ToolSchemaCarryOversTest {
       JsonNode only = schema.at("/properties/only");
 
       assertThat(only.get("anyOf").valueStream().map(JsonNode::toString))
-          .containsExactly("{\"type\":\"string\",\"const\":\"ONE\"}", "{\"type\":\"null\"}");
-      assertThat(compiled(schema).validate(mapper.createObjectNode().putNull("only"))).isEmpty();
-      assertThat(compiled(schema).validate(mapper.createObjectNode().put("only", "ONE"))).isEmpty();
-      assertThat(compiled(schema).validate(mapper.createObjectNode().put("only", "TWO")))
-          .isNotEmpty();
+          .containsExactly(
+              "{\"description\":\"The only\",\"type\":\"string\",\"const\":\"ONE\"}",
+              "{\"type\":\"null\"}");
+      assertThat(errors(schema, mapper.createObjectNode().putNull("only"))).isEmpty();
+      assertThat(errors(schema, mapper.createObjectNode().put("only", "ONE"))).isEmpty();
+      assertThat(errors(schema, mapper.createObjectNode().put("only", "TWO"))).isNotEmpty();
     }
   }
 
@@ -294,8 +308,8 @@ class ToolSchemaCarryOversTest {
       assertThat(opted.at("/properties/alias/type").valueStream().map(JsonNode::asString))
           .containsExactly("string", "null");
       assertThat(opted.at("/properties/count/type").asString()).isEqualTo("integer");
-      assertThat(compiled(writes).validate(mapper.valueToTree(new Opted(null, 1, "n")))).isEmpty();
-      assertThat(compiled(omits).validate(omitting.valueToTree(new Opted(null, 1, "n")))).isEmpty();
+      assertThat(errors(writes, mapper.valueToTree(new Opted(null, 1, "n")))).isEmpty();
+      assertThat(errors(omits, omitting.valueToTree(new Opted(null, 1, "n")))).isEmpty();
     }
 
     @Test
@@ -307,8 +321,7 @@ class ToolSchemaCarryOversTest {
       assertThat(required(included)).containsExactlyInAnyOrder("always");
       assertThat(included.at("/properties/always/type").valueStream().map(JsonNode::asString))
           .containsExactly("string", "null");
-      assertThat(compiled(schema).validate(omitting.valueToTree(new Included(null, null, "n"))))
-          .isEmpty();
+      assertThat(errors(schema, omitting.valueToTree(new Included(null, null, "n")))).isEmpty();
     }
 
     @Test

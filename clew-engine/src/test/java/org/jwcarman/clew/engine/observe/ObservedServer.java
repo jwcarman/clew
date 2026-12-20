@@ -23,6 +23,7 @@ import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.time.Clock;
@@ -133,35 +134,35 @@ final class ObservedServer {
       this.seen = seen;
     }
 
-    @ClewTool
-    public String echo(String text) {
+    @ClewTool(description = "Echo")
+    public String echo(@Schema(description = "The text") String text) {
       return text;
     }
 
-    @ClewTool
+    @ClewTool(description = "Failing")
     public String failing() {
       throw new ClewToolException("The order is gone");
     }
 
-    @ClewTool
+    @ClewTool(description = "Refusing")
     public String refusing() {
       throw new ClewProtocolException(ProtocolError.invalidParams("No such city"));
     }
 
-    @ClewTool
+    @ClewTool(description = "Mdc")
     public String mdc() {
       seen.mdc.add(copyOfMdc());
       return "seen";
     }
 
-    @ClewTool
+    @ClewTool(description = "Ticket")
     public String ticket(ClewContext ctx) {
       ctx.step("a", Integer.class, seen.stepRuns::incrementAndGet);
       ElicitResult<Name> answer = ctx.elicit("who", "Who?", Name.class);
       return "ticket " + (answer instanceof ElicitResult.Accepted<Name> a ? a.value().name() : "");
     }
 
-    @ClewTool
+    @ClewTool(description = "Survey")
     @ClewTask
     public String survey(ClewContext ctx) {
       ctx.step(
@@ -176,13 +177,13 @@ final class ObservedServer {
       return ctx.step("b", String.class, () -> "survey " + name);
     }
 
-    @ClewTool
+    @ClewTool(description = "Fragile")
     @ClewTask(onTakeover = TakeoverPolicy.FAIL)
     public String fragile(ClewContext ctx) {
       return blocking(ctx);
     }
 
-    @ClewTool
+    @ClewTool(description = "Blocking")
     @ClewTask
     public String blocking(ClewContext ctx) {
       return ctx.step(
@@ -203,21 +204,21 @@ final class ObservedServer {
 
   /** The prompts. */
   public static class Prompts {
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }
 
   /** The resource templates: every caller may read an item, and none a vault. */
   public static class Templates {
-    @ClewResourceTemplate(uriTemplate = "docs://items/{id}", name = "item")
-    public String item(String id) {
+    @ClewResourceTemplate(uriTemplate = "docs://items/{id}", description = "Item")
+    public String item(@Schema(description = "The id") String id) {
       return "item " + id;
     }
 
-    @ClewResourceTemplate(uriTemplate = "vault://{id}", name = "vault")
-    public String vault(String id) {
+    @ClewResourceTemplate(uriTemplate = "vault://{id}", description = "Vault")
+    public String vault(@Schema(description = "The id") String id) {
       return "vault " + id;
     }
   }

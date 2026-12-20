@@ -189,7 +189,7 @@ class HttpExampleTest {
     }
 
     @Test
-    void declining_the_form_requests_no_permit() {
+    void declining_the_form_is_a_tool_error_that_says_so() {
       String requestState =
           client.callTool(TOOL, Map.of()).result().path("requestState").asString();
 
@@ -198,7 +198,8 @@ class HttpExampleTest {
               .callTool(TOOL, Map.of(), requestState, Map.of("permit", Map.of("action", "decline")))
               .result();
 
-      assertThat(text(result)).isEqualTo("No permit requested.");
+      assertThat(result.path("isError").asBoolean()).isTrue();
+      assertThat(text(result)).contains("The user declined the request");
     }
   }
 

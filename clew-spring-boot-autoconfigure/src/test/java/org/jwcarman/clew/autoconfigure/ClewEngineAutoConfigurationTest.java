@@ -119,74 +119,82 @@ class ClewEngineAutoConfigurationTest {
   /** A tool bean. */
   public static class Greeter {
     @ClewTool(description = "Says hello")
-    public String greet(String name) {
+    public String greet(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }
 
   /** Another bean that declares a tool of the same name as {@link Greeter}. */
   public static class OtherGreeter {
-    @ClewTool(name = "greet")
-    public String hello(String name) {
+    @ClewTool(name = "greet", description = "Hello")
+    public String hello(@Schema(description = "The name") String name) {
       return "Hi, " + name;
     }
   }
 
   /** A tool whose input schema is read from a classpath resource. */
   public static class Registrar {
-    @ClewTool(inputSchema = "schemas/register.json")
-    public String register(String name, Optional<String> email) {
+    @ClewTool(inputSchema = "schemas/register.json", description = "Register")
+    public String register(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The email") Optional<String> email) {
       return "Registered " + name + email.map(e -> " <" + e + ">").orElse("");
     }
   }
 
   /** A tool whose schema resource does not exist. */
   public static class LostSchema {
-    @ClewTool(inputSchema = "schemas/absent.json")
-    public String lost(String name) {
+    @ClewTool(inputSchema = "schemas/absent.json", description = "Lost")
+    public String lost(@Schema(description = "The name") String name) {
       return name;
     }
   }
 
   /** A tool whose schema resource lacks one of its parameters. */
   public static class PartialSchema {
-    @ClewTool(inputSchema = "schemas/partial.json")
-    public String partial(String name, String email) {
+    @ClewTool(inputSchema = "schemas/partial.json", description = "Partial")
+    public String partial(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The email") String email) {
       return name + email;
     }
   }
 
   /** A tool whose schema resource is not valid JSON. */
   public static class BrokenSchema {
-    @ClewTool(inputSchema = "schemas/broken.json")
-    public String broken(String name) {
+    @ClewTool(inputSchema = "schemas/broken.json", description = "Broken")
+    public String broken(@Schema(description = "The name") String name) {
       return name;
     }
   }
 
   /** A tool whose schema resource describes an array, not an object. */
   public static class ArraySchema {
-    @ClewTool(inputSchema = "schemas/array.json")
-    public String listed(String name) {
+    @ClewTool(inputSchema = "schemas/array.json", description = "Listed")
+    public String listed(@Schema(description = "The name") String name) {
       return name;
     }
   }
 
   /** A shipping address, which cannot travel in a header. */
-  public record Address(String street, String city) {}
+  public record Address(
+      @Schema(description = "The street") String street,
+      @Schema(description = "The city") String city) {}
 
   /** A tool that mirrors a record argument into a header, which fails startup. */
   public static class RecordHeader {
-    @ClewTool
-    public String ship(@ClewParam(header = "Address") Address address) {
+    @ClewTool(description = "Ship")
+    public String ship(
+        @Schema(description = "The address") @ClewParam(header = "Address") Address address) {
       return address.city();
     }
   }
 
   /** A tool that mirrors its region argument into the {@code Mcp-Param-Region} header. */
   public static class Router {
-    @ClewTool
-    public String route(@ClewParam(header = "Region") String region) {
+    @ClewTool(description = "Route")
+    public String route(
+        @Schema(description = "The region") @ClewParam(header = "Region") String region) {
       return "routed to " + region;
     }
   }
@@ -194,22 +202,22 @@ class ClewEngineAutoConfigurationTest {
   /** A prompt bean. */
   public static class Reviewer {
     @ClewPrompt(description = "Reviews code")
-    public String review(String code) {
+    public String review(@Schema(description = "The code") String code) {
       return "Review: " + code;
     }
   }
 
   /** Another bean that declares a prompt of the same name as {@link Reviewer}. */
   public static class OtherReviewer {
-    @ClewPrompt(name = "review")
-    public String critique(String code) {
+    @ClewPrompt(name = "review", description = "Critique")
+    public String critique(@Schema(description = "The code") String code) {
       return "Critique: " + code;
     }
   }
 
   /** A method that is both a tool and a prompt, which fails startup. */
   public static class ToolAndPrompt {
-    @ClewTool
+    @ClewTool(description = "Both")
     @ClewPrompt
     public String both() {
       return "both";
@@ -247,9 +255,9 @@ class ClewEngineAutoConfigurationTest {
 
   /** A method that is both a prompt and a completer, which fails startup. */
   public static class PromptAndCompleter {
-    @ClewPrompt(name = "self")
+    @ClewPrompt(name = "self", description = "Both")
     @ClewCompletion(prompt = "self", argument = "code")
-    public List<String> both(String code) {
+    public List<String> both(@Schema(description = "The code") String code) {
       return List.of(code);
     }
   }
@@ -264,7 +272,7 @@ class ClewEngineAutoConfigurationTest {
 
   /** Another bean that declares a resource at the same URI as {@link Readme}. */
   public static class OtherReadme {
-    @ClewResource(uri = "docs://readme", name = "other")
+    @ClewResource(uri = "docs://readme", description = "Other")
     public String other() {
       return "# Other";
     }
@@ -272,7 +280,7 @@ class ClewEngineAutoConfigurationTest {
 
   /** A method that is both a tool and a resource, which fails startup. */
   public static class ToolAndResource {
-    @ClewTool
+    @ClewTool(description = "Both")
     @ClewResource(uri = "docs://both")
     public String both() {
       return "both";
@@ -281,23 +289,26 @@ class ClewEngineAutoConfigurationTest {
 
   /** A resource template bean. */
   public static class Docs {
-    @ClewResourceTemplate(uriTemplate = "docs://{+path}", mimeType = "text/markdown")
-    public String doc(String path) {
+    @ClewResourceTemplate(
+        uriTemplate = "docs://{+path}",
+        mimeType = "text/markdown",
+        description = "Doc")
+    public String doc(@Schema(description = "The path") String path) {
       return "# " + path;
     }
   }
 
   /** A template that differs from {@link Docs}'s only in its variable name. */
   public static class OtherDocs {
-    @ClewResourceTemplate(uriTemplate = "docs://{+page}")
-    public String page(String page) {
+    @ClewResourceTemplate(uriTemplate = "docs://{+page}", description = "Page")
+    public String page(@Schema(description = "The page") String page) {
       return page;
     }
   }
 
   /** A method that is both a resource and a resource template, which fails startup. */
   public static class ResourceAndTemplate {
-    @ClewResource(uri = "docs://both")
+    @ClewResource(uri = "docs://both", description = "Both")
     @ClewResourceTemplate(uriTemplate = "docs://{id}")
     public String both(String id) {
       return id;
@@ -306,8 +317,8 @@ class ClewEngineAutoConfigurationTest {
 
   /** An interface that carries the template annotation on its method only. */
   public interface AnnotatedTemplate {
-    @ClewResourceTemplate(uriTemplate = "notes://{id}")
-    String note(String id);
+    @ClewResourceTemplate(uriTemplate = "notes://{id}", description = "Note")
+    String note(@Schema(description = "The id") String id);
   }
 
   /** Implements {@link AnnotatedTemplate} without repeating the annotation. */
@@ -335,21 +346,23 @@ class ClewEngineAutoConfigurationTest {
 
   /** A template and a prompt that take a {@link Point} and a Spring-only conversion. */
   public static class Plotter {
-    @ClewResourceTemplate(uriTemplate = "plot://{point}")
-    public String plot(Point point) {
+    @ClewResourceTemplate(uriTemplate = "plot://{point}", description = "Plot")
+    public String plot(@Schema(description = "The point") Point point) {
       return "plotted " + point.x() + " " + point.y();
     }
 
-    @ClewPrompt
-    public String describe(Point point, Duration within) {
+    @ClewPrompt(description = "Describe")
+    public String describe(
+        @Schema(description = "The point") Point point,
+        @Schema(description = "The within") Duration within) {
       return "point " + point.x() + " " + point.y() + " within " + within.toSeconds() + "s";
     }
   }
 
   /** A template whose variable is an int. */
   public static class Numbers {
-    @ClewResourceTemplate(uriTemplate = "numbers://{n}")
-    public String number(int n) {
+    @ClewResourceTemplate(uriTemplate = "numbers://{n}", description = "Number")
+    public String number(@Schema(description = "The n") int n) {
       return "n=" + n;
     }
   }
@@ -383,7 +396,7 @@ class ClewEngineAutoConfigurationTest {
 
   /** A resource bean whose URI is relative, which fails startup. */
   public static class RelativeResource {
-    @ClewResource(uri = "readme")
+    @ClewResource(uri = "readme", description = "Readme")
     public String readme() {
       return "relative";
     }
@@ -391,7 +404,7 @@ class ClewEngineAutoConfigurationTest {
 
   /** An interface that carries the resource annotation on its method only. */
   public interface AnnotatedResource {
-    @ClewResource(uri = "docs://notes")
+    @ClewResource(uri = "docs://notes", description = "Notes")
     String notes();
   }
 
@@ -405,7 +418,7 @@ class ClewEngineAutoConfigurationTest {
 
   /** An interface that carries the prompt annotation on its method only. */
   public interface AnnotatedPrompt {
-    @ClewPrompt
+    @ClewPrompt(description = "Draft")
     String draft();
   }
 
@@ -424,7 +437,7 @@ class ClewEngineAutoConfigurationTest {
 
   /** A tool that throws {@link Teapot}. */
   public static class Brewer {
-    @ClewTool
+    @ClewTool(description = "Brew")
     public String brew() {
       throw new Teapot();
     }
@@ -438,7 +451,7 @@ class ClewEngineAutoConfigurationTest {
   /** The implementation of {@link Service}. */
   public static class ServiceImpl implements Service {
     @Override
-    @ClewTool
+    @ClewTool(description = "Run")
     public String run() {
       return "ran";
     }
@@ -487,8 +500,8 @@ class ClewEngineAutoConfigurationTest {
 
   /** A tool whose method is final, so a class-based proxy cannot intercept it. */
   public static class FinalGreeter {
-    @ClewTool
-    public final String hail(String name) {
+    @ClewTool(description = "Hail")
+    public final String hail(@Schema(description = "The name") String name) {
       return "Hail, " + name;
     }
   }
@@ -557,31 +570,31 @@ class ClewEngineAutoConfigurationTest {
 
   /** A tool with a camelCase argument and a structured result. */
   public static class People {
-    @ClewTool
-    public Person find(String firstName) {
+    @ClewTool(description = "Find")
+    public Person find(@Schema(description = "The first name") String firstName) {
       return new Person(firstName + " Lovelace");
     }
   }
 
   /** A parcel with a camelCase component, so a naming strategy shows in every use of it. */
-  public record Parcel(String trackingNumber) {}
+  public record Parcel(@Schema(description = "The tracking number") String trackingNumber) {}
 
   /** Error details or data with a camelCase component. */
   public record Problem(String errorCode) {}
 
   /** Tools that bind and return user values, and fail with user values. */
   public static class Shipper {
-    @ClewTool
-    public Parcel send(Parcel parcel) {
+    @ClewTool(description = "Send")
+    public Parcel send(@Schema(description = "The parcel") Parcel parcel) {
       return parcel;
     }
 
-    @ClewTool
+    @ClewTool(description = "Refuse")
     public String refuse() {
       throw new ClewToolException(ToolError.of("refused").withDetails(new Problem("too_heavy")));
     }
 
-    @ClewTool
+    @ClewTool(description = "Reject")
     public String reject() {
       throw new ClewProtocolException(
           ProtocolError.invalidParams("rejected").withData(new Problem("no_route")));
@@ -590,7 +603,7 @@ class ClewEngineAutoConfigurationTest {
 
   /** An interface that carries the annotation on its method only. */
   public interface Annotated {
-    @ClewTool
+    @ClewTool(description = "Ping")
     String ping();
   }
 
@@ -604,7 +617,7 @@ class ClewEngineAutoConfigurationTest {
 
   /** Declares an annotated tool for subclasses. */
   public static class Base {
-    @ClewTool
+    @ClewTool(description = "Inherited")
     public String inherited() {
       return "from base";
     }
@@ -637,14 +650,14 @@ class ClewEngineAutoConfigurationTest {
         uriTemplate = "city://{id}",
         title = "Guide to ${clew.test.city}",
         description = "Describes ${clew.test.city}")
-    public String guide(String id) {
+    public String guide(@Schema(description = "The id") String id) {
       return id;
     }
   }
 
   /** A tool name that looks like a placeholder. */
   public static class PlaceholderName {
-    @ClewTool(name = "${x}")
+    @ClewTool(name = "${x}", description = "Named")
     public String named() {
       return "";
     }
@@ -652,7 +665,7 @@ class ClewEngineAutoConfigurationTest {
 
   /** A resource URI that looks like a placeholder. */
   public static class PlaceholderUri {
-    @ClewResource(uri = "file:///${x}")
+    @ClewResource(uri = "file:///${x}", description = "Addressed")
     public String addressed() {
       return "";
     }
@@ -660,16 +673,17 @@ class ClewEngineAutoConfigurationTest {
 
   /** A header name that looks like a placeholder. */
   public static class PlaceholderHeader {
-    @ClewTool
-    public String routed(@ClewParam(header = "${x}") String region) {
+    @ClewTool(description = "Routed")
+    public String routed(
+        @Schema(description = "The region") @ClewParam(header = "${x}") String region) {
       return region;
     }
   }
 
   /** A resource URI template that looks like a placeholder. */
   public static class PlaceholderUriTemplate {
-    @ClewResourceTemplate(uriTemplate = "files://${x}/{name}")
-    public String file(String name) {
+    @ClewResourceTemplate(uriTemplate = "files://${x}/{name}", description = "File")
+    public String file(@Schema(description = "The name") String name) {
       return name;
     }
   }

@@ -21,6 +21,7 @@ import com.github.victools.jsonschema.generator.MethodScope;
 import com.github.victools.jsonschema.generator.Option;
 import com.github.victools.jsonschema.generator.OptionPreset;
 import com.github.victools.jsonschema.generator.SchemaBuilder;
+import com.github.victools.jsonschema.generator.SchemaGenerationContext;
 import com.github.victools.jsonschema.generator.SchemaGenerator;
 import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.generator.SchemaVersion;
@@ -104,13 +105,14 @@ import tools.jackson.databind.node.ObjectNode;
  * required} when the mapper may omit it, required but nullable when it always writes it. A known
  * {@code @Nullable} on a primitive is a startup error.
  *
- * <p>Keywords: Jakarta Validation constraints and Swagger {@code @Schema} annotations add keywords
- * (see {@link AnnotationModules}) when their jars are on the class path; a {@code Map}'s values are
- * described under {@code additionalProperties}. {@code OptionalInt} and {@code OptionalLong} are
- * described as {@code integer}, {@code OptionalDouble} as {@code number}. A {@code float}, {@code
- * double}, {@code byte} or {@code long} (and their wrappers and {@code Optional}s) is bounded by
- * its range, so a value it would bind wrongly (as an infinity, a negative byte, or {@link
- * Long#MAX_VALUE}) is refused.
+ * <p>Keywords: Swagger {@code @Schema} annotations, and Jakarta Validation constraints when that
+ * jar is on the class path, add keywords (see {@link AnnotationModules}); a {@code Map}'s values
+ * are described under {@code additionalProperties}. Every property of a tool's input needs a
+ * description, which a model reads to know what to send; a record that is only elicited does not.
+ * {@code OptionalInt} and {@code OptionalLong} are described as {@code integer}, {@code
+ * OptionalDouble} as {@code number}. A {@code float}, {@code double}, {@code byte} or {@code long}
+ * (and their wrappers and {@code Optional}s) is bounded by its range, so a value it would bind
+ * wrongly (as an infinity, a negative byte, or {@link Long#MAX_VALUE}) is refused.
  *
  * <p>Known gaps, where the schema can disagree with binding: {@code @JsonUnwrapped} is not handled,
  * so an unwrapped child may get a wrong {@code required} set; a {@code @Nullable} on a type
@@ -130,6 +132,7 @@ public final class ToolSchemaGenerator {
   private static final String REF = "$ref";
   private static final String TYPE = "type";
   private static final String TITLE = "title";
+  private static final String DESCRIPTION = "description";
   private static final String NULL = "null";
   private static final String INTEGER = "integer";
 
@@ -231,6 +234,12 @@ public final class ToolSchemaGenerator {
   /** Describes what the binding mapper writes: structured results. */
   private final SchemaGenerator outputGenerator;
 
+  /**
+   * As {@link #inputGenerator}, but for a record that is only elicited, whose form is for a person,
+   * so its components need no description.
+   */
+  private final SchemaGenerator argumentGenerator;
+
   /** Each class's property names when read, by field name, as the binding mapper sees them. */
   private final Map<Class<?>, Map<String, String>> readNames = new ConcurrentHashMap<>();
 
@@ -259,25 +268,28 @@ public final class ToolSchemaGenerator {
   public ToolSchemaGenerator(ObjectMapper binding, AnnotationText text) {
     this.mapper = binding;
     this.text = text;
+    Function<FieldScope, String> readName =
+        field ->
+            readNames
+                .computeIfAbsent(
+                    describedType(field),
+                    t ->
+                        names(
+                            BindingIntrospection.forDeserialization(binding, t),
+                            BeanPropertyDefinition::couldDeserialize))
+                .get(field.getDeclaredName());
+    Predicate<FieldScope> droppedOnReading =
+        field ->
+            droppedOnRead
+                .computeIfAbsent(
+                    describedType(field), t -> BindingIntrospection.droppedOnRead(binding, t))
+                .contains(field.getDeclaredName());
     this.inputGenerator =
         generator(
-            binding,
-            text,
-            field ->
-                readNames
-                    .computeIfAbsent(
-                        describedType(field),
-                        t ->
-                            names(
-                                BindingIntrospection.forDeserialization(binding, t),
-                                BeanPropertyDefinition::couldDeserialize))
-                    .get(field.getDeclaredName()),
-            field ->
-                droppedOnRead
-                    .computeIfAbsent(
-                        describedType(field), t -> BindingIntrospection.droppedOnRead(binding, t))
-                    .contains(field.getDeclaredName()),
-            new RequiredFields(binding, false));
+            binding, text, readName, droppedOnReading, new RequiredFields(binding, false), true);
+    this.argumentGenerator =
+        generator(
+            binding, text, readName, droppedOnReading, new RequiredFields(binding, false), false);
     this.outputGenerator =
         generator(
             binding,
@@ -296,7 +308,8 @@ public final class ToolSchemaGenerator {
                     .computeIfAbsent(
                         describedType(field), t -> BindingIntrospection.droppedOnWrite(binding, t))
                     .contains(field.getDeclaredName()),
-            new RequiredFields(binding, true));
+            new RequiredFields(binding, true),
+            false);
   }
 
   /**
@@ -304,13 +317,15 @@ public final class ToolSchemaGenerator {
    * miss the ignorals and inclusions Jackson applies only when it builds a (de)serializer
    * (class-level {@code @JsonIgnoreProperties} under a naming strategy,
    * {@code @JsonIncludeProperties}, config overrides), so the binding mapper's own view is added.
+   * When {@code described}, a property the model fills in must have a description.
    */
   private static SchemaGenerator generator(
       ObjectMapper binding,
       AnnotationText text,
       Function<FieldScope, String> name,
       Predicate<FieldScope> dropped,
-      RequiredFields required) {
+      RequiredFields required,
+      boolean described) {
     SchemaGeneratorConfigBuilder config =
         new SchemaGeneratorConfigBuilder(
             binding, SchemaVersion.DRAFT_2020_12, OptionPreset.PLAIN_JSON);
@@ -327,7 +342,10 @@ public final class ToolSchemaGenerator {
     config
         .forFields()
         .withDescriptionResolver(
-            field -> schemaText(field, text, "description", Schema::description));
+            field -> schemaText(field, text, DESCRIPTION, Schema::description));
+    if (described) {
+      config.forFields().withInstanceAttributeOverride(ToolSchemaGenerator::requireDescription);
+    }
     config
         .forTypesInGeneral()
         .withCustomDefinitionProvider(
@@ -405,6 +423,41 @@ public final class ToolSchemaGenerator {
         raw);
   }
 
+  /**
+   * Refuses a property without a description: the model fills it in, and reads nothing but its name
+   * and its description to know what to send. A container's items share the property's.
+   */
+  private static void requireDescription(
+      ObjectNode property, FieldScope field, SchemaGenerationContext context) {
+    if (field.isFakeContainerItemScope()) {
+      return;
+    }
+    JsonNode description = property.get(DESCRIPTION);
+    if (description == null || description.asString().isBlank()) {
+      throw new Undescribed(field);
+    }
+  }
+
+  /** A property of a tool's argument without a description. */
+  static final class Undescribed extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    Undescribed(FieldScope field) {
+      super(message(field));
+    }
+
+    private static String message(FieldScope field) {
+      Class<?> owner = field.getDeclaringType().getErasedType();
+      return "add @Schema(description = \"…\") to %s %s of %s %s"
+          .formatted(
+              owner.isRecord() ? "component" : "field",
+              field.getDeclaredName(),
+              owner.isRecord() ? "record" : "class",
+              owner.getSimpleName());
+    }
+  }
+
   private static CustomDefinition inline(ObjectNode definition) {
     return new CustomDefinition(
         definition,
@@ -475,7 +528,7 @@ public final class ToolSchemaGenerator {
   public ObjectNode inputSchema(ToolSignature sig) {
     try {
       return buildInputSchema(sig);
-    } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
+    } catch (RequiredFields.Refused | Undescribed | UnsupportedAnnotationException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }
   }
@@ -565,7 +618,7 @@ public final class ToolSchemaGenerator {
    */
   public ObjectNode argumentSchema(Class<?> type) {
     try {
-      SchemaBuilder builder = inputGenerator.buildMultipleSchemaDefinitions();
+      SchemaBuilder builder = argumentGenerator.buildMultipleSchemaDefinitions();
       ObjectNode schema = builder.createSchemaReference(type);
       ObjectNode defs = builder.collectDefinitions(DEFS);
       if (!defs.isEmpty()) {

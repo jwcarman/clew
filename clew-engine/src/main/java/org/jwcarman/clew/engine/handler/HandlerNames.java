@@ -19,7 +19,10 @@ import java.lang.reflect.Method;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** The default name of a handler: its method name in kebab-case. */
+/**
+ * The default name of a handler: its method name in snake_case ({@code findTrails} becomes {@code
+ * find_trails}).
+ */
 public final class HandlerNames {
 
   private static final Pattern ACRONYM_BOUNDARY = Pattern.compile("([A-Z]+)([A-Z][a-z])");
@@ -32,9 +35,9 @@ public final class HandlerNames {
     return declaredName.isEmpty() ? defaultName(method) : declaredName;
   }
 
-  /** Returns the name of {@code method} in kebab-case; an acronym becomes one word. */
+  /** Returns the name of {@code method} in snake_case; an acronym becomes one word. */
   public static String defaultName(Method method) {
-    String split = ACRONYM_BOUNDARY.matcher(method.getName()).replaceAll("$1-$2");
-    return WORD_BOUNDARY.matcher(split).replaceAll("$1-$2").toLowerCase(Locale.ROOT);
+    String split = ACRONYM_BOUNDARY.matcher(method.getName()).replaceAll("$1_$2");
+    return WORD_BOUNDARY.matcher(split).replaceAll("$1_$2").toLowerCase(Locale.ROOT);
   }
 }

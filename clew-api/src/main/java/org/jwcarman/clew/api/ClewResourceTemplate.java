@@ -88,13 +88,16 @@ public @interface ClewResourceTemplate {
   /** The RFC 6570 URI template, with a scheme, printable ASCII only. */
   String uriTemplate();
 
-  /** The template name; empty means the method name converted to kebab-case. */
+  /** The template name; empty means the method name in snake_case. */
   String name() default "";
 
   /** A human-readable title; empty means none. */
   String title() default "";
 
-  /** A description of the resources the template reads; empty means none. */
+  /**
+   * The resources the template reads. Required: blank (after {@code ${...}} resolution) fails
+   * startup. Each variable's parameter needs a Swagger {@code @Schema(description)} too.
+   */
   String description() default "";
 
   /** The MIME type of every matching resource's contents; empty means none. */

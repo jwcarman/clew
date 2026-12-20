@@ -16,6 +16,7 @@
 
 package org.jwcarman.clew.examples.http;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -48,10 +49,9 @@ public class TrailResources {
    */
   @ClewResourceTemplate(
       uriTemplate = "trails://{id}",
-      name = "trail",
       description = "One trail: its region, length and difficulty",
       mimeType = "text/markdown")
-  public String trail(String id) {
+  public String trail(@Schema(description = "A trail id, as listed in trails://index") String id) {
     Trail trail = catalog.find(id).orElse(null);
     if (trail == null) {
       return null;

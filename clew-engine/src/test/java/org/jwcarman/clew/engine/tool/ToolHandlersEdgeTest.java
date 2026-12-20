@@ -24,6 +24,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -84,23 +85,25 @@ class ToolHandlersEdgeTest {
   }
 
   public static class Tools {
-    @ClewTool
-    public String limit(@ClewParam(header = "Limit") Integer limit) {
+    @ClewTool(description = "Limit")
+    public String limit(
+        @Schema(description = "The limit") @ClewParam(header = "Limit") Integer limit) {
       return "limit " + limit;
     }
 
-    @ClewTool
-    public String region(@ClewParam(header = "Region") String region) {
+    @ClewTool(description = "Region")
+    public String region(
+        @Schema(description = "The region") @ClewParam(header = "Region") String region) {
       return "region " + region;
     }
 
-    @ClewTool
+    @ClewTool(description = "Well formed")
     public CallToolResult wellFormed() {
       return new CallToolResult(
           null, ResultType.COMPLETE, List.of(TextContent.of(AS_BUILT)), null, null);
     }
 
-    @ClewTool
+    @ClewTool(description = "Echoes")
     public String echoes() {
       throw new Echoed("boom");
     }
@@ -302,7 +305,7 @@ class ToolHandlersEdgeTest {
 
     @Test
     void a_well_formed_call_tool_result_is_returned_as_the_tool_built_it() {
-      JsonNode result = call("{\"name\":\"well-formed\"}", CTX);
+      JsonNode result = call("{\"name\":\"well_formed\"}", CTX);
 
       assertThat(result.get("isError")).isNull();
       assertThat(result.at(FIRST_TEXT).asString()).isEqualTo(AS_BUILT);
@@ -311,7 +314,7 @@ class ToolHandlersEdgeTest {
 
     @Test
     void a_context_without_meta_still_runs_the_tool() {
-      JsonNode result = call("{\"name\":\"well-formed\"}", RequestContext.of(null));
+      JsonNode result = call("{\"name\":\"well_formed\"}", RequestContext.of(null));
 
       assertThat(result.at(FIRST_TEXT).asString()).isEqualTo(AS_BUILT);
     }

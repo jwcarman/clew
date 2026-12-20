@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
@@ -43,22 +44,25 @@ import tools.jackson.databind.node.ObjectNode;
 class RegisteredToolTest {
 
   public static class Tools {
-    @ClewTool
-    public String greet(String name) {
+    @ClewTool(description = "Greet")
+    public String greet(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
 
-    @ClewTool
+    @ClewTool(description = "Long running")
     @ClewTask(required = true, onTakeover = TakeoverPolicy.FAIL)
-    public String longRunning(@ClewParam(header = "Region") String region, ClewContext ctx) {
+    public String longRunning(
+        @Schema(description = "The region") @ClewParam(header = "Region") String region,
+        ClewContext ctx) {
       return region + ctx;
     }
   }
 
-  record Item(String sku) {}
+  record Item(@Schema(description = "The sku") String sku) {}
 
   /** A record the mapper builds through a factory that leaves a component out. */
-  record Partial(String name, int age) {
+  record Partial(
+      @Schema(description = "The name") String name, @Schema(description = "The age") int age) {
     @JsonCreator
     static Partial of(@JsonProperty("name") String name) {
       return new Partial(name, 0);
@@ -66,7 +70,8 @@ class RegisteredToolTest {
   }
 
   /** A full factory with boxed types instead of the components' own. */
-  record Boxed(String name, int age) {
+  record Boxed(
+      @Schema(description = "The name") String name, @Schema(description = "The age") int age) {
     @JsonCreator
     static Boxed of(@JsonProperty("name") String name, @JsonProperty("age") Integer age) {
       return new Boxed(name, age);
@@ -74,56 +79,62 @@ class RegisteredToolTest {
   }
 
   /** A compact canonical constructor. */
-  record Checked(String name) {
+  record Checked(@Schema(description = "The name") String name) {
     Checked {
       Objects.requireNonNull(name);
     }
   }
 
   /** A generic record. */
-  record Box<T>(T value) {}
+  record Box<T>(@Schema(description = "The value") T value) {}
 
   /** A record that ignores a component. */
-  record Ignoring(String name, @JsonIgnore Optional<String> note) {}
+  record Ignoring(
+      @Schema(description = "The name") String name,
+      @Schema(description = "The note") @JsonIgnore Optional<String> note) {}
 
   public static class RecordTools {
-    @ClewTool
-    public String boxed(Boxed who) {
+    @ClewTool(description = "Boxed")
+    public String boxed(@Schema(description = "The who") Boxed who) {
       return String.valueOf(who);
     }
 
-    @ClewTool
-    public String checked(Checked who) {
+    @ClewTool(description = "Checked")
+    public String checked(@Schema(description = "The who") Checked who) {
       return String.valueOf(who);
     }
 
-    @ClewTool
-    public String generic(Box<String> box) {
+    @ClewTool(description = "Generic")
+    public String generic(@Schema(description = "The box") Box<String> box) {
       return String.valueOf(box);
     }
 
-    @ClewTool
-    public String ignoring(Ignoring who) {
+    @ClewTool(description = "Ignoring")
+    public String ignoring(@Schema(description = "The who") Ignoring who) {
       return String.valueOf(who);
     }
 
-    @ClewTool
-    public String notARecord(String label, List<Partial> many) {
+    @ClewTool(description = "Not a record")
+    public String notARecord(
+        @Schema(description = "The label") String label,
+        @Schema(description = "The many") List<Partial> many) {
       return label + many;
     }
 
-    @ClewTool
-    public String plain(Item item) {
+    @ClewTool(description = "Plain")
+    public String plain(@Schema(description = "The item") Item item) {
       return String.valueOf(item);
     }
 
-    @ClewTool
-    public String partial(String label, Partial who) {
+    @ClewTool(description = "Partial")
+    public String partial(
+        @Schema(description = "The label") String label,
+        @Schema(description = "The who") Partial who) {
       return label + who;
     }
 
-    @ClewTool
-    public String maybePartial(Optional<Partial> who) {
+    @ClewTool(description = "Maybe partial")
+    public String maybePartial(@Schema(description = "The who") Optional<Partial> who) {
       return String.valueOf(who);
     }
   }
@@ -207,7 +218,7 @@ class RegisteredToolTest {
     @Test
     void arguments_that_are_not_records_are_ignored() throws Exception {
       assertThat(build("notARecord", String.class, List.class).signature().name())
-          .isEqualTo("not-a-record");
+          .isEqualTo("not_a_record");
     }
 
     @Test

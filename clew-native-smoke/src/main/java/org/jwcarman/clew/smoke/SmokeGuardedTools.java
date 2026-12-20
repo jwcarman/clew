@@ -38,35 +38,35 @@ import org.springframework.stereotype.Component;
 public class SmokeGuardedTools {
 
   @Secured("PERM_smoke:read")
-  @ClewTool(name = "read_note", description = "Reads the note")
+  @ClewTool(description = "Reads the note")
   public String readNote() {
     return "the note";
   }
 
   /** A bean reference in the expression: {@code @smokePolicy} is {@link SmokeApp.SmokePolicy}. */
   @PreAuthorize("hasAuthority('PERM_smoke:write') and @smokePolicy.open()")
-  @ClewTool(name = "write_note", description = "Writes the note")
+  @ClewTool(description = "Writes the note")
   public String writeNote(@Schema(description = "The note's text") String text) {
     return "wrote " + text;
   }
 
   /** Depends on an argument, so every caller sees it and a call as someone else is refused. */
   @PreAuthorize("#signer == authentication.name")
-  @ClewTool(name = "sign", description = "Signs in your own name")
+  @ClewTool(description = "Signs in your own name")
   public String sign(@Schema(description = "Your subject") String signer) {
     return "signed by " + signer;
   }
 
   /** Checked against the value it returns. */
   @PostAuthorize("returnObject == authentication.name")
-  @ClewTool(name = "whoami", description = "Returns the caller's subject")
+  @ClewTool(description = "Returns the caller's subject")
   public String whoami(ClewContext ctx) {
     return ctx.identity().subject();
   }
 
   /** JSR-250, for a role no token has. */
   @RolesAllowed("AUDITOR")
-  @ClewTool(name = "audit_log", description = "Reads the audit log")
+  @ClewTool(description = "Reads the audit log")
   public String auditLog() {
     return "the audit log";
   }
@@ -77,7 +77,7 @@ public class SmokeGuardedTools {
    */
   @ClewTask
   @PreAuthorize("hasAuthority('PERM_smoke:write')")
-  @ClewTool(name = "seal", description = "Seals the note, as a task")
+  @ClewTool(description = "Seals the note, as a task")
   public String seal(ClewContext ctx) {
     return ctx.step("seal", String.class, SmokeGuardedTools::sealedAs);
   }

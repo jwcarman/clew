@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jwcarman.clew.api.ClewIdentity.ANONYMOUS;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Optional;
@@ -51,13 +52,18 @@ class CompletionRegistryTest {
   private static final StringConverter STRINGS = new DefaultStringConverter();
 
   public static class Primitives {
-    @ClewPrompt(name = "greeting")
-    public String greeting(String name, Optional<String> tone, ClewContext context) {
+    @ClewPrompt(description = "Greeting")
+    public String greeting(
+        @Schema(description = "The name") String name,
+        @Schema(description = "The tone") Optional<String> tone,
+        ClewContext context) {
       return name + tone + context;
     }
 
-    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}")
-    public String file(String bucket, String path) {
+    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}", description = "File")
+    public String file(
+        @Schema(description = "The bucket") String bucket,
+        @Schema(description = "The path") String path) {
       return bucket + path;
     }
   }

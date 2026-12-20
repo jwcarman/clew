@@ -66,12 +66,15 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface ClewPrompt {
 
-  /** The prompt name, printable ASCII only; empty means the method name converted to kebab-case. */
+  /** The prompt name, printable ASCII only; empty means the method name in snake_case. */
   String name() default "";
 
   /** A human-readable title; empty means none. */
   String title() default "";
 
-  /** A description of what the prompt is for; empty means none. */
+  /**
+   * What the prompt is for. Required: blank (after {@code ${...}} resolution) fails startup. Each
+   * argument needs a Swagger {@code @Schema(description)} too.
+   */
   String description() default "";
 }

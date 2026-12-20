@@ -37,13 +37,14 @@ public class TrailTools {
 
   /**
    * A tool is a public method on a bean. Each parameter is an argument named after it, so the
-   * record nests under {@code query}: {@code {"query": {"difficulty": "EASY"}}}.
+   * record nests under {@code query}: {@code {"query": {"difficulty": "EASY"}}}. The tool is named
+   * after the method, in snake_case: {@code find_trails}.
    */
   @ClewTool(
-      name = "find_trails",
       description = "Finds trails by region, length or difficulty; every filter is optional",
       readOnly = Hint.TRUE)
-  public List<Trail> findTrails(TrailQuery query) {
+  public List<Trail> findTrails(
+      @Schema(description = "The filters; leave out any you do not need") TrailQuery query) {
     return catalog.search(query);
   }
 
@@ -52,7 +53,7 @@ public class TrailTools {
    * steps are not repeated. {@code ctx.progress} tells the client how far along the work is, when
    * it asked with a progress token.
    */
-  @ClewTool(name = "plan_hike", description = "Plans a day hike: the forecast and the route")
+  @ClewTool(description = "Plans a day hike: the forecast and the route")
   public String planHike(
       @Schema(description = "A trail id, as listed in trails://index") String trailId,
       ClewContext ctx) {
@@ -71,20 +72,21 @@ public class TrailTools {
 
   /**
    * {@code ctx.elicit} asks the user to fill in a form built from {@code PermitRequest}. The form
-   * customizer fills the trailhead menu from the catalog and sets a default party size.
+   * customizer fills the trailhead menu from the catalog and sets a default party size. If the
+   * hiker declines or cancels, {@code orElseThrow} ends the call with a tool error that says so.
    */
-  @ClewTool(name = "request_permit", description = "Asks the hiker for the details of a permit")
+  @ClewTool(description = "Asks the hiker for the details of a permit")
   public String requestPermit(ClewContext ctx) {
-    return ctx.elicit(
-            "permit",
-            "Where and when would you like to hike?",
-            PermitRequest.class,
-            form ->
-                form.choose("trailhead", catalog.all(), Trail::id, Trail::name)
-                    .defaultValue("partySize", 2))
-        .accepted()
-        .map(this::confirmation)
-        .orElse("No permit requested.");
+    PermitRequest request =
+        ctx.elicit(
+                "permit",
+                "Where and when would you like to hike?",
+                PermitRequest.class,
+                form ->
+                    form.choose("trailhead", catalog.all(), Trail::id, Trail::name)
+                        .defaultValue("partySize", 2))
+            .orElseThrow();
+    return confirmation(request);
   }
 
   private String confirmation(PermitRequest request) {

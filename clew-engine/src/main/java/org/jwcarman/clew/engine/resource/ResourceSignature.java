@@ -23,6 +23,7 @@ import java.util.Objects;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -96,7 +97,10 @@ public record ResourceSignature(
         uri,
         HandlerNames.nameOrDefault(resource.name(), method),
         emptyToNull(AnnotationText.resolve(text, subject, "@ClewResource title", resource.title())),
-        emptyToNull(
+        Descriptions.requireHandler(
+            "ClewResource",
+            method,
+            beanClass,
             AnnotationText.resolve(
                 text, subject, "@ClewResource description", resource.description())),
         emptyToNull(resource.mimeType()),

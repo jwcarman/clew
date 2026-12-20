@@ -238,7 +238,7 @@ class ReplayIT {
     }
 
     @ClewTool(description = "Asks who, then echoes its amount")
-    public String amount(double amount, ClewContext ctx) {
+    public String amount(@Schema(description = "The amount") double amount, ClewContext ctx) {
       Who who = ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
       return who.name() + " sent " + amount;
     }
@@ -398,7 +398,7 @@ class ReplayIT {
 
     @Test
     void a_schema_title_resolves_its_placeholder() {
-      JsonNode request = result(main().first("ask-titled")).get("inputRequests").get("titled");
+      JsonNode request = result(main().first("ask_titled")).get("inputRequests").get("titled");
 
       assertThat(request.at("/params/requestedSchema/properties/name/title").asString())
           .isEqualTo("Full name");

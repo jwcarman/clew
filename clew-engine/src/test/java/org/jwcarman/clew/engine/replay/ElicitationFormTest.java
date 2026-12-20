@@ -70,6 +70,8 @@ class ElicitationFormTest {
     LARGE
   }
 
+  record Undescribed(String trail, int partySize) {}
+
   record Titled(
       @Schema(title = "Full name", description = "As on your passport") String name,
       @Schema(title = "Years", description = "How old") int age,
@@ -131,11 +133,14 @@ class ElicitationFormTest {
 
   record Hidden(String name, @JsonIgnore @Nullable String secret) {}
 
-  record Sized(@Size(max = 10) String name, @Email String email, @Min(2) int rating) {}
+  record Sized(
+      @Schema(description = "The name") @Size(max = 10) String name,
+      @Schema(description = "The email") @Email String email,
+      @Schema(description = "The rating") @Min(2) int rating) {}
 
   static class Tools {
-    @ClewTool
-    public String sized(Sized value) {
+    @ClewTool(description = "Sized")
+    public String sized(@Schema(description = "The value") Sized value) {
       return value.name();
     }
   }
@@ -184,6 +189,13 @@ class ElicitationFormTest {
     @Test
     void an_unannotated_component_has_only_its_type() {
       assertThat(property(Titled.class, "plain")).isEqualTo(json("{\"type\":\"string\"}"));
+    }
+
+    @Test
+    void an_elicited_record_needs_no_descriptions() {
+      assertThat(property(Undescribed.class, "trail")).isEqualTo(json("{\"type\":\"string\"}"));
+      assertThat(property(Undescribed.class, "partySize"))
+          .isEqualTo(json("{\"type\":\"integer\"}"));
     }
   }
 

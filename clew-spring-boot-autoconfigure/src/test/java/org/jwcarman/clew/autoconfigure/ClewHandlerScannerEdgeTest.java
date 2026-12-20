@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -53,30 +54,65 @@ class ClewHandlerScannerEdgeTest {
   /** A tool bean. */
   public static class Greeter {
     @ClewTool(description = "Says hello")
-    public String greet(String name) {
+    public String greet(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
   }
 
   /** A tool whose schema resource holds a JSON array at its root. */
   public static class RootArraySchema {
-    @ClewTool(inputSchema = "schemas/root-array.json")
-    public String listed(String name) {
+    @ClewTool(inputSchema = "schemas/root-array.json", description = "Listed")
+    public String listed(@Schema(description = "The name") String name) {
       return name;
+    }
+  }
+
+  /** A tool without a description. */
+  public static class TrailTools {
+    @ClewTool
+    public String findTrails(@Schema(description = "The region") String region) {
+      return region;
+    }
+  }
+
+  /** A tool whose description is a placeholder that resolves to nothing. */
+  public static class BlankTools {
+    @ClewTool(description = "${clew.test.blank:}")
+    public String blank() {
+      return "";
+    }
+  }
+
+  /** A tool with an undescribed parameter. */
+  public static class ParameterTools {
+    @ClewTool(description = "Finds trails")
+    public String findTrails(@Schema(description = "The region") String region, int maxMiles) {
+      return region + maxMiles;
+    }
+  }
+
+  /** A query whose components are not all described. */
+  public record TrailQuery(@Schema(description = "The region") String region, int maxMiles) {}
+
+  /** A tool that takes an undescribed record component. */
+  public static class RecordTools {
+    @ClewTool(description = "Finds trails")
+    public String findTrails(@Schema(description = "The filters") TrailQuery query) {
+      return query.region();
     }
   }
 
   /** An interface that declares a tool. */
   public interface Echoing {
-    @ClewTool
-    String echo(String text);
+    @ClewTool(description = "Echo")
+    String echo(@Schema(description = "The text") String text);
   }
 
   /** Repeats the tool annotation of {@link Echoing} on its own method. */
   public static class RepeatingEcho implements Echoing {
     @Override
-    @ClewTool
-    public String echo(String text) {
+    @ClewTool(description = "Echo")
+    public String echo(@Schema(description = "The text") String text) {
       return text;
     }
   }
@@ -136,6 +172,59 @@ class ClewHandlerScannerEdgeTest {
                 .contains("'listed'")
                 .contains("schemas/root-array.json")
                 .contains("must hold a JSON object");
+          });
+    }
+  }
+
+  @Nested
+  class Descriptions_are_required {
+
+    @Test
+    void a_tool_without_a_description_fails_startup_naming_the_fix() {
+      runner
+          .withBean(TrailTools.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("add description = \"…\" to @ClewTool on TrailTools.findTrails");
+          });
+    }
+
+    @Test
+    void a_description_that_resolves_to_blank_fails_startup_naming_the_fix() {
+      runner
+          .withBean(BlankTools.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("add description = \"…\" to @ClewTool on BlankTools.blank");
+          });
+    }
+
+    @Test
+    void a_tool_parameter_without_a_description_fails_startup_naming_the_fix() {
+      runner
+          .withBean(ParameterTools.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains(
+                    "add @Schema(description = \"…\") to parameter maxMiles of"
+                        + " ParameterTools.findTrails");
+          });
+    }
+
+    @Test
+    void
+        a_record_argument_component_without_a_description_fails_startup_naming_record_and_component() {
+      runner
+          .withBean(RecordTools.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("RecordTools.findTrails")
+                .contains(
+                    "add @Schema(description = \"…\") to component maxMiles of record TrailQuery");
           });
     }
   }

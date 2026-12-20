@@ -59,8 +59,8 @@ class PromptSignatureTest {
   record Person(String name) {}
 
   static class Prompts {
-    @ClewPrompt
-    public String codeReview(String code) {
+    @ClewPrompt(description = "Code review")
+    public String codeReview(@Schema(description = "The code") String code) {
       return code;
     }
 
@@ -69,102 +69,105 @@ class PromptSignatureTest {
       return "";
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Arguments")
     public String arguments(
         @Schema(description = "The language") @ClewParam(name = "lang") String language,
-        @Nullable String style,
-        Optional<Tone> tone,
-        int count) {
+        @Schema(description = "The style") @Nullable String style,
+        @Schema(description = "The tone") Optional<Tone> tone,
+        @Schema(description = "The count") int count) {
       return language + style + tone + count;
     }
 
-    @ClewPrompt
-    public String withContext(ClewContext arg0, String topic) {
+    @ClewPrompt(description = "With context")
+    public String withContext(ClewContext arg0, @Schema(description = "The topic") String topic) {
       return topic;
     }
 
-    @ClewPrompt
-    public String withRecord(Person person) {
+    @ClewPrompt(description = "With record")
+    public String withRecord(@Schema(description = "The person") Person person) {
       return person.name();
     }
 
-    @ClewPrompt
-    public String identified(UUID id, Optional<LocalDate> since) {
+    @ClewPrompt(description = "Identified")
+    public String identified(
+        @Schema(description = "The id") UUID id,
+        @Schema(description = "The since") Optional<LocalDate> since) {
       return id + " " + since;
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Number")
     public Integer number() {
       return 1;
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Nothing")
     public void nothing() {
       // returns nothing
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Strings")
     public List<String> strings() {
       return List.of();
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Text")
     public TextContent text() {
       return TextContent.of("");
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Image")
     public ImageContent image() {
       return ImageContent.of("", "image/png");
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Block")
     public ContentBlock block() {
       return TextContent.of("");
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Message")
     public PromptMessage message() {
       return null;
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Messages")
     public List<PromptMessage> messages() {
       return List.of();
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Array list")
     public ArrayList<PromptMessage> arrayList() {
       return new ArrayList<>();
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Wildcard messages")
     public List<? extends PromptMessage> wildcardMessages() {
       return List.of();
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Wildcard objects")
     public List<? extends Object> wildcardObjects() {
       return List.of();
     }
 
-    @ClewPrompt
+    @ClewPrompt(description = "Result")
     public GetPromptResult result() {
       return null;
     }
 
-    @ClewPrompt(name = "caf\u00e9")
+    @ClewPrompt(name = "caf\u00e9", description = "Non ascii name")
     public String nonAsciiName() {
       return "";
     }
 
-    @ClewPrompt(name = "bad\nname")
+    @ClewPrompt(name = "bad\nname", description = "Control character name")
     public String controlCharacterName() {
       return "";
     }
 
-    @ClewPrompt
-    public String headed(@ClewParam(header = "Tone") String tone) {
+    @ClewPrompt(description = "Headed")
+    public String headed(
+        @Schema(description = "The tone") @ClewParam(header = "Tone") String tone) {
       return tone;
     }
   }
@@ -188,8 +191,8 @@ class PromptSignatureTest {
   class Naming {
 
     @Test
-    void default_name_is_kebab_case() {
-      assertThat(signature("codeReview").name()).isEqualTo("code-review");
+    void the_default_name_is_snake_case() {
+      assertThat(signature("codeReview").name()).isEqualTo("code_review");
     }
 
     @Test
@@ -202,11 +205,8 @@ class PromptSignatureTest {
     }
 
     @Test
-    void empty_title_and_description_are_null() {
-      var sig = signature("codeReview");
-
-      assertThat(sig.title()).isNull();
-      assertThat(sig.description()).isNull();
+    void an_empty_title_is_null() {
+      assertThat(signature("codeReview").title()).isNull();
     }
 
     @ParameterizedTest
@@ -232,15 +232,15 @@ class PromptSignatureTest {
       assertThat(signature("arguments").arguments())
           .containsExactly(
               new PromptArgument("lang", null, "The language", true),
-              new PromptArgument("style", null, null, false),
-              new PromptArgument("tone", null, null, false),
-              new PromptArgument("count", null, null, true));
+              new PromptArgument("style", null, "The style", false),
+              new PromptArgument("tone", null, "The tone", false),
+              new PromptArgument("count", null, "The count", true));
     }
 
     @Test
     void context_parameter_is_not_an_argument() {
       assertThat(signature("withContext").arguments())
-          .containsExactly(new PromptArgument("topic", null, null, true));
+          .containsExactly(new PromptArgument("topic", null, "The topic", true));
     }
 
     @Test
@@ -268,8 +268,8 @@ class PromptSignatureTest {
     void any_type_the_converter_converts_is_an_argument() {
       assertThat(signature("identified").arguments())
           .containsExactly(
-              new PromptArgument("id", null, null, true),
-              new PromptArgument("since", null, null, false));
+              new PromptArgument("id", null, "The id", true),
+              new PromptArgument("since", null, "The since", false));
     }
 
     @Test
@@ -289,7 +289,7 @@ class PromptSignatureTest {
           };
 
       assertThat(PromptSignature.of(m, Prompts.class, people).arguments())
-          .containsExactly(new PromptArgument("person", null, null, true));
+          .containsExactly(new PromptArgument("person", null, "The person", true));
     }
   }
 

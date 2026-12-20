@@ -452,7 +452,7 @@ class ResponseThreadingIT {
 
     @Test
     void deferred_completion_does_not_interrupt_a_tool_reporting_progress() throws Exception {
-      HttpResponse<String> response = post("tools/call", "slow-progress", "\"progressToken\":7");
+      HttpResponse<String> response = post("tools/call", "slow_progress", "\"progressToken\":7");
 
       assertThat(response.headers().firstValue("Content-Type"))
           .hasValueSatisfying(type -> assertThat(type).startsWith("text/event-stream"));

@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.resource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -46,8 +47,10 @@ class ResourceTemplateSignatureTest {
   record Person(String name) {}
 
   static class Templates {
-    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}")
-    public String fileContents(String bucket, String path) {
+    @ClewResourceTemplate(uriTemplate = "files://{bucket}/{+path}", description = "File contents")
+    public String fileContents(
+        @Schema(description = "The bucket") String bucket,
+        @Schema(description = "The path") String path) {
       return bucket + path;
     }
 
@@ -57,71 +60,74 @@ class ResourceTemplateSignatureTest {
         title = "User",
         description = "One user",
         mimeType = "application/json")
-    public String named(@ClewParam(name = "id") UUID userId) {
+    public String named(@Schema(description = "The user id") @ClewParam(name = "id") UUID userId) {
       return userId.toString();
     }
 
-    @ClewResourceTemplate(uriTemplate = "items://{id}")
-    public String longId(long id, ClewContext ctx) {
+    @ClewResourceTemplate(uriTemplate = "items://{id}", description = "Long id")
+    public String longId(@Schema(description = "The id") long id, ClewContext ctx) {
       return id + " " + ctx;
     }
 
-    @ClewResourceTemplate(uriTemplate = "items://{id}/{version}")
-    public String missingVariable(String id) {
+    @ClewResourceTemplate(uriTemplate = "items://{id}/{version}", description = "Missing variable")
+    public String missingVariable(@Schema(description = "The id") String id) {
       return id;
     }
 
-    @ClewResourceTemplate(uriTemplate = "items://{id}")
-    public String extraParameter(String id, String version) {
+    @ClewResourceTemplate(uriTemplate = "items://{id}", description = "Extra parameter")
+    public String extraParameter(
+        @Schema(description = "The id") String id,
+        @Schema(description = "The version") String version) {
       return id + version;
     }
 
-    @ClewResourceTemplate(uriTemplate = "items://{id}")
-    public String optionalId(Optional<Integer> id) {
+    @ClewResourceTemplate(uriTemplate = "items://{id}", description = "Optional id")
+    public String optionalId(@Schema(description = "The id") Optional<Integer> id) {
       return String.valueOf(id);
     }
 
-    @ClewResourceTemplate(uriTemplate = "people://{person}")
-    public String person(Person person) {
+    @ClewResourceTemplate(uriTemplate = "people://{person}", description = "Person")
+    public String person(@Schema(description = "The person") Person person) {
       return person.name();
     }
 
-    @ClewResourceTemplate(uriTemplate = "regions://{region}")
-    public String headed(@ClewParam(header = "Region") String region) {
+    @ClewResourceTemplate(uriTemplate = "regions://{region}", description = "Headed")
+    public String headed(
+        @Schema(description = "The region") @ClewParam(header = "Region") String region) {
       return region;
     }
 
-    @ClewResourceTemplate(uriTemplate = "items://{id}")
-    public Integer number(String id) {
+    @ClewResourceTemplate(uriTemplate = "items://{id}", description = "Number")
+    public Integer number(@Schema(description = "The id") String id) {
       return id.length();
     }
 
-    @ClewResourceTemplate(uriTemplate = "items://{id}")
-    public ReadResourceResult result(String id) {
+    @ClewResourceTemplate(uriTemplate = "items://{id}", description = "Result")
+    public ReadResourceResult result(@Schema(description = "The id") String id) {
       return ReadResourceResult.of(TextResourceContents.of("items://" + id, id));
     }
 
-    @ClewResourceTemplate(uriTemplate = "items://{?id}")
-    public String operator(String id) {
+    @ClewResourceTemplate(uriTemplate = "items://{?id}", description = "Operator")
+    public String operator(@Schema(description = "The id") String id) {
       return id;
     }
 
-    @ClewResourceTemplate(uriTemplate = "items/{id}")
-    public String relative(String id) {
+    @ClewResourceTemplate(uriTemplate = "items/{id}", description = "Relative")
+    public String relative(@Schema(description = "The id") String id) {
       return id;
     }
 
-    @ClewResourceTemplate(uriTemplate = "items://café/{id}")
-    public String nonAscii(String id) {
+    @ClewResourceTemplate(uriTemplate = "items://café/{id}", description = "Non ascii")
+    public String nonAscii(@Schema(description = "The id") String id) {
       return id;
     }
 
-    @ClewResourceTemplate(uriTemplate = "items://fixed")
+    @ClewResourceTemplate(uriTemplate = "items://fixed", description = "No variables")
     public String noVariables() {
       return "";
     }
 
-    @ClewResource(uri = "items://static")
+    @ClewResource(uri = "items://static", description = "Not a template")
     public String notATemplate() {
       return "";
     }
@@ -146,13 +152,12 @@ class ResourceTemplateSignatureTest {
   class Describing {
 
     @Test
-    void default_name_is_kebab_case_and_empty_attributes_are_null() {
+    void the_default_name_is_snake_case_and_empty_attributes_are_null() {
       var sig = signature("fileContents");
 
       assertThat(sig.uriTemplate()).isEqualTo("files://{bucket}/{+path}");
-      assertThat(sig.name()).isEqualTo("file-contents");
+      assertThat(sig.name()).isEqualTo("file_contents");
       assertThat(sig.title()).isNull();
-      assertThat(sig.description()).isNull();
       assertThat(sig.mimeType()).isNull();
       assertThat(sig.variables()).containsExactly("bucket", "path");
     }

@@ -33,7 +33,7 @@ public class SmokePrompts {
     this.greeting = templates.load("prompts/greeting.txt");
   }
 
-  @ClewPrompt(name = "greeting", description = "Greets someone by name")
+  @ClewPrompt(description = "Greets someone by name")
   public String greeting(@Schema(description = "Who to greet") String name) {
     return greeting.render(Map.of("name", name));
   }
