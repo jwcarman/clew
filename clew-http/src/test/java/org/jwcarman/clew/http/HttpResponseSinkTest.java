@@ -120,6 +120,13 @@ class HttpResponseSinkTest {
       return response.getContentAsString(StandardCharsets.UTF_8);
     }
 
+    /**
+     * Returns what the exchange was completed with: the failure, for an emitter failed with one.
+     */
+    Object concurrentResult() {
+      return WebAsyncUtils.getAsyncManager(request).getConcurrentResult();
+    }
+
     /** Returns whether the emitter completed, which dispatches the exchange a last time. */
     boolean completed() {
       return WebAsyncUtils.getAsyncManager(request).hasConcurrentResult();
@@ -410,6 +417,86 @@ class HttpResponseSinkTest {
       new Exchange(result.last);
 
       assertThat(lifecycle.isClosed()).isFalse();
+    }
+  }
+
+  @Nested
+  class Failures {
+
+    private final RuntimeException failure = new IllegalStateException("boom");
+
+    private JsonRpcError answer() {
+      return error(ErrorCodes.INTERNAL_ERROR);
+    }
+
+    @Test
+    void a_closed_request_drops_the_failure_and_answers_nothing() {
+      lifecycle.close();
+
+      assertThat(sink().fail(failure, answer())).isFalse();
+
+      assertThat(result.hasResult()).isFalse();
+      assertThat(logs.list)
+          .anyMatch(event -> event.getFormattedMessage().contains("failure is dropped"));
+    }
+
+    @Test
+    void before_anything_is_handed_over_the_failure_is_the_error_result() {
+      assertThat(sink().fail(failure, answer())).isFalse();
+
+      assertThat(result.getResult()).isSameAs(failure);
+    }
+
+    @Test
+    void on_a_stream_without_a_response_the_answer_is_its_last_event() throws Exception {
+      HttpResponseSink sink = sink();
+      sink.notify(progress());
+
+      assertThat(sink.fail(failure, answer())).isTrue();
+
+      Exchange exchange = new Exchange(result.last);
+      assertThat(exchange.body()).contains("\"error\"").contains("\"id\":1");
+      assertThat(exchange.completed()).isTrue();
+    }
+
+    @Test
+    void on_a_stream_that_has_its_response_the_emitter_completes_with_the_failure()
+        throws Exception {
+      HttpResponseSink sink = sink();
+      sink.notify(progress());
+      sink.respond(new JsonRpcResult(id, TestEngines.JSON.readTree("{}")));
+
+      assertThat(sink.fail(failure, answer())).isFalse();
+
+      Exchange exchange = new Exchange(result.last);
+      assertThat(exchange.concurrentResult()).isSameAs(failure);
+    }
+
+    @Test
+    void after_the_exchange_ended_with_an_error_the_failure_is_dropped_with_a_debug_log() {
+      HttpResponseSink sink = sink();
+      result.setErrorResult(new IllegalStateException("the container shut down"));
+
+      assertThat(sink.fail(failure, answer())).isFalse();
+
+      assertThat(logs.list)
+          .anyMatch(event -> event.getFormattedMessage().contains("Request already ended"));
+    }
+  }
+
+  @Nested
+  class Writes_that_fail {
+
+    @Test
+    void a_write_to_a_completed_emitter_closes_the_request() {
+      HttpResponseSink sink = sink();
+      sink.notify(progress());
+      sink.complete();
+
+      sink.notify(progress());
+
+      assertThat(lifecycle.isClosed()).isTrue();
+      assertThat(logs.list).anyMatch(event -> event.getFormattedMessage().contains("Write failed"));
     }
   }
 }
