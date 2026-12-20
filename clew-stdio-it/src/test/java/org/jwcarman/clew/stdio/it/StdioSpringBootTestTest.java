@@ -24,15 +24,19 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.ApplicationContext;
 
 /**
  * A user's plain {@code @SpringBootTest} on the stdio starter. Surefire's forked JVM uses standard
  * input as its command pipe and standard output as its event channel, so if the transport started
- * here the context would never finish loading, or the channel would be corrupted.
+ * here the context would never finish loading, or the channel would be corrupted. The module has a
+ * web stack only so the subprocess tests can check it is switched off; a stdio app has none, so the
+ * test context is not a web one either.
  */
 @SpringBootTest(
     classes = StdioTestApp.class,
+    webEnvironment = WebEnvironment.NONE,
     properties = {"spring.main.banner-mode=off", "logging.level.root=error"})
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StdioSpringBootTestTest {

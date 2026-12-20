@@ -59,6 +59,7 @@
         <module>clew-stdio-spring-boot-starter</module>
         <module>clew-stdio-it</module>
         <module>clew-conformance</module>
+        <module>clew-native-smoke</module>
         <module>clew-benchmarks</module>
         <module>clew-task-multinode</module>
         <module>examples</module>
@@ -76,8 +77,6 @@
 
         <!-- Ahead of the Spring Boot BOM (2.2.4) on purpose: 3.x is built on Testcontainers 2.0.5. -->
         <testcontainers-redis.version>3.0.1</testcontainers-redis.version>
-
-        <migratory.version>0.2.0</migratory.version>
 
         <!-- 4.x is built on Testcontainers 2.0.5, the version Spring Boot manages. -->
         <testcontainers-keycloak.version>4.4.1</testcontainers-keycloak.version>
@@ -107,36 +106,6 @@
                 <groupId>com.github.dasniko</groupId>
                 <artifactId>testcontainers-keycloak</artifactId>
                 <version>${testcontainers-keycloak.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.jwcarman.migratory</groupId>
-                <artifactId>migratory-spring-boot-starter</artifactId>
-                <version>${migratory.version}</version>
-            </dependency>
-            <!--
-                Liquibase (through migratory) and its own dependencies disagree on these Apache Commons
-                versions, and Boot manages commons-lang3 below what Liquibase asks for. Pinned to the
-                highest version requested, so the dependency convergence and upper bound rules hold.
-            -->
-            <dependency>
-                <groupId>org.apache.commons</groupId>
-                <artifactId>commons-lang3</artifactId>
-                <version>3.22.0</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.commons</groupId>
-                <artifactId>commons-text</artifactId>
-                <version>1.15.0</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.commons</groupId>
-                <artifactId>commons-collections4</artifactId>
-                <version>4.6.0</version>
-            </dependency>
-            <dependency>
-                <groupId>commons-io</groupId>
-                <artifactId>commons-io</artifactId>
-                <version>2.22.0</version>
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.methodical</groupId>
@@ -285,6 +254,19 @@
                         <excludedTestClasses>
                             <excludedTestClass>org.jwcarman.clew.engine.*</excludedTestClass>
                         </excludedTestClasses>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <!-- Native images, built only by the modules' native profiles (never by -Pci).
+                         The GraalVM reachability-metadata repository supplies third-party
+                         libraries' metadata, so clew carries no hints for library internals. -->
+                    <groupId>org.graalvm.buildtools</groupId>
+                    <artifactId>native-maven-plugin</artifactId>
+                    <version>1.1.21</version>
+                    <configuration>
+                        <metadataRepository>
+                            <enabled>true</enabled>
+                        </metadataRepository>
                     </configuration>
                 </plugin>
             </plugins>

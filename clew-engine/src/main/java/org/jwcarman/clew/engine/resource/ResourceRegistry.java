@@ -147,7 +147,8 @@ public final class ResourceRegistry {
               resource.invoker(),
               resource.signature().mimeType(),
               Map.of(),
-              "resource '" + uri + "'"));
+              "resource '" + uri + "'",
+              resource.signature().uri()));
     }
     if (uri.length() > MAX_TEMPLATE_URI_LENGTH) {
       return Optional.empty();
@@ -162,7 +163,8 @@ public final class ResourceRegistry {
                 template.invoker(),
                 signature.mimeType(),
                 variables.get(),
-                "resource template '" + signature.uriTemplate() + "'"));
+                "resource template '" + signature.uriTemplate() + "'",
+                signature.uriTemplate()));
       }
     }
     return Optional.empty();

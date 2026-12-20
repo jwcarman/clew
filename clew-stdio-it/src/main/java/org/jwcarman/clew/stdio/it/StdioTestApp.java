@@ -1,0 +1,89 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.stdio.it;
+
+import java.util.concurrent.CountDownLatch;
+import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.Progress;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+/**
+ * The server {@code StdioProcessIT} launches as a subprocess, on the JVM or as a native image: the
+ * stdio starter and a few tools, one of which logs to the console on purpose. It is a main class so
+ * Spring AOT can process it; the module is not published.
+ */
+@SpringBootApplication
+@RegisterReflectionForBinding(StdioTestApp.Name.class) // elicited only in a handler body
+public class StdioTestApp {
+
+  /** What {@code ask} asks for. */
+  public record Name(String name) {}
+
+  /** Starts the server on standard input and output. */
+  public static void main(String[] args) {
+    SpringApplication.run(StdioTestApp.class, args);
+  }
+
+  @Bean
+  Tools tools() {
+    return new Tools();
+  }
+
+  /** The tools the tests call. */
+  public static class Tools {
+
+    private static final Logger LOG = LoggerFactory.getLogger(Tools.class);
+
+    @ClewTool(description = "Reports three steps of progress")
+    public String countdown(ClewContext ctx) {
+      for (int step = 1; step <= 3; step++) {
+        ctx.progress(Progress.of(step).withTotal(3));
+      }
+      return "Lift-off";
+    }
+
+    @ClewTool(description = "Asks for a name and greets it")
+    public String ask(ClewContext ctx) {
+      return "Hello, " + ctx.elicitOrThrow("who", "Who are you?", Name.class).name();
+    }
+
+    @ClewTool(description = "Computes a number as a task")
+    @ClewTask
+    public String compute(ClewContext ctx) {
+      return "Computed " + ctx.step("compute", Integer.class, () -> 42);
+    }
+
+    @ClewTool(description = "Logs to the console, as a careless library might")
+    public String chatty() {
+      LOG.info("hello from a careless library");
+      return "printed";
+    }
+
+    @ClewTool(description = "Reports progress once, then blocks until it is interrupted")
+    public String block(ClewContext ctx) throws InterruptedException {
+      ctx.progress(Progress.of(1));
+      new CountDownLatch(1).await();
+      return "unreachable";
+    }
+  }
+}

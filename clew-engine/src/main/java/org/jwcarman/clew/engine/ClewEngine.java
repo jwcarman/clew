@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine;
 
+import io.micrometer.observation.Observation;
 import java.util.Objects;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -28,6 +29,10 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.observe.ClewMdc;
+import org.jwcarman.clew.engine.observe.ClewObservations;
+import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
+import org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -67,6 +72,16 @@ import tools.jackson.databind.node.ObjectNode;
  * _meta} is not an object is left as it is, unstamped, since there is nowhere to put it.
  * Notifications never carry it. The one-argument constructor makes an engine that sends no server
  * info.
+ *
+ * <p>Each request is observed once, from before dispatch until its response is sent, in the {@link
+ * ClewObservations} the engine was made with (none by default): a SERVER observation whose remote
+ * parent is the trace context in the request's {@code _meta}, named and tagged as {@link
+ * DefaultClewRequestObservationConvention} describes. The error code of the final response, or the
+ * {@code isError} of a tool result, is recorded on it, whoever sends the response. While the
+ * request runs, its method and ID are in the MDC under the {@link ClewMdc} keys; the handler may
+ * add the tool and execution ID, and every clew key gets back its earlier value however the request
+ * ends, an escaping {@link Error} included. Over stdio the request thread is the transport's, and
+ * gets the same keys.
  */
 public final class ClewEngine {
 
@@ -74,9 +89,12 @@ public final class ClewEngine {
 
   private static final String META = "_meta";
   private static final String SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo";
+  private static final String IS_ERROR = "isError";
+  private static final String RESOURCES_READ = "resources/read";
 
   private final MethodRegistry registry;
   private final JsonNode serverInfo;
+  private final ClewObservations observations;
 
   /**
    * Creates an engine over the given registry that adds nothing to its responses. Transports own
@@ -94,8 +112,20 @@ public final class ClewEngine {
    *     and never modified; null to add nothing
    */
   public ClewEngine(MethodRegistry registry, JsonNode serverInfo) {
+    this(registry, serverInfo, ClewObservations.NOOP);
+  }
+
+  /**
+   * Creates an engine, as {@link #ClewEngine(MethodRegistry, JsonNode)} does, that observes each
+   * request in {@code observations}.
+   *
+   * @param serverInfo the server's identity as it is written on the wire; null to add nothing
+   * @param observations where each request is observed; {@link ClewObservations#NOOP} for nowhere
+   */
+  public ClewEngine(MethodRegistry registry, JsonNode serverInfo, ClewObservations observations) {
     this.registry = Objects.requireNonNull(registry, "registry");
     this.serverInfo = serverInfo;
+    this.observations = Objects.requireNonNull(observations, "observations");
   }
 
   /**
@@ -138,12 +168,51 @@ public final class ClewEngine {
   }
 
   private void handleRequest(JsonRpcRequest request, RequestContext ctx, ResponseSink transport) {
-    GuardedSink sink = new GuardedSink(transport, this::withServerInfo);
+    MethodHandler handler = registry.find(request.method()).orElse(null);
+    String method =
+        handler == null ? DefaultClewRequestObservationConvention.OTHER : request.method();
+    try (var _ = ClewMdc.forRequest(method, ClewObservations.requestId(request.id()))) {
+      if (observations.isNoop()) {
+        // Nothing observes: no context is built, and the path is the one it was without them.
+        respond(request, ctx, handler, new GuardedSink(transport, this::withServerInfo), null);
+      } else {
+        respondObserved(request, ctx, handler, transport);
+      }
+    }
+  }
+
+  /** Handles the request inside its observation, which records the final response. */
+  private void respondObserved(
+      JsonRpcRequest request, RequestContext ctx, MethodHandler handler, ResponseSink transport) {
+    ClewRequestObservationContext observed = observedRequest(request, ctx, handler);
+    Observation observation = observations.request(observed).start();
+    GuardedSink sink =
+        new GuardedSink(transport, response -> withServerInfo(recordResponse(observed, response)));
+    // A RuntimeException is answered with -32603 and recorded there. An Error escapes the engine
+    // unrecorded here: the transport's own observation and the audit see it.
+    try (var _ = observation.openScope()) {
+      respond(request, ctx, handler, sink, observation);
+    } finally {
+      observation.stop();
+    }
+  }
+
+  /**
+   * Dispatches the request and sends the engine's response, unless a handler already sent one.
+   *
+   * @param observation the request's observation, given an unexpected failure; null for none
+   */
+  private void respond(
+      JsonRpcRequest request,
+      RequestContext ctx,
+      MethodHandler handler,
+      GuardedSink sink,
+      Observation observation) {
     JsonRpcResponse response;
     try {
-      response = dispatch(request, ctx, sink);
+      response = dispatch(request, ctx, handler, sink);
     } catch (RuntimeException e) {
-      response = failureResponse(request, e, sink);
+      response = failureResponse(request, e, sink, observation);
     }
     if (response != null && !sink.tryRespond(response) && LOG.isWarnEnabled()) {
       LOG.warn(
@@ -152,7 +221,49 @@ public final class ClewEngine {
     }
   }
 
-  private JsonRpcResponse dispatch(JsonRpcRequest request, RequestContext ctx, GuardedSink sink) {
+  /**
+   * The observation context of a request: the registered method and target only, and the
+   * client-sent strings sanitised.
+   */
+  private static ClewRequestObservationContext observedRequest(
+      JsonRpcRequest request, RequestContext ctx, MethodHandler handler) {
+    JsonNode params = request.params();
+    String target = handler == null ? null : handler.observedTarget(params, ctx).orElse(null);
+    JsonNode uri =
+        handler != null && RESOURCES_READ.equals(request.method()) && params != null
+            ? params.get("uri")
+            : null;
+    String protocolVersion = ctx.protocolVersion();
+    return new ClewRequestObservationContext(
+        params == null ? null : params.get(META),
+        new ClewRequestObservationContext.Subject(
+            handler == null ? null : request.method(),
+            target,
+            uri != null && uri.isString() ? LogSafe.clientString(uri.asString()) : null),
+        ClewObservations.requestId(request.id()),
+        protocolVersion == null ? null : LogSafe.clientString(protocolVersion),
+        ctx.identity(),
+        ctx.carriesHeaders()
+            ? ClewRequestObservationContext.TCP
+            : ClewRequestObservationContext.PIPE);
+  }
+
+  /**
+   * Records the final response's error code, or a tool result's {@code isError}, and returns it.
+   */
+  private static JsonRpcResponse recordResponse(
+      ClewRequestObservationContext context, JsonRpcResponse response) {
+    context.setResponded(true);
+    switch (response) {
+      case JsonRpcError error -> context.setErrorCode(error.code());
+      case JsonRpcResult result ->
+          context.setError(result.result().path(IS_ERROR).asBoolean(false));
+    }
+    return response;
+  }
+
+  private JsonRpcResponse dispatch(
+      JsonRpcRequest request, RequestContext ctx, MethodHandler handler, GuardedSink sink) {
     if (ctx.meta() == null) {
       // The spec requires _meta on every request; a transport that did not parse one gets -32602.
       throw new JsonRpcException.InvalidParams("Missing _meta");
@@ -163,7 +274,6 @@ public final class ClewEngine {
       // RequestMeta.parse enforces this on HTTP; other transports get the same rule here.
       throw new JsonRpcException.InvalidParams(RequestMeta.MISSING_CLIENT_CAPABILITIES);
     }
-    MethodHandler handler = registry.find(request.method()).orElse(null);
     if (handler == null) {
       throw new JsonRpcException.MethodNotFound(
           "Method not found: " + LogSafe.clientString(request.method()));
@@ -177,7 +287,7 @@ public final class ClewEngine {
 
   /** Returns the response for a failed request, or null if the request was cancelled. */
   private JsonRpcResponse failureResponse(
-      JsonRpcRequest request, RuntimeException e, ResponseSink sink) {
+      JsonRpcRequest request, RuntimeException e, ResponseSink sink, Observation observation) {
     if (Cancellation.isCancellation(e) || sink.cancelRequested()) {
       if (LOG.isDebugEnabled()) {
         LOG.debug("Request {} cancelled; no response sent", LogSafe.clientString(request.method()));
@@ -190,6 +300,9 @@ public final class ClewEngine {
     }
     if (LOG.isWarnEnabled()) {
       LOG.warn("Unhandled exception in handler for {}", LogSafe.clientString(request.method()), e);
+    }
+    if (observation != null) {
+      observation.error(e);
     }
     return new JsonRpcError(
         request.id(), ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);

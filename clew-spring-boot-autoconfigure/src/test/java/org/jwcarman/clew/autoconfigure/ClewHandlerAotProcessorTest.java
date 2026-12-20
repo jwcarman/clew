@@ -1,0 +1,392 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.ClewTool;
+import org.springframework.aot.generate.DefaultGenerationContext;
+import org.springframework.aot.generate.GeneratedFiles.Kind;
+import org.springframework.aot.generate.InMemoryGeneratedFiles;
+import org.springframework.aot.generate.NameGenerator;
+import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.predicate.ReflectionHintsPredicates;
+import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
+import org.springframework.beans.factory.aot.BeanRegistrationAotContribution;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.beans.factory.support.RegisteredBean;
+import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.context.aot.ApplicationContextAotGenerator;
+import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.core.io.InputStreamSource;
+import org.springframework.javapoet.ClassName;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ClewHandlerAotProcessorTest {
+
+  private static final ReflectionHintsPredicates REFLECTION = RuntimeHintsPredicates.reflection();
+
+  record Address(String street) {}
+
+  record Customer(String name, Address address) {}
+
+  record Item(String sku) {}
+
+  record Note(String text) {}
+
+  record Receipt(String id) {}
+
+  record Total(long cents) {}
+
+  public static class Handlers {
+
+    @ClewTool
+    public Total order(
+        Customer customer,
+        List<Item> items,
+        Optional<Note> note,
+        @ClewParam(header = "Region") String region,
+        ClewContext context) {
+      return new Total(items.size());
+    }
+
+    @ClewPrompt
+    public String greeting(String name) {
+      return "Hello " + name;
+    }
+
+    @ClewResource(uri = "clew://readme")
+    public String readme() {
+      return "readme";
+    }
+
+    @ClewResourceTemplate(uriTemplate = "clew://items/{sku}")
+    public String item(String sku) {
+      return sku;
+    }
+
+    @ClewCompletion(prompt = "greeting", argument = "name")
+    public List<String> names(String value) {
+      return List.of(value);
+    }
+  }
+
+  public static class Base<T> {
+
+    @ClewTool
+    public T echo(T value) {
+      return value;
+    }
+  }
+
+  public static class Child extends Base<Receipt> {}
+
+  /** Declares a guard its implementations inherit. */
+  public interface Guarded {
+    String guarded();
+  }
+
+  /** Declares a guard its subclasses inherit. */
+  public abstract static class GuardedBase {
+    public abstract String overridden(String value);
+
+    public String unrelated() {
+      return "unrelated";
+    }
+  }
+
+  public static class GuardedHandlers extends GuardedBase implements Guarded {
+
+    @Override
+    @ClewTool
+    public String guarded() {
+      return "guarded";
+    }
+
+    @Override
+    @ClewTool
+    public String overridden(String value) {
+      return value;
+    }
+  }
+
+  /** Declares a guard that reaches its implementations through {@link Inheriting}. */
+  public interface Grandparent {
+    String inherited();
+  }
+
+  public interface Inheriting extends Grandparent {}
+
+  public static class GrandchildHandlers implements Inheriting {
+
+    @Override
+    @ClewTool
+    public String inherited() {
+      return "inherited";
+    }
+  }
+
+  /** Neither declares a handler method: nothing for method security to read there. */
+  public interface Unrelated {}
+
+  public abstract static class UnrelatedBase {
+    public abstract String other();
+  }
+
+  public static class UnrelatedHandlers extends UnrelatedBase implements Unrelated {
+
+    @Override
+    public String other() {
+      return "other";
+    }
+
+    @ClewTool
+    public String own() {
+      return "own";
+    }
+  }
+
+  /** Declares a method of the handler's name but another arity: not one it overrides. */
+  public interface Overloaded {
+    String greet(String first, String last);
+  }
+
+  public static class OverloadedHandlers implements Overloaded {
+
+    @ClewTool
+    public String greet(String name) {
+      return name;
+    }
+
+    @Override
+    public String greet(String first, String last) {
+      return first + " " + last;
+    }
+  }
+
+  /** A handler of the name and arity of {@code Object.wait(long)}, which it does not override. */
+  public static class WaitHandlers {
+
+    @ClewTool
+    public String wait(String reason) {
+      return reason;
+    }
+  }
+
+  public static class WithSchemas {
+
+    @ClewTool(inputSchema = "schemas/register.json")
+    public String register(String name) {
+      return name;
+    }
+
+    @ClewTool(inputSchema = "/schemas/array.json")
+    public String array(List<String> names) {
+      return names.toString();
+    }
+  }
+
+  public static class Plain {
+
+    public String notAHandler(Customer customer) {
+      return customer.name();
+    }
+  }
+
+  private static BeanRegistrationAotContribution contribution(Class<?> beanClass) {
+    DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
+    beanFactory.registerBeanDefinition("bean", new RootBeanDefinition(beanClass));
+    return new ClewHandlerAotProcessor().processAheadOfTime(RegisteredBean.of(beanFactory, "bean"));
+  }
+
+  private static RuntimeHints hintsFor(Class<?> beanClass) {
+    DefaultGenerationContext generationContext =
+        new DefaultGenerationContext(
+            new NameGenerator(ClassName.get(ClewHandlerAotProcessorTest.class)),
+            new InMemoryGeneratedFiles());
+    contribution(beanClass).applyTo(generationContext, null);
+    return generationContext.getRuntimeHints();
+  }
+
+  @Nested
+  class Handler_methods {
+
+    @Test
+    void handler_methods_get_invoke_hints() {
+      RuntimeHints hints = hintsFor(Handlers.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "order"))
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "greeting"))
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "readme"))
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "item"))
+          .matches(REFLECTION.onMethodInvocation(Handlers.class, "names"));
+    }
+
+    @Test
+    void the_supertypes_that_declare_a_handler_method_are_registered() {
+      RuntimeHints hints = hintsFor(GuardedHandlers.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onType(Guarded.class))
+          .matches(REFLECTION.onType(GuardedBase.class));
+    }
+
+    @Test
+    void a_super_interface_of_an_implemented_interface_is_registered() {
+      RuntimeHints hints = hintsFor(GrandchildHandlers.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onType(Grandparent.class))
+          .doesNotMatch(REFLECTION.onType(Inheriting.class));
+    }
+
+    @Test
+    void a_supertype_that_declares_no_handler_method_is_not_registered() {
+      RuntimeHints hints = hintsFor(UnrelatedHandlers.class);
+
+      assertThat(hints)
+          .doesNotMatch(REFLECTION.onType(Unrelated.class))
+          .doesNotMatch(REFLECTION.onType(UnrelatedBase.class));
+    }
+
+    @Test
+    void a_supertype_that_declares_only_another_arity_is_not_registered() {
+      assertThat(hintsFor(OverloadedHandlers.class))
+          .doesNotMatch(REFLECTION.onType(Overloaded.class));
+    }
+
+    @Test
+    void object_is_never_registered() {
+      assertThat(hintsFor(WaitHandlers.class)).doesNotMatch(REFLECTION.onType(Object.class));
+    }
+
+    @Test
+    void a_bean_with_no_handlers_contributes_nothing() {
+      assertThat(contribution(Plain.class)).isNull();
+    }
+  }
+
+  @Nested
+  class Binding_hints {
+
+    @Test
+    void parameter_and_return_types_get_binding_hints() {
+      RuntimeHints hints = hintsFor(Handlers.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onType(Customer.class))
+          .matches(REFLECTION.onMethodInvocation(Customer.class, "address"))
+          .matches(REFLECTION.onType(Address.class))
+          .matches(REFLECTION.onMethodInvocation(Address.class, "street"))
+          .matches(REFLECTION.onType(Item.class))
+          .matches(REFLECTION.onMethodInvocation(Item.class, "sku"))
+          .matches(REFLECTION.onType(Note.class))
+          .matches(REFLECTION.onMethodInvocation(Note.class, "text"))
+          .matches(REFLECTION.onType(Total.class))
+          .matches(REFLECTION.onMethodInvocation(Total.class, "cents"));
+    }
+
+    @Test
+    void the_context_gets_no_binding_hints() {
+      assertThat(hintsFor(Handlers.class)).matches(REFLECTION.onType(ClewContext.class).negate());
+    }
+
+    @Test
+    void inherited_generic_handler_gets_resolved_binding_hints() {
+      RuntimeHints hints = hintsFor(Child.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onMethodInvocation(Base.class, "echo"))
+          .matches(REFLECTION.onType(Receipt.class))
+          .matches(REFLECTION.onMethodInvocation(Receipt.class, "id"));
+    }
+  }
+
+  @Nested
+  class Input_schemas {
+
+    @Test
+    void input_schema_files_get_resource_hints() {
+      RuntimeHints hints = hintsFor(WithSchemas.class);
+
+      assertThat(hints)
+          .matches(RuntimeHintsPredicates.resource().forResource("schemas/register.json"))
+          .matches(RuntimeHintsPredicates.resource().forResource("schemas/array.json"))
+          .matches(RuntimeHintsPredicates.resource().forResource("schemas/partial.json").negate());
+    }
+  }
+
+  @Nested
+  class Generated_definitions {
+
+    /** The body of the generated method {@code method}, which builds one bean definition. */
+    private static String definitionOf(List<String> sources, String method) {
+      String source =
+          sources.stream().filter(text -> text.contains(method)).findFirst().orElseThrow();
+      int start = source.indexOf(method);
+      return source.substring(start, source.indexOf("return beanDefinition;", start));
+    }
+
+    private static List<String> generatedSources(GenericApplicationContext context)
+        throws IOException {
+      InMemoryGeneratedFiles files = new InMemoryGeneratedFiles();
+      DefaultGenerationContext generationContext =
+          new DefaultGenerationContext(
+              new NameGenerator(ClassName.get(ClewHandlerAotProcessorTest.class)), files);
+      new ApplicationContextAotGenerator().processAheadOfTime(context, generationContext);
+      generationContext.writeGeneratedContent();
+      List<String> sources = new ArrayList<>();
+      for (InputStreamSource source : files.getGeneratedFiles(Kind.SOURCE).values()) {
+        try (InputStream in = source.getInputStream()) {
+          sources.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+      }
+      return sources;
+    }
+
+    @Test
+    void only_a_bean_with_handlers_is_marked_for_the_scanner() throws IOException {
+      GenericApplicationContext context = new GenericApplicationContext();
+      context.registerBean("handlers", Handlers.class);
+      context.registerBean("plain", Plain.class);
+
+      List<String> sources = generatedSources(context);
+
+      assertThat(definitionOf(sources, "getHandlersBeanDefinition"))
+          .contains("setAttribute(\"" + ClewHandlerScanner.HAS_HANDLERS + "\", true)");
+      assertThat(definitionOf(sources, "getPlainBeanDefinition"))
+          .doesNotContain(ClewHandlerScanner.HAS_HANDLERS);
+    }
+  }
+}

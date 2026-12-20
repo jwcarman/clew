@@ -29,10 +29,12 @@ import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InternalError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
+import org.jwcarman.clew.engine.observe.ClewMdc;
 import org.jwcarman.clew.engine.replay.Round.PendingInput;
 import org.jwcarman.clew.model.InputRequiredResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -161,6 +163,8 @@ public final class Replay {
       executionId = payload.executionId();
       journal = payload.journal();
     }
+    // Not secret (§8.4 sends it downstream); the engine's MDC scope puts back what was there.
+    MDC.put(ClewMdc.EXECUTION_ID, executionId);
     InputResponses responses = InputResponses.parse(request.params());
     RequestMeta meta = ctx.meta();
     return new Round(

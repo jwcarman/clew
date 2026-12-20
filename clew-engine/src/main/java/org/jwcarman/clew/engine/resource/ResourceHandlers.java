@@ -22,6 +22,7 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
@@ -124,7 +125,24 @@ public final class ResourceHandlers {
               : VisibleList.of(
                   templatesResult, "resourceTemplates", templateInvokers, ctx.identity());
         });
-    registry.register(READ_METHOD, this::read);
+    registry.register(
+        READ_METHOD,
+        MethodHandler.withTarget(
+            this::read,
+            (params, ctx) -> {
+              // The entry read chooses for this caller; if the caller may see none, the entry it
+              // was refused, so the refusal is still observed and audited. Only the observation
+              // names it: the response is the unknown-resource error either way.
+              JsonNode uri = params == null ? null : params.get("uri");
+              if (uri == null || !uri.isString()) {
+                return Optional.empty();
+              }
+              String requested = uri.asString();
+              return resources
+                  .resolve(requested, invoker -> invoker.permits(ctx.identity()))
+                  .or(() -> resources.resolve(requested, _ -> true))
+                  .map(ResourceMatch::target);
+            }));
   }
 
   private ListResourcesResult listResourcesResult() {

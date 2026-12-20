@@ -73,6 +73,45 @@ class TaskJsonTest {
   }
 
   @Test
+  void a_float_free_tree_is_written_without_copying() {
+    ObjectNode tree = JSON.createObjectNode();
+    tree.put("name", "Ada").put("count", 3);
+    tree.putArray("steps").add("one").addObject().set("price", DecimalNode.valueOf(BigDecimal.TEN));
+
+    assertThat(TaskJson.exact(tree)).isSameAs(tree);
+  }
+
+  @Test
+  void a_tree_holding_a_float_is_copied() {
+    ObjectNode tree = JSON.createObjectNode();
+    tree.putArray("steps").add("one").addObject().put("price", 1.5);
+
+    JsonNode exact = TaskJson.exact(tree);
+
+    assertThat(exact).isNotSameAs(tree);
+    assertThat(exact.get("steps").get(1).get("price").isBigDecimal()).isTrue();
+  }
+
+  @Test
+  void nan_and_infinity_round_trip_as_strings() {
+    ArrayNode tree =
+        JSON.createArrayNode()
+            .add(Double.NaN)
+            .add(Double.POSITIVE_INFINITY)
+            .add(Float.NEGATIVE_INFINITY);
+
+    String text = TaskJson.write(tree);
+    JsonNode read = TaskJson.read(text);
+
+    assertThat(text).isEqualTo("[\"NaN\",\"Infinity\",\"-Infinity\"]");
+    assertThat(read.get(0).asString()).isEqualTo("NaN");
+    assertThat(read.get(1).asString()).isEqualTo("Infinity");
+    assertThat(read.get(2).asString()).isEqualTo("-Infinity");
+    assertThat(read.get(0).isString()).isTrue();
+    assertThat(TaskJson.write(read)).isEqualTo(text);
+  }
+
+  @Test
   void scalars_and_nulls_round_trip() {
     assertThat(TaskJson.read(TaskJson.write(JSON.nullNode())).isNull()).isTrue();
     assertThat(TaskJson.read(TaskJson.write(JSON.getNodeFactory().stringNode("a"))).asString())

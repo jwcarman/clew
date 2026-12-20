@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
+import org.springframework.aot.AotDetector;
 import org.springframework.beans.factory.support.GenericBeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -220,6 +221,27 @@ class ClewHandlerScannerEdgeTest {
                   }));
 
       assertThat(warned).isEmpty();
+    }
+  }
+
+  @Nested
+  class Under_aot {
+
+    @Test
+    void only_beans_marked_at_build_time_are_scanned() {
+      GenericBeanDefinition marked = new GenericBeanDefinition();
+      marked.setBeanClass(RepeatingEcho.class);
+      marked.setAttribute(ClewHandlerScanner.HAS_HANDLERS, Boolean.TRUE);
+      runner
+          .withSystemProperties(AotDetector.AOT_ENABLED + "=true")
+          .withBean(Greeter.class)
+          .withInitializer(context -> register(context, "echo", marked))
+          .run(context -> {
+            ToolRegistry tools = context.getBean(ToolRegistry.class);
+
+            assertThat(tools.find("echo")).isPresent();
+            assertThat(tools.find(GREET)).isEmpty();
+          });
     }
   }
 }

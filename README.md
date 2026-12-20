@@ -34,8 +34,12 @@ safely. Long-running tasks (the `io.modelcontextprotocol/tasks` extension) run o
 the default in-memory store, or on many nodes with a Redis or JDBC store (see
 [Durable tasks](#durable-tasks)). With `clew-oauth2` the endpoint is an OAuth2 resource server (see
 [Securing a server](#securing-a-server)). Caps bound the active tasks per owner and in all, never passed on
-one node; still put task tools behind authentication or rate limiting. The other pieces of the
-roadmap are still to come.
+one node; still put task tools behind authentication or rate limiting. Requests, task rounds and
+steps are Micrometer observations, with MDC keys in the logs, and Actuator gains a task store
+health check, an info contributor and audit events (see [Observability](#observability) and
+[Health, info and audit](#health-info-and-audit)). A clew server builds as a GraalVM native image,
+over HTTP or stdio (see [Native image](#native-image)). The other pieces of the roadmap are still
+to come.
 
 ## Modules
 
@@ -51,7 +55,7 @@ roadmap are still to come.
 | `clew-streamable-http-spring-boot-starter` | The one dependency to add for a server over HTTP; it brings Spring MVC on Tomcat |
 | `clew-stdio-spring-boot-starter` | The one dependency to add for a server a client launches over stdio |
 | `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |
-| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL, MariaDB and H2, with a Liquibase changelog that migratory applies at startup and the plain schema scripts; public API: `JdbcTaskStore` |
+| `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL, MariaDB and H2, with a reference schema script for each; public API: `JdbcTaskStore` |
 | `clew-oauth2` | OAuth2 resource server for the HTTP transport: JWT bearer tokens bound by audience, RFC 9728 metadata, `ClewIdentity` from the token; public API: `ClewOAuth2Configurer`, `ClewOAuth2Settings`, `JwtIdentityResolver` |
 | `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
 | `clew-conformance` | Conformance suite (not published) |
@@ -114,46 +118,27 @@ one node: a prefix with a non-empty `{...}` is used as it is, and any other is w
 holds all of a store's tasks; to spread tasks across a cluster, run several applications with
 different prefixes.
 
-**JDBC.** The table appears by itself. `clew-task-jdbc` brings
-[migratory](https://jwcarman.org/migratory/), which runs clew's Liquibase changelog at startup,
-before your own, on the application's `DataSource` and `spring.liquibase.*` settings. The store
-itself never runs DDL. `clew-task-jdbc` therefore brings Liquibase too, and Liquibase 5.x is
-licensed under the FSL, not Apache. Spring Boot's Liquibase, which migratory turns on, then needs a
-changelog of your own: add one (`databaseChangeLog: []` is enough) or set
-`spring.liquibase.enabled=false`; migratory runs either way. Migratory creates the table whenever
-`clew-task-jdbc` is on the classpath with a `DataSource`, even with `clew.tasks.store=memory` or
-`redis`; set `migratory.enabled=false` to stop it.
-
-**Table name.** Migratory 0.2.0 always creates `clew_task`: it does not pass
-`spring.liquibase.parameters` to its run. For another name, set `migratory.enabled=false`,
-include the changelog from your own (below), and set the changelog parameter `clew_task_table`:
+**JDBC.** The table is yours to create: clew never runs DDL. `clew-task-jdbc` ships one reference
+script per database, `org/jwcarman/clew/task/jdbc/schema-postgresql.sql`, `schema-mysql.sql`,
+`schema-mariadb.sql` or `schema-h2.sql`, to apply with Flyway, Liquibase, `spring.sql.init` or by
+hand. Each can run on every startup: it does nothing if the table exists (the PostgreSQL and H2
+scripts also add a missing index). With `spring.sql.init`:
 
 ```properties
-migratory.enabled=false
-spring.liquibase.parameters.clew_task_table=mcp_tasks
-clew.tasks.jdbc.table-name=mcp_tasks
+spring.sql.init.mode=always
+spring.sql.init.schema-locations=classpath:org/jwcarman/clew/task/jdbc/schema-postgresql.sql
 ```
 
-The parameter must equal `clew.tasks.jdbc.table-name`, and it must be letters, digits and
-underscore only: the index is named after it, and the table goes into Liquibase's default schema.
+The store is created after Spring Boot's database initialization, so a table that Flyway,
+Liquibase or `spring.sql.init` creates is there in time; a migration you run some other way (from
+a bean of your own, say) must be done before the store is created. If the table does not exist,
+startup fails naming the script for the database and `clew.tasks.jdbc.table-name`. That check
+queries the database at startup, so it must be reachable then, and it uses Spring Boot's JDBC
+module, which the JDBC starter brings.
 
-**The changelog.** `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml` has one change set
-each for PostgreSQL, MySQL, MariaDB and H2 (ids `clew-task-1-<dbms>`, author `clew`). Each
-applies the plain script beside it, so the two cannot drift. On any other database the update
-halts with a message saying so. A table of the same name that already exists, created by hand, is
-adopted: its change set is marked as ran. Only the name is checked: the table's shape is not, and
-a missing index is not created. With `migratory.enabled=false`, include the changelog
-from your own:
-
-```yaml
-databaseChangeLog:
-  - include:
-      file: org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml
-```
-
-The change sets keep the same identity either way, so switching applies nothing twice. Their
-checksums cover the scripts and the table name, so a database migrated with one table name keeps
-it.
+**Table name.** To use another name, replace `clew_task` throughout the script (the table and
+the index names) and set `clew.tasks.jdbc.table-name` (default `clew_task`; an identifier,
+optionally `schema.name`) to the same name.
 
 **The schema.** Times are epoch milliseconds, and `expires_at` is `created_at + ttl_ms`; the JSON
 columns hold `TaskJson` text. The `owner` column holds the task's owner key, `owner_hash` the
@@ -166,16 +151,11 @@ table uses `utf8mb4_0900_bin`, so that IDs, owners and keys compare exactly, as 
 databases, rather than ignoring case and accents. One MariaDB schema serves every version from
 10.6: it uses `utf8mb4_nopad_bin`, so MariaDB compares exactly like MySQL and PostgreSQL.
 
-**Without Liquibase.** Apply the plain script for your database from the `clew-task-jdbc` jar,
-`org/jwcarman/clew/task/jdbc/schema-postgresql.sql`, `schema-mysql.sql`, `schema-mariadb.sql` or
-`schema-h2.sql`, before the application starts. Then either exclude `migratory-spring-boot-starter`
-from `clew-task-jdbc`, which takes Liquibase off the classpath, or set `migratory.enabled=false` and
-`spring.liquibase.enabled=false`. To use another table name, replace `clew_task` in the script (the
-table and the start of the index name) and set `clew.tasks.jdbc.table-name` (default `clew_task`; an
-identifier, optionally `schema.name`).
-
-Each store call runs in its own transaction, so the `DataSource` must be able to hand out a
-second connection to a thread that already holds one.
+Each store call that writes runs in a transaction of its own, so a task created inside an
+application transaction is kept even if that transaction rolls back. A read, such as each
+`tasks/get` poll, is one `SELECT` outside any transaction: a caller's transaction is suspended, not joined, so it sees what
+is committed. Either way the `DataSource` must be able to hand out a second connection to a thread
+that already holds one.
 
 **Limits.** `clew.tasks.max-running` (default `256`) is the most task executions one node runs at
 once. A task created or resumed on a full node is stored without a lease; the next `tasks/get` or
@@ -313,7 +293,8 @@ bypass `System.out` and are out of the guard's reach:
 
 - **The JVM's own logging** goes to standard output by default (a class-data-sharing or AOT-cache
   warning, for example). Start the JVM with `-Xlog:disable -Xlog:all=warning:stderr`, and add
-  `-XX:+DisplayVMOutputToStderr` if you take thread dumps.
+  `-XX:+DisplayVMOutputToStderr` if you take thread dumps. These are JVM options: a native binary
+  takes none (see [Native image](#native-image)).
 - **Logback's status messages** print to standard output while logback starts, before clew runs,
   whenever a configuration file has a problem or sets `debug="true"`. Name your file
   `logback-spring.xml` (so Spring Boot loads it, and `<springProfile>` works), not `logback.xml`,
@@ -524,7 +505,7 @@ advice keep working.
 | `#variable` in an expression | The handler is listed to everyone and checked at call time, with the bound arguments |
 | No `#variable` | The check also filters lists, and runs when the call starts, before binding and schema checks |
 | Role prefix | `GrantedAuthorityDefaults` is honoured, unless you supply your own `AuthorizationManagerFactory` or expression handler |
-| Denial events | Published through your `AuthorizationEventPublisher` bean, if any. Grants are not published |
+| Denial events | Published through your `AuthorizationEventPublisher` bean, if any. Grants are not published. See [Health, info and audit](#health-info-and-audit) |
 | Your translator | A `ClewExceptionTranslator<AccessDeniedException>` of yours outranks clew's -32001 mapping |
 
 Not supported:
@@ -955,6 +936,327 @@ literally, a `@ClewResource` URI containing `${x}` is rejected as not absolute, 
 `@ClewResourceTemplate` URI template `${x}` is a literal `$` followed by the variable `{x}`, so
 startup fails for want of a parameter `x`.
 
+## Observability
+
+The engine makes Micrometer observations itself, with no clew API around them. Add Spring Boot
+Actuator (`spring-boot-starter-actuator`) and clew uses Boot's `ObservationRegistry`: the default
+handlers turn each observation into a timer, and a tracer (a Micrometer Tracing bridge) into a
+span. Without a registry nothing is observed, at no measurable cost.
+
+| Observation | One per | Span name |
+|---|---|---|
+| `mcp.server.operation.duration` | request (a SERVER span) | `{method} {target}` for `tools/call` and `prompts/get` (`tools/call get_weather`), else the method |
+| `clew.task.round` | task execution round, and the failing of an abandoned task | |
+| `clew.step` | executed step; a step replayed from the journal runs nothing and is not observed | |
+
+The names and keys follow the OpenTelemetry MCP semantic conventions, with a `clew.` prefix for
+clew's own. Low-cardinality keys, which become metric tags, are always present, with `none` when
+they do not apply, so every meter of one name has the same tag keys, as Prometheus requires:
+
+| Key | Value |
+|---|---|
+| `mcp.method.name` | The method, when registered; else `_OTHER` |
+| `gen_ai.tool.name`, `gen_ai.prompt.name` | The registered tool or prompt; a name the client made up is never a value |
+| `gen_ai.operation.name` | `execute_tool` on `tools/call` |
+| `error.type` | The JSON-RPC error code, `tool_error` for an `isError` result, or the class of an `Error` that escaped with no response |
+| `rpc.response.status_code` | The JSON-RPC error code |
+| `network.transport` | `tcp` over HTTP, `pipe` over stdio |
+| `rpc.system.name`, `jsonrpc.protocol.version` | `jsonrpc`, `2.0` |
+| `clew.task.outcome` | On `clew.task.round`: `completed`, `failed`, `cancelled`, `input_required`, `lease_lost` or `handed_off`; `none` on `clew.step` |
+
+High-cardinality keys go on spans only: `jsonrpc.request.id` (control characters removed, at most
+64 characters), `mcp.protocol.version`, `mcp.resource.uri` (sanitised the same way),
+`clew.task.id` and `clew.step.name`. `clew.task.id` is always the short task ID: the full ID is the
+bearer capability for the task, so it never appears in an observation, an MDC key or a log line.
+Session attributes (clew is stateless), the client's name and address, and argument, result and
+prompt values are never recorded.
+
+A refused call is attributed to the tool it named, since that is a registered name. A
+`tasks/cancel` that takes effect is recorded on its request (`clew.task.id`), and the round it
+stops ends `cancelled` as well. A round stopped because its lease was lost reports `lease_lost`,
+even when the reason was a cancel on another node. The first round of a task runs on its own
+thread and is not a child of the `tools/call` span that created it. A request that ends with no
+response, because the client went away, has `error.type=none`; the audit records it as
+`incomplete`.
+
+**Trace context.** A client can put `traceparent`, `tracestate` and `baggage` in the request's
+`_meta`. The request observation reads them from there, so with a tracer the client's span is the
+parent, over HTTP and stdio alike. Without them, the parent is what the tracer's propagator falls
+back to: with the OpenTelemetry bridge, the current span, which over HTTP is the server span of
+the HTTP request.
+
+**Duration buckets.** The request timer gets the semantic conventions' advisory boundaries, 0.01,
+0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120 and 300 seconds, from a `MeterFilter` bean
+named `clewOperationDurationBuckets`.
+`management.metrics.distribution.slo.mcp.server.operation.duration` wins over them. To replace
+them, declare your own `MeterFilter` bean with that name.
+
+**Your own names and keys.** Declare a `ClewRequestObservationConvention` or
+`ClewTaskObservationConvention` bean, usually extending `DefaultClewRequestObservationConvention`
+or `DefaultClewTaskObservationConvention`. `GlobalObservationConvention`, `ObservationFilter` and
+`ObservationPredicate` beans apply as Boot applies them to any observation. A task convention
+whose `getName()` returns a name renames rounds and steps alike, which is why steps carry
+`clew.task.outcome=none` too.
+
+**Turning observations off.** `management.observations.enable.*` and `ObservationPredicate` beans
+see each observation's name. `enable.mcp=false` turns off requests (`mcp.server.operation.duration`)
+only; `enable.clew=false` turns off task rounds and steps; `enable.clew.task=false` turns off rounds
+only, and `enable.clew.step=false` steps only. A task convention that renames them is switched by
+its own name. Turning off requests or rounds also turns off their audit (see
+[Health, info and audit](#health-info-and-audit)); to drop a metric only, use
+`management.metrics.enable.*`.
+
+**MDC.** While it handles a request or runs a task round, the engine sets these MDC keys, then
+restores each key's previous value. It never clears the MDC, so your keys and the tracer's
+`traceId` and `spanId` stay.
+
+| Key | Set |
+|---|---|
+| `mcp.method` | On every request |
+| `mcp.request.id` | On every request, sanitised and capped as `jsonrpc.request.id` |
+| `mcp.tool` | During a `tools/call`, and in a task round |
+| `mcp.execution.id` | During a `tools/call`, from when its execution ID is assigned, and in a task round |
+| `mcp.task.id` | In a task round, on the runner's thread: the short ID |
+
+`mcp.method` is `_OTHER` for a method that is not registered, and `mcp.tool` is set only for a
+tool the caller may use. Over stdio the keys are set on the request's own thread, as over HTTP. To
+show them in Boot's log pattern:
+
+```properties
+logging.pattern.level=%5p [%X{mcp.method:-},%X{mcp.request.id:-},%X{mcp.task.id:-}]
+```
+
+## Health, info and audit
+
+With Actuator on the classpath, clew contributes to Boot's own endpoints. None of them needs a web
+server, and each backs off to a bean of your own: one named `clewTaskStoreHealthIndicator` or
+`clewInfoContributor`.
+
+**Health.** The `clewTaskStore` contributor reads a task ID that does not exist through the store,
+so it checks that the store can read its tasks (the table, the key prefix), beside Boot's own `db`
+and `redis` connection checks. The in-memory store is always UP and is never called. The details
+hold only `store` (`memory`, `redis`, `jdbc`, or the class name of your own store). A failure is
+DOWN with `error`, the exception's class name, never its message, which can hold a JDBC URL or a
+host, since the health response is often public; the whole exception is logged at WARN, as Boot's
+own indicators log it, on every failing check. There is no timeout of clew's own: Boot bounds no
+contributor, and a hung backend hangs Boot's `db` or `redis` check too. Turn it off with
+`management.health.clewtaskstore.enabled=false`.
+
+The contributor is in no health group. Add it to the readiness group only on purpose: a store
+outage then takes every node out of the load balancer at once.
+
+```properties
+management.endpoint.health.group.readiness.include=readinessState,clewTaskStore
+```
+
+**Info.** `/actuator/info` gains `clew`: `protocolVersion`, `server` (`name`, `version`), the
+counts `tools`, `prompts`, `resources`, `resourceTemplates`, `completions` and `taskTools`,
+`transport` (`Streamable HTTP at /mcp`, `stdio`, or `engine only`), `auth` and `tasks.store`.
+Counts, never names, since the info endpoint is often public. `auth` is `oauth2` when `clew-oauth2`
+is configured and `none` otherwise; `none` means clew's OAuth2 is not in use, not that the
+endpoint is open (your own filter chain may secure it). Turn it off with
+`management.info.clew.enabled=false`.
+
+**stdio.** An application on the stdio starter has no HTTP endpoint. It can read health and info
+over JMX: set `spring.jmx.enabled=true` and
+`management.endpoints.jmx.exposure.include=health,info`.
+
+**Audit.** With an `AuditEventRepository` bean (and `management.auditevents.enabled` not false, the
+conditions of Boot's own `AuditListener`), each call and each task state change is an
+`AuditApplicationEvent`, stored in that repository. The types and keys are constants in
+`ClewAuditEvents`, the one stable type in clew's actuate package.
+
+| Type | When |
+|---|---|
+| `MCP_TOOL_CALL`, `MCP_PROMPT_GET`, `MCP_RESOURCE_READ` | A call that names a registered tool, prompt, resource or resource template; one naming nothing registered is a protocol error and is not audited |
+| `MCP_TASK_STATE` | A task became `working`, `input_required`, `completed`, `failed` or `cancelled`, reported once across the cluster by the node whose store write made the change |
+
+- **Principal:** the caller's `ClewIdentity.subject()`, or `anonymousUser` (always over stdio).
+- **Call data:** `name` (a resource's registered URI or URI template, never the expanded URI: the
+  entry that served the caller, so a hidden resource a template stands in for is never named);
+  `outcome`, one of `success`, `tool_error`, `error` (with `code`, the JSON-RPC code) and
+  `incomplete` (no response was sent: the call was cancelled or the client went away); `issuer`
+  when the identity has one.
+- **Task data:** `task` (the short ID), `tool`, `state` (the wire name) and `issuer`.
+- Never: argument values, request IDs, tokens, claims, error messages or data.
+- Each event carries the time its change happened. A task's `working` is published when its
+  request ends, which can be after its first round has published `completed`, so order a task's
+  states by timestamp.
+
+**Audit rides on the observations.** clew's audit is an `ObservationHandler`: it sees only the
+observations the registry makes. Turning off `mcp.server.operation.duration` (with
+`management.observations.enable.mcp=false`, `enable.all=false` or an `ObservationPredicate`) also
+turns off the call audit, and turning off `clew.task.round` turns off the task-state audit of
+rounds. To drop the metric and keep the audit, deny the meter instead:
+`management.metrics.enable.mcp.server.operation.duration=false`.
+
+An `isError` result is `outcome=tool_error` in the audit, a call that reached the tool and failed
+there, and `error.type=tool_error` on the observation. Neither is an infrastructure failure: a
+dashboard of `error.type` values counts tool errors and JSON-RPC errors apart.
+
+**Denials** are Spring Security's own events. Declare an `AuthorizationEventPublisher` bean and a
+call that method security refuses publishes an `AuthorizationDeniedEvent`, which Boot's
+`AuthorizationAuditListener` stores as `AUTHORIZATION_FAILURE`:
+
+```java
+@Bean
+AuthorizationEventPublisher authorizationEventPublisher(ApplicationEventPublisher publisher) {
+  return new SpringAuthorizationEventPublisher(publisher);
+}
+```
+
+The refused call is also an `MCP_TOOL_CALL` (or prompt or resource) with `outcome=error`: a record
+of the call, beside the record of the denial. Only a refused call is published, never a handler
+left out of a list.
+
+**Securing the endpoints.** With `clew-oauth2` and no filter chain of your own, clew's chain covers
+`/actuator/**` too, and Boot's management security backs off. Every Actuator endpoint then needs
+a token, and any valid MCP token, even a read-only one, can read an exposed `/actuator/auditevents`,
+which lists every caller's subject and calls. Platform health probes also need a token. Declare your
+own chain that opens what your platform probes and limits the rest to an authority. A chain of
+your own replaces clew's default one, so declare the MCP chain as well (see
+[Your own filter chain](#your-own-filter-chain)):
+
+```java
+@Bean
+@Order(1)
+SecurityFilterChain actuator(HttpSecurity http) {
+  return http.securityMatcher("/actuator/**")
+      .authorizeHttpRequests(authorize -> authorize
+          .requestMatchers("/actuator/health/**").permitAll()
+          .anyRequest().hasAuthority("SCOPE_ops"))
+      .oauth2ResourceServer(oauth2 -> oauth2.jwt(withDefaults()))
+      .build();
+}
+```
+
+## Native image
+
+A clew application builds as a GraalVM native image, over HTTP and over stdio. CI builds four images
+every week and on demand (Liberica NIK 25), not on pull requests or pushes: the conformance app, against which the full MCP
+conformance suite runs; a secured app with OAuth2, method security, validation, prompts, tasks and
+Actuator, once on JDBC and once on Redis; and a stdio app, driven as a subprocess.
+
+Contributors run the same four legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
+Node.js LTS with [mise](https://mise.jdx.dev) (never touching your mise config), builds the images,
+runs each against its tests (the redis leg starts a `redis:8-alpine` container, which needs Docker)
+and prints a table of results, test counts, build times and binary sizes. `--leg <name>` (repeatable:
+`conformance`, `jdbc`, `redis`, `stdio`) runs only some legs; `--host <ssh-host>` runs the committed
+`HEAD` on another machine, over a git bundle and a throwaway clone; `--keep` keeps the binaries (or,
+with `--host`, the remote clone). Logs are in `target/native-acceptance/`.
+
+Build with Spring Boot's `native` profile. With `spring-boot-starter-parent` as the parent:
+
+```bash
+./mvnw -Pnative native:compile
+```
+
+Without that parent, run the `spring-boot-maven-plugin`'s `process-aot` goal and the
+`native-maven-plugin`'s `compile-no-fork` goal in a profile of your own, as `clew-native-smoke`'s
+`pom.xml` does.
+
+Handlers need nothing: at build time clew registers the reflection for every handler method, its
+parameter and return types (schemas are still generated at startup, from those hints), every
+`@ClewTool(inputSchema)` file, clew's own model types, templates under `prompts/**` and the JDBC
+reference scripts (so `spring.sql.init` finds them). Method security works without
+`@EnableMethodSecurity`: clew registers Spring Security's own hints for `@bean` references in
+expressions, and each superclass and interface that declares a handler method, so an annotation
+on the interface or superclass method a handler implements is found in an image as on the JVM
+(on its class and as a meta-annotation, it needs nothing). What remains is yours:
+
+- **Types a handler names only in its body.** AOT sees a handler's signature, not its code.
+  Register these with Spring's `@RegisterReflectionForBinding` on any configuration class:
+  - elicited types (`ctx.elicit(..., Answer.class)`);
+  - step result types, including the element types of a `TypeRef` (`new TypeRef<List<Receipt>>() {}`
+    needs `Receipt`);
+  - error data you put in a `ClewToolException`, `ClewProtocolException` or `TranslatedError`.
+
+  ```java
+  @Configuration(proxyBeanMethods = false)
+  @RegisterReflectionForBinding({Answer.class, Receipt.class, Problem.class})
+  class NativeBindings {}
+  ```
+
+  A record without hints fails with GraalVM's own error, `UnsupportedFeatureError: Record components
+  not available for record class <Type>`, which names it; the server logs it at ERROR and the client
+  gets -32603. A plain class (not a record) used as error data fails silently instead: it is
+  written as `{}`.
+- **Templates outside `prompts/**`.** A native image holds only the resources registered at build
+  time. Register other paths yourself (`load` says so when a template is missing in an image):
+
+  ```java
+  @Configuration(proxyBeanMethods = false)
+  @ImportRuntimeHints(TemplateHints.class)
+  class NativeTemplates {}
+
+  class TemplateHints implements RuntimeHintsRegistrar {
+    @Override
+    public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+      hints.resources().registerPattern("templates/mcp/*.txt");
+    }
+  }
+  ```
+- **The concrete type on `@Bean` methods that return handler beans.** AOT knows a bean by the
+  declared return type of its `@Bean` method; one declared as an interface or a supertype hides the
+  handlers of the class behind it, and in an image they are not there at all.
+
+**Fixed at build time.** Spring AOT evaluates conditions when the image is built, so whatever a
+condition reads is frozen into the image: `clew.tasks.store` and which store module is present,
+`clew-oauth2`, the transport, `clew.stdio.enabled`, `spring.main.web-application-type`, the profiles
+active at build time, and your own `@Profile` and `@ConditionalOnProperty` handler beans. Build one
+image per configuration (the smoke app builds one per store, with the store's profile passed to
+`process-aot`). Setting `clew.stdio.enabled=false` on a stdio binary turns off only the stdout
+guard, which reads it at run time; the transport stays on. Profile-specific configuration files are
+still read at run time. A `${...}` placeholder in a property that a condition reads, such as
+`spring.security.oauth2.resourceserver.jwt.public-key-location`, needs a value when the image is
+built, even if a different one is used at run time.
+
+**A native stdio binary.** A client runs it as the command itself; the `-Xlog` options in
+[Serving over stdio](#serving-over-stdio) are JVM options and do not apply:
+
+```json
+{ "mcpServers": { "weather": { "command": "/path/to/weather-server" } } }
+```
+
+It answers its first request in tens of milliseconds, against about half a second on the JVM. Do
+not build a stdio binary with GraalVM's `-R:MissingRegistrationReportingMode=Warn`: its reports go
+to standard output before the guard is in place.
+
+**Spring AOT on the JVM.** With `-Dspring.aot.enabled=true`, the handler scan looks only at the
+beans AOT processing marked as holding handlers. A handler bean registered some other way, such
+as from an `ApplicationContextInitializer` or at run time, is not scanned.
+
+**Problems in other libraries.** clew ships no hints or flags for other libraries' internals. Three
+gaps showed up in our native runs; this is what our test app does about each:
+
+- **Redis (Lettuce, Netty) on JDK 25.** The image hangs on shutdown in Lettuce's event-loop threads:
+  Netty frees direct buffers through a shared arena, which a native image does not support unless
+  asked ([netty#17172](https://github.com/netty/netty/issues/17172)). `clew-native-smoke` builds
+  with `-H:+UnlockExperimentalVMOptions -H:+SharedArenaSupport` (experimental; it works on Liberica
+  NIK 25.0.5.1). Moving Netty's `CleanerJava25` to run-time initialization is refused, since Netty's
+  own metadata initializes it at build time.
+- **`authentication.name` with JWT callers.** Spring Security registers
+  `AbstractAuthenticationToken`'s public methods, but not those of the resource server's
+  `JwtAuthenticationToken`, which declares its own `getName()`. In an image, an expression such as
+  `#signer == authentication.name` fails with `EL1008E` and the call is refused. Our test app
+  registers the type:
+
+  ```java
+  @Configuration(proxyBeanMethods = false)
+  @ImportRuntimeHints(JwtAuthenticationHints.class)
+  class SecurityHints {}
+
+  class JwtAuthenticationHints implements RuntimeHintsRegistrar {
+    @Override
+    public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+      hints.reflection()
+          .registerType(JwtAuthenticationToken.class, MemberCategory.INVOKE_PUBLIC_METHODS);
+    }
+  }
+  ```
+- **Actuator's JVM metrics** log one WARN at startup, `GC notifications will not be available`,
+  since a native image has no garbage-collector MXBean. It is harmless.
+
 ## Building
 
 ```bash
@@ -964,7 +1266,8 @@ startup fails for want of a parameter `x`.
 ### Benchmarks
 
 `clew-benchmarks` holds JMH benchmarks of the request path: `tools/call` with no arguments,
-`tools/call` with a nested record argument, and `tools/list` with fifty tools. Each call builds the
+`tools/call` with a nested record argument, and `tools/list` with fifty tools, with fifty tools
+behind method-security gates, and with two hundred. Each call builds the
 request context, runs `ClewEngine.handle` and encodes the response, below the HTTP layer. They
 report the average time per call. No build phase runs them, and the module is never published.
 Build the jar, then run it:
@@ -976,7 +1279,8 @@ java -jar clew-benchmarks/target/clew-benchmarks.jar
 
 Add `-rf json -rff jmh-result.json` to write the results to a file, or `-f 1 -wi 1 -i 2 -w 2s -r 2s`
 for a quick run. Treat the numbers as a baseline on your machine, not as a promise. A workflow runs
-the benchmarks on every push to `main` and flags a slowdown.
+the benchmarks on every push to `main` that changes more than docs: it comments on a benchmark
+that is 20% slower than the last run and fails on one that is 50% slower.
 
 ## What's in a name?
 

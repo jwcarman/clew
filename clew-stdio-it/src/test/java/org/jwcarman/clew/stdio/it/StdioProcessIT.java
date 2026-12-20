@@ -15,20 +15,25 @@
  */
 package org.jwcarman.clew.stdio.it;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -39,26 +44,47 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.model.ProtocolVersion;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Runs {@link StdioTestApp} as a subprocess, with the test JVM's {@code java} and classpath, and
- * talks to it over its real standard input and output, reading standard error on the side.
+ * Runs {@link StdioTestApp} as a subprocess, with the test JVM's {@code java} and classpath or,
+ * when the system property {@code clew.stdio.binary} names one, as a native image, and talks to it
+ * over its real standard input and output, reading standard error on the side.
  */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StdioProcessIT {
 
-  private static final JsonMapper JSON = JsonMapper.builder().build();
+  /** Strict about trailing tokens, so a line with junk after its object fails to parse. */
+  private static final JsonMapper JSON =
+      JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
+
   private static final Duration DEADLINE = Duration.ofSeconds(60);
   private static final String TASKS = "io.modelcontextprotocol/tasks";
 
+  /**
+   * Names a native image of {@link StdioTestApp} to launch instead of {@code java}. The {@code
+   * native} profile sets it. It takes the image CI builds: an image built with GraalVM's Warn
+   * reporting prints its reports on standard output before the guard runs.
+   */
+  private static final String BINARY = "clew.stdio.binary";
+
   private final List<Server> servers = new ArrayList<>();
 
+  /** Ends every server's input and checks its whole standard output, whatever the test did. */
   @AfterEach
   void stopServers() {
-    servers.forEach(Server::kill);
+    try {
+      for (Server server : servers) {
+        server.closeInput();
+        assertThat(server.awaitExit()).isZero();
+      }
+    } finally {
+      servers.forEach(Server::kill);
+    }
   }
 
   private Server start(String... args) {
@@ -196,10 +222,7 @@ class StdioProcessIT {
       server.closeInput();
 
       assertThat(server.awaitExit()).isZero();
-      assertThat(server.stdout())
-          .isNotEmpty()
-          .allSatisfy(
-              line -> assertThat(JSON.readTree(line).path("jsonrpc").asString()).isEqualTo("2.0"));
+      assertThat(server.stdout()).isNotEmpty();
       assertThat(server.stderr())
           .contains("hello from a careless library")
           .contains("Started StdioTestApp")
@@ -219,6 +242,10 @@ class StdioProcessIT {
 
       assertThat(server.result(1).has("capabilities")).isTrue();
       assertThat(server.awaitExit()).isZero();
+      assertThat(server.stderr())
+          .contains("· stdio")
+          .doesNotContain("Tomcat")
+          .doesNotContain("ServletWebServerApplicationContext");
     }
 
     @Test
@@ -236,41 +263,147 @@ class StdioProcessIT {
     }
   }
 
-  /** One server subprocess, its pipes and the threads that read them. */
+  /**
+   * One server subprocess, its pipes and the threads that read them. Standard output is read as
+   * bytes and split on line feeds only; each line must be strict UTF-8 holding exactly one JSON-RPC
+   * 2.0 object, with no carriage return, byte order mark or other control character.
+   */
   private static final class Server {
 
+    private final String executable;
     private final Process process;
     private final OutputStream stdin;
     private final BlockingQueue<String> lines = new LinkedBlockingQueue<>();
     private final List<String> stdout = new ArrayList<>();
+    private final List<String> violations = new ArrayList<>();
     private final StringBuilder stderr = new StringBuilder();
     private final Thread stdoutReader;
     private final Thread stderrReader;
 
     Server(String... args) {
       List<String> command = new ArrayList<>();
-      command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
-      command.add("-XX:TieredStopAtLevel=1");
-      command.add("-cp");
-      command.add(System.getProperty("java.class.path"));
-      command.add(StdioTestApp.class.getName());
+      String binary = System.getProperty(BINARY);
+      if (binary != null) {
+        command.add(binary);
+      } else {
+        command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        command.add("-XX:TieredStopAtLevel=1");
+        command.add("-cp");
+        command.add(System.getProperty("java.class.path"));
+        command.add(StdioTestApp.class.getName());
+      }
+      executable = command.getFirst();
       command.addAll(List.of(args));
       try {
         process = new ProcessBuilder(command).start();
       } catch (IOException e) {
         throw new UncheckedIOException(e);
       }
+      checkLaunched();
       stdin = process.getOutputStream();
-      stdoutReader = read(process.getInputStream(), this::stdoutLine);
+      InputStream out = process.getInputStream();
+      stdoutReader = Thread.ofPlatform().daemon().start(() -> readStdout(out));
       stderrReader = read(process.getErrorStream(), this::stderrLine);
+    }
+
+    /** Reads standard output as bytes, one line per line feed. */
+    private void readStdout(InputStream stream) {
+      ByteArrayOutputStream line = new ByteArrayOutputStream();
+      try (stream) {
+        int b;
+        while ((b = stream.read()) != -1) {
+          if (b == '\n') {
+            stdoutLine(line.toByteArray());
+            line.reset();
+          } else {
+            line.write(b);
+          }
+        }
+      } catch (IOException _) {
+        // The process was killed; its pipes are gone.
+      }
+      if (line.size() > 0) {
+        violation("bytes after the last line feed: " + new String(line.toByteArray(), UTF_8));
+      }
+    }
+
+    private void stdoutLine(byte[] bytes) {
+      String line = decode(bytes);
+      synchronized (this) {
+        stdout.add(line);
+        lines.add(line);
+      }
+    }
+
+    /** Decodes a line as strict UTF-8, recording what is wrong with it. */
+    private String decode(byte[] bytes) {
+      try {
+        String line =
+            UTF_8
+                .newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString();
+        problem(line).ifPresent(p -> violation(p + ": " + line));
+        return line;
+      } catch (CharacterCodingException e) {
+        String line = new String(bytes, UTF_8);
+        violation("not UTF-8 (" + e.getMessage() + "): " + line);
+        return line;
+      }
+    }
+
+    /** Returns what is wrong with a line of standard output, if anything. */
+    private static Optional<String> problem(String line) {
+      if (line.isEmpty()) {
+        return Optional.of("an empty line");
+      }
+      if (line.chars().anyMatch(c -> c == '\uFEFF' || Character.isISOControl(c))) {
+        return Optional.of("a carriage return, byte order mark or control character");
+      }
+      if (!line.equals(line.strip())) {
+        return Optional.of("whitespace around the message");
+      }
+      try {
+        JsonNode message = JSON.readTree(line);
+        if (!message.isObject() || !"2.0".equals(message.path("jsonrpc").asString())) {
+          return Optional.of("not a JSON-RPC 2.0 object");
+        }
+        return Optional.empty();
+      } catch (JacksonException e) {
+        return Optional.of("not exactly one JSON value (" + e.getOriginalMessage() + ")");
+      }
+    }
+
+    private synchronized void violation(String violation) {
+      violations.add(violation);
+    }
+
+    /**
+     * Checks that the process under test is the one launched: the image when {@code
+     * clew.stdio.binary} is set, else {@code java}. {@code start()} returns after the exec, and the
+     * server waits for its input, so it is still running here.
+     */
+    private void checkLaunched() {
+      assertThat(process.info().command())
+          .as("the process under test")
+          .hasValueSatisfying(c -> assertThat(realPath(c)).isEqualTo(realPath(executable)));
+    }
+
+    private static Path realPath(String file) {
+      try {
+        return Path.of(file).toRealPath();
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
     }
 
     private static Thread read(InputStream stream, Consumer<String> sink) {
       return Thread.ofPlatform()
           .daemon()
           .start(() -> {
-            try (BufferedReader reader =
-                new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, UTF_8))) {
               String line;
               while ((line = reader.readLine()) != null) {
                 sink.accept(line);
@@ -281,11 +414,6 @@ class StdioProcessIT {
           });
     }
 
-    private synchronized void stdoutLine(String line) {
-      stdout.add(line);
-      lines.add(line);
-    }
-
     private synchronized void stderrLine(String line) {
       stderr.append(line).append('\n');
     }
@@ -294,13 +422,17 @@ class StdioProcessIT {
       return List.copyOf(stdout);
     }
 
+    synchronized List<String> violations() {
+      return List.copyOf(violations);
+    }
+
     synchronized String stderr() {
       return stderr.toString();
     }
 
     void send(String line) {
       try {
-        stdin.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+        stdin.write((line + "\n").getBytes(UTF_8));
         stdin.flush();
       } catch (IOException e) {
         throw new UncheckedIOException(e);
@@ -355,6 +487,7 @@ class StdioProcessIT {
             .isTrue();
         stdoutReader.join(DEADLINE);
         stderrReader.join(DEADLINE);
+        assertThat(violations()).as("standard output carries only JSON-RPC lines").isEmpty();
         return process.exitValue();
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();

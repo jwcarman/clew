@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.math.BigDecimal;
 import java.util.Objects;
+import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.cfg.JsonNodeFeature;
@@ -38,13 +39,14 @@ public final class TaskJson {
 
   /**
    * Neither the application mapper nor the HTTP wire mapper: it reads floats as {@code BigDecimal}
-   * and keeps their trailing zeros.
+   * and keeps their trailing zeros, and writes NaN and the infinities as strings.
    */
   private static final JsonMapper MAPPER =
       JsonMapper.builder()
           .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
           .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
           .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
+          .enable(JsonWriteFeature.WRITE_NAN_AS_STRINGS)
           .build();
 
   private TaskJson() {}
@@ -77,18 +79,39 @@ public final class TaskJson {
   }
 
   /**
-   * A copy of {@code tree} with every float node as a {@code BigDecimal} node, so the first write
-   * already has the form every later round gives it.
+   * {@code tree} with every float node as a {@code BigDecimal} node, so the first write already has
+   * the form every later round gives it: a copy if the tree holds a float node, else {@code tree}
+   * itself, so a float-free tree (a journal of strings and integers, say) is not copied.
    */
-  private static JsonNode exact(JsonNode tree) {
+  static JsonNode exact(JsonNode tree) {
+    return holdsFloat(tree) ? decimalCopy(tree) : tree;
+  }
+
+  /** Whether {@code tree} is, or holds at any depth, a double or float node. */
+  private static boolean holdsFloat(JsonNode tree) {
+    if (tree.isDouble() || tree.isFloat()) {
+      return true;
+    }
+    if (tree.isContainer()) {
+      for (JsonNode child : tree.values()) {
+        if (holdsFloat(child)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** A copy of {@code tree} with every finite float node as a {@code BigDecimal} node. */
+  private static JsonNode decimalCopy(JsonNode tree) {
     if (tree instanceof ObjectNode object) {
       ObjectNode copy = MAPPER.createObjectNode();
-      object.properties().forEach(entry -> copy.set(entry.getKey(), exact(entry.getValue())));
+      object.properties().forEach(entry -> copy.set(entry.getKey(), decimalCopy(entry.getValue())));
       return copy;
     }
     if (tree instanceof ArrayNode array) {
       ArrayNode copy = MAPPER.createArrayNode();
-      array.forEach(element -> copy.add(exact(element)));
+      array.forEach(element -> copy.add(decimalCopy(element)));
       return copy;
     }
     if (tree instanceof DoubleNode number && Double.isFinite(number.doubleValue())) {

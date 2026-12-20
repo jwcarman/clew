@@ -53,10 +53,10 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A {@link TaskStore} in a relational database. Each task is one row, with a column for each part
- * of the task; the schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2 ship in
- * this module as {@code org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, applied by the
- * Liquibase changelog beside them, which migratory runs at startup (or the application includes in
- * its own changelog). The store never runs DDL itself.
+ * of the task. The table must exist: the store never runs DDL. Reference scripts for PostgreSQL,
+ * MySQL 8.0 or later, MariaDB 10.6 or later and H2 ship in this module as {@code
+ * org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, for the application to apply with Flyway,
+ * Liquibase, {@code spring.sql.init} or by hand.
  *
  * <p>Every operation is one conditional {@code UPDATE} that checks its guard in its {@code WHERE}
  * clause and sets only the columns its effect changes: a lease renewal writes the lease and leaves
@@ -64,10 +64,13 @@ import tools.jackson.databind.node.ObjectNode;
  * the guard held. An operation that returns the task reads it back afterwards, in the same
  * transaction.
  *
- * <p>Each call runs in a new transaction of its own, on a transaction manager the store owns, so a
- * task created inside an application's transaction is stored even if that transaction rolls back.
- * The data source must therefore be able to hand out a second connection to a thread that already
- * holds one.
+ * <p>Each call that writes runs in a new transaction of its own, on a transaction manager the store
+ * owns, so a task created inside an application's transaction is stored even if that transaction
+ * rolls back. {@link #get} is one {@code SELECT} outside any transaction the store or the calling
+ * thread begins, so a poll pays no transaction round trips and sees what is committed (on a pool
+ * that hands out connections with autocommit off, the driver's implicit transaction remains). The
+ * data source must therefore be able to hand out a second connection to a thread that already holds
+ * one.
  *
  * <p>A task whose ttl is up, by the store's clock, reads as absent. Expired rows are deleted after
  * a successful {@link #create}, at most once a minute, in a transaction of their own; that only
@@ -89,6 +92,7 @@ public final class JdbcTaskStore implements TaskStore {
   private final JdbcTaskStatements sql;
   private final JdbcTemplate jdbc;
   private final TransactionTemplate transactions;
+  private final TransactionTemplate reads;
   private final Clock clock;
   private final AtomicReference<Instant> lastSweep;
 
@@ -107,9 +111,26 @@ public final class JdbcTaskStore implements TaskStore {
     Objects.requireNonNull(dataSource, "dataSource");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.jdbc = new JdbcTemplate(dataSource);
-    this.transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+    DataSourceTransactionManager manager = new DataSourceTransactionManager(dataSource);
+    this.transactions = new TransactionTemplate(manager);
     this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    this.reads = new TransactionTemplate(manager);
+    this.reads.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
     this.lastSweep = new AtomicReference<>(clock.instant());
+  }
+
+  /**
+   * The statement that reads no row of the table: it fails if the table cannot be queried. It is
+   * for a startup check that the table exists, built from the same validated identifier as the
+   * store's own statements.
+   *
+   * @param tableName the table, as {@code name} or {@code schema.name}
+   * @return the SQL, to be run with no parameters
+   * @throws IllegalArgumentException if the table name is not a plain or schema-qualified
+   *     identifier
+   */
+  public static String probe(String tableName) {
+    return new JdbcTaskStatements(tableName).probe;
   }
 
   /**
@@ -132,10 +153,19 @@ public final class JdbcTaskStore implements TaskStore {
     return initial;
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>One {@code SELECT} outside any transaction: a calling thread's transaction is suspended, not
+   * joined, so the read sees what other transactions committed, never a snapshot the caller's
+   * transaction holds.
+   */
   @Override
   public Optional<TaskRecord> get(String taskId) {
     Objects.requireNonNull(taskId, TASK_ID_ARG);
-    return inTransaction(() -> read(sql.selectLive, text(taskId), millis(clock.instant())));
+    Instant now = clock.instant();
+    return Objects.requireNonNull(
+        reads.execute(_ -> read(sql.selectLive, text(taskId), millis(now))), "result");
   }
 
   @Override

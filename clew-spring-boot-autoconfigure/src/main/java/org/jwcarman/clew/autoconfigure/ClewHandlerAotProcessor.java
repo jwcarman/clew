@@ -1,0 +1,197 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.autoconfigure;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Type;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
+import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewTool;
+import org.springframework.aot.generate.GenerationContext;
+import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
+import org.springframework.aot.hint.ExecutableMode;
+import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.beans.factory.aot.BeanRegistrationAotContribution;
+import org.springframework.beans.factory.aot.BeanRegistrationAotProcessor;
+import org.springframework.beans.factory.aot.BeanRegistrationCode;
+import org.springframework.beans.factory.aot.BeanRegistrationCodeFragments;
+import org.springframework.beans.factory.aot.BeanRegistrationCodeFragmentsDecorator;
+import org.springframework.beans.factory.support.RegisteredBean;
+import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.core.GenericTypeResolver;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.javapoet.CodeBlock;
+
+/**
+ * Registers, at build time, the reflection a native image needs to run the handlers {@link
+ * ClewHandlerScanner} will find on a bean: the scanner discovers handlers by reflection at startup,
+ * and methodical invokes them, Jackson binds their arguments and results, and victools reads their
+ * types to generate the schemas (design §13, plan Decision 1).
+ *
+ * <p>For each handler method of the bean's user class, as {@link ClewHandlerScanner#handlerMethods}
+ * finds them:
+ *
+ * <ul>
+ *   <li>an {@code INVOKE} hint on the method;
+ *   <li>binding hints ({@link BindingReflectionHintsRegistrar}) for each parameter type and the
+ *       return type, resolved against the user class, so a handler inherited from {@code Base<T>}
+ *       gets {@code T}'s binding. A {@link ClewContext} is not bound from JSON, so it gets none;
+ *   <li>a resource hint for a {@code @ClewTool(inputSchema)} file;
+ *   <li>a type hint on each superclass and interface that declares a method the handler overrides
+ *       or implements. Method security finds an annotation there through that type's declared
+ *       methods, which a native image lists only for a registered type; without the hint the
+ *       annotation is not found, and the handler admits every caller. Spring registers a bean's
+ *       interfaces for the same reason, but not its superclasses.
+ * </ul>
+ *
+ * <p>It also marks the bean's generated definition with {@link ClewHandlerScanner#HAS_HANDLERS}, so
+ * the scanner, running from the generated code, introspects only the marked beans: in a native
+ * image the other beans' methods are not registered for reflection.
+ *
+ * <p>A bean with no handler methods contributes nothing. Types a handler names only in its body
+ * (elicited, step result and error data types) are the application's to register, with
+ * {@code @RegisterReflectionForBinding}.
+ */
+final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
+
+  private final BindingReflectionHintsRegistrar bindings = new BindingReflectionHintsRegistrar();
+
+  @Override
+  public BeanRegistrationAotContribution processAheadOfTime(RegisteredBean registeredBean) {
+    Class<?> userClass = registeredBean.getBeanClass();
+    List<Method> handlers = ClewHandlerScanner.handlerMethods(userClass);
+    if (handlers.isEmpty()) {
+      return null;
+    }
+    return new BeanRegistrationAotContribution() {
+      @Override
+      public BeanRegistrationCodeFragments customizeBeanRegistrationCodeFragments(
+          GenerationContext generationContext, BeanRegistrationCodeFragments codeFragments) {
+        return new MarkedAsHandlers(codeFragments);
+      }
+
+      @Override
+      public void applyTo(GenerationContext generationContext, BeanRegistrationCode code) {
+        RuntimeHints hints = generationContext.getRuntimeHints();
+        for (Method handler : handlers) {
+          register(hints, handler, userClass);
+        }
+      }
+    };
+  }
+
+  /** Writes {@link ClewHandlerScanner#HAS_HANDLERS} into the bean's generated definition. */
+  static final class MarkedAsHandlers extends BeanRegistrationCodeFragmentsDecorator {
+
+    MarkedAsHandlers(BeanRegistrationCodeFragments delegate) {
+      super(delegate);
+    }
+
+    @Override
+    public CodeBlock generateSetBeanDefinitionPropertiesCode(
+        GenerationContext generationContext,
+        BeanRegistrationCode beanRegistrationCode,
+        RootBeanDefinition beanDefinition,
+        Predicate<String> attributeFilter) {
+      RootBeanDefinition marked = new RootBeanDefinition(beanDefinition);
+      marked.setAttribute(ClewHandlerScanner.HAS_HANDLERS, Boolean.TRUE);
+      return super.generateSetBeanDefinitionPropertiesCode(
+          generationContext,
+          beanRegistrationCode,
+          marked,
+          attributeFilter.or(ClewHandlerScanner.HAS_HANDLERS::equals));
+    }
+  }
+
+  private void register(RuntimeHints hints, Method handler, Class<?> userClass) {
+    hints.reflection().registerMethod(handler, ExecutableMode.INVOKE);
+    registerDeclaringSupertypes(hints, handler, userClass);
+    Class<?>[] raw = handler.getParameterTypes();
+    Type[] types = handler.getGenericParameterTypes();
+    for (int i = 0; i < types.length; i++) {
+      // The request's ClewContext is supplied by clew, not bound from JSON.
+      if (raw[i] != ClewContext.class) {
+        bind(hints, types[i], userClass);
+      }
+    }
+    bind(hints, handler.getGenericReturnType(), userClass);
+    ClewTool tool = handler.getAnnotation(ClewTool.class);
+    if (tool != null && !tool.inputSchema().isEmpty()) {
+      // The path as the scanner reads it: from the classpath root, without a leading slash.
+      hints.resources().registerPattern(new ClassPathResource(tool.inputSchema()).getPath());
+    }
+  }
+
+  /**
+   * Registers each supertype of {@code userClass} that declares a method of the handler's name and
+   * arity, which is where method security looks for an annotation the handler inherits. Matching on
+   * arity, not parameter types, also covers a generic supertype's erased signature.
+   */
+  private static void registerDeclaringSupertypes(
+      RuntimeHints hints, Method handler, Class<?> userClass) {
+    for (Class<?> type : supertypes(userClass)) {
+      if (declares(type, handler)) {
+        hints.reflection().registerType(type);
+      }
+    }
+  }
+
+  /**
+   * Every superclass of {@code userClass} but {@code Object}, and every interface it implements,
+   * directly or through another interface: the types method security's annotation search reads.
+   * Spring's {@code ClassUtils.getAllInterfacesForClassAsSet} stops at the interfaces a class
+   * names, so an interface's own super-interfaces are followed here.
+   */
+  private static Set<Class<?>> supertypes(Class<?> userClass) {
+    Set<Class<?>> supertypes = new LinkedHashSet<>();
+    Deque<Class<?>> pending = new ArrayDeque<>();
+    pending.add(userClass);
+    while (!pending.isEmpty()) {
+      Class<?> type = pending.poll();
+      Class<?> superclass = type.getSuperclass();
+      if (superclass != null && superclass != Object.class) {
+        supertypes.add(superclass);
+        pending.add(superclass);
+      }
+      // An interface reached twice is walked twice; the set keeps it once.
+      Collections.addAll(supertypes, type.getInterfaces());
+      Collections.addAll(pending, type.getInterfaces());
+    }
+    return supertypes;
+  }
+
+  private static boolean declares(Class<?> type, Method handler) {
+    for (Method method : type.getDeclaredMethods()) {
+      if (method.getName().equals(handler.getName())
+          && method.getParameterCount() == handler.getParameterCount()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private void bind(RuntimeHints hints, Type type, Class<?> userClass) {
+    bindings.registerReflectionHints(
+        hints.reflection(), GenericTypeResolver.resolveType(type, userClass));
+  }
+}

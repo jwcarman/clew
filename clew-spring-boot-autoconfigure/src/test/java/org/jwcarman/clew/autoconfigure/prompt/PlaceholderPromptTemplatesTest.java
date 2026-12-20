@@ -38,6 +38,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewPromptTemplate;
 import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.jwcarman.clew.engine.internal.NativeImage;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class PlaceholderPromptTemplatesTest {
@@ -353,7 +354,23 @@ class PlaceholderPromptTemplatesTest {
     void a_missing_resource_fails_naming_the_path() {
       assertThatThrownBy(() -> templates.load("prompts/nope.txt"))
           .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("prompts/nope.txt");
+          .hasMessage("Prompt template 'prompts/nope.txt' cannot be read from the classpath");
+    }
+
+    @Test
+    void in_a_native_image_a_missing_resource_says_how_to_register_it() {
+      System.setProperty(NativeImage.IMAGE_CODE, "runtime");
+      try {
+        assertThatThrownBy(() -> templates.load("templates/nope.txt"))
+            .isExactlyInstanceOf(IllegalArgumentException.class)
+            .hasMessageStartingWith(
+                "Prompt template 'templates/nope.txt' cannot be read from the classpath; a native"
+                    + " image holds only the resources registered at build time")
+            .hasMessageContaining("prompts/**")
+            .hasMessageContaining("RuntimeHintsRegistrar");
+      } finally {
+        System.clearProperty(NativeImage.IMAGE_CODE);
+      }
     }
   }
 }

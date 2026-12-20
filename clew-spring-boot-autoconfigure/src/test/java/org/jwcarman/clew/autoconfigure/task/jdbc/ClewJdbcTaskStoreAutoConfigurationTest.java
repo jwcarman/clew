@@ -21,7 +21,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -36,9 +35,10 @@ import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration;
+import org.springframework.boot.jdbc.init.DataSourceScriptDatabaseInitializer;
+import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 
@@ -53,8 +53,8 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
   private static final String STORE = "clew.tasks.store=";
   private static final String TABLE_NAME = "clew.tasks.jdbc.table-name=";
 
-  /** Boot's embedded H2, which is never queried: the store sends nothing until a task is stored. */
-  private final ApplicationContextRunner withDataSource =
+  /** Boot's embedded H2, with no table: nothing creates one. */
+  private final ApplicationContextRunner withoutTable =
       new ApplicationContextRunner()
           .withClassLoader(new DurableStoreClasses(DurableStoreClasses.JDBC))
           .withConfiguration(
@@ -62,6 +62,13 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
                   DataSourceAutoConfiguration.class,
                   ClewJdbcTaskStoreAutoConfiguration.class,
                   ClewEngineAutoConfiguration.class));
+
+  /** Boot's embedded H2, with the table created by spring.sql.init from the shipped H2 script. */
+  private final ApplicationContextRunner withDataSource =
+      withoutTable
+          .withConfiguration(AutoConfigurations.of(DataSourceInitializationAutoConfiguration.class))
+          .withPropertyValues(
+              "spring.sql.init.schema-locations=classpath:org/jwcarman/clew/task/jdbc/schema-h2.sql");
 
   private final ApplicationContextRunner withoutDataSource =
       new ApplicationContextRunner()
@@ -100,6 +107,17 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
     }
 
     @Test
+    void the_store_is_created_after_the_database_is_initialized() {
+      withDataSource.run(context -> {
+        String[] initializers =
+            context.getBeanNamesForType(DataSourceScriptDatabaseInitializer.class);
+        assertThat(initializers).hasSize(1);
+        assertThat(context.getBeanFactory().getBeanDefinition("clewTaskStore").getDependsOn())
+            .contains(initializers[0]);
+      });
+    }
+
+    @Test
     void the_table_name_defaults_to_clew_task() {
       withDataSource.run(context ->
           assertThat(context.getBean(ClewJdbcTaskStoreProperties.class).tableName())
@@ -108,7 +126,9 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
 
     @Test
     void the_table_name_binds_from_the_property() {
+      // The application's own store, so that no JDBC store looks for a table of that name.
       withDataSource
+          .withBean("ownStore", TaskStore.class, () -> new InMemoryTaskStore(Clock.systemUTC()))
           .withPropertyValues(TABLE_NAME + "clew.tasks")
           .run(context ->
               assertThat(context.getBean(ClewJdbcTaskStoreProperties.class).tableName())
@@ -134,9 +154,6 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
       withDataSource
           .withBean(Clock.class, () -> Clock.fixed(created.plusSeconds(60), ZoneOffset.UTC))
           .run(context -> {
-            new ResourceDatabasePopulator(
-                    new ClassPathResource("org/jwcarman/clew/task/jdbc/schema-h2.sql"))
-                .execute(context.getBean(DataSource.class));
             TaskRequest request =
                 new TaskRequest(
                     "slow",
@@ -162,6 +179,46 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
       withDataSource
           .withBean("ownStore", TaskStore.class, () -> own)
           .run(context -> assertThat(context.getBean(TaskStore.class)).isSameAs(own));
+    }
+  }
+
+  @Nested
+  class Without_the_table {
+
+    /** The check's own failure, which the context's startup failure wraps. */
+    private static Throwable tableFailure(AssertableApplicationContext context) {
+      Throwable failure = context.getStartupFailure();
+      while (failure != null && !(failure instanceof IllegalStateException)) {
+        failure = failure.getCause();
+      }
+      return failure;
+    }
+
+    @Test
+    void startup_fails_naming_the_script_and_the_property() {
+      withoutTable.run(context ->
+          assertThat(tableFailure(context))
+              .hasMessageContaining("The JDBC task store's table 'clew_task' does not exist")
+              .hasMessageContaining(
+                  "spring.sql.init.mode=always and spring.sql.init.schema-locations="
+                      + "classpath:org/jwcarman/clew/task/jdbc/schema-h2.sql")
+              .hasMessageContaining("clew.tasks.jdbc.table-name"));
+    }
+
+    @Test
+    void a_database_with_no_script_is_told_to_adapt_one() {
+      assertThat(JdbcTaskTable.missing("db2", "clew_task"))
+          .contains("scripts for PostgreSQL, MySQL, MariaDB and H2 only")
+          .contains("classpath:org/jwcarman/clew/task/jdbc/schema-<platform>.sql");
+    }
+
+    @Test
+    void a_store_named_by_the_property_is_checked_under_that_name() {
+      withDataSource
+          .withPropertyValues(TABLE_NAME + "mcp_tasks")
+          .run(context ->
+              assertThat(tableFailure(context))
+                  .hasMessageContaining("table 'mcp_tasks' does not exist"));
     }
   }
 

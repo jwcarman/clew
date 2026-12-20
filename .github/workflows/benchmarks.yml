@@ -16,8 +16,9 @@
 
 # Runs the JMH benchmarks of the request path on pushes to main and by hand, and keeps their history
 # on the benchmarks branch. A benchmark more than 20% slower than the last run on main comments on
-# the commit and fails the job. Shared runners are noisy, so the budget catches large regressions,
-# not drift.
+# the commit as a warning to look; one more than 50% slower also fails the job. Shared runners are
+# noisy (runs of the same code have differed by 20-27%), so only a large regression fails, and
+# drift does not. A push that changes only docs runs nothing, since it cannot move a number.
 #
 # Never run on pull_request: a fork's code must not reach the job that can push, and nothing here
 # needs a pull request's code.
@@ -27,6 +28,10 @@ on:
   push:
     branches:
       - "main"
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".superpowers/**"
   workflow_dispatch:
 
 permissions:
@@ -86,5 +91,6 @@ jobs:
           gh-pages-branch: benchmarks
           auto-push: true
           alert-threshold: '120%'
-          fail-on-alert: true
           comment-on-alert: true
+          fail-on-alert: true
+          fail-threshold: '150%'

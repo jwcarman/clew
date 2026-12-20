@@ -1,0 +1,8 @@
+org.springframework.aot.hint.RuntimeHintsRegistrar=\
+org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHints,\
+org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2RuntimeHints,\
+org.jwcarman.clew.autoconfigure.security.MethodSecurityRuntimeHints,\
+org.jwcarman.clew.autoconfigure.stdio.StdioRuntimeHints,\
+org.jwcarman.clew.autoconfigure.task.TaskStoreRuntimeHints
+org.springframework.beans.factory.aot.BeanRegistrationAotProcessor=\
+org.jwcarman.clew.autoconfigure.ClewHandlerAotProcessor

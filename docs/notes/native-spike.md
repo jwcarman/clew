@@ -1,5 +1,9 @@
 # Native spike: methodical, Specular and victools in a GraalVM native image
 
+**Superseded by M9** (`docs/superpowers/plans/2026-12-19-clew-native-observability.md`): clew now
+builds native images in CI, and the README's "Native image" section is the current guide. This
+note is the 2026-12-17 spike, kept as a record.
+
 Date: 2026-12-17. Spike source: `spike/native/` (outside the reactor).
 
 ## Question

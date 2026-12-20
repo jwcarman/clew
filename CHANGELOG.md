@@ -657,10 +657,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that shares tasks between nodes and keeps them across restarts. Each task is one row with a column
   for every part of the task; times are epoch milliseconds and the JSON trees are text. Every
   operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets only the
-  columns it changes, so a lease renewal does not rewrite the journal. Each call runs in a
+  columns it changes, so a lease renewal does not rewrite the journal. Each write runs in a
   transaction of its own, so a task created inside an application transaction is kept even if that
-  transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2
-  ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; the store never runs DDL. The `owner`
+  transaction rolls back; `get` is one `SELECT` outside any transaction, the caller's suspended.
+  The store never runs DDL. The `owner`
   column holds the task's owner, `owner_hash` the lowercase hex SHA-256 of its UTF-8 bytes (null
   when anonymous), `attributes` its attributes as JSON text, and `attempts` the count
   `clew.tasks.max-attempts` checks. Concurrent creates of one ID that deadlock on MySQL or
@@ -674,27 +674,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier, optionally
   schema-qualified). Without a `DataSource`, startup fails naming the cause unless
   `clew.tasks.store=memory`.
-- The JDBC task table is created automatically. `clew-task-jdbc` ships the Liquibase changelog
-  `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml`, with one change set each for
-  PostgreSQL, MySQL, MariaDB and H2 (ids `clew-task-1-<dbms>`, author `clew`) that applies the plain
-  script beside it, and declares it in `META-INF/migratory.properties` (name `clew-task`). It
-  depends on `migratory-spring-boot-starter`, so migratory runs the changelog at startup, before
-  the application's own, whenever `clew-task-jdbc` is on the classpath with a `DataSource`
-  (whatever `clew.tasks.store` says). `clew-task-jdbc` therefore brings Liquibase, and Liquibase
-  5.x is licensed under the FSL, not Apache. Spring Boot's Liquibase then needs an application
-  changelog (`databaseChangeLog: []` is enough) or `spring.liquibase.enabled=false`. On any other
-  database the update halts, naming the supported ones. MariaDB uses one schema for every version,
-  with `utf8mb4_nopad_bin`, so it compares exactly like MySQL and PostgreSQL. A table of the
-  same name created by hand is adopted, its change set marked as ran; only the name is checked, not
-  the table's shape, and a missing index is not created. Migratory always creates `clew_task`,
-  because it does not pass `spring.liquibase.parameters`; for another name, set
-  `migratory.enabled=false`, include the changelog from your own master changelog, and set
-  `spring.liquibase.parameters.clew_task_table` (letters, digits and underscore only, default
-  `clew_task`) to the same value as `clew.tasks.jdbc.table-name`. The change sets keep their
-  identity whether migratory or an include runs them, so switching applies nothing twice; their
-  checksums cover the scripts and the table name. Teams that use no Liquibase apply the plain
-  scripts themselves and exclude `migratory-spring-boot-starter`, or set
-  `migratory.enabled=false` and `spring.liquibase.enabled=false`.
+- The JDBC task table is the application's to create. `clew-task-jdbc` ships one reference script
+  each for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2, as
+  `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`, to apply with Flyway, Liquibase,
+  `spring.sql.init` or by hand. Each can run on every startup: it does nothing if the table
+  exists (the PostgreSQL and H2 scripts also add a missing index).
+  MariaDB uses `utf8mb4_nopad_bin` and MySQL `utf8mb4_0900_bin`, so both compare exactly, as
+  PostgreSQL and H2 do. For another table name, edit the script and set
+  `clew.tasks.jdbc.table-name` to match. The JDBC store is created after Spring Boot's database
+  initialization, and startup fails if its table does not exist, naming the script for the
+  detected database and `clew.tasks.jdbc.table-name`. `clew-task-jdbc` brings no migration tool.
 - Task store selection. `clew.tasks.store` picks the store. Unset, a store module that is the only
   durable one on the classpath is used, and otherwise the in-memory store. With both
   `clew-task-redis` and `clew-task-jdbc` present and the property unset, startup fails and says to
@@ -762,8 +751,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `data:image/...` URI of at most 64 KiB in UTF-8; at most 8 icons per handler and for the server;
   an invalid icon fails startup.
 - `clew-benchmarks`, never published: JMH benchmarks of `tools/call` and `tools/list` through
-  `ClewEngine.handle`, reporting average time per call. A workflow runs them on every push to
-  `main` and flags a slowdown.
+  `ClewEngine.handle`, reporting average time per call, with fifty and two hundred tools behind
+  method-security gates. A workflow runs them on every push to `main` that changes more than docs,
+  comments on a 20% slowdown and fails on a 50% one.
 - Jakarta Validation and Swagger `@Schema` annotations on a tool's parameters and on its argument
   and result types shape its schemas: `@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`,
   `@Positive`, `@NotBlank`, `@NotEmpty`, `@Email` and `@Pattern` become keywords. `@Schema` gives
@@ -869,3 +859,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plain token.
 - Example apps under `examples/`: http, tasks, secured and stdio, each with a README and
   requests.
+- Micrometer observations in the engine, with no clew API: `mcp.server.operation.duration` per
+  request (a SERVER span), `clew.task.round` per task execution round and `clew.step` per executed
+  step, named and keyed by the OpenTelemetry MCP semantic conventions. Low-cardinality keys are
+  always present (`none` when they do not apply); a task ID is only ever the short one. A client's
+  `traceparent`, `tracestate` and `baggage` in `_meta` make its span the parent. The engine uses
+  Boot's `ObservationRegistry`, and observes nothing without one.
+- `ClewRequestObservationConvention` and `ClewTaskObservationConvention` beans replace the default
+  names and keys.
+- The `clewOperationDurationBuckets` `MeterFilter`: the semconv advisory buckets, 0.01 to 300
+  seconds, on the request timer. A bean of that name replaces it, and Boot's `slo` property wins.
+- MDC keys `mcp.method`, `mcp.request.id`, `mcp.tool`, `mcp.execution.id` and `mcp.task.id`, set
+  around each request and task round and restored afterwards, over HTTP and stdio.
+- The `clewTaskStore` health contributor: it reads through the task store, reports `store` only,
+  and names a failure by its exception's class, never its message.
+  `management.health.clewtaskstore.enabled=false` turns it off.
+- The `info.clew` contributor: protocol version, server, handler counts (never names), transport,
+  auth and task store. `management.info.clew.enabled=false` turns it off.
+- Audit events, with an `AuditEventRepository` bean: `MCP_TOOL_CALL`, `MCP_PROMPT_GET`,
+  `MCP_RESOURCE_READ` for calls to registered targets, with `outcome` `success`, `tool_error`,
+  `error` or `incomplete`, and `MCP_TASK_STATE` for task state changes, reported once across a
+  cluster. They hold no arguments, tokens or claims. `ClewAuditEvents` holds the names.
+- GraalVM native images, over HTTP and stdio: clew registers the hints for handler methods and
+  their parameter and return types, `@ClewTool(inputSchema)` files, model types, `prompts/**`
+  templates and the JDBC scripts. Schemas are still generated at startup. Types a handler names
+  only in its body take Spring's `@RegisterReflectionForBinding`.
+- Method security in a native image without `@EnableMethodSecurity`: clew registers Spring
+  Security's hints for `@bean` references in expressions, and each superclass and interface that
+  declares a handler method, so an annotation inherited from either is enforced.
+- Under Spring AOT, the handler scan reads only the beans AOT marked as holding handlers.
+- A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, and
+  the stdio subprocess tests, each against a native image, run weekly.

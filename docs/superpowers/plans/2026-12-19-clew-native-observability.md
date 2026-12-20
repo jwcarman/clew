@@ -14,7 +14,7 @@ in CI. Each request, task round and step is a Micrometer observation, with MDC k
     (HTTP) and the `clew-stdio-it` app (stdio, Decisions 17–18). Every failure they show is
     recorded, then fixed in one task, with hints driven only by those failures.
   - Schemas are still generated at startup; the hints make that work in native (Decision 1).
-  - `.github/workflows/native.yml` runs the images on pushes to main and on dispatch.
+  - `.github/workflows/native.yml` runs the images weekly and on dispatch, through `native-acceptance.sh`.
 - **Observability** (Decision 2, per `docs/notes/observability-semconv.md`). `clew-engine` uses
   the Micrometer Observation API directly, with no clew SPI: its own contexts and
   `ObservationConvention`s, `ObservationRegistry.NOOP` by default. Autoconfigure passes in Boot's
@@ -139,9 +139,13 @@ Spring Security 7.2.1 (its `SecurityHintsRegistrar`s), Micrometer Observation (a
    - Task rounds set them on the runner's thread. The heartbeat thread sets none.
    - Over stdio the request thread is the transport's `clew-request-N` virtual thread; the same
      wrapper in `ClewEngine.handleRequest` covers it.
-5. **Hint ownership.** (updated 2026-12-19)
-   - Modules that already depend on Spring own their hints through `META-INF/spring/aot.factories`:
-     `clew-http`, `clew-oauth2`, `clew-task-jdbc` and `clew-task-redis`.
+5. **Hint ownership.** (updated 2026-12-19, after Task 5)
+   - Only `clew-task-jdbc` has its own `META-INF/spring/aot.factories`, for its SQL scripts
+     (`JdbcScriptRuntimeHints`).
+   - The OAuth2, task-store, stdio and method-security probes are registered by one registrar per
+     autoconfigure package, beside the code that probes them (`ClewOAuth2RuntimeHints`,
+     `TaskStoreRuntimeHints`, `StdioRuntimeHints`, `MethodSecurityRuntimeHints`), listed in
+     autoconfigure's `aot.factories`. `clew-http` and `clew-task-redis` need none.
    - The Spring-free modules (`clew-model`, `clew-api`, `clew-engine`, `clew-stdio`) get theirs
      from `ClewRuntimeHints` in autoconfigure. It scans `org.jwcarman.clew.model` with
      `ClassPathScanningCandidateComponentProvider`, default filters off (mocapi lesson 2), so a
@@ -165,10 +169,16 @@ Spring Security 7.2.1 (its `SecurityHintsRegistrar`s), Micrometer Observation (a
      {}`);
    - error data types put in `ClewToolException`, `ClewProtocolException` or a `TranslatedError`.
 
-   In a native image (`System.getProperty("org.graalvm.nativeimage.imagecode") != null`), a
-   Jackson `InvalidDefinitionException` for such a type, or an elicitation shape with no
-   properties, is rethrown. The new exception names the type and says to add
-   `@RegisterReflectionForBinding(<Type>.class)`.
+   (updated 2026-12-19, James, after Tasks 2–3) clew adds no error of its own for a missing
+   hint. Task 1 built one, and Task 5 deleted it: it fired for 1 of the 8 cases the Task 2
+   baseline probed, because a record without hints fails inside GraalVM with an `Error`
+   (`UnsupportedFeatureError: Record components not available for record class <Type>`), not
+   with the Jackson exception clew could catch. GraalVM's own message already names the type, and
+   the server logs it at ERROR with the request's method; the client gets `-32603`. So clew relies
+   on that message, the README's `@RegisterReflectionForBinding` section, and the native smoke
+   tests, which prove the annotation covers elicited types, steps and error data. One case stays
+   silent: a POJO (not a record) used as error data, which Jackson 3 writes as `{}` without its
+   hints; the README (Task 10) says so.
 
    6c's `ElicitationShape` also reads `getRecordComponents`, `getDeclaredConstructors`,
    constructor-parameter annotations and `getEnumConstants`. The binding hints are expected to
@@ -186,8 +196,8 @@ Spring Security 7.2.1 (its `SecurityHintsRegistrar`s), Micrometer Observation (a
      loses a nullability or an annotation keyword, or a `@RolesAllowed` gate is skipped.
    - Only names visible to clew's own class loader count, as on the JVM today; a native image has
      one loader anyway.
-9. **Native CI** is `.github/workflows/native.yml`, on `push` to main and `workflow_dispatch`
-   only. (updated 2026-12-19)
+9. **Native CI** is `.github/workflows/native.yml`, on a weekly `schedule` and `workflow_dispatch`
+   only, each leg running `./native-acceptance.sh --leg <leg>`. (updated 2026-12-19)
    - It is not on pull requests (§13). Each leg rebuilds the reactor with `-am` and an image, about
      10–12 minutes of wall clock.
    - It uses `graalvm/setup-graalvm` (pinned by SHA) with `distribution: liberica` and
@@ -224,7 +234,7 @@ Spring Security 7.2.1 (its `SecurityHintsRegistrar`s), Micrometer Observation (a
     (`native-image --version` prints `native-image 25.0.5.1`), not via SDKMAN.
     - Check with `native-image --version` before any native step.
     - If it is missing, use `mise install java@liberica-nik-openjdk25-25.0.5.1+1`, or skip local
-      native and rely on dispatching `native.yml` on the draft PR.
+      native and run `./native-acceptance.sh --host <ssh-host>` on a machine that has it.
 12. **Health is Boot's `HealthIndicator`, contributor `clewTaskStore`** (Task 8).
     (updated 2026-12-19)
     - A `ClewTaskStoreHealthIndicator` bean, only when `spring-boot-health` is on the classpath,
@@ -413,9 +423,9 @@ None of these is native or observability work.
    They are still there after the request, and clew's keys are gone. Task 6 has
    `previous_mdc_values_are_restored`.
 4. **A native app with an elicitation type, a `TypeRef` step and error data used only in a
-   handler body.** With `@RegisterReflectionForBinding` they work. Without it, the error names the
-   type. Task 1 has `a_missing_binding_hint_names_the_type` (JVM, simulating the image property).
-   Tasks 3 and 4 cover the working path natively over HTTP and stdio.
+   handler body.** With `@RegisterReflectionForBinding` they work. Without it, GraalVM's error
+   names the type (Decision 6; clew adds none). Tasks 3 and 4 cover the working path natively over
+   HTTP and stdio, and Task 3's evidence runs showed the failing path.
 5. **The Prometheus registry with tool calls that succeed, fail with `-32602` and return
    `isError`.** All three are recorded under one meter name with identical tag keys. Task 6 has
    `every_outcome_has_the_same_tag_keys`, using `SimpleMeterRegistry` plus
@@ -453,7 +463,8 @@ None of these is native or observability work.
     `engine/handler/internal/HandlerContext.java` and `engine/handler/HandlerFailures.java`
     (error data): the native-only error of Decision 6, through a new
     `engine/internal/NativeImage.java` with `static boolean inImage()` and
-    `static IllegalStateException missingBinding(Type type, Exception cause)`;
+    `static IllegalStateException missingBinding(Type type, Exception cause)` (deleted in Task 5,
+    per Decision 6's update; `inImage()` stays for the prompt-template advice);
   - `autoconfigure/prompt/PlaceholderPromptTemplates.java`: add the native advice to `load`'s
     missing-resource message.
 - Test: `.../autoconfigure/ClewHandlerAotProcessorTest.java`, `.../aot/ClewRuntimeHintsTest.java`
@@ -945,7 +956,8 @@ the type (Decision 5), plus the resources already known to be needed:
   - native:
     - if `native-image --version` works locally: the native conformance, the `jdbc` native smoke
       and the native stdio run;
-    - always: dispatch `native.yml` on the draft PR's branch, with all four legs green;
+    - always: `./native-acceptance.sh` on the Mac and `./native-acceptance.sh --host hodor` (Linux),
+      with all four legs green; `native.yml` is weekly and is not dispatched at the gate;
   - coverage ≥95% in every module;
   - a whole-branch review on Opus, one fix wave, and a re-review;
   - Sonar showing 0 issues on the draft PR;

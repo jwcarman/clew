@@ -16,6 +16,7 @@
 
 package org.jwcarman.clew.autoconfigure;
 
+import io.micrometer.observation.ObservationRegistry;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +37,9 @@ import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.observe.ClewObservations;
+import org.jwcarman.clew.engine.observe.ClewRequestObservationConvention;
+import org.jwcarman.clew.engine.observe.ClewTaskObservationConvention;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
@@ -104,14 +108,20 @@ import tools.jackson.databind.json.JsonMapper;
  * Prompt arguments, resource template variables and completion values are strings, converted by the
  * {@link StringConverter}, not by Jackson.
  *
- * <p>Exactly eight beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
- * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
- * classes for what users may rely on, since they live in internal packages), as does a {@link
- * ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code ClewHttpSettings} or
- * {@code ClewIdentityResolver} bean for the HTTP transport, and, with Spring Security, an {@code
- * IdentityAuthentications} bean. Every other bean is internal and is not an extension point: a
- * plain user bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException},
- * and a {@code @Primary} one, which Spring would silently prefer, is unsupported.
+ * <p>Observations use the application's one {@link ObservationRegistry} bean, and none without one
+ * (or with several). The duration buckets come from a separate filter, in {@code
+ * ClewMetricsAutoConfiguration}.
+ *
+ * <p>Exactly ten beans are supported overrides: a {@link ClewRequestObservationConvention} or
+ * {@link ClewTaskObservationConvention} bean names and keys the observations in place of the
+ * defaults, and a user bean of type {@link ToolRegistry}, {@link ExceptionTranslators}, {@link
+ * StringConverter} or {@link TaskStore} replaces clew's (see those classes for what users may rely
+ * on, since they live in internal packages), as does a {@link ClewPromptTemplates} bean, which
+ * swaps the prompt template engine, a {@code ClewHttpSettings} or {@code ClewIdentityResolver} bean
+ * for the HTTP transport, and, with Spring Security, an {@code IdentityAuthentications} bean. Every
+ * other bean is internal and is not an extension point: a plain user bean of another clew type
+ * fails startup with {@code NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which
+ * Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -236,12 +246,32 @@ public class ClewEngineAutoConfiguration {
     return applicationClock.getIfUnique(Clock::systemUTC);
   }
 
+  /**
+   * Where the engine reports its observations: the application's {@link ObservationRegistry} (Boot
+   * auto-configures one), or none when there is no registry bean, and the application's request and
+   * task conventions, if it declares them. Observations go to Micrometer's own handlers, so a
+   * tracer, a meter registry or an audit handler registered on the registry sees them.
+   */
+  @Bean
+  ClewObservations clewObservations(
+      ObjectProvider<ObservationRegistry> registry,
+      ObjectProvider<ClewRequestObservationConvention> requestConvention,
+      ObjectProvider<ClewTaskObservationConvention> taskConvention) {
+    ObservationRegistry found = registry.getIfUnique();
+    if (found == null) {
+      return ClewObservations.NOOP;
+    }
+    return new ClewObservations(
+        found, requestConvention.getIfAvailable(), taskConvention.getIfAvailable());
+  }
+
   /** What every round needs, whether it is a replayed request's or a task's. */
   @Bean
   Round.Services clewRoundServices(
       ClewProperties properties,
       ObjectProvider<JsonMapper> applicationMapper,
-      Environment environment) {
+      Environment environment,
+      ClewObservations observations) {
     ClewProperties.Replay replay = properties.replay();
     ReplaySettings settings = new ReplaySettings(replay.tokenTtl(), replay.maxJournalBytes());
     JsonMapper binding = binding(applicationMapper);
@@ -249,7 +279,8 @@ public class ClewEngineAutoConfiguration {
         new ElicitationShapes(binding, environment::resolveRequiredPlaceholders),
         binding,
         WIRE,
-        settings);
+        settings,
+        observations);
   }
 
   /** The codec and every round share the one wire mapper, so they agree on canonical arguments. */
@@ -360,15 +391,18 @@ public class ClewEngineAutoConfiguration {
    */
   @Bean
   ClewEngine clewEngine(
-      MethodRegistry methods, ClewHandlerScanner.Identity identity, ClewProperties properties) {
+      MethodRegistry methods,
+      ClewHandlerScanner.Identity identity,
+      ClewProperties properties,
+      ClewObservations observations) {
     if (!properties.server().includeServerInfo()) {
-      return new ClewEngine(methods);
+      return new ClewEngine(methods, null, observations);
     }
     Implementation info = identity.serverInfo();
     Implementation withoutIcons =
         new Implementation(
             info.name(), info.title(), info.version(), info.description(), info.websiteUrl(), null);
-    return new ClewEngine(methods, WIRE.valueToTree(withoutIcons));
+    return new ClewEngine(methods, WIRE.valueToTree(withoutIcons), observations);
   }
 
   @Bean
@@ -476,7 +510,7 @@ public class ClewEngineAutoConfiguration {
       ReplayKeys replayKeys,
       ObjectProvider<BannerTransport> transport,
       ApplicationContext context) {
-    BannerTransport described = transport.getIfAvailable(() -> new BannerTransport("engine only"));
+    BannerTransport described = transport.getIfAvailable(() -> BannerTransport.ENGINE_ONLY);
     return new ClewStartupBanner(
         tools, prompts, resources, completions, replayKeys, described.description(), context);
   }

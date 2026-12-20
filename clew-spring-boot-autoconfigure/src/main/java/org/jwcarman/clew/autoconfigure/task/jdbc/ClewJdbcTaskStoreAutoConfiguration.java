@@ -28,6 +28,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -36,7 +37,9 @@ import org.springframework.context.annotation.Configuration;
  * runs after Spring Boot's DataSource auto-configuration, which provides the database, and before
  * the engine's, whose in-memory store must see this one first. Without a {@link DataSource} it
  * stays out, and the engine refuses to fall back to memory unless {@code clew.tasks.store=memory}
- * asks for it. The table must exist: the store never runs DDL.
+ * asks for it. The table must exist: the store never runs DDL, and startup fails naming the script
+ * to create it with. The store is created after Spring Boot's database initialization (Flyway,
+ * Liquibase or {@code spring.sql.init}), so a table those create is found.
  */
 @AutoConfiguration(
     afterName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
@@ -57,10 +60,12 @@ public class ClewJdbcTaskStoreAutoConfiguration {
     /** The JDBC-backed task store, unless the application defines its own. */
     @Bean
     @ConditionalOnMissingBean(TaskStore.class)
+    @DependsOnDatabaseInitialization
     JdbcTaskStore clewTaskStore(
         DataSource dataSource,
         ClewJdbcTaskStoreProperties properties,
         ObjectProvider<Clock> applicationClock) {
+      JdbcTaskTable.require(dataSource, properties.tableName());
       return new JdbcTaskStore(
           dataSource, properties.tableName(), ClewEngineAutoConfiguration.clock(applicationClock));
     }

@@ -17,14 +17,18 @@ package org.jwcarman.clew.autoconfigure.security;
 
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Role;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.aot.hint.PrePostAuthorizeHintsRegistrar;
+import org.springframework.security.aot.hint.SecurityHintsRegistrar;
 import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
 
 /**
@@ -40,7 +44,10 @@ import org.springframework.security.authorization.method.PreAuthorizeAuthorizati
  *       for every task run, unless the application (or clew-oauth2's auto-configuration) has one;
  *   <li>a {@link ClewExceptionTranslator} that answers an {@link AccessDeniedException} with -32001
  *       {@code Forbidden}, at the lowest precedence, so an application's translator for the same
- *       type wins.
+ *       type wins;
+ *   <li>Spring Security's own {@link PrePostAuthorizeHintsRegistrar}, which registers at build time
+ *       the beans a {@code @PreAuthorize} or {@code @PostAuthorize} expression names ({@code
+ *       @policy.open()}), so a native image can call them.
  * </ul>
  *
  * Without Spring Security the scanner gives every handler an open gate. It runs after clew-oauth2's
@@ -69,5 +76,17 @@ public class ClewMethodSecurityAutoConfiguration {
   @Order(Ordered.LOWEST_PRECEDENCE)
   ClewExceptionTranslator<AccessDeniedException> clewAccessDeniedTranslator() {
     return new AccessDeniedTranslator();
+  }
+
+  /**
+   * Spring Security declares this registrar only under {@code @EnableMethodSecurity}, which clew
+   * does not require. Without it, a native image cannot call a bean an expression names, and the
+   * call fails with an {@code Error}. It is static, as Spring's is, so asking for it at build time
+   * creates nothing else. With {@code @EnableMethodSecurity} both run, and register the same hints.
+   */
+  @Bean
+  @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+  static SecurityHintsRegistrar clewPrePostAuthorizeHints() {
+    return new PrePostAuthorizeHintsRegistrar();
   }
 }

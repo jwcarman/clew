@@ -24,7 +24,10 @@ import java.util.List;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.engine.task.TaskStore;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -60,6 +63,28 @@ public class MultiNodeApp {
 
   /** The property that names this node; the tools count their runs under it. */
   public static final String NODE_ID = "clew.tasks.node-id";
+
+  /**
+   * The property that puts this node's task store behind a {@link StallingTaskStore}, so its lease
+   * renewals wait at its {@value Probe#RENEWAL} gate.
+   */
+  public static final String STALLED_RENEWALS = "multinode.stalled-renewals";
+
+  /** Static, so the post-processor is in place before the task store is created. */
+  @Bean
+  @ConditionalOnProperty(STALLED_RENEWALS)
+  static BeanPostProcessor stalledRenewals(Environment environment) {
+    return new StallRenewals(environment.getRequiredProperty(NODE_ID));
+  }
+
+  /** Puts the task store behind a {@link StallingTaskStore}. */
+  private record StallRenewals(String node) implements BeanPostProcessor {
+
+    @Override
+    public Object postProcessAfterInitialization(Object bean, String beanName) {
+      return bean instanceof TaskStore store ? new StallingTaskStore(node, store) : bean;
+    }
+  }
 
   @Bean
   Tools tools(Environment environment, ObjectProvider<SecurityContextHolderStrategy> holders) {
@@ -183,6 +208,19 @@ public class MultiNodeApp {
             Probe.sawOwner(node, SECURED_STEP, caller == null ? null : caller.getName());
             return Probe.ranThroughGate(node, SECURED_STEP);
           });
+    }
+
+    @ClewTool(description = "Runs one step, which waits at its node's own gate, and names the node")
+    @ClewTask
+    public String zombie(ClewContext ctx) {
+      return ctx.step("zombie", String.class, () -> Probe.ranThroughOwnGate(node, "zombie"));
+    }
+
+    @ClewTool(description = "Runs one step, which waits at its gate; a lost run fails the task")
+    @ClewTask(onTakeover = TakeoverPolicy.FAIL)
+    public String unrepeatable(ClewContext ctx) {
+      return ctx.step(
+          "unrepeatable", String.class, () -> Probe.ranThroughGate(node, "unrepeatable"));
     }
 
     @ClewTool(description = "Runs one step at once")

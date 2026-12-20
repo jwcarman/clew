@@ -23,12 +23,21 @@ import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 
 /**
  * The tools the conformance suite's tasks scenarios call, by the names the suite expects. Each
  * {@link ClewTask} tool becomes a task at its first {@link ClewContext#step step}, so any input it
  * asks for after that step is answered through {@code tasks/update}.
+ *
+ * <p>The answer records are named only in the handlers' bodies, so a native image binds them only
+ * through {@code @RegisterReflectionForBinding}.
  */
+@RegisterReflectionForBinding({
+  ConformanceTasks.Name.class,
+  ConformanceTasks.Confirm.class,
+  ConformanceTasks.Answer.class
+})
 public class ConformanceTasks {
 
   /** How long {@code failing_job} works before it fails, in milliseconds. */

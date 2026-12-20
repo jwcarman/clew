@@ -33,7 +33,8 @@ import org.springframework.security.core.context.SecurityContextImpl;
 /**
  * The method-security gates, built as Spring Boot builds them: the auto-configuration in a bare
  * application context, with an {@link IdentityAuthentications} that gives every caller the {@code
- * SCOPE_read} authority.
+ * SCOPE_read} authority and the {@code agent} role, and the {@code policy} bean ({@link
+ * FixturePolicy}) that expressions reference.
  *
  * <p>The caller's authentication is either rebuilt from its identity on every use ({@link
  * #rebuilding()}, which is a task run, or a transport that sets no authentication) or already in
@@ -44,9 +45,12 @@ final class SpringSecurityFixtures implements AutoCloseable {
   /** The caller of every guarded request. */
   static final ClewIdentity CALLER = new ClewIdentity(null, "alice", null);
 
+  /** What the caller is granted: the read scope, and the role of the JSR-250 fixtures. */
+  private static final String[] AUTHORITIES = {"SCOPE_read", "ROLE_agent"};
+
   private static final Authentication AUTHENTICATION =
       UsernamePasswordAuthenticationToken.authenticated(
-          "alice", null, AuthorityUtils.createAuthorityList("SCOPE_read"));
+          "alice", null, AuthorityUtils.createAuthorityList(AUTHORITIES));
 
   private final AnnotationConfigApplicationContext context =
       new AnnotationConfigApplicationContext();
@@ -56,6 +60,7 @@ final class SpringSecurityFixtures implements AutoCloseable {
         "benchmarkIdentities",
         IdentityAuthentications.class,
         () -> SpringSecurityFixtures::rebuilt);
+    context.registerBean("policy", FixturePolicy.class, () -> new FixturePolicy(true));
     if (holder != null) {
       context.registerBean("benchmarkHolder", SecurityContextHolderStrategy.class, holder);
     }
@@ -66,7 +71,7 @@ final class SpringSecurityFixtures implements AutoCloseable {
   /** Builds the caller's token afresh, as a rebuild from the identity does. */
   private static Authentication rebuilt(ClewIdentity identity) {
     return UsernamePasswordAuthenticationToken.authenticated(
-        identity.subject(), null, AuthorityUtils.createAuthorityList("SCOPE_read"));
+        identity.subject(), null, AuthorityUtils.createAuthorityList(AUTHORITIES));
   }
 
   /** Gates whose caller has no authentication in the holder, so each use rebuilds it. */
