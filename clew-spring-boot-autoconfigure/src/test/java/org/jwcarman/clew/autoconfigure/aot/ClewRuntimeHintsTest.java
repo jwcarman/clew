@@ -204,6 +204,23 @@ class ClewRuntimeHintsTest {
   }
 
   @Nested
+  class Introspected_names {
+
+    @Test
+    void every_introspected_name_has_its_declared_methods_registered() {
+      assertThat(ClewRuntimeHints.introspectedNames())
+          .isNotEmpty()
+          .allSatisfy(name ->
+              assertThat(hints())
+                  .as(name)
+                  .matches(
+                      REFLECTION
+                          .onType(TypeReference.of(name))
+                          .withMemberCategory(MemberCategory.INVOKE_DECLARED_METHODS)));
+    }
+  }
+
+  @Nested
   class Swagger_schema {
 
     @Test

@@ -128,6 +128,11 @@ class NativeSmokeIT {
     }
 
     @Test
+    void a_post_filter_keeps_only_matching_entries() {
+      scenarios().assertAPostFilterKeepsOnlyMatchingEntries();
+    }
+
+    @Test
     void a_jsr250_tool_is_refused_at_call_time() {
       scenarios().assertAJsr250ToolIsRefusedAtCallTime();
     }

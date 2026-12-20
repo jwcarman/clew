@@ -308,6 +308,14 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor) {
     assertThat(text(result(callTool(READ, "whoami", Map.of())))).isEqualTo(SUBJECT);
   }
 
+  void assertAPostFilterKeepsOnlyMatchingEntries() {
+    JsonNode listed = result(callTool(READ_WRITE, "my_authorities", Map.of()));
+
+    assertThat(listed.toString())
+        .contains("PERM_smoke:read", "PERM_smoke:write")
+        .doesNotContain("internal");
+  }
+
   void assertATaskRunRebuildsTheJwtCaller() {
     JsonNode created = result(callTool(READ_WRITE, "seal", Map.of()));
     assertThat(created.path(RESULT_TYPE).asString()).as(created.toString()).isEqualTo("task");

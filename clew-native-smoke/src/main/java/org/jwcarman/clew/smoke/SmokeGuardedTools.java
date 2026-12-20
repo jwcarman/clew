@@ -18,12 +18,15 @@ package org.jwcarman.clew.smoke;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.security.RolesAllowed;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PostFilter;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -62,6 +65,22 @@ public class SmokeGuardedTools {
   @ClewTool(description = "Returns the caller's subject")
   public String whoami(ClewContext ctx) {
     return ctx.identity().subject();
+  }
+
+  /**
+   * Filtered on the way out: Spring clears and refills the list, so it is a new mutable one. The
+   * unprefixed entry is there for the filter to drop.
+   */
+  @PostFilter("filterObject.startsWith('PERM_')")
+  @ClewTool(description = "Lists the caller's authorities")
+  public List<String> myAuthorities() {
+    List<String> names = new ArrayList<>();
+    names.add("internal");
+    SecurityContextHolder.getContext()
+        .getAuthentication()
+        .getAuthorities()
+        .forEach(authority -> names.add(authority.getAuthority()));
+    return names;
   }
 
   /** JSR-250, for a role no token has. */

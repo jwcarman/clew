@@ -30,4 +30,9 @@ public final class ProbedNames {
   public static List<String> all() {
     return ClewRuntimeHints.probedNames();
   }
+
+  /** Returns every class name the native hints register with its declared methods readable. */
+  public static List<String> introspected() {
+    return ClewRuntimeHints.introspectedNames();
+  }
 }
