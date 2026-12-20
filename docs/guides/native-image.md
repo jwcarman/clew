@@ -36,8 +36,8 @@ parameter and return types (schemas are still generated at startup, from those h
 reference scripts (so `spring.sql.init` finds them). Method security works through
 your `@EnableMethodSecurity` proxies, which Spring AOT builds, and Spring registers its own hints
 for `@bean` references in expressions. clew registers each superclass and interface that declares
-a handler method, so an annotation on the interface or superclass method a handler implements is
-found in an image as on the JVM
+a handler method, so a method-security annotation (`@PreAuthorize` and its siblings) on the
+interface or superclass method a handler implements is found in an image as on the JVM
 (on its class and as a meta-annotation, it needs nothing). What remains is yours:
 
 - **Types a handler names only in its body.** AOT sees a handler's signature, not its code.

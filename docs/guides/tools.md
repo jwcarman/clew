@@ -196,8 +196,9 @@ public Booking book(
 `format` and `pattern`. `@Schema` gives `title`, `description`, `examples`, inclusive and
 exclusive bounds, `multipleOf`, `minLength`, `maxLength`, `format`, `pattern`, allowable values
 and `default`, and `@ArraySchema` gives `minItems`, `maxItems` and `uniqueItems`. A parameter and a
-record component get the same keywords from the same annotations. Neither jar is a dependency of
-clew: add the ones you use.
+record component get the same keywords from the same annotations. Swagger's `@Schema` comes with
+clew; Jakarta Validation does not: add `jakarta.validation:jakarta.validation-api` (Spring Boot
+manages its version) if you use its annotations.
 
 - `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
   is written `"pattern": "^(?:[A-Z]{3})$(?![\\s\\S])"`, so `"xxABCxx"` and `"ABC\n"` are rejected.

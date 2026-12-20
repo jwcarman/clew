@@ -382,10 +382,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     be positive);
   - `clew.replay.max-journal-size`: the largest journal a round may build (default 64KB, must be
     positive, at most 2147483647 bytes).
-- A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
-  against clew on the JVM. Every scenario of its active suite passes and none is listed as an
-  expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'
-  remaining gaps and their reasons are in the module's README.
+- A conformance app and script that run the official MCP conformance suite (0.2.0) against clew
+  on the JVM. Scenarios that need deprecated features (sampling, roots, logging) are listed in
+  `expected-failures.yaml` with their reasons; see the module's README.
 - A startup banner, logged once at INFO when the application has started (before its runners, so
   with or without a web server, and over stdio), as a single log event: a header line with the
   clew version, the MCP version and the transport (`Streamable HTTP at /mcp`, `stdio`, or
@@ -795,8 +794,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `DOTALL` as `(?i:`, `(?m:` and `(?s:`; `UNIX_LINES`, `COMMENTS` or `CANON_EQ` fail startup
   naming the tool; a flag's modifier group is ES2025 syntax, which older ECMA engines (Node 22 and
   below) reject. A `@Schema(pattern)` stays unanchored, as OpenAPI means it. The annotations
-  are metadata only: no Bean Validation provider runs, `@NotNull` leaves `required` to clew, and
-  an application without the annotation jars gets the schemas it got before.
+  are metadata only: no Bean Validation provider runs, and `@NotNull` leaves `required` to clew.
+  Without Jakarta Validation on the classpath, only `@Schema` adds keywords.
   `@Schema(requiredMode)`, `nullable` and `required`, and `@JsonProperty(isRequired)` are refused
   at startup, naming the member: the Java type alone decides what is optional.
 - `Map<String, V>` schemas describe `V` under `additionalProperties`.

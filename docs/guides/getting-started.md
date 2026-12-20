@@ -32,8 +32,11 @@ Import the BOM, then add the starter for the transport you serve:
 `clew-stdio-spring-boot-starter` serves a server a client launches as a subprocess (see
 [Transports](transports.md)). Pick one per application.
 
-`clew-api` and `clew-model` are the contract you write against, and follow semver. Every other
-module is internal.
+`clew-api` and `clew-model` are the contract you write against, and follow semver. Elsewhere, only
+the types these guides name as public are stable: the store classes (`RedisTaskStore`,
+`JdbcTaskStore`), `ClewOAuth2Configurer` and `JwtIdentityResolver`, `TaskStore` and
+`TaskStoreContract`, the override beans listed under [Configuring clew](#configuring-clew), and
+`ClewAuditEvents`. Everything else is internal.
 
 Compile with `-parameters`, which Spring Boot's parent POM does, so an argument is named after its
 Java parameter. Without it, name each one with `@ClewParam(name = "...")`.

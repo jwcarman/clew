@@ -184,11 +184,6 @@ With Spring Security on the classpath, Spring's own annotations work on handlers
 annotations. Your application declares `@EnableMethodSecurity`, and Spring's proxy enforces the
 annotations when clew calls the handler.
 
-!!! warning "Upgrading from a snapshot"
-    Earlier snapshots enforced the annotations without a proxy. Add `@EnableMethodSecurity` with
-    the flags startup names. `@PreFilter`, `@PostFilter` and the post-checks on `@ClewTask` tools
-    now apply. Task runs, resumes and takeovers are checked again, with the rebuilt caller.
-
 ```java
 @Configuration
 @EnableMethodSecurity(securedEnabled = true)
