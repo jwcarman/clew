@@ -251,11 +251,18 @@ public final class ClewEngine {
               "Handler for {} already responded; engine response dropped",
               LogSafe.clientString(request.method()));
         }
-      } catch (RuntimeException e) {
-        // Nothing reached the client, so it is answered below.
+      } catch (RuntimeException | Error e) {
+        // Nothing reached the client, so it is answered below; a VirtualMachineError is rethrown
+        // once it is, and logged by the caller.
         unsent = true;
-        LOG.error(
-            "Response to request {} could not be sent", LogSafe.clientString(request.method()), e);
+        if (e instanceof VirtualMachineError fatal) {
+          error = fatal;
+        } else {
+          LOG.error(
+              "Response to request {} could not be sent",
+              LogSafe.clientString(request.method()),
+              e);
+        }
         recordError(observation, e, request);
       }
     }

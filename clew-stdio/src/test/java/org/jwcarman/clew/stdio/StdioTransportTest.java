@@ -72,6 +72,13 @@ class StdioTransportTest {
     }
   }
 
+  /** A result value whose one property fails to read with an {@link Error}. */
+  public static class Unloadable {
+    public String getValue() {
+      throw new ExceptionInInitializerError("the value's class failed to initialize");
+    }
+  }
+
   /** Set on the reader's thread; a request thread must not inherit it. */
   private static final InheritableThreadLocal<String> INHERITED = new InheritableThreadLocal<>();
 
@@ -570,6 +577,24 @@ class StdioTransportTest {
           "test/unserializable",
           (params, ctx, sink) -> WIRE.createObjectNode().putPOJO("value", new Unserializable()));
       in.line(request(1, "test/unserializable")).end();
+
+      transport().run();
+
+      assertThat(outputLines())
+          .singleElement()
+          .satisfies(response -> {
+            assertThat(response.path("id").asInt()).isEqualTo(1);
+            assertThat(response.path("error").path("code").asInt())
+                .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+          });
+    }
+
+    @Test
+    void a_result_that_fails_to_serialize_with_an_error_gets_an_internal_error() {
+      registry.register(
+          "test/unloadable",
+          (params, ctx, sink) -> WIRE.createObjectNode().putPOJO("value", new Unloadable()));
+      in.line(request(1, "test/unloadable")).end();
 
       transport().run();
 

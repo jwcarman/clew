@@ -341,6 +341,39 @@ class ClewEngineTest {
     }
 
     @Test
+    void a_virtual_machine_error_from_sending_the_result_gets_an_internal_error_and_is_rethrown() {
+      registry.register("answers", (p, ctx, s) -> NODES.objectNode());
+      ResponseSink overflowing =
+          new ResponseSink() {
+            @Override
+            public void notify(JsonRpcNotification n) {
+              sink.notify(n);
+            }
+
+            @Override
+            public void respond(JsonRpcResponse r) {
+              if (r instanceof JsonRpcResult) {
+                throw new StackOverflowError("serializing the result");
+              }
+              sink.respond(r);
+            }
+
+            @Override
+            public boolean cancelRequested() {
+              return sink.cancelRequested();
+            }
+          };
+
+      assertThatThrownBy(() -> engine.handle(request("answers"), CTX, overflowing))
+          .isExactlyInstanceOf(StackOverflowError.class)
+          .hasMessage("serializing the result");
+
+      var error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
+    }
+
+    @Test
     void a_cancelled_request_gets_no_response() {
       registry.register(
           "cancelled",

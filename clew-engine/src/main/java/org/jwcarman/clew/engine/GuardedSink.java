@@ -82,7 +82,7 @@ final class GuardedSink implements ResponseSink {
     responded.set(true);
     try {
       delegate.respond(finished);
-    } catch (RuntimeException e) {
+    } catch (RuntimeException | Error e) {
       responded.set(false);
       throw e;
     }

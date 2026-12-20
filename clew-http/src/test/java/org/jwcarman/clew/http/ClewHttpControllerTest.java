@@ -87,6 +87,13 @@ class ClewHttpControllerTest {
     }
   }
 
+  /** A result value whose one property fails to read with an {@link Error}. */
+  public static class Unloadable {
+    public String getValue() {
+      throw new ExceptionInInitializerError("the value's class failed to initialize");
+    }
+  }
+
   /** Set on the servlet thread; a request thread must not inherit it. */
   private static final InheritableThreadLocal<String> INHERITED = new InheritableThreadLocal<>();
 
@@ -1140,6 +1147,27 @@ class ClewHttpControllerTest {
           exchange(
               MockMvcBuilders.standaloneSetup(controller(unserializable, noTimeout)).build(),
               call("test/unserializable"));
+
+      assertThat(body(response).path("id").asInt()).isEqualTo(1);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+    }
+
+    @Test
+    void a_result_that_fails_to_serialize_with_an_error_gets_an_internal_error_with_no_timeout()
+        throws Exception {
+      ClewEngine unloadable =
+          TestEngines.create(methods ->
+              methods.register(
+                  "test/unloadable",
+                  (params, ctx, sink) ->
+                      TestEngines.JSON.createObjectNode().putPOJO("value", new Unloadable())));
+      ClewHttpSettings noTimeout = new ClewHttpSettings(List.of(), MAX_BYTES, Duration.ZERO);
+
+      MockHttpServletResponse response =
+          exchange(
+              MockMvcBuilders.standaloneSetup(controller(unloadable, noTimeout)).build(),
+              call("test/unloadable"));
 
       assertThat(body(response).path("id").asInt()).isEqualTo(1);
       assertThat(body(response).path("error").path("code").asInt())

@@ -97,6 +97,18 @@ class GuardedSinkTest {
     }
 
     @Test
+    void an_error_from_the_transport_leaves_the_request_unanswered() {
+      GuardedSink overflowing =
+          new GuardedSink(
+              new RefusingSink(new StackOverflowError("serializing")), UnaryOperator.identity());
+
+      assertThatThrownBy(() -> overflowing.tryRespond(result))
+          .isExactlyInstanceOf(StackOverflowError.class);
+
+      assertThat(overflowing.responded()).isFalse();
+    }
+
+    @Test
     void the_last_answer_counts_as_sent_even_when_the_transport_refuses_it() {
       GuardedSink refusing = new GuardedSink(new RefusingSink(), UnaryOperator.identity());
 
@@ -109,6 +121,16 @@ class GuardedSinkTest {
 
   /** A transport that cannot write any response, and so writes nothing. */
   private static final class RefusingSink implements ResponseSink {
+    private final Throwable failure;
+
+    RefusingSink() {
+      this(new IllegalStateException("cannot serialize"));
+    }
+
+    RefusingSink(Throwable failure) {
+      this.failure = failure;
+    }
+
     @Override
     public void notify(JsonRpcNotification n) {
       // Notifications are not under test.
@@ -116,7 +138,11 @@ class GuardedSinkTest {
 
     @Override
     public void respond(JsonRpcResponse r) {
-      throw new IllegalStateException("cannot serialize");
+      switch (failure) {
+        case RuntimeException e -> throw e;
+        case Error e -> throw e;
+        default -> throw new IllegalStateException(failure);
+      }
     }
 
     @Override
