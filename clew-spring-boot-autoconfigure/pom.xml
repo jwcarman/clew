@@ -70,6 +70,20 @@
             <artifactId>micrometer-core</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- Optional: the receiver tracing handler (ClewTracingAutoConfiguration) registers only when
+             a Tracer is present. -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- Optional: ClewTracingAutoConfiguration orders itself after Boot's tracing
+             auto-configuration and reads its handler order. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing</artifactId>
+            <optional>true</optional>
+        </dependency>
         <!-- Optional: audit events (ClewActuatorAutoConfiguration) register only when Actuator is
              present. -->
         <dependency>
@@ -232,6 +246,39 @@
             <artifactId>spring-boot-micrometer-observation</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- ClewTracingTest reads clew's real spans: Boot's OpenTelemetry SDK and its tracing on it,
+             exported to the SDK's in-memory exporter. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-opentelemetry</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- The bridge Boot's OpenTelemetry tracing auto-configuration needs at runtime. -->
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk-trace</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk-testing</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <!-- Pins that a scrape keeps clew's meters whose tag keys differ (ClewMeterTagsTest). -->
             <groupId>io.micrometer</groupId>
@@ -357,6 +404,8 @@
                             <ignoredUnusedDeclaredDependencies combine.children="append">
                                 <!-- The embedded database that Boot's DataSource auto-configuration finds by itself. -->
                                 <ignoredUnusedDeclaredDependency>com.h2database:h2</ignoredUnusedDeclaredDependency>
+                                <!-- Boot's tracing auto-configuration needs it at runtime (ClewTracingTest). -->
+                                <ignoredUnusedDeclaredDependency>io.micrometer:micrometer-tracing-bridge-otel</ignoredUnusedDeclaredDependency>
                             </ignoredUnusedDeclaredDependencies>
                             <ignoredNonTestScopedDependencies combine.children="append">
                                 <!-- Needed at compile scope; see its declaration above. -->
