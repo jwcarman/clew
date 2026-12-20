@@ -22,7 +22,7 @@
 #
 # With CLEW_CONFORMANCE_BINARY set to a native image of the app (./mvnw -Pnative -pl
 # clew-conformance -am package), it skips the jar build and starts that binary instead, with the
-# same arguments.
+# same arguments. A relative path is resolved from the repository root, where the script runs.
 #
 # To list the scenarios:
 #   npx @modelcontextprotocol/conformance@0.2.0 list --server --spec-version 2026-07-28

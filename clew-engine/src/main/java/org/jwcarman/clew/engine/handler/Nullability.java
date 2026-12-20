@@ -68,8 +68,9 @@ public final class Nullability {
     for (String name : names) {
       try {
         found.add(Class.forName(name, false, Nullability.class.getClassLoader()));
-      } catch (ClassNotFoundException _) {
-        // Not on the class path, so nothing can carry it.
+      } catch (ClassNotFoundException | LinkageError _) {
+        // Not on the class path, so nothing can carry it. A native image built with exact
+        // reachability metadata throws a LinkageError for a name it has no registration for.
       }
     }
     return List.copyOf(found);

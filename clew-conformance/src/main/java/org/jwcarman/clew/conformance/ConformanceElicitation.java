@@ -22,12 +22,22 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.model.PromptMessage;
 import org.jwcarman.clew.model.Role;
 import org.jwcarman.clew.model.TextContent;
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 
 /**
  * The tools and prompt the conformance suite's elicitation scenarios call, by the names the suite
  * expects. Each asks through {@link ClewContext#elicitOrThrow(String, String, Class)}, so the
  * client answers over {@code input_required} results.
+ *
+ * <p>The answer records are named only in the handlers' bodies, so a native image binds them only
+ * through {@code @RegisterReflectionForBinding}.
  */
+@RegisterReflectionForBinding({
+  ConformanceElicitation.Name.class,
+  ConformanceElicitation.Color.class,
+  ConformanceElicitation.Confirm.class,
+  ConformanceElicitation.Context.class
+})
 public class ConformanceElicitation {
 
   /** The answer to a request for a name. */

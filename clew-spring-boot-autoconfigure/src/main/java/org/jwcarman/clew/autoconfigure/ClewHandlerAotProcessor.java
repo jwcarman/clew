@@ -19,16 +19,23 @@ package org.jwcarman.clew.autoconfigure;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.util.List;
+import java.util.function.Predicate;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTool;
+import org.springframework.aot.generate.GenerationContext;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
 import org.springframework.aot.hint.ExecutableMode;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.beans.factory.aot.BeanRegistrationAotContribution;
 import org.springframework.beans.factory.aot.BeanRegistrationAotProcessor;
+import org.springframework.beans.factory.aot.BeanRegistrationCode;
+import org.springframework.beans.factory.aot.BeanRegistrationCodeFragments;
+import org.springframework.beans.factory.aot.BeanRegistrationCodeFragmentsDecorator;
 import org.springframework.beans.factory.support.RegisteredBean;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.core.GenericTypeResolver;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.javapoet.CodeBlock;
 
 /**
  * Registers, at build time, the reflection a native image needs to run the handlers {@link
@@ -47,6 +54,10 @@ import org.springframework.core.io.ClassPathResource;
  *   <li>a resource hint for a {@code @ClewTool(inputSchema)} file.
  * </ul>
  *
+ * <p>It also marks the bean's generated definition with {@link ClewHandlerScanner#HAS_HANDLERS}, so
+ * the scanner, running from the generated code, introspects only the marked beans: in a native
+ * image the other beans' methods are not registered for reflection.
+ *
  * <p>A bean with no handler methods contributes nothing. Types a handler names only in its body
  * (elicited, step result and error data types) are the application's to register, with
  * {@code @RegisterReflectionForBinding}.
@@ -62,12 +73,44 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
     if (handlers.isEmpty()) {
       return null;
     }
-    return (generationContext, code) -> {
-      RuntimeHints hints = generationContext.getRuntimeHints();
-      for (Method handler : handlers) {
-        register(hints, handler, userClass);
+    return new BeanRegistrationAotContribution() {
+      @Override
+      public BeanRegistrationCodeFragments customizeBeanRegistrationCodeFragments(
+          GenerationContext generationContext, BeanRegistrationCodeFragments codeFragments) {
+        return new MarkedAsHandlers(codeFragments);
+      }
+
+      @Override
+      public void applyTo(GenerationContext generationContext, BeanRegistrationCode code) {
+        RuntimeHints hints = generationContext.getRuntimeHints();
+        for (Method handler : handlers) {
+          register(hints, handler, userClass);
+        }
       }
     };
+  }
+
+  /** Writes {@link ClewHandlerScanner#HAS_HANDLERS} into the bean's generated definition. */
+  static final class MarkedAsHandlers extends BeanRegistrationCodeFragmentsDecorator {
+
+    MarkedAsHandlers(BeanRegistrationCodeFragments delegate) {
+      super(delegate);
+    }
+
+    @Override
+    public CodeBlock generateSetBeanDefinitionPropertiesCode(
+        GenerationContext generationContext,
+        BeanRegistrationCode beanRegistrationCode,
+        RootBeanDefinition beanDefinition,
+        Predicate<String> attributeFilter) {
+      RootBeanDefinition marked = new RootBeanDefinition(beanDefinition);
+      marked.setAttribute(ClewHandlerScanner.HAS_HANDLERS, Boolean.TRUE);
+      return super.generateSetBeanDefinitionPropertiesCode(
+          generationContext,
+          beanRegistrationCode,
+          marked,
+          attributeFilter.or(ClewHandlerScanner.HAS_HANDLERS::equals));
+    }
   }
 
   private void register(RuntimeHints hints, Method handler, Class<?> userClass) {

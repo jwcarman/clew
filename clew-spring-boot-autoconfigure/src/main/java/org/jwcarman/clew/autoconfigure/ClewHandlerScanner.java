@@ -74,6 +74,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.aop.scope.ScopedProxyUtils;
 import org.springframework.aop.support.AopUtils;
+import org.springframework.aot.AotDetector;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanDefinition;
@@ -104,10 +105,17 @@ import tools.jackson.databind.node.ObjectNode;
  * proxy; a JDK dynamic proxy hides the handler methods, so a bean like that fails startup, as does
  * a {@code final} handler method on a proxied bean. A non-singleton bean or a {@code FactoryBean}
  * product with handler methods is skipped with a warning naming it.
+ *
+ * <p>Run from AOT-generated code (a native image), it scans only the beans {@link
+ * ClewHandlerAotProcessor} marked with {@link #HAS_HANDLERS} at build time: the image has no
+ * reflection metadata for the methods of any other bean.
  */
 final class ClewHandlerScanner implements SmartInitializingSingleton {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewHandlerScanner.class);
+
+  /** The bean-definition attribute that marks, at build time, a bean with handler methods. */
+  static final String HAS_HANDLERS = ClewHandlerScanner.class.getName() + ".hasHandlers";
 
   /** Every clew handler annotation the scanner looks for. */
   private static final List<Class<? extends Annotation>> HANDLER_ANNOTATIONS =
@@ -239,8 +247,11 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   @Override
   public void afterSingletonsInstantiated() {
     List<Found> found = new ArrayList<>();
+    boolean onlyMarked = AotDetector.useGeneratedArtifacts();
     for (String beanName : beanFactory.getBeanDefinitionNames()) {
-      scan(beanName, found);
+      if (!onlyMarked || isMarked(beanName)) {
+        scan(beanName, found);
+      }
     }
     registerTools(found);
     registerPrompts(found);
@@ -475,6 +486,11 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       throw new IllegalStateException(
           "Duplicate %s '%s': declared by %s and by %s".formatted(key, value, earlier, origin));
     }
+  }
+
+  private boolean isMarked(String beanName) {
+    return Boolean.TRUE.equals(
+        beanFactory.getMergedBeanDefinition(beanName).getAttribute(HAS_HANDLERS));
   }
 
   private void scan(String beanName, List<Found> found) {

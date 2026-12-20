@@ -15,8 +15,9 @@
 #
 
 # GraalVM native images of clew's fixture apps, each run against the tests its JVM build passes.
-# Not on pull requests: each leg rebuilds the reactor and an image (about 10–12 minutes). It runs
-# on every push to main, and the milestone gate dispatches it on the draft PR's branch.
+# Four legs: conformance, smoke on jdbc, smoke on redis, and stdio. Not on pull requests: each leg
+# builds the modules it needs and a native image, which is slow and memory-hungry. It runs on every
+# push to main, and the milestone gate dispatches it on the draft PR's branch.
 
 name: Native
 
@@ -50,6 +51,8 @@ jobs:
           distribution: 'liberica'
           java-version: '25'
           cache: 'maven'
+          # Avoids the GitHub API rate limit when the action resolves the distribution.
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -100,6 +103,8 @@ jobs:
           distribution: 'liberica'
           java-version: '25'
           cache: 'maven'
+          # Avoids the GitHub API rate limit when the action resolves the distribution.
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the native smoke image
         env:
@@ -139,6 +144,8 @@ jobs:
           distribution: 'liberica'
           java-version: '25'
           cache: 'maven'
+          # Avoids the GitHub API rate limit when the action resolves the distribution.
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       # The image is built in package, so failsafe's StdioProcessIT runs against it in the same
       # command; -Dtest=none and the it.test filter keep every other test out of the reactor.

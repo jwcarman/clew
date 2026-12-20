@@ -18,6 +18,10 @@ package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -32,6 +36,7 @@ import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
 import org.springframework.aot.generate.DefaultGenerationContext;
+import org.springframework.aot.generate.GeneratedFiles.Kind;
 import org.springframework.aot.generate.InMemoryGeneratedFiles;
 import org.springframework.aot.generate.NameGenerator;
 import org.springframework.aot.hint.RuntimeHints;
@@ -41,6 +46,9 @@ import org.springframework.beans.factory.aot.BeanRegistrationAotContribution;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.beans.factory.support.RegisteredBean;
 import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.context.aot.ApplicationContextAotGenerator;
+import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.core.io.InputStreamSource;
 import org.springframework.javapoet.ClassName;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -206,6 +214,49 @@ class ClewHandlerAotProcessorTest {
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/register.json"))
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/array.json"))
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/partial.json").negate());
+    }
+  }
+
+  @Nested
+  class Generated_definitions {
+
+    /** The body of the generated method {@code method}, which builds one bean definition. */
+    private static String definitionOf(List<String> sources, String method) {
+      String source =
+          sources.stream().filter(text -> text.contains(method)).findFirst().orElseThrow();
+      int start = source.indexOf(method);
+      return source.substring(start, source.indexOf("return beanDefinition;", start));
+    }
+
+    private static List<String> generatedSources(GenericApplicationContext context)
+        throws IOException {
+      InMemoryGeneratedFiles files = new InMemoryGeneratedFiles();
+      DefaultGenerationContext generationContext =
+          new DefaultGenerationContext(
+              new NameGenerator(ClassName.get(ClewHandlerAotProcessorTest.class)), files);
+      new ApplicationContextAotGenerator().processAheadOfTime(context, generationContext);
+      generationContext.writeGeneratedContent();
+      List<String> sources = new ArrayList<>();
+      for (InputStreamSource source : files.getGeneratedFiles(Kind.SOURCE).values()) {
+        try (InputStream in = source.getInputStream()) {
+          sources.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+      }
+      return sources;
+    }
+
+    @Test
+    void only_a_bean_with_handlers_is_marked_for_the_scanner() throws IOException {
+      GenericApplicationContext context = new GenericApplicationContext();
+      context.registerBean("handlers", Handlers.class);
+      context.registerBean("plain", Plain.class);
+
+      List<String> sources = generatedSources(context);
+
+      assertThat(definitionOf(sources, "getHandlersBeanDefinition"))
+          .contains("setAttribute(\"" + ClewHandlerScanner.HAS_HANDLERS + "\", true)");
+      assertThat(definitionOf(sources, "getPlainBeanDefinition"))
+          .doesNotContain(ClewHandlerScanner.HAS_HANDLERS);
     }
   }
 }

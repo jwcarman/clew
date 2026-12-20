@@ -51,6 +51,9 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.ProtocolVersion;
+import org.springframework.aot.hint.MemberCategory;
+import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
@@ -60,6 +63,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.aot.hint.PrePostAuthorizeHintsRegistrar;
+import org.springframework.security.aot.hint.SecurityHintsRegistrar;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDecision;
@@ -140,6 +145,34 @@ class ClewMethodSecurityAutoConfigurationTest {
     @Bean
     Tools tools() {
       return new Tools();
+    }
+  }
+
+  /** A bean an expression calls by reference, as {@code @policy.open()}. */
+  public static class Policy {
+    public boolean open() {
+      return true;
+    }
+  }
+
+  public static class PolicyTools {
+    @ClewTool
+    @PreAuthorize("isAuthenticated() and @policy.open()")
+    public String write() {
+      return "written";
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class PolicyConfig {
+    @Bean
+    Policy policy() {
+      return new Policy();
+    }
+
+    @Bean
+    PolicyTools policyTools() {
+      return new PolicyTools();
     }
   }
 
@@ -543,6 +576,32 @@ class ClewMethodSecurityAutoConfigurationTest {
       assertThat(AccessDeniedException.class).isAssignableFrom(AuthorizationDeniedException.class);
       assertThat(translator.translate(new AccessDeniedException(SECRET)))
           .isEqualTo(ProtocolError.of(ErrorCodes.FORBIDDEN, ErrorCodes.FORBIDDEN_MESSAGE));
+    }
+  }
+
+  @Nested
+  class Native_hints {
+
+    @Test
+    void pre_post_authorize_hints_are_contributed() {
+      runner
+          .withUserConfiguration(PolicyConfig.class)
+          .run(context -> {
+            // Spring's registrar grants every declared method of the named bean's class; the
+            // predicate's onMethodInvocation would demand INVOKE_PUBLIC_METHODS for a public one.
+            RuntimeHints hints = new RuntimeHints();
+            context
+                .getBeanProvider(SecurityHintsRegistrar.class)
+                .forEach(registrar -> registrar.registerHints(hints, context.getBeanFactory()));
+
+            assertThat(context.getBean(SecurityHintsRegistrar.class))
+                .isInstanceOf(PrePostAuthorizeHintsRegistrar.class);
+            assertThat(hints)
+                .matches(
+                    RuntimeHintsPredicates.reflection()
+                        .onType(Policy.class)
+                        .withMemberCategory(MemberCategory.INVOKE_DECLARED_METHODS));
+          });
     }
   }
 }
