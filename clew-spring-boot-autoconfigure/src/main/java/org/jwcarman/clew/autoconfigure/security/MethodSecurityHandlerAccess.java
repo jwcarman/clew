@@ -22,7 +22,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.aopalliance.intercept.MethodInvocation;
-import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
@@ -46,6 +45,7 @@ import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManagerFactory;
 import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
 import org.springframework.security.authorization.method.AuthorizeReturnObject;
+import org.springframework.security.authorization.method.HandleAuthorizationDenied;
 import org.springframework.security.authorization.method.Jsr250AuthorizationManager;
 import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
 import org.springframework.security.authorization.method.SecuredAuthorizationManager;
@@ -67,20 +67,24 @@ import org.springframework.util.ClassUtils;
  * role prefix, and its {@link PermissionEvaluator}; its {@link
  * AnnotationTemplateExpressionDefaults}; and the context, for {@code @bean} references.
  *
- * <p>The annotations clew does not apply, {@code @PreFilter}, {@code @PostFilter} and
- * {@code @AuthorizeReturnObject}, fail startup rather than being ignored.
+ * <p>{@code @AuthorizeReturnObject}, which clew does not apply, fails startup rather than being
+ * ignored.
  *
- * <p>Each annotation it finds must be applied by a Spring Security method-security proxy on the
- * bean, or startup fails ({@link AdvisorCoverage}). The proxy enforces every annotation around the
- * call, with the arguments and the result; clew checks none of them during the call. An
+ * <p>Each annotation it finds, {@code @PreFilter} and {@code @PostFilter} included, must be applied
+ * by a Spring Security method-security proxy on the bean, or startup fails ({@link
+ * AdvisorCoverage}). The proxy enforces every annotation around the call, with the arguments and
+ * the result, on a task tool's every run too; clew checks none of them during the call. An
  * argument-free check is therefore evaluated twice for an allowed call: by clew when the call
  * starts, so a hidden handler looks unknown, and by the proxy.
  *
  * <p>Everything a gate needs is worked out here, once per handler: which annotations apply (found
  * as Spring finds them, on the method, its class, interfaces and meta-annotations), and whether the
- * {@code @PreAuthorize} expression may read the arguments. A handler with no method-security
- * annotation gets a gate that admits everyone, so its lists stay prebuilt, but still runs each call
- * as its caller (see {@link Callers}).
+ * {@code @PreAuthorize} expression may read the arguments. A handler with no argument-free check
+ * (no method-security annotation, or only filters, {@code @PostAuthorize} or a
+ * {@code @PreAuthorize} that reads the arguments) is visible to all, so its lists stay prebuilt,
+ * but still runs each call as its caller (see {@link Callers}). So is a handler with
+ * {@code @HandleAuthorizationDenied} on its method or class: the developer asked for a refusal to
+ * become a value, so clew leaves the decision to the proxy rather than hide the handler.
  *
  * <p>A call refused at its start is published through the application's {@link
  * AuthorizationEventPublisher}, when it has exactly one.
@@ -248,45 +252,43 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   /**
    * Returns the gate of {@code handler}.
    *
-   * @throws IllegalStateException if the handler carries {@code @AuthorizeReturnObject},
-   *     {@code @PreFilter} or {@code @PostFilter}, which clew does not apply; if no Spring Security
-   *     method-security proxy on {@code bean} applies an annotation it carries; or if a
-   *     {@code @ClewTask} tool carries {@code @PostAuthorize} or a {@code @PreAuthorize} that reads
-   *     its arguments, which clew cannot apply to a task
+   * @throws IllegalStateException if the handler carries {@code @AuthorizeReturnObject}, which clew
+   *     does not apply, or if no Spring Security method-security proxy on {@code bean} applies an
+   *     annotation it carries
    */
   @Override
   public HandlerGate gate(HandlerMethod handler, Object bean) {
     Method method = handler.method();
     Class<?> userClass = handler.beanClass();
     requireNoReturnObjectAuthorization(method, userClass);
-    requireNoFilter(method, userClass);
     PreAuthorize pre = preAuthorizeScanner.scan(method, userClass);
     PostAuthorize post = postAuthorizeScanner.scan(method, userClass);
+    PreFilter preFilter = preFilterScanner.scan(method, userClass);
+    PostFilter postFilter = postFilterScanner.scan(method, userClass);
     Secured roles = securedScanner.scan(method, userClass);
     List<String> jsrTypes = jsr250 == null ? List.of() : jsr250Types(method, userClass);
     boolean jsr = !jsrTypes.isEmpty();
     String name = HandlerMethod.describe(HANDLER, method, userClass);
-    Set<String> annotationTypes = annotationTypes(pre, post, roles, jsrTypes);
+    Set<String> annotationTypes =
+        annotationTypes(pre, post, preFilter, postFilter, roles, jsrTypes);
     if (!annotationTypes.isEmpty()) {
       coverage.require(name, method, userClass, bean, annotationTypes);
     }
     if (pre == null && post == null && roles == null && !jsr) {
       return unannotated;
     }
-    boolean argumentDependent = pre != null && ArgumentReferences.references(pre.value());
-    if (method.isAnnotationPresent(ClewTask.class)) {
-      requireTaskCompatible(name, post != null, argumentDependent);
-    }
 
     List<AuthorizationManager<MethodInvocation>> argumentFree = new ArrayList<>(3);
-    if (pre != null && !argumentDependent) {
-      argumentFree.add(preAuthorize);
-    }
-    if (roles != null) {
-      argumentFree.add(secured);
-    }
-    if (jsr) {
-      argumentFree.add(jsr250);
+    if (!handlesDenial(method, userClass)) {
+      if (pre != null && !ArgumentReferences.references(pre.value())) {
+        argumentFree.add(preAuthorize);
+      }
+      if (roles != null) {
+        argumentFree.add(secured);
+      }
+      if (jsr) {
+        argumentFree.add(jsr250);
+      }
     }
     Object[] noValues = new Object[method.getParameterCount()];
     MethodInvocation listInvocation = new SimpleMethodInvocation(bean, method, noValues);
@@ -294,50 +296,15 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   }
 
   /**
-   * Fails startup for a task tool with a check clew cannot apply to a task: {@code @PostAuthorize}
-   * would judge a result that reaches the caller later, through the task, and a
-   * {@code @PreAuthorize} that reads the arguments could not refuse a task that starts before they
-   * are bound.
+   * Whether the handler asks, with {@code @HandleAuthorizationDenied} on its method or its class
+   * (found as Spring finds it), for a refusal to become a value: then the proxy alone decides, so
+   * the caller sees the handler and gets that value rather than a missing handler.
    */
-  private static void requireTaskCompatible(
-      String name, boolean onResult, boolean argumentDependent) {
-    if (argumentDependent) {
-      throw new IllegalStateException(
-          ("%s is a task tool whose access depends on its arguments. A task tool may hand off to"
-                  + " a task before its arguments are bound, so it can only be checked on its own:"
-                  + " use an expression that does not name an argument (such as hasRole or"
-                  + " hasAuthority), or check the argument inside the tool.")
-              .formatted(name));
-    }
-    if (onResult) {
-      throw new IllegalStateException(
-          ("%s is a task tool with @PostAuthorize, which clew cannot apply: a task's result"
-                  + " reaches the caller later, through the task. Check the result inside the tool"
-                  + " instead.")
-              .formatted(name));
-    }
-  }
-
-  /**
-   * Fails startup for a handler with {@code @PreFilter} or {@code @PostFilter}, found as Spring
-   * finds them (the method, its class, interfaces and meta-annotations): clew does not filter a
-   * handler's arguments or result, and refuses the annotation rather than ignore it.
-   */
-  private void requireNoFilter(Method method, Class<?> userClass) {
-    String filter = null;
-    if (preFilterScanner.scan(method, userClass) != null) {
-      filter = "@PreFilter";
-    } else if (postFilterScanner.scan(method, userClass) != null) {
-      filter = "@PostFilter";
-    }
-    if (filter == null) {
-      return;
-    }
-    throw new IllegalStateException(
-        ("%s carries %s, which clew does not apply: it would be ignored, and the caller would see"
-                + " what it filters out. Remove it, and filter the collection in the handler body"
-                + " instead.")
-            .formatted(HandlerMethod.describe(HANDLER, method, userClass), filter));
+  private static boolean handlesDenial(Method method, Class<?> userClass) {
+    return MergedAnnotations.from(method, SearchStrategy.TYPE_HIERARCHY)
+            .isPresent(HandleAuthorizationDenied.class)
+        || MergedAnnotations.from(userClass, SearchStrategy.TYPE_HIERARCHY)
+            .isPresent(HandleAuthorizationDenied.class);
   }
 
   /**
@@ -362,18 +329,26 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
 
   /** The names of the annotation types found, for the proxy-coverage check. */
   private static Set<String> annotationTypes(
-      PreAuthorize pre, PostAuthorize post, Secured roles, List<String> jsrTypes) {
+      PreAuthorize pre,
+      PostAuthorize post,
+      PreFilter preFilter,
+      PostFilter postFilter,
+      Secured roles,
+      List<String> jsrTypes) {
     Set<String> types = new HashSet<>(jsrTypes);
-    if (pre != null) {
-      types.add(PreAuthorize.class.getName());
-    }
-    if (post != null) {
-      types.add(PostAuthorize.class.getName());
-    }
-    if (roles != null) {
-      types.add(Secured.class.getName());
-    }
+    addIfPresent(types, pre, PreAuthorize.class);
+    addIfPresent(types, post, PostAuthorize.class);
+    addIfPresent(types, preFilter, PreFilter.class);
+    addIfPresent(types, postFilter, PostFilter.class);
+    addIfPresent(types, roles, Secured.class);
     return types;
+  }
+
+  private static void addIfPresent(
+      Set<String> types, Annotation found, Class<? extends Annotation> type) {
+    if (found != null) {
+      types.add(type.getName());
+    }
   }
 
   /** The JSR-250 annotation types on the method or its class, found as Spring finds them. */

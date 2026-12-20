@@ -37,7 +37,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.locks.LockSupport;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -55,6 +55,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
+import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.Authentication;
@@ -205,6 +206,13 @@ class MethodSecurityIT {
       return ctx.step("report", String.class, reports::forAdmins);
     }
 
+    @ClewTool(description = "Answers, as a task, only a caller named nobody")
+    @ClewTask
+    @PostAuthorize("returnObject == authentication.name")
+    public String forNobody() {
+      return "nobody";
+    }
+
     private static String runningAs() {
       Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
       String token =
@@ -298,13 +306,10 @@ class MethodSecurityIT {
 
   /** Polls {@code tasks/get} until the task is terminal. */
   private JsonNode awaitTerminal(String token, String taskId) {
-    Instant deadline = Instant.now().plus(DEADLINE);
-    JsonNode task = get(token, taskId);
-    while (!TERMINAL.contains(task.get(STATUS).asString()) && Instant.now().isBefore(deadline)) {
-      LockSupport.parkNanos(POLL_PAUSE.toNanos());
-      task = get(token, taskId);
-    }
-    return task;
+    return Awaitility.await()
+        .atMost(DEADLINE)
+        .pollInterval(POLL_PAUSE)
+        .until(() -> get(token, taskId), task -> TERMINAL.contains(task.get(STATUS).asString()));
   }
 
   private static JsonNode message(HttpResponse<String> response) {
@@ -362,6 +367,15 @@ class MethodSecurityIT {
       assertThat(text(task.get("result")))
           .startsWith("JwtAuthenticationToken clew-rebuilt alice ")
           .contains("SCOPE_admin", "SCOPE_read");
+    }
+
+    @Test
+    void a_task_whose_post_authorize_refuses_fails_forbidden() {
+      JsonNode task = runTask(admin, "for_nobody");
+
+      assertThat(task.get(STATUS).asString()).as(task.toString()).isEqualTo("failed");
+      assertThat(task.get("error").get("code").asInt()).as(task.toString()).isEqualTo(-32001);
+      assertThat(task.get("error").get("message").asString()).isEqualTo("Forbidden");
     }
 
     @Test

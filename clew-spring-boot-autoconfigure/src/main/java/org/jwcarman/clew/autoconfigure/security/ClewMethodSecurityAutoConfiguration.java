@@ -36,11 +36,11 @@ import org.springframework.security.core.context.SecurityContextHolderStrategy;
  * is on the classpath. It supplies:
  *
  * <ul>
- *   <li>the {@link HandlerAccess} the handler scanner asks for each handler's gate, which enforces
- *       {@code @PreAuthorize}, {@code @Secured}, the JSR-250 annotations and {@code @PostAuthorize}
- *       with Spring's own managers, refuses {@code @PreFilter} and {@code @PostFilter} at startup,
- *       fails startup unless an {@code @EnableMethodSecurity} proxy also applies each annotation,
- *       and runs each call as its caller;
+ *   <li>the {@link HandlerAccess} the handler scanner asks for each handler's gate, which fails
+ *       startup unless an {@code @EnableMethodSecurity} proxy applies each method-security
+ *       annotation, asks Spring's own managers the argument-free question of who may see and start
+ *       the handler, and runs each call as its caller, so the proxy checks it with the arguments
+ *       and the result;
  *   <li>an {@link IdentityAuthentications} that rebuilds a caller with no live authentication, as
  *       for every task run, unless the application (or clew-oauth2's auto-configuration) has one;
  *   <li>a {@link ClewExceptionTranslator} that answers an {@link AccessDeniedException} with -32001
