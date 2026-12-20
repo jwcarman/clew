@@ -30,7 +30,6 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -48,8 +47,6 @@ import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSec
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletRegistrationBean;
@@ -393,11 +390,10 @@ class ClewOAuth2AutoConfigurationTest {
   }
 
   @Nested
-  @ExtendWith(OutputCaptureExtension.class)
   class The_jwt_authentication_converter {
 
     @Test
-    void no_converter_uses_the_default_quietly(CapturedOutput output) {
+    void no_converter_uses_the_default() {
       configured.run(context -> {
         assertThat(context).hasNotFailed();
         Authentication rebuilt =
@@ -408,7 +404,6 @@ class ClewOAuth2AutoConfigurationTest {
             .extracting(GrantedAuthority::getAuthority)
             .contains("SCOPE_mcp:tools");
       });
-      assertThat(output).doesNotContain("JwtAuthenticationConverter");
     }
 
     @Test

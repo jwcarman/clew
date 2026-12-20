@@ -46,6 +46,11 @@ class PromptRegistryTest {
     public String second() {
       return "2";
     }
+
+    @ClewPrompt(name = "first", description = "Also first")
+    public String alsoFirst() {
+      return "1 again";
+    }
   }
 
   private final ObjectMapper json = JsonMapper.builder().build();
@@ -103,12 +108,13 @@ class PromptRegistryTest {
     @Test
     void a_duplicate_name_is_rejected_naming_both_methods() throws Exception {
       registry.register(prompt("first"));
-      var again = prompt("first");
+      var again = prompt("alsoFirst");
 
       assertThatThrownBy(() -> registry.register(again))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("Duplicate prompt name 'first'")
           .hasMessageContaining("Prompt method " + Prompts.class.getName() + ".first")
+          .hasMessageContaining("Prompt method " + Prompts.class.getName() + ".alsoFirst")
           .hasMessageContaining("both declare it");
     }
 

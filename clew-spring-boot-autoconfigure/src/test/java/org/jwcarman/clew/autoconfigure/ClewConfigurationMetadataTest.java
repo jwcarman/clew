@@ -61,9 +61,7 @@ class ClewConfigurationMetadataTest {
   private static void addComponents(
       Set<String> names, String prefix, Class<? extends Record> type) {
     for (RecordComponent component : type.getRecordComponents()) {
-      names.add(
-          prefix
-              + component.getName().replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT));
+      names.add(prefix + kebab(component.getName()));
     }
   }
 

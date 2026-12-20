@@ -47,6 +47,11 @@ class ToolRegistryTest {
     public String second() {
       return "2";
     }
+
+    @ClewTool(name = "first", description = "Also first")
+    public String alsoFirst() {
+      return "1 again";
+    }
   }
 
   private final ObjectMapper json = JsonMapper.builder().build();
@@ -96,12 +101,13 @@ class ToolRegistryTest {
     @Test
     void a_duplicate_name_is_rejected_naming_both_methods() throws Exception {
       registry.register(tool("first"));
-      var again = tool("first");
+      var again = tool("alsoFirst");
 
       assertThatThrownBy(() -> registry.register(again))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("Duplicate tool name 'first'")
           .hasMessageContaining("Tool method " + Tools.class.getName() + ".first")
+          .hasMessageContaining("Tool method " + Tools.class.getName() + ".alsoFirst")
           .hasMessageContaining("both declare it");
     }
 

@@ -289,8 +289,19 @@ class ClewOAuth2SettingsTest {
           .hasMessageContaining("clew.http.path");
     }
 
+    /** Spaces, a doubled slash and a backslash included: the path is the operator's own. */
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/mcp", "/api/v1/mcp-x_y~z", "/a%20b", "/a:b@c!$&'()*+,;="})
+    @ValueSource(
+        strings = {
+          "/",
+          "/mcp",
+          "/api/v1/mcp-x_y~z",
+          "/a%20b",
+          "/a:b@c!$&'()*+,;=",
+          "/m cp",
+          "//mcp",
+          "/mcp\\x"
+        })
     void may_be_any_plain_path(String path) {
       assertThat(withPath(path).mcpPath()).isEqualTo(path);
     }
