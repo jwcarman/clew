@@ -421,6 +421,8 @@ await_discover() {
   until [[ "$(discover_status)" == 200 ]]; do
     kill -0 "${pid}" 2>/dev/null || { echo "The server exited during startup." >&2; return 1; }
     ((SECONDS < deadline)) || { echo "No 200 on server/discover after ${READY_TIMEOUT_SECONDS}s." >&2; return 1; }
+    # A short pause, so the poll does not compete for CPU with the server it is timing.
+    sleep 0.02
   done
 }
 
@@ -583,12 +585,16 @@ measure_app() {
   PERF_NATIVE_RSS+=("${MEDIAN_RSS}")
 }
 
-# Adds "passed/run" counts; fails (printing the sum so far) when either has no tests.
+# Succeeds when a "passed/run" count ran tests and every one passed: nothing in this leg skips, so
+# a skipped test (a seam property that never reached the forked JVM, say) is a failure too.
+all_passed() {
+  [[ "$1" == */* && "${1#*/}" -gt 0 && "${1%/*}" -eq "${1#*/}" ]]
+}
+
+# Adds two "passed/run" counts; fails unless all_passed holds for both.
 add_counts() {
   local a="$1" b="$2"
-  if [[ "${a}" != */* || "${b}" != */* || "${a#*/}" -eq 0 || "${b#*/}" -eq 0 ]]; then
-    return 1
-  fi
+  all_passed "${a}" && all_passed "${b}" || return 1
   printf '%d/%d' $((${a%/*} + ${b%/*})) $((${a#*/} + ${b#*/}))
 }
 
@@ -643,7 +649,7 @@ leg_everything() {
   LEG_SIZE="http $(size_of "${http_binary}"), stdio $(size_of "${stdio_binary}")"
   echo "-- tests: http ${http_counts}, stdio ${stdio_counts}" >>"${LOG}"
   if ! LEG_TESTS="$(add_counts "${http_counts}" "${stdio_counts}")"; then
-    echo "-- a module ran no tests (http ${http_counts}, stdio ${stdio_counts})" >>"${LOG}"
+    echo "-- a module ran no tests, or skipped or failed some (http ${http_counts}, stdio ${stdio_counts})" >>"${LOG}"
     LEG_TESTS="http ${http_counts}, stdio ${stdio_counts}"
     status=1
   fi
