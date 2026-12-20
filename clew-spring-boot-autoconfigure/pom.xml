@@ -77,13 +77,6 @@
             <artifactId>spring-boot-actuator</artifactId>
             <optional>true</optional>
         </dependency>
-        <!-- Optional: generates META-INF/spring-configuration-metadata.json from the *Properties
-             records at compile time; it adds nothing at run time. -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-configuration-processor</artifactId>
-            <optional>true</optional>
-        </dependency>
         <dependency>
             <!-- The audit tests run Boot's AuditAutoConfiguration; the code names it only as a
                  string, so an application without it still starts. -->
@@ -352,8 +345,6 @@
                             <ignoredUnusedDeclaredDependencies combine.children="append">
                                 <!-- The embedded database that Boot's DataSource auto-configuration finds by itself. -->
                                 <ignoredUnusedDeclaredDependency>com.h2database:h2</ignoredUnusedDeclaredDependency>
-                                <!-- An annotation processor: it writes the configuration metadata, and no class refers to it. -->
-                                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-configuration-processor</ignoredUnusedDeclaredDependency>
                             </ignoredUnusedDeclaredDependencies>
                             <ignoredNonTestScopedDependencies combine.children="append">
                                 <!-- Needed at compile scope; see its declaration above. -->
@@ -361,43 +352,6 @@
                                 <!-- Needed at compile scope; see its declaration above. -->
                                 <ignoredNonTestScopedDependency>org.springframework.security:spring-security-oauth2-core</ignoredNonTestScopedDependency>
                             </ignoredNonTestScopedDependencies>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <!-- Writes META-INF/spring-configuration-metadata.json from the *Properties records,
-                     in a pass of its own over just those sources, after the classes are compiled.
-                     Boot's processor never claims the annotations it reads, by design, so javac's
-                     processing lint would report them all as unclaimed; that one lint is off in
-                     this pass only, which runs the processor and writes no classes. Every other
-                     compilation keeps the parent's -Xlint:all -Werror and runs no processor. -->
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>configuration-metadata</id>
-                        <phase>compile</phase>
-                        <goals>
-                            <goal>compile</goal>
-                        </goals>
-                        <configuration>
-                            <proc>only</proc>
-                            <includes>
-                                <include>**/*Properties.java</include>
-                            </includes>
-                            <annotationProcessorPaths>
-                                <path>
-                                    <groupId>org.springframework.boot</groupId>
-                                    <artifactId>spring-boot-configuration-processor</artifactId>
-                                    <version>${spring-boot.version}</version>
-                                </path>
-                            </annotationProcessorPaths>
-                            <compilerArgs combine.self="override">
-                                <arg>-Xlint:all,-processing</arg>
-                                <arg>-Werror</arg>
-                                <arg>-parameters</arg>
-                            </compilerArgs>
                         </configuration>
                     </execution>
                 </executions>
