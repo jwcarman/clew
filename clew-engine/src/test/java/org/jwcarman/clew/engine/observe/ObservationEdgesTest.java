@@ -300,6 +300,41 @@ class ObservationEdgesTest {
     }
 
     @Test
+    void rounds_and_steps_have_duration_meter_names() {
+      assertThat(DefaultClewTaskObservationConvention.ROUND.getName())
+          .isEqualTo("clew.task.round.duration");
+      assertThat(DefaultClewTaskObservationConvention.STEP.getName())
+          .isEqualTo("clew.step.duration");
+    }
+
+    @Test
+    void a_step_span_is_named_after_the_step() {
+      ClewTaskObservationContext step =
+          new ClewTaskObservationContext(Kind.STEP, "slow", null, null, "forecast");
+
+      assertThat(DefaultClewTaskObservationConvention.STEP.getContextualName(step))
+          .isEqualTo("clew.step forecast");
+    }
+
+    @Test
+    void a_round_span_is_named_after_its_tool() {
+      ClewTaskObservationContext round =
+          new ClewTaskObservationContext(Kind.ROUND, "survey", null, null, null);
+
+      assertThat(DefaultClewTaskObservationConvention.ROUND.getContextualName(round))
+          .isEqualTo("clew.task.round survey");
+    }
+
+    @Test
+    void a_round_without_a_tool_is_clew_task_round() {
+      ClewTaskObservationContext round =
+          new ClewTaskObservationContext(Kind.ROUND, null, null, null, null);
+
+      assertThat(DefaultClewTaskObservationConvention.ROUND.getContextualName(round))
+          .isEqualTo("clew.task.round");
+    }
+
+    @Test
     void a_finished_round_carries_its_outcome() {
       ClewTaskObservationContext round =
           new ClewTaskObservationContext(Kind.ROUND, "slow", null, null, null);

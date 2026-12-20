@@ -99,11 +99,12 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Logs name a task by its {@linkplain TaskIds#shortId short ID}, never its whole ID, which is
  * the task's bearer capability.
  *
- * <p>Each execution round is observed as {@code clew.task.round}, on its own thread with the task's
- * tool, short ID and execution ID in the MDC, and records how it ended; so is each failure of a
- * task this node does not run (a creation that could not start, a takeover past the attempt limit
- * or of a lost FAIL-policy task). A store write that moved a task to working, the creation of a
- * task or its resume, is recorded on the request that made it. A claim is not a state change.
+ * <p>Each execution round is observed as {@code clew.task.round.duration}, on its own thread with
+ * the task's tool, short ID and execution ID in the MDC, and records how it ended; so is each
+ * failure of a task this node does not run (a creation that could not start, a takeover past the
+ * attempt limit or of a lost FAIL-policy task). A store write that moved a task to working, the
+ * creation of a task or its resume, is recorded on the request that made it. A claim is not a state
+ * change.
  *
  * <p>A node runs at most {@link TaskSettings#maxRunning()} executions at once. Its back-pressure is
  * the lease: a handoff or resume on a full node stores the task working with no lease and runs
@@ -1179,8 +1180,8 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /**
-   * Runs {@code body} inside a {@code clew.task.round} observation of {@code task}; the body
-   * records the round's outcome on the context it is given.
+   * Runs {@code body} inside a {@code clew.task.round.duration} observation of {@code task}; the
+   * body records the round's outcome on the context it is given.
    */
   private <T> T observeRound(TaskRecord task, Function<ClewTaskObservationContext, T> body) {
     ClewTaskObservationContext round =

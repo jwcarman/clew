@@ -19,6 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.handler.PropagatingReceiverTracingObservationHandler;
 import io.opentelemetry.api.common.AttributeKey;
@@ -34,6 +37,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -41,7 +45,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
@@ -52,6 +58,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.jwcarman.clew.stdio.StdioSettings;
 import org.jwcarman.clew.stdio.StdioTransport;
+import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration;
@@ -133,6 +140,17 @@ class ClewTracingTest {
     @ClewPrompt(description = "Crashing")
     public String crashing() {
       throw new IllegalStateException("the cause stays in the log");
+    }
+  }
+
+  /** A task tool of two steps, which logs from its round. */
+  public static class Surveyor {
+    @ClewTool(description = "Survey")
+    @ClewTask
+    public String survey(ClewContext ctx) {
+      LoggerFactory.getLogger(Surveyor.class).warn("surveying");
+      String first = ctx.step("forecast", String.class, () -> "rain");
+      return first + ctx.step("tides", String.class, () -> "high");
     }
   }
 
@@ -527,6 +545,94 @@ class ClewTracingTest {
             assertThat(mcp.getParentSpanId()).isEqualTo(CLIENT_SPAN_ID);
             assertThat(mcp.getLinks()).isEmpty();
           });
+    }
+  }
+
+  @Nested
+  class Tasks {
+
+    private static final String TASKS = "io.modelcontextprotocol/tasks";
+
+    private static final String SURVEY =
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"survey\","
+            + "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\""
+            + ProtocolVersion.CURRENT
+            + "\",\"io.modelcontextprotocol/clientCapabilities\":{\"extensions\":{\""
+            + TASKS
+            + "\":{}}}}}}\n";
+
+    /** Runs the survey task over HTTP, and checks the exported spans once its round has ended. */
+    private void surveyed(Consumer<List<SpanData>> check) {
+      traced()
+          .withBean(Surveyor.class)
+          .run(context -> {
+            perform(mockMvc(context), request("tools/call", "survey", SURVEY));
+            InMemorySpanExporter exporter = context.getBean(InMemorySpanExporter.class);
+            spansNamed(exporter, "clew.task.round survey");
+            spansWhere(exporter, name -> name.equals("clew.step tides"));
+            check.accept(exporter.getFinishedSpanItems());
+          });
+    }
+
+    @Test
+    void a_round_is_a_root_span() {
+      surveyed(spans -> {
+        SpanData round = named(spans, "clew.task.round survey").getFirst();
+        assertThat(round.getParentSpanContext().isValid()).isFalse();
+      });
+    }
+
+    @Test
+    void steps_are_children_of_their_round() {
+      surveyed(spans -> {
+        SpanData round = named(spans, "clew.task.round survey").getFirst();
+        List<SpanData> steps =
+            spans.stream().filter(s -> s.getName().startsWith("clew.step ")).toList();
+        assertThat(steps)
+            .extracting(SpanData::getName)
+            .containsExactlyInAnyOrder("clew.step forecast", "clew.step tides");
+        assertThat(steps)
+            .allSatisfy(step -> {
+              assertThat(step.getParentSpanId()).isEqualTo(round.getSpanId());
+              assertThat(step.getTraceId()).isEqualTo(round.getTraceId());
+            });
+      });
+    }
+
+    @Test
+    void the_round_logs_with_the_new_mdc_keys() {
+      Logger logger = (Logger) LoggerFactory.getLogger(Surveyor.class);
+      ListAppender<ILoggingEvent> logs = new ListAppender<>();
+      logs.start();
+      logger.addAppender(logs);
+      try {
+        surveyed(spans -> {});
+      } finally {
+        logger.detachAppender(logs);
+      }
+
+      // The tool's first execution starts on the request, which has no task keys; the round
+      // that runs it as a task is the one without request keys.
+      List<ILoggingEvent> roundEvents =
+          logs.list.stream()
+              .filter(event -> !event.getMDCPropertyMap().containsKey("jsonrpc.request.id"))
+              .toList();
+      assertThat(roundEvents)
+          .isNotEmpty()
+          .allSatisfy(event ->
+              assertThat(event.getMDCPropertyMap())
+                  .containsKey("clew.task.id")
+                  .containsEntry("gen_ai.tool.name", "survey"));
+      assertThat(logs.list)
+          .allSatisfy(event ->
+              assertThat(event.getMDCPropertyMap().keySet())
+                  .noneMatch(key -> key.startsWith("mcp.task")));
+    }
+
+    private static List<SpanData> named(List<SpanData> spans, String name) {
+      List<SpanData> found = spans.stream().filter(s -> s.getName().equals(name)).toList();
+      assertThat(found).hasSize(1);
+      return found;
     }
   }
 

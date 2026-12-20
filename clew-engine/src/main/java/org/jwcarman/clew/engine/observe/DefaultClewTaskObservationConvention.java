@@ -20,16 +20,20 @@ import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationConvention;
 import java.util.List;
 import java.util.Objects;
+import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 
 /**
- * The names and keys of task observations: {@link #ROUND} names a round {@code clew.task.round},
- * and {@link #STEP} names an executed step {@code clew.step}.
+ * The names and keys of task observations: {@link #ROUND} names a round's meter {@code
+ * clew.task.round.duration}, and {@link #STEP} names an executed step's {@code clew.step.duration}.
+ * Their spans are named by {@link #getContextualName}: {@code clew.task.round {tool}} and {@code
+ * clew.step {stepName}}.
  *
  * <p>The low-cardinality keys are {@code gen_ai.tool.name} and {@code clew.task.outcome}, each
  * present only when it applies: a round names its tool when it has one, and carries its outcome
  * once it ends; a step never carries an outcome. The task's short ID and the step's name are
- * high-cardinality keys, for spans only.
+ * high-cardinality keys, for spans only: a step's name may be computed ({@code "checkpoint-" + n}),
+ * so it stays off the meters, whose step keys are the tool alone.
  *
  * <p>To rename or rekey them, declare a {@code GlobalObservationConvention} of {@link
  * ClewTaskObservationContext}, usually extending this class.
@@ -37,13 +41,19 @@ import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 public class DefaultClewTaskObservationConvention
     implements ObservationConvention<ClewTaskObservationContext> {
 
-  /** The convention of a round's observation, {@code clew.task.round}. */
-  public static final DefaultClewTaskObservationConvention ROUND =
-      new DefaultClewTaskObservationConvention("clew.task.round");
+  /** The span name of a round, which names its tool when it has one. */
+  public static final String ROUND_SPAN = "clew.task.round";
 
-  /** The convention of an executed step's observation, {@code clew.step}. */
+  /** The span name of an executed step, which names the step. */
+  public static final String STEP_SPAN = "clew.step";
+
+  /** The convention of a round's observation, {@code clew.task.round.duration}. */
+  public static final DefaultClewTaskObservationConvention ROUND =
+      new DefaultClewTaskObservationConvention(ROUND_SPAN + ".duration");
+
+  /** The convention of an executed step's observation, {@code clew.step.duration}. */
   public static final DefaultClewTaskObservationConvention STEP =
-      new DefaultClewTaskObservationConvention("clew.step");
+      new DefaultClewTaskObservationConvention(STEP_SPAN + ".duration");
 
   /** {@code gen_ai.tool.name}: the task's tool, when it has one. */
   public static final String TOOL_NAME = DefaultClewRequestObservationConvention.TOOL_NAME;
@@ -77,6 +87,14 @@ public class DefaultClewTaskObservationConvention
   @Override
   public String getName() {
     return name;
+  }
+
+  @Override
+  public String getContextualName(ClewTaskObservationContext context) {
+    if (context.getKind() == Kind.STEP) {
+      return context.getStepName() == null ? STEP_SPAN : STEP_SPAN + " " + context.getStepName();
+    }
+    return context.getToolName() == null ? ROUND_SPAN : ROUND_SPAN + " " + context.getToolName();
   }
 
   @Override

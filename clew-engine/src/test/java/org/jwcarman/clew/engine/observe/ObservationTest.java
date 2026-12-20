@@ -840,7 +840,7 @@ class ObservationTest {
       List<ClewTaskObservationContext> steps = server.stopped(ClewTaskObservationContext.class);
       assertThat(steps).hasSize(1);
       ClewTaskObservationContext step = steps.getFirst();
-      assertThat(step.getName()).isEqualTo("clew.step");
+      assertThat(step.getName()).isEqualTo("clew.step.duration");
       assertThat(step.getKind()).isEqualTo(Kind.STEP);
       assertThat(step.getStepName()).isEqualTo("a");
       assertThat(step.getToolName()).isEqualTo("ticket");
@@ -881,7 +881,7 @@ class ObservationTest {
       List<ClewTaskObservationContext> rounds = rounds(server);
       assertThat(rounds).hasSize(1);
       ClewTaskObservationContext round = rounds.getFirst();
-      assertThat(round.getName()).isEqualTo("clew.task.round");
+      assertThat(round.getName()).isEqualTo("clew.task.round.duration");
       assertThat(round.getToolName()).isEqualTo("blocking");
       assertThat(round.getShortTaskId()).hasSize(8).isEqualTo(TaskIds.shortId(taskId));
       assertThat(round.getOwner()).isEqualTo(ClewIdentity.ANONYMOUS);
@@ -1112,7 +1112,7 @@ class ObservationTest {
 
       assertThat(server.stopped(ClewTaskObservationContext.class))
           .extracting(Observation.Context::getName)
-          .containsExactlyInAnyOrder("clew.step", "tenant.rounds");
+          .containsExactlyInAnyOrder("clew.step.duration", "tenant.rounds");
       ClewTaskObservationContext round =
           server.stopped(ClewTaskObservationContext.class).stream()
               .filter(context -> context.getKind() == Kind.ROUND)

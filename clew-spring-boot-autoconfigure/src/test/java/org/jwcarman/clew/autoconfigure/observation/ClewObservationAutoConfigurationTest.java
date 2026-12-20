@@ -356,7 +356,7 @@ class ClewObservationAutoConfigurationTest {
 
             assertThat(registry)
                 .hasSingleObservationThat()
-                .hasNameEqualTo("clew.task.round")
+                .hasNameEqualTo("clew.task.round.duration")
                 .doesNotHaveLowCardinalityKeyValueWithKey("clew.task.outcome");
           });
     }
@@ -396,7 +396,7 @@ class ClewObservationAutoConfigurationTest {
           .run(context -> {
             observeAll(context);
 
-            assertThat(recorder.names).containsExactly(DURATION, "clew.step");
+            assertThat(recorder.names).containsExactly(DURATION, "clew.step.duration");
           });
     }
 
@@ -418,7 +418,8 @@ class ClewObservationAutoConfigurationTest {
           .run(context -> {
             observeAll(context);
 
-            assertThat(recorder.names).containsExactly("clew.task.round", "clew.step");
+            assertThat(recorder.names)
+                .containsExactly("clew.task.round.duration", "clew.step.duration");
           });
     }
 
@@ -432,13 +433,14 @@ class ClewObservationAutoConfigurationTest {
               () ->
                   (name, observed) -> {
                     tested.add(name);
-                    return !"clew.step".equals(name);
+                    return !"clew.step.duration".equals(name);
                   })
           .run(context -> {
             observeAll(context);
 
-            assertThat(tested).containsExactly(DURATION, "clew.task.round", "clew.step");
-            assertThat(recorder.names).containsExactly(DURATION, "clew.task.round");
+            assertThat(tested)
+                .containsExactly(DURATION, "clew.task.round.duration", "clew.step.duration");
+            assertThat(recorder.names).containsExactly(DURATION, "clew.task.round.duration");
           });
     }
   }

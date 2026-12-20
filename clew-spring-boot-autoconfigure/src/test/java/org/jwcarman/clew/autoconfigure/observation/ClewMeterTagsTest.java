@@ -38,6 +38,7 @@ import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
+import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 import org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention;
 import org.jwcarman.clew.engine.observe.OperationFailed;
 import org.jwcarman.clew.model.server.ProtocolVersion;
@@ -116,7 +117,7 @@ class ClewMeterTagsTest {
           .anySatisfy(line -> assertThat(line).contains("error_type=\"-32603\""))
           .anySatisfy(line -> assertThat(line).doesNotContain("error_type"));
       // A step outside any request has no tool, so no tag at all.
-      assertThat(scrape).contains("clew_step_seconds_count 1");
+      assertThat(scrape).contains("clew_step_duration_seconds_count 1");
     }
   }
 
@@ -221,15 +222,31 @@ class ClewMeterTagsTest {
     }
 
     @Test
+    void task_meters_carry_only_their_applicable_keys_under_their_new_names() {
+      observations
+          .task(new ClewTaskObservationContext(Kind.STEP, "echo", "abcd1234", ADA, "a"))
+          .observe(() -> {});
+      ClewTaskObservationContext round =
+          new ClewTaskObservationContext(Kind.ROUND, "echo", "abcd1234", ADA, null);
+      round.setOutcome(Outcome.COMPLETED);
+      observations.task(round).observe(() -> {});
+
+      assertThat(tagKeys(meters.find("clew.step.duration").timer()))
+          .containsExactly("gen_ai.tool.name");
+      assertThat(tagKeys(meters.find("clew.task.round.duration").timer()))
+          .containsExactlyInAnyOrder("gen_ai.tool.name", "clew.task.outcome");
+    }
+
+    @Test
     void every_clew_meter_name_is_listed_with_its_active_twin() {
       assertThat(ClewMeterTags.keysByMeter())
           .containsOnlyKeys(
               DURATION,
               DURATION + ".active",
-              "clew.task.round",
-              "clew.task.round.active",
-              "clew.step",
-              "clew.step.active");
+              "clew.task.round.duration",
+              "clew.task.round.duration.active",
+              "clew.step.duration",
+              "clew.step.duration.active");
     }
   }
 }
