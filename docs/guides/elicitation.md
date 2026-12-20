@@ -1,0 +1,143 @@
+# Elicitation
+
+A handler can ask the user a question in the middle of a call. `ctx.elicit(...)` turns a record
+into a form the client shows, and returns what the user answered. It works in `tools/call`,
+`prompts/get` and `resources/read`; in any other method, such as `completion/complete`, it throws
+`IllegalStateException`.
+
+```java
+public record Confirm(
+    @Schema(title = "Confirm", description = "Whether to book it") boolean book) {}
+
+@ClewTool(description = "Books a hotel in a city")
+public String bookHotel(
+    @Schema(description = "The city to book in") String city, ClewContext ctx) {
+  Quote quote = ctx.step("quote", Quote.class, () -> pricing.quote(city));
+  ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
+  return ctx.stepWithKey("book", String.class, key -> bookings.book(quote, key.value()));
+}
+```
+
+`elicit(name, message, type)` returns an `ElicitResult<T>`, a sealed interface of `Accepted`,
+`Declined` and `Cancelled`. Handle it with a switch, `accepted()` (an `Optional`), or
+`orElseThrow()`, which returns the accepted value or throws `ClewElicitationDeclinedException`. In
+a tool that exception is a tool error the model sees, with the code `ELICITATION_DECLINED` or
+`ELICITATION_CANCELLED`, so a user's refusal ends the call with an error that says so. In a prompt
+or a resource it becomes an internal error for the client, logged at DEBUG, since a user's decline
+is not a server fault.
+
+A client that has not declared the elicitation capability gets JSON-RPC error -32021 when an
+elicit must reach it (HTTP 400, unless the response has already switched to SSE). An elicit whose
+answer is already recorded needs no capability.
+
+## How a call replays
+
+A handler that asks runs from the top on every round of its request: once when it first asks, and
+again each time the client answers. Each `step` and `elicit` it reaches, in order, is a journaled
+call. A call already recorded returns its recorded value and runs nothing. A step not yet recorded
+runs its work and is recorded. An elicit with no answer yet stops the round, and the client is
+asked: it gets an `InputRequiredResult` carrying an opaque, sealed `requestState` token, and
+retries with the token and its `inputResponses`.
+
+The rules:
+
+1. **Be deterministic between journaled calls.** Wrap anything nondeterministic (clock reads,
+   random IDs, external lookups) in a step.
+2. **A step can run more than once** if a crash lands mid-step, before its result is recorded. Use
+   `ctx.stepWithKey(name, type, key -> ...)` for side effects, and pass `key.value()`
+   (`executionId/position/name`) downstream as an idempotency key.
+3. **A step's result must be JSON-serializable.** The application's `JsonMapper` writes it into the
+   journal and reads it back, and every round, the first included, gets the copy read back, with
+   its numbers exact. For a generic result pass Specular's `TypeRef`: `ctx.step("orders",
+   new TypeRef<List<Order>>() {}, () -> ...)`, or `TypeRef.listOf(TypeRef.of(Order.class))`.
+4. **If a step's work throws**, nothing is recorded and the exception propagates; the next round
+   runs it again. Catching a step's failure and then making another journaled call diverges on
+   the next round (retrying the same step is fine). Fall back inside the step's work.
+5. **Each elicit in an execution needs a distinct name.** In a loop, build one from the index
+   (`"item-" + i`). A step or elicit name must match `[A-Za-z0-9_.-]{1,64}`, or the call throws
+   `IllegalArgumentException`.
+
+A round that reaches a different call from the one recorded at its position, or that returns before
+every recorded call, has diverged: the request fails with invalid params (-32602).
+
+The `requestState` token is bound to the request's method, target, arguments and caller, and is
+valid for `clew.replay.token-ttl` (10 minutes). It is reusable within that time and not
+single-use: a client that sends it again replays the execution again, and a step not yet recorded
+in it runs again, so the stable `StepKey` is the protection. Exactly-once side effects without
+downstream idempotency keys need a [task](tasks.md). The journal is capped by
+`clew.replay.max-journal-size`.
+
+**Replay keys.** `clew.replay.active-key` is the key that seals the token: standard base64 of
+exactly 32 bytes (`openssl rand -base64 32`). With no key configured, an ephemeral one is
+generated at startup, so requests waiting for input do not survive a restart or work across nodes,
+and a handler that takes a `ClewContext` logs a warning. Configure a key for more than one node.
+To rotate it, make the new key active and keep the old one in `clew.replay.previous-keys` for one
+`token-ttl`.
+
+## The form
+
+The type is a record. Its components are strings, URIs, dates (`LocalDate`, `OffsetDateTime`,
+`ZonedDateTime`, `Instant`), booleans, numbers, enums, lists or sets of an enum or of strings, or
+an `Optional` of those. Every non-`Optional` component is required. `Optional`, `OptionalInt`,
+`OptionalLong`, `OptionalDouble` and `@Nullable` components are not. A component the application's
+`JsonMapper` ignores when it reads (`@JsonIgnore`, say) is never asked for, so it must be optional.
+The mapper must build the record through its canonical constructor.
+
+The same annotations as a tool's schemas shape the form. `@Schema` on a component gives its
+`title`, `description` and `defaultValue`, and `@Size`, `@Min`, `@Max` and `@Email` give
+`minLength`, `maxLength`, `minimum`, `maximum`, `format` and the rest. `@Schema` text resolves
+`${...}` placeholders as tool descriptions do. A record that is only elicited is not read by a
+model, so its components need no description; one that is also a tool argument does.
+
+```java
+public enum Meal {
+  @Schema(title = "Vegetarian") VEGETARIAN,
+  @Schema(title = "Gluten free") GLUTEN_FREE,
+  @Schema(title = "Anything") ANY
+}
+
+public record Trip(
+    @Schema(title = "City") String city,
+    @Schema(title = "Travellers", description = "Up to nine") @Min(1) @Max(9) int count,
+    @Schema(title = "Meal") Meal meal,
+    @Schema(title = "Extras") List<String> extras) {}
+```
+
+An enum component offers its constants as choices, each titled by the Swagger `@Schema(title)` on
+the constant, or by its name when it has none.
+
+### Choices and defaults known at run time
+
+Pass a customizer to the four-argument `elicit`. It receives an `ElicitForm`, called on every
+round, so its choices and defaults may differ between rounds of one request:
+
+```java
+Trip trip =
+    ctx.elicit("trip", "Plan your trip", Trip.class, form -> form
+            .choose("city", cities, City::code, City::name)
+            .choose("extras", List.of("bag", "meal"), extra -> extra)
+            .defaultValue("count", 3))
+        .orElseThrow();
+```
+
+- `choose(component, items, value, title)` offers `items` as the choices of a `String` or enum
+  component (the user picks one), or of a `List` or `Set` of strings or of an enum (any number).
+  `value` is what the answer carries and the record receives; `title` is the text the form shows.
+  `choose(component, items, value)` titles each choice by its value. On an enum it offers a subset
+  of the constants. A `List` or `Set` of strings can be asked for only with choices.
+- `defaultValue(component, value)` sets the default, overriding a static `@Schema(defaultValue)`.
+  It must fit the component's type and bounds, and be one of the choices if there are any.
+
+An answer outside the choices is rejected like any other invalid answer. A component the record
+does not have, choices on another kind of component, no choices or repeated values, or a default
+that does not fit fail with an `IllegalArgumentException` naming the record and the component.
+Values and defaults are written with the application's `JsonMapper`. Each distinct form costs one
+schema compile in the elicit it is passed to, so choices built from per-call data are compiled on
+every request.
+
+### What the form can show
+
+The form carries only the vocabulary the MCP elicitation form allows. A `pattern`, an exclusive
+bound (`@Positive`) or an example is not shown, but the answer is also validated against the full
+schema a tool parameter of the type would get, so they are still enforced. A `URI` component is
+`format: uri` (the answer must be absolute), where a tool argument is `uri-reference`.

@@ -1,0 +1,204 @@
+# Getting Started
+
+Clew turns annotated Spring bean methods into an MCP server. It targets MCP 2026-07-28, Java 25
+and Spring Boot 4. It is pre-1.0 and nothing is released yet, so the API may still change.
+
+## Install
+
+Import the BOM, then add the starter for the transport you serve:
+
+```xml
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>org.jwcarman.clew</groupId>
+      <artifactId>clew-bom</artifactId>
+      <version>${clew.version}</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+
+<dependencies>
+  <dependency>
+    <groupId>org.jwcarman.clew</groupId>
+    <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
+  </dependency>
+</dependencies>
+```
+
+`clew-streamable-http-spring-boot-starter` serves Streamable HTTP and brings Spring MVC on Tomcat.
+`clew-stdio-spring-boot-starter` serves a server a client launches as a subprocess (see
+[Transports](transports.md)). Pick one per application.
+
+`clew-api` and `clew-model` are the contract you write against, and follow semver. Every other
+module is internal.
+
+Compile with `-parameters`, which Spring Boot's parent POM does, so an argument is named after its
+Java parameter. Without it, name each one with `@ClewParam(name = "...")`.
+
+## Your first tool
+
+A tool is a public method on a Spring bean:
+
+```java
+@Component
+public class WeatherTools {
+
+  @ClewTool(description = "Reports the weather in a city", readOnly = Hint.TRUE)
+  public String getWeather(
+      @Schema(description = "The city, such as Cleveland") String city,
+      @Schema(description = "celsius or fahrenheit; celsius when left out")
+          Optional<String> unit) {
+    return "Sunny in " + city;
+  }
+}
+```
+
+Run the application. The server answers `tools/list` with the tool `get_weather`, its input
+schema generated from the signature, and `tools/call` runs the method. The default name is the
+method name in snake_case.
+
+Two rules apply to every handler (tool, prompt, resource and resource template):
+
+- **Describe everything the model reads.** A blank `description` on the annotation, or a missing
+  `@Schema(description = "...")` on a model-facing parameter, fails startup and names the fix. A
+  model picks a handler and fills in its arguments from nothing but the names and descriptions it
+  is sent.
+- **The Java type alone decides whether an argument is optional.** An `Optional` (or
+  `OptionalInt`, `OptionalLong`, `OptionalDouble`) or a non-primitive with a known `@Nullable` is
+  optional; anything else is required. See [Tools](tools.md).
+
+Handlers are found on singleton beans declared directly. Annotate the concrete method: an
+annotation on an interface method alone is not seen, and the scanner warns about it.
+
+## What a server can offer
+
+| Offer | Annotation | Guide |
+|---|---|---|
+| A tool the model calls | `@ClewTool` | [Tools](tools.md) |
+| A prompt template the user picks | `@ClewPrompt` | [Prompts](prompts.md) |
+| A fixed resource, or a family of them | `@ClewResource`, `@ClewResourceTemplate` | [Resources and Templates](resources.md) |
+| Suggestions for a prompt argument or template variable | `@ClewCompletion` | [Completion](completion.md) |
+| A question for the user, mid-call | `ctx.elicit(...)` | [Elicitation](elicitation.md) |
+| A long-running call a client polls | `@ClewTask` | [Tasks and Task Stores](tasks.md) |
+
+A handler that takes a `ClewContext` can also report progress (`ctx.progress(Progress.of(50)
+.withTotal(100).withMessage("Halfway"))`), read who is calling (`ctx.identity()`), check whether
+it was cancelled (`ctx.isCancelled()`), and run journaled steps that replay safely (see
+[Elicitation](elicitation.md)). `ClewContext` is never an argument and never in a schema. Use it
+only on the handler's own thread.
+
+## Describing the server
+
+`server/discover` reports the server's name, version and title, and the instructions that tell a
+client how to use it:
+
+```properties
+clew.server.name=orders
+clew.server.title=Order service
+clew.server.version=1.4.0
+clew.server.instructions=Look an order up by id before you change it.
+```
+
+`clew.server.name` falls back to `spring.application.name`, then `clew-server`. The version comes
+from `clew.server.version`, else Spring Boot's `BuildProperties` (add the `build-info` goal of the
+Spring Boot Maven plugin), else `0.0.0`. `clew.server.instructions` has no default, and a blank
+value counts as none; it is sent in `server/discover` only.
+
+Every response, a result or an error, over plain JSON or SSE, also carries the server's identity
+(name, version and title) in `_meta["io.modelcontextprotocol/serverInfo"]`. In an error it sits in
+`error.data._meta`. Set `clew.server.include-server-info=false` to turn that off;
+`server/discover` still reports the identity. A response that has no JSON object to hold it, and
+the bodyless HTTP statuses (403, 406, 413 and 415), carry nothing.
+
+The version is your application's build version by default, so every caller learns it, including
+one whose request was malformed; behind [`clew-oauth2`](security.md) only authenticated callers
+see responses. To disclose less, turn the identity off, or set `clew.server.version` to what you
+are willing to publish.
+
+## Icons
+
+Put a repeatable `@ClewIcon` on a tool, prompt, resource or resource-template method:
+
+```java
+@ClewTool(name = "search", description = "Searches the catalog")
+@ClewIcon(src = "https://example.com/search.png", mimeType = "image/png", sizes = "48x48")
+@ClewIcon(src = "https://example.com/search-dark.png", theme = Theme.DARK)
+public List<Item> search(@Schema(description = "What to look for") String query) { ... }
+```
+
+Set the server's own icons with `clew.server.icons[n].*`:
+
+```properties
+clew.server.icons[0].src=https://example.com/logo.png
+clew.server.icons[0].mime-type=image/png
+clew.server.icons[0].sizes[0]=48x48
+clew.server.icons[0].theme=light
+```
+
+Startup fails, naming the handler or property, when an icon is invalid:
+
+- `src` must be an `https:` URI with a host, no user information and a port, if any, from 1 to
+  65535, or a `data:image/<subtype>[;params],<data>` URI with data, of at most 64 KiB in UTF-8 (it
+  rides on every list result). A server icon's `src` is required;
+- a handler, and the server, may have at most 8 icons;
+- `theme` is a `Theme`: `DEFAULT` (not stated, not sent), `LIGHT` or `DARK`; the
+  `clew.server.icons[n].theme` property binds to it in any case (`light`, `DARK`, `default`);
+- each `sizes` entry is `<width>x<height>` in positive whole numbers, or `any`.
+
+Clients render an SVG image, which can carry script, and clew does not sanitise it. The server's
+icons appear in the `server/discover` result only, so a large `data:` icon is not sent on every
+response.
+
+## Configuring clew
+
+Every setting is a `clew.*` property: see [Configuration](../configuration.md). The transports,
+the replay keys, the task store and the OAuth2 resource server are configured by properties alone.
+The beans you may replace are few:
+
+- a `ClewExceptionTranslator<E>` bean, to turn an exception into an error the client may see (see
+  [Tools](tools.md));
+- a `ClewPromptTemplates` bean, to use another template engine (see [Prompts](prompts.md));
+- a `TaskStore` bean, to keep tasks somewhere else (see [Tasks and Task Stores](tasks.md));
+- a `ClewIdentityResolver` bean, to say who is calling over HTTP, and an
+  `IdentityAuthentications` bean, to say how a stored identity becomes a Spring `Authentication`
+  (see [Security](security.md));
+- the application's `JsonMapper`, `Clock` and `ObservationRegistry`: clew uses the one of each
+  that exists. Two `ObservationRegistry` beans, or two `Clock` beans, fail startup.
+
+Clew's other beans are internal, and a plain user bean of another clew type fails startup.
+
+### Two mappers
+
+Clew has two JSON mappers. Its own writes only the MCP wire: the JSON-RPC envelope and the
+`clew-model` records. Everything you supply or receive as a typed value uses the application's
+`JsonMapper` bean (Boot's auto-configured one, or a plain default if there is none): tool
+arguments, structured results, `ToolError` details, `ProtocolError` data, `_meta` values in a
+result a handler returns, journaled step results and elicited records. So `spring.jackson.*`
+and a `JsonMapperBuilderCustomizer` shape your tools' schemas and values as they shape the rest of
+your application, including settings that change a value's shape (`WRAP_ROOT_VALUE` wraps a
+structured result, which then no longer matches its generated `outputSchema`). A custom
+serializer or deserializer is invisible to the schema generator: annotate the type, or supply
+`@ClewTool(inputSchema = "...")`. Two `JsonMapper` beans with neither `@Primary` fail startup.
+
+## At startup
+
+Once the application has started, clew logs one INFO banner with the clew version, the MCP
+version and the transport, then a row each for tools, prompts, resources, templates, completions
+and task tools, with the count and, when there are ten or fewer, their names. Set
+`clew.banner.enabled=false` to silence it. Each handler registration also logs one DEBUG line.
+
+## What's in a name?
+
+A *clew* is a ball of thread, and the word is the source of *clue*. In the Greek myth, Ariadne gave
+Theseus a ball of thread before he went into the Labyrinth to face the Minotaur. He unwound it as
+he went, and followed it back out. That is the library's design:
+
+| The myth | clew |
+|---|---|
+| The thread Theseus unwinds | The replay journal |
+| Each knot along it | A finished step, recorded as it completes |
+| Following the thread back | After a node is lost, another replays the journal and resumes the task at its first unfinished step |
+| Ariadne's ball, held outside the labyrinth | The shared task store (Redis or JDBC), which outlives any one node |

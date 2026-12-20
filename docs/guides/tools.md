@@ -1,0 +1,291 @@
+# Tools
+
+A tool is a public method annotated `@ClewTool` on a singleton Spring bean. The method's
+parameters are the tool's arguments, and clew generates the input schema (JSON Schema draft
+2020-12) and, for a structured result, the output schema from the signature.
+
+```java
+@Component
+public class OrderTools {
+
+  @ClewTool(description = "Looks an order up by id", readOnly = Hint.TRUE)
+  public Order getOrder(@Schema(description = "The order id, such as A-1042") String id) {
+    return orders.find(id);
+  }
+}
+```
+
+The default tool name is the method name in snake_case: `getOrder` becomes `get_order`. Set
+`@ClewTool(name = "...")` to choose another. The name travels in the `Mcp-Name` HTTP header, so
+it must be printable ASCII. `@ClewTool(title = "...")` adds a human-readable title.
+
+The method must be public and not `final` on a proxied bean, or startup fails. A prototype or
+scoped bean, or a `FactoryBean` product, with tool methods is skipped with a startup warning
+naming the bean. A method carries one clew handler annotation: a tool that is also a prompt fails
+startup.
+
+## Arguments
+
+Each parameter is an argument, named after the Java parameter (this needs `-parameters`, which
+Spring Boot's parent POM sets) or by `@ClewParam(name = "...")`. A `ClewContext` parameter is never
+an argument: clew passes in the running request.
+
+Two annotations do two different jobs:
+
+- **`@Schema` describes a value.** `@Schema(description = "...")` is required on every
+  model-facing parameter and on every component of a record argument; a blank or missing one
+  fails startup, naming the parameter or component. `@Schema` also gives a title, examples,
+  bounds, a default and the other keywords listed under [Schemas](#schemas). A
+  `@Schema(description)` on a record's type satisfies the check for a property of that type that
+  the schema inlines.
+- **`@ClewParam` names a value, or mirrors it into a header.** It has two attributes, `name` and
+  `header`. It never describes, titles or requires anything.
+
+```java
+@ClewTool(description = "Books a room")
+public Booking bookRoom(
+    @ClewParam(header = "Region") @Schema(description = "The region to book in") String region,
+    @Schema(description = "Nights to stay", minimum = "1", maximum = "30") int nights,
+    @Schema(description = "A note for the hotel") Optional<String> note) {
+  return bookings.create(region, nights, note.orElse(""));
+}
+```
+
+### Optional arguments and fields
+
+The Java type alone decides whether a value is optional. A record component or bean property of
+an argument or result type is `required`, at every depth and under its wire name, unless it is:
+
+- an `Optional` (or `OptionalInt`, `OptionalLong`, `OptionalDouble`);
+- a non-primitive with a known `@Nullable`.
+
+clew knows these `@Nullable` annotations and matches them by type, so another annotation named
+`Nullable` is ignored: `org.jspecify.annotations`, `jakarta.annotation`, `javax.annotation`
+(JSR-305), `org.springframework.lang`, `org.jetbrains.annotations`,
+`org.checkerframework.checker.nullness.qual`, `androidx.annotation` and
+`edu.umd.cs.findbugs.annotations`. clew needs none of them as a dependency. The annotation may sit
+on the field, getter, setter or creator parameter, or come from a mixin. A `@Nullable` on a
+primitive fails startup, naming the member.
+
+```java
+public record Address(
+    @Schema(description = "Street and number") String street,
+    @Schema(description = "City") String city,
+    @Schema(description = "Second address line") @Nullable String line2) {}
+```
+
+Nothing else decides it. A Swagger `@Schema(requiredMode = ...)`, `nullable` or `required`, and a
+`@JsonProperty(isRequired = ...)` or `@JsonProperty(required = true)`, fail startup rather than
+being a second way to say "optional" or "required", so a schema never disagrees with the Java
+type.
+
+An optional field that is not a primitive may also be `null`: its schema admits `null`
+(`"type": ["string", "null"]`, say), in input and output schemas alike. A top-level argument of any
+`Optional` kind, or a non-primitive `@Nullable` one, is left out or sent as `null`, and the method
+receives the empty `Optional` or `null`. `OptionalInt` and `OptionalLong` are described as
+`integer`, `OptionalDouble` as `number`.
+
+A result's schema is stricter about what it promises. A property is `required` there only if the
+mapper always writes it: the effective `@JsonInclude` (resolved in Jackson's order) is `ALWAYS`,
+or the field is a primitive under `NON_NULL`, `NON_ABSENT` or `NON_EMPTY`. A field the mapper may
+leave out is never listed. A bean property with a field initialiser is still required on input.
+
+A record argument must be buildable through its canonical constructor: the application's
+`JsonMapper` must supply every component by name, or startup fails naming the tool, the parameter,
+the record and the missing components.
+
+## Results
+
+A tool returns:
+
+| Return | Sent as |
+|---|---|
+| `String` | One text block |
+| A content block (`TextContent`, `ImageContent`, ...) | One block |
+| `CallToolResult` | As it is (a missing `resultType` becomes `complete`) |
+| `void`, or `null` where there is no output schema | Empty content |
+| Anything else (a record, a bean, a collection) | `structuredContent`, plus one text block holding the same JSON |
+
+A structured result advertises an `outputSchema`, so it must not return `null`: a `null` is logged
+and reported as "Tool execution failed". Build content and results with the static factories of
+`clew-model`, not the record constructors, which grow when the spec adds fields:
+
+```java
+CallToolResult.of(TextContent.of("Done"), ImageContent.of(base64, "image/png"));
+CallToolResult.of(TextContent.of("Done")).withStructuredContent(summary);
+CallToolResult.error(TextContent.of("The order is locked"));
+```
+
+The model types live in packages by spec area: `org.jwcarman.clew.model.tool` (`CallToolResult`,
+`Tool`), `.content` (`TextContent`, `ImageContent`, `AudioContent`, `ResourceLink`,
+`EmbeddedResource`), `.prompt`, `.resource`, `.completion`, `.elicitation`, `.task` and `.server`.
+A factory takes only the required fields; each optional field has a `with` method that returns a
+copy.
+
+## Errors
+
+Failures are safe by default. An exception a tool throws reaches the model only as "Tool execution
+failed", with the details logged, unless:
+
+- the tool throws `ClewToolException`, whose message the model sees:
+  `throw new ClewToolException("The order is locked")`;
+- or it carries a code and details, through a `ToolError`:
+  `throw new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND").withDetails(info))`;
+- or a `ClewExceptionTranslator` bean maps the exception to a `ToolError`.
+
+```java
+@Bean
+ClewExceptionTranslator<OrderLockedException> orderLocked() {
+  return ClewExceptionTranslator.of(
+      OrderLockedException.class, e -> ToolError.of("Order " + e.id() + " is locked"));
+}
+```
+
+Declare the exception type explicitly (a lambda loses its generic type). The translator for the
+nearest superclass of the thrown exception wins, and translators for one type are ordered by
+Spring `@Order`.
+
+A `ToolError`'s message and details reach the model as written, so put nothing secret in them.
+
+To fail the request itself with a JSON-RPC error instead of an error result, throw
+`ClewProtocolException(ProtocolError.invalidParams("Unknown city"))`, or have a translator return
+a `ProtocolError`. The codes clew owns (-32700, -32600, -32601, -32603, -32020, -32021, -32022) are
+rejected. Never throw clew-engine's internal `JsonRpcException` from a tool.
+
+A bad or missing argument is an `isError` result naming the argument. An elicitation the user
+declines is a tool error too (see [Elicitation](elicitation.md)).
+
+## Tool hints
+
+`@ClewTool` states what a tool does to its environment, for clients that decide whether to ask the
+user first. Each hint is a `Hint`: `DEFAULT` (not stated), `TRUE` or `FALSE`.
+
+```java
+@ClewTool(description = "Deletes an order",
+    readOnly = Hint.FALSE, destructive = Hint.TRUE, idempotent = Hint.TRUE)
+```
+
+The attributes are `readOnly`, `destructive`, `idempotent` and `openWorld`; `destructive` and
+`idempotent` are meaningful only when the tool is not read-only. Only stated hints are sent, as
+`annotations` on the tool in `tools/list`; with none stated, `annotations` is left out. Hints are
+advisory, and clew sends contradictory ones as written.
+
+## Schemas
+
+Jakarta Validation and Swagger annotations on an argument, or on a record component or bean
+property of an argument or result type, add the keywords the signature cannot carry:
+
+```java
+public record Stay(
+    @Schema(description = "Guest name") @Size(min = 1, max = 40) String guest,
+    @Schema(description = "Arrival airport code") @Pattern(regexp = "[A-Z]{3}") String airport,
+    @Schema(description = "Nights to stay", minimum = "1", maximum = "30") int nights) {}
+
+@ClewTool(description = "Books a room")
+public Booking book(
+    @Schema(description = "Where to send the receipt") @Email String email,
+    @Schema(description = "How many rooms") @Positive int rooms,
+    @Schema(description = "The stay") Stay stay) {
+  return bookings.create(email, rooms, stay);
+}
+```
+
+`@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Positive`, `@Negative`, `@NotBlank`,
+`@NotEmpty`, `@Email` and `@Pattern` become `minLength`, `maxLength`, `minItems`, `maxItems`,
+`minProperties`, `maxProperties`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`,
+`format` and `pattern`. `@Schema` gives `title`, `description`, `examples`, inclusive and
+exclusive bounds, `multipleOf`, `minLength`, `maxLength`, `format`, `pattern`, allowable values
+and `default`, and `@ArraySchema` gives `minItems`, `maxItems` and `uniqueItems`. A parameter and a
+record component get the same keywords from the same annotations. Neither jar is a dependency of
+clew: add the ones you use.
+
+- `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
+  is written `"pattern": "^(?:[A-Z]{3})$(?![\\s\\S])"`, so `"xxABCxx"` and `"ABC\n"` are rejected.
+  `@Email(regexp)` is anchored the same way. The flags `CASE_INSENSITIVE`, `MULTILINE` and
+  `DOTALL` become a modifier group (`^(?i:[a-z]+)$(?![\s\S])`); `UNICODE_CASE` is dropped, leaving
+  case folding ASCII-only; `UNIX_LINES`, `COMMENTS` and `CANON_EQ` fail startup naming the tool. A
+  `@Schema(pattern)` is written as given, unanchored, as OpenAPI means it.
+- A flagged `@Pattern` advertises an ES2025 modifier group such as `(?i:`, which older ECMA
+  engines reject (Node 22 and below, older Safari), so a client that compiles the schema with one
+  may fail on it. A pattern without flags uses `(?:`, which every engine reads.
+- The annotations are metadata. No Bean Validation provider runs, and `@NotNull` leaves `required`
+  to the Java type.
+- A `URI` argument is `format: uri-reference`, since the mapper reads relative URIs; a `URL` is
+  `uri`. A `Map<String, V>` describes `V` under `additionalProperties`.
+- Schemas describe values as the application's `JsonMapper` writes them: an enum by the values it
+  writes for its constants (so `@JsonValue` and `@JsonProperty` count), `byte[]` as a base64
+  string, `LocalTime`, `Duration` and `Period` with no `format`. A mapper that writes `java.time`
+  values as timestamps still gets string schemas for them. Properties the mapper ignores
+  (`@JsonIgnoreProperties`, `@JsonIncludeProperties`, `READ_ONLY` and `WRITE_ONLY` access) are
+  left out: the input schema follows what binding reads, the output schema what is written.
+
+### Your own input schema
+
+When a tool needs keywords no Java signature produces (`allOf`, `if`/`then`/`else`), supply the
+input schema by hand:
+
+```java
+@ClewTool(description = "Registers a user", inputSchema = "schemas/register.json")
+```
+
+The path is a classpath resource, with no `classpath:` prefix. It is read once at startup, which
+fails, naming the tool, if it is missing, is not valid JSON, or its root is not
+`"type": "object"`. Binding still follows the method's parameters, so the schema's `properties`
+must name exactly the arguments, its top-level `required` must list every required argument, and
+its `x-mcp-header` values must match the `@ClewParam(header)` values, or startup fails. A header
+property's `type` must suit its parameter's Java type. Other property types are not cross-checked,
+so keep them in line with the Java types yourself. Supply a schema here too when a custom
+serializer or deserializer changes a type's JSON shape: the generated one cannot see it.
+
+### Mirroring an argument into a header
+
+`@ClewParam(header = "Region")` on a tool parameter adds `"x-mcp-header": "Region"` to its schema
+property, so HTTP clients send the argument as an `Mcp-Param-Region` header, where a load balancer
+can route on it. The suffix is letters, digits and `-`, unique within the tool ignoring case, and
+the argument must be a `String`, an enum, an integral number or a `boolean` (or an `Optional` of
+one); otherwise startup fails, as it does for `header` on anything but a tool parameter.
+
+Before the tool runs, clew checks each such argument against its header: a header missing while
+the argument has a value, present while it has none, malformed, or different gets JSON-RPC -32020
+with HTTP 400. Header values in the `=?base64?...?=` form are decoded strictly; any other value is
+literal and must be visible ASCII. Any routing header sent more than once is -32020 too, which is
+stricter than the spec. Over stdio there are no headers, so nothing is checked.
+
+## Validation
+
+Each `tools/call` is checked against the tool's advertised input schema, generated or supplied,
+after the `Mcp-Param-*` header check and before binding. Validation is strict: JSON that a lax
+client relies on Jackson to coerce (`"42"` for an `int`, `null` for a non-nullable) is not
+accepted. A call that breaks the schema gets an `isError` result with one text item, a
+`<JSON pointer>: <message>` line per violation (at most 20, then `…and N more`), and the tool never
+runs.
+
+```properties
+clew.tools.validate-input=true
+clew.tools.validate-output=false
+```
+
+- `clew.tools.validate-input=false` turns the check off.
+- `clew.tools.validate-output=true` checks each structured result against the output schema; a
+  mismatch becomes an `isError` result, "Tool result does not match its output schema", and a
+  warning names the tool. It is off by default and meant for tests and CI.
+- Each schema is compiled once at startup. One the validator rejects (a bad `pattern`, a `$ref` it
+  cannot resolve) fails startup naming the tool. References are never fetched, so a remote or
+  file `$ref` fails startup.
+- All patterns of one call share a step budget. A pattern that exhausts it (`(a+)+$` against a
+  long input) fails the call with "pattern too costly to evaluate". A `format: regex` value over
+  1,000 characters is a violation without being compiled. A number a double cannot hold (`1e400`)
+  is "number is out of range", and non-finite numbers are rejected.
+- The work of one call is bounded: it stops once one list of errors holds 10,000, or 1,000,000
+  errors were built in all, so a huge failing argument costs bounded memory and time while a large
+  valid one passes.
+
+## Progress and cancellation
+
+Declare a `ClewContext` parameter and call `ctx.progress(Progress.of(50).withTotal(100)
+.withMessage("Halfway"))` on the handler's own thread. It is sent as `notifications/progress`
+only when the request carries a `progressToken`, and a value not greater than the last is dropped.
+`ctx.isCancelled()` turns true once the call was cancelled (its client disconnected, its exchange
+failed, or it timed out) or the handler's thread is interrupted; a long-running handler should
+stop. `notifications/cancelled` is ignored: clew cancels by the transport ending the call, and a
+[task](tasks.md) by `tasks/cancel`.

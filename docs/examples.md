@@ -3,7 +3,7 @@
 Four runnable apps under `examples/` in the repository. Each has its own README, a requests file to
 send by hand, and tests. They are built with the repo but not published. Build the clew modules an
 example needs once with `./mvnw install -DskipTests -pl examples/<name> -am`, then run it from its
-directory.
+directory. The [guides](guides/getting-started.md) explain what each one shows.
 
 | Example | Shows | Port | Needs |
 |---------|-------|------|-------|

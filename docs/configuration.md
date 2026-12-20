@@ -1,0 +1,131 @@
+# Configuration
+
+Every clew setting is a `clew.*` property. They bind to `@ConfigurationProperties` records, so
+Spring Boot's relaxed binding applies (`clew.tasks.max-running`, `CLEW_TASKS_MAXRUNNING`) and your
+IDE completes them from the configuration metadata the autoconfigure module ships. A value that
+breaks its rule fails startup, naming the property.
+
+Clew's transports, replay keys, task store and OAuth2 resource server are configured by these
+properties alone. A duration is written as Spring Boot writes one (`30s`, `5m`, `PT1H`) and a
+size as `4MB`.
+
+## Server
+
+What the server reports about itself. See [Getting Started](guides/getting-started.md#describing-the-server).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.server.name` | `String` | none | The server name; when unset, spring.application.name, or clew-server if that is unset too. |
+| `clew.server.version` | `String` | none | The server version. When unset, the version of the application's build-info (Spring Boot's BuildProperties) if there is one, else 0.0.0. |
+| `clew.server.title` | `String` | none | An optional human-readable title. |
+| `clew.server.instructions` | `String` | none | What server/discover tells clients about using this server; none by default, and a blank value counts as none. |
+| `clew.server.include-server-info` | `boolean` | `true` | Whether every response carries the server's identity in `_meta["io.modelcontextprotocol/serverInfo"]`. |
+| `clew.server.icons` | `List<Icon>` | none | The server's icons, sent in the server's identity (serverInfo.icons); none by default. They appear in the server/discover result only. At most 8, each with a src that is an https: URI or a data:image/ URI, or startup fails. |
+| `clew.server.icons[].src` | `String` | none | Required: the icon's location, an https: URI with a host and no user information, or a non-empty data:image/... URI that embeds the image, at most 64 KiB in UTF-8. Clients render an SVG image, which can carry script; clew does not sanitise it. |
+| `clew.server.icons[].mime-type` | `String` | none | The icon's MIME type, such as image/png; none by default. |
+| `clew.server.icons[].sizes` | `List<String>` | none | The sizes the icon is available in, each &lt;width&gt;x&lt;height&gt; in positive whole numbers, such as 48x48, or any; none by default. |
+| `clew.server.icons[].theme` | `light, dark or default` | none | The theme the icon is meant for: light, dark or default (not stated), in any case; not stated by default. |
+
+## HTTP transport
+
+See [Transports](guides/transports.md#streamable-http).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.http.path` | `String` | `/mcp` | The endpoint path; must start with a slash. The controller maps clew.http.path itself. |
+| `clew.http.allowed-origins` | `List<String>` | none | The exact Origin values to accept, each scheme://host with an optional :port and nothing else, in lower case and without the scheme's default port, as a browser sends it; empty means loopback only. |
+| `clew.http.max-request-bytes` | `DataSize` | `4MB` | The largest request body accepted; at most 2147483646 bytes. |
+| `clew.http.request-timeout` | `Duration` | `5m` | How long a request may run; zero means no timeout. |
+
+## stdio transport
+
+See [Transports](guides/transports.md#serving-over-stdio).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.stdio.enabled` | `boolean` | `true` | Whether the stdio transport runs when clew-stdio is on the classpath and the application is not a web application; adding the stdio starter is the opt-in. When unset, it is off inside a @SpringBootTest context. |
+| `clew.stdio.max-message-bytes` | `DataSize` | `4MB` | The longest line accepted on standard input; a longer one is answered with -32600. At most 2147483646 bytes. |
+| `clew.stdio.shutdown-grace` | `Duration` | `10s` | How long requests still running when standard input ends may take to answer before they are cancelled; must be positive. |
+
+## Replay
+
+The `requestState` tokens a request waiting for input is resumed with. See [Elicitation](guides/elicitation.md#how-a-call-replays).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.replay.active-key` | `String` | none | The key that seals requestState tokens: standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.replay.previous-keys are both unset, an ephemeral key is generated at startup (a blank key fails startup): tokens then open only in this process, so requests waiting for input do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand waiting requests. |
+| `clew.replay.previous-keys` | `List<String>` | none | Keys that still open tokens sealed before a rotation, in the same format as the active key; they need an active key. Rotate periodically: make the new key active and keep the old one here for one token-ttl. |
+| `clew.replay.token-ttl` | `Duration` | `10m` | How long a requestState token stays valid after it is issued; must be positive. |
+| `clew.replay.max-journal-size` | `DataSize` | `64KB` | The largest journal a round may build; must be positive and at most 2147483647 bytes. |
+
+## Tasks
+
+See [Tasks and Task Stores](guides/tasks.md). The Redis and JDBC store properties are in the next two sections.
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.tasks.ttl` | `Duration` | `1h` | How long a task is kept after it is created; must be positive and at most 365 days. |
+| `clew.tasks.poll-interval` | `Duration` | `1s` | How often a client is told to poll; must be positive. |
+| `clew.tasks.lease-duration` | `Duration` | `30s` | How long a node's claim on a task lasts without renewal; must be positive. A task whose lease lapses is taken over by another node. |
+| `clew.tasks.heartbeat-interval` | `Duration` | `10s` | How often a node renews the leases it holds; must be positive and at most half of clew.tasks.lease-duration; node clocks must agree within the lease duration minus this. |
+| `clew.tasks.max-journal-size` | `DataSize` | `1MB` | The largest journal a task may build; must be positive and at most 2147483647 bytes. |
+| `clew.tasks.node-id` | `String` | none | This node's name in the leases it holds; it must be unique across the cluster, must not be blank, and must be at most 255 characters. When unset, a random one is generated at startup. |
+| `clew.tasks.store` | `memory, redis or jdbc` | none | Which store keeps the tasks: memory, redis or jdbc. When unset, Redis if clew-task-redis is on the classpath, else JDBC if clew-task-jdbc is, else memory. A blank value fails startup. A durable store needs its connection: a Redis connection factory or a DataSource. |
+| `clew.tasks.max-running` | `int` | `256` | The most task executions this node runs at once; at least 1. A task created or resumed beyond it is stored with no lease and does not run here; the next read on a node with room claims it, whatever its takeover policy. |
+| `clew.tasks.status-interval` | `Duration` | `1s` | The least time between an execution's progress status messages; must be positive. |
+| `clew.tasks.max-attempts` | `int` | `5` | The most times a task is started; at least 1. Its first execution counts, and so does every start after it ran: crashes and graceful restarts both count, input rounds do not. A start past the limit fails the task with "Task exceeded its attempts" instead of running it. |
+| `clew.tasks.max-active` | `int` | `10000` | The most active tasks, neither terminal nor expired, across the cluster; at least 1. A task tool call over it fails with JSON-RPC error -32000 "Too many active tasks", and no task is stored. A node never passes it; calls racing on other nodes at the same instant can, by about one per node. Finished tasks do not count. |
+| `clew.tasks.max-active-per-owner` | `int` | `100` | The most active tasks of one owner; at least 1. The anonymous tasks count as one owner. Over it, a call fails as over clew.tasks.max-active. |
+
+### Redis task store
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.tasks.redis.key-prefix` | `String` | `{clew:tasks}:` | What every Redis key of the task store starts with, when clew-task-redis keeps the tasks: tasks are at &lt;prefix&gt;task:&lt;id&gt;. It carries a Redis Cluster hash tag, so all the store's keys share one slot; a prefix without a non-empty {...} is wrapped in braces. |
+
+### JDBC task store
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.tasks.jdbc.table-name` | `String` | `clew_task` | The table that keeps the tasks, when clew-task-jdbc keeps them: an identifier, optionally schema-qualified. Create it from the schema script for your database; clew never runs DDL. |
+
+## Tools
+
+See [Tools](guides/tools.md#validation).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.tools.validate-input` | `boolean` | `true` | Whether each tool call's arguments are checked against the tool's advertised input schema before they are bound. A call that breaks it gets an isError result listing the violations, and the tool never runs. |
+| `clew.tools.validate-output` | `boolean` | `false` | Whether each structured tool result is checked against the tool's output schema; meant for tests and CI. A result that breaks it becomes an isError result, "Tool result does not match its output schema", and a warning names the tool. |
+
+## Banner
+
+The startup banner.
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.banner.enabled` | `boolean` | `true` | Whether to log the startup banner when the application has started. |
+
+## OAuth2 resource server
+
+With `clew-oauth2` on the classpath. See [Security](guides/security.md).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.oauth2.resource` | `String` | none | This server's resource identifier (RFC 8707), which every token's aud must contain exactly: an absolute https URI, or http on localhost or 127.0.0.1. Required with clew-oauth2. |
+| `clew.oauth2.authorization-servers` | `List<String>` | none | The authorization servers whose tokens this server accepts, listed in the protected resource metadata; when unset, spring.security.oauth2.resourceserver.jwt.issuer-uri. |
+| `clew.oauth2.scopes` | `List<String>` | none | The scopes the protected resource metadata and the WWW-Authenticate challenges advertise; each without whitespace, quotes or backslashes. |
+| `clew.oauth2.identity-claims` | `List<String>` | none | The token claims copied into the caller's ClewIdentity; none when unset. |
+
+## Spring properties clew reads
+
+- `spring.application.name`: the server name when `clew.server.name` is unset.
+- `spring.security.oauth2.resourceserver.jwt.issuer-uri` and `jwk-set-uri`: Boot builds the
+  `JwtDecoder` from them; `issuer-uri` is also the default of `clew.oauth2.authorization-servers`.
+- `spring.mvc.servlet.path`: the servlet path the MCP endpoint sits below.
+- `spring.main.web-application-type`: the stdio starter defaults it to `none`.
+- `management.observations.enable.*`, `management.metrics.enable.*`,
+  `management.metrics.distribution.*` and `management.auditevents.enabled`: see
+  [Observability](guides/observability.md).
+
+`clew.http.request-timeout` replaces `spring.mvc.async.request-timeout` for the MCP endpoint.
