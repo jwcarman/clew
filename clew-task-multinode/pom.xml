@@ -196,6 +196,12 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- JdbcDatabaseContainer.withInitScript, which creates clew's task table. -->
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-jdbc</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>com.redis</groupId>
             <artifactId>testcontainers-redis</artifactId>
             <scope>test</scope>

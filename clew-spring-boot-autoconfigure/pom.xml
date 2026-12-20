@@ -200,9 +200,16 @@
             <optional>true</optional>
         </dependency>
         <dependency>
+            <!-- The JDBC store's table check: DatabaseDriver names the database's script. -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-jdbc</artifactId>
-            <scope>test</scope>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <!-- @DependsOnDatabaseInitialization, so the JDBC store is created after the schema. -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-sql</artifactId>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <!-- Boot's own ObservationRegistry auto-configuration, which the observation tests use. -->
@@ -241,10 +248,10 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <!-- ClewJdbcTaskStoreAutoConfigurationTest applies the schema with ResourceDatabasePopulator. -->
+            <!-- The JDBC store's table check queries the table. -->
             <groupId>org.springframework</groupId>
             <artifactId>spring-jdbc</artifactId>
-            <scope>test</scope>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>com.h2database</groupId>

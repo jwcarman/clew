@@ -24,10 +24,6 @@
     </appender>
     <!-- Expected: JdbcTaskStoreTest makes a sweep fail on purpose, and the store logs it. -->
     <logger name="org.jwcarman.clew.task.jdbc.JdbcTaskStore" level="ERROR"/>
-    <!-- Expected: MigratoryH2Test starts an application on an unsupported database, which must fail. -->
-    <logger name="liquibase.changelog" level="ERROR"/>
-    <logger name="org.springframework.context.annotation.AnnotationConfigApplicationContext" level="ERROR"/>
-    <logger name="org.springframework.boot.SpringApplication" level="OFF"/>
     <root level="WARN">
         <appender-ref ref="CONSOLE"/>
     </root>

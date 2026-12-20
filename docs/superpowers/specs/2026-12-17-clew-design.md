@@ -637,10 +637,10 @@ interface TaskStore {
     Every store call runs in its own `REQUIRES_NEW` transaction, so a
     create is visible at once even when the tool method is
     `@Transactional`. The schema (PostgreSQL, MySQL 8.0 or later, MariaDB
-    10.6 or later, H2) ships with a Liquibase changelog that migratory runs
-    at startup, or that the user includes or applies by hand; the store
-    itself never runs DDL. Expired rows are deleted after a create, at most
-    once a minute.
+    10.6 or later, H2) ships as reference scripts that the application
+    applies (Flyway, Liquibase, `spring.sql.init` or by hand); clew never
+    runs DDL, and startup fails naming the script if the table is missing.
+    Expired rows are deleted after a create, at most once a minute.
   - The engine imposes no storage format. `TaskJson` only writes and reads
     the JSON trees, with exact numbers. A store may hand back decoded
     trees, so compare records by content, never identity.

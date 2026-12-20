@@ -53,10 +53,10 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A {@link TaskStore} in a relational database. Each task is one row, with a column for each part
- * of the task; the schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2 ship in
- * this module as {@code org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, applied by the
- * Liquibase changelog beside them, which migratory runs at startup (or the application includes in
- * its own changelog). The store never runs DDL itself.
+ * of the task. The table must exist: the store never runs DDL. Reference scripts for PostgreSQL,
+ * MySQL 8.0 or later, MariaDB 10.6 or later and H2 ship in this module as {@code
+ * org/jwcarman/clew/task/jdbc/schema-<platform>.sql}, for the application to apply with Flyway,
+ * Liquibase, {@code spring.sql.init} or by hand.
  *
  * <p>Every operation is one conditional {@code UPDATE} that checks its guard in its {@code WHERE}
  * clause and sets only the columns its effect changes: a lease renewal writes the lease and leaves

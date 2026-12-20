@@ -19,21 +19,41 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.engine.task.TaskStore;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mariadb.MariaDBContainer;
+import org.testcontainers.utility.DockerImageName;
 
-/** What a MariaDB database shows after the shipped changelog has run on it. */
-final class MariadbMigration {
+/** The shipped MariaDB script on MariaDB 10.6, the oldest supported version. */
+@Testcontainers
+class Mariadb106TaskStoreContractIT extends JdbcTaskStoreContract {
 
-  static final String COLLATION = "utf8mb4_nopad_bin";
+  @Container
+  private static final MariaDBContainer MARIADB =
+      new MariaDBContainer(DockerImageName.parse("mariadb:10.6"));
 
-  private MariadbMigration() {}
+  private static DataSource dataSource;
 
-  /** Asserts that the MariaDB change set ran, the MySQL one did not, and the table's collation. */
-  static void assertApplied(DataSource dataSource) {
+  private final TaskStore store = JdbcFixture.emptyStore(dataSource);
+
+  @BeforeAll
+  static void createTable() {
+    dataSource = JdbcFixture.dataSource(MARIADB);
+    JdbcFixture.applySchema(dataSource, "mariadb");
+  }
+
+  @Override
+  protected TaskStore store() {
+    return store;
+  }
+
+  @Test
+  void the_table_compares_exactly_and_has_its_indexes() {
     JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-    List<String> executed =
-        jdbc.queryForList(
-            "SELECT id FROM DATABASECHANGELOG WHERE EXECTYPE = 'EXECUTED'", String.class);
     String collation =
         jdbc.queryForObject(
             "SELECT TABLE_COLLATION FROM information_schema.TABLES"
@@ -47,8 +67,7 @@ final class MariadbMigration {
             String.class,
             JdbcFixture.TABLE);
 
-    assertThat(executed).contains("clew-task-1-mariadb").doesNotContain("clew-task-1-mysql");
-    assertThat(collation).isEqualTo(COLLATION);
+    assertThat(collation).isEqualTo("utf8mb4_nopad_bin");
     assertThat(indexes).contains("clew_task_expires_at", "clew_task_active", "clew_task_owner");
   }
 }

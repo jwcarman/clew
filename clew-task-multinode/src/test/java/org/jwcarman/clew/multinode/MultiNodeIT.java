@@ -124,7 +124,8 @@ class MultiNodeIT {
 
   @Container
   private static final PostgreSQLContainer POSTGRES =
-      new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"));
+      new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"))
+          .withInitScript("org/jwcarman/clew/task/jdbc/schema-postgresql.sql");
 
   private final List<Node> nodes = new ArrayList<>();
 
@@ -201,8 +202,6 @@ class MultiNodeIT {
         "spring.datasource.url=" + jdbcUrl(),
         "spring.datasource.username=" + POSTGRES.getUsername(),
         "spring.datasource.password=" + POSTGRES.getPassword(),
-        // Migratory creates the task table at startup; the app has no changelog of its own.
-        "spring.liquibase.enabled=false",
         "clew.replay.active-key=" + KEY);
   }
 

@@ -47,21 +47,22 @@ final class JdbcFixture {
 
   /** Returns a data source for a started container, reached at {@link #HOST}. */
   static DataSource dataSource(JdbcDatabaseContainer<?> container) {
-    return database(container).dataSource();
-  }
-
-  /** Returns where a started container is reached, at {@link #HOST}. */
-  static MigratoryFixture.Database database(JdbcDatabaseContainer<?> container) {
     String url =
         container.getJdbcUrl().replace("//" + container.getHost() + ":", "//" + HOST + ":");
-    return new MigratoryFixture.Database(url, container.getUsername(), container.getPassword());
+    return new DriverManagerDataSource(url, container.getUsername(), container.getPassword());
   }
 
   /**
-   * Applies the shipped schema of {@code platform}, creating the table {@code table}. The script is
-   * a series of statements, each ending in a semicolon, after comment lines.
+   * Applies the shipped schema of {@code platform} twice, creating the table {@code table}: the
+   * script creates only what is missing, so the second run must change nothing. The script is a
+   * series of statements, each ending in a semicolon, after comment lines.
    */
   static void applySchema(DataSource dataSource, String platform, String table) {
+    applyOnce(dataSource, platform, table);
+    applyOnce(dataSource, platform, table);
+  }
+
+  private static void applyOnce(DataSource dataSource, String platform, String table) {
     String script =
         script(platform)
             .lines()

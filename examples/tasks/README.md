@@ -147,9 +147,10 @@ there.
 classpath, and on the memory run the JDBC starter would fail looking for a database and the Redis
 starter would build a client it never uses. `application-redis.properties` and
 `application-jdbc.properties` each set `clew.tasks.store`, turn Compose on, name the Compose
-profile and exclude only the other store's auto-configuration. The `jdbc` profile also sets
-`spring.liquibase.enabled=false`: clew's task table is created by migratory, and Boot's own
-Liquibase would look for a changelog of yours. Compose supplies the connection, so there is no `spring.data.redis.*` or
+profile and exclude only the other store's auto-configuration. The `jdbc` profile also creates
+clew's task table: clew never runs DDL, so `spring.sql.init` applies `clew-task-jdbc`'s PostgreSQL
+script on every startup, and the script creates only what is missing. Compose supplies the
+connection, so there is no `spring.data.redis.*` or
 `spring.datasource.*` setting anywhere.
 
 ## What the handlers show

@@ -659,8 +659,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets only the
   columns it changes, so a lease renewal does not rewrite the journal. Each call runs in a
   transaction of its own, so a task created inside an application transaction is kept even if that
-  transaction rolls back. Schemas for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2
-  ship as `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`; the store never runs DDL. The `owner`
+  transaction rolls back. The store never runs DDL. The `owner`
   column holds the task's owner, `owner_hash` the lowercase hex SHA-256 of its UTF-8 bytes (null
   when anonymous), `attributes` its attributes as JSON text, and `attempts` the count
   `clew.tasks.max-attempts` checks. Concurrent creates of one ID that deadlock on MySQL or
@@ -674,27 +673,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier, optionally
   schema-qualified). Without a `DataSource`, startup fails naming the cause unless
   `clew.tasks.store=memory`.
-- The JDBC task table is created automatically. `clew-task-jdbc` ships the Liquibase changelog
-  `org/jwcarman/clew/task/jdbc/clew-task.changelog.yaml`, with one change set each for
-  PostgreSQL, MySQL, MariaDB and H2 (ids `clew-task-1-<dbms>`, author `clew`) that applies the plain
-  script beside it, and declares it in `META-INF/migratory.properties` (name `clew-task`). It
-  depends on `migratory-spring-boot-starter`, so migratory runs the changelog at startup, before
-  the application's own, whenever `clew-task-jdbc` is on the classpath with a `DataSource`
-  (whatever `clew.tasks.store` says). `clew-task-jdbc` therefore brings Liquibase, and Liquibase
-  5.x is licensed under the FSL, not Apache. Spring Boot's Liquibase then needs an application
-  changelog (`databaseChangeLog: []` is enough) or `spring.liquibase.enabled=false`. On any other
-  database the update halts, naming the supported ones. MariaDB uses one schema for every version,
-  with `utf8mb4_nopad_bin`, so it compares exactly like MySQL and PostgreSQL. A table of the
-  same name created by hand is adopted, its change set marked as ran; only the name is checked, not
-  the table's shape, and a missing index is not created. Migratory always creates `clew_task`,
-  because it does not pass `spring.liquibase.parameters`; for another name, set
-  `migratory.enabled=false`, include the changelog from your own master changelog, and set
-  `spring.liquibase.parameters.clew_task_table` (letters, digits and underscore only, default
-  `clew_task`) to the same value as `clew.tasks.jdbc.table-name`. The change sets keep their
-  identity whether migratory or an include runs them, so switching applies nothing twice; their
-  checksums cover the scripts and the table name. Teams that use no Liquibase apply the plain
-  scripts themselves and exclude `migratory-spring-boot-starter`, or set
-  `migratory.enabled=false` and `spring.liquibase.enabled=false`.
+- The JDBC task table is the application's to create. `clew-task-jdbc` ships one reference script
+  each for PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2, as
+  `org/jwcarman/clew/task/jdbc/schema-<platform>.sql`, to apply with Flyway, Liquibase,
+  `spring.sql.init` or by hand. Each creates only what is missing, so it can run on every startup.
+  MariaDB uses `utf8mb4_nopad_bin` and MySQL `utf8mb4_0900_bin`, so both compare exactly, as
+  PostgreSQL and H2 do. For another table name, edit the script and set
+  `clew.tasks.jdbc.table-name` to match. The JDBC store is created after Spring Boot's database
+  initialization, and startup fails if its table does not exist, naming the script for the
+  detected database and `clew.tasks.jdbc.table-name`. `clew-task-jdbc` brings no migration tool.
 - Task store selection. `clew.tasks.store` picks the store. Unset, a store module that is the only
   durable one on the classpath is used, and otherwise the in-memory store. With both
   `clew-task-redis` and `clew-task-jdbc` present and the property unset, startup fails and says to

@@ -159,7 +159,8 @@ class ClewRuntimeHintsTest {
               "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2RuntimeHints",
               "org.jwcarman.clew.autoconfigure.security.MethodSecurityRuntimeHints",
               "org.jwcarman.clew.autoconfigure.stdio.StdioRuntimeHints",
-              "org.jwcarman.clew.autoconfigure.task.TaskStoreRuntimeHints");
+              "org.jwcarman.clew.autoconfigure.task.TaskStoreRuntimeHints",
+              "org.jwcarman.clew.autoconfigure.task.jdbc.JdbcScriptRuntimeHints");
     }
   }
 
