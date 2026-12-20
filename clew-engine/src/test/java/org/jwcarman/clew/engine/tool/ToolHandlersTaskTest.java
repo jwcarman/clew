@@ -84,7 +84,7 @@ import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.engine.task.wire.TaskHandlers;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;

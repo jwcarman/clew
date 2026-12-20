@@ -39,7 +39,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

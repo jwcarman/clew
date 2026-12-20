@@ -52,7 +52,7 @@ import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.observe.ClewRequestObservationContext.Subject;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.springframework.boot.actuate.audit.AuditEvent;
 import org.springframework.boot.actuate.audit.AuditEventRepository;
 import org.springframework.boot.actuate.audit.InMemoryAuditEventRepository;

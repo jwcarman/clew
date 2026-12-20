@@ -80,7 +80,7 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;

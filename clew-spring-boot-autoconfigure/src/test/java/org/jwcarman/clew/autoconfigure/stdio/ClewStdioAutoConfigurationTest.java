@@ -36,7 +36,7 @@ import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
 import org.jwcarman.clew.http.ClewHttpController;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.jwcarman.clew.stdio.StdioSettings;
 import org.jwcarman.clew.stdio.StdioTransport;
 import org.slf4j.LoggerFactory;

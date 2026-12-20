@@ -14,10 +14,14 @@
  * limitations under the License.
  */
 /**
- * The MCP 2026-07-28 wire types, one record per type of the spec's schema.
+ * The MCP 2026-07-28 wire types, one record per type of the spec's schema, in one subpackage per
+ * spec area: {@code server}, {@code content}, {@code tool}, {@code prompt}, {@code resource},
+ * {@code completion}, {@code elicitation} and {@code task}. This package holds the types the areas
+ * share: annotations, icons, roles, result types, cache scopes, the input-required result and
+ * progress notifications.
  *
- * <p><strong>Public API.</strong> Together with {@code clew-api} this package is clew's semver
- * contract. Tools, prompts, resources and completers return its content and result types; build
+ * <p><strong>Public API.</strong> Together with {@code clew-api} these packages are clew's semver
+ * contract. Tools, prompts, resources and completers return their content and result types; build
  * them with the static factories (such as {@code TextContent.of}, {@code CallToolResult.of} and
  * {@code GetPromptResult.of}) rather than the canonical constructors, which gain a parameter
  * whenever the spec adds a field. A factory takes the required fields only; each optional field has

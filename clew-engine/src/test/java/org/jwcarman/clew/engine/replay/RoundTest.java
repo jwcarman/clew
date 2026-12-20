@@ -44,7 +44,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.ProtocolError;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
-import org.jwcarman.clew.model.ElicitRequest;
+import org.jwcarman.clew.model.elicitation.ElicitRequest;
 import org.jwcarman.specular.TypeRef;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;

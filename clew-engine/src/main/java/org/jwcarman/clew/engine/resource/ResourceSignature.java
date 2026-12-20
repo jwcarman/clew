@@ -29,8 +29,8 @@ import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
 import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.model.Icon;
-import org.jwcarman.clew.model.ReadResourceResult;
-import org.jwcarman.clew.model.ResourceContents;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.ResourceContents;
 import org.jwcarman.specular.TypeRef;
 
 /**

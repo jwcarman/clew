@@ -27,11 +27,11 @@ import org.jwcarman.clew.engine.handler.HeaderSafe;
 import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.handler.StringSourced;
-import org.jwcarman.clew.model.ContentBlock;
-import org.jwcarman.clew.model.GetPromptResult;
 import org.jwcarman.clew.model.Icon;
-import org.jwcarman.clew.model.PromptArgument;
-import org.jwcarman.clew.model.PromptMessage;
+import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.prompt.GetPromptResult;
+import org.jwcarman.clew.model.prompt.PromptArgument;
+import org.jwcarman.clew.model.prompt.PromptMessage;
 import org.jwcarman.specular.TypeRef;
 
 /**

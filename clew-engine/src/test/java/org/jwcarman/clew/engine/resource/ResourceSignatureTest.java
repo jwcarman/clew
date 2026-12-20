@@ -30,11 +30,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewResource;
-import org.jwcarman.clew.model.BlobResourceContents;
-import org.jwcarman.clew.model.ReadResourceResult;
-import org.jwcarman.clew.model.ResourceContents;
-import org.jwcarman.clew.model.TextContent;
-import org.jwcarman.clew.model.TextResourceContents;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.resource.BlobResourceContents;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.ResourceContents;
+import org.jwcarman.clew.model.resource.TextResourceContents;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ResourceSignatureTest {

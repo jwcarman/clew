@@ -35,8 +35,8 @@ import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.StringConverter;
-import org.jwcarman.clew.model.ReadResourceResult;
-import org.jwcarman.clew.model.TextResourceContents;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.TextResourceContents;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ResourceTemplateSignatureTest {

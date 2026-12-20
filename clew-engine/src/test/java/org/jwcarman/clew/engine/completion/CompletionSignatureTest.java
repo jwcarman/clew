@@ -33,7 +33,7 @@ import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.StringConverter;
-import org.jwcarman.clew.model.CompleteResult;
+import org.jwcarman.clew.model.completion.CompleteResult;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class CompletionSignatureTest {

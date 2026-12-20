@@ -32,7 +32,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.model.Icon;
-import org.jwcarman.clew.model.ToolAnnotations;
+import org.jwcarman.clew.model.tool.ToolAnnotations;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolSignatureTest {

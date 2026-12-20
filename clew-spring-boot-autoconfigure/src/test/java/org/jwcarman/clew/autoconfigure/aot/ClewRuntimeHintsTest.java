@@ -27,9 +27,15 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
-import org.jwcarman.clew.model.CallToolResult;
-import org.jwcarman.clew.model.ContentBlock;
-import org.jwcarman.clew.model.ServerCapabilities;
+import org.jwcarman.clew.model.Role;
+import org.jwcarman.clew.model.completion.CompleteResult;
+import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.elicitation.ElicitRequest;
+import org.jwcarman.clew.model.prompt.GetPromptResult;
+import org.jwcarman.clew.model.resource.ResourceTemplate;
+import org.jwcarman.clew.model.server.ServerCapabilities;
+import org.jwcarman.clew.model.task.TaskStatus;
+import org.jwcarman.clew.model.tool.CallToolResult;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
@@ -47,6 +53,7 @@ class ClewRuntimeHintsTest {
   private static final ReflectionHintsPredicates REFLECTION = RuntimeHintsPredicates.reflection();
   private static final ClassLoader LOADER = ClewRuntimeHintsTest.class.getClassLoader();
   private static final String AOT_FACTORIES = "META-INF/spring/aot.factories";
+  private static final String MODEL_PATH = "org/jwcarman/clew/model/";
 
   private static RuntimeHints hints() {
     RuntimeHints hints = new RuntimeHints();
@@ -55,18 +62,19 @@ class ClewRuntimeHintsTest {
   }
 
   /**
-   * Every class compiled into {@code org.jwcarman.clew.model}, listed from the class files
-   * themselves, not by the scan under test.
+   * Every class compiled into {@code org.jwcarman.clew.model} and its subpackages, listed from the
+   * class files themselves, not by the scan under test.
    */
   private static List<Class<?>> modelClasses() throws IOException {
     Resource[] files =
         new PathMatchingResourcePatternResolver(LOADER)
-            .getResources("classpath*:org/jwcarman/clew/model/*.class");
+            .getResources("classpath*:" + MODEL_PATH + "**/*.class");
     List<Class<?>> classes = new ArrayList<>();
     for (Resource file : files) {
-      String simple = file.getFilename().replace(".class", "");
-      if (!simple.equals("package-info")) {
-        classes.add(ClassUtils.resolveClassName("org.jwcarman.clew.model." + simple, LOADER));
+      String path = file.getURL().getPath();
+      String name = path.substring(path.lastIndexOf(MODEL_PATH)).replace(".class", "");
+      if (!name.endsWith("package-info")) {
+        classes.add(ClassUtils.resolveClassName(name.replace('/', '.'), LOADER));
       }
     }
     return classes;
@@ -76,12 +84,21 @@ class ClewRuntimeHintsTest {
   class Model_types {
 
     @Test
-    void every_model_type_has_binding_hints() throws IOException {
+    void every_model_type_has_a_reflection_hint() throws IOException {
       RuntimeHints hints = hints();
       List<Class<?>> classes = modelClasses();
 
       assertThat(classes)
-          .contains(CallToolResult.class, ContentBlock.class, ServerCapabilities.Tools.class)
+          .contains(
+              Role.class,
+              ServerCapabilities.Tools.class,
+              ContentBlock.class,
+              CallToolResult.class,
+              GetPromptResult.class,
+              ResourceTemplate.class,
+              CompleteResult.class,
+              ElicitRequest.class,
+              TaskStatus.class)
           .allSatisfy(type ->
               assertThat(hints)
                   .as(type.getName())

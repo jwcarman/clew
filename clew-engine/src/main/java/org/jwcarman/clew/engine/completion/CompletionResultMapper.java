@@ -18,8 +18,8 @@ package org.jwcarman.clew.engine.completion;
 import java.util.ArrayList;
 import java.util.List;
 import org.jwcarman.clew.engine.handler.internal.UserValues;
-import org.jwcarman.clew.model.CompleteResult;
 import org.jwcarman.clew.model.ResultType;
+import org.jwcarman.clew.model.completion.CompleteResult;
 import tools.jackson.databind.ObjectMapper;
 
 /**

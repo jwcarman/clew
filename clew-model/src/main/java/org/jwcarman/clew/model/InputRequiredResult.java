@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jwcarman.clew.model.elicitation.ElicitRequest;
 
 /**
  * Spec type {@code InputRequiredResult}: a result telling the client that more input is needed

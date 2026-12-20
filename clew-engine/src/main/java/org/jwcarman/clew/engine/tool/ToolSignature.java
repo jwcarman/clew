@@ -33,7 +33,7 @@ import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
 import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.model.Icon;
-import org.jwcarman.clew.model.ToolAnnotations;
+import org.jwcarman.clew.model.tool.ToolAnnotations;
 
 /**
  * Everything clew knows about one tool method, derived once at startup: its name, title and

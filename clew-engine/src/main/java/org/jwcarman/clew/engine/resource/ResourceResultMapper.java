@@ -18,11 +18,11 @@ package org.jwcarman.clew.engine.resource;
 import java.util.Base64;
 import java.util.List;
 import org.jwcarman.clew.engine.handler.internal.UserValues;
-import org.jwcarman.clew.model.BlobResourceContents;
-import org.jwcarman.clew.model.ReadResourceResult;
-import org.jwcarman.clew.model.ResourceContents;
 import org.jwcarman.clew.model.ResultType;
-import org.jwcarman.clew.model.TextResourceContents;
+import org.jwcarman.clew.model.resource.BlobResourceContents;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.ResourceContents;
+import org.jwcarman.clew.model.resource.TextResourceContents;
 import tools.jackson.databind.ObjectMapper;
 
 /**

@@ -40,7 +40,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewHttpSettings;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;

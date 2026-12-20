@@ -58,7 +58,7 @@ import org.jwcarman.clew.engine.observe.ClewTaskObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
 import org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention;
 import org.jwcarman.clew.engine.observe.DefaultClewTaskObservationConvention;
-import org.jwcarman.clew.model.ProtocolVersion;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.jwcarman.clew.stdio.StdioSettings;
 import org.jwcarman.clew.stdio.StdioTransport;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;

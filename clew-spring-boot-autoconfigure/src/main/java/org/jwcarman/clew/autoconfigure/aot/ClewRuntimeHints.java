@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
-import org.jwcarman.clew.model.Implementation;
+import org.jwcarman.clew.model.Role;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
@@ -34,8 +34,8 @@ import org.springframework.util.ClassUtils;
  * The native-image hints for clew's own types in its Spring-free modules (plan Decision 5):
  *
  * <ul>
- *   <li>binding hints for every type in {@code org.jwcarman.clew.model}, found by scanning the
- *       package, so a new model type needs no list kept in step;
+ *   <li>binding hints for every type in {@code org.jwcarman.clew.model} and its spec-area
+ *       subpackages, found by scanning them, so a new model type needs no list kept in step;
  *   <li>a type hint for each class name the engine probes with {@code Class.forName}, when it is
  *       present: the known {@code @Nullable} annotations and the annotation-module markers. A
  *       missing one would fail silently (Decision 8). Autoconfigure's own probes are registered by
@@ -70,7 +70,10 @@ public final class ClewRuntimeHints implements RuntimeHintsRegistrar {
     return names;
   }
 
-  /** Every top-level and static nested type of the model package, interfaces included. */
+  /**
+   * Every top-level and static nested type of the model package and its subpackages, interfaces
+   * included. The scan is recursive, so it starts at the model's root package.
+   */
   static List<Class<?>> modelTypes(ClassLoader classLoader) {
     ClassPathScanningCandidateComponentProvider scanner =
         new ClassPathScanningCandidateComponentProvider(false) {
@@ -81,7 +84,7 @@ public final class ClewRuntimeHints implements RuntimeHintsRegistrar {
         };
     scanner.setResourceLoader(new DefaultResourceLoader(classLoader));
     scanner.addIncludeFilter((reader, factory) -> true);
-    return scanner.findCandidateComponents(Implementation.class.getPackageName()).stream()
+    return scanner.findCandidateComponents(Role.class.getPackageName()).stream()
         .map(BeanDefinition::getBeanClassName)
         .filter(name -> !name.endsWith(".package-info"))
         .<Class<?>>map(name -> ClassUtils.resolveClassName(name, classLoader))

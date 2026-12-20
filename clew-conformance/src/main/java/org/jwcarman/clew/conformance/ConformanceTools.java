@@ -21,12 +21,12 @@ import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Progress;
-import org.jwcarman.clew.model.AudioContent;
-import org.jwcarman.clew.model.CallToolResult;
-import org.jwcarman.clew.model.EmbeddedResource;
-import org.jwcarman.clew.model.ImageContent;
-import org.jwcarman.clew.model.TextContent;
-import org.jwcarman.clew.model.TextResourceContents;
+import org.jwcarman.clew.model.content.AudioContent;
+import org.jwcarman.clew.model.content.EmbeddedResource;
+import org.jwcarman.clew.model.content.ImageContent;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.resource.TextResourceContents;
+import org.jwcarman.clew.model.tool.CallToolResult;
 
 /** The tools the conformance suite's tools scenarios call, by the names the suite expects. */
 public class ConformanceTools {

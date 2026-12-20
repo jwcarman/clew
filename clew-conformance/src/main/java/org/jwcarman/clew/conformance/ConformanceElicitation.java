@@ -19,9 +19,9 @@ package org.jwcarman.clew.conformance;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.model.PromptMessage;
 import org.jwcarman.clew.model.Role;
-import org.jwcarman.clew.model.TextContent;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.prompt.PromptMessage;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 
 /**

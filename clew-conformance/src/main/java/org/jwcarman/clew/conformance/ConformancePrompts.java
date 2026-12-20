@@ -18,12 +18,12 @@ package org.jwcarman.clew.conformance;
 import java.util.List;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.model.EmbeddedResource;
-import org.jwcarman.clew.model.ImageContent;
-import org.jwcarman.clew.model.PromptMessage;
 import org.jwcarman.clew.model.Role;
-import org.jwcarman.clew.model.TextContent;
-import org.jwcarman.clew.model.TextResourceContents;
+import org.jwcarman.clew.model.content.EmbeddedResource;
+import org.jwcarman.clew.model.content.ImageContent;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.prompt.PromptMessage;
+import org.jwcarman.clew.model.resource.TextResourceContents;
 
 /** The prompts the conformance suite's prompts scenarios get, by the names the suite expects. */
 public class ConformancePrompts {

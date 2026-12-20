@@ -26,11 +26,11 @@ import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.task.wire.TasksExtension;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.CacheScope;
-import org.jwcarman.clew.model.DiscoverResult;
-import org.jwcarman.clew.model.Implementation;
-import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.model.ResultType;
-import org.jwcarman.clew.model.ServerCapabilities;
+import org.jwcarman.clew.model.server.DiscoverResult;
+import org.jwcarman.clew.model.server.Implementation;
+import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.jwcarman.clew.model.server.ServerCapabilities;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 

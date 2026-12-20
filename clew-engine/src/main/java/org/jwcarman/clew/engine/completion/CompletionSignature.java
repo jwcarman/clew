@@ -24,7 +24,7 @@ import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.handler.StringSourced;
-import org.jwcarman.clew.model.CompleteResult;
+import org.jwcarman.clew.model.completion.CompleteResult;
 import org.jwcarman.specular.TypeRef;
 
 /**

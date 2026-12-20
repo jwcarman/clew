@@ -33,11 +33,11 @@ import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.CacheScope;
-import org.jwcarman.clew.model.GetPromptResult;
-import org.jwcarman.clew.model.ListPromptsResult;
-import org.jwcarman.clew.model.Prompt;
-import org.jwcarman.clew.model.PromptArgument;
 import org.jwcarman.clew.model.ResultType;
+import org.jwcarman.clew.model.prompt.GetPromptResult;
+import org.jwcarman.clew.model.prompt.ListPromptsResult;
+import org.jwcarman.clew.model.prompt.Prompt;
+import org.jwcarman.clew.model.prompt.PromptArgument;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 

@@ -17,12 +17,12 @@ package org.jwcarman.clew.engine.prompt;
 
 import java.util.List;
 import org.jwcarman.clew.engine.handler.internal.UserValues;
-import org.jwcarman.clew.model.ContentBlock;
-import org.jwcarman.clew.model.GetPromptResult;
-import org.jwcarman.clew.model.PromptMessage;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.Role;
-import org.jwcarman.clew.model.TextContent;
+import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.prompt.GetPromptResult;
+import org.jwcarman.clew.model.prompt.PromptMessage;
 import tools.jackson.databind.ObjectMapper;
 
 /**

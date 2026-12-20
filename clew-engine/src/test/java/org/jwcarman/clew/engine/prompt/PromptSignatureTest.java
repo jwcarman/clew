@@ -37,12 +37,12 @@ import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.StringConverter;
-import org.jwcarman.clew.model.ContentBlock;
-import org.jwcarman.clew.model.GetPromptResult;
-import org.jwcarman.clew.model.ImageContent;
-import org.jwcarman.clew.model.PromptArgument;
-import org.jwcarman.clew.model.PromptMessage;
-import org.jwcarman.clew.model.TextContent;
+import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.content.ImageContent;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.prompt.GetPromptResult;
+import org.jwcarman.clew.model.prompt.PromptArgument;
+import org.jwcarman.clew.model.prompt.PromptMessage;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class PromptSignatureTest {

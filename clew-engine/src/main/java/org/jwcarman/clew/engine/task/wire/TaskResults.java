@@ -26,10 +26,10 @@ import org.jwcarman.clew.engine.task.TaskPhase;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
-import org.jwcarman.clew.model.CreateTaskResult;
-import org.jwcarman.clew.model.ElicitRequest;
-import org.jwcarman.clew.model.GetTaskResult;
-import org.jwcarman.clew.model.TaskStatus;
+import org.jwcarman.clew.model.elicitation.ElicitRequest;
+import org.jwcarman.clew.model.task.CreateTaskResult;
+import org.jwcarman.clew.model.task.GetTaskResult;
+import org.jwcarman.clew.model.task.TaskStatus;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
