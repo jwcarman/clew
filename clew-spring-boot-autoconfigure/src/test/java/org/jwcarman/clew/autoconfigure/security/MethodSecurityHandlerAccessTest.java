@@ -739,7 +739,6 @@ class MethodSecurityHandlerAccessTest {
     void names_from_p_or_unknown_variables_are_checked_at_the_call() {
       ApplicationContext context = context(Handlers.class);
       HandlerGate aliased = gate(context, Handlers.class, "aliased");
-      HandlerGate custom = gate(context, Handlers.class, "customName");
       signIn("alice");
 
       GatedCall root = call(context, Handlers.class, "aliased", "root");

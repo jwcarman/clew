@@ -374,8 +374,9 @@ class TaskHandlersTest {
 
       assertThat(store.get(ID)).as("still stored").isPresent();
       assertThat(errorOf(expired).message()).isEqualTo("Task not found");
-      assertThat(expired).isEqualTo(asAlice("tasks/get", params("unknown-00000000000000")));
-      assertThat(expired).isEqualTo(send("tasks/get", params(ID), ctx(DECLARED, "mallory")));
+      JsonRpcResponse unknown = asAlice("tasks/get", params("unknown-00000000000000"));
+      JsonRpcResponse foreign = send("tasks/get", params(ID), ctx(DECLARED, "mallory"));
+      assertThat(expired).isEqualTo(unknown).isEqualTo(foreign);
     }
 
     @Test

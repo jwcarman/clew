@@ -614,7 +614,7 @@ public final class ToolSchemaGenerator {
       property = reference;
     }
     if (parameter.description() != null) {
-      property.put("description", parameter.description());
+      property.put(DESCRIPTION, parameter.description());
     }
     return property;
   }

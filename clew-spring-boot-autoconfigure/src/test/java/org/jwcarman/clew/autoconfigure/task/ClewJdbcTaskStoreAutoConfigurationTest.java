@@ -118,7 +118,7 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
     void the_table_name_binds_from_the_property() {
       // The application's own store, so that no JDBC store looks for a table of that name.
       withDataSource
-          .withBean("ownStore", TaskStore.class, () -> new InMemoryTaskStore())
+          .withBean("ownStore", TaskStore.class, InMemoryTaskStore::new)
           .withPropertyValues(TABLE_NAME + "clew.tasks")
           .run(context ->
               assertThat(context.getBean(ClewJdbcTaskStoreProperties.class).tableName())

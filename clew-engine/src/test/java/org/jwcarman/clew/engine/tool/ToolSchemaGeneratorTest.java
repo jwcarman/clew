@@ -389,6 +389,7 @@ class ToolSchemaGeneratorTest {
       var schema = input("mixed");
 
       assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .isNotEmpty()
           .doesNotContain("units");
     }
 
@@ -397,6 +398,7 @@ class ToolSchemaGeneratorTest {
       var schema = input("mixed");
 
       assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .isNotEmpty()
           .doesNotContain("days");
     }
 

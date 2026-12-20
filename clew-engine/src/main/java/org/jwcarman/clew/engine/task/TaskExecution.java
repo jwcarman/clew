@@ -48,7 +48,8 @@ final class TaskExecution {
   private final AtomicReference<Instant> lastStatus = new AtomicReference<>();
   private final AtomicReference<Outcome> stopReason = new AtomicReference<>();
   private final AtomicReference<Runnable> owedRenewal = new AtomicReference<>();
-  private volatile Lease lease;
+  // Replaced only holding the lock; read without it.
+  private final AtomicReference<Lease> lease = new AtomicReference<>();
   private volatile boolean stopped;
 
   /**
@@ -73,7 +74,7 @@ final class TaskExecution {
       Thread.UncaughtExceptionHandler uncaught) {
     this.taskId = Objects.requireNonNull(taskId, "taskId");
     this.deadline = Objects.requireNonNull(deadline, "deadline");
-    this.lease = Objects.requireNonNull(lease, "lease");
+    this.lease.set(Objects.requireNonNull(lease, "lease"));
     this.onTakeover = Objects.requireNonNull(onTakeover, "onTakeover");
     Thread made = threads.newThread(() -> body.accept(this));
     if (made == null) {
@@ -98,7 +99,7 @@ final class TaskExecution {
 
   /** The lease the execution runs under. */
   Lease lease() {
-    return lease;
+    return lease.get();
   }
 
   /** Whether the task's ttl has run out at {@code now}. */
@@ -116,7 +117,7 @@ final class TaskExecution {
   boolean fenced(Predicate<Lease> write) {
     lock.lock();
     try {
-      return write.test(lease);
+      return write.test(lease.get());
     } finally {
       try {
         Runnable owed = owedRenewal.getAndSet(null);
@@ -152,11 +153,11 @@ final class TaskExecution {
     }
     try {
       owedRenewal.set(null);
-      Lease stored = renewal.apply(lease);
+      Lease stored = renewal.apply(lease.get());
       if (stored == null) {
         return false;
       }
-      lease = stored;
+      lease.set(stored);
       return true;
     } finally {
       lock.unlock();

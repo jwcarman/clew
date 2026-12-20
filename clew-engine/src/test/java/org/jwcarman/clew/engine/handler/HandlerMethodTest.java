@@ -72,7 +72,7 @@ class HandlerMethodTest {
 
     public String optionals(
         Optional<String> opt, @Nullable @Schema(description = "A note") String note, String plain) {
-      return plain;
+      return opt.orElse(plain) + note;
     }
 
     public List<Item> items() {

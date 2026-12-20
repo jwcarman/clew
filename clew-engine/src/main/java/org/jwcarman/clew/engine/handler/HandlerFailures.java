@@ -121,7 +121,7 @@ public final class HandlerFailures {
       return internalError();
     }
     TranslatedError translated =
-        translation instanceof Translation.Translated found ? found.error() : null;
+        translation instanceof Translation.Translated(TranslatedError found) ? found : null;
     if (translated instanceof ProtocolError error) {
       return fromProtocolError(handlerLabel, error);
     }

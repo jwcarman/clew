@@ -234,7 +234,7 @@ public final class RequestStateCodec {
       return new TokenPayload(
           node.get(METHOD).stringValue(),
           node.get(TARGET).stringValue(),
-          (ObjectNode) node.get(ARGUMENTS),
+          node.get(ARGUMENTS),
           principal == null ? null : principal.stringValue(),
           Instant.ofEpochMilli(node.get(ISSUED_AT).longValue()),
           node.get(EXECUTION_ID).stringValue(),

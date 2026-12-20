@@ -237,36 +237,45 @@ public final class JdbcTaskStore implements TaskStore {
     Objects.requireNonNull(now, "now");
     String statement = owner == null ? sql.resumeAnonymous : sql.resumeNamed;
     return inTransaction(() -> {
-      List<String> pending =
-          jdbc.queryForList(sql.pendingKey, String.class, text(taskId), millis(now));
-      if (pending.isEmpty() || pending.getFirst() == null) {
-        return Optional.empty();
-      }
-      String key = pending.getFirst();
-      if (!inputResponses.has(key)) {
+      String key = pendingKey(taskId, now);
+      if (key == null || !inputResponses.has(key)) {
         return Optional.empty();
       }
       // The effect keeps only the pending key's answer, as TaskRecord.resume does.
       ObjectNode kept = JsonNodeFactory.instance.objectNode();
       kept.set(key, inputResponses.get(key));
-      List<Object> values =
-          new ArrayList<>(
-              List.of(
-                  millis(now),
-                  json(kept),
-                  text(lease == null ? null : lease.owner()),
-                  millis(lease == null ? null : lease.expiresAt()),
-                  text(lease == null ? null : lease.token()),
-                  text(taskId),
-                  text(key),
-                  millis(now)));
-      if (owner != null) {
-        values.add(text(owner));
-      }
-      return jdbc.update(statement, values.toArray()) == 1
+      Object[] values = resumeValues(taskId, owner, key, kept, lease, now);
+      return jdbc.update(statement, values) == 1
           ? read(sql.select, text(taskId))
           : Optional.empty();
     });
+  }
+
+  /** The pending key of a live task waiting for input, or null if it has none. */
+  private String pendingKey(String taskId, Instant now) {
+    List<String> pending =
+        jdbc.queryForList(sql.pendingKey, String.class, text(taskId), millis(now));
+    return pending.isEmpty() ? null : pending.getFirst();
+  }
+
+  /** The values of a resume's guarded {@code UPDATE}, the owner last when there is one. */
+  private Object[] resumeValues(
+      String taskId, String owner, String key, ObjectNode kept, Lease lease, Instant now) {
+    List<Object> values =
+        new ArrayList<>(
+            List.of(
+                millis(now),
+                json(kept),
+                text(lease == null ? null : lease.owner()),
+                millis(lease == null ? null : lease.expiresAt()),
+                text(lease == null ? null : lease.token()),
+                text(taskId),
+                text(key),
+                millis(now)));
+    if (owner != null) {
+      values.add(text(owner));
+    }
+    return values.toArray();
   }
 
   @Override

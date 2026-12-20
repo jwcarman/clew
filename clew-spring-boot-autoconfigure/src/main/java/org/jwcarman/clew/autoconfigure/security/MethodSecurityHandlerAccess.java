@@ -90,6 +90,9 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   /** Probed by name; {@code ClewRuntimeHints} lists it for a native image. */
   static final String ROLES_ALLOWED = "jakarta.annotation.security.RolesAllowed";
 
+  /** What a handler method is called when the access checks describe it. */
+  private static final String HANDLER = "Handler";
+
   /** The JSR-250 annotations, by type name: Jakarta Annotations is optional. */
   private static final List<String> JSR_250 =
       List.of(
@@ -261,7 +264,7 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     if (pre == null && post == null && roles == null && !jsr) {
       return unannotated;
     }
-    String name = HandlerMethod.describe("Handler", method, userClass);
+    String name = HandlerMethod.describe(HANDLER, method, userClass);
     boolean argumentDependent = pre != null && ArgumentReferences.references(pre.value());
     if (method.isAnnotationPresent(ClewTask.class)) {
       requireTaskCompatible(name, post != null, argumentDependent);
@@ -329,7 +332,7 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
         ("%s carries %s, which clew does not apply: it would be ignored, and the caller would see"
                 + " what it filters out. Remove it, and filter the collection in the handler body"
                 + " instead.")
-            .formatted(HandlerMethod.describe("Handler", method, userClass), filter));
+            .formatted(HandlerMethod.describe(HANDLER, method, userClass), filter));
   }
 
   /**
@@ -349,7 +352,7 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
                 + " are not checked. Return a DTO that holds only what the caller may see,"
                 + " check the result with @PostAuthorize on this handler, or filter it in the"
                 + " handler body.")
-            .formatted(HandlerMethod.describe("Handler", method, userClass)));
+            .formatted(HandlerMethod.describe(HANDLER, method, userClass)));
   }
 
   private static boolean hasJsr250(Method method, Class<?> userClass) {

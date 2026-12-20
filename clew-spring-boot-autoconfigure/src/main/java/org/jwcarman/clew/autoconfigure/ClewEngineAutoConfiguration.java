@@ -132,6 +132,9 @@ public class ClewEngineAutoConfiguration {
   /** The prefix of each task execution's virtual thread name, followed by a counter. */
   static final String TASK_THREAD_PREFIX = "clew-task-";
 
+  /** The artifact id of a task store module, less the store's name. */
+  private static final String TASK_STORE_MODULE_PREFIX = "clew-task-";
+
   /** The stdio transport's bean, defined by {@code ClewStdioAutoConfiguration}. */
   static final String STDIO_TRANSPORT_BEAN = "clewStdioTransport";
 
@@ -308,7 +311,7 @@ public class ClewEngineAutoConfiguration {
     }
     ClewProperties.TaskStoreType store = properties.tasks().store();
     if (store != null && store != ClewProperties.TaskStoreType.MEMORY) {
-      String module = "clew-task-" + store.name().toLowerCase(Locale.ROOT);
+      String module = TASK_STORE_MODULE_PREFIX + store.name().toLowerCase(Locale.ROOT);
       throw new IllegalStateException(
           ("clew.tasks.store is %s, but no %s store is configured; add the"
                   + " org.jwcarman.clew:%s dependency (its auto-configuration not excluded), or set"
