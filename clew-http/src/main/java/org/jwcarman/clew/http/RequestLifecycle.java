@@ -31,6 +31,7 @@ final class RequestLifecycle {
 
   private final AtomicReference<Thread> handler = new AtomicReference<>();
   private final AtomicBoolean closed = new AtomicBoolean();
+  private final AtomicBoolean timedOut = new AtomicBoolean();
   private final AtomicBoolean finished = new AtomicBoolean();
 
   /** Records the calling thread as the handler; interrupts it at once if already closed. */
@@ -48,9 +49,22 @@ final class RequestLifecycle {
 
   /** Marks the request closed and, the first time only, interrupts the running handler thread. */
   void close() {
+    close(false);
+  }
+
+  /**
+   * Closes the request because it ran out of time. It is remembered as a time out only if this call
+   * is the one that closes the request: the first cause wins.
+   */
+  void timeOut() {
+    close(true);
+  }
+
+  private void close(boolean byTimeOut) {
     if (closed.getAndSet(true)) {
       return;
     }
+    timedOut.set(byTimeOut);
     Thread thread = handler.get();
     if (thread != null && !finished.get()) {
       thread.interrupt();
@@ -60,5 +74,10 @@ final class RequestLifecycle {
   /** Returns whether the client has gone away or the request has been closed. */
   boolean isClosed() {
     return closed.get();
+  }
+
+  /** Returns whether the request was closed because it ran out of time. */
+  boolean isTimedOut() {
+    return timedOut.get();
   }
 }

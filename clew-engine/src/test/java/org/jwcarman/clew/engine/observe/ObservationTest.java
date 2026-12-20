@@ -337,17 +337,13 @@ class ObservationTest {
           .hasMessage("the vault is on fire");
     }
 
-    @Test
-    void a_cancelled_request_is_not_responded() {
+    private ClewRequestObservationContext cancelled(RecordingSink sink) {
       ObservedServer server = server(TestObservationRegistry.create());
       server.methods.register(
           "test/cancelled",
-          (params, ctx, sink) -> {
+          (params, ctx, handlerSink) -> {
             throw new JsonRpcException.InternalError("cancelled");
           });
-      RecordingSink sink = new RecordingSink();
-      sink.cancelByTransport();
-
       try {
         server.engine.handle(
             new JsonRpcRequest(
@@ -360,12 +356,58 @@ class ObservationTest {
         // The engine re-asserts the interrupt of a cancelled request.
         assertThat(Thread.interrupted()).isTrue();
       }
-
       assertThat(sink.responses()).isEmpty();
-      ClewRequestObservationContext context = last(server);
+      return last(server);
+    }
+
+    @Test
+    void a_timed_out_request_is_error_type_timeout() {
+      RecordingSink sink = new RecordingSink();
+      sink.timeOutByTransport();
+
+      ClewRequestObservationContext context = cancelled(sink);
+
+      assertThat(low(context, "error.type")).isEqualTo("timeout");
+      assertThat(context.getError()).isInstanceOf(OperationFailed.class).hasMessage(null);
       assertThat(context.isResponded()).isFalse();
       assertThat(context.getErrorCode()).isNull();
-      assertThat(context.getError()).isNull();
+    }
+
+    @Test
+    void a_disconnected_request_is_error_type_other() {
+      RecordingSink sink = new RecordingSink();
+      sink.cancelByTransport();
+
+      ClewRequestObservationContext context = cancelled(sink);
+
+      assertThat(low(context, "error.type")).isEqualTo("_OTHER");
+      assertThat(context.getError()).isInstanceOf(OperationFailed.class).hasMessage(null);
+      assertThat(context.isResponded()).isFalse();
+      assertThat(context.getErrorCode()).isNull();
+    }
+
+    @Test
+    void a_timed_out_request_whose_handler_throws_is_still_error_type_timeout() {
+      ObservedServer server = server(TestObservationRegistry.create());
+      server.methods.register(
+          "test/cancelled",
+          (params, ctx, handlerSink) -> {
+            throw new IllegalStateException("interrupted");
+          });
+      RecordingSink sink = new RecordingSink();
+      sink.timeOutByTransport();
+
+      assertThatThrownBy(() ->
+              server.engine.handle(
+                  new JsonRpcRequest(
+                      server.json.getNodeFactory().numberNode(7),
+                      "test/cancelled",
+                      server.json.readTree("{}")),
+                  server.client(ObservedServer.PLAIN),
+                  sink))
+          .isInstanceOf(IllegalStateException.class);
+
+      assertThat(low(last(server), "error.type")).isEqualTo("timeout");
     }
 
     @Test

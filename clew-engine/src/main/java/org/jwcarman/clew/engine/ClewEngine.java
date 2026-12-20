@@ -164,7 +164,14 @@ public final class ClewEngine {
             new GuardedSink(
                 transport,
                 response -> withServerInfo(recordResponse(observation, context, response)));
-        observation.observe(() -> respond(request, ctx, handler, sink));
+        observation.observe(() -> {
+          try {
+            respond(request, ctx, handler, sink);
+          } finally {
+            // Also when the cancel made the handler throw: the cancel is the cause.
+            recordCancel(observation, context, sink);
+          }
+        });
       }
     }
   }
@@ -195,6 +202,20 @@ public final class ClewEngine {
             LogSafe.clientString(request.method()));
       }
       answerUnanswered(request, sink);
+    }
+  }
+
+  /**
+   * Records a request its transport cancelled, which got no response, as a failure: the context
+   * says whether it ran out of time or its client went away, and the observation gets a stackless
+   * {@link OperationFailed} so a tracing handler sets the span's status. Runs inside the
+   * observation, as the response does, so nothing is recorded after it stops.
+   */
+  private static void recordCancel(
+      Observation observation, ClewRequestObservationContext context, GuardedSink sink) {
+    if (!sink.responded() && sink.cancelRequested()) {
+      context.setCancelled(sink.timedOut());
+      observation.error(new OperationFailed(null));
     }
   }
 

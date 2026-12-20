@@ -63,11 +63,15 @@ public class DefaultClewRequestObservationConvention
 
   /**
    * {@code error.type}, only when the operation failed: the JSON-RPC error code when {@link
-   * ErrorCodes#isError} counts it, {@value #OTHER} for a tool result with {@code isError}, else the
-   * canonical class name of an exception that escaped. A caller error such as an unknown tool has
-   * none; its code is {@value #STATUS_CODE}.
+   * ErrorCodes#isError} counts it, {@value #OTHER} for a tool result with {@code isError} or a
+   * request its client left, {@value #TIMEOUT} for one that ran out of time, else the canonical
+   * class name of an exception that escaped. A caller error such as an unknown tool has none; its
+   * code is {@value #STATUS_CODE}.
    */
   public static final String ERROR_TYPE = "error.type";
+
+  /** {@code error.type} of a request whose transport ran out of time. */
+  public static final String TIMEOUT = "timeout";
 
   /** {@code rpc.status_code}: the JSON-RPC error code, when the response has one. */
   public static final String STATUS_CODE = "rpc.status_code";
@@ -129,6 +133,7 @@ public class DefaultClewRequestObservationConvention
 
   private static final KeyValue OTHER_VERSION = KeyValue.of(PROTOCOL_VERSION, OTHER);
   private static final KeyValue EXECUTE = KeyValue.of(OPERATION_NAME, EXECUTE_TOOL);
+  private static final KeyValue TIMEOUT_ERROR = KeyValue.of(ERROR_TYPE, TIMEOUT);
   private static final KeyValue OTHER_ERROR = KeyValue.of(ERROR_TYPE, OTHER);
   private static final KeyValue TCP =
       KeyValue.of(NETWORK_TRANSPORT, ClewRequestObservationContext.TCP);
@@ -233,6 +238,9 @@ public class DefaultClewRequestObservationConvention
     }
     if (context.isError()) {
       return OTHER_ERROR;
+    }
+    if (context.isCancelled()) {
+      return context.isTimedOut() ? TIMEOUT_ERROR : OTHER_ERROR;
     }
     // What escaped, or the Error of a request its transport cancelled; the signal that clew
     // itself passes to the observation says nothing the fields above have not.

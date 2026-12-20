@@ -47,6 +47,8 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   private boolean responded;
   private Integer errorCode;
   private boolean isError;
+  private boolean cancelled;
+  private boolean timedOut;
   private String target;
   private String shortTaskId;
 
@@ -170,6 +172,29 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   /** Records whether the response is a tool result with {@code isError: true}. */
   public void setError(boolean isError) {
     this.isError = isError;
+  }
+
+  /**
+   * Whether the transport cancelled the request, so that it got no response: its client went away,
+   * or it ran out of time.
+   */
+  public boolean isCancelled() {
+    return cancelled;
+  }
+
+  /** Whether the transport cancelled the request because it ran out of time. */
+  public boolean isTimedOut() {
+    return timedOut;
+  }
+
+  /**
+   * Records that the transport cancelled the request.
+   *
+   * @param timedOut true if it ran out of time, false if its client went away
+   */
+  public void setCancelled(boolean timedOut) {
+    this.cancelled = true;
+    this.timedOut = timedOut;
   }
 
   /** The short ID of the task this request changed; null if it changed none. */

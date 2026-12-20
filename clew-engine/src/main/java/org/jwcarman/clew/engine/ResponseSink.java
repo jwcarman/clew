@@ -63,4 +63,15 @@ public interface ResponseSink {
   default boolean cancelRequested() {
     return false;
   }
+
+  /**
+   * Returns whether the transport cancelled this request because it ran out of time, rather than
+   * because its client went away. True only once {@link #cancelRequested()} is true, and then only
+   * if the cancel was the transport's time limit; the engine records the difference as {@code
+   * error.type}. It may be called from any thread. The default is false. Any sink that wraps
+   * another must forward this call to it.
+   */
+  default boolean timedOut() {
+    return false;
+  }
 }
