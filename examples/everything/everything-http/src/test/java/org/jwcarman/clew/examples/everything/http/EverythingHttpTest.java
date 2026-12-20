@@ -88,6 +88,11 @@ class EverythingHttpTest {
     void describe_room_returns_structured_content_matching_its_output_schema() {
       scenarios.describeRoomReturnsStructuredContentMatchingItsOutputSchema();
     }
+
+    @Test
+    void describe_room_with_an_unknown_room_is_a_tool_error() {
+      scenarios.describeRoomWithAnUnknownRoomIsAToolError();
+    }
   }
 
   @Nested
@@ -134,6 +139,16 @@ class EverythingHttpTest {
     void plan_expedition_asks_with_a_form_then_answers_on_retry() {
       scenarios.planExpeditionAsksWithAFormThenAnswersOnRetry();
     }
+
+    @Test
+    void plan_expedition_refuses_a_room_outside_its_choices() {
+      scenarios.planExpeditionRefusesARoomOutsideItsChoices();
+    }
+
+    @Test
+    void declining_the_plan_expedition_form_is_a_tool_error_the_model_sees() {
+      scenarios.decliningThePlanExpeditionFormIsAToolErrorTheModelSees();
+    }
   }
 
   @Nested
@@ -154,6 +169,11 @@ class EverythingHttpTest {
     }
 
     @Test
+    void the_room_template_for_an_unknown_room_is_not_found() {
+      scenarios.theRoomTemplateForAnUnknownRoomIsNotFound();
+    }
+
+    @Test
     void the_room_template_completes_room_names_by_prefix() {
       scenarios.theRoomTemplateCompletesRoomNamesByPrefix();
     }
@@ -170,6 +190,11 @@ class EverythingHttpTest {
     @Test
     void escape_plan_renders_with_and_without_its_optional_argument() {
       scenarios.escapePlanRendersWithAndWithoutItsOptionalArgument();
+    }
+
+    @Test
+    void escape_plan_for_an_unknown_room_is_invalid_params() {
+      scenarios.escapePlanForAnUnknownRoomIsInvalidParams();
     }
   }
 }

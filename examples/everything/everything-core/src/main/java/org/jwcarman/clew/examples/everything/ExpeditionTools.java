@@ -53,13 +53,14 @@ public class ExpeditionTools {
     this.labyrinth = labyrinth;
   }
 
-  /** A task: one journaled step and one progress report per corridor, and it stops if cancelled. */
+  /** A task: one journaled step and one progress report per corridor, until it is cancelled. */
   @ClewTask
   @ClewTool(description = "Walks the labyrinth corridor by corridor, as a task")
   public Walk walkTheLabyrinth(
       @Schema(description = "How many corridors to walk, 1 to 20") @Positive @Max(20) int corridors,
       ClewContext ctx) {
     List<String> notes = new ArrayList<>();
+    // After tasks/cancel, isCancelled() is true: the loop exits and the task ends cancelled.
     for (int n = 1; n <= corridors && !ctx.isCancelled(); n++) {
       int corridor = n;
       notes.add(ctx.step("corridor-" + n, String.class, () -> walk(corridor)));
@@ -80,13 +81,14 @@ public class ExpeditionTools {
                     form.choose("startRoom", labyrinth.rooms(), Room::id, Room::name)
                         .defaultValue("torches", 2))
             .orElseThrow();
+    // clew rejects an answer outside the offered rooms, so the room is always found.
     String room = labyrinth.find(expedition.startRoom()).orElseThrow().name();
     return "The thread is tied at the %s, and you carry %d torches."
         .formatted(room, expedition.torches());
   }
 
   private static String walk(int corridor) {
-    // Stands in for the time a corridor takes; a cancelled task's interrupt ends it early.
+    // Stands in for the time a corridor takes.
     LockSupport.parkNanos(CORRIDOR.toNanos());
     return "Corridor %d: the thread runs on".formatted(corridor);
   }

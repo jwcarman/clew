@@ -41,7 +41,9 @@ public class LabyrinthResources {
       mimeType = "text/markdown")
   public String map() {
     return labyrinth.rooms().stream()
-        .map(room -> "- %s (`%s`): exits to %s".formatted(room.name(), room.id(), room.exits()))
+        .map(room ->
+            "- %s (`%s`): exits to %s"
+                .formatted(room.name(), room.id(), String.join(", ", room.exits())))
         .collect(Collectors.joining("\n", "# The labyrinth\n\n", "\n"));
   }
 

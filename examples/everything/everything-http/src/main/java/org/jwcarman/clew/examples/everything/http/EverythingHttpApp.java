@@ -16,11 +16,12 @@
 
 package org.jwcarman.clew.examples.everything.http;
 
+import org.jwcarman.clew.examples.everything.Labyrinth;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /** clew everything over Streamable HTTP: the labyrinth's handlers, served at {@code /mcp}. */
-@SpringBootApplication(scanBasePackages = "org.jwcarman.clew.examples.everything")
+@SpringBootApplication(scanBasePackageClasses = Labyrinth.class)
 public class EverythingHttpApp {
 
   public static void main(String[] args) {

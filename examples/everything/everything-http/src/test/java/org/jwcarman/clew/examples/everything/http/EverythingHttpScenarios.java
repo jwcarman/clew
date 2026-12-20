@@ -40,6 +40,8 @@ public final class EverythingHttpScenarios {
   private static final String ROOM_TEMPLATE = "labyrinth://rooms/{room}";
   private static final String ERROR_META = "org.jwcarman.clew/error";
   private static final String IS_ERROR = "isError";
+  private static final String PLAN_EXPEDITION = "plan_expedition";
+  private static final String EXPEDITION = "expedition";
 
   private final McpTestClient client;
 
@@ -135,6 +137,7 @@ public final class EverythingHttpScenarios {
             "Corridor 3: the thread runs on");
   }
 
+  /** After {@code tasks/cancel} the walk's loop exits and the task ends {@code cancelled}. */
   public void walkTheLabyrinthCanBeCancelled() {
     String taskId =
         client
@@ -160,7 +163,7 @@ public final class EverythingHttpScenarios {
   }
 
   public void planExpeditionAsksWithAFormThenAnswersOnRetry() {
-    JsonNode asked = client.callTool("plan_expedition", Map.of()).result();
+    JsonNode asked = client.callTool(PLAN_EXPEDITION, Map.of()).result();
     assertThat(asked.path("resultType").asString())
         .as(asked.toString())
         .isEqualTo("input_required");
@@ -172,16 +175,60 @@ public final class EverythingHttpScenarios {
 
     Map<String, Object> answer =
         Map.of(
-            "expedition",
+            EXPEDITION,
             Map.of(
                 "action", "accept", "content", Map.of("startRoom", "sunken-stair", "torches", 3)));
     JsonNode answered =
         client
-            .callTool("plan_expedition", Map.of(), asked.path("requestState").asString(), answer)
+            .callTool(PLAN_EXPEDITION, Map.of(), asked.path("requestState").asString(), answer)
             .result();
 
     assertThat(text(answered))
         .isEqualTo("The thread is tied at the Sunken Stair, and you carry 3 torches.");
+  }
+
+  public void planExpeditionRefusesARoomOutsideItsChoices() {
+    String requestState = askForAnExpedition();
+    Map<String, Object> answer =
+        Map.of(
+            EXPEDITION,
+            Map.of("action", "accept", "content", Map.of("startRoom", "nowhere", "torches", 3)));
+
+    JsonNode error = client.callTool(PLAN_EXPEDITION, Map.of(), requestState, answer).error();
+
+    assertThat(error.path("code").asInt()).as(error.toString()).isEqualTo(-32602);
+    assertThat(error.path("message").asString()).isEqualTo("Invalid input response 'expedition'");
+  }
+
+  public void decliningThePlanExpeditionFormIsAToolErrorTheModelSees() {
+    String requestState = askForAnExpedition();
+    Map<String, Object> answer = Map.of(EXPEDITION, Map.of("action", "decline"));
+
+    JsonNode result = client.callTool(PLAN_EXPEDITION, Map.of(), requestState, answer).result();
+
+    assertThat(result.path(IS_ERROR).asBoolean()).as(result.toString()).isTrue();
+    assertThat(text(result)).contains("The user declined the request");
+  }
+
+  public void describeRoomWithAnUnknownRoomIsAToolError() {
+    JsonNode result = client.callTool("describe_room", Map.of("room", "nowhere")).result();
+
+    assertThat(result.path(IS_ERROR).asBoolean()).as(result.toString()).isTrue();
+    assertThat(text(result)).contains("labyrinth://map");
+  }
+
+  public void escapePlanForAnUnknownRoomIsInvalidParams() {
+    JsonNode error = client.getPrompt("escape_plan", Map.of("room", "nowhere")).error();
+
+    assertThat(error.path("code").asInt()).as(error.toString()).isEqualTo(-32602);
+  }
+
+  public void theRoomTemplateForAnUnknownRoomIsNotFound() {
+    JsonNode error = client.readResource("labyrinth://rooms/nowhere").error();
+
+    assertThat(error.path("message").asString())
+        .as(error.toString())
+        .isEqualTo("Resource not found");
   }
 
   public void theMapResourceListsEveryRoom() {
@@ -217,6 +264,11 @@ public final class EverythingHttpScenarios {
 
     assertThat(alone).contains("Bull Court").contains("with Theseus");
     assertThat(accompanied).contains("Bull Court").contains("with Daedalus");
+  }
+
+  /** Calls {@code plan_expedition}, which asks for the form, and returns its requestState. */
+  private String askForAnExpedition() {
+    return client.callTool(PLAN_EXPEDITION, Map.of()).result().path("requestState").asString();
   }
 
   private String promptText(Map<String, Object> arguments) {
