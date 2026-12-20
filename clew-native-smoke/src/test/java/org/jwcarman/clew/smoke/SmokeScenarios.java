@@ -264,6 +264,10 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertRefused("export_audit", Map.of(), "audit exported");
   }
 
+  void a_superclass_class_level_guard_refuses_at_call_time() {
+    assertRefused("export_report", Map.of(), "report exported");
+  }
+
   void a_meta_annotation_guard_refuses_at_call_time() {
     assertRefused("shred_note", Map.of(), "note shredded");
   }

@@ -170,6 +170,11 @@ class NativeSmokeIT {
     }
 
     @Test
+    void a_superclass_class_level_guard_refuses_at_call_time() {
+      scenarios().a_superclass_class_level_guard_refuses_at_call_time();
+    }
+
+    @Test
     void a_meta_annotation_guard_refuses_at_call_time() {
       scenarios().a_meta_annotation_guard_refuses_at_call_time();
     }

@@ -533,7 +533,9 @@ class HandlerGatesTest {
       assertThat(rig.target("resources/read", secret, ALICE)).contains("docs://secret");
       assertThat(rig.target("resources/read", secret, BOB)).contains("docs://{name}");
       assertThat(rig.target("resources/read", vault, ALICE)).contains("vault://{id}");
-      assertThat(rig.target("resources/read", vault, BOB)).isEmpty();
+      // Refused: the observation names the entry the caller was refused, as for a hidden tool.
+      assertThat(rig.target("resources/read", vault, BOB)).contains("vault://{id}");
+      assertThat(rig.target("resources/read", "{\"uri\":\"nowhere://1\"}", BOB)).isEmpty();
     }
 
     @Test

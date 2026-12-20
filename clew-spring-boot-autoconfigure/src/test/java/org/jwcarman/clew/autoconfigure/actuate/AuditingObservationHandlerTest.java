@@ -148,6 +148,13 @@ class AuditingObservationHandlerTest {
       return "purged";
     }
 
+    /** Guarded, with nothing to fall back to: a refused read. */
+    @ClewResourceTemplate(uriTemplate = "vault://{id}", name = "vault")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String vault(String id) {
+      return "vault " + id;
+    }
+
     /** Overlaps {@code files://{+path}}, which serves this URI to anyone else. */
     @ClewResource(uri = "files://admin/notes", name = "notes")
     @PreAuthorize("hasRole('ADMIN')")
@@ -385,6 +392,23 @@ class AuditingObservationHandlerTest {
             .containsEntry("name", "purge")
             .containsEntry("outcome", "error")
             .containsEntry("code", -32602);
+      });
+    }
+
+    @Test
+    void a_refused_read_is_audited_as_an_error_naming_the_refused_entry() {
+      secured.run(context -> {
+        JsonRpcResponse response =
+            send(context, ALICE, PLAIN, "resources/read", "{\"uri\":\"vault://42\"}");
+        assertThat(response).isInstanceOf(JsonRpcError.class);
+        assertThat(response.toString()).doesNotContain("vault://{id}");
+
+        AuditEvent event = single(context, ClewAuditEvents.RESOURCE_READ);
+        assertThat(event.getData())
+            .containsEntry("name", "vault://{id}")
+            .containsEntry("outcome", "error")
+            .containsKey("code");
+        assertThat(event.getData().values()).doesNotContain("vault://42");
       });
     }
 

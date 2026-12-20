@@ -130,13 +130,18 @@ public final class ResourceHandlers {
         MethodHandler.withTarget(
             this::read,
             (params, ctx) -> {
-              // The entry read would choose for this caller: a hidden entry is never named.
+              // The entry read chooses for this caller; if the caller may see none, the entry it
+              // was refused, so the refusal is still observed and audited. Only the observation
+              // names it: the response is the unknown-resource error either way.
               JsonNode uri = params == null ? null : params.get("uri");
-              return uri != null && uri.isString()
-                  ? resources
-                      .resolve(uri.asString(), invoker -> invoker.permits(ctx.identity()))
-                      .map(ResourceMatch::target)
-                  : Optional.empty();
+              if (uri == null || !uri.isString()) {
+                return Optional.empty();
+              }
+              String requested = uri.asString();
+              return resources
+                  .resolve(requested, invoker -> invoker.permits(ctx.identity()))
+                  .or(() -> resources.resolve(requested, _ -> true))
+                  .map(ResourceMatch::target);
             }));
   }
 

@@ -97,6 +97,19 @@ public final class SmokeDeclaredGuards {
     }
   }
 
+  /** A guard on a superclass that declares no handler method: its subclasses inherit it. */
+  @RolesAllowed("AUDITOR")
+  public abstract static class AuditorsOnly {}
+
+  /** Guarded by its superclass's class-level annotation. */
+  @Component
+  public static class ReportTools extends AuditorsOnly {
+    @ClewTool(name = "export_report", description = "Exports the report")
+    public String exportReport() {
+      return "report exported";
+    }
+  }
+
   /** A guard of the application's own, meta-annotated with {@code @PreAuthorize}. */
   @Retention(RetentionPolicy.RUNTIME)
   @Target(ElementType.METHOD)
