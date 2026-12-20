@@ -64,8 +64,9 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  *       https://host/app/.well-known/oauth-protected-resource/mcp}; a client that builds the §3.1
  *       URL itself then needs a proxy that maps it there. Scheme, host and port always come from
  *       the resource, never from the request.
- *   <li><strong>Header tokens only</strong>: a token in the query string is never read, and one in
- *       both the header and the query is 400 {@code invalid_request}.
+ *   <li><strong>Header tokens only</strong>: Spring's default token resolver reads the {@code
+ *       Authorization} header and never the query string or a form body, so a token there alone
+ *       leaves the request unauthenticated.
  * </ul>
  *
  * <p>The configurer leaves CSRF protection as the chain has it. Spring exempts requests that carry
@@ -119,7 +120,6 @@ public final class ClewOAuth2Configurer
     JwtDecoder checked = new AudienceCheckingJwtDecoder(decoder, settings.resource());
     http.oauth2ResourceServer(resourceServer ->
         resourceServer
-            .bearerTokenResolver(new HeaderOnlyBearerTokenResolver())
             .jwt(jwt -> jwt.decoder(checked))
             .protectedResourceMetadata(
                 metadata -> metadata.protectedResourceMetadataCustomizer(this::describe))

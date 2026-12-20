@@ -373,7 +373,7 @@ class ClewOAuth2ConfigurerTest {
   class A_query_string_token_is_never_accepted {
 
     @Test
-    void a_token_only_in_the_query_is_401() throws Exception {
+    void a_token_only_in_the_query_string_is_unauthenticated() throws Exception {
       String token = Tokens.sign(Tokens.withScope(TOOLS_SCOPE));
 
       HttpResponse<String> response = send(mcp("?access_token=" + token));
@@ -383,32 +383,11 @@ class ClewOAuth2ConfigurerTest {
     }
 
     @Test
-    void a_token_in_the_header_and_the_query_is_400() throws Exception {
+    void a_header_token_authenticates_even_with_a_query_token() throws Exception {
       String token = Tokens.sign(Tokens.withScope(TOOLS_SCOPE));
 
       HttpResponse<String> response =
           send(mcp("?access_token=" + token).header("Authorization", "Bearer " + token));
-
-      assertThat(response.statusCode()).isEqualTo(400);
-      assertThat(challenge(response)).contains("error=\"invalid_request\"");
-    }
-
-    @Test
-    void an_encoded_parameter_name_counts_too() throws Exception {
-      String token = Tokens.sign(Tokens.withScope(TOOLS_SCOPE));
-
-      HttpResponse<String> response =
-          send(mcp("?x=1&access%5Ftoken=" + token).header("Authorization", "Bearer " + token));
-
-      assertThat(response.statusCode()).isEqualTo(400);
-    }
-
-    @Test
-    void another_query_parameter_is_fine() throws Exception {
-      String token = Tokens.sign(Tokens.withScope(TOOLS_SCOPE));
-
-      HttpResponse<String> response =
-          send(mcp("?access_tokens=1&flag").header("Authorization", "Bearer " + token));
 
       assertThat(response.statusCode()).isEqualTo(200);
     }
