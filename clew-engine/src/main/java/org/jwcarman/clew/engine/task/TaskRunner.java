@@ -1273,12 +1273,14 @@ public final class TaskRunner implements AutoCloseable {
                   LOG.debug("Task {} stopped while its journal write was retried", shortId);
                 } else {
                   execution.abandon();
-                  LOG.warn(
-                      "Recording the journal of task {} failed; it stops on node {}, and once its"
-                          + " lease lapses the next read takes it over",
-                      shortId,
-                      settings.nodeId(),
-                      e);
+                  if (LOG.isWarnEnabled()) {
+                    LOG.warn(
+                        "Recording the journal of task {} failed; it stops on node {}, and once its"
+                            + " lease lapses the next read takes it over",
+                        shortId,
+                        settings.nodeId(),
+                        e);
+                  }
                 }
                 throw new IllegalStateException(
                     "Task " + shortId + " could not record its journal", e);
