@@ -18,18 +18,21 @@ package org.jwcarman.clew.examples.stdio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.jwcarman.clew.examples.stdio.StdioServer.JSON;
+import static org.jwcarman.clew.examples.support.StdioServer.JSON;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.examples.support.StdioServer;
+import org.jwcarman.clew.examples.support.TestKeys;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -58,7 +61,7 @@ class StdioExampleTest {
 
     @Test
     void server_discover_answers() {
-      server = StdioServer.onClasspath();
+      server = launch();
 
       server.send(request(1, "server/discover", JSON.createObjectNode(), false));
 
@@ -70,7 +73,7 @@ class StdioExampleTest {
 
     @Test
     void find_trails_returns_trails() {
-      server = StdioServer.onClasspath();
+      server = launch();
 
       server.send(request(1, "tools/call", findTrails(4), false));
 
@@ -80,7 +83,7 @@ class StdioExampleTest {
 
     @Test
     void request_permit_round_trips_with_request_state() {
-      server = StdioServer.onClasspath();
+      server = launch();
 
       server.send(request(1, "tools/call", name("request_permit"), true));
       JsonNode asked = server.result(1);
@@ -110,7 +113,7 @@ class StdioExampleTest {
 
     @Test
     void stdout_carries_only_protocol_lines() {
-      server = StdioServer.onClasspath();
+      server = launch();
 
       server.send(request(1, "tools/call", findTrails(20), false));
       server.result(1);
@@ -128,7 +131,7 @@ class StdioExampleTest {
 
     @Test
     void requests_jsonl_gets_one_response_per_line() throws IOException {
-      server = StdioServer.onClasspath();
+      server = launch();
       List<String> requests = Files.readAllLines(Path.of("requests.jsonl"));
 
       requests.forEach(server::send);
@@ -145,13 +148,22 @@ class StdioExampleTest {
 
     @Test
     void closing_stdin_ends_the_process_with_code_0() {
-      server = StdioServer.onClasspath();
+      server = launch();
 
       server.closeInput();
 
       await().atMost(Duration.ofSeconds(30)).until(() -> !server.alive());
       assertThat(server.awaitExit()).isZero();
     }
+  }
+
+  /**
+   * CLEW_REPLAY_ACTIVEKEY is clew.replay.active-key: an environment variable stays out of the
+   * process list, and the key is random for each test JVM, so none is committed.
+   */
+  private static StdioServer launch() {
+    return StdioServer.onClasspath(
+        TrailheadStdioApp.class, Map.of("CLEW_REPLAY_ACTIVEKEY", TestKeys.REPLAY_KEY));
   }
 
   private static ObjectNode name(String tool) {

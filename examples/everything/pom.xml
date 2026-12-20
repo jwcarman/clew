@@ -36,5 +36,6 @@
     <modules>
         <module>everything-core</module>
         <module>everything-http</module>
+        <module>everything-stdio</module>
     </modules>
 </project>
