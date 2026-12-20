@@ -182,15 +182,21 @@ final class TestEngines {
    * fails with an {@link Error}) and the extras.
    */
   static ClewEngine create(Consumer<MethodRegistry> extras) {
-    return create(extras, null);
+    return create(extras, null, ClewObservations.NOOP);
   }
 
   /** Like {@link #create(Consumer)}, with an engine that adds {@code serverInfo} to responses. */
   static ClewEngine create(JsonNode serverInfo) {
-    return create(methods -> {}, serverInfo);
+    return create(methods -> {}, serverInfo, ClewObservations.NOOP);
   }
 
-  private static ClewEngine create(Consumer<MethodRegistry> extras, JsonNode serverInfo) {
+  /** Like {@link #create()}, with an engine that observes each request in {@code observations}. */
+  static ClewEngine create(ClewObservations observations) {
+    return create(methods -> {}, null, observations);
+  }
+
+  private static ClewEngine create(
+      Consumer<MethodRegistry> extras, JsonNode serverInfo, ClewObservations observations) {
     MethodRegistry methods = new MethodRegistry();
     ToolRegistry tools = new ToolRegistry();
     ToolSchemaGenerator schemas = new ToolSchemaGenerator(JSON);
@@ -241,7 +247,7 @@ final class TestEngines {
           throw new AssertionError("an Error after the stream switched to SSE");
         });
     extras.accept(methods);
-    return new ClewEngine(methods, serverInfo, ClewObservations.NOOP);
+    return new ClewEngine(methods, serverInfo, observations);
   }
 
   static ClewEngine create() {

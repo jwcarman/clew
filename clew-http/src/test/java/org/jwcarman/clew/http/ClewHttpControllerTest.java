@@ -28,6 +28,9 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
 import io.micrometer.context.ContextRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
+import io.micrometer.observation.ObservationRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -45,6 +48,7 @@ import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.model.SpecSchema;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
@@ -1067,6 +1071,37 @@ class ClewHttpControllerTest {
 
       assertThat(response.getStatus()).isEqualTo(200);
       assertThat(body(response).path("result").toString()).contains("Hello, Ada");
+    }
+
+    @Test
+    void a_request_whose_observation_fails_to_start_gets_an_internal_error_with_no_timeout()
+        throws Exception {
+      ObservationRegistry registry = ObservationRegistry.create();
+      registry
+          .observationConfig()
+          .observationHandler(
+              new ObservationHandler<>() {
+                @Override
+                public void onStart(Observation.Context context) {
+                  throw new IllegalStateException("the tracer is down");
+                }
+
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                  return true;
+                }
+              });
+      ClewEngine observed = TestEngines.create(new ClewObservations(registry));
+      ClewHttpSettings noTimeout = new ClewHttpSettings(List.of(), MAX_BYTES, Duration.ZERO);
+
+      MockHttpServletResponse response =
+          exchange(
+              MockMvcBuilders.standaloneSetup(controller(observed, noTimeout)).build(), greet());
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(body(response).path("id").asInt()).isEqualTo(1);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
     }
   }
 

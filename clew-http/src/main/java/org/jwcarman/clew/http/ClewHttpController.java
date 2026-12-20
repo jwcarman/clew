@@ -251,6 +251,22 @@ public class ClewHttpController {
       RequestContext context,
       HttpResponseSink sink,
       RequestLifecycle lifecycle) {
+    try {
+      handle(request, context, sink, lifecycle);
+    } catch (RuntimeException | Error e) {
+      // Logged here, not left to the thread's uncaught-exception handler, which bypasses SLF4J.
+      LOG.error("Request thread for {} failed", LogSafe.clientString(request.method()), e);
+      if (e instanceof VirtualMachineError fatal) {
+        throw fatal;
+      }
+    }
+  }
+
+  private void handle(
+      JsonRpcRequest request,
+      RequestContext context,
+      HttpResponseSink sink,
+      RequestLifecycle lifecycle) {
     lifecycle.bind();
     try {
       engine.handle(request, context, sink);

@@ -21,6 +21,9 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -555,6 +558,43 @@ class StdioTransportTest {
     }
 
     @Test
+    void a_request_whose_observation_fails_to_start_gets_an_internal_error() {
+      ObservationRegistry observations = ObservationRegistry.create();
+      observations
+          .observationConfig()
+          .observationHandler(
+              new ObservationHandler<>() {
+                @Override
+                public void onStart(Observation.Context context) {
+                  throw new IllegalStateException("the tracer is down");
+                }
+
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                  return true;
+                }
+              });
+      in.line(request(1, "test/echo")).end();
+
+      new StdioTransport(
+              new ClewEngine(registry, null, new ClewObservations(observations)),
+              WIRE,
+              in,
+              out,
+              DEFAULTS)
+          .run();
+
+      assertThat(outputLines())
+          .singleElement()
+          .satisfies(response -> {
+            assertThat(response.path("id").asInt()).isEqualTo(1);
+            assertThat(response.path("error").path("code").asInt())
+                .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+          });
+      assertThat(logged(Level.ERROR, "test/echo")).isTrue();
+    }
+
+    @Test
     void a_fatal_error_is_answered_then_rethrown_on_its_thread() throws InterruptedException {
       CountDownLatch uncaught = new CountDownLatch(1);
       // Replaces the JVM-wide handler: safe only while Surefire runs this module's tests serially.
@@ -575,6 +615,7 @@ class StdioTransportTest {
       }
       assertThat(outputLines().getFirst().path("error").path("code").asInt())
           .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(logged(Level.ERROR, "Request thread for test/fatal failed")).isTrue();
     }
 
     @Test

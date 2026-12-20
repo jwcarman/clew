@@ -214,6 +214,18 @@ public final class StdioTransport {
   }
 
   private void serve(JsonRpcRequest request) {
+    try {
+      handle(request);
+    } catch (RuntimeException | Error e) {
+      // Logged here, not left to the thread's uncaught-exception handler, which bypasses SLF4J.
+      LOG.error("Request thread for {} failed", LogSafe.clientString(request.method()), e);
+      if (e instanceof VirtualMachineError fatal) {
+        throw fatal;
+      }
+    }
+  }
+
+  private void handle(JsonRpcRequest request) {
     StdioResponseSink sink = new StdioResponseSink(writer, codec, cancelledFlag());
     RequestContext context;
     try {
