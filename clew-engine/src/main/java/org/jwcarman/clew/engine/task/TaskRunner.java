@@ -1370,12 +1370,9 @@ public final class TaskRunner implements AutoCloseable {
 
   /**
    * What the round itself decided, whatever else ended the work: a latched failure, an over-cap
-   * journal, or a suspension for input. Empty for no round, or a round that decided nothing.
+   * journal, or a suspension for input. Empty for a round that decided nothing.
    */
   private Optional<Settlement> fromRound(String taskId, String tool, Round round, Instant now) {
-    if (round == null) {
-      return Optional.empty();
-    }
     Optional<JsonRpcException> failure = round.failure();
     if (failure.isPresent()) {
       return Optional.of(failed(taskId, error(failure.get()), now));
