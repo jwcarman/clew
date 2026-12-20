@@ -79,9 +79,9 @@ The registry's method-name list predates 2026-07-28. New methods such as
 
 **Instead of a session id:** per-request correlation using the JSON-RPC
 request id, the protocol version, and the client info in the request `_meta`.
-Long-running work is correlated by the task ID or execution ID.
-That one is clew's own decision: whether to emit it, and under which
-attribute name, is still to be decided.
+Long-running work is correlated by the task ID or execution ID, under clew's
+own names: `clew.task.id` (on the request, round and step spans, and in the
+MDC) and `clew.execution.id` (in the MDC).
 
 ## Errors
 
@@ -96,6 +96,12 @@ attribute name, is still to be decided.
 - **A timeout:** `error.type` is `timeout`, with status ERROR. **A disconnect:**
   `_OTHER`, with status ERROR. An exception that escapes the engine is its
   canonical class name.
+- **A deliberate deviation:** a failed operation's span carries an exception event,
+  `exception.type` `org.jwcarman.clew.engine.observe.OperationFailed`, with the
+  JSON-RPC error message. The conventions' Recording errors calls recording an
+  exception the library handled NOT RECOMMENDED; clew follows Micrometer's
+  tracer-neutral `observation.error` instead, whose tracing handler records the
+  event as it sets the status.
 - **Audit differs:** a tool-error result is `outcome=tool_error` in the audit,
   where it is told apart from a JSON-RPC error, and visible to the model. The
   audit's outcome stays `tool_error` even though `error.type` is `_OTHER`.
@@ -113,7 +119,8 @@ attribute name, is still to be decided.
 
 - **Metric cardinality.** Tag tool and prompt names only after the handler
   has been resolved. For an unknown name, leave the key off. Otherwise any
-  caller can create unlimited metric series by calling tools that don't exist. This was a real defect in mocapi.
+  caller can create unlimited metric series by calling tools that don't exist.
+  This was a real defect in mocapi.
 - **Virtual-thread context.** A new virtual thread inherits no thread-local
   state: not the security context, the observation scope or the MDC. Capture
   a context snapshot on the request thread and restore it on the handler

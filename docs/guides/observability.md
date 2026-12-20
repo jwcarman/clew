@@ -67,6 +67,11 @@ follows the conventions: a mistake of the caller is not.
 | A request whose client went away | `_OTHER` | ERROR |
 | An exception that escaped the engine | its canonical class name (`Outer.Inner`) | ERROR |
 
+A failed operation's span also carries an exception event, recorded by Micrometer's tracing
+handler, with `exception.type` `org.jwcarman.clew.engine.observe.OperationFailed` and, for a
+JSON-RPC error, the error's message as `exception.message`. An exception that escaped the engine
+records its own event as well.
+
 A call refused as it starts, because its handler is hidden from the caller, is the unknown-name
 `-32602` and so not an error. A refusal inside the call, in Spring's method-security proxy, is
 `-32001` and is one.
@@ -107,7 +112,7 @@ forwarded headers. In Boot 4.2 that is `server.request.header.forwarded.strategy
 | Strategy (old name) | `client.address` | `client.port` |
 |---|---|---|
 | `web-server` (`native`): Tomcat's `RemoteIpValve` | The client, from `X-Forwarded-For`, when the connecting proxy is trusted | The port of the proxy's connection: the valve never changes the port |
-| `framework`: Spring's `ForwardedHeaderFilter` | The client, from `X-Forwarded-For`, or from `Forwarded` with `server.request.header.forwarded.naming=rfc-7239` | `-1` unless the `Forwarded` header gives one |
+| `framework`: Spring's `ForwardedHeaderFilter` | The client, from `X-Forwarded-For`, or from `Forwarded` with `server.request.header.forwarded.naming=rfc-7239` | Absent unless the `Forwarded` header gives one |
 | `none` (the default when no cloud platform is detected) | The connecting peer | The connecting peer's port |
 
 So behind a proxy, `client.address` is reliable once you set `web-server`; treat `client.port` as

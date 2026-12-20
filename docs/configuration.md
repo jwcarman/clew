@@ -104,7 +104,7 @@ What clew's observations record. See [Observability](guides/observability.md#cli
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
-| `clew.observability.record-client-address` | `boolean` | `false` | Whether each request's span carries client.address and client.port. Off by default, because a client's IP address is personal data. They go on spans only, never on metrics. Behind a proxy, set the server's forwarded-header strategy so they describe the real client. |
+| `clew.observability.record-client-address` | `boolean` | `false` | Whether each request's span carries `client.address` and `client.port`. Off by default, because a client's IP address is personal data. They go on spans only, never on metrics. Behind a proxy, set the server's forwarded-header strategy so they describe the real client. |
 
 ## Banner
 
