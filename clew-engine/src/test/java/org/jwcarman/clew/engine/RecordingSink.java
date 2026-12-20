@@ -29,6 +29,7 @@ public final class RecordingSink implements ResponseSink {
   private final List<Object> events = new ArrayList<>();
   private final List<JsonRpcResponse> responses = new ArrayList<>();
   private volatile boolean cancelRequested;
+  private volatile boolean timedOut;
 
   @Override
   public void notify(JsonRpcNotification n) {
@@ -46,9 +47,20 @@ public final class RecordingSink implements ResponseSink {
     return cancelRequested;
   }
 
+  @Override
+  public boolean timedOut() {
+    return timedOut;
+  }
+
   /** Reports, from now on, that the transport cancelled the request. */
   public void cancelByTransport() {
     cancelRequested = true;
+  }
+
+  /** Reports, from now on, that the transport cancelled the request because it ran out of time. */
+  public void timeOutByTransport() {
+    cancelRequested = true;
+    timedOut = true;
   }
 
   public List<Object> events() {

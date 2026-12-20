@@ -116,6 +116,19 @@ class ClewPropertiesTest {
     }
 
     @Test
+    void the_client_address_is_not_recorded_unless_asked() {
+      runner.run(context ->
+          assertThat(context.getBean(ClewProperties.class).observability().recordClientAddress())
+              .isFalse());
+      runner
+          .withPropertyValues("clew.observability.record-client-address=true")
+          .run(context ->
+              assertThat(
+                      context.getBean(ClewProperties.class).observability().recordClientAddress())
+                  .isTrue());
+    }
+
+    @Test
     void the_banner_can_be_disabled() {
       runner
           .withPropertyValues("clew.banner.enabled=false")
@@ -183,7 +196,7 @@ class ClewPropertiesTest {
           .contains("tokenTtl=PT10M")
           .doesNotContain(active)
           .doesNotContain(previous);
-      assertThat(new ClewProperties(null, null, replay, null, null, null).toString())
+      assertThat(new ClewProperties(null, null, replay, null, null, null, null).toString())
           .doesNotContain(active)
           .doesNotContain(previous);
     }

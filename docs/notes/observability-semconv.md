@@ -26,8 +26,8 @@ All MCP attributes are at "development" stability.
 ## Spans and metrics
 
 - **One span per request**, from the Micrometer observation
-  `mcp.server.operation`. Its span kind is SERVER: create it with a receiver
-  context.
+  `mcp.server.operation.duration`. Its span kind is SERVER: create it with a
+  receiver context.
 - **Span name:** `{mcp.method.name} {target}`, for example `tools/call echo`.
   - The target is the tool or prompt name.
   - Never use the resource URI as a target, because it is high cardinality.
@@ -50,22 +50,26 @@ All MCP attributes are at "development" stability.
 | Attribute | When | Notes |
 |---|---|---|
 | `mcp.method.name` | always | required; low cardinality |
-| `mcp.protocol.version` | always | `2026-07-28` |
+| `mcp.protocol.version` | when the client sent one | bounded: `2026-07-28`, or `_OTHER` for an unsupported value |
 | `gen_ai.operation.name` | `tools/call` | the execute-tool value |
 | `gen_ai.tool.name` | `tools/call` | only once the tool has been resolved (see the cardinality note under Lessons) |
-| `gen_ai.prompt.name` | `prompts/get` | only once the prompt has been resolved |
+| `gen_ai.prompt.name` | `prompts/get`, and `completion/complete` with a prompt ref | only once the prompt has been resolved |
 | `mcp.resource.uri` | `resources/read` | a span attribute only, never a metric tag |
 | `network.transport` | always | `tcp` for streamable HTTP; decided at startup, not per call |
-| `rpc.system.name`, `jsonrpc.protocol.version` | always | |
+| `network.protocol.name`, `network.protocol.version` | over HTTP | `http` and the version; absent over stdio |
+| `rpc.system.name` | always | `jsonrpc` |
 | `jsonrpc.request.id` | requests | high cardinality: put it on spans only |
 | `error.type` | on failure | see Errors |
-| `rpc.response.status_code` | on failure | the JSON-RPC code |
+| `rpc.status_code` | whenever the response has an error code | the JSON-RPC code, a caller error's too |
+
+`jsonrpc.protocol.version` is never set: clew speaks only 2.0, so a constant says nothing. Every
+key is present only when it applies, so the keys of one meter's series vary by operation.
 
 Left out on purpose:
 - `mcp.session.id` and the session metrics: clew is stateless.
 - `mcp.client.name`: it isn't in the registry, so it belongs in logs only.
-- `client.address`, `client.port` and `network.protocol.version`, unless the
-  HTTP layer can supply them cheaply.
+- `client.address` and `client.port`, unless asked for: they are opt-in through
+  `clew.observability.record-client-address`, personal data, and go on spans only.
 - Arguments, results and prompt variables (`gen_ai.tool.call.arguments`,
   `gen_ai.tool.call.result`, `gen_ai.prompt.variable`). These are opt-in only,
   and never on by default, because they may carry sensitive data.
@@ -75,35 +79,48 @@ The registry's method-name list predates 2026-07-28. New methods such as
 
 **Instead of a session id:** per-request correlation using the JSON-RPC
 request id, the protocol version, and the client info in the request `_meta`.
-Long-running work is correlated by the task ID or execution ID.
-That one is clew's own decision: whether to emit it, and under which
-attribute name, is still to be decided.
+Long-running work is correlated by the task ID or execution ID, under clew's
+own names: `clew.task.id` (on the request, round and step spans, and in the
+MDC) and `clew.execution.id` (in the MDC).
 
 ## Errors
 
-- **A JSON-RPC error:** `error.type` is the error code as a string. Take it
+- **A caller error** (-32700, -32600, -32601, -32602, -32002, which includes an
+  unknown tool): the response has `rpc.status_code`, but it is not an error. There
+  is no `error.type` and the span status is left unset.
+- **Any other JSON-RPC error:** `error.type` is the error code as a string. Take it
   from the same mapping the engine uses for the wire response, so the span and
-  the client always agree.
-- **A tool result with `isError: true`:** `error.type` is `tool_error`, and
-  the span status is left unset, because no exception was thrown.
-- **Audit differs:** if clew adds auditing, a tool-error result counts as a
-  success there, since it is visible to the model and is not an infrastructure
-  failure. Document that difference.
+  the client always agree. The span status is ERROR, described by the error's message.
+- **A tool result with `isError: true`:** `error.type` is `_OTHER`, and the span
+  status is ERROR with no description, because no exception was thrown.
+- **A timeout:** `error.type` is `timeout`, with status ERROR. **A disconnect:**
+  `_OTHER`, with status ERROR. An exception that escapes the engine is its
+  canonical class name.
+- **A deliberate deviation:** a failed operation's span carries an exception event,
+  `exception.type` `org.jwcarman.clew.engine.observe.OperationFailed`, with the
+  JSON-RPC error message. The conventions' Recording errors calls recording an
+  exception the library handled NOT RECOMMENDED; clew follows Micrometer's
+  tracer-neutral `observation.error` instead, whose tracing handler records the
+  event as it sets the status.
+- **Audit differs:** a tool-error result is `outcome=tool_error` in the audit,
+  where it is told apart from a JSON-RPC error, and visible to the model. The
+  audit's outcome stays `tool_error` even though `error.type` is `_OTHER`.
 
 ## Trace context
 
 - Take the remote parent from the request `_meta`. Its keys are unprefixed:
   `traceparent`, `tracestate` and `baggage`. The client's parent wins over
-  the local parent.
+  the local parent, and the local HTTP server span is linked, not dropped. With
+  no trace context in `_meta`, the HTTP span is the parent and nothing is linked.
 - Don't rely on HTTP headers: the spec moved trace context into `_meta`
   because headers may not carry it.
 
 ## Lessons to carry over
 
 - **Metric cardinality.** Tag tool and prompt names only after the handler
-  has been resolved. For an unknown name, use a fixed value such as
-  `unknown`. Otherwise any caller can create unlimited metric series by
-  calling tools that don't exist. This was a real defect in mocapi.
+  has been resolved. For an unknown name, leave the key off. Otherwise any
+  caller can create unlimited metric series by calling tools that don't exist.
+  This was a real defect in mocapi.
 - **Virtual-thread context.** A new virtual thread inherits no thread-local
   state: not the security context, the observation scope or the MDC. Capture
   a context snapshot on the request thread and restore it on the handler

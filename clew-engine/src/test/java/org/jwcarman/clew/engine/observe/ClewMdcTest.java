@@ -66,6 +66,19 @@ class ClewMdcTest {
     assertThat(CLEW_KEYS.stream().filter(key -> MDC.get(key) != null).toList()).isEmpty();
   }
 
+  @Test
+  void no_key_is_an_unregistered_mcp_name() {
+    assertThat(CLEW_KEYS)
+        .containsExactly(
+            "mcp.method.name",
+            "jsonrpc.request.id",
+            "gen_ai.tool.name",
+            "clew.execution.id",
+            "clew.task.id");
+    assertThat(CLEW_KEYS.stream().filter(key -> key.startsWith("mcp.")))
+        .containsExactly("mcp.method.name");
+  }
+
   @Nested
   class Requests {
 
@@ -75,11 +88,11 @@ class ClewMdcTest {
 
       Map<String, String> seen = server.seen.mdc.getFirst();
       assertThat(seen)
-          .containsEntry("mcp.tool", "mdc")
-          .containsEntry("mcp.method", "tools/call")
-          .containsEntry("mcp.request.id", "7")
-          .containsKey("mcp.execution.id")
-          .doesNotContainKey("mcp.task.id");
+          .containsEntry("gen_ai.tool.name", "mdc")
+          .containsEntry("mcp.method.name", "tools/call")
+          .containsEntry("jsonrpc.request.id", "7")
+          .containsKey("clew.execution.id")
+          .doesNotContainKey("clew.task.id");
       assertNoClewKeys();
     }
 
@@ -88,31 +101,31 @@ class ClewMdcTest {
       server.result("tools/call", "{\"name\":\"mdc\"}", client().withoutHeaders());
 
       assertThat(server.seen.mdc.getFirst())
-          .containsEntry("mcp.tool", "mdc")
-          .containsEntry("mcp.method", "tools/call")
-          .containsEntry("mcp.request.id", "7");
+          .containsEntry("gen_ai.tool.name", "mdc")
+          .containsEntry("mcp.method.name", "tools/call")
+          .containsEntry("jsonrpc.request.id", "7");
       assertNoClewKeys();
     }
 
     @Test
     void previous_mdc_values_are_restored() {
       MDC.put("traceId", "t1");
-      MDC.put("mcp.method", "outer");
+      MDC.put("mcp.method.name", "outer");
 
       server.result("tools/call", "{\"name\":\"mdc\"}", client());
 
       assertThat(server.seen.mdc.getFirst())
           .containsEntry("traceId", "t1")
-          .containsEntry("mcp.method", "tools/call");
+          .containsEntry("mcp.method.name", "tools/call");
       assertThat(MDC.get("traceId")).isEqualTo("t1");
-      assertThat(MDC.get("mcp.method")).isEqualTo("outer");
-      assertThat(MDC.get("mcp.tool")).isNull();
-      assertThat(MDC.get("mcp.execution.id")).isNull();
+      assertThat(MDC.get("mcp.method.name")).isEqualTo("outer");
+      assertThat(MDC.get("gen_ai.tool.name")).isNull();
+      assertThat(MDC.get("clew.execution.id")).isNull();
     }
 
     @Test
     void mdc_is_restored_when_the_handler_throws() {
-      MDC.put("mcp.method", "outer");
+      MDC.put("mcp.method.name", "outer");
       JsonRpcRequest request =
           new JsonRpcRequest(server.json.getNodeFactory().numberNode(1), "test/boom", null);
       RequestContext client = client();
@@ -120,8 +133,8 @@ class ClewMdcTest {
 
       assertThatThrownBy(() -> server.engine.handle(request, client, sink))
           .isInstanceOf(IllegalStateException.class);
-      assertThat(MDC.get("mcp.method")).isEqualTo("outer");
-      assertThat(MDC.get("mcp.request.id")).isNull();
+      assertThat(MDC.get("mcp.method.name")).isEqualTo("outer");
+      assertThat(MDC.get("jsonrpc.request.id")).isNull();
     }
 
     @Test
@@ -137,10 +150,10 @@ class ClewMdcTest {
       server.result("tools/call", "{\"name\":\"mdc\"}", client());
       server.result("test/peek", "{}", client());
 
-      assertThat(server.seen.mdc.getFirst()).containsKeys("mcp.tool", "mcp.execution.id");
+      assertThat(server.seen.mdc.getFirst()).containsKeys("gen_ai.tool.name", "clew.execution.id");
       assertThat(peeks.getFirst())
-          .containsEntry("mcp.method", "test/peek")
-          .doesNotContainKeys("mcp.tool", "mcp.execution.id", "mcp.task.id");
+          .containsEntry("mcp.method.name", "test/peek")
+          .doesNotContainKeys("gen_ai.tool.name", "clew.execution.id", "clew.task.id");
       assertNoClewKeys();
     }
 
@@ -163,8 +176,8 @@ class ClewMdcTest {
           });
 
       assertThat(seen.getFirst())
-          .containsEntry("mcp.method", "_OTHER")
-          .containsEntry("mcp.request.id", "r1");
+          .containsEntry("mcp.method.name", "_OTHER")
+          .containsEntry("jsonrpc.request.id", "r1");
       assertNoClewKeys();
     }
   }
@@ -183,10 +196,10 @@ class ClewMdcTest {
 
       Map<String, String> seen = server.seen.mdc.getFirst();
       assertThat(seen)
-          .containsEntry("mcp.tool", "survey")
-          .containsEntry("mcp.task.id", TaskIds.shortId(taskId))
-          .containsEntry("mcp.execution.id", server.store.get(taskId).orElseThrow().executionId())
-          .doesNotContainKeys("mcp.method", "mcp.request.id");
+          .containsEntry("gen_ai.tool.name", "survey")
+          .containsEntry("clew.task.id", TaskIds.shortId(taskId))
+          .containsEntry("clew.execution.id", server.store.get(taskId).orElseThrow().executionId())
+          .doesNotContainKeys("mcp.method.name", "jsonrpc.request.id");
       assertNoClewKeys();
     }
   }

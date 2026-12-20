@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine;
 
+import io.micrometer.observation.Observation;
 import java.util.Objects;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -31,6 +32,7 @@ import org.jwcarman.clew.engine.observe.ClewMdc;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention;
+import org.jwcarman.clew.engine.observe.OperationFailed;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -78,7 +80,8 @@ import tools.jackson.databind.node.ObjectNode;
  * ClewObservations} the engine was made with (none by default): a SERVER observation whose remote
  * parent is the trace context in the request's {@code _meta}, named and tagged as {@link
  * DefaultClewRequestObservationConvention} describes. The error code of the final response, or the
- * {@code isError} of a tool result, is recorded on it, whoever sends the response. While the
+ * {@code isError} of a tool result, is recorded on it, whoever sends the response; one that the
+ * conventions count as an error also marks it failed, so a trace's span has status ERROR. While the
  * request runs, its method and ID are in the MDC under the {@link ClewMdc} keys; the handler may
  * add the tool and execution ID, and every clew key gets back its earlier value however the request
  * ends. Over stdio the request thread is the transport's, and gets the same keys.
@@ -156,10 +159,19 @@ public final class ClewEngine {
         respond(request, ctx, handler, new GuardedSink(transport, this::withServerInfo));
       } else {
         ClewRequestObservationContext context = observedRequest(request, ctx, handler, requestId);
+        Observation observation = observations.request(context);
         GuardedSink sink =
             new GuardedSink(
-                transport, response -> withServerInfo(recordResponse(context, response)));
-        observations.request(context).observe(() -> respond(request, ctx, handler, sink));
+                transport,
+                response -> withServerInfo(recordResponse(observation, context, response)));
+        observation.observe(() -> {
+          try {
+            respond(request, ctx, handler, sink);
+          } finally {
+            // Also when the cancel made the handler throw: the cancel is the cause.
+            recordCancel(observation, context, sink);
+          }
+        });
       }
     }
   }
@@ -193,6 +205,20 @@ public final class ClewEngine {
     }
   }
 
+  /**
+   * Records a request its transport cancelled, which got no response, as a failure: the context
+   * says whether it ran out of time or its client went away, and the observation gets a stackless
+   * {@link OperationFailed} so a tracing handler sets the span's status. Runs inside the
+   * observation, as the response does, so nothing is recorded after it stops.
+   */
+  private static void recordCancel(
+      Observation observation, ClewRequestObservationContext context, GuardedSink sink) {
+    if (!sink.responded() && sink.cancelRequested()) {
+      context.setCancelled(sink.timedOut());
+      observation.error(new OperationFailed(null));
+    }
+  }
+
   /** Sends an internal error to a client that still waits for an answer. */
   private static void answerUnanswered(JsonRpcRequest request, GuardedSink sink) {
     // An interrupt that made the engine judge the request cancelled no longer matters, and it
@@ -205,7 +231,7 @@ public final class ClewEngine {
    * The observation context of a request: the registered method and target only, and the
    * client-sent strings sanitised.
    */
-  private static ClewRequestObservationContext observedRequest(
+  private ClewRequestObservationContext observedRequest(
       JsonRpcRequest request, RequestContext ctx, MethodHandler handler, String requestId) {
     JsonNode params = request.params();
     JsonNode uri =
@@ -223,20 +249,42 @@ public final class ClewEngine {
         ctx.identity(),
         ctx.carriesHeaders()
             ? ClewRequestObservationContext.TCP
-            : ClewRequestObservationContext.PIPE);
+            : ClewRequestObservationContext.PIPE,
+        observedPeer(ctx.peer()));
+  }
+
+  /** The peer an observation sees: the client's address and port only if they are recorded. */
+  private NetworkPeer observedPeer(NetworkPeer peer) {
+    if (peer == null || observations.recordClientAddress()) {
+      return peer;
+    }
+    return peer.withoutClient();
   }
 
   /**
    * Records the final response's error code, or a tool result's {@code isError}, on the request's
-   * observation context, and returns it.
+   * observation context, and returns it. A response the conventions count as an error is also
+   * passed to the observation as a stackless {@link OperationFailed}, so a tracing handler sets the
+   * span's status: described by the JSON-RPC message, or by nothing for an {@code isError} result,
+   * whose text is the tool's output. A caller error, such as an unknown tool, leaves it unset.
    */
   private static JsonRpcResponse recordResponse(
-      ClewRequestObservationContext context, JsonRpcResponse response) {
+      Observation observation, ClewRequestObservationContext context, JsonRpcResponse response) {
     context.setResponded(true);
     switch (response) {
-      case JsonRpcError error -> context.setErrorCode(error.code());
-      case JsonRpcResult result ->
-          context.setError(result.result().path(IS_ERROR).asBoolean(false));
+      case JsonRpcError error -> {
+        context.setErrorCode(error.code());
+        if (ErrorCodes.isError(error.code())) {
+          observation.error(new OperationFailed(error.message()));
+        }
+      }
+      case JsonRpcResult result -> {
+        boolean isError = result.result().path(IS_ERROR).asBoolean(false);
+        context.setError(isError);
+        if (isError) {
+          observation.error(new OperationFailed(null));
+        }
+      }
     }
     return response;
   }

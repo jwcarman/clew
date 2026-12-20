@@ -887,22 +887,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ClewIdentity` for task runs and stdio: anonymous, a synthetic `Jwt` converted by the
   application's `JwtAuthenticationConverter` (authorities from `clew.oauth2.identity-claims`), or a
   plain token.
-- Example apps under `examples/`: http, tasks, secured and stdio, each with a README and
-  requests.
+- Example apps under `examples/`: http, tasks, secured, stdio and observability, each with a
+  README and requests. observability shows clew's spans, metrics and logs on a Grafana dashboard.
 - Micrometer observations in the engine, with no clew API: `mcp.server.operation.duration` per
-  request (a SERVER span), `clew.task.round` per task execution round and `clew.step` per executed
-  step, named and keyed by the OpenTelemetry MCP semantic conventions. Low-cardinality keys are
-  always present (`none` when they do not apply); a task ID is only ever the short one. A client's
-  `traceparent`, `tracestate` and `baggage` in `_meta` make its span the parent. The engine uses
-  Boot's `ObservationRegistry`, and observes nothing without one.
+  request (a SERVER span), `clew.task.round.duration` per task execution round and
+  `clew.step.duration` per executed step, named and keyed by the OpenTelemetry MCP semantic
+  conventions. Spans are `{method} {target}`, `clew.task.round {tool}` and `clew.step {step}`. A
+  task ID is only ever the short one. The engine uses Boot's `ObservationRegistry`, and observes
+  nothing without one.
+- Keys appear only when they apply, so the keys of a meter vary by operation: `rpc.status_code`
+  for any error response, a bounded `mcp.protocol.version`, and `network.protocol.name` and
+  `network.protocol.version` over HTTP. Micrometer's own `error` tag is dropped from clew's meters.
+  In Prometheus, a missing label matches `error_type=""`.
+- Span status and `error.type`: a caller error (-32700, -32600, -32601, -32602, -32002) is no
+  error. Any other JSON-RPC error is `error.type` the code with status ERROR, described by its
+  message. An `isError` result is `_OTHER`, a timeout `timeout`, a disconnect `_OTHER`.
+- A client's `traceparent`, `tracestate` and `baggage` in `_meta` make its span the parent, and
+  the HTTP server span is linked. Without them the HTTP span is the parent and nothing is linked.
+- `clew.observability.record-client-address` (off by default) puts `client.address` and
+  `client.port` on spans, never on metrics.
+- Notifications and requests rejected before dispatch are not observed. For OTLP in seconds, set
+  `management.otlp.metrics.export.base-time-unit=seconds`.
 - `GlobalObservationConvention<ClewRequestObservationContext>` and
   `GlobalObservationConvention<ClewTaskObservationContext>` beans replace the default names and
   keys; `DefaultClewRequestObservationConvention` and `DefaultClewTaskObservationConvention` are
   the defaults to extend. Two `ObservationRegistry` or two `Clock` beans fail startup.
 - The `clewOperationDurationBuckets` `MeterFilter`: the semconv advisory buckets, 0.01 to 300
   seconds, on the request timer. A bean of that name replaces it, and Boot's `slo` property wins.
-- MDC keys `mcp.method`, `mcp.request.id`, `mcp.tool`, `mcp.execution.id` and `mcp.task.id`, set
-  around each request and task round and restored afterwards, over HTTP and stdio.
+- MDC keys `mcp.method.name`, `jsonrpc.request.id`, `gen_ai.tool.name`, `clew.execution.id` and
+  `clew.task.id`, set around each request and task round and restored afterwards, over HTTP and
+  stdio.
 - Audit events, with an `AuditEventRepository` bean: `MCP_TOOL_CALL`, `MCP_PROMPT_GET`,
   `MCP_RESOURCE_READ` for calls to registered targets, with `outcome` `success`, `tool_error`,
   `error` or `incomplete`. They hold no arguments, tokens or claims, and they ride on the request

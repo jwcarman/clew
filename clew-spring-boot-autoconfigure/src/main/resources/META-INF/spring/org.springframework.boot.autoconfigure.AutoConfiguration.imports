@@ -6,4 +6,5 @@ org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfiguration
 org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration
 org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration
 org.jwcarman.clew.autoconfigure.observation.ClewMetricsAutoConfiguration
+org.jwcarman.clew.autoconfigure.observation.ClewTracingAutoConfiguration
 org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfiguration

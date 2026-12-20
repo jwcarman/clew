@@ -50,7 +50,7 @@ jobs:
 
       # -am installs every clew module the listed examples use; name each example module here.
       - name: Install the clew modules the examples use
-        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio,examples/secured -am
+        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio,examples/secured,examples/observability -am
 
       - name: Build the examples and run their container ITs
         run: ./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false

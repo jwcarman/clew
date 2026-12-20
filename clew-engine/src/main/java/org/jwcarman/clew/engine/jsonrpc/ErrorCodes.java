@@ -39,6 +39,12 @@ public final class ErrorCodes {
    */
   public static final String INTERNAL_ERROR_MESSAGE = "Internal error";
 
+  /**
+   * MCP: a resource was not found. The OpenTelemetry MCP conventions count it, with the caller
+   * errors, as no error.
+   */
+  public static final int RESOURCE_NOT_FOUND = -32002;
+
   /** MCP 2026-07-28 schema.ts {@code HEADER_MISMATCH}: HTTP headers disagree with the body. */
   public static final int HEADER_MISMATCH = -32020;
 
@@ -72,6 +78,23 @@ public final class ErrorCodes {
 
   /** The only message that goes with {@link #FORBIDDEN}; it carries no data. */
   public static final String FORBIDDEN_MESSAGE = "Forbidden";
+
+  /**
+   * Whether the OpenTelemetry MCP conventions count a response with this code as an error. The
+   * caller's own mistakes are not: {@link #PARSE_ERROR}, {@link #INVALID_REQUEST}, {@link
+   * #METHOD_NOT_FOUND}, {@link #INVALID_PARAMS} and {@link #RESOURCE_NOT_FOUND}. Every other code
+   * is.
+   *
+   * @param code a JSON-RPC error code
+   * @return whether it is an error
+   */
+  public static boolean isError(int code) {
+    return switch (code) {
+      case PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, RESOURCE_NOT_FOUND ->
+          false;
+      default -> true;
+    };
+  }
 
   private ErrorCodes() {}
 }

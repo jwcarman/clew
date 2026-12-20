@@ -25,23 +25,27 @@ import org.slf4j.MDC;
  * the task's bearer capability. A scope never clears the MDC: the application's own keys and a
  * tracer's {@code traceId} and {@code spanId} are left alone, and each key the scope covers gets
  * its earlier value back, or is removed if it had none, however the work inside it ends.
+ *
+ * <p>The keys are the names of the attributes they mirror, so a log pattern and a span agree. None
+ * is in the {@code mcp.} namespace the OpenTelemetry conventions own, except {@code
+ * mcp.method.name}, which they register.
  */
 public final class ClewMdc {
 
   /** The request's JSON-RPC method, if registered; otherwise {@code _OTHER}. */
-  public static final String METHOD = "mcp.method";
+  public static final String METHOD = "mcp.method.name";
 
   /** The JSON-RPC request ID, sanitised and capped at 64 characters. */
-  public static final String REQUEST_ID = "mcp.request.id";
+  public static final String REQUEST_ID = "jsonrpc.request.id";
 
   /** The registered tool a {@code tools/call} or a task round runs. */
-  public static final String TOOL = "mcp.tool";
+  public static final String TOOL = "gen_ai.tool.name";
 
   /** The execution ID of the round: of the request's replay, or of the task. */
-  public static final String EXECUTION_ID = "mcp.execution.id";
+  public static final String EXECUTION_ID = "clew.execution.id";
 
   /** The task's short ID. */
-  public static final String TASK_ID = "mcp.task.id";
+  public static final String TASK_ID = "clew.task.id";
 
   private ClewMdc() {}
 

@@ -39,6 +39,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewPrompt;
@@ -55,11 +56,17 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.access.HandlerGate;
+import org.jwcarman.clew.engine.completion.CompletionHandlers;
+import org.jwcarman.clew.engine.completion.CompletionRegistry;
+import org.jwcarman.clew.engine.completion.CompletionResultMapper;
+import org.jwcarman.clew.engine.completion.CompletionSignature;
+import org.jwcarman.clew.engine.completion.RegisteredCompletion;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.StringConverter;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
@@ -146,6 +153,12 @@ final class ObservedServer {
       throw new ClewProtocolException(ProtocolError.invalidParams("No such city"));
     }
 
+    @ClewTool(description = "Forbidden")
+    public String forbidden() {
+      throw new ClewProtocolException(
+          ProtocolError.of(ErrorCodes.FORBIDDEN, ErrorCodes.FORBIDDEN_MESSAGE));
+    }
+
     @ClewTool(description = "Mdc")
     public String mdc() {
       seen.mdc.add(copyOfMdc());
@@ -205,6 +218,12 @@ final class ObservedServer {
     public String greeting(@Schema(description = "The name") String name) {
       return "Hello, " + name;
     }
+
+    /** An untranslated exception in a prompt is answered -32603; in a tool it is an isError. */
+    @ClewPrompt(description = "Crashing")
+    public String crashing() {
+      throw new IllegalStateException("the cause stays in the log");
+    }
   }
 
   /** The resource templates: every caller may read an item, and none a vault. */
@@ -217,6 +236,19 @@ final class ObservedServer {
     @ClewResourceTemplate(uriTemplate = "vault://{id}", description = "Vault")
     public String vault(@Schema(description = "The id") String id) {
       return "vault " + id;
+    }
+  }
+
+  /** The completers: one for the greeting prompt's name, one for the item template's id. */
+  public static class Completers {
+    @ClewCompletion(prompt = "greeting", argument = "name")
+    public List<String> names(String name) {
+      return List.of(name + "a");
+    }
+
+    @ClewCompletion(resourceTemplate = "docs://items/{id}", argument = "id")
+    public List<String> ids(String id) {
+      return List.of(id + "1");
     }
   }
 
@@ -420,6 +452,15 @@ final class ObservedServer {
               .withGate(m.getName().equals("vault") ? NOBODY : itemGate));
     }
     new ResourceHandlers(resources, new ResourceResultMapper(json), failures, json, replay)
+        .registerWith(methods);
+    CompletionRegistry completions = new CompletionRegistry(prompts, resources);
+    Completers completerBean = new Completers();
+    for (Method m : annotated(Completers.class, ClewCompletion.class)) {
+      completions.register(
+          RegisteredCompletion.of(
+              CompletionSignature.of(m, Completers.class, STRINGS), completerBean, STRINGS));
+    }
+    new CompletionHandlers(completions, new CompletionResultMapper(json), failures, json, replay)
         .registerWith(methods);
     new TaskHandlers(store, runner, settings, tools::workFor, json, clock).registerWith(methods);
     // Answers at once; MetaCountingParams counts the request contexts built for it.

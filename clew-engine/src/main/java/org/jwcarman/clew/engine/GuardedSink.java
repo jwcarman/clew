@@ -107,6 +107,12 @@ final class GuardedSink implements ResponseSink {
     return delegate.cancelRequested();
   }
 
+  /** Returns what the transport's sink reports; callable from any thread. */
+  @Override
+  public boolean timedOut() {
+    return delegate.timedOut();
+  }
+
   private static IllegalStateException ended() {
     return new IllegalStateException("Response already sent");
   }

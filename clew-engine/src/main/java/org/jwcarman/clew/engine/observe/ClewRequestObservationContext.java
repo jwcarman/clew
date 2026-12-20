@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.observe;
 import io.micrometer.observation.transport.Kind;
 import io.micrometer.observation.transport.ReceiverContext;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.engine.NetworkPeer;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -44,9 +45,12 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   private final String protocolVersion;
   private final ClewIdentity identity;
   private final String networkTransport;
+  private final NetworkPeer peer;
   private boolean responded;
   private Integer errorCode;
   private boolean isError;
+  private boolean cancelled;
+  private boolean timedOut;
   private String target;
   private String shortTaskId;
 
@@ -75,6 +79,29 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
       String protocolVersion,
       ClewIdentity identity,
       String networkTransport) {
+    this(meta, subject, requestId, protocolVersion, identity, networkTransport, null);
+  }
+
+  /**
+   * Creates the context of one request.
+   *
+   * @param meta the request's {@code _meta}, the carrier of its trace context; null for none
+   * @param subject what the request is for
+   * @param requestId the sanitised request ID
+   * @param protocolVersion the sanitised protocol version; null for none
+   * @param identity the caller
+   * @param networkTransport {@link #TCP} or {@link #PIPE}
+   * @param peer the network peer; null for none, as over stdio. It carries the client's address
+   *     only if the engine was told to record it
+   */
+  public ClewRequestObservationContext(
+      JsonNode meta,
+      Subject subject,
+      String requestId,
+      String protocolVersion,
+      ClewIdentity identity,
+      String networkTransport,
+      NetworkPeer peer) {
     super(ClewRequestObservationContext::metaValue, Kind.SERVER);
     setCarrier(meta);
     this.method = subject.method();
@@ -83,6 +110,7 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
     this.protocolVersion = protocolVersion;
     this.identity = identity;
     this.networkTransport = networkTransport;
+    this.peer = peer;
   }
 
   /** The string at {@code key} in the {@code _meta}, or null if absent or not a string. */
@@ -139,6 +167,14 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   }
 
   /**
+   * The network peer, for the protocol keys and, where it is recorded, the client's address; null
+   * over stdio.
+   */
+  public NetworkPeer getPeer() {
+    return peer;
+  }
+
+  /**
    * Whether a final response was sent. False when the request was cancelled by its transport (a
    * disconnect or a timeout): the handler may have run, in part or in full, but the client was told
    * nothing.
@@ -170,6 +206,29 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   /** Records whether the response is a tool result with {@code isError: true}. */
   public void setError(boolean isError) {
     this.isError = isError;
+  }
+
+  /**
+   * Whether the transport cancelled the request, so that it got no response: its client went away,
+   * or it ran out of time.
+   */
+  public boolean isCancelled() {
+    return cancelled;
+  }
+
+  /** Whether the transport cancelled the request because it ran out of time. */
+  public boolean isTimedOut() {
+    return timedOut;
+  }
+
+  /**
+   * Records that the transport cancelled the request.
+   *
+   * @param timedOut true if it ran out of time, false if its client went away
+   */
+  public void setCancelled(boolean timedOut) {
+    this.cancelled = true;
+    this.timedOut = timedOut;
   }
 
   /** The short ID of the task this request changed; null if it changed none. */

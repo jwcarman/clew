@@ -156,6 +156,19 @@ class GuardedSinkTest {
   }
 
   @Nested
+  class Timed_out {
+
+    @Test
+    void timed_out_is_forwarded() {
+      assertThat(sink.timedOut()).isFalse();
+
+      delegate.timeOutByTransport();
+
+      assertThat(sink.timedOut()).isTrue();
+    }
+  }
+
+  @Nested
   class Thread_binding {
 
     @Test

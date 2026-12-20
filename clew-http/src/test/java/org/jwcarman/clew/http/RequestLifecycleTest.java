@@ -139,11 +139,40 @@ class RequestLifecycleTest {
   }
 
   @Nested
+  class Timing_out {
+
+    @Test
+    void a_time_out_closes_and_is_remembered() {
+      lifecycle.timeOut();
+
+      assertThat(lifecycle.isClosed()).isTrue();
+      assertThat(lifecycle.isTimedOut()).isTrue();
+    }
+
+    @Test
+    void a_close_is_not_a_time_out() {
+      lifecycle.close();
+
+      assertThat(lifecycle.isClosed()).isTrue();
+      assertThat(lifecycle.isTimedOut()).isFalse();
+    }
+
+    @Test
+    void a_time_out_after_a_close_is_not_remembered() {
+      lifecycle.close();
+      lifecycle.timeOut();
+
+      assertThat(lifecycle.isTimedOut()).isFalse();
+    }
+  }
+
+  @Nested
   class Initial_state {
 
     @Test
     void a_new_lifecycle_is_open() {
       assertThat(lifecycle.isClosed()).isFalse();
+      assertThat(lifecycle.isTimedOut()).isFalse();
     }
   }
 }

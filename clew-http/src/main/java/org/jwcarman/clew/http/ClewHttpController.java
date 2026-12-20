@@ -32,6 +32,7 @@ import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.LogSafe;
+import org.jwcarman.clew.engine.NetworkPeer;
 import org.jwcarman.clew.engine.ProtocolVersions;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -227,7 +228,12 @@ public class ClewHttpController {
       context =
           RequestContext.of(RequestMeta.parse(request.params()))
               .withIdentity(identityOf(servletRequest))
-              .withParamHeaders(headerValidator.paramHeaders(headers));
+              .withParamHeaders(headerValidator.paramHeaders(headers))
+              .withPeer(
+                  NetworkPeer.http(
+                      servletRequest.getProtocol(),
+                      servletRequest.getRemoteAddr(),
+                      servletRequest.getRemotePort()));
     } catch (JsonRpcException e) {
       return writeError(response, HttpServletResponse.SC_BAD_REQUEST, request.id(), e);
     }
@@ -239,11 +245,12 @@ public class ClewHttpController {
     DeferredResult<ResponseEntity<ResponseBodyEmitter>> result =
         new DeferredResult<>(timeoutMillis);
     // These callbacks cover only the time before the hand-over: a timeout means the request timed
-    // out before any output, an error that the exchange failed. After the hand-over the emitter's
-    // callbacks own the lifecycle. No onCompletion: another container or a later Spring may fire it
-    // at the hand-over, which would interrupt a streaming handler. On Spring 7 with Tomcat it fires
-    // only when the whole exchange ends, so no test can catch that mistake; keep it out.
-    result.onTimeout(lifecycle::close);
+    // out before any output, and is recorded as one for the observation; an error that the
+    // exchange failed. After the hand-over the emitter's callbacks own the lifecycle. No
+    // onCompletion: another container or a later Spring may fire it at the hand-over, which would
+    // interrupt a streaming handler. On Spring 7 with Tomcat it fires only when the whole exchange
+    // ends, so no test can catch that mistake; keep it out.
+    result.onTimeout(lifecycle::timeOut);
     result.onError(_ -> lifecycle.close());
     HttpResponseSink sink = new HttpResponseSink(result, codec, lifecycle, timeout, startNanos);
     // A snapshot of the servlet thread's context: every ThreadLocal registered with Micrometer's

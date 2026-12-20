@@ -200,6 +200,17 @@ class ClewObservationAutoConfigurationTest {
     }
 
     @Test
+    void the_property_reaches_clew_observations() {
+      stdio("")
+          .run(context ->
+              assertThat(context.getBean(ClewObservations.class).recordClientAddress()).isFalse());
+      stdio("")
+          .withPropertyValues("clew.observability.record-client-address=true")
+          .run(context ->
+              assertThat(context.getBean(ClewObservations.class).recordClientAddress()).isTrue());
+    }
+
+    @Test
     void boots_registry_is_used_and_no_second_one_is_made() {
       stdio("")
           .withConfiguration(AutoConfigurations.of(ObservationAutoConfiguration.class))
@@ -345,8 +356,8 @@ class ClewObservationAutoConfigurationTest {
 
             assertThat(registry)
                 .hasSingleObservationThat()
-                .hasNameEqualTo("clew.task.round")
-                .hasLowCardinalityKeyValue("clew.task.outcome", "none");
+                .hasNameEqualTo("clew.task.round.duration")
+                .doesNotHaveLowCardinalityKeyValueWithKey("clew.task.outcome");
           });
     }
 
@@ -385,7 +396,7 @@ class ClewObservationAutoConfigurationTest {
           .run(context -> {
             observeAll(context);
 
-            assertThat(recorder.names).containsExactly(DURATION, "clew.step");
+            assertThat(recorder.names).containsExactly(DURATION, "clew.step.duration");
           });
     }
 
@@ -407,7 +418,8 @@ class ClewObservationAutoConfigurationTest {
           .run(context -> {
             observeAll(context);
 
-            assertThat(recorder.names).containsExactly("clew.task.round", "clew.step");
+            assertThat(recorder.names)
+                .containsExactly("clew.task.round.duration", "clew.step.duration");
           });
     }
 
@@ -421,13 +433,14 @@ class ClewObservationAutoConfigurationTest {
               () ->
                   (name, observed) -> {
                     tested.add(name);
-                    return !"clew.step".equals(name);
+                    return !"clew.step.duration".equals(name);
                   })
           .run(context -> {
             observeAll(context);
 
-            assertThat(tested).containsExactly(DURATION, "clew.task.round", "clew.step");
-            assertThat(recorder.names).containsExactly(DURATION, "clew.task.round");
+            assertThat(tested)
+                .containsExactly(DURATION, "clew.task.round.duration", "clew.step.duration");
+            assertThat(recorder.names).containsExactly(DURATION, "clew.task.round.duration");
           });
     }
   }
@@ -485,10 +498,23 @@ class ClewObservationAutoConfigurationTest {
             serveStdin(context);
 
             assertThat(context.getBeansOfType(MeterFilter.class))
-                .containsOnlyKeys("clewOperationDurationBuckets", "propertiesMeterFilter");
+                .containsOnlyKeys(
+                    "clewOperationDurationBuckets", "clewMeterErrorTag", "propertiesMeterFilter");
             Timer timer = context.getBean(SimpleMeterRegistry.class).find(DURATION).timer();
             assertThat(timer).isNotNull();
             assertThat(boundariesInSeconds(timer)).containsExactly(1d, 2d);
+          });
+    }
+
+    @Test
+    void the_error_tag_is_dropped_from_clew_timers_on_boots_registry() {
+      withBootMetrics(stdio(CALL))
+          .run(context -> {
+            serveStdin(context);
+
+            Timer timer = context.getBean(SimpleMeterRegistry.class).find(DURATION).timer();
+            assertThat(timer).isNotNull();
+            assertThat(timer.getId().getTag("error")).isNull();
           });
     }
 

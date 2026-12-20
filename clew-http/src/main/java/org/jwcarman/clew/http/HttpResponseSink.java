@@ -118,6 +118,12 @@ final class HttpResponseSink implements ResponseSink {
     return lifecycle.isClosed();
   }
 
+  /** Returns whether the request was closed by its time limit; callable from any thread. */
+  @Override
+  public boolean timedOut() {
+    return lifecycle.isTimedOut();
+  }
+
   /**
    * Completes the response once one was handed over. On an exchange that has already ended this is
    * a no-op, but without it a closed exchange would wait for its own timeout.
@@ -186,7 +192,7 @@ final class HttpResponseSink implements ResponseSink {
             : Math.max(1L, millisOf(timeout.minusNanos(System.nanoTime() - startNanos)));
     emitter = new ResponseBodyEmitter(timeoutMillis);
     emitter.onCompletion(lifecycle::close);
-    emitter.onTimeout(lifecycle::close);
+    emitter.onTimeout(lifecycle::timeOut);
     emitter.onError(_ -> lifecycle.close());
     return emitter;
   }

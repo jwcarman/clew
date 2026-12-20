@@ -33,6 +33,7 @@ import org.springframework.util.unit.DataSize;
  * @param tasks tasks: how long they live, how they are polled and leased, and this node's ID
  * @param banner the startup banner
  * @param tools tool calls: whether arguments and results are checked against their schemas
+ * @param observability what clew's observations record beyond the semantic conventions' defaults
  */
 @ConfigurationProperties("clew")
 public record ClewProperties(
@@ -41,7 +42,18 @@ public record ClewProperties(
     @DefaultValue Replay replay,
     @DefaultValue Tasks tasks,
     @DefaultValue Banner banner,
-    @DefaultValue Tools tools) {
+    @DefaultValue Tools tools,
+    @DefaultValue Observability observability) {
+
+  /**
+   * Observability.
+   *
+   * @param recordClientAddress whether each request's span carries {@code client.address} and
+   *     {@code client.port}; {@code false} by default, because a client's IP address is personal
+   *     data. They go on spans only, never on metrics. Behind a proxy, set {@code
+   *     server.request.header.forwarded.strategy} so they describe the real client
+   */
+  public record Observability(@DefaultValue("false") boolean recordClientAddress) {}
 
   /**
    * Tool calls.

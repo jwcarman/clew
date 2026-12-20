@@ -107,6 +107,10 @@ public final class CompletionHandlers {
     }
     List<String> argumentNames =
         completions.argumentsVisibleTo(ref, caller).orElseThrow(() -> unknownRef(ref));
+    if (ref.isPrompt()) {
+      // The name matched a registered prompt, so it is bounded.
+      replay.observations().targetNamed(ref.name());
+    }
     if (!argumentNames.contains(name)) {
       throw new JsonRpcException.InvalidParams(
           "Unknown argument '%s' of %s".formatted(LogSafe.clientString(name), ref.describe()));

@@ -8,51 +8,115 @@ beans fail startup.
 
 | Observation | One per | Span name |
 |---|---|---|
-| `mcp.server.operation.duration` | request (a SERVER span) | `{method} {target}` for `tools/call` and `prompts/get` (`tools/call get_weather`), else the method |
-| `clew.task.round` | task execution round | |
-| `clew.step` | executed step; a step replayed from the journal runs nothing and is not observed | |
+| `mcp.server.operation.duration` | request (a SERVER span) | `{method} {target}` for `tools/call`, `prompts/get` and `completion/complete` with a prompt reference (`tools/call get_weather`), else the method |
+| `clew.task.round.duration` | task execution round | `clew.task.round {tool}` |
+| `clew.step.duration` | executed step; a step replayed from the journal runs nothing and is not observed | `clew.step {step}` |
 
 The names and keys follow the OpenTelemetry MCP semantic conventions, with a `clew.` prefix for
-clew's own. Low-cardinality keys, which become metric tags, are always present, with `none` when
-they do not apply, so every meter of one name has the same tag keys, as Prometheus requires:
+clew's own. Each key is present only when it applies, as the conventions have it, so the keys of
+the meters of one name vary by operation: a resource read has no tool or prompt key, and a success
+has no error key. Low-cardinality keys become metric tags:
 
 | Key | Value |
 |---|---|
 | `mcp.method.name` | The method, when registered; else `_OTHER` |
-| `gen_ai.tool.name`, `gen_ai.prompt.name` | The registered tool or prompt; a name the client made up is never a value |
+| `gen_ai.tool.name`, `gen_ai.prompt.name` | The registered tool or prompt (a prompt also on `completion/complete` with a prompt reference); a name the client made up is never a value |
 | `gen_ai.operation.name` | `execute_tool` on `tools/call` |
-| `error.type` | The JSON-RPC error code, `tool_error` for an `isError` result, or the class of an `Error` that escaped with no response |
-| `rpc.response.status_code` | The JSON-RPC error code |
+| `error.type` | Only for a failure; see [Errors and span status](#errors-and-span-status) |
+| `rpc.status_code` | The JSON-RPC error code, whenever the response has one, a caller error's included |
+| `mcp.protocol.version` | `2026-07-28` when the client sent a supported version, `_OTHER` for any other value; absent when it sent none |
 | `network.transport` | `tcp` over HTTP, `pipe` over stdio |
-| `rpc.system.name`, `jsonrpc.protocol.version` | `jsonrpc`, `2.0` |
-| `clew.task.outcome` | On `clew.task.round`: `completed`, `failed`, `cancelled`, `input_required`, `lease_lost` or `handed_off`; `none` on `clew.step` |
+| `network.protocol.name`, `network.protocol.version` | Over HTTP: `http` and the version (`1.1`, `2`); absent over stdio |
+| `rpc.system.name` | `jsonrpc` |
+| `clew.task.outcome` | On `clew.task.round.duration` only, once the round ends: `completed`, `failed`, `cancelled`, `input_required`, `lease_lost` or `handed_off` |
+
+`jsonrpc.protocol.version` is never set: clew speaks only JSON-RPC 2.0, and a constant says
+nothing. Rounds and steps carry `gen_ai.tool.name` when the task has a tool; a step carries no
+outcome.
 
 High-cardinality keys go on spans only: `jsonrpc.request.id` (control characters removed, at most
-64 characters), `mcp.protocol.version`, `mcp.resource.uri` (sanitised the same way),
-`clew.task.id` and `clew.step.name`. `clew.task.id` is always the short task ID: the full ID is the
-bearer capability for the task, so it never appears in an observation, an MDC key or a log line.
-Session attributes (clew is stateless), the client's name and address, and argument, result and
-prompt values are never recorded.
+64 characters), `mcp.resource.uri` (sanitised the same way), `clew.task.id` and `clew.step.name`.
+`clew.task.id` is always the short task ID: the full ID is the bearer capability for the task, so
+it never appears in an observation, an MDC key or a log line. Session attributes (clew is
+stateless), the client's name, and argument, result and prompt values are never recorded. The
+client's address is recorded only when you ask: see [Client address](#client-address).
 
 A refused call is attributed to the tool it named, since that is a registered name. A
 `tasks/cancel` that takes effect is recorded on its request (`clew.task.id`), and the round it
 stops ends `cancelled` as well. A round stopped because its lease was lost reports `lease_lost`,
 even when the reason was a cancel on another node. The first round of a task runs on its own
-thread and is not a child of the `tools/call` span that created it. A request that ends with no
-response, because the client went away, has `error.type=none`; the audit records it as
-`incomplete`.
+thread and is not a child of the `tools/call` span that created it.
 
 **A running call's tags.** With Boot's opt-in active long-task timer, `gen_ai.tool.name` and
-`gen_ai.prompt.name` read `none` while the call is running: the handler names its target once it
+`gen_ai.prompt.name` are absent while the call is running: the handler names its target once it
 has been found, and the long-task timer takes its tags when the observation starts. The finished
 timer and the span carry the names.
 
+## Errors and span status
+
+A response with a JSON-RPC error code always has `rpc.status_code`. Whether it is also a failure
+follows the conventions: a mistake of the caller is not.
+
+| Outcome | `error.type` | Span status |
+|---|---|---|
+| Success | absent | unset |
+| A caller error: `-32700` (parse), `-32600` (invalid request), `-32601` (method not found), `-32602` (invalid params, which includes an unknown tool) and `-32002` (resource not found) | absent; `rpc.status_code` holds the code | unset |
+| Any other JSON-RPC error, such as `-32603` or `-32001` (forbidden) | the code, as a string | ERROR, described by the error's message |
+| A tool result with `isError: true` | `_OTHER` | ERROR, with no description |
+| A request that ran out of time (`clew.http.request-timeout`) | `timeout` | ERROR |
+| A request whose client went away | `_OTHER` | ERROR |
+| An exception that escaped the engine | its canonical class name (`Outer.Inner`) | ERROR |
+
+A failed operation's span also carries an exception event, recorded by Micrometer's tracing
+handler, with `exception.type` `org.jwcarman.clew.engine.observe.OperationFailed` and, for a
+JSON-RPC error, the error's message as `exception.message`. An exception that escaped the engine
+records its own event as well.
+
+A call refused as it starts, because its handler is hidden from the caller, is the unknown-name
+`-32602` and so not an error. A refusal inside the call, in Spring's method-security proxy, is
+`-32001` and is one.
+
+## What is not observed
+
+Notifications, and requests rejected before they are dispatched: a parse error, a header
+mismatch, an unsupported protocol-version header and a malformed `_meta`. None of them reaches
+the engine's dispatch, which is where the observation starts. Over HTTP, Boot's
+`http.server.requests` still records those exchanges.
+
+An exception that escapes the engine is recorded by its canonical class name, with status ERROR.
+The `-32603` the transport then writes is not on the span or the metric.
+
 ## Trace context
 
-A client can put `traceparent`, `tracestate` and `baggage` in the request's `_meta`. The request
-observation reads them from there, so with a tracer the client's span is the parent, over HTTP and
-stdio alike. Without them, the parent is what the tracer's propagator falls back to: with the
-OpenTelemetry bridge, the current span, which over HTTP is the server span of the HTTP request.
+A client can put `traceparent`, `tracestate` and `baggage` in the request's `_meta`. With a
+tracer, clew reads them from there:
+
+- When `_meta` carries a trace context, the client's span is the parent, and the HTTP server span
+  of the request is attached as a link, so the request's own HTTP span is not lost.
+- Otherwise the parent is what the tracer's propagator falls back to: over HTTP, the HTTP server
+  span, and there is no link. A `_meta` with only `baggage` counts as having no trace context.
+- Over stdio there is no HTTP span: the request span is a root, or a child of the client's span
+  from `_meta`, and nothing is linked.
+
+## Client address
+
+`client.address` and `client.port` are off by default, because a client's IP address is personal
+data. Set `clew.observability.record-client-address=true` to put them on each request's span.
+They go on spans only, never on metrics, and the port is an integer. Over stdio there is no peer,
+so they are never set.
+
+Behind a reverse proxy the container sees the proxy's address, so tell Boot to honour the
+forwarded headers. In Boot 4.2 that is `server.request.header.forwarded.strategy`, which replaces
+`server.forward-headers-strategy` (deprecated since 4.2.0):
+
+| Strategy (old name) | `client.address` | `client.port` |
+|---|---|---|
+| `web-server` (`native`): Tomcat's `RemoteIpValve` | The client, from `X-Forwarded-For`, when the connecting proxy is trusted | The port of the proxy's connection: the valve never changes the port |
+| `framework`: Spring's `ForwardedHeaderFilter` | The client, from `X-Forwarded-For`, or from `Forwarded` with `server.request.header.forwarded.naming=rfc-7239` | Absent unless the `Forwarded` header gives one |
+| `none` (the default when no cloud platform is detected) | The connecting peer | The connecting peer's port |
+
+So behind a proxy, `client.address` is reliable once you set `web-server`; treat `client.port` as
+the proxy's connection port, not the client's.
 
 ## Duration buckets
 
@@ -60,6 +124,36 @@ The request timer gets the semantic conventions' advisory boundaries, 0.01, 0.02
 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120 and 300 seconds, from a `MeterFilter` bean named
 `clewOperationDurationBuckets`. `management.metrics.distribution.slo.mcp.server.operation.duration`
 wins over them. To replace them, declare your own `MeterFilter` bean with that name.
+
+## Prometheus and OTLP
+
+The keys of a meter vary by operation, so write queries for that. In Prometheus a missing label
+matches the empty string, so failures are `error_type!=""` and successes `error_type=""`; do not
+look for a placeholder value such as `none`. The series are
+`mcp_server_operation_duration_seconds_*`, `clew_task_round_duration_seconds_*` and
+`clew_step_duration_seconds_*`.
+
+```promql
+sum by (gen_ai_tool_name) (rate(mcp_server_operation_duration_seconds_count{error_type!=""}[5m]))
+```
+
+Prometheus keeps series with different label sets under one name with the Micrometer version
+clew uses; `ClewMeterTagsTest` pins that.
+
+Micrometer adds an `error` tag to every timer of an observation (`none` on success). clew drops it
+from its own meters, with a `MeterFilter` bean named `clewMeterErrorTag`, so the metric and the
+span carry the same `error.type` and a success carries none. Other meters are untouched.
+
+Over OTLP, Micrometer exports durations in milliseconds unless told otherwise, and the
+conventions want seconds. Set
+
+```properties
+management.otlp.metrics.export.base-time-unit=seconds
+```
+
+so the histogram is in seconds. It is registry-wide: it changes the unit of every timer the OTLP
+registry exports, not only clew's. clew does not change the registry itself. Prometheus is always
+in seconds.
 
 ## Your own names and keys
 
@@ -82,8 +176,8 @@ class TenantConvention extends DefaultClewRequestObservationConvention
 `DefaultClewRequestObservationConvention` and `DefaultClewTaskObservationConvention` are in
 `org.jwcarman.clew.engine.observe`, with the contexts `ClewRequestObservationContext` and
 `ClewTaskObservationContext`. A task convention whose `getName()` returns a name renames rounds and
-steps alike, which is why steps carry `clew.task.outcome=none` too; `ObservationFilter` and
-`ObservationPredicate` beans apply as Boot applies them to any observation.
+steps alike; `ObservationFilter` and `ObservationPredicate` beans apply as Boot applies them to
+any observation.
 
 ## Turning observations off
 
@@ -102,18 +196,18 @@ key's previous value. It never clears the MDC, so your keys and the tracer's `tr
 
 | Key | Set |
 |---|---|
-| `mcp.method` | On every request |
-| `mcp.request.id` | On every request, sanitised and capped as `jsonrpc.request.id` |
-| `mcp.tool` | During a `tools/call`, and in a task round |
-| `mcp.execution.id` | During a `tools/call`, from when its execution ID is assigned, and in a task round |
-| `mcp.task.id` | In a task round, on the runner's thread: the short ID |
+| `mcp.method.name` | On every request |
+| `jsonrpc.request.id` | On every request, sanitised and capped as the span key |
+| `gen_ai.tool.name` | During a `tools/call`, and in a task round |
+| `clew.execution.id` | During a `tools/call`, from when its execution ID is assigned, and in a task round |
+| `clew.task.id` | In a task round, on the runner's thread: the short ID |
 
-`mcp.method` is `_OTHER` for a method that is not registered, and `mcp.tool` is set only for a
-tool the caller may use. Over stdio the keys are set on the request's own thread, as over HTTP. To
-show them in Boot's log pattern:
+`mcp.method.name` is `_OTHER` for a method that is not registered, and `gen_ai.tool.name` is set
+only for a tool the caller may use. Over stdio the keys are set on the request's own thread, as
+over HTTP. To show them in Boot's log pattern:
 
 ```properties
-logging.pattern.level=%5p [%X{mcp.method:-},%X{mcp.request.id:-},%X{mcp.task.id:-}]
+logging.pattern.level=%5p [%X{mcp.method.name:-},%X{jsonrpc.request.id:-},%X{clew.task.id:-}]
 ```
 
 ## Audit
@@ -142,8 +236,9 @@ turns off the audit. To drop the metric and keep the audit, deny the meter inste
 `management.metrics.enable.mcp.server.operation.duration=false`.
 
 An `isError` result is `outcome=tool_error` in the audit, a call that reached the tool and failed
-there, and `error.type=tool_error` on the observation. Neither is an infrastructure failure: a
-dashboard of `error.type` values counts tool errors and JSON-RPC errors apart.
+there, and `error.type=_OTHER` on the observation, with the span in status ERROR. The audit's
+outcome stays `tool_error`, so the audit tells a tool error from a JSON-RPC error even where
+`error.type` does not.
 
 **Denials** are Spring Security's own events. Declare an `AuthorizationEventPublisher` bean and a
 call that method security refuses publishes an `AuthorizationDeniedEvent`, which Boot's
@@ -162,3 +257,12 @@ The refused call is also an `MCP_TOOL_CALL` (or prompt or resource) with `outcom
 of the call, beside the record of the denial. Only a refused call is published, never a handler
 left out of a list. See [Security](security.md#securing-the-actuator) for who may read the audit
 events.
+
+## Example
+
+[`examples/observability`](https://github.com/jwcarman/clew/tree/main/examples/observability)
+is a server whose observations you can watch in Grafana: Boot's Compose support starts the
+otel-lgtm stack, and a provisioned dashboard shows operations, latency, errors by `error.type`, task
+rounds, steps, traces and the logs of a trace. Its
+[README](https://github.com/jwcarman/clew/tree/main/examples/observability#readme) walks through
+it.
