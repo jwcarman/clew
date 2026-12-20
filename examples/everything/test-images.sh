@@ -83,8 +83,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Docker's own rule for a tag, checked here so a bad one fails before anything is built.
-grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$' <<<"${TAG}" || die "not a valid image tag: '${TAG}'"
+# Docker's own rule for a tag (such as local or 0.1.0-arm64), matched against the whole string so a
+# multi-line value cannot pass, and checked here so a bad one fails before anything is built.
+TAG_PATTERN='^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
+[[ "${TAG}" =~ ${TAG_PATTERN} ]] || die "not a valid image tag: '${TAG}'"
 [[ "${PORT}" =~ ^[0-9]+$ ]] || die "CLEW_EVERYTHING_PORT is not a port: '${PORT}'"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

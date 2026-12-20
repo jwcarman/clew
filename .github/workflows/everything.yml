@@ -54,9 +54,13 @@ on:
 permissions:
   contents: read
 
-# One image run at a time, and none cancelled: a dry run must not cancel a release's run.
+# One run at a time per event, so a dispatch and a release never share a group. Within a group a
+# running run is never cancelled, but GitHub keeps only one pending run: a newer queued run cancels
+# an older pending one (two releases close together, say). To recover a release whose images were
+# cancelled or failed, dispatch this workflow with its tag, push and, if it is the newest release,
+# latest.
 concurrency:
-  group: everything-images
+  group: everything-images-${{ github.event_name }}
   cancel-in-progress: false
 
 # Maven Central throttles GitHub's shared runners with HTTP 429; these give Maven room to retry.
@@ -74,7 +78,12 @@ env:
 jobs:
   # Which commit, which version, and whether to push and move latest.
   resolve:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # A workflow_run counts only when it is this repository's own successful release publish.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'release' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -115,7 +124,7 @@ jobs:
             push=true
             latest=true
           elif [ -n "$INPUT_TAG" ]; then
-            grep -Eq "$release" <<< "$INPUT_TAG" || { echo "::error::not a release version: '$INPUT_TAG'"; exit 1; }
+            [[ $INPUT_TAG =~ $release ]] || { echo "::error::not a release version: '$INPUT_TAG'"; exit 1; }
             sha=$(git rev-parse --verify "refs/tags/$INPUT_TAG^{commit}") || { echo "::error::no tag '$INPUT_TAG'"; exit 1; }
             version="$INPUT_TAG"
             push="$INPUT_PUSH"
@@ -129,7 +138,7 @@ jobs:
             sha=$(git rev-parse origin/main)
             version=$(git show "$sha:pom.xml" | python3 -c 'import sys, xml.etree.ElementTree as ET; print(ET.parse(sys.stdin).getroot().find("{http://maven.apache.org/POM/4.0.0}version").text)')
             version="${version%-SNAPSHOT}"
-            grep -Eq "$release" <<< "$version" || { echo "::error::main's pom version is not MAJOR.MINOR.PATCH(-SNAPSHOT): '$version'"; exit 1; }
+            [[ $version =~ $release ]] || { echo "::error::main's pom version is not MAJOR.MINOR.PATCH(-SNAPSHOT): '$version'"; exit 1; }
             push=false
             latest="$INPUT_LATEST"
           fi
@@ -267,7 +276,7 @@ jobs:
             grep -qx "$platform" <<< "$platforms" || { echo "::error::$IMAGE:$VERSION has no $platform image"; exit 1; }
           done
           digest=$(jq -r '.digest' <<< "$manifest")
-          grep -Eq '^sha256:[0-9a-f]{64}$' <<< "$digest" || { echo "::error::no index digest for $IMAGE:$VERSION"; exit 1; }
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no index digest for $IMAGE:$VERSION"; exit 1; }
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       # SLSA build provenance for the multi-arch index, pushed to ghcr.io beside the image and
