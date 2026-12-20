@@ -1,6 +1,6 @@
 # Examples
 
-Four runnable apps under `examples/` in the repository. Each has its own README, a requests file to
+Five runnable apps under `examples/` in the repository. Each has its own README, a requests file to
 send by hand, and tests. They are built with the repo but not published. Build the clew modules an
 example needs once with `./mvnw install -DskipTests -pl examples/<name> -am`, then run it from its
 directory. The [guides](guides/getting-started.md) explain what each one shows.
@@ -11,6 +11,7 @@ directory. The [guides](guides/getting-started.md) explain what each one shows.
 | [tasks](https://github.com/jwcarman/clew/tree/main/examples/tasks) | A `@ClewTask` on a memory, Redis or PostgreSQL store | 8094 | Docker for Redis and PostgreSQL |
 | [secured](https://github.com/jwcarman/clew/tree/main/examples/secured) | OAuth2 resource server, Keycloak, `@PreAuthorize` | 8095 | Docker |
 | [stdio](https://github.com/jwcarman/clew/tree/main/examples/stdio) | A server a client launches as a subprocess | none | nothing |
+| [observability](https://github.com/jwcarman/clew/tree/main/examples/observability) | Spans, metrics and logs in Grafana (OTel semconv) | 8097 | Docker |
 
 ## http
 
@@ -62,6 +63,19 @@ cat requests.jsonl | java -Xlog:disable -Xlog:all=warning:stderr -jar target/exa
 
 Requests: `requests.jsonl`, one JSON-RPC request per line.
 
+## observability
+
+A server whose spans, metrics and logs go over OTLP to Grafana's otel-lgtm stack, which Boot's
+Compose support starts. A provisioned dashboard, "clew MCP", shows them by the OpenTelemetry MCP
+semantic conventions' names; with `trailhead.traffic.enabled` the app sends itself traffic.
+
+```shell
+cd examples/observability
+../../mvnw spring-boot:run -Dspring-boot.run.arguments=--trailhead.traffic.enabled=true
+```
+
+Then open <http://localhost:3000> and the "clew MCP" dashboard. Requests: `requests.http`.
+
 ## Ports
 
 | Port | Used by |
@@ -70,6 +84,8 @@ Requests: `requests.jsonl`, one JSON-RPC request per line.
 | 8094 | tasks |
 | 8095 | secured |
 | 8096 | Keycloak (secured) |
+| 8097 | observability |
+| 3000 | Grafana (observability) |
 | 6390 | Redis (tasks, `redis` profile) |
 | 5442 | PostgreSQL (tasks, `jdbc` profile) |
 

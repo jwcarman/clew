@@ -256,4 +256,8 @@ events.
 ## Example
 
 [`examples/observability`](https://github.com/jwcarman/clew/tree/main/examples/observability)
-is a server whose observations you can watch in Grafana.
+is a server whose observations you can watch in Grafana: Boot's Compose support starts the
+otel-lgtm stack, and a provisioned dashboard shows operations, latency, errors by `error.type`, task
+rounds, steps, traces and the logs of a trace. Its
+[README](https://github.com/jwcarman/clew/tree/main/examples/observability#readme) walks through
+it.

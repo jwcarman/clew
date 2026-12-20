@@ -1,0 +1,208 @@
+# The ranger station over MCP. Run these in IntelliJ IDEA (or any JetBrains IDE) with the app running:
+# pick the "dev" environment, then run each request and find its span in Grafana (Explore, Tempo).
+
+### check_conditions on a known trail: a success. Span tools/call check_conditions, status unset, no error.type
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: check_conditions
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "check_conditions",
+    "arguments": {"trailId": "heron-marsh"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### check_conditions on an unknown trail: an isError result. error.type=_OTHER, status ERROR
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: check_conditions
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "check_conditions",
+    "arguments": {"trailId": "lost-canyon"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### read_gauge on the broken gauge: JSON-RPC error -32050. error.type=-32050, status ERROR "Gauge offline"
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: read_gauge
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "read_gauge",
+    "arguments": {"gaugeId": "broken"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### An unknown tool: -32602, a caller error. Span tools/call, rpc.status_code=-32602, no error.type
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: summon_helicopter
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "summon_helicopter",
+    "arguments": {},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### plan_route: two steps, clew.step forecast and clew.step route, under the call's span
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: plan_route
+
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "tools/call",
+  "params": {
+    "name": "plan_route",
+    "arguments": {"trailId": "cinder-ridge"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### A trace context in _meta: the span's parent is 00f067aa0ba902b7 in trace 4bf92f35..., and the HTTP span is linked
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: check_conditions
+
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "check_conditions",
+    "arguments": {"trailId": "heron-marsh"},
+    "_meta": {"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### survey_trail: a task. Its rounds are root spans, clew.task.round survey_trail, with a step span per checkpoint
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: survey_trail
+
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
+    "name": "survey_trail",
+    "arguments": {"trailId": "fernhollow-loop", "checkpoints": 3},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### prompts/get: span prompts/get trip_briefing
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: prompts/get
+Mcp-Name: trip_briefing
+
+{
+  "jsonrpc": "2.0",
+  "id": 8,
+  "method": "prompts/get",
+  "params": {
+    "name": "trip_briefing",
+    "arguments": {"trailId": "aspen-switchbacks"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### completion/complete on the prompt's argument: span completion/complete trip_briefing
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: completion/complete
+
+{
+  "jsonrpc": "2.0",
+  "id": 9,
+  "method": "completion/complete",
+  "params": {
+    "ref": {"type": "ref/prompt", "name": "trip_briefing"},
+    "argument": {"name": "trailId", "value": "he"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### resources/read: span resources/read, with mcp.resource.uri on the span only
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: resources/read
+Mcp-Name: trailhead://notices
+
+{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "method": "resources/read",
+  "params": {
+    "uri": "trailhead://notices",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}
+
+### resources/read through the template: the same span name
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: resources/read
+Mcp-Name: trailhead://trails/cinder-ridge
+
+{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "method": "resources/read",
+  "params": {
+    "uri": "trailhead://trails/cinder-ridge",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
+  }
+}

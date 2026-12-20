@@ -74,7 +74,8 @@ public final class McpTestClient {
    * Sends one request. {@code Mcp-Method} is set from {@code method} and {@code Mcp-Name} from
    * {@code name}, which the protocol mirrors from {@code params} ({@code name}, {@code uri} or
    * {@code taskId}); pass {@code null} for a method that has none, such as {@code server/discover}.
-   * The request's {@code _meta} carries the protocol version and the client's capabilities.
+   * The request's {@code _meta} carries the protocol version and the client's capabilities, added
+   * to any {@code _meta} already in {@code params}.
    */
   public McpResponse send(String method, String name, ObjectNode params) {
     ObjectNode capabilities = JSON.createObjectNode();
@@ -82,7 +83,8 @@ public final class McpTestClient {
     capabilities.putObject("extensions").putObject(TASKS);
     // A copy, so the caller's params are left as they were.
     ObjectNode sent = params.deepCopy();
-    ObjectNode meta = sent.putObject("_meta");
+    // Merged into any _meta the caller sent, such as a traceparent, rather than replacing it.
+    ObjectNode meta = sent.withObjectProperty("_meta");
     meta.put(META_PREFIX + "protocolVersion", ProtocolVersion.CURRENT);
     meta.set(META_PREFIX + "clientCapabilities", capabilities);
     ObjectNode body = JSON.createObjectNode();

@@ -77,7 +77,7 @@ public class WeatherTools {
 The server answers `tools/list` with `get_weather` and runs it on `tools/call`. For stdio, use
 `clew-stdio-spring-boot-starter` instead. The
 [Getting Started guide](https://jwcarman.org/clew/guides/getting-started/) goes on from here, and
-`examples/` holds four runnable apps.
+`examples/` holds five runnable apps.
 
 ## Modules
 
