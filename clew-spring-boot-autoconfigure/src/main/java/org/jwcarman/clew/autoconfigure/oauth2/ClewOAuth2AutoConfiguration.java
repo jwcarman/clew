@@ -160,14 +160,15 @@ public class ClewOAuth2AutoConfiguration {
 
   /**
    * Rebuilds a caller read from a JWT through the application's {@link JwtAuthenticationConverter},
-   * or Spring's default one, for task runs and method security, unless the application has its own
-   * {@link IdentityAuthentications}.
+   * or Spring's default one when it has none, for task runs and method security, unless the
+   * application has its own {@link IdentityAuthentications}. Two converters fail startup.
    */
   @Bean
   @ConditionalOnMissingBean(IdentityAuthentications.class)
   JwtIdentityAuthentications clewIdentityAuthentications(
       ObjectProvider<JwtAuthenticationConverter> converter) {
-    return new JwtIdentityAuthentications(converter.getIfUnique(JwtAuthenticationConverter::new));
+    return new JwtIdentityAuthentications(
+        converter.getIfAvailable(JwtAuthenticationConverter::new));
   }
 
   /** The configurer for the default chain or the application's own. */

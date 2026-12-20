@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -37,15 +38,19 @@ import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.security.IdentityAuthentications;
 import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.jwcarman.clew.oauth2.ClewOAuth2Configurer;
 import org.jwcarman.clew.oauth2.ClewOAuth2Settings;
 import org.jwcarman.clew.oauth2.JwtIdentityResolver;
+import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletRegistrationBean;
@@ -58,8 +63,11 @@ import org.springframework.http.HttpMethod;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -308,6 +316,24 @@ class ClewOAuth2AutoConfigurationTest {
     }
   }
 
+  /** One JWT authentication converter of the application's. */
+  @Configuration(proxyBeanMethods = false)
+  static class OneConverter {
+    @Bean
+    JwtAuthenticationConverter firstConverter() {
+      return new JwtAuthenticationConverter();
+    }
+  }
+
+  /** A second one, which makes the choice ambiguous. */
+  @Configuration(proxyBeanMethods = false)
+  static class AnotherConverter {
+    @Bean
+    JwtAuthenticationConverter secondConverter() {
+      return new JwtAuthenticationConverter();
+    }
+  }
+
   private static MockMvc mvc(AssertableWebApplicationContext context) {
     return MockMvcBuilders.webAppContextSetup(context)
         .addFilters(context.getBean("springSecurityFilterChain", Filter.class))
@@ -364,6 +390,38 @@ class ClewOAuth2AutoConfigurationTest {
             assertThat(context).hasSingleBean(ClewIdentityResolver.class);
             assertThat(context).hasBean("ownResolver");
           });
+    }
+  }
+
+  @Nested
+  @ExtendWith(OutputCaptureExtension.class)
+  class The_jwt_authentication_converter {
+
+    @Test
+    void no_converter_uses_the_default_quietly(CapturedOutput output) {
+      configured.run(context -> {
+        assertThat(context).hasNotFailed();
+        Authentication rebuilt =
+            context
+                .getBean(IdentityAuthentications.class)
+                .rebuild(new ClewIdentity(ISSUER, "alice", Map.of("scope", "mcp:tools")));
+        assertThat(rebuilt.getAuthorities())
+            .extracting(GrantedAuthority::getAuthority)
+            .contains("SCOPE_mcp:tools");
+      });
+      assertThat(output).doesNotContain("JwtAuthenticationConverter");
+    }
+
+    @Test
+    void two_jwt_authentication_converters_fail_startup() {
+      configured
+          .withUserConfiguration(OneConverter.class, AnotherConverter.class)
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .isInstanceOf(NoUniqueBeanDefinitionException.class)
+                  .hasMessageContaining("JwtAuthenticationConverter"));
     }
   }
 
@@ -695,9 +753,9 @@ class ClewOAuth2AutoConfigurationTest {
     }
 
     @Test
-    void offline_access_fails_startup() {
+    void a_scope_with_a_quote_fails_startup() {
       configured
-          .withPropertyValues("clew.oauth2.scopes=offline_access")
+          .withPropertyValues("clew.oauth2.scopes=mcp:tools,quo\"te")
           .run(context ->
               assertThat(context)
                   .getFailure()
