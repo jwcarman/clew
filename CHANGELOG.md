@@ -45,8 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value; `@ClewParam` only names an argument or mirrors it into a header (`name`, `header`).
   Every tool, prompt, resource and resource template needs a non-blank `description`, and every
   model-facing parameter and record component a `@Schema(description = "...")`, or startup fails,
-  naming the fix; a `@Schema(description)` on a record's type also describes an inlined property
-  of that type.
+  naming the fix. A `@Schema(description)` on a record's type does not stand in for its
+  components: each carries its own.
 - User-supplied tool input schemas (`clew-api`): `@ClewTool(inputSchema = "schemas/my-tool.json")`
   names a classpath resource (a path from the classpath root, resolved with the bean class's class
   loader) whose JSON is advertised as the tool's `inputSchema` in place of a generated one, for
@@ -281,11 +281,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   interrupted. Clew implements
   `ClewContext`; users must not, since later versions add methods to it.
 - Steps and elicitation (`clew-api`): `ctx.step(name, type, work)` runs or replays a journaled step,
-  with `work` a `Supplier` or a `Function<StepKey, T>` that receives the step's stable key
-  (`StepKey.value()` is `executionId/position/name`, for downstream idempotency keys); a generic
-  result type is given as Specular's `org.jwcarman.specular.TypeRef` (`new TypeRef<List<Order>>()
-  {}` or `TypeRef.listOf(TypeRef.of(Order.class))`), with either kind of work.
-  `ctx.stepWithKey(name, type, key -> ...)` is the same step with the work given its stable key.
+  with `work` a `Supplier`. `ctx.stepWithKey(name, type, key -> ...)` is the same step with `work`
+  a `Function<StepKey, T>` that receives the step's stable key (`StepKey.value()` is
+  `executionId/position/name`, for downstream idempotency keys). A generic result type is given
+  as Specular's `org.jwcarman.specular.TypeRef` (`new TypeRef<List<Order>>() {}` or
+  `TypeRef.listOf(TypeRef.of(Order.class))`) to either method.
   `ctx.elicit(name, message, type)` returns an `ElicitResult` (`Accepted`, `Declined` or
   `Cancelled`), and `.orElseThrow()` on it returns the accepted value or throws
   `ClewElicitationDeclinedException` (tool error code `ELICITATION_DECLINED` or
@@ -578,8 +578,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it is given. `create` is visible to the next `get` before the client receives its
   `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks are lost on
   restart and not shared between nodes. Declare a `TaskStore` bean to replace it
-  (`@ConditionalOnMissingBean`). `get` returns nothing for a task past its ttl, judged by the
-  store's clock, and `resume` and `cancel` refuse one by the `now` they are given.
+    (`@ConditionalOnMissingBean`). `get` returns a task past its ttl as stored, and the caller
+  judges expiry; `resume` and `cancel` refuse an expired task by the `now` they are given.
   `countActive(owner, now)` returns `ActiveCounts`, the owner's and the total count of tasks that
   are neither terminal nor expired, read together, for the active-task caps. Task IDs are 128-bit
   random values. A task ID is the task's bearer capability, so logs name a task by its first 8
@@ -594,11 +594,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are stored, so they are frozen, and a test pins them. After 1.0, `TaskStore` gains no abstract
   method: a new operation arrives as a `default` method that keeps today's behaviour or throws
   `UnsupportedOperationException`.
-- Builders for the task store records. `TaskRecord`, `TaskRequest`, `TaskPhase`, `TaskInput`,
-  `Lease` and `ActiveCounts` each have a `builder()` (and `TaskRecord` and `TaskRequest` a
-  `toBuilder()`) that checks what the constructor checks. They are the stable way for a store to
-  build the records: the canonical constructors may gain components after 1.0, and a component
-  added then has a builder default (null or zero), so an existing store keeps compiling.
+- Builders for the task store records. `TaskRecord`, `TaskRequest`, `TaskPhase` and `TaskInput` each
+  have a `builder()` (and `TaskRequest` a `toBuilder()`) that checks what the constructor checks;
+  `Lease` and `ActiveCounts` are built through their constructors. They are the stable way for a
+  store to build the records: the canonical constructors may gain components after 1.0, and a
+  component added then has a builder default (null or zero), so an existing store keeps compiling.
 - Clock bounds for tasks. Each node judges a lease by its own clock, so the nodes' clocks agree
   within `clew.tasks.lease-duration` minus `clew.tasks.heartbeat-interval` (20 seconds at the
   defaults), and startup fails when the heartbeat interval is over half the lease duration.
@@ -653,8 +653,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `<prefix>task:<taskId>` with a field for every part of the task; every operation is one Lua script
   that checks its guard and writes only the fields it changes, so a lease renewal does not
   rewrite the journal. Redis expires a task's key at its creation time plus its ttl, as garbage
-  collection only: a read judges expiry by the store's clock, so a task past its ttl is absent
-  before Redis deletes it. The active tasks are kept in sorted sets beside the tasks,
+  collection only: `get` returns a task past its ttl until Redis deletes it, and the engine
+  judges expiry. The active tasks are kept in sorted sets beside the tasks,
   `<prefix>active` and one per owner at `<prefix>active:<SHA-256 hex of the owner>`, scored by
   expiry, joined on create and left on every terminal transition; the owner's text never appears
   in a key. A count drops the members expired by the counting node's clock, and its counts never
@@ -671,17 +671,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets only the
   columns it changes, so a lease renewal does not rewrite the journal. Each write runs in a
   transaction of its own, so a task created inside an application transaction is kept even if that
-  transaction rolls back; `get` is one `SELECT` outside any transaction, the caller's suspended.
-  The store never runs DDL. The `owner`
-  column holds the task's owner, `owner_hash` the lowercase hex SHA-256 of its UTF-8 bytes (null
-  when anonymous), `attributes` its attributes as JSON text, and `attempts` the count
-  `clew.tasks.max-attempts` checks. Concurrent creates of one ID that deadlock on MySQL or
-  MariaDB (InnoDB, SQLState 40001) are tried again, at most five times in all, so the losers fail
-  as "Task already exists" rather than with a deadlock. A task whose ttl is up reads as absent,
-  and expired rows are deleted after a task is created, at most once a minute; a failed sweep is
-  logged and does not fail the create. Three indexes serve the queries that scan: one on
-  `expires_at` for the sweep, one on `(state, expires_at)` for the active-task total, and one on
-  `(owner_hash, state, expires_at)` for one owner's count, which compares the owner as well. With
+  transaction rolls back; `get` is one `SELECT` outside any transaction, the caller's suspended. The
+  store never runs DDL. The `owner` column holds the task's owner, `owner_hash` the lowercase hex
+  SHA-256 of its UTF-8 bytes (null when anonymous), `attributes` its attributes as JSON text, and
+  `attempts` the count `clew.tasks.max-attempts` checks. Concurrent creates of one ID that deadlock
+  on MySQL or MariaDB (InnoDB, SQLState 40001) are tried again, at most five times in all, so the
+  losers fail as "Task already exists" rather than with a deadlock. `get` returns a task whose ttl
+  is up as stored, and expired rows are deleted after a task is created, at most once a minute; a
+  failed sweep is logged and does not fail the create. Three indexes serve the queries that scan:
+  one on `expires_at` for the sweep, one on `(state, expires_at)` for the active-task total, and one
+  on `(owner_hash, state, expires_at)` for one owner's count, which compares the owner as well. With
   `clew-task-jdbc` on the classpath and a `DataSource` bean, it is the task store.
   `clew.tasks.jdbc.table-name` sets the table (default `clew_task`; an identifier, optionally
   schema-qualified). Without a `DataSource`, startup fails naming the cause unless
@@ -819,8 +818,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Elicitation forms carry titles, descriptions, bounds, formats and defaults: the Jakarta and
   Swagger annotations that shape tool schemas (`@Size`, `@Min`, `@Max`, `@Email`, `@Schema`) become
   `title`, `description`, `minLength`, `maxLength`, `minimum`, `maximum`, `minItems`, `maxItems`,
-  `format` and `default`. The `@Schema` text resolves placeholders as tool descriptions do, and an
-  elicited record component needs a `@Schema(description)`. A form shows only the vocabulary the MCP
+  `format` and `default`. The `@Schema` text resolves placeholders as tool descriptions do. A record
+  that is only elicited needs no `@Schema(description)`. A form shows only the vocabulary the MCP
   elicitation form allows, but an answer is also validated against the exact `requestedSchema` sent
   and against the full tool-style schema of the record, so a pattern or exclusive bound the form
   cannot show still holds.
@@ -848,7 +847,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The stdout guard: before logging starts, clew captures the real standard output for the stdio
   transport and points `System.out` at standard error, so console logs, the banner and stray
   `println` calls reach standard error. JVM logging and logback status messages bypass it; the
-  README lists the `-Xlog` options and logging-file name that keep them off standard output.
+  Transports guide lists the `-Xlog` options and logging-file name that keep them off standard
+  output.
 - `clew.stdio.max-message-bytes` (`4MB`): a longer line is skipped without being buffered whole
   and gets -32600 with no id. A line that is not JSON gets -32700 with no id; an invalid request
   gets -32600 with its id when the id is a string or an integer. A blank line is ignored, and a

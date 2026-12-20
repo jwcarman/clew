@@ -314,8 +314,8 @@ control characters. A test class extends it, supplies a store and implements `sw
 runs the store's deletion of expired tasks, or does nothing where the backend expires them itself.
 
 A task's owner is an opaque string, compared exactly (null is anonymous); its `attributes` are a
-JSON object the store keeps and returns untouched. `get` returns nothing for a task past its ttl,
-judged by the store's clock. `countActive(owner, now)` counts the owner's and all tasks that are
+JSON object the store keeps and returns untouched. `get` returns a task past its ttl as stored: the
+caller judges expiry. `countActive(owner, now)` counts the owner's and all tasks that are
 neither terminal nor expired. `claim` counts one more attempt when it replaces an expired lease
 (a crashed one, or one a graceful shutdown released), and none when the task has no lease. A store
 never mutates a JSON tree it is given. `TaskJson` writes the trees as text and reads them back with

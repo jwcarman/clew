@@ -31,8 +31,8 @@ so do not assume a type or annotation exists until the docs describe it. The rul
   `ClewExceptionTranslator<E>` bean maps it. Fail a request with a JSON-RPC error with
   `ClewProtocolException(ProtocolError.invalidParams("..."))`.
 - A resource or resource template returns `null` for a missing resource (clew sends "Resource not
-  found" with the URI); never throw for it. A resource method has no parameters (or a `ClewContext`);
-  a template's parameters are exactly its `{name}` / `{+name}` variables.
+  found" with the URI); never throw for it. A resource method has no parameters (or a
+  `ClewContext`); a template's parameters are exactly its `{name}` / `{+name}` variables.
 - Prompt arguments, template variables and completer arguments arrive as strings and are converted
   by Spring's conversion service. A completer's parameters other than the completed argument must
   be `Optional` or `@Nullable`.
@@ -44,16 +44,17 @@ so do not assume a type or annotation exists until the docs describe it. The rul
   key -> book(key.value()))` and pass the key downstream as an idempotency key. A step name or
   elicit name matches `[A-Za-z0-9_.-]{1,64}`, and each elicit in an execution needs a distinct one.
   Do not catch a step's failure and then make another journaled call.
-- Ask the user with `ctx.elicit("confirm", "Book it?", Confirm.class).orElseThrow()`; the result is a
-  sealed `ElicitResult` (`Accepted`, `Declined`, `Cancelled`), and `orElseThrow()` ends a tool call
-  with a tool error when the user declines. The type is a flat record; add run-time choices and
-  defaults with `ctx.elicit(name, message, type, form -> form.choose("city", cities, City::code,
-  City::name).defaultValue("count", 3))`. Titles of enum constants come from `@Schema(title)`.
+- Ask the user with `ctx.elicit("confirm", "Book it?", Confirm.class).orElseThrow()`; the result is
+  a sealed `ElicitResult` (`Accepted`, `Declined`, `Cancelled`), and `orElseThrow()` ends a tool
+  call with a tool error when the user declines. The type is a flat record; add run-time choices and
+  defaults with the form callback: `ctx.elicit(name, message, type, form ->
+  form.choose("city", cities, City::code, City::name).defaultValue("count", 3))`. Titles of enum
+  constants come from `@Schema(title)`.
 - Make a long-running tool a task with `@ClewTask` beside `@ClewTool`. It hands off at its first
   `ctx.step`, then runs in the background with no request context (no `SecurityContext`, no MDC) and
   is owned by its creator's `ClewIdentity.key()`. `tasks/cancel` is the only way to cancel:
-  `notifications/cancelled` is ignored. `onTakeover = TakeoverPolicy.FAIL` fails a task whose node is
-  lost instead of replaying it.
+  `notifications/cancelled` is ignored. `onTakeover = TakeoverPolicy.FAIL` fails a task whose node
+  is lost instead of replaying it.
 - Choose a task store with `clew.tasks.store` (`memory`, `redis`, `jdbc`). Unset: Redis if
   `clew-task-redis` is on the classpath, else JDBC if `clew-task-jdbc` is, else memory (Redis wins
   over JDBC). A named store whose module is absent, or a module without its connection, fails
@@ -61,26 +62,28 @@ so do not assume a type or annotation exists until the docs describe it. The rul
   runs DDL. Several nodes share one store and one `clew.replay.active-key` (base64 of 32 bytes), and
   each needs its own `clew.tasks.node-id`.
 - A custom store implements `org.jwcarman.clew.engine.task.TaskStore` (11 methods: `create`, `get`,
-  `claim`, `renewLease`, `recordJournal`, `reportStatus`, `settle`, `awaitInput`, `resume`, `cancel`,
-  `countActive`), each one atomic guarded step. Build its records with their builders and test it by
-  extending `TaskStoreContract` from `clew-task-tck`.
-- Two JSON mappers: clew's own writes only the MCP wire; everything user-typed (arguments, structured
-  results, `ToolError` details, step results, elicited records, generated schemas) uses the
-  application's `JsonMapper`. Settings are `clew.*` properties only. The supported bean overrides are
-  `ClewExceptionTranslator`, `ClewPromptTemplates`, `TaskStore`, `ClewIdentityResolver` and
-  `IdentityAuthentications`; a user bean of any other clew type fails startup.
+  `claim`, `renewLease`, `recordJournal`, `reportStatus`, `settle`, `awaitInput`, `resume`,
+  `cancel`, `countActive`), each one atomic guarded step. Build its records with their builders and
+  test it by extending `TaskStoreContract` from `clew-task-tck`.
+- Two JSON mappers: clew's own writes only the MCP wire; everything user-typed (arguments,
+  structured results, `ToolError` details, step results, elicited records, generated schemas) uses
+  the application's `JsonMapper`. Settings are `clew.*` properties only. The seven supported bean
+  overrides are `ToolRegistry`, `ExceptionTranslators`, `StringConverter`, `TaskStore`,
+  `ClewPromptTemplates`, `ClewIdentityResolver` and `IdentityAuthentications`; a plain user bean of
+  any other clew type fails startup. `ClewExceptionTranslator<E>` beans are contributions: any
+  number add mappings.
 - Tool arguments are validated strictly against the advertised input schema before binding (an
   `isError` result lists the violations). Jakarta Validation and Swagger `@Schema` annotations add
   schema keywords; they are metadata, and no Bean Validation provider runs.
 - Secure HTTP by adding `clew-oauth2`: set `spring.security.oauth2.resourceserver.jwt.issuer-uri`
-  and `clew.oauth2.resource` (and `clew.oauth2.scopes`, `clew.oauth2.identity-claims`). Tokens are JWTs
-  from the `Authorization` header, with `exp`, `iss`, `sub` and `clew.oauth2.resource` in `aud`. With
-  your own `SecurityFilterChain`, inject `ClewOAuth2Configurer`, call
-  `http.with(configurer, withDefaults())` and exempt `clew.http.path` from CSRF; startup fails if the
-  chain serving the MCP path does not apply it. Never forward the incoming token downstream.
+  and `clew.oauth2.resource` (and `clew.oauth2.scopes`, `clew.oauth2.identity-claims`). Tokens are
+  JWTs from the `Authorization` header, with `exp`, `iss`, `sub` and `clew.oauth2.resource` in
+  `aud`. With your own `SecurityFilterChain`, inject `ClewOAuth2Configurer`, call
+  `http.with(configurer, withDefaults())` and exempt `clew.http.path` from CSRF; startup fails if
+  the chain serving the MCP path does not apply it. Never forward the incoming token downstream.
 - `ClewIdentity(issuer, subject, claims)` holds claims as `String`, `Boolean`, `Long`, `Double` or
-  `List<String>` only; any other value is rejected. A task keeps the creator's identity as a snapshot
-  in the store in plain text.
+  `List<String>` only; any other value is rejected. A task keeps the creator's identity as a
+  snapshot in the store in plain text.
 - Method security: with Spring Security on the classpath, `@PreAuthorize`, `@PostAuthorize`,
   `@Secured` and JSR-250 annotations work on handlers with no `@EnableMethodSecurity`. A hidden
   handler looks unknown; a denied call is -32001. Startup refuses `@PreFilter`, `@PostFilter`,
@@ -89,9 +92,9 @@ so do not assume a type or annotation exists until the docs describe it. The rul
 - Observations come from Boot's one `ObservationRegistry` (two registries or two `Clock` beans fail
   startup): `mcp.server.operation.duration`, `clew.task.round`, `clew.step`. Rename or rekey them
   with a bean implementing `GlobalObservationConvention<ClewRequestObservationContext>` (or
-  `ClewTaskObservationContext`), usually extending `DefaultClewRequestObservationConvention`. With an
-  `AuditEventRepository`, each call is an `MCP_TOOL_CALL`, `MCP_PROMPT_GET` or `MCP_RESOURCE_READ`
-  audit event.
+  `ClewTaskObservationContext`), usually extending `DefaultClewRequestObservationConvention`. With
+  an `AuditEventRepository`, each call is an `MCP_TOOL_CALL`, `MCP_PROMPT_GET` or
+  `MCP_RESOURCE_READ` audit event.
 - Over HTTP, `clew.http.request-timeout` (not `spring.mvc.async.request-timeout`) bounds a request.
   Over stdio, standard output is protocol-only: clew points `System.out` at standard error, and the
   JVM needs `-Xlog:disable -Xlog:all=warning:stderr`. Every stdio request is anonymous.

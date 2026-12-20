@@ -94,9 +94,11 @@ The server answers `tools/list` with `get_weather` and runs it on `tools/call`. 
 | `clew-stdio-spring-boot-starter` | The one dependency to add for a server a client launches over stdio |
 | `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |
 | `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL, MariaDB and H2, with a reference schema script for each; public API: `JdbcTaskStore` |
-| `clew-oauth2` | OAuth2 resource server for the HTTP transport: JWT bearer tokens bound by audience, RFC 9728 metadata, `ClewIdentity` from the token; public API: `ClewOAuth2Configurer`, `ClewOAuth2Settings`, `JwtIdentityResolver` |
+| `clew-oauth2` | OAuth2 resource server for the HTTP transport: JWT bearer tokens bound by audience, RFC 9728 metadata, `ClewIdentity` from the token; public API: `ClewOAuth2Configurer`, `JwtIdentityResolver` |
 | `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
 | `clew-conformance` | Conformance suite (not published) |
+| `clew-native-smoke` | Native-image smoke app (not published) |
+| `clew-task-multinode` | Multi-node task tests (not published) |
 | `clew-benchmarks` | JMH benchmarks of the request path (not published) |
 | `clew-stdio-it` | Subprocess tests of a server on the stdio starter, over real pipes (not published) |
 | `examples/` | Runnable example apps (not published) |

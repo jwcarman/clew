@@ -36,8 +36,8 @@ Two annotations do two different jobs:
   model-facing parameter and on every component of a record argument; a blank or missing one
   fails startup, naming the parameter or component. `@Schema` also gives a title, examples,
   bounds, a default and the other keywords listed under [Schemas](#schemas). A
-  `@Schema(description)` on a record's type satisfies the check for a property of that type that
-  the schema inlines.
+  `@Schema(description)` on a record's type does not stand in for the component: each component
+  of the record carries its own.
 - **`@ClewParam` names a value, or mirrors it into a header.** It has two attributes, `name` and
   `header`. It never describes, titles or requires anything.
 

@@ -156,17 +156,21 @@ response.
 
 Every setting is a `clew.*` property: see [Configuration](../configuration.md). The transports,
 the replay keys, the task store and the OAuth2 resource server are configured by properties alone.
-The beans you may replace are few:
+Seven beans are supported overrides:
 
-- a `ClewExceptionTranslator<E>` bean, to turn an exception into an error the client may see (see
-  [Tools](tools.md));
+- a `ToolRegistry`, `ExceptionTranslators` or `StringConverter` bean replaces clew's own of that
+  type; they live in internal packages (`org.jwcarman.clew.engine.tool` and
+  `org.jwcarman.clew.engine.handler`), and their Javadoc says what you may rely on;
 - a `ClewPromptTemplates` bean, to use another template engine (see [Prompts](prompts.md));
 - a `TaskStore` bean, to keep tasks somewhere else (see [Tasks and Task Stores](tasks.md));
 - a `ClewIdentityResolver` bean, to say who is calling over HTTP, and an
   `IdentityAuthentications` bean, to say how a stored identity becomes a Spring `Authentication`
-  (see [Security](security.md));
-- the application's `JsonMapper`, `Clock` and `ObservationRegistry`: clew uses the one of each
-  that exists. Two `ObservationRegistry` beans, or two `Clock` beans, fail startup.
+  (see [Security](security.md)).
+
+Beside them, `ClewExceptionTranslator<E>` beans are contributions, not overrides: each one adds a
+mapping from an exception to an error the client may see (see [Tools](tools.md)). The
+application's `JsonMapper`, `Clock` and `ObservationRegistry` are used as they are: clew takes the
+one of each that exists, and two `ObservationRegistry` beans, or two `Clock` beans, fail startup.
 
 Clew's other beans are internal, and a plain user bean of another clew type fails startup.
 

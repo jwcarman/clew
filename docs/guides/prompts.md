@@ -47,14 +47,16 @@ A prompt returns:
 
 - a `String`: one user text message;
 - a content block such as `TextContent` or `ImageContent`: one user message;
-- a `PromptMessage`, a `List<PromptMessage>` (or a subtype, or `List<? extends PromptMessage>`), sent
-  with the prompt's description;
+- a `PromptMessage`, a `List<PromptMessage>` (or a subtype, or `List<? extends PromptMessage>`),
+  sent with the prompt's description;
 - a whole `GetPromptResult`, which is sent as it is.
 
 Any other return type, `void` included, fails startup. Returning `null`, or a list holding `null`,
 is a failure: the client gets an internal error and the server logs a warning. Build messages with
-the factories of `org.jwcarman.clew.model.prompt`, such as `PromptMessage.of(Role.USER,
-TextContent.of("..."))` and `GetPromptResult.of(messages...)`.
+the factories, such as `PromptMessage.of(Role.USER, TextContent.of("..."))` and
+`GetPromptResult.of(messages...)`. `PromptMessage` and `GetPromptResult` are in
+`org.jwcarman.clew.model.prompt`, `Role` in `org.jwcarman.clew.model` and `TextContent` in
+`org.jwcarman.clew.model.content`.
 
 To fail the request with a JSON-RPC error the client sees, throw `ClewProtocolException` with a
 `ProtocolError`, or register a `ClewExceptionTranslator` that returns one. Any other exception, a
