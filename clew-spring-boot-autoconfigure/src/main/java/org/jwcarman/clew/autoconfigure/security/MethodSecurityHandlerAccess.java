@@ -47,7 +47,6 @@ import org.springframework.security.authorization.AuthorizationManagerFactory;
 import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
 import org.springframework.security.authorization.method.AuthorizeReturnObject;
 import org.springframework.security.authorization.method.Jsr250AuthorizationManager;
-import org.springframework.security.authorization.method.PostAuthorizeAuthorizationManager;
 import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
 import org.springframework.security.authorization.method.SecuredAuthorizationManager;
 import org.springframework.security.config.core.GrantedAuthorityDefaults;
@@ -60,7 +59,7 @@ import org.springframework.security.util.SimpleMethodInvocation;
 import org.springframework.util.ClassUtils;
 
 /**
- * Gives each handler a gate that enforces every Spring method-security annotation on it, with
+ * Gives each handler a gate that decides, without arguments, who may see and start it, with
  * Spring's own authorization managers and expression handler, configured as
  * {@code @EnableMethodSecurity} would be from the application's beans: its {@link
  * MethodSecurityExpressionHandler}, or else a default one with its {@code
@@ -71,9 +70,11 @@ import org.springframework.util.ClassUtils;
  * <p>The annotations clew does not apply, {@code @PreFilter}, {@code @PostFilter} and
  * {@code @AuthorizeReturnObject}, fail startup rather than being ignored.
  *
- * <p>Each annotation it finds must also be applied by a Spring Security method-security proxy on
- * the bean, or startup fails ({@link AdvisorCoverage}). clew enforces the annotations too, so the
- * proxy checks the call a second time, to the same outcome.
+ * <p>Each annotation it finds must be applied by a Spring Security method-security proxy on the
+ * bean, or startup fails ({@link AdvisorCoverage}). The proxy enforces every annotation around the
+ * call, with the arguments and the result; clew checks none of them during the call. An
+ * argument-free check is therefore evaluated twice for an allowed call: by clew when the call
+ * starts, so a hidden handler looks unknown, and by the proxy.
  *
  * <p>Everything a gate needs is worked out here, once per handler: which annotations apply (found
  * as Spring finds them, on the method, its class, interfaces and meta-annotations), and whether the
@@ -81,8 +82,8 @@ import org.springframework.util.ClassUtils;
  * annotation gets a gate that admits everyone, so its lists stay prebuilt, but still runs each call
  * as its caller (see {@link Callers}).
  *
- * <p>A refused call is published through the application's {@link AuthorizationEventPublisher},
- * when it has exactly one.
+ * <p>A call refused at its start is published through the application's {@link
+ * AuthorizationEventPublisher}, when it has exactly one.
  */
 final class MethodSecurityHandlerAccess implements HandlerAccess {
 
@@ -107,8 +108,6 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
 
   private final PreAuthorizeAuthorizationManager preAuthorize;
 
-  private final PostAuthorizeAuthorizationManager postAuthorize;
-
   private final SecuredAuthorizationManager secured;
 
   /** Null when Jakarta Annotations is absent, so no handler can carry a JSR-250 annotation. */
@@ -132,7 +131,7 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
 
   private final Callers callers;
 
-  private final HandlerGate unannotated;
+  private final CallerGate unannotated;
 
   /**
    * Configures the managers from {@code context}'s beans.
@@ -162,12 +161,8 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     this.preAuthorize = new PreAuthorizeAuthorizationManager();
     preAuthorize.setExpressionHandler(expressions);
     preAuthorize.setApplicationContext(context);
-    this.postAuthorize = new PostAuthorizeAuthorizationManager();
-    postAuthorize.setExpressionHandler(expressions);
-    postAuthorize.setApplicationContext(context);
     if (templateDefaults != null) {
       preAuthorize.setTemplateDefaults(templateDefaults);
-      postAuthorize.setTemplateDefaults(templateDefaults);
     }
     this.preAuthorizeScanner = scanner(PreAuthorize.class, templateDefaults);
     this.postAuthorizeScanner = scanner(PostAuthorize.class, templateDefaults);
@@ -293,12 +288,9 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     if (jsr) {
       argumentFree.add(jsr250);
     }
-    CallChecks checks =
-        new CallChecks(
-            argumentDependent ? preAuthorize : null, post == null ? null : postAuthorize);
     Object[] noValues = new Object[method.getParameterCount()];
     MethodInvocation listInvocation = new SimpleMethodInvocation(bean, method, noValues);
-    return new MethodSecurityGate(name, listInvocation, argumentFree, checks, callers);
+    return new MethodSecurityGate(name, listInvocation, argumentFree, callers, unannotated);
   }
 
   /**

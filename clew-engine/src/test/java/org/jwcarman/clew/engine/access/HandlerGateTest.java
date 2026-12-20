@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -67,14 +66,6 @@ class HandlerGateTest {
 
   public static class Handlers {
     final AtomicInteger runs = new AtomicInteger();
-
-    @ClewTool(description = "Shout")
-    public String shout(
-        @Schema(description = "The text") @ClewParam(name = "text") String text,
-        @Schema(description = "The times") int times) {
-      runs.incrementAndGet();
-      return text.repeat(times);
-    }
 
     @ClewTool(description = "Ping")
     public String ping() {
@@ -150,31 +141,12 @@ class HandlerGateTest {
       assertThat(HandlerAccess.OPEN.gate(handler("ping"), new Handlers()))
           .isSameAs(HandlerGate.OPEN);
       assertThat(HandlerGate.OPEN.visibleToAll()).isTrue();
-      assertThat(HandlerGate.OPEN.invoke(null, () -> "through")).isEqualTo("through");
+      assertThat(HandlerGate.OPEN.invoke(ALICE, false, () -> "through")).isEqualTo("through");
     }
   }
 
   @Nested
   class Closed_gate {
-
-    @Test
-    void closed_gate_sees_bound_arguments() {
-      Handlers bean = new Handlers();
-      RecordingGate gate = new RecordingGate();
-      HandlerInvoker invoker = new HandlerInvoker(handler("shout"), bean, mapper).withGate(gate);
-
-      Object result =
-          invoker.invoke(mapper.readTree("{\"text\":\"ab\",\"times\":2}"), context(false));
-
-      assertThat(result).isEqualTo("abab");
-      assertThat(gate.calls()).hasSize(1);
-      GatedCall call = gate.calls().get(0);
-      assertThat(call.method()).isEqualTo(method("shout"));
-      assertThat(call.bean()).isSameAs(bean);
-      assertThat(call.arguments()).containsExactly("ab", 2);
-      assertThat(call.caller()).isEqualTo(ALICE);
-      assertThat(call.taskRun()).isFalse();
-    }
 
     @Test
     void gate_can_refuse_before_the_body_runs() {
@@ -195,7 +167,7 @@ class HandlerGateTest {
 
       invoker.invoke(null, context(true));
 
-      assertThat(gate.calls()).extracting(GatedCall::taskRun).containsExactly(true);
+      assertThat(gate.calls()).containsExactly(new RecordingGate.Call(ALICE, true));
     }
 
     @Test
@@ -207,11 +179,7 @@ class HandlerGateTest {
       invoker.invoke(null, null);
 
       assertThat(gate.calls())
-          .singleElement()
-          .satisfies(call -> {
-            assertThat(call.caller()).isEqualTo(ClewIdentity.ANONYMOUS);
-            assertThat(call.taskRun()).isFalse();
-          });
+          .containsExactly(new RecordingGate.Call(ClewIdentity.ANONYMOUS, false));
     }
 
     @Test

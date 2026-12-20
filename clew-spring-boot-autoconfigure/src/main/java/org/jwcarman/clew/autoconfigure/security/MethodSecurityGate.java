@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import org.aopalliance.intercept.MethodInvocation;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,9 +27,7 @@ import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationResult;
-import org.springframework.security.authorization.method.MethodInvocationResult;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.util.SimpleMethodInvocation;
 
 /**
  * One secured handler's gate, built once by {@link MethodSecurityHandlerAccess} with everything it
@@ -41,20 +38,20 @@ import org.springframework.security.util.SimpleMethodInvocation;
  *       start of a call) ask every argument-free manager ({@code @Secured}, the JSR-250 annotations
  *       and an argument-free {@code @PreAuthorize}) with an invocation built at startup whose
  *       arguments are all null.
- *   <li>{@link #invoke} applies the {@link CallChecks}, which need the arguments or the result, to
- *       the bound call; it does not repeat what {@link #admits} decided.
+ *   <li>{@link #invoke} only runs the call as its caller, through the {@link CallerGate} it shares
+ *       with every unannotated handler. The method-security proxy on the bean checks around the
+ *       call: every annotation, with the arguments and the result.
  * </ul>
  *
  * <p>Who the caller is, and when its authentication is installed for the call, is {@link Callers}'s
- * rule. A refused call, at its start or around it, is reported through {@link Callers#refused}; an
- * entry hidden from the caller is not. A manager that returns no decision for an annotation clew
- * found counts as a refusal: the two lookups disagree, and clew fails closed.
+ * rule. A call refused at its start is reported through {@link Callers#refused}, and one refused
+ * around the call by the proxy, through the proxy's own publisher; an entry hidden from the caller
+ * is not. A manager that returns no decision for an annotation clew found counts as a refusal: the
+ * two lookups disagree, and clew fails closed.
  */
 final class MethodSecurityGate implements HandlerGate {
 
   private static final Logger LOG = LoggerFactory.getLogger(MethodSecurityGate.class);
-
-  private static final String ACCESS_DENIED = "Access Denied";
 
   /** The refusal of a manager that returned no decision. */
   private static final AuthorizationResult UNDECIDED = new AuthorizationDecision(false);
@@ -65,9 +62,9 @@ final class MethodSecurityGate implements HandlerGate {
 
   private final List<AuthorizationManager<MethodInvocation>> argumentFree;
 
-  private final CallChecks checks;
-
   private final Callers callers;
+
+  private final CallerGate calls;
 
   /**
    * Creates the gate of one handler.
@@ -75,25 +72,26 @@ final class MethodSecurityGate implements HandlerGate {
    * @param name names the handler in logs
    * @param listInvocation the handler's method on its bean, with null arguments
    * @param argumentFree the managers {@link #permits} asks, every one of which must grant
-   * @param checks what {@link #invoke} applies around the call
    * @param callers who the caller is, and where refusals are reported
+   * @param calls runs each call as its caller
    */
   MethodSecurityGate(
       String name,
       MethodInvocation listInvocation,
       List<AuthorizationManager<MethodInvocation>> argumentFree,
-      CallChecks checks,
-      Callers callers) {
+      Callers callers,
+      CallerGate calls) {
     this.name = name;
     this.listInvocation = listInvocation;
     this.argumentFree = List.copyOf(argumentFree);
-    this.checks = checks;
     this.callers = callers;
+    this.calls = calls;
   }
 
   /**
    * True when nothing is decided without arguments, as for a handler whose only check reads them or
-   * its result: every caller may see it, so its lists stay prebuilt.
+   * its result, which the proxy applies during the call: every caller may see it, so its lists stay
+   * prebuilt.
    */
   @Override
   public boolean visibleToAll() {
@@ -161,49 +159,8 @@ final class MethodSecurityGate implements HandlerGate {
   }
 
   @Override
-  public Object invoke(GatedCall call, Supplier<Object> proceed) {
-    return callers.runAs(call, authentication -> check(call, authentication, proceed));
-  }
-
-  /** Applies the call checks around the body, as {@code authentication}. */
-  private Object check(GatedCall call, Authentication authentication, Supplier<Object> proceed) {
-    if (checks.isEmpty()) {
-      return proceed.get();
-    }
-    Supplier<Authentication> supplier = () -> authentication;
-    MethodInvocation invocation =
-        new SimpleMethodInvocation(call.bean(), call.method(), call.arguments());
-    if (checks.preAuthorize() != null) {
-      require(
-          checks.preAuthorize().authorize(supplier, invocation),
-          supplier,
-          invocation,
-          "the call's arguments");
-    }
-    Object result = proceed.get();
-    if (checks.postAuthorize() != null) {
-      MethodInvocationResult returned = new MethodInvocationResult(invocation, result);
-      require(
-          checks.postAuthorize().authorize(supplier, returned),
-          supplier,
-          returned,
-          "the call's result");
-    }
-    return result;
-  }
-
-  private void require(
-      AuthorizationResult result,
-      Supplier<Authentication> authentication,
-      Object secured,
-      String what) {
-    if (!granted(result)) {
-      LOG.debug("{} refused {}", name, what);
-      callers.refused(authentication, secured, result);
-      throw result == null
-          ? new AuthorizationDeniedException(ACCESS_DENIED)
-          : new AuthorizationDeniedException(ACCESS_DENIED, result);
-    }
+  public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
+    return calls.invoke(caller, taskRun, proceed);
   }
 
   private boolean granted(AuthorizationResult result) {

@@ -35,7 +35,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.AfterEach;
@@ -47,7 +46,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewTask;
-import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.slf4j.LoggerFactory;
@@ -69,7 +67,6 @@ import org.springframework.security.access.prepost.PostFilter;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.access.prepost.PreFilter;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.authorization.AuthorizationEventPublisher;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManagerFactory;
@@ -78,14 +75,12 @@ import org.springframework.security.authorization.DefaultAuthorizationManagerFac
 import org.springframework.security.authorization.SpringAuthorizationEventPublisher;
 import org.springframework.security.authorization.event.AuthorizationDeniedEvent;
 import org.springframework.security.authorization.method.AuthorizeReturnObject;
-import org.springframework.security.authorization.method.MethodInvocationResult;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.core.GrantedAuthorityDefaults;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AnnotationTemplateExpressionDefaults;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.parameters.P;
 import org.springframework.security.util.SimpleMethodInvocation;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -195,11 +190,6 @@ class MethodSecurityHandlerAccessTest {
     @Secured("ROLE_USER")
     @PreAuthorize("#owner == authentication.name")
     public String securedAndOwned(String owner) {
-      return "owned by " + owner;
-    }
-
-    @PreAuthorize("#who != 'root'")
-    public String aliased(@P("who") String owner) {
       return "owned by " + owner;
     }
 
@@ -501,18 +491,6 @@ class MethodSecurityHandlerAccessTest {
                 name, null, AuthorityUtils.createAuthorityList(authorities)));
   }
 
-  private static GatedCall call(
-      ApplicationContext context, Class<?> type, String name, Object... arguments) {
-    return new GatedCall(method(type, name), context.getBean(type), arguments, ALICE, false);
-  }
-
-  private static Supplier<Object> proceed(AtomicBoolean ran, Object value) {
-    return () -> {
-      ran.set(true);
-      return value;
-    };
-  }
-
   // ---------------------------------------------------------------- tests
 
   @Nested
@@ -611,22 +589,20 @@ class MethodSecurityHandlerAccessTest {
       logger.addAppender(logs);
       AuthorizationManager<MethodInvocation> undecided = (authentication, invocation) -> null;
       Method method = method(Handlers.class, "owned");
+      Callers callers =
+          new Callers(
+              SecurityContextHolder.getContextHolderStrategy(),
+              new PlainIdentityAuthentications(),
+              null);
       HandlerGate gate =
           new MethodSecurityGate(
               "Handler undecided",
               new SimpleMethodInvocation(new Handlers(), method, new Object[1]),
               List.of(undecided),
-              new CallChecks(undecided, null),
-              new Callers(
-                  SecurityContextHolder.getContextHolderStrategy(),
-                  new PlainIdentityAuthentications(),
-                  null));
-      GatedCall call = new GatedCall(method, new Handlers(), new Object[] {"alice"}, ALICE, false);
-      Supplier<Object> body = () -> "never";
+              callers,
+              new CallerGate(callers));
       try {
         assertThat(gate.permits(ALICE)).isFalse();
-        assertThatThrownBy(() -> gate.invoke(call, body))
-            .isInstanceOf(AuthorizationDeniedException.class);
       } finally {
         logger.detachAppender(logs);
         logger.setAdditive(additive);
@@ -634,8 +610,8 @@ class MethodSecurityHandlerAccessTest {
       }
       assertThat(logs.list)
           .filteredOn(event -> event.getLevel() == Level.WARN)
-          .hasSize(2)
-          .allSatisfy(event -> assertThat(event.getFormattedMessage()).contains("undecided"));
+          .singleElement()
+          .satisfies(event -> assertThat(event.getFormattedMessage()).contains("undecided"));
     }
   }
 
@@ -707,19 +683,14 @@ class MethodSecurityHandlerAccessTest {
     }
 
     @Test
-    void a_task_run_checks_with_the_rebuilt_caller_not_the_live_one() {
-      ApplicationContext context = context(Handlers.class);
-      HandlerGate gate = gate(context, Handlers.class, "owned");
+    void a_task_run_runs_as_the_rebuilt_caller_not_the_live_one() {
+      HandlerGate gate = gate(context(Handlers.class), Handlers.class, "owned");
       signIn("bob");
-      GatedCall run =
-          new GatedCall(
-              method(Handlers.class, "owned"),
-              context.getBean(Handlers.class),
-              new Object[] {"alice"},
-              ALICE,
-              true);
+      Supplier<Object> name =
+          () -> SecurityContextHolder.getContext().getAuthentication().getName();
 
-      assertThat(gate.invoke(run, () -> "ran")).isEqualTo("ran");
+      assertThat(gate.invoke(ALICE, true, name)).isEqualTo("alice");
+      assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("bob");
     }
   }
 
@@ -727,59 +698,11 @@ class MethodSecurityHandlerAccessTest {
   class Argument_dependent {
 
     @Test
-    void argument_dependent_handler_is_listed_and_checked_with_arguments() {
-      ApplicationContext context = context(Handlers.class);
-      HandlerGate gate = gate(context, Handlers.class, "owned");
+    void an_argument_dependent_handler_is_visible_to_all() {
+      HandlerGate gate = gate(context(Handlers.class), Handlers.class, "owned");
       signIn("alice");
-      AtomicBoolean ran = new AtomicBoolean();
 
       assertThat(gate.permits(ClewIdentity.ANONYMOUS)).isTrue();
-
-      GatedCall wrongOwner = call(context, Handlers.class, "owned", "bob");
-      Supplier<Object> never = proceed(ran, "never");
-      assertThatThrownBy(() -> gate.invoke(wrongOwner, never))
-          .isInstanceOf(AuthorizationDeniedException.class);
-      assertThat(ran).isFalse();
-
-      GatedCall rightOwner = call(context, Handlers.class, "owned", "alice");
-      assertThat(gate.invoke(rightOwner, proceed(ran, "ran"))).isEqualTo("ran");
-      assertThat(ran).isTrue();
-    }
-
-    @Test
-    void an_empty_holder_checks_the_arguments_against_the_rebuilt_caller() {
-      ApplicationContext context = context(Handlers.class);
-      HandlerGate gate = gate(context, Handlers.class, "owned");
-      AtomicBoolean ran = new AtomicBoolean();
-
-      assertThat(gate.invoke(call(context, Handlers.class, "owned", "alice"), proceed(ran, "ran")))
-          .isEqualTo("ran");
-      GatedCall wrongOwner = call(context, Handlers.class, "owned", "bob");
-      Supplier<Object> body = proceed(new AtomicBoolean(), "never");
-      assertThatThrownBy(() -> gate.invoke(wrongOwner, body))
-          .isInstanceOf(AuthorizationDeniedException.class);
-    }
-
-    @Test
-    void names_from_p_or_unknown_variables_are_checked_at_the_call() {
-      ApplicationContext context = context(Handlers.class);
-      HandlerGate aliased = gate(context, Handlers.class, "aliased");
-      signIn("alice");
-
-      GatedCall root = call(context, Handlers.class, "aliased", "root");
-      Supplier<Object> body = () -> "never";
-      assertThatThrownBy(() -> aliased.invoke(root, body))
-          .isInstanceOf(AuthorizationDeniedException.class);
-      assertThat(aliased.invoke(call(context, Handlers.class, "aliased", "bob"), () -> "ran"))
-          .isEqualTo("ran");
-    }
-
-    @Test
-    void invoke_of_an_argument_free_gate_leaves_the_decision_to_permits() {
-      ApplicationContext context = context(Handlers.class);
-      HandlerGate gate = gate(context, Handlers.class, "admin");
-
-      assertThat(gate.invoke(call(context, Handlers.class, "admin"), () -> "ran")).isEqualTo("ran");
     }
   }
 
@@ -1033,37 +956,6 @@ class MethodSecurityHandlerAccessTest {
     }
 
     @Test
-    void a_call_refused_on_its_arguments_is_published() {
-      ApplicationContext context = context(Events.class, Handlers.class);
-      Events events = context.getBean(Events.class);
-      signIn("alice");
-      HandlerGate gate = gate(context, Handlers.class, "owned");
-      GatedCall wrongOwner = call(context, Handlers.class, "owned", "bob");
-      Supplier<Object> body = () -> "never";
-
-      assertThatThrownBy(() -> gate.invoke(wrongOwner, body))
-          .isInstanceOf(AuthorizationDeniedException.class);
-      assertThat(events.denied).hasSize(1);
-    }
-
-    @Test
-    void a_result_refused_after_the_call_is_published() {
-      ApplicationContext context = context(Events.class, Handlers.class);
-      Events events = context.getBean(Events.class);
-      signIn("bob");
-      HandlerGate gate = gate(context, Handlers.class, "checkedResult");
-      GatedCall call = call(context, Handlers.class, "checkedResult");
-      Supplier<Object> body = () -> "alice";
-
-      assertThatThrownBy(() -> gate.invoke(call, body))
-          .isInstanceOf(AuthorizationDeniedException.class);
-      assertThat(events.denied)
-          .singleElement()
-          .satisfies(
-              event -> assertThat(event.getObject()).isInstanceOf(MethodInvocationResult.class));
-    }
-
-    @Test
     void an_undecided_refusal_is_published_as_a_denial() {
       AuthorizationManager<MethodInvocation> undecided = (_, _) -> null;
       List<Object> published = new ArrayList<>();
@@ -1079,17 +971,19 @@ class MethodSecurityHandlerAccessTest {
       Logger logger = (Logger) LoggerFactory.getLogger(MethodSecurityGate.class);
       Level level = logger.getLevel();
       logger.setLevel(Level.ERROR);
+      Callers callers =
+          new Callers(
+              SecurityContextHolder.getContextHolderStrategy(),
+              new PlainIdentityAuthentications(),
+              publisher);
       try {
         HandlerGate gate =
             new MethodSecurityGate(
                 "Handler undecided",
                 new SimpleMethodInvocation(new AdminHandlers(), method, new Object[0]),
                 List.of(undecided),
-                new CallChecks(null, null),
-                new Callers(
-                    SecurityContextHolder.getContextHolderStrategy(),
-                    new PlainIdentityAuthentications(),
-                    publisher));
+                callers,
+                new CallerGate(callers));
 
         assertThat(gate.admits(ALICE)).isFalse();
       } finally {

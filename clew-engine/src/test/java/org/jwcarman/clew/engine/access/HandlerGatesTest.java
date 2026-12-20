@@ -346,7 +346,7 @@ class HandlerGatesTest {
     }
 
     @Override
-    public Object invoke(GatedCall call, Supplier<Object> proceed) {
+    public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
       return proceed.get();
     }
   }
@@ -728,7 +728,7 @@ class HandlerGatesTest {
     }
 
     @Override
-    public Object invoke(GatedCall call, Supplier<Object> proceed) {
+    public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
       invoked++;
       return proceed.get();
     }

@@ -19,9 +19,11 @@ import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewIdentity;
 
 /**
- * Who may use one handler. A gate is asked twice: {@link #admits} before a call starts ({@link
- * #permits} when a list is built), with no arguments, and {@link #invoke} around the handler once
- * its arguments are bound.
+ * Who may use one handler. A gate decides only without arguments: {@link #permits} when a list is
+ * built, and {@link #admits} before a call starts. {@link #invoke} runs around the handler once its
+ * arguments are bound, but it sees only who is calling, not the arguments, and does not check the
+ * call: whatever checks the arguments or the result, such as a method-security proxy, does so
+ * around the handler's bean.
  *
  * <p>An implementation must be thread-safe, and must not keep state per caller.
  */
@@ -44,7 +46,7 @@ public interface HandlerGate {
         }
 
         @Override
-        public Object invoke(GatedCall call, Supplier<Object> proceed) {
+        public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
           return proceed.get();
         }
       };
@@ -81,12 +83,15 @@ public interface HandlerGate {
   }
 
   /**
-   * Runs the handler under the gate, after its arguments are bound. Implementations decide, then
-   * call {@code proceed} to run the handler body, or throw to refuse it.
+   * Runs the handler under the gate, after its arguments are bound, for example as {@code caller}.
+   * It calls {@code proceed} to run the handler; it does not decide again what {@link #admits}
+   * decided.
    *
-   * @param call the bound call
-   * @param proceed runs the handler body and returns its value
-   * @return what {@code proceed} returned, or a value the gate substitutes
+   * @param caller who is calling
+   * @param taskRun true if this call is a step of a task (the first run, a resume or a takeover)
+   *     rather than a live request
+   * @param proceed runs the handler and returns its value
+   * @return what {@code proceed} returned
    */
-  Object invoke(GatedCall call, Supplier<Object> proceed);
+  Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed);
 }

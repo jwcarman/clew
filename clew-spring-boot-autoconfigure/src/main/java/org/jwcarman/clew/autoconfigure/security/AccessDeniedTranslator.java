@@ -24,10 +24,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 
 /**
- * Turns an {@link AccessDeniedException} thrown during a call, by clew's own checks of the call's
- * arguments or result, a method-security proxy or a downstream secured bean, into the JSON-RPC
- * error -32001 {@code Forbidden}, with no data. The exception's message never reaches the client;
- * it is logged at DEBUG by class only.
+ * Turns an {@link AccessDeniedException} thrown during a call, by the method-security proxy around
+ * the handler (which checks the call's arguments and result) or by a downstream secured bean, into
+ * the JSON-RPC error -32001 {@code Forbidden}, with no data. The exception's message never reaches
+ * the client; it is logged at DEBUG by class only.
  */
 final class AccessDeniedTranslator implements ClewExceptionTranslator<AccessDeniedException> {
 

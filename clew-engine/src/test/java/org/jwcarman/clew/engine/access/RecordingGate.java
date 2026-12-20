@@ -23,7 +23,10 @@ import org.jwcarman.clew.api.ClewIdentity;
 /** A closed gate that records what it is asked, and can be told to refuse the call. */
 public final class RecordingGate implements HandlerGate {
 
-  private final List<GatedCall> calls = new ArrayList<>();
+  /** One call the gate ran around: who called, and whether it was a step of a task. */
+  public record Call(ClewIdentity caller, boolean taskRun) {}
+
+  private final List<Call> calls = new ArrayList<>();
   private final List<ClewIdentity> asked = new ArrayList<>();
   private final RuntimeException refusal;
 
@@ -37,7 +40,7 @@ public final class RecordingGate implements HandlerGate {
     this.refusal = refusal;
   }
 
-  public List<GatedCall> calls() {
+  public List<Call> calls() {
     return calls;
   }
 
@@ -52,8 +55,8 @@ public final class RecordingGate implements HandlerGate {
   }
 
   @Override
-  public Object invoke(GatedCall call, Supplier<Object> proceed) {
-    calls.add(call);
+  public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
+    calls.add(new Call(caller, taskRun));
     if (refusal != null) {
       throw refusal;
     }
