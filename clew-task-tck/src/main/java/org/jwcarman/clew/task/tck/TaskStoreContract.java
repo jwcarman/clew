@@ -772,6 +772,51 @@ public abstract class TaskStoreContract {
       assertStored(before.withLease(lease(NODE_A, at(5))).claim(claim, at(5)));
     }
 
+    /**
+     * The held lease's deadline is not checked: a closing node releases a lease that expired while
+     * it stalled, by renewing it to {@code now}.
+     */
+    @Test
+    void a_held_lease_that_has_expired_is_still_released() {
+      Lease expired = lease(NODE_A, start().minusSeconds(1));
+      TaskRecord before = stored(leased(expired));
+      Lease released = lease(NODE_A, at(5));
+
+      assertThat(store().renewLease(TASK_ID, expired, released)).isTrue();
+
+      assertStored(before.withLease(released));
+    }
+
+    /**
+     * The task's ttl is not checked: a task past its ttl that the store still holds is released
+     * like any other, and the release never extends its life. A store may already have dropped it.
+     */
+    @Test
+    void a_release_on_a_task_past_its_ttl_never_extends_it() {
+      TaskRequest request = working(TASK_ID).request();
+      TaskRequest old = request.toBuilder().createdAt(start().minus(TTL).minusSeconds(1)).build();
+      Lease held = lease(NODE_A, start().minusSeconds(1));
+      Lease released = lease(NODE_A, start());
+      store()
+          .create(
+              TaskRecord.builder()
+                  .taskId(TASK_ID)
+                  .executionId("exec-old")
+                  .request(old)
+                  .phase(phase(TaskState.WORKING, null, old.createdAt(), null))
+                  .journal(journal(TWO))
+                  .lease(held)
+                  .build());
+
+      store().renewLease(TASK_ID, held, released);
+
+      Optional<TaskRecord> after = store().get(TASK_ID);
+      assertThat(after.map(TaskRecord::lease))
+          .isIn(Optional.empty(), Optional.of(held), Optional.of(released));
+      assertThat(after.map(task -> task.request().createdAt()))
+          .isIn(Optional.empty(), Optional.of(old.createdAt()));
+    }
+
     /** Under the held lease, only the lease changes. */
     @Test
     void the_held_lease_is_renewed() {
@@ -1044,7 +1089,9 @@ public abstract class TaskStoreContract {
         case "another deadline" -> Optional.of(stored(leased(next())));
         case "another token" -> Optional.of(stored(leased(anotherClaim())));
         case "no lease" -> Optional.of(stored(working(TASK_ID)));
-        case "not working" -> Optional.of(stored(waiting().withLease(own())));
+        // Parked under another key than awaitInput's, so a store that guards by key alone
+        // cannot pass for one that guards the state.
+        case "not working" -> Optional.of(stored(waiting(ALICE, OTHER_KEY).withLease(own())));
         case "unknown task" -> Optional.empty();
         default -> throw new IllegalArgumentException(guard);
       };
