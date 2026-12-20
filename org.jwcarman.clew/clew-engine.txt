@@ -92,40 +92,43 @@ classPath:
 - {name: org.jwcarman.clew.engine.ResponseSinkTest$Minimal, hash: 73261229, hierarchicalHash: 50ca3046}
 - {name: org.jwcarman.clew.engine.TestEngines, hash: 3981917303, hierarchicalHash: ed573c77}
 - {name: org.jwcarman.clew.engine.TestReplays, hash: 1763469677, hierarchicalHash: 691c696d}
-- {name: org.jwcarman.clew.engine.access.GatedCall, hash: 3982420920, hierarchicalHash: ed5eebb8}
 - {name: org.jwcarman.clew.engine.access.HandlerAccess, hash: 3338829073, hierarchicalHash: c7027d11}
-- {name: org.jwcarman.clew.engine.access.HandlerGate, hash: 1154218543, hierarchicalHash: 44cbfa2f}
-- {name: org.jwcarman.clew.engine.access.HandlerGate$1, hash: 1201881816, hierarchicalHash: 8c6f3d07}
-- {name: org.jwcarman.clew.engine.access.HandlerGateTest, hash: 3554368691, hierarchicalHash: d3db5cb3}
-- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Closed_gate, hash: 3034852892,
-  hierarchicalHash: 188bf8acf}
-- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Forbidden_error, hash: 2984293756,
-  hierarchicalHash: 185bc122f}
-- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Handlers, hash: 3683394971,
-  hierarchicalHash: 1af67824e}
-- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Open_gate, hash: 3519637732,
-  hierarchicalHash: 1a5a4c597}
-- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Registered_handlers, hash: 2769158281,
-  hierarchicalHash: 178e95d3c}
-- {name: org.jwcarman.clew.engine.access.HandlerGatesTest, hash: 775415867, hierarchicalHash: 2e37e83b}
-- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$AskedGate, hash: 3184554806,
-  hierarchicalHash: ec085b71}
-- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Calls, hash: 2485476879, hierarchicalHash: c25d464a}
+- {name: org.jwcarman.clew.engine.access.HandlerGate, hash: 4189258739, hierarchicalHash: f9b303f3}
+- {name: org.jwcarman.clew.engine.access.HandlerGate$1, hash: 3560517802, hierarchicalHash: 1cdec349d}
+- {name: org.jwcarman.clew.engine.access.HandlerGateTest, hash: 961174613, hierarchicalHash: 394a5c55}
+- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Closed_gate, hash: 2363662730,
+  hierarchicalHash: c62cfddf}
+- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Forbidden_error, hash: 2063643900,
+  hierarchicalHash: b44b1151}
+- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Handlers, hash: 3137198081,
+  hierarchicalHash: f4483456}
+- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Open_gate, hash: 4035274601,
+  hierarchicalHash: 129cfc3be}
+- {name: org.jwcarman.clew.engine.access.HandlerGateTest$Registered_handlers, hash: 1215761718,
+  hierarchicalHash: 81c1698b}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest, hash: 1550069301, hierarchicalHash: 5c642e35}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$1, hash: 4212483808, hierarchicalHash: '157799515'}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$AskedGate, hash: 4020590420,
+  hierarchicalHash: 14c098589}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Calls, hash: 3843905308, hierarchicalHash: '141818551'}
 - {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Completers, hash: 3243095680,
-  hierarchicalHash: ef859ebb}
-- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Completion, hash: 1420906078,
-  hierarchicalHash: '82e93699'}
-- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$CountingGate, hash: 2177197035,
-  hierarchicalHash: affd4c26}
+  hierarchicalHash: 11db1e4b5}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Completion, hash: 1159680902,
+  hierarchicalHash: a18381bb}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$CountingGate, hash: 4084355515,
+  hierarchicalHash: 14fd67ff0}
 - {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Handlers, hash: 1041003733,
-  hierarchicalHash: 6c445d10}
-- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Lists, hash: 3464766677, hierarchicalHash: fcbc0d10}
-- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Rig, hash: 3296752621, hierarchicalHash: f2b85c28}
+  hierarchicalHash: 9a70a30a}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Lists, hash: 228796881, hierarchicalHash: 6a075806}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Rig, hash: 3296752621, hierarchicalHash: 120e4a222}
 - {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Rig$1, hash: 2286953069, hierarchicalHash: 14cd0965a}
-- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Visibility, hash: 429868741,
-  hierarchicalHash: 47d72f00}
-- {name: org.jwcarman.clew.engine.access.RecordingGate, hash: 4124110485, hierarchicalHash: f5d0ee95}
-- {name: org.jwcarman.clew.engine.access.SubjectGate, hash: 3754934186, hierarchicalHash: dfcfbfaa}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Visibility, hash: 4027858271,
+  hierarchicalHash: 14c786b94}
+- {name: org.jwcarman.clew.engine.access.HandlerGatesTest$Without_calling, hash: 483128056,
+  hierarchicalHash: 7930212d}
+- {name: org.jwcarman.clew.engine.access.RecordingGate, hash: 2158958175, hierarchicalHash: 80af165f}
+- {name: org.jwcarman.clew.engine.access.RecordingGate$Call, hash: 3621496253, hierarchicalHash: 1588abc1c}
+- {name: org.jwcarman.clew.engine.access.SubjectGate, hash: 1010019787, hierarchicalHash: 3c33adcb}
 - {name: org.jwcarman.clew.engine.access.package-info, hash: 3544458561, hierarchicalHash: d3442541}
 - {name: org.jwcarman.clew.engine.completion.CompletionHandlers, hash: 2983350835, hierarchicalHash: b1d25233}
 - {name: org.jwcarman.clew.engine.completion.CompletionHandlersTest, hash: 4039970011,
@@ -160,9 +163,9 @@ classPath:
   hierarchicalHash: 198eddbc2}
 - {name: org.jwcarman.clew.engine.completion.CompletionRefTest$Parsing, hash: 1245640321,
   hierarchicalHash: f24f58c6}
-- {name: org.jwcarman.clew.engine.completion.CompletionRegistry, hash: 4031849135, hierarchicalHash: f05122af}
+- {name: org.jwcarman.clew.engine.completion.CompletionRegistry, hash: 3825020139, hierarchicalHash: e3fd2ceb}
 - {name: org.jwcarman.clew.engine.completion.CompletionRegistry$Key, hash: 3084966966,
-  hierarchicalHash: 1a831fee5}
+  hierarchicalHash: 19bde0921}
 - {name: org.jwcarman.clew.engine.completion.CompletionRegistryTest, hash: 2878378867,
   hierarchicalHash: ab909373}
 - {name: org.jwcarman.clew.engine.completion.CompletionRegistryTest$Arguments_visible_to_a_caller,
@@ -342,7 +345,7 @@ classPath:
   hierarchicalHash: 18e158b6f}
 - {name: org.jwcarman.clew.engine.handler.HandlerFailuresTest$Writing_a_result, hash: 4149287910,
   hierarchicalHash: 1978ff902}
-- {name: org.jwcarman.clew.engine.handler.HandlerInvoker, hash: 558105378, hierarchicalHash: '21440322'}
+- {name: org.jwcarman.clew.engine.handler.HandlerInvoker, hash: 744470087, hierarchicalHash: 2c5fb647}
 - {name: org.jwcarman.clew.engine.handler.HandlerInvokerTest, hash: 1275756428, hierarchicalHash: 4c0a7f8c}
 - {name: org.jwcarman.clew.engine.handler.HandlerInvokerTest$Argument_errors, hash: 3080427214,
   hierarchicalHash: 103a6165a}
@@ -670,23 +673,23 @@ classPath:
   hierarchicalHash: d2a77b67}
 - {name: org.jwcarman.clew.engine.observe.ObservationTest$TraceparentPropagator, hash: 3130935543,
   hierarchicalHash: c3d5e758}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer, hash: 2703540123, hierarchicalHash: a124bf9b}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$1, hash: 215242226, hierarchicalHash: adf9158d}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$CountingGate, hash: 3774192635,
-  hierarchicalHash: 1821a5b96}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$MetaCountingParams, hash: 1547132882,
-  hierarchicalHash: 15b52c0f6}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$MutableClock, hash: 2125146340,
-  hierarchicalHash: 11fcfe87f}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$Name, hash: 2397208795, hierarchicalHash: '130074076'}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$Prompts, hash: 4031010025,
-  hierarchicalHash: '191691484'}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$Recorder, hash: 407139759,
-  hierarchicalHash: b969354a}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$Seen, hash: 4115005842, hierarchicalHash: 1966ac12d}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$Templates, hash: 2775217277,
-  hierarchicalHash: 1468f3418}
-- {name: org.jwcarman.clew.engine.observe.ObservedServer$Tools, hash: 1737263227, hierarchicalHash: 108b14816}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer, hash: 2861416220, hierarchicalHash: aa8dbf1c}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$1, hash: 212091827, hierarchicalHash: b73202cf}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$CountingGate, hash: 2256374234,
+  hierarchicalHash: 1310b48f6}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$MetaCountingParams, hash: 1462919115,
+  hierarchicalHash: 15fb6c070}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$MutableClock, hash: 2015635677,
+  hierarchicalHash: 122b1e7f9}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$Name, hash: 2318893270, hierarchicalHash: 134c53ff2}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$Prompts, hash: 4009710823,
+  hierarchicalHash: 1998d1403}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$Recorder, hash: 346977706,
+  hierarchicalHash: bf3c34c6}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$Seen, hash: 4095017357, hierarchicalHash: 19ea2c0a9}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$Templates, hash: 2726917242,
+  hierarchicalHash: 14d173396}
+- {name: org.jwcarman.clew.engine.observe.ObservedServer$Tools, hash: 310544480, hierarchicalHash: bd10477c}
 - {name: org.jwcarman.clew.engine.observe.package-info, hash: 343745990, hierarchicalHash: 147d25c6}
 - {name: org.jwcarman.clew.engine.package-info, hash: 1993810585, hierarchicalHash: 76d72299}
 - {name: org.jwcarman.clew.engine.prompt.PromptHandlers, hash: 3576931627, hierarchicalHash: d533a52b}
@@ -1143,20 +1146,20 @@ classPath:
 - {name: org.jwcarman.clew.engine.resource.RegisteredResourceTemplate, hash: 3028582425,
   hierarchicalHash: b4848019}
 - {name: org.jwcarman.clew.engine.resource.ResourceHandlers, hash: 4246882763, hierarchicalHash: fd2249cb}
-- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, hash: 444585937,
-  hierarchicalHash: 1a7fd7d1}
-- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Descriptors, hash: 3999822660,
-  hierarchicalHash: 108e84b15}
+- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, hash: 998168476,
+  hierarchicalHash: 3b7ed79c}
+- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Descriptors, hash: 3822744371,
+  hierarchicalHash: 11f594acf}
 - {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Invalid_requests,
-  hash: 763307444, hierarchicalHash: 47fefd85}
+  hash: 554444200, hierarchicalHash: 5c8afd44}
 - {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Progress_from_a_resource,
-  hash: 43237036, hierarchicalHash: 1d13967d}
-- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Refusing, hash: 3321327618,
-  hierarchicalHash: e07747d3}
-- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Resources, hash: 4158289111,
-  hierarchicalHash: 1125a4ca8}
-- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Templates, hash: 317464342,
-  hierarchicalHash: 2d6bf6e7}
+  hash: 4076060313, hierarchicalHash: '12e729635'}
+- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Refusing, hash: 1339121090,
+  hierarchicalHash: 8b50355e}
+- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Resources, hash: 4059002065,
+  hierarchicalHash: 12d6e4c6d}
+- {name: org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest$Templates, hash: 273882899,
+  hierarchicalHash: 4bd1f6af}
 - {name: org.jwcarman.clew.engine.resource.ResourceHandlersTest, hash: 3314865097, hierarchicalHash: c594d3c9}
 - {name: org.jwcarman.clew.engine.resource.ResourceHandlersTest$AskingResources, hash: 2206137402,
   hierarchicalHash: 14913d003}
@@ -1345,43 +1348,43 @@ classPath:
 - {name: org.jwcarman.clew.engine.task.TaskRequestTest, hash: 2562422799, hierarchicalHash: 98bb780f}
 - {name: org.jwcarman.clew.engine.task.TaskRunner, hash: 1644639752, hierarchicalHash: '62073608'}
 - {name: org.jwcarman.clew.engine.task.TaskRunner$Settlement, hash: 2987500077, hierarchicalHash: 11418d835}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest, hash: 1817061367, hierarchicalHash: 6c4e27f7}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Attempts, hash: 3621931112, hierarchicalHash: 14430705f}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Blocking, hash: 3030486810, hierarchicalHash: 120efb711}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Boom, hash: 587960650, hierarchicalHash: 8f59b941}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Closing, hash: 3154892650, hierarchicalHash: 12859ff61}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Fail_policy_takeover, hash: 3406205216,
-  hierarchicalHash: 13754b917}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Failed_status, hash: 3178408561,
-  hierarchicalHash: 129c0d268}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Fencing_and_failures, hash: 1289996483,
-  hierarchicalHash: b931f0ba}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Gated, hash: 182286839, hierarchicalHash: 772ba1ee}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Guards_and_races, hash: 767631137,
-  hierarchicalHash: 9a0f4718}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Heartbeat_and_cancel, hash: 2717261507,
-  hierarchicalHash: 10e4446ba}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Identity_of_a_task, hash: 3104565594,
-  hierarchicalHash: 1255a1151}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Input, hash: 4124059726, hierarchicalHash: '1621e5045'}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Name, hash: 2652469431, hierarchicalHash: 10a67a0ae}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Orphans, hash: 3248027481, hierarchicalHash: 12de71f50}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Outcomes, hash: 4184570778, hierarchicalHash: 165b9a391}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Over_a_serializing_store, hash: 2219219457,
-  hierarchicalHash: f094c1f8}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Progress_and_journal, hash: 3461248252,
-  hierarchicalHash: 13a9c9cf3}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Resilient_heartbeat, hash: 1946242742,
-  hierarchicalHash: e04f76ad}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Running_cap, hash: 585199370,
-  hierarchicalHash: 8f2f9701}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Stale, hash: 1387285709, hierarchicalHash: befe74c4}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Stale_reads, hash: 533945678,
-  hierarchicalHash: 8c218545}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Status_throttle, hash: 2750069702,
-  hierarchicalHash: 11038e3bd}
-- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Store_errors, hash: 1468468757,
-  hierarchicalHash: c3d5360c}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest, hash: 3959367788, hierarchicalHash: ebff286c}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Attempts, hash: 1208633222, hierarchicalHash: 134096ff2}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Blocking, hash: 2887945997, hierarchicalHash: 19821b779}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Boom, hash: 577999176, hierarchicalHash: 10e72b9b4}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Closing, hash: 372758288, hierarchicalHash: 10236ff7c}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Fail_policy_takeover, hash: 974492054,
+  hierarchicalHash: 12614ba02}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Failed_status, hash: 2602019420,
+  hierarchicalHash: 18716d2c8}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Fencing_and_failures, hash: 2510735641,
+  hierarchicalHash: 181a5f185}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Gated, hash: 171473397, hierarchicalHash: f637a261}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Guards_and_races, hash: 1599151661,
+  hierarchicalHash: 14b504699}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Heartbeat_and_cancel, hash: 2730237786,
+  hierarchicalHash: 18ebb47c6}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Identity_of_a_task, hash: 2645354777,
+  hierarchicalHash: 189ac1185}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Input, hash: 3721471986, hierarchicalHash: 1c9d0505e}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Name, hash: 2574153906, hierarchicalHash: 1856da11e}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Orphans, hash: 1476589366, hierarchicalHash: 144021fa2}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Outcomes, hash: 385778901, hierarchicalHash: 102fdad41}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Over_a_serializing_store, hash: 3784743380,
+  hierarchicalHash: 1cd95c240}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Progress_and_journal, hash: 2627892372,
+  hierarchicalHash: 188a19d00}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Resilient_heartbeat, hash: 102125435,
+  hierarchicalHash: f21577e7}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Running_cap, hash: 992767574,
+  hierarchicalHash: 1272b96c2}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Stale, hash: 1046367415, hierarchicalHash: 12a5d7523}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Stale_reads, hash: 332094700,
+  hierarchicalHash: ffca8558}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Status_throttle, hash: 1505147814,
+  hierarchicalHash: 145b5e412}
+- {name: org.jwcarman.clew.engine.task.TaskRunnerTest$Store_errors, hash: 3104574656,
+  hierarchicalHash: 1a50b352c}
 - {name: org.jwcarman.clew.engine.task.TaskSettings, hash: 2839759049, hierarchicalHash: a94348c9}
 - {name: org.jwcarman.clew.engine.task.TaskSettings$Limits, hash: 4126017015, hierarchicalHash: 19f314ec0}
 - {name: org.jwcarman.clew.engine.task.TaskSettingsTest, hash: 3115022712, hierarchicalHash: b9ab7978}
@@ -2693,13 +2696,13 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerInvokerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerInvokerTest]/[nested-class:Binding]/[method:null_arguments_mean_no_arguments()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerInvokerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
-        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.prompt.PromptHandlersTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
+        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 109
       method: lambda$bind$0
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;Ljava/lang/String;Ljava/lang/Object;Lorg/jwcarman/clew/engine/handler/ArgumentResolver$ValueReader;Lorg/jwcarman/clew/engine/handler/Invocation;)Ljava/lang/Object;
@@ -2708,13 +2711,13 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerInvokerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerInvokerTest]/[nested-class:String_binding]/[method:a_custom_converter_is_used()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerInvokerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
-        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.prompt.PromptHandlersTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
+        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 110
       method: lambda$bind$0
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;Ljava/lang/String;Ljava/lang/Object;Lorg/jwcarman/clew/engine/handler/ArgumentResolver$ValueReader;Lorg/jwcarman/clew/engine/handler/Invocation;)Ljava/lang/Object;
@@ -2723,13 +2726,13 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerInvokerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerInvokerTest]/[nested-class:String_binding]/[method:a_custom_converter_is_used()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerInvokerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
-        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.prompt.PromptHandlersTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
+        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 110
       method: lambda$bind$0
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;Ljava/lang/String;Ljava/lang/Object;Lorg/jwcarman/clew/engine/handler/ArgumentResolver$ValueReader;Lorg/jwcarman/clew/engine/handler/Invocation;)Ljava/lang/Object;
@@ -2738,13 +2741,13 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerInvokerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerInvokerTest]/[nested-class:Argument_errors]/[method:explicit_null_for_required_argument_is_missing()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerInvokerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
-        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.prompt.PromptHandlersTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
+        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 111
       method: lambda$bind$0
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;Ljava/lang/String;Ljava/lang/Object;Lorg/jwcarman/clew/engine/handler/ArgumentResolver$ValueReader;Lorg/jwcarman/clew/engine/handler/Invocation;)Ljava/lang/Object;
@@ -2786,13 +2789,13 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:String_arguments]/[method:a_null_conversion_of_an_optional_argument_binds_empty()]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
-        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.prompt.PromptHandlersTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
+        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 117
       method: lambda$bind$0
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;Ljava/lang/String;Ljava/lang/Object;Lorg/jwcarman/clew/engine/handler/ArgumentResolver$ValueReader;Lorg/jwcarman/clew/engine/handler/Invocation;)Ljava/lang/Object;
@@ -2801,13 +2804,13 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerInvokerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerInvokerTest]/[nested-class:String_binding]/[method:a_custom_converter_is_used()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerInvokerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
-        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.prompt.PromptHandlersTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
+        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 117
       method: lambda$bind$0
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;Ljava/lang/String;Ljava/lang/Object;Lorg/jwcarman/clew/engine/handler/ArgumentResolver$ValueReader;Lorg/jwcarman/clew/engine/handler/Invocation;)Ljava/lang/Object;
@@ -2816,13 +2819,13 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:String_arguments]/[method:a_null_conversion_of_an_optional_argument_binds_empty()]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
-        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.prompt.PromptHandlersTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
+        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.prompt.PromptHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 124
       method: jsonReader
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;Ltools/jackson/databind/ObjectMapper;)Lorg/jwcarman/clew/engine/handler/ArgumentResolver$ValueReader;
@@ -2832,13 +2835,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 126
       method: lambda$jsonReader$0
       methodDesc: (Ltools/jackson/databind/ObjectReader;Lorg/jwcarman/clew/engine/handler/HandlerParameter;Ljava/lang/String;Ltools/jackson/databind/JsonNode;)Ljava/lang/Object;
@@ -2847,11 +2850,10 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerInvokerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerInvokerTest]/[nested-class:Binding]/[method:binds_by_clew_param_name()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerInvokerTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
-        org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 140
       method: stringReader
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;Lorg/jwcarman/clew/engine/handler/StringConverter;)Lorg/jwcarman/clew/engine/handler/ArgumentResolver$ValueReader;
@@ -3133,11 +3135,11 @@ files:
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [58]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
-        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 176
       method: invalidMessage
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;)Ljava/lang/String;
@@ -3147,13 +3149,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 177
       method: lambda$invalidMessage$0
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -3163,13 +3165,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 184
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3179,13 +3181,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#16]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 184
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3195,13 +3197,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 185
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3223,13 +3225,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#1]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 187
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3239,13 +3241,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 188
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3266,13 +3268,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#9]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 190
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3282,13 +3284,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 190
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3298,13 +3300,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#9]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 190
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3314,13 +3316,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#3]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 190
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3330,13 +3332,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#9]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 190
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3346,13 +3348,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#4]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 190
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3362,13 +3364,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#9]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 190
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3378,13 +3380,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#5]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 190
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3394,13 +3396,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#6]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 190
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3410,13 +3412,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#9]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 195
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3426,11 +3428,10 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
-        org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 197
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3440,13 +3441,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 197
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3456,13 +3457,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#9]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 198
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3482,13 +3483,13 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[method:a_type_with_no_obvious_kind_names_none()]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 200
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3498,13 +3499,13 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#9]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 200
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -3564,13 +3565,12 @@ files:
       killingTest: org.jwcarman.clew.engine.handler.ArgumentKindsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.ArgumentKindsTest]/[nested-class:Json_arguments]/[test-template:a_value_of_the_wrong_kind_names_the_kind_it_expected(java.lang.String,
         java.lang.String, java.lang.String)]/[test-template-invocation:#9]
       killingTestClass: org.jwcarman.clew.engine.handler.ArgumentKindsTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
-        org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 203
       method: expectedKind
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Ljava/util/Optional;
@@ -6927,7 +6927,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 109
+    - line: 111
       method: argumentsVisibleTo
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;Lorg/jwcarman/clew/api/ClewIdentity;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -6937,7 +6937,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 109
+    - line: 111
       method: argumentsVisibleTo
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;Lorg/jwcarman/clew/api/ClewIdentity;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -6947,7 +6947,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 110
+    - line: 114
       method: lambda$argumentsVisibleTo$0
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;Lorg/jwcarman/clew/engine/prompt/RegisteredPrompt;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -6957,7 +6957,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 110
+    - line: 114
       method: lambda$argumentsVisibleTo$0
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;Lorg/jwcarman/clew/engine/prompt/RegisteredPrompt;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -6967,7 +6967,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.access.HandlerGatesTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 113
+    - line: 118
       method: lambda$argumentsVisibleTo$1
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;Lorg/jwcarman/clew/engine/resource/RegisteredResourceTemplate;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -6977,7 +6977,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 113
+    - line: 118
       method: lambda$argumentsVisibleTo$1
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;Lorg/jwcarman/clew/engine/resource/RegisteredResourceTemplate;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -6987,27 +6987,27 @@ files:
       killingTestClass: org.jwcarman.clew.engine.access.HandlerGatesTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 115
+    - line: 120
       method: argumentsVisibleTo
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;Lorg/jwcarman/clew/api/ClewIdentity;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [42]
+      indexes: [48]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.completion.CompletionRegistryTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.completion.CompletionRegistryTest]/[nested-class:Arguments_visible_to_a_caller]/[method:are_the_variables_of_a_template()]
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 115
+    - line: 120
       method: argumentsVisibleTo
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;Lorg/jwcarman/clew/api/ClewIdentity;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [42]
+      indexes: [48]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGatesTest]/[nested-class:Completion]/[method:a_hidden_ref_is_as_unknown_as_an_absent_one()]
-      killingTestClass: org.jwcarman.clew.engine.access.HandlerGatesTest
+      killingTest: org.jwcarman.clew.engine.completion.CompletionHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.completion.CompletionHandlersTest]/[nested-class:Rejecting]/[method:a_hidden_prompt_is_completed_as_unknown()]
+      killingTestClass: org.jwcarman.clew.engine.completion.CompletionHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 123
+    - line: 128
       method: isEmpty
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -7017,7 +7017,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 123
+    - line: 128
       method: isEmpty
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -7027,7 +7027,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 128
+    - line: 133
       method: all
       methodDesc: ()Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -7036,7 +7036,7 @@ files:
       killingTest: org.jwcarman.clew.engine.completion.CompletionRegistryTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.completion.CompletionRegistryTest]/[nested-class:Registering]/[method:all_lists_the_completers_in_registration_order()]
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 136
+    - line: 141
       method: namesStaticResource
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7047,17 +7047,17 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 136
+    - line: 141
       method: namesStaticResource
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [26]
+      indexes: [30]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.completion.CompletionRegistryTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.completion.CompletionRegistryTest]/[nested-class:Registering]/[method:a_static_resource_uri_is_recognised_but_not_known()]
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 137
+    - line: 144
       method: lambda$namesStaticResource$0
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;Lorg/jwcarman/clew/engine/resource/RegisteredResource;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -7067,7 +7067,7 @@ files:
         java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest]
-    - line: 137
+    - line: 144
       method: lambda$namesStaticResource$0
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;Lorg/jwcarman/clew/engine/resource/RegisteredResource;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -7076,18 +7076,27 @@ files:
       killingTest: org.jwcarman.clew.engine.access.HandlerGatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGatesTest]/[nested-class:Completion]/[method:a_hidden_template_or_static_resource_is_unknown_to_completion()]
       killingTestClass: org.jwcarman.clew.engine.access.HandlerGatesTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest]
-    - line: 137
+    - line: 145
       method: namesStaticResource
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [17]
+      indexes: [21]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.completion.CompletionHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.completion.CompletionHandlersTest]/[nested-class:Rejecting]/[test-template:a_ref_to_nothing_completable_is_invalid_params(java.lang.String,
-        java.lang.String)]/[test-template-invocation:#2]
+      killingTest: org.jwcarman.clew.engine.completion.CompletionHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.completion.CompletionHandlersTest]/[nested-class:Rejecting]/[method:a_static_resource_is_refused_before_an_unknown_ref_and_that_before_an_unknown_argument()]
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 147
+    - line: 145
+      method: namesStaticResource
+      methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;Lorg/jwcarman/clew/api/ClewIdentity;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.completion.CompletionRegistryTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.completion.CompletionRegistryTest]/[nested-class:Registering]/[method:a_static_resource_uri_is_recognised_but_not_known()]
+      killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.completion.CompletionRegistryTest]
+    - line: 155
       method: freeze
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -7097,7 +7106,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 153
+    - line: 161
       method: freeze
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -7107,7 +7116,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 162
+    - line: 170
       method: argumentsOf
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7117,7 +7126,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 162
+    - line: 170
       method: argumentsOf
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7127,7 +7136,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 163
+    - line: 171
       method: argumentsOf
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -7137,7 +7146,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 165
+    - line: 173
       method: argumentsOf
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionRef;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -7147,7 +7156,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 165
+    - line: 173
       method: lambda$argumentsOf$1
       methodDesc: (Lorg/jwcarman/clew/engine/resource/RegisteredResourceTemplate;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -7157,7 +7166,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 169
+    - line: 177
       method: argumentNames
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -7167,7 +7176,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 170
+    - line: 178
       method: lambda$argumentNames$0
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7177,7 +7186,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 170
+    - line: 178
       method: lambda$argumentNames$0
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerParameter;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -7187,7 +7196,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 177
+    - line: 185
       method: requireArgument
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/completion/CompletionRef;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7197,7 +7206,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 177
+    - line: 185
       method: requireArgument
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/completion/CompletionRef;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7207,21 +7216,21 @@ files:
       killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
         org.jwcarman.clew.engine.completion.CompletionRegistryTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest]
-    - line: 184
+    - line: 192
       method: requireArgument
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/completion/CompletionRef;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [32]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 184
+    - line: 192
       method: requireArgument
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/completion/CompletionRef;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [32]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionRegistryTest]
-    - line: 191
+    - line: 199
       method: describe
       methodDesc: (Lorg/jwcarman/clew/engine/completion/CompletionSignature;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -13430,64 +13439,6 @@ files:
         org.jwcarman.clew.engine.replay.RoundTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-- name: GatedCall.java
-  classes:
-  - name: org.jwcarman.clew.engine.access.GatedCall
-    mutants:
-    - line: 55
-      method: method
-      methodDesc: ()Ljava/lang/reflect/Method;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:closed_gate_sees_bound_arguments()]
-      killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest]
-    - line: 60
-      method: bean
-      methodDesc: ()Ljava/lang/Object;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:closed_gate_sees_bound_arguments()]
-      killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest]
-    - line: 65
-      method: arguments
-      methodDesc: ()[Ljava/lang/Object;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:closed_gate_sees_bound_arguments()]
-      killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest]
-    - line: 70
-      method: caller
-      methodDesc: ()Lorg/jwcarman/clew/api/ClewIdentity;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:a_missing_context_is_anonymous()]
-      killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest]
-    - line: 75
-      method: taskRun
-      methodDesc: ()Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:a_task_run_context_marks_the_call_as_a_task_run()]
-      killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.task.TaskRunnerTest]
-    - line: 75
-      method: taskRun
-      methodDesc: ()Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:a_missing_context_is_anonymous()]
-      killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.task.TaskRunnerTest]
 - name: GuardedSink.java
   classes:
   - name: org.jwcarman.clew.engine.GuardedSink
@@ -13817,9 +13768,7 @@ files:
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:closed_gate_sees_bound_arguments()]
-      killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
@@ -14787,7 +14736,7 @@ files:
   classes:
   - name: org.jwcarman.clew.engine.access.HandlerGate
     mutants:
-    - line: 59
+    - line: 61
       method: visibleToAll
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -14798,7 +14747,27 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
         org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 80
+    - line: 83
+      method: permitsWithoutCalling
+      methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.access.HandlerGatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGatesTest]/[nested-class:Without_calling]/[method:by_default_a_gate_reveals_to_whom_it_permits()]
+      killingTestClass: org.jwcarman.clew.engine.access.HandlerGatesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.completion.CompletionRegistryTest]
+    - line: 83
+      method: permitsWithoutCalling
+      methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.access.HandlerGatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGatesTest]/[nested-class:Without_calling]/[method:by_default_a_gate_reveals_to_whom_it_permits()]
+      killingTestClass: org.jwcarman.clew.engine.access.HandlerGatesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.completion.CompletionRegistryTest]
+    - line: 95
       method: admits
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -14813,7 +14782,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 80
+    - line: 95
       method: admits
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -14830,7 +14799,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolValidationTest]
   - name: org.jwcarman.clew.engine.access.HandlerGate$1
     mutants:
-    - line: 38
+    - line: 40
       method: visibleToAll
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -14847,7 +14816,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
         org.jwcarman.clew.engine.tool.ToolRegistryTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 43
+    - line: 45
       method: permits
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -14863,9 +14832,9 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 48
+    - line: 50
       method: invoke
-      methodDesc: (Lorg/jwcarman/clew/engine/access/GatedCall;Ljava/util/function/Supplier;)Ljava/lang/Object;
+      methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;ZLjava/util/function/Supplier;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [5]
       status: KILLED
@@ -14876,7 +14845,7 @@ files:
   classes:
   - name: org.jwcarman.clew.engine.handler.HandlerInvoker
     mutants:
-    - line: 80
+    - line: 79
       method: <init>
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;Lorg/jwcarman/clew/engine/handler/ArgumentResolver;Lorg/jwcarman/clew/engine/access/HandlerGate;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -14897,7 +14866,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
         org.jwcarman.clew.engine.tool.ToolRegistryTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
         org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 80
+    - line: 79
       method: <init>
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;Lorg/jwcarman/clew/engine/handler/ArgumentResolver;Lorg/jwcarman/clew/engine/access/HandlerGate;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -14916,7 +14885,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
         org.jwcarman.clew.engine.tool.ToolRegistryTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
         org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 88
+    - line: 87
       method: gateInterceptor
       methodDesc: (Lorg/jwcarman/clew/engine/access/HandlerGate;)Lorg/jwcarman/methodical/MethodInterceptor;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -14929,7 +14898,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 91
+    - line: 90
       method: lambda$gateInterceptor$0
       methodDesc: (Lorg/jwcarman/clew/engine/access/HandlerGate;Lorg/jwcarman/methodical/MethodInvocation;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -14940,7 +14909,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 91
+    - line: 90
       method: lambda$gateInterceptor$0
       methodDesc: (Lorg/jwcarman/clew/engine/access/HandlerGate;Lorg/jwcarman/methodical/MethodInvocation;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -14951,7 +14920,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 92
+    - line: 91
       method: lambda$gateInterceptor$0
       methodDesc: (Lorg/jwcarman/clew/engine/access/HandlerGate;Lorg/jwcarman/methodical/MethodInvocation;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -14962,29 +14931,29 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 92
+    - line: 91
       method: lambda$gateInterceptor$0
       methodDesc: (Lorg/jwcarman/clew/engine/access/HandlerGate;Lorg/jwcarman/methodical/MethodInvocation;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [31]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:closed_gate_sees_bound_arguments()]
+      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:a_task_run_context_marks_the_call_as_a_task_run()]
       killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 93
+    - line: 92
       method: lambda$gateInterceptor$0
       methodDesc: (Lorg/jwcarman/clew/engine/access/HandlerGate;Lorg/jwcarman/methodical/MethodInvocation;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [71]
+      indexes: [52]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:closed_gate_sees_bound_arguments()]
-      killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
+      killingTest: org.jwcarman.clew.engine.access.HandlerGatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGatesTest]/[nested-class:Completion]/[method:completion_needs_a_visible_ref_and_its_own_grant()]
+      killingTestClass: org.jwcarman.clew.engine.access.HandlerGatesTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 110
+    - line: 102
       method: withGate
       methodDesc: (Lorg/jwcarman/clew/engine/access/HandlerGate;)Lorg/jwcarman/clew/engine/handler/HandlerInvoker;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -14997,7 +14966,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 115
+    - line: 107
       method: gate
       methodDesc: ()Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -15014,7 +14983,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
         org.jwcarman.clew.engine.tool.ToolRegistryTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 123
+    - line: 115
       method: permits
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -15023,10 +14992,9 @@ files:
       killingTest: org.jwcarman.clew.engine.access.HandlerGateTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGateTest]/[nested-class:Closed_gate]/[method:permits_asks_the_gate()]
       killingTestClass: org.jwcarman.clew.engine.access.HandlerGateTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.completion.CompletionRegistryTest,
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 123
+    - line: 115
       method: permits
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -15035,10 +15003,29 @@ files:
       killingTest: org.jwcarman.clew.engine.access.HandlerGatesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.access.HandlerGatesTest]/[nested-class:Lists]/[method:a_caller_who_may_use_nothing_gets_an_empty_list()]
       killingTestClass: org.jwcarman.clew.engine.access.HandlerGatesTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.completion.CompletionRegistryTest,
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 132
+    - line: 124
+      method: permitsWithoutCalling
+      methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.completion.CompletionRegistryTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.completion.CompletionRegistryTest]/[nested-class:Arguments_visible_to_a_caller]/[method:are_the_variables_of_a_template()]
+      killingTestClass: org.jwcarman.clew.engine.completion.CompletionRegistryTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.completion.CompletionRegistryTest]
+    - line: 124
+      method: permitsWithoutCalling
+      methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.completion.CompletionHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.completion.CompletionHandlersTest]/[nested-class:Rejecting]/[method:a_hidden_prompt_is_completed_as_unknown()]
+      killingTestClass: org.jwcarman.clew.engine.completion.CompletionHandlersTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.completion.CompletionRegistryTest]
+    - line: 133
       method: admits
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -15054,7 +15041,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 132
+    - line: 133
       method: admits
       methodDesc: (Lorg/jwcarman/clew/api/ClewIdentity;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -15069,7 +15056,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 145
+    - line: 146
       method: invoke
       methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/api/ClewContext;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -16106,16 +16093,15 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest]/[nested-class:Primitives_cannot_be_nullable]/[method:a_nullable_primitive_parameter_fails_startup_naming_the_tool_and_parameter()]
       killingTestClass: org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.completion.CompletionSignatureTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.handler.StringSourcedTest, org.jwcarman.clew.engine.prompt.PromptSignatureTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest,
-        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaAnnotationsTest, org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolSignatureTest,
-        org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.completion.CompletionSignatureTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.handler.StringSourcedTest,
+        org.jwcarman.clew.engine.prompt.PromptSignatureTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaAnnotationsTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 201
       method: parameter
       methodDesc: (Ljava/lang/reflect/Parameter;ILorg/jwcarman/clew/engine/handler/HandlerMethod$Subject;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/handler/HandlerParameter;
@@ -16558,14 +16544,13 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerMethodTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerMethodTest]/[nested-class:Validation]/[method:duplicate_parameter_names_are_rejected_naming_the_name_and_positions()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerMethodTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionSignatureTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.handler.HandlerMethodTest, org.jwcarman.clew.engine.handler.StringSourcedTest,
-        org.jwcarman.clew.engine.prompt.PromptSignatureTest, org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest,
-        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.RegisteredToolTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSignatureTest,
-        org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionSignatureTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.handler.HandlerMethodTest,
+        org.jwcarman.clew.engine.handler.StringSourcedTest, org.jwcarman.clew.engine.prompt.PromptSignatureTest,
+        org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
+        org.jwcarman.clew.engine.tool.RegisteredToolTest, org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest,
+        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 244
       method: parameterName
       methodDesc: (Ljava/lang/reflect/Parameter;ILorg/jwcarman/clew/api/ClewParam;Lorg/jwcarman/clew/engine/handler/HandlerMethod$Subject;)Ljava/lang/String;
@@ -16574,7 +16559,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.HandlerMethodTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.HandlerMethodTest]/[nested-class:Validation]/[method:duplicate_parameter_names_are_rejected_naming_the_name_and_positions()]
       killingTestClass: org.jwcarman.clew.engine.handler.HandlerMethodTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.completion.CompletionSignatureTest,
+      coveringTestClasses: [org.jwcarman.clew.engine.completion.CompletionSignatureTest,
         org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.handler.HandlerMethodTest,
         org.jwcarman.clew.engine.prompt.PromptSignatureTest, org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest,
         org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest]
@@ -22307,16 +22292,15 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.NullabilityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.NullabilityTest]/[nested-class:Parameters]/[method:a_primitive_and_an_unannotated_reference_are_not_nullable()]
       killingTestClass: org.jwcarman.clew.engine.handler.NullabilityTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.completion.CompletionSignatureTest,
-        org.jwcarman.clew.engine.handler.ArgumentKindsTest, org.jwcarman.clew.engine.handler.HandlerInvokerTest,
-        org.jwcarman.clew.engine.handler.NullabilityTest, org.jwcarman.clew.engine.handler.StringSourcedTest,
-        org.jwcarman.clew.engine.prompt.PromptSignatureTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest, org.jwcarman.clew.engine.tool.CustomInputSchemaTest,
-        org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaAnnotationsTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest, org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest,
-        org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest, org.jwcarman.clew.engine.tool.ToolSignatureTest,
-        org.jwcarman.clew.engine.tool.ToolValidationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.completion.CompletionHandlersTest,
+        org.jwcarman.clew.engine.completion.CompletionSignatureTest, org.jwcarman.clew.engine.handler.ArgumentKindsTest,
+        org.jwcarman.clew.engine.handler.HandlerInvokerTest, org.jwcarman.clew.engine.handler.NullabilityTest,
+        org.jwcarman.clew.engine.handler.StringSourcedTest, org.jwcarman.clew.engine.prompt.PromptSignatureTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest,
+        org.jwcarman.clew.engine.tool.CustomInputSchemaTest, org.jwcarman.clew.engine.tool.ToolHandlersTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaAnnotationsTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
+        org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
     - line: 111
       method: isNullable
       methodDesc: (Ljava/lang/reflect/Parameter;)Z
@@ -38781,7 +38765,7 @@ files:
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [24]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Heartbeat_and_cancel]/[method:the_heartbeat_runs_every_interval_and_renews_the_lease()]
+      killingTest: org.jwcarman.clew.engine.task.TaskRunnerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.task.TaskRunnerTest]/[nested-class:Closing]/[method:close_releases_the_lease_a_lost_reply_stored()]
       killingTestClass: org.jwcarman.clew.engine.task.TaskRunnerTest
       coveringTestClasses: [org.jwcarman.clew.engine.task.TaskRunnerTest]
     - line: 947
