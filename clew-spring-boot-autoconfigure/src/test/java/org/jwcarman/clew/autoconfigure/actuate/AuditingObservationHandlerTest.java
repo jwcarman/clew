@@ -225,7 +225,10 @@ class AuditingObservationHandlerTest {
     @Test
     void a_cancelled_call_is_incomplete() {
       runner.run(context -> {
-        assertThat(sendUnanswered(context, ALICE, new Responses(), "cancelled")).isEmpty();
+        Responses cancelled = new Responses();
+        cancelled.cancelRequested = true;
+
+        assertThat(sendUnanswered(context, ALICE, cancelled, "cancelled")).isEmpty();
 
         assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
             .containsEntry("name", "cancelled")
@@ -249,7 +252,7 @@ class AuditingObservationHandlerTest {
     }
 
     @Test
-    void an_escaping_error_is_outcome_incomplete() {
+    void a_virtual_machine_error_is_audited_as_the_internal_error_it_was_answered_with() {
       runner.run(context -> {
         assertThatThrownBy(
                 () -> send(context, ALICE, PLAIN, "tools/call", "{\"name\":\"overflow\"}"))
@@ -257,8 +260,8 @@ class AuditingObservationHandlerTest {
 
         assertThat(single(context, ClewAuditEvents.TOOL_CALL).getData())
             .containsEntry("name", "overflow")
-            .containsEntry("outcome", "incomplete")
-            .doesNotContainKey("code");
+            .containsEntry("outcome", "error")
+            .containsEntry("code", -32603);
       });
     }
 
@@ -477,8 +480,9 @@ class AuditingObservationHandlerTest {
   }
 
   /**
-   * Calls the tool {@code name}, which the engine leaves unanswered, and returns what was sent;
-   * clears the interrupt the engine re-asserts on this thread.
+   * Calls the tool {@code name}, which the engine leaves unanswered because {@code sink} reports
+   * its transport's cancel, and returns what was sent; clears the interrupt the engine re-asserts
+   * on this thread.
    */
   private static List<JsonRpcResponse> sendUnanswered(
       AssertableApplicationContext context, ClewIdentity identity, Responses sink, String name) {

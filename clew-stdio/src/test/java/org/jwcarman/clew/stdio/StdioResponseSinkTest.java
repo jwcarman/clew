@@ -16,7 +16,6 @@
 package org.jwcarman.clew.stdio;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -43,23 +42,21 @@ class StdioResponseSinkTest {
       new StdioResponseSink(new LineWriter(out, WIRE), new JsonRpcCodec(WIRE), cancelled);
 
   @Test
-  void nothing_may_follow_the_response() {
+  void each_notification_and_the_response_is_a_line() {
+    sink.notify(NOTIFICATION);
     sink.respond(RESULT);
 
-    assertThatThrownBy(() -> sink.respond(RESULT)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> sink.notify(NOTIFICATION)).isInstanceOf(IllegalStateException.class);
-    assertThat(out.lines()).hasSize(1);
+    assertThat(out.lines()).hasSize(2);
   }
 
   @Test
-  void a_cancelled_request_writes_nothing_but_counts_as_answered() {
+  void a_cancelled_request_writes_nothing() {
     cancelled.set(true);
 
     sink.notify(NOTIFICATION);
     sink.respond(RESULT);
 
     assertThat(sink.cancelRequested()).isTrue();
-    assertThat(sink.responded()).isTrue();
     assertThat(out.lines()).isEmpty();
   }
 }

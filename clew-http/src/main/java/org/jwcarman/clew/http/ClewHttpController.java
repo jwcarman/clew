@@ -34,7 +34,6 @@ import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ProtocolVersions;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
-import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -44,7 +43,6 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -60,21 +58,23 @@ import tools.jackson.databind.JsonNode;
  * Serves MCP's Streamable HTTP transport: {@code POST} of one JSON-RPC message to the endpoint.
  *
  * <p>Each request runs on its own virtual thread, named {@code clew-request-N} and carrying a
- * context-propagation snapshot of the servlet thread, while the servlet thread returns at once with
- * a {@link DeferredResult}. The handler's thread never touches the servlet response: its first
- * output completes the {@code DeferredResult} with a {@link ResponseEntity} that carries the
- * status, the headers and a {@link ResponseBodyEmitter}, so Spring writes status and headers on a
- * container thread and the handler's thread only sends body text through the emitter. Whether the
- * response is plain JSON or an event stream is decided then. Before that hand-over, the {@code
+ * context-propagation snapshot of the servlet thread but none of its inheritable thread-locals,
+ * while the servlet thread returns at once with a {@link DeferredResult}. The engine sends the
+ * request's one response. The handler's thread never touches the servlet response: its first output
+ * completes the {@code DeferredResult} with a {@link ResponseEntity} that carries the status, the
+ * headers and a {@link ResponseBodyEmitter}, so Spring writes status and headers on a container
+ * thread and the handler's thread only sends body text through the emitter. Whether the response is
+ * plain JSON or an event stream is decided then. Before that hand-over, the {@code
  * DeferredResult}'s timeout (the request timed out) and error callbacks end the request; after it,
  * the emitter's completion, timeout and error callbacks do. Either way they interrupt the handler
  * thread and never write. {@code GET} and {@code DELETE} get Spring's 405 with {@code Allow: POST};
  * session and resumption headers are ignored.
  *
  * <p>A plain call is cancelled only by its own exchange ending early: the client disconnects, the
- * exchange fails, or {@code clew.http.request-timeout} passes. A {@code notifications/cancelled} is
- * accepted with 202 like any other notification and does not touch the running call. The caller's
- * identity is what the {@link ClewIdentityResolver} makes of the servlet request.
+ * exchange fails, or {@code clew.http.request-timeout} passes. A notification whose headers pass is
+ * answered with 202 on the servlet thread and logged at DEBUG; a {@code notifications/cancelled}
+ * does not touch the running call. The caller's identity is what the {@link ClewIdentityResolver}
+ * makes of the servlet request.
  */
 @Controller
 @RequestMapping("${clew.http.path:/mcp}")
@@ -92,21 +92,10 @@ public class ClewHttpController {
   private final ClewIdentityResolver identities;
   private final HeaderValidator headerValidator = new HeaderValidator();
   private final ContextSnapshotFactory snapshots = ContextSnapshotFactory.builder().build();
-  private final ThreadFactory threads = Thread.ofVirtual().name("clew-request-", 0).factory();
+  private final ThreadFactory threads =
+      Thread.ofVirtual().name("clew-request-", 0).inheritInheritableThreadLocals(false).factory();
 
-  /**
-   * Creates a controller that serves the engine, taking the caller's identity from the servlet
-   * request's user principal ({@link ClewIdentityResolver#fromUserPrincipal()}).
-   */
-  public ClewHttpController(ClewEngine engine, JsonRpcCodec codec, ClewHttpSettings settings) {
-    this(engine, codec, settings, ClewIdentityResolver.fromUserPrincipal());
-  }
-
-  /**
-   * Creates a controller that serves the engine, resolving each caller with {@code identities}.
-   * Spring uses this constructor when it builds the controller.
-   */
-  @Autowired
+  /** Creates a controller that serves the engine, resolving each caller with {@code identities}. */
   public ClewHttpController(
       ClewEngine engine,
       JsonRpcCodec codec,
@@ -146,41 +135,34 @@ public class ClewHttpController {
       return writeError(response, HttpServletResponse.SC_BAD_REQUEST, null, e);
     }
     // Every rejection before dispatch is 400, whatever its JSON-RPC code.
-    RequestContext context;
     try {
       headerValidator.validate(headers, message);
-      context =
-          contextOf(message, headers)
-              .withIdentity(identityOf(request))
-              .withParamHeaders(headerValidator.paramHeaders(headers));
+      // The header's version comes first, so an older client always gets the supported list to
+      // negotiate with.
+      ProtocolVersions.requireSupported(headers.getFirst(HeaderValidator.PROTOCOL_VERSION_HEADER));
     } catch (JsonRpcException e) {
       return writeError(response, HttpServletResponse.SC_BAD_REQUEST, idOf(message), e);
     }
     return switch (message) {
-      case JsonRpcRequest r -> startRequest(r, context);
-      case JsonRpcNotification n -> acceptNotification(n, context, response);
+      case JsonRpcRequest r -> startRequest(r, headers, request, response);
+      case JsonRpcNotification n -> acceptNotification(n, response);
       // HeaderValidator has already rejected a response.
       case JsonRpcResponse _ -> throw new IllegalStateException(RESPONSE_NOT_ACCEPTED);
     };
   }
 
   /**
-   * Returns the context of a message whose headers passed. The {@code MCP-Protocol-Version} header
-   * must name a supported version first, so an older client always gets the supported list to
-   * negotiate with; then a request's {@code _meta} is validated, while a notification, which
-   * carries no {@code _meta} version, takes the header's.
-   *
-   * @throws JsonRpcException.ProtocolError if the header's version is unsupported
-   * @throws JsonRpcException.InvalidParams if a request's {@code _meta} is missing or invalid
+   * Answers a notification whose headers passed with 202 on the servlet thread. Nothing in a
+   * notification needs the server, {@code notifications/cancelled} included: a plain call is
+   * cancelled only by its own exchange ending.
    */
-  private static RequestContext contextOf(JsonRpcMessage message, HttpHeaders headers) {
-    String version = headers.getFirst(HeaderValidator.PROTOCOL_VERSION_HEADER);
-    ProtocolVersions.requireSupported(version);
-    return switch (message) {
-      case JsonRpcRequest r -> RequestContext.of(RequestMeta.parse(r.params()));
-      case JsonRpcNotification _ -> RequestContext.of(RequestMeta.notification(version));
-      case JsonRpcResponse _ -> throw new IllegalStateException(RESPONSE_NOT_ACCEPTED);
-    };
+  private static DeferredResult<ResponseEntity<ResponseBodyEmitter>> acceptNotification(
+      JsonRpcNotification notification, HttpServletResponse response) {
+    if (LOG.isDebugEnabled()) {
+      LOG.debug("Ignoring notification {}", LogSafe.clientString(notification.method()));
+    }
+    response.setStatus(HttpServletResponse.SC_ACCEPTED);
+    return null;
   }
 
   /**
@@ -211,12 +193,30 @@ public class ClewHttpController {
     return bytes.length > limit ? Optional.empty() : Optional.of(bytes);
   }
 
+  /**
+   * Starts a request whose headers passed, once its {@code _meta} is valid and its caller resolved.
+   *
+   * @throws IllegalStateException if the identity resolver returned null
+   */
   private DeferredResult<ResponseEntity<ResponseBodyEmitter>> startRequest(
-      JsonRpcRequest request, RequestContext context) {
+      JsonRpcRequest request,
+      HttpHeaders headers,
+      HttpServletRequest servletRequest,
+      HttpServletResponse response)
+      throws IOException {
+    RequestContext context;
+    try {
+      context =
+          RequestContext.of(RequestMeta.parse(request.params()))
+              .withIdentity(identityOf(servletRequest))
+              .withParamHeaders(headerValidator.paramHeaders(headers));
+    } catch (JsonRpcException e) {
+      return writeError(response, HttpServletResponse.SC_BAD_REQUEST, request.id(), e);
+    }
     long startNanos = System.nanoTime();
     Duration timeout = settings.requestTimeout();
     // Spring reads a timeout of 0 as none, so a nonzero timeout is at least 1 ms.
-    long timeoutMillis = timeout.isZero() ? 0L : Math.max(1L, timeout.toMillis());
+    long timeoutMillis = timeout.isZero() ? 0L : Math.max(1L, HttpResponseSink.millisOf(timeout));
     RequestLifecycle lifecycle = new RequestLifecycle();
     DeferredResult<ResponseEntity<ResponseBodyEmitter>> result =
         new DeferredResult<>(timeoutMillis);
@@ -242,67 +242,22 @@ public class ClewHttpController {
     threads.newThread(snapshots.captureAll().wrap(task)).start();
   }
 
+  /**
+   * Runs the request on its own thread. The engine sends its one response; the exchange is then
+   * completed, however the engine returned.
+   */
   private void run(
       JsonRpcRequest request,
       RequestContext context,
       HttpResponseSink sink,
       RequestLifecycle lifecycle) {
     lifecycle.bind();
-    Throwable failure = null;
     try {
       engine.handle(request, context, sink);
-    } catch (Error e) {
-      // A tool's Error (an assertion, OutOfMemoryError, a linkage failure) arrives here by design.
-      failure = e;
-      LOG.error("Request {} failed with an Error", LogSafe.clientString(request.method()), e);
-    } catch (RuntimeException e) {
-      failure = e;
-      LOG.error(
-          "Request {} failed with an exception the engine did not handle",
-          LogSafe.clientString(request.method()),
-          e);
     } finally {
       lifecycle.finish();
-    }
-    if (failure != null) {
-      sink.abort(engine.withServerInfo(internalError(request.id())));
-    } else if (!sink.responded() && !lifecycle.isClosed()) {
-      // The engine sends nothing for a request it judges cancelled, but only the transport knows
-      // whether the client really went away. It is still here, so answer it rather than end the
-      // exchange with an empty body. The interrupt that misled the engine no longer matters.
-      Thread.interrupted();
-      LOG.warn(
-          "Request {} ended without a response while its client was still connected; sent an"
-              + " internal error",
-          LogSafe.clientString(request.method()));
-      sink.abort(engine.withServerInfo(internalError(request.id())));
-    } else {
       sink.complete();
     }
-    if (failure instanceof VirtualMachineError fatal) {
-      throw fatal;
-    }
-  }
-
-  private DeferredResult<ResponseEntity<ResponseBodyEmitter>> acceptNotification(
-      JsonRpcNotification notification, RequestContext context, HttpServletResponse response) {
-    start(() -> runNotification(notification, context));
-    response.setStatus(HttpServletResponse.SC_ACCEPTED);
-    return null;
-  }
-
-  private void runNotification(JsonRpcNotification notification, RequestContext context) {
-    try {
-      engine.handleNotification(notification, context);
-    } catch (VirtualMachineError fatal) {
-      throw fatal;
-    } catch (RuntimeException | Error e) {
-      LOG.error("Notification {} failed", LogSafe.clientString(notification.method()), e);
-    }
-  }
-
-  private static JsonRpcError internalError(JsonNode id) {
-    return new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
   }
 
   private static DeferredResult<ResponseEntity<ResponseBodyEmitter>> reject(

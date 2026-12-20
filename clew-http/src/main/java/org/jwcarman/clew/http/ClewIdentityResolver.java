@@ -16,6 +16,8 @@
 package org.jwcarman.clew.http;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.security.Principal;
+import java.util.Map;
 import org.jwcarman.clew.api.ClewIdentity;
 
 /**
@@ -46,11 +48,16 @@ public interface ClewIdentityResolver {
 
   /**
    * Returns the default resolver: anonymous without a user principal, otherwise the principal's
-   * name as the subject, with no issuer and no claims.
+   * name as the subject, with no issuer and no claims, so that its key is {@code [null,"<name>"]}.
    *
    * @return the default resolver
    */
   static ClewIdentityResolver fromUserPrincipal() {
-    return PrincipalIdentityResolver.INSTANCE;
+    return request -> {
+      Principal principal = request.getUserPrincipal();
+      return principal == null
+          ? ClewIdentity.ANONYMOUS
+          : new ClewIdentity(null, principal.getName(), Map.of());
+    };
   }
 }

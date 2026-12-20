@@ -239,7 +239,7 @@ class ObservationTest {
     }
 
     @Test
-    void an_escaping_error_propagates_unchanged_and_the_observation_is_stopped() {
+    void a_virtual_machine_error_is_answered_recorded_and_rethrown_unchanged() {
       ObservedServer server = server(TestObservationRegistry.create());
       server.methods.register(
           "test/error",
@@ -255,8 +255,9 @@ class ObservationTest {
 
       // last() reads the stopped contexts: the observation was stopped on the way out.
       ClewRequestObservationContext context = last(server);
-      assertThat(context.isResponded()).isFalse();
-      assertThat(low(context, "rpc.response.status_code")).isEqualTo("none");
+      assertThat(context.isResponded()).isTrue();
+      assertThat(low(context, "rpc.response.status_code")).isEqualTo("-32603");
+      assertThat(context.getError()).isExactlyInstanceOf(StackOverflowError.class);
     }
 
     @Test
@@ -268,6 +269,7 @@ class ObservationTest {
             throw new IllegalStateException(new InterruptedException("cancelled"));
           });
       RecordingSink sink = new RecordingSink();
+      sink.cancelByTransport();
 
       try {
         server.engine.handle(

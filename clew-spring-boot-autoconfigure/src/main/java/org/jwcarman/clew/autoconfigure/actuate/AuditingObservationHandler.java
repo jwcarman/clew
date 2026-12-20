@@ -82,8 +82,7 @@ public final class AuditingObservationHandler
       data.put(ClewAuditEvents.OUTCOME, ClewAuditEvents.ERROR);
       data.put(ClewAuditEvents.CODE, request.getErrorCode());
     } else if (!request.isResponded()) {
-      // Cancelled, disconnected, or an Error escaped the engine: the handler may have run, but
-      // nobody was told it succeeded.
+      // Cancelled or disconnected: the handler may have run, but nobody was told it succeeded.
       data.put(ClewAuditEvents.OUTCOME, ClewAuditEvents.INCOMPLETE);
     } else if (request.isError()) {
       data.put(ClewAuditEvents.OUTCOME, ClewAuditEvents.TOOL_ERROR);

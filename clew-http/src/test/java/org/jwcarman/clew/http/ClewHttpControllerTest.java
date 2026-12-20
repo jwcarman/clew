@@ -25,7 +25,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
 import io.micrometer.context.ContextRegistry;
@@ -33,7 +32,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,11 +72,22 @@ class ClewHttpControllerTest {
   private Level originalLevel;
   private boolean originalAdditive;
 
+  private static final int MAX_BYTES = TestEngines.SETTINGS.maxRequestBytes();
+  private static final ClewHttpSettings DEFAULTS = TestEngines.SETTINGS;
+
+  /** Set on the servlet thread; a request thread must not inherit it. */
+  private static final InheritableThreadLocal<String> INHERITED = new InheritableThreadLocal<>();
+
   private static ClewHttpSettings withOrigins(String... origins) {
-    return new ClewHttpSettings(
-        List.of(origins),
-        ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES,
-        ClewHttpSettings.DEFAULT_REQUEST_TIMEOUT);
+    return new ClewHttpSettings(List.of(origins), MAX_BYTES, Duration.ofMinutes(5));
+  }
+
+  private static ClewHttpController controller(ClewEngine engine, ClewHttpSettings settings) {
+    return new ClewHttpController(
+        engine,
+        new JsonRpcCodec(TestEngines.JSON),
+        settings,
+        ClewIdentityResolver.fromUserPrincipal());
   }
 
   @BeforeEach
@@ -99,11 +108,11 @@ class ClewHttpControllerTest {
   }
 
   private MockMvc mvc(ClewHttpSettings settings) {
-    return MockMvcBuilders.standaloneSetup(new ClewHttpController(engine, codec, settings)).build();
+    return MockMvcBuilders.standaloneSetup(controller(engine, settings)).build();
   }
 
   private MockMvc mvc() {
-    return mvc(ClewHttpSettings.defaults());
+    return mvc(DEFAULTS);
   }
 
   private static String meta(String version) {
@@ -238,13 +247,23 @@ class ClewHttpControllerTest {
     }
 
     @Test
-    void notification_gets_202_and_no_body() throws Exception {
+    void a_notification_is_accepted_with_202() throws Exception {
       String body = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
+
+      controllerLogger.setLevel(Level.DEBUG);
 
       MockHttpServletResponse response = exchange(mcp("notifications/initialized", body));
 
       assertThat(response.getStatus()).isEqualTo(202);
       assertThat(response.getContentAsString()).isEmpty();
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo("Ignoring notification notifications/initialized");
+            assertThat(event.getThreadName()).isEqualTo(Thread.currentThread().getName());
+          });
     }
 
     @Test
@@ -352,8 +371,7 @@ class ClewHttpControllerTest {
     private final JsonNode info = TestEngines.JSON.createObjectNode().put("name", "demo");
 
     private MockMvc stamping() {
-      return MockMvcBuilders.standaloneSetup(
-              new ClewHttpController(TestEngines.create(info), codec, ClewHttpSettings.defaults()))
+      return MockMvcBuilders.standaloneSetup(controller(TestEngines.create(info), DEFAULTS))
           .build();
     }
 
@@ -539,8 +557,7 @@ class ClewHttpControllerTest {
     }
 
     @Test
-    void notification_with_unsupported_version_header_is_400_unsupported_version()
-        throws Exception {
+    void a_notification_with_an_invalid_protocol_version_header_is_refused() throws Exception {
       String notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\"}";
 
       MockHttpServletResponse response =
@@ -858,47 +875,22 @@ class ClewHttpControllerTest {
     }
 
     @Test
-    void a_registered_thread_local_reaches_the_engine_for_a_notification() throws Exception {
-      Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
-      CallerRecorder recorder = new CallerRecorder();
-      Level level = engineLogger.getLevel();
-      boolean additive = engineLogger.isAdditive();
-      engineLogger.setLevel(Level.DEBUG);
-      engineLogger.setAdditive(false);
-      recorder.start();
-      engineLogger.addAppender(recorder);
+    void a_request_thread_does_not_inherit_inheritable_thread_locals() throws Exception {
+      ClewEngine inheriting =
+          TestEngines.create(methods ->
+              methods.register(
+                  "test/inherited",
+                  (params, ctx, sink) ->
+                      TestEngines.JSON.createObjectNode().put("inherited", INHERITED.get())));
+      INHERITED.set("from the servlet thread");
       try {
-        TestEngines.CALLER.set("ada");
-        String notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller(inheriting, DEFAULTS)).build();
 
-        MockHttpServletResponse response = exchange(mcp("notifications/initialized", notification));
+        MockHttpServletResponse response = exchange(mvc, call("test/inherited"));
 
-        assertThat(response.getStatus()).isEqualTo(202);
-        assertThat(recorder.handled.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(recorder.seen).startsWith("ada on clew-request-");
+        assertThat(body(response).path("result").path("inherited").isNull()).isTrue();
       } finally {
-        engineLogger.detachAppender(recorder);
-        engineLogger.setLevel(level);
-        engineLogger.setAdditive(additive);
-        recorder.stop();
-      }
-    }
-  }
-
-  /**
-   * Records the propagated caller and the thread the engine logs from while it handles a
-   * notification: the engine ignores notifications, so its DEBUG line is the only observable step.
-   */
-  private static final class CallerRecorder extends AppenderBase<ILoggingEvent> {
-
-    private final CountDownLatch handled = new CountDownLatch(1);
-    private volatile String seen;
-
-    @Override
-    protected void append(ILoggingEvent event) {
-      if (event.getFormattedMessage().startsWith("Ignoring notification")) {
-        seen = TestEngines.CALLER.get() + " on " + Thread.currentThread().getName();
-        handled.countDown();
+        INHERITED.remove();
       }
     }
   }
@@ -937,8 +929,7 @@ class ClewHttpControllerTest {
     void a_tool_sees_the_identity_the_resolver_returned() throws Exception {
       MockMvc mvc =
           MockMvcBuilders.standaloneSetup(
-                  new ClewHttpController(
-                      engine, codec, ClewHttpSettings.defaults(), request -> resolved))
+                  new ClewHttpController(engine, codec, DEFAULTS, request -> resolved))
               .build();
 
       assertThat(whoIs(mvc, tool("who_is"))).isEqualTo(resolved + " " + resolved.claims());
@@ -948,8 +939,7 @@ class ClewHttpControllerTest {
     void the_engine_keys_on_the_resolved_identity() throws Exception {
       MockMvc mvc =
           MockMvcBuilders.standaloneSetup(
-                  new ClewHttpController(
-                      engine, codec, ClewHttpSettings.defaults(), request -> resolved))
+                  new ClewHttpController(engine, codec, DEFAULTS, request -> resolved))
               .build();
 
       MockHttpServletResponse response = exchange(mvc, call("test/principal"));
@@ -976,7 +966,7 @@ class ClewHttpControllerTest {
       request.setContent(requestBody("tools/list", META).getBytes(StandardCharsets.UTF_8));
       MockHttpServletResponse response = new MockHttpServletResponse();
       ClewHttpController controller =
-          new ClewHttpController(engine, codec, ClewHttpSettings.defaults(), ignored -> null);
+          new ClewHttpController(engine, codec, DEFAULTS, ignored -> null);
 
       assertThatThrownBy(() -> controller.post(headers, request, response))
           .isExactlyInstanceOf(IllegalStateException.class)
@@ -1023,8 +1013,7 @@ class ClewHttpControllerTest {
       request.setContent(requestBody("tools/list", META).getBytes(StandardCharsets.UTF_8));
       MockHttpServletResponse response = new MockHttpServletResponse();
       ClewHttpController controller =
-          new ClewHttpController(
-              engine, codec, new ClewHttpSettings(List.of(), 64, Duration.ofMinutes(1)));
+          controller(engine, new ClewHttpSettings(List.of(), 64, Duration.ofMinutes(1)));
 
       controller.post(headers, request, response);
 
@@ -1046,18 +1035,16 @@ class ClewHttpControllerTest {
   class Failures {
 
     @Test
-    void an_error_escaping_the_engine_still_gets_a_terminal_response() throws Exception {
+    void an_error_thrown_by_a_handler_still_gets_a_terminal_response() throws Exception {
       MockHttpServletResponse response = exchange(call("test/error"));
 
       assertThat(response.getStatus()).isEqualTo(200);
       assertThat(body(response).path("error").path("code").asInt())
           .isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(logs.list)
-          .anySatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
     }
 
     @Test
-    void an_error_thrown_by_a_tool_takes_the_transports_error_path() throws Exception {
+    void an_error_thrown_by_a_tool_gets_an_internal_error_with_its_id() throws Exception {
       MockHttpServletResponse response = exchange(tool("fails_assertion"));
 
       assertThat(body(response).path("id").asInt()).isEqualTo(1);
@@ -1065,33 +1052,7 @@ class ClewHttpControllerTest {
           .isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(body(response).path("error").path("message").asString())
           .isEqualTo("Internal error");
-      assertThat(logs.list)
-          .singleElement()
-          .satisfies(event -> {
-            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
-            assertThat(event.getFormattedMessage())
-                .isEqualTo("Request tools/call failed with an Error");
-            assertThat(event.getThrowableProxy().getClassName())
-                .isEqualTo(AssertionError.class.getName());
-          });
-    }
-
-    @Test
-    void an_engine_that_returns_without_responding_to_a_connected_client_gets_an_internal_error()
-        throws Exception {
-      MockHttpServletResponse response = exchange(tool("stray_interrupt"));
-
-      assertThat(response.getStatus()).isEqualTo(200);
-      assertThat(response.getContentType()).startsWith("application/json");
-      assertThat(body(response).path("id").asInt()).isEqualTo(1);
-      assertThat(body(response).path("error").path("code").asInt())
-          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(logs.list)
-          .singleElement()
-          .satisfies(event -> {
-            assertThat(event.getLevel()).isEqualTo(Level.WARN);
-            assertThat(event.getFormattedMessage()).contains("tools/call");
-          });
+      assertThat(logs.list).isEmpty();
     }
   }
 
@@ -1100,9 +1061,7 @@ class ClewHttpControllerTest {
 
     @Test
     void a_zero_timeout_means_no_timeout_and_the_call_completes() throws Exception {
-      ClewHttpSettings noTimeout =
-          new ClewHttpSettings(
-              List.of(), ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES, Duration.ZERO);
+      ClewHttpSettings noTimeout = new ClewHttpSettings(List.of(), MAX_BYTES, Duration.ZERO);
 
       MockHttpServletResponse response = exchange(mvc(noTimeout), greet());
 

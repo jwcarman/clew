@@ -17,10 +17,6 @@ package org.jwcarman.clew.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.ServletOutputStream;
@@ -52,7 +48,6 @@ import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.model.server.ProtocolVersion;
-import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -303,7 +298,8 @@ class ResponseThreadingIT {
 
     @Bean
     ClewHttpController controller(ClewEngine engine, JsonRpcCodec codec) {
-      return new ClewHttpController(engine, codec, ClewHttpSettings.defaults());
+      return new ClewHttpController(
+          engine, codec, TestEngines.SETTINGS, ClewIdentityResolver.fromUserPrincipal());
     }
 
     @Bean
@@ -325,27 +321,15 @@ class ResponseThreadingIT {
           .connectTimeout(Duration.ofSeconds(5))
           .build();
 
-  private final Logger controllerLogger =
-      (Logger) LoggerFactory.getLogger(ClewHttpController.class);
-  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
-  private boolean originalAdditive;
-
   @BeforeEach
   void reset() {
     WRITES.clear();
     STREAM_INTERRUPTED.set(false);
     TestEngines.SWITCHED_TO_SSE.set(new CountDownLatch(1));
-    originalAdditive = controllerLogger.isAdditive();
-    controllerLogger.setAdditive(false);
-    logs.start();
-    controllerLogger.addAppender(logs);
   }
 
   @AfterEach
-  void restore_controller_logging() {
-    controllerLogger.detachAppender(logs);
-    controllerLogger.setAdditive(originalAdditive);
-    logs.stop();
+  void close_client() {
     client.close();
   }
 
@@ -423,14 +407,11 @@ class ResponseThreadingIT {
     }
 
     @Test
-    void abort_after_unexpected_failure_sets_headers_on_a_container_thread() throws Exception {
+    void the_internal_error_for_an_error_sets_headers_on_a_container_thread() throws Exception {
       HttpResponse<String> response = post("test/error");
 
       assertThat(response.statusCode()).isEqualTo(200);
       assertThat(response.body()).contains("\"code\":-32603");
-      assertThat(logs.list)
-          .singleElement()
-          .satisfies(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
       assertWrittenOnlyOnContainerThreads();
     }
   }

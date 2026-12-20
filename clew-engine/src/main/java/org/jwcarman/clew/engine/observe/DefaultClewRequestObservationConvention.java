@@ -55,7 +55,7 @@ public class DefaultClewRequestObservationConvention
 
   /**
    * {@code error.type}: the JSON-RPC error code, {@value #TOOL_ERROR}, the class of an {@link
-   * Error} that escaped with no response, else none.
+   * Error} thrown by a request its transport cancelled, which got no response, else none.
    */
   public static final String ERROR_TYPE = "error.type";
 
@@ -183,7 +183,7 @@ public class DefaultClewRequestObservationConvention
     if (context.isError()) {
       return TOOL_ERROR_TYPE;
     }
-    // Only an Error escapes without a response; its class is a bounded value.
+    // Only an Error in a cancelled request is recorded without a response; its class is bounded.
     Throwable error = context.getError();
     return error == null ? NO_ERROR : KeyValue.of(ERROR_TYPE, error.getClass().getName());
   }

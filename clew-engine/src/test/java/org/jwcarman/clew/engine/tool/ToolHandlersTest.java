@@ -842,17 +842,10 @@ class ToolHandlersTest {
     }
 
     @Test
-    void an_error_thrown_by_a_tool_is_rethrown_not_turned_into_a_tool_failure() {
-      var request =
-          new JsonRpcRequest(
-              json.getNodeFactory().numberNode(7),
-              "tools/call",
-              json.readTree("{\"name\":\"fails_assertion\"}"));
+    void an_error_thrown_by_a_tool_is_an_internal_error_not_a_tool_failure() {
+      call("{\"name\":\"fails_assertion\"}");
 
-      assertThatThrownBy(() -> engine.handle(request, CTX, sink))
-          .isExactlyInstanceOf(AssertionError.class)
-          .hasMessage("an Error, not an Exception");
-      assertThat(sink.responses()).isEmpty();
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(warnings()).isEmpty();
     }
 
@@ -891,6 +884,7 @@ class ToolHandlersTest {
 
     @Test
     void a_tool_interrupted_by_its_transport_gets_no_response_and_keeps_the_interrupt() {
+      sink.cancelByTransport();
       Thread.currentThread().interrupt();
 
       call("{\"name\":\"cancelled\"}");
@@ -900,15 +894,14 @@ class ToolHandlersTest {
     }
 
     /**
-     * The engine cannot tell a stray interrupt from a cancellation, so it sends nothing and leaves
-     * the answer to the transport, which knows whether its client is still there (clew-http then
-     * sends an internal error).
+     * The engine cannot tell a stray interrupt from a cancellation, so it asks its transport: this
+     * one did not cancel, so its client still waits and gets an internal error.
      */
     @Test
-    void an_interrupt_in_the_cause_chain_leaves_the_answer_to_the_transport() {
+    void an_interrupt_in_the_cause_chain_without_the_transports_cancel_gets_an_internal_error() {
       call("{\"name\":\"stray_interrupt\"}");
 
-      assertThat(sink.responses()).isEmpty();
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
     }
   }
 

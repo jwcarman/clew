@@ -27,8 +27,8 @@ import tools.jackson.databind.node.ObjectNode;
  * the one reader of its protocol version, which transports reuse to compare against headers.
  *
  * @param protocolVersion {@code io.modelcontextprotocol/protocolVersion}; never null
- * @param clientCapabilities {@code io.modelcontextprotocol/clientCapabilities}; null only for a
- *     notification
+ * @param clientCapabilities {@code io.modelcontextprotocol/clientCapabilities}; never null from
+ *     {@link #parse}
  * @param progressToken the {@code progressToken} (a string or integer node), or null if absent
  */
 public record RequestMeta(
@@ -76,11 +76,6 @@ public record RequestMeta(
       throw new JsonRpcException.InvalidParams("progressToken must be a string or an integer");
     }
     return new RequestMeta(version, capabilities, token);
-  }
-
-  /** Returns the meta of a notification, which carries a protocol version only. */
-  public static RequestMeta notification(String protocolVersion) {
-    return new RequestMeta(protocolVersion, null, null);
   }
 
   /**

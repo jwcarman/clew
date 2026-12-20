@@ -34,7 +34,6 @@ final class StdioResponseSink implements ResponseSink {
   private final LineWriter writer;
   private final JsonRpcCodec codec;
   private final AtomicBoolean cancelled;
-  private boolean responded;
 
   /** Creates a sink that writes through {@code writer} until {@code cancelled} is set. */
   StdioResponseSink(LineWriter writer, JsonRpcCodec codec, AtomicBoolean cancelled) {
@@ -45,7 +44,6 @@ final class StdioResponseSink implements ResponseSink {
 
   @Override
   public void notify(JsonRpcNotification n) {
-    requireOpen();
     if (!dropped()) {
       writer.write(codec.write(n));
     }
@@ -53,8 +51,6 @@ final class StdioResponseSink implements ResponseSink {
 
   @Override
   public void respond(JsonRpcResponse r) {
-    requireOpen();
-    responded = true;
     if (!dropped()) {
       writer.write(codec.write(r));
     }
@@ -64,17 +60,6 @@ final class StdioResponseSink implements ResponseSink {
   @Override
   public boolean cancelRequested() {
     return cancelled.get();
-  }
-
-  /** Returns whether a response was sent, or dropped because the request was cancelled. */
-  boolean responded() {
-    return responded;
-  }
-
-  private void requireOpen() {
-    if (responded) {
-      throw new IllegalStateException("The response has already been sent");
-    }
   }
 
   private boolean dropped() {

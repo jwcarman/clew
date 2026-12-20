@@ -26,12 +26,12 @@ import org.jwcarman.clew.api.ClewIdentity;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class PrincipalIdentityResolverTest {
+class ClewIdentityResolverTest {
 
   private final ClewIdentityResolver resolver = ClewIdentityResolver.fromUserPrincipal();
 
   @Nested
-  class Without_a_principal {
+  class From_user_principal_without_a_principal {
 
     @Test
     void the_identity_is_anonymous() {
@@ -40,7 +40,7 @@ class PrincipalIdentityResolverTest {
   }
 
   @Nested
-  class With_a_principal {
+  class From_user_principal_with_a_principal {
 
     @Test
     void the_principal_name_is_the_subject_with_no_issuer_or_claims() {
@@ -56,16 +56,6 @@ class PrincipalIdentityResolverTest {
       request.setUserPrincipal(() -> "bob");
 
       assertThat(resolver.resolve(request).key()).isEqualTo("[null,\"bob\"]");
-    }
-  }
-
-  @Nested
-  class Default_resolver {
-
-    @Test
-    void the_factory_returns_the_principal_resolver() {
-      assertThat(ClewIdentityResolver.fromUserPrincipal())
-          .isInstanceOf(PrincipalIdentityResolver.class);
     }
   }
 }

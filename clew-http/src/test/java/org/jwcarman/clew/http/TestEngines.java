@@ -18,6 +18,7 @@ package org.jwcarman.clew.http;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -56,6 +57,10 @@ import tools.jackson.databind.json.JsonMapper;
 final class TestEngines {
 
   static final JsonMapper JSON = JsonMapper.builder().build();
+
+  /** The settings the properties bind by default: loopback origins, 4 MiB bodies, five minutes. */
+  static final ClewHttpSettings SETTINGS =
+      new ClewHttpSettings(List.of(), 4 * 1024 * 1024, Duration.ofMinutes(5));
 
   /** The replay the tools, and the hand-registered methods that build a context, run in. */
   static final Replay REPLAY =

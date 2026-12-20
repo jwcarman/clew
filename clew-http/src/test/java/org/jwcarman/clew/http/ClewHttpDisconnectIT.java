@@ -135,7 +135,8 @@ class ClewHttpDisconnectIT {
 
     @Bean
     ClewHttpController controller(ClewEngine engine, JsonRpcCodec codec) {
-      return new ClewHttpController(engine, codec, ClewHttpSettings.defaults());
+      return new ClewHttpController(
+          engine, codec, TestEngines.SETTINGS, ClewIdentityResolver.fromUserPrincipal());
     }
   }
 

@@ -56,8 +56,14 @@ import tools.jackson.databind.node.ObjectNode;
 class StdioTransportTest {
 
   private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
+  private static final int MAX_BYTES = 4 * 1024 * 1024;
+  private static final StdioSettings DEFAULTS =
+      new StdioSettings(MAX_BYTES, Duration.ofSeconds(10));
   private static final StdioSettings SHORT_GRACE =
-      new StdioSettings(StdioSettings.DEFAULT_MAX_MESSAGE_BYTES, Duration.ofMillis(100));
+      new StdioSettings(MAX_BYTES, Duration.ofMillis(100));
+
+  /** Set on the reader's thread; a request thread must not inherit it. */
+  private static final InheritableThreadLocal<String> INHERITED = new InheritableThreadLocal<>();
 
   private final ScriptedInput in = new ScriptedInput();
   private final CollectedOutput out = new CollectedOutput();
@@ -90,6 +96,7 @@ class StdioTransportTest {
 
   @AfterEach
   void restoreLogs() {
+    INHERITED.remove();
     release.countDown();
     clewLogger.detachAppender(logs);
     clewLogger.setAdditive(true);
@@ -106,7 +113,8 @@ class StdioTransportTest {
                     .put("anonymous", ctx.identity() == ClewIdentity.ANONYMOUS)
                     .put("carriesHeaders", ctx.carriesHeaders())
                     .put("thread", Thread.currentThread().getName())
-                    .put("virtual", Thread.currentThread().isVirtual()))
+                    .put("virtual", Thread.currentThread().isVirtual())
+                    .put("inherited", INHERITED.get()))
         .register("test/progress", (params, ctx, sink) -> progress(params, sink))
         .register("test/block", (params, ctx, sink) -> block(sink))
         .register("test/stubborn", (params, ctx, sink) -> stubborn())
@@ -122,11 +130,6 @@ class StdioTransportTest {
             "test/fatal",
             (params, ctx, sink) -> {
               throw new OutOfMemoryError("a fatal Error from a handler");
-            })
-        .register(
-            "test/stray-interrupt",
-            (params, ctx, sink) -> {
-              throw new IllegalStateException(new InterruptedException("not a cancellation"));
             });
   }
 
@@ -189,7 +192,7 @@ class StdioTransportTest {
   }
 
   private StdioTransport transport() {
-    return transport(StdioSettings.DEFAULTS);
+    return transport(DEFAULTS);
   }
 
   private static String request(Object id, String method) {
@@ -268,6 +271,8 @@ class StdioTransportTest {
       transport().run();
 
       assertThat(outputLines()).singleElement().extracting(r -> r.path("id").asInt()).isEqualTo(2);
+      assertThat(logged(Level.DEBUG, "Ignoring notification notifications/initialized")).isTrue();
+      assertThat(logged(Level.DEBUG, "Ignoring notification notifications/cancelled")).isTrue();
     }
 
     @Test
@@ -336,6 +341,16 @@ class StdioTransportTest {
       JsonNode result = outputLines().getFirst().path("result");
       assertThat(result.path("thread").asString()).matches("clew-request-\\d+");
       assertThat(result.path("virtual").asBoolean()).isTrue();
+    }
+
+    @Test
+    void a_request_thread_does_not_inherit_inheritable_thread_locals() {
+      INHERITED.set("from the reader");
+      in.line(request(1, "test/context")).end();
+
+      transport().run();
+
+      assertThat(outputLines().getFirst().path("result").path("inherited").isNull()).isTrue();
     }
 
     @Test
@@ -457,6 +472,44 @@ class StdioTransportTest {
     }
 
     @Test
+    void a_request_without_client_capabilities_gets_invalid_params_with_its_id() {
+      String line =
+          ("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"test/echo\",\"params\":{\"_meta\":"
+                  + "{\"io.modelcontextprotocol/protocolVersion\":\"%s\"}}}")
+              .formatted(ProtocolVersion.CURRENT);
+      in.line(line).end();
+
+      transport().run();
+
+      JsonNode response = outputLines().getFirst();
+      assertThat(response.path("id").asInt()).isEqualTo(7);
+      assertThat(response.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INVALID_PARAMS);
+      assertThat(response.path("error").path("message").asString())
+          .isEqualTo("Missing client capabilities");
+    }
+
+    @Test
+    void a_request_with_an_unsupported_protocol_version_is_refused_with_the_supported_ones() {
+      ObjectNode params = WIRE.createObjectNode();
+      ObjectNode meta = params.putObject("_meta");
+      meta.put("io.modelcontextprotocol/protocolVersion", "1999-01-01");
+      meta.putObject("io.modelcontextprotocol/clientCapabilities");
+      ObjectNode message = WIRE.createObjectNode().put("jsonrpc", "2.0").put("id", 8);
+      message.put("method", "test/echo");
+      message.set("params", params);
+      in.line(message.toString()).end();
+
+      transport().run();
+
+      JsonNode response = outputLines().getFirst();
+      assertThat(response.path("id").asInt()).isEqualTo(8);
+      assertThat(response.path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
+      assertThat(response.path("error").path("data").path("supported").path(0).asString())
+          .isEqualTo(ProtocolVersion.CURRENT);
+    }
+
+    @Test
     void a_client_response_is_dropped() {
       in.line("{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{}}")
           .line("{\"jsonrpc\":\"2.0\",\"id\":6,\"error\":{\"code\":-1,\"message\":\"no\"}}")
@@ -475,11 +528,7 @@ class StdioTransportTest {
       in.line("not json").end();
 
       new StdioTransport(
-              new ClewEngine(registry, serverInfo, ClewObservations.NOOP),
-              WIRE,
-              in,
-              out,
-              StdioSettings.DEFAULTS)
+              new ClewEngine(registry, serverInfo, ClewObservations.NOOP), WIRE, in, out, DEFAULTS)
           .run();
 
       assertThat(
@@ -503,17 +552,6 @@ class StdioTransportTest {
       assertThat(outputLines().getFirst().path("error").path("code").asInt())
           .isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(logged(Level.ERROR, "failed with an Error")).isTrue();
-    }
-
-    @Test
-    void a_request_ended_without_a_response_and_not_cancelled_gets_an_internal_error() {
-      in.line(request(1, "test/stray-interrupt")).end();
-
-      transport().run();
-
-      assertThat(outputLines().getFirst().path("error").path("code").asInt())
-          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(logged(Level.WARN, "ended without a response")).isTrue();
     }
 
     @Test
@@ -559,7 +597,7 @@ class StdioTransportTest {
               WIRE,
               unclosable,
               out,
-              StdioSettings.DEFAULTS);
+              DEFAULTS);
 
       transport.close();
 
@@ -577,11 +615,7 @@ class StdioTransportTest {
           };
 
       new StdioTransport(
-              new ClewEngine(registry, null, ClewObservations.NOOP),
-              WIRE,
-              broken,
-              out,
-              StdioSettings.DEFAULTS)
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, broken, out, DEFAULTS)
           .run();
 
       assertThat(out.lines()).isEmpty();
@@ -600,11 +634,7 @@ class StdioTransportTest {
       in.line(request(1, "test/echo")).line("not json").end();
 
       new StdioTransport(
-              new ClewEngine(registry, null, ClewObservations.NOOP),
-              WIRE,
-              in,
-              broken,
-              StdioSettings.DEFAULTS)
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, in, broken, DEFAULTS)
           .run();
 
       assertThat(logs.list.stream().filter(e -> e.getLevel() == Level.WARN)).hasSize(1);
@@ -718,10 +748,7 @@ class StdioTransportTest {
 
     @Test
     void interrupting_the_reader_while_it_waits_cancels_at_once() throws InterruptedException {
-      Thread reader =
-          runInBackground(
-              transport(
-                  new StdioSettings(StdioSettings.DEFAULT_MAX_MESSAGE_BYTES, Duration.ofHours(1))));
+      Thread reader = runInBackground(transport(new StdioSettings(MAX_BYTES, Duration.ofHours(1))));
       in.line(request(1, "test/block")).end();
       awaitQuietly(entered);
       awaitQuietly(in.ended);

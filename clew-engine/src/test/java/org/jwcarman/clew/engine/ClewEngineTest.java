@@ -22,11 +22,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import java.time.Duration;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +38,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
@@ -151,13 +148,6 @@ class ClewEngineTest {
 
       assertThatThrownBy(() -> engine.handle(response, CTX, sink))
           .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void unknown_notifications_are_ignored_and_logged_at_debug() {
-      engine.handleNotification(new JsonRpcNotification("notifications/unknown", null), CTX);
-
-      assertThat(logs.list).extracting(ILoggingEvent::getLevel).containsExactly(Level.DEBUG);
     }
   }
 
@@ -272,66 +262,6 @@ class ClewEngineTest {
   }
 
   @Nested
-  class Notification_version {
-
-    private final JsonRpcNotification notification =
-        new JsonRpcNotification("notifications/cancelled", null);
-
-    private List<String> debugMessages() {
-      return logs.list.stream()
-          .filter(e -> e.getLevel() == Level.DEBUG)
-          .map(ILoggingEvent::getFormattedMessage)
-          .toList();
-    }
-
-    @Test
-    void a_notification_with_an_unsupported_version_is_ignored_at_debug() {
-      engine.handleNotification(
-          notification, RequestContext.of(RequestMeta.notification("2025-01-01")));
-
-      assertThat(debugMessages())
-          .singleElement()
-          .asString()
-          .contains("unsupported protocol version")
-          .contains("2025-01-01")
-          .contains("notifications/cancelled");
-    }
-
-    @Test
-    void a_notification_without_meta_is_ignored_as_unsupported() {
-      engine.handleNotification(notification, RequestContext.of(null));
-
-      assertThat(debugMessages())
-          .singleElement()
-          .asString()
-          .contains("unsupported protocol version");
-    }
-
-    @Test
-    void a_notification_with_the_supported_version_is_not_reported_as_unsupported() {
-      engine.handleNotification(
-          notification, RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT)));
-
-      assertThat(debugMessages())
-          .singleElement()
-          .asString()
-          .doesNotContain("unsupported")
-          .contains("notifications/cancelled");
-    }
-
-    @Test
-    void handle_routes_a_notification_with_its_context() {
-      engine.handle(notification, RequestContext.of(RequestMeta.notification("2025-01-01")), sink);
-
-      assertThat(sink.events()).isEmpty();
-      assertThat(debugMessages())
-          .singleElement()
-          .asString()
-          .contains("unsupported protocol version");
-    }
-  }
-
-  @Nested
   class Exactly_once {
 
     @Test
@@ -379,6 +309,138 @@ class ClewEngineTest {
   }
 
   @Nested
+  class One_response {
+
+    private List<String> warnings() {
+      return logs.list.stream()
+          .filter(e -> e.getLevel() == Level.WARN)
+          .map(ILoggingEvent::getFormattedMessage)
+          .toList();
+    }
+
+    @Test
+    void a_handler_that_never_responds_gets_one_internal_error() {
+      // The engine judges a wrapped InterruptedException a cancellation and sends nothing for it;
+      // the transport did not cancel, so the client still waits for its answer.
+      registry.register(
+          "silent",
+          (p, ctx, s) -> {
+            throw new IllegalStateException(new InterruptedException("not a cancellation"));
+          });
+
+      engine.handle(request("silent"), CTX, sink);
+
+      var error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
+      assertThat(warnings())
+          .singleElement()
+          .asString()
+          .contains("silent")
+          .contains("ended without a response");
+    }
+
+    @Test
+    void a_cancelled_request_gets_no_response() {
+      registry.register(
+          "cancelled",
+          (p, ctx, s) -> {
+            throw new IllegalStateException(new InterruptedException("cancelled"));
+          });
+      sink.cancelByTransport();
+
+      engine.handle(request("cancelled"), CTX, sink);
+
+      assertThat(sink.events()).isEmpty();
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_handler_that_responds_then_throws_sends_nothing_more() {
+      registry.register(
+          "early",
+          (p, ctx, s) -> {
+            s.respond(new JsonRpcResult(NODES.numberNode(7), NODES.objectNode()));
+            throw new IllegalStateException("after the response");
+          });
+
+      engine.handle(request("early"), CTX, sink);
+
+      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
+    }
+
+    @Test
+    void a_virtual_machine_error_is_rethrown_after_the_one_response() {
+      registry.register(
+          "deep",
+          (p, ctx, s) -> {
+            throw new StackOverflowError("deep");
+          });
+      JsonRpcRequest deep = request("deep");
+
+      assertThatThrownBy(() -> engine.handle(deep, CTX, sink))
+          .isExactlyInstanceOf(StackOverflowError.class)
+          .hasMessage("deep");
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+    }
+
+    @Test
+    void an_assertion_error_gets_the_one_internal_error_and_is_not_rethrown() {
+      registry.register(
+          "asserts",
+          (p, ctx, s) -> {
+            throw new AssertionError("a failed assertion");
+          });
+
+      engine.handle(request("asserts"), CTX, sink);
+
+      var error = onlyError();
+      assertThat(error.code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(error.message()).isEqualTo(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+      assertThat(logs.list)
+          .filteredOn(e -> e.getLevel() == Level.ERROR)
+          .singleElement()
+          .satisfies(e -> {
+            assertThat(e.getFormattedMessage()).isEqualTo("Request asserts failed with an Error");
+            assertThat(e.getThrowableProxy().getClassName())
+                .isEqualTo(AssertionError.class.getName());
+          });
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void
+        a_handler_that_leaves_the_thread_interrupted_and_returns_nothing_still_gets_its_one_error() {
+      var interruptedWhenAnswered = new AtomicBoolean(true);
+      ResponseSink watching =
+          new ResponseSink() {
+            @Override
+            public void notify(JsonRpcNotification n) {
+              sink.notify(n);
+            }
+
+            @Override
+            public void respond(JsonRpcResponse r) {
+              interruptedWhenAnswered.set(Thread.currentThread().isInterrupted());
+              sink.respond(r);
+            }
+          };
+      registry.register(
+          "interrupted",
+          (p, ctx, s) -> {
+            Thread.currentThread().interrupt();
+            return null;
+          });
+
+      engine.handle(request("interrupted"), CTX, watching);
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(interruptedWhenAnswered).isFalse();
+      assertThat(Thread.currentThread().isInterrupted()).isFalse();
+    }
+  }
+
+  @Nested
   class Thread_confinement {
 
     @Test
@@ -422,12 +484,13 @@ class ClewEngineTest {
   class Cancellation_by_interrupt {
 
     @Test
-    void wrapped_interrupted_exception_sends_no_response_and_no_error_log() {
+    void a_cancelled_request_that_fails_with_an_interrupt_logs_no_error() {
       registry.register(
           "cancelled",
           (p, ctx, s) -> {
             throw new IllegalStateException(new InterruptedException("cancelled"));
           });
+      sink.cancelByTransport();
 
       engine.handle(request("cancelled"), CTX, sink);
 
@@ -438,47 +501,17 @@ class ClewEngineTest {
     }
 
     @Test
-    void wrapped_interrupted_exception_preserves_the_interrupt_flag() {
+    void a_cancelled_request_keeps_the_interrupt_flag() {
       registry.register(
           "cancelled",
           (p, ctx, s) -> {
             throw new IllegalStateException(new InterruptedException("cancelled"));
           });
+      sink.cancelByTransport();
 
       engine.handle(request("cancelled"), CTX, sink);
 
       assertThat(Thread.currentThread().isInterrupted()).isTrue();
-    }
-
-    @Test
-    void any_exception_on_an_interrupted_thread_counts_as_cancellation() {
-      registry.register(
-          "cancelled",
-          (p, ctx, s) -> {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("something else");
-          });
-
-      engine.handle(request("cancelled"), CTX, sink);
-
-      assertThat(sink.events()).isEmpty();
-      assertThat(logs.list)
-          .extracting(ILoggingEvent::getLevel)
-          .doesNotContain(Level.ERROR, Level.WARN);
-    }
-
-    @Test
-    void a_cancelled_clew_exception_is_also_not_sent() {
-      registry.register(
-          "cancelled",
-          (p, ctx, s) -> {
-            Thread.currentThread().interrupt();
-            throw new JsonRpcException.InvalidParams("late");
-          });
-
-      engine.handle(request("cancelled"), CTX, sink);
-
-      assertThat(sink.events()).isEmpty();
     }
 
     @Test
@@ -488,74 +521,55 @@ class ClewEngineTest {
           (p, ctx, s) -> {
             throw new IllegalStateException(new InterruptedException());
           });
+      sink.cancelByTransport();
 
       engine.handle(request("cancelled"), CTX, sink);
 
-      assertThat(logs.list).extracting(ILoggingEvent::getLevel).contains(Level.DEBUG);
-      List<String> messages = logs.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
-      assertThat(messages).anyMatch(m -> m.contains("cancel"));
-    }
-  }
-
-  @Nested
-  class Cancel_notification {
-
-    private static final long WAIT_SECONDS = 5;
-
-    private final CountDownLatch started = new CountDownLatch(1);
-    private final CountDownLatch release = new CountDownLatch(1);
-    private final AtomicBoolean interrupted = new AtomicBoolean();
-
-    @BeforeEach
-    void register_a_waiting_handler() {
-      registry.register(
-          "wait",
-          (p, ctx, s) -> {
-            started.countDown();
-            try {
-              if (!release.await(WAIT_SECONDS, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("never released");
-              }
-            } catch (InterruptedException e) {
-              interrupted.set(true);
-              Thread.currentThread().interrupt();
-              throw new IllegalStateException("cancelled", e);
-            }
-            return NODES.objectNode().put("done", true);
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo("Request cancelled cancelled; no response sent");
           });
     }
 
-    private static JsonRpcNotification cancel() {
-      var params = NODES.objectNode().put("requestId", 7).put("reason", "test");
-      return new JsonRpcNotification("notifications/cancelled", params);
-    }
-
-    private static RequestContext notificationAs(String principal) {
-      return RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT))
-          .withIdentity(new ClewIdentity(null, principal, Map.of()));
-    }
-
     @Test
-    void a_cancel_from_the_requests_own_principal_leaves_the_request_running() throws Exception {
-      RequestContext alice = CTX.withIdentity(new ClewIdentity(null, "alice", Map.of()));
-      Thread thread = Thread.ofVirtual().start(() -> engine.handle(request("wait"), alice, sink));
-      assertThat(started.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
+    void a_stray_interrupt_gets_an_internal_error_and_a_warning() {
+      registry.register(
+          "stray",
+          (p, ctx, s) -> {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("something else");
+          });
 
-      engine.handleNotification(cancel(), notificationAs("alice"));
-      release.countDown();
+      engine.handle(request("stray"), CTX, sink);
 
-      assertThat(thread.join(Duration.ofSeconds(WAIT_SECONDS))).isTrue();
-      assertThat(interrupted).isFalse();
-      assertThat(sink.responses()).singleElement().isInstanceOf(JsonRpcResult.class);
-    }
-
-    @Test
-    void a_cancel_is_ignored_like_any_other_notification() {
-      engine.handleNotification(cancel(), notificationAs("alice"));
-
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
+      assertThat(Thread.currentThread().isInterrupted()).isFalse();
       assertThat(logs.list)
-          .extracting(ILoggingEvent::getFormattedMessage)
-          .containsExactly("Ignoring notification notifications/cancelled");
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                .isEqualTo(
+                    "Request stray ended without a response although its transport did not"
+                        + " cancel it; sent an internal error");
+          });
+    }
+
+    @Test
+    void a_clew_exception_on_an_interrupted_thread_gets_an_internal_error() {
+      registry.register(
+          "stray",
+          (p, ctx, s) -> {
+            Thread.currentThread().interrupt();
+            throw new JsonRpcException.InvalidParams("late");
+          });
+
+      engine.handle(request("stray"), CTX, sink);
+
+      assertThat(onlyError().code()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
     }
   }
 

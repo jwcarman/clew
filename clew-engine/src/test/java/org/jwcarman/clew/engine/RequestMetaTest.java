@@ -182,17 +182,4 @@ class RequestMetaTest {
           .isNull();
     }
   }
-
-  @Nested
-  class Notifications {
-
-    @Test
-    void a_notification_meta_carries_the_version_only() {
-      RequestMeta meta = RequestMeta.notification("2026-07-28");
-
-      assertThat(meta.protocolVersion()).isEqualTo("2026-07-28");
-      assertThat(meta.clientCapabilities()).isNull();
-      assertThat(meta.progressToken()).isNull();
-    }
-  }
 }

@@ -55,7 +55,7 @@ public final class ClewAuditEvents {
   /** The call returned a tool result with {@code isError: true}. */
   public static final String TOOL_ERROR = "tool_error";
 
-  /** The call failed with a JSON-RPC error, or with an {@code Error} that escaped the engine. */
+  /** The call failed with a JSON-RPC error; an {@code Error} is answered with -32603. */
   public static final String ERROR = "error";
 
   /**

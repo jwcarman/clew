@@ -124,7 +124,8 @@ class ClewHttpAutoConfigurationTest {
                   new ClewHttpController(
                       new ClewEngine(new MethodRegistry(), null, ClewObservations.NOOP),
                       new JsonRpcCodec(JsonMapper.builder().build()),
-                      ClewHttpSettings.defaults()))
+                      ClewHttpSettings.defaults(),
+                      ClewIdentityResolver.fromUserPrincipal()))
           .run(context -> {
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure())

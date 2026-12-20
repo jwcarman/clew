@@ -272,32 +272,14 @@ class HttpResponseSinkTest {
     }
 
     @Test
-    void abort_before_any_output_sends_an_internal_error() throws Exception {
-      HttpResponseSink sink = sink();
-
-      sink.abort(
-          new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null));
-      Exchange exchange = new Exchange(result.last);
-
-      assertThat(entity().getStatusCode().value()).isEqualTo(200);
-      assertThat(entity().getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_JSON);
-      JsonNode body = TestEngines.JSON.readTree(exchange.body());
-      assertThat(body.path("id").asInt()).isEqualTo(1);
-      assertThat(body.path("error").path("code").asInt()).isEqualTo(ErrorCodes.INTERNAL_ERROR);
-      assertThat(exchange.completed()).isTrue();
-    }
-
-    @Test
-    void abort_after_a_response_only_completes() throws Exception {
+    void complete_after_a_response_completes_the_exchange() throws Exception {
       HttpResponseSink sink = sink();
       sink.respond(new JsonRpcResult(id, TestEngines.JSON.readTree("{}")));
 
-      sink.abort(
-          new JsonRpcError(id, ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null));
+      sink.complete();
       Exchange exchange = new Exchange(result.last);
 
       assertThat(result.handOvers).isEqualTo(1);
-      assertThat(exchange.body()).doesNotContain("error");
       assertThat(exchange.completed()).isTrue();
     }
   }
@@ -310,6 +292,13 @@ class HttpResponseSinkTest {
       sink().respond(error(ErrorCodes.METHOD_NOT_FOUND));
 
       assertThat(emitter().getTimeout()).isZero();
+    }
+
+    @Test
+    void a_timeout_too_long_to_count_in_milliseconds_is_as_good_as_none() {
+      sink(Duration.ofSeconds(Long.MAX_VALUE), System.nanoTime()).notify(progress());
+
+      assertThat(emitter().getTimeout()).isEqualTo(Long.MAX_VALUE);
     }
 
     @Test

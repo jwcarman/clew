@@ -18,7 +18,6 @@ package org.jwcarman.clew.http;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
@@ -53,6 +52,7 @@ final class HttpResponseSink implements ResponseSink {
   private static final Logger LOG = LoggerFactory.getLogger(HttpResponseSink.class);
   private static final MediaType EVENT_STREAM =
       new MediaType(MediaType.TEXT_EVENT_STREAM, StandardCharsets.UTF_8);
+  private static final Duration LONGEST_MILLIS = Duration.ofMillis(Long.MAX_VALUE);
 
   private enum Mode {
     UNDECIDED,
@@ -67,7 +67,6 @@ final class HttpResponseSink implements ResponseSink {
   private final long startNanos;
   private ResponseBodyEmitter emitter;
   private Mode mode = Mode.UNDECIDED;
-  private boolean responded;
 
   /**
    * Creates a sink that hands its response to {@code result}. The request may run for {@code
@@ -100,7 +99,6 @@ final class HttpResponseSink implements ResponseSink {
     if (dropped("response")) {
       return;
     }
-    responded = true;
     String json = codec.write(r).toString();
     if (mode == Mode.UNDECIDED) {
       mode = Mode.JSON;
@@ -118,11 +116,6 @@ final class HttpResponseSink implements ResponseSink {
     return lifecycle.isClosed();
   }
 
-  /** Returns whether a response was written to the client. */
-  boolean responded() {
-    return responded;
-  }
-
   /**
    * Completes the response once one was handed over. On an exchange that has already ended this is
    * a no-op, but without it a closed exchange would wait for its own timeout.
@@ -131,17 +124,6 @@ final class HttpResponseSink implements ResponseSink {
     if (emitter != null) {
       emitter.complete();
     }
-  }
-
-  /**
-   * Ends a request that failed unexpectedly: sends an internal error unless a response already went
-   * out, then completes.
-   */
-  void abort(JsonRpcResponse error) {
-    if (!responded) {
-      respond(error);
-    }
-    complete();
   }
 
   private static int statusOf(JsonRpcResponse r) {
@@ -168,15 +150,20 @@ final class HttpResponseSink implements ResponseSink {
     long timeoutMillis =
         timeout.isZero()
             ? 0L
-            : Math.max(
-                1L,
-                TimeUnit.NANOSECONDS.toMillis(
-                    timeout.toNanos() - (System.nanoTime() - startNanos)));
+            : Math.max(1L, millisOf(timeout.minusNanos(System.nanoTime() - startNanos)));
     emitter = new ResponseBodyEmitter(timeoutMillis);
     emitter.onCompletion(lifecycle::close);
     emitter.onTimeout(lifecycle::close);
     emitter.onError(_ -> lifecycle.close());
     return emitter;
+  }
+
+  /**
+   * Returns {@code duration} in milliseconds, or {@link Long#MAX_VALUE} for one too long to count
+   * them, which is as good as no limit.
+   */
+  static long millisOf(Duration duration) {
+    return duration.compareTo(LONGEST_MILLIS) >= 0 ? Long.MAX_VALUE : duration.toMillis();
   }
 
   /**

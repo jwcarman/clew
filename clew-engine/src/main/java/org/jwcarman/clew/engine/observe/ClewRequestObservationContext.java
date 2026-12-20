@@ -139,9 +139,9 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   }
 
   /**
-   * Whether a final response was sent. False when the request was cancelled, by the client or by
-   * the transport (a disconnect), or when an {@code Error} escaped the engine: the handler may have
-   * run, in part or in full, but the client was told nothing.
+   * Whether a final response was sent. False when the request was cancelled by its transport (a
+   * disconnect or a timeout): the handler may have run, in part or in full, but the client was told
+   * nothing.
    */
   public boolean isResponded() {
     return responded;

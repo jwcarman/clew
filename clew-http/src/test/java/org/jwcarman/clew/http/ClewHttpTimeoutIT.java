@@ -134,7 +134,10 @@ class ClewHttpTimeoutIT {
     @Bean
     ClewHttpController controller(ClewEngine engine, JsonRpcCodec codec) {
       return new ClewHttpController(
-          engine, codec, new ClewHttpSettings(List.of(), 1024, Duration.ofMillis(200)));
+          engine,
+          codec,
+          new ClewHttpSettings(List.of(), 1024, Duration.ofMillis(200)),
+          ClewIdentityResolver.fromUserPrincipal());
     }
   }
 

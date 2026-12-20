@@ -77,6 +77,11 @@ final class GuardedSink implements ResponseSink {
     return true;
   }
 
+  /** Returns whether the request's one response has been sent. */
+  boolean responded() {
+    return responded.get();
+  }
+
   /** Returns what the transport's sink reports; callable from any thread. */
   @Override
   public boolean cancelRequested() {
