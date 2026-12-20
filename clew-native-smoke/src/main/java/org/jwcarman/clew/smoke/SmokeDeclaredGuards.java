@@ -27,9 +27,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * Tools whose method-security annotation is not on the handler method itself: on an interface
- * method it implements, on a superclass method it overrides, on its class, or on an annotation of
- * its own. Each refuses a read-only token. In a native image clew finds each annotation only if its
- * build-time hints let it read the type that declares it; a missing hint lets every caller through.
+ * method it implements (directly or through another interface), on a superclass method it
+ * overrides, on its class, or on an annotation of its own. Each refuses a read-only token. In a
+ * native image clew finds each annotation only if its build-time hints let it read the type that
+ * declares it; a missing hint lets every caller through.
  */
 public final class SmokeDeclaredGuards {
 
@@ -48,6 +49,25 @@ public final class SmokeDeclaredGuards {
     @ClewTool(name = "purge_archive", description = "Purges the archive")
     public String purgeArchive() {
       return "archive purged";
+    }
+  }
+
+  /** Declares the guard of {@link LedgerTools#closeLedger}, two interfaces up. */
+  public interface Ledger {
+    @PreAuthorize("hasAuthority('PERM_smoke:write')")
+    String closeLedger();
+  }
+
+  /** Adds nothing: {@link LedgerTools} inherits {@link Ledger}'s guard through it. */
+  public interface AuditedLedger extends Ledger {}
+
+  /** Guarded by an interface method it implements through another interface. */
+  @Component
+  public static class LedgerTools implements AuditedLedger {
+    @Override
+    @ClewTool(name = "close_ledger", description = "Closes the ledger")
+    public String closeLedger() {
+      return "ledger closed";
     }
   }
 

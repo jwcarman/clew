@@ -18,6 +18,8 @@ package org.jwcarman.clew.autoconfigure;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,7 +40,6 @@ import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.core.GenericTypeResolver;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.javapoet.CodeBlock;
-import org.springframework.util.ClassUtils;
 
 /**
  * Registers, at build time, the reflection a native image needs to run the handlers {@link
@@ -147,18 +148,36 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
    */
   private static void registerDeclaringSupertypes(
       RuntimeHints hints, Method handler, Class<?> userClass) {
-    Set<Class<?>> supertypes =
-        new LinkedHashSet<>(ClassUtils.getAllInterfacesForClassAsSet(userClass));
-    for (Class<?> type = userClass.getSuperclass();
-        type != null && type != Object.class;
-        type = type.getSuperclass()) {
-      supertypes.add(type);
-    }
-    for (Class<?> type : supertypes) {
+    for (Class<?> type : supertypes(userClass)) {
       if (declares(type, handler)) {
         hints.reflection().registerType(type);
       }
     }
+  }
+
+  /**
+   * Every superclass of {@code userClass} but {@code Object}, and every interface it implements,
+   * directly or through another interface: the types method security's annotation search reads.
+   * Spring's {@code ClassUtils.getAllInterfacesForClassAsSet} stops at the interfaces a class
+   * names, so an interface's own super-interfaces are followed here.
+   */
+  private static Set<Class<?>> supertypes(Class<?> userClass) {
+    Set<Class<?>> supertypes = new LinkedHashSet<>();
+    Deque<Class<?>> pending = new ArrayDeque<>();
+    pending.add(userClass);
+    while (!pending.isEmpty()) {
+      Class<?> type = pending.poll();
+      Class<?> superclass = type.getSuperclass();
+      if (superclass != null && superclass != Object.class && supertypes.add(superclass)) {
+        pending.add(superclass);
+      }
+      for (Class<?> ifc : type.getInterfaces()) {
+        if (supertypes.add(ifc)) {
+          pending.add(ifc);
+        }
+      }
+    }
+    return supertypes;
   }
 
   private static boolean declares(Class<?> type, Method handler) {

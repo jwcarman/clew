@@ -140,6 +140,22 @@ class ClewHandlerAotProcessorTest {
     }
   }
 
+  /** Declares a guard that reaches its implementations through {@link Inheriting}. */
+  public interface Grandparent {
+    String inherited();
+  }
+
+  public interface Inheriting extends Grandparent {}
+
+  public static class GrandchildHandlers implements Inheriting {
+
+    @Override
+    @ClewTool
+    public String inherited() {
+      return "inherited";
+    }
+  }
+
   /** Neither declares a handler method: nothing for method security to read there. */
   public interface Unrelated {}
 
@@ -217,6 +233,15 @@ class ClewHandlerAotProcessorTest {
       assertThat(hints)
           .matches(REFLECTION.onType(Guarded.class))
           .matches(REFLECTION.onType(GuardedBase.class));
+    }
+
+    @Test
+    void a_super_interface_of_an_implemented_interface_is_registered() {
+      RuntimeHints hints = hintsFor(GrandchildHandlers.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onType(Grandparent.class))
+          .doesNotMatch(REFLECTION.onType(Inheriting.class));
     }
 
     @Test

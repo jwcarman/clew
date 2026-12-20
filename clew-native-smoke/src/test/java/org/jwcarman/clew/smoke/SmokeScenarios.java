@@ -252,6 +252,10 @@ record SmokeScenarios(URI mcp, Function<String, String> bearerFor, String store)
     assertRefused("purge_archive", Map.of(), "archive purged");
   }
 
+  void a_super_interface_methods_guard_refuses_at_call_time() {
+    assertRefused("close_ledger", Map.of(), "ledger closed");
+  }
+
   void a_superclass_methods_guard_refuses_at_call_time() {
     assertRefused("wipe_cache", Map.of(), "cache wiped");
   }

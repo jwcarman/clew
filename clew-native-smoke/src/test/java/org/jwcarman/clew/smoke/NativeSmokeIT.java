@@ -155,6 +155,11 @@ class NativeSmokeIT {
     }
 
     @Test
+    void a_super_interface_methods_guard_refuses_at_call_time() {
+      scenarios().a_super_interface_methods_guard_refuses_at_call_time();
+    }
+
+    @Test
     void a_superclass_methods_guard_refuses_at_call_time() {
       scenarios().a_superclass_methods_guard_refuses_at_call_time();
     }
