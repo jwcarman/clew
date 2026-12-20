@@ -55,13 +55,17 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
+import org.jwcarman.clew.engine.observe.ClewRequestObservationContext.Subject;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
+import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.springframework.boot.actuate.audit.AuditEvent;
 import org.springframework.boot.actuate.audit.AuditEventRepository;
 import org.springframework.boot.actuate.audit.InMemoryAuditEventRepository;
+import org.springframework.boot.actuate.audit.listener.AuditApplicationEvent;
 import org.springframework.boot.actuate.autoconfigure.audit.AuditAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration;
@@ -533,6 +537,62 @@ class AuditingObservationHandlerTest {
             .extracting(event -> event.getData().get("state"))
             .containsExactly("working", "cancelled");
       });
+    }
+  }
+
+  /** The handler on its own, given the contexts the engine makes. */
+  @Nested
+  class Contexts {
+
+    private final List<Object> published = new ArrayList<>();
+    private final AuditingObservationHandler handler =
+        new AuditingObservationHandler(published::add);
+
+    @Test
+    void only_clew_contexts_are_supported() {
+      assertThat(handler.supportsContext(new Observation.Context())).isFalse();
+      assertThat(handler.supportsContext(request(new Subject("tools/call", "login", null))))
+          .isTrue();
+      assertThat(handler.supportsContext(round(null))).isTrue();
+    }
+
+    @Test
+    void a_request_for_an_unregistered_method_is_not_audited() {
+      handler.onStop(request(new Subject(null, "login", null)));
+
+      assertThat(published).isEmpty();
+    }
+
+    @Test
+    void a_step_is_not_audited() {
+      handler.onStop(new ClewTaskObservationContext(Kind.STEP, "job", "abc123", ALICE, "fetch"));
+
+      assertThat(published).isEmpty();
+    }
+
+    @Test
+    void a_round_of_an_unknown_tool_names_no_tool() {
+      ClewTaskObservationContext round = round(null);
+      round.setOutcome(Outcome.COMPLETED);
+
+      handler.onStop(round);
+
+      assertThat(published).singleElement().isInstanceOf(AuditApplicationEvent.class);
+      AuditEvent event = ((AuditApplicationEvent) published.getFirst()).getAuditEvent();
+      assertThat(event.getType()).isEqualTo(ClewAuditEvents.TASK_STATE);
+      assertThat(event.getData())
+          .containsEntry("task", "abc123")
+          .containsEntry("state", "completed")
+          .doesNotContainKey("tool");
+    }
+
+    private static ClewRequestObservationContext request(Subject subject) {
+      return new ClewRequestObservationContext(
+          null, subject, "1", null, ALICE, ClewRequestObservationContext.TCP);
+    }
+
+    private static ClewTaskObservationContext round(String tool) {
+      return new ClewTaskObservationContext(Kind.ROUND, tool, "abc123", ALICE, null);
     }
   }
 

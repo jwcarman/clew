@@ -19,6 +19,7 @@ package org.jwcarman.clew.autoconfigure;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -168,14 +169,13 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
     while (!pending.isEmpty()) {
       Class<?> type = pending.poll();
       Class<?> superclass = type.getSuperclass();
-      if (superclass != null && superclass != Object.class && supertypes.add(superclass)) {
+      if (superclass != null && superclass != Object.class) {
+        supertypes.add(superclass);
         pending.add(superclass);
       }
-      for (Class<?> ifc : type.getInterfaces()) {
-        if (supertypes.add(ifc)) {
-          pending.add(ifc);
-        }
-      }
+      // An interface reached twice is walked twice; the set keeps it once.
+      Collections.addAll(supertypes, type.getInterfaces());
+      Collections.addAll(pending, type.getInterfaces());
     }
     return supertypes;
   }

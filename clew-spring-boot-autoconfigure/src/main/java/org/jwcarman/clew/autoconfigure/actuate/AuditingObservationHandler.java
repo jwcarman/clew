@@ -23,7 +23,6 @@ import java.util.Map;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext;
-import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.springframework.boot.actuate.audit.listener.AuditApplicationEvent;
 import org.springframework.context.ApplicationEventPublisher;
@@ -137,7 +136,8 @@ public final class AuditingObservationHandler implements ObservationHandler<Obse
   }
 
   private void auditRound(ClewTaskObservationContext task) {
-    if (task.getKind() != Kind.ROUND || task.getOutcome() == null) {
+    // Only a round that ended has an outcome: a step never has one.
+    if (task.getOutcome() == null) {
       return;
     }
     TaskState state =

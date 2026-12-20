@@ -176,6 +176,33 @@ class ClewHandlerAotProcessorTest {
     }
   }
 
+  /** Declares a method of the handler's name but another arity: not one it overrides. */
+  public interface Overloaded {
+    String greet(String first, String last);
+  }
+
+  public static class OverloadedHandlers implements Overloaded {
+
+    @ClewTool
+    public String greet(String name) {
+      return name;
+    }
+
+    @Override
+    public String greet(String first, String last) {
+      return first + " " + last;
+    }
+  }
+
+  /** A handler of the name and arity of {@code Object.wait(long)}, which it does not override. */
+  public static class WaitHandlers {
+
+    @ClewTool
+    public String wait(String reason) {
+      return reason;
+    }
+  }
+
   public static class WithSchemas {
 
     @ClewTool(inputSchema = "schemas/register.json")
@@ -251,6 +278,17 @@ class ClewHandlerAotProcessorTest {
       assertThat(hints)
           .doesNotMatch(REFLECTION.onType(Unrelated.class))
           .doesNotMatch(REFLECTION.onType(UnrelatedBase.class));
+    }
+
+    @Test
+    void a_supertype_that_declares_only_another_arity_is_not_registered() {
+      assertThat(hintsFor(OverloadedHandlers.class))
+          .doesNotMatch(REFLECTION.onType(Overloaded.class));
+    }
+
+    @Test
+    void object_is_never_registered() {
+      assertThat(hintsFor(WaitHandlers.class)).doesNotMatch(REFLECTION.onType(Object.class));
     }
 
     @Test

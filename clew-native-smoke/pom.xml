@@ -43,6 +43,8 @@
         <!-- The task store the native image is built for: AOT freezes the store's conditions, so
              each store is its own image (-Dnative.store=redis for the other). -->
         <native.store>jdbc</native.store>
+        <!-- A test fixture whose tests PIT never runs. -->
+        <skipPitest>true</skipPitest>
     </properties>
 
     <dependencies>
