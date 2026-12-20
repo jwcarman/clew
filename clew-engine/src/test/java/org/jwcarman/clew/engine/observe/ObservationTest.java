@@ -446,20 +446,34 @@ class ObservationTest {
   @Nested
   class Failing_handlers {
 
-    /** A handler of request observations that fails as it starts or as it stops one. */
+    /** Where a failing handler fails. */
+    enum Phase {
+      START,
+      ERROR,
+      STOP
+    }
+
+    /** A handler of request observations that fails in the given phase. */
     private static ObservationHandler<ClewRequestObservationContext> failing(
-        boolean onStart, RuntimeException failure) {
+        Phase phase, RuntimeException failure) {
       return new ObservationHandler<>() {
         @Override
         public void onStart(ClewRequestObservationContext context) {
-          if (onStart) {
-            throw failure;
-          }
+          failIn(Phase.START);
+        }
+
+        @Override
+        public void onError(ClewRequestObservationContext context) {
+          failIn(Phase.ERROR);
         }
 
         @Override
         public void onStop(ClewRequestObservationContext context) {
-          if (!onStart) {
+          failIn(Phase.STOP);
+        }
+
+        private void failIn(Phase current) {
+          if (current == phase) {
             throw failure;
           }
         }
@@ -471,10 +485,10 @@ class ObservationTest {
       };
     }
 
-    private ObservedServer failingServer(boolean onStart, RuntimeException failure) {
+    private ObservedServer failingServer(Phase phase, RuntimeException failure) {
       ObservationRegistry registry = ObservationRegistry.create();
       ObservedServer server = server(registry);
-      registry.observationConfig().observationHandler(failing(onStart, failure));
+      registry.observationConfig().observationHandler(failing(phase, failure));
       return server;
     }
 
@@ -490,7 +504,7 @@ class ObservationTest {
     @Test
     void a_failing_start_gets_one_internal_error() {
       IllegalStateException failure = new IllegalStateException("the tracer is down");
-      ObservedServer server = failingServer(true, failure);
+      ObservedServer server = failingServer(Phase.START, failure);
 
       JsonRpcResponse response =
           server.send("test/counted", "{}", server.client(ObservedServer.PLAIN));
@@ -503,7 +517,7 @@ class ObservationTest {
     @Test
     void a_failing_stop_after_the_response_sends_nothing_more_and_is_logged() {
       IllegalStateException failure = new IllegalStateException("the meter is full");
-      ObservedServer server = failingServer(false, failure);
+      ObservedServer server = failingServer(Phase.STOP, failure);
 
       // send asserts that exactly one response was sent.
       JsonRpcResponse response =
@@ -514,9 +528,26 @@ class ObservationTest {
     }
 
     @Test
+    void a_failing_on_error_does_not_hide_a_virtual_machine_error() {
+      NullPointerException failure = new NullPointerException("no message to tag");
+      ObservedServer server = failingServer(Phase.ERROR, failure);
+      server.methods.register(
+          "test/error",
+          (params, ctx, sink) -> {
+            throw new StackOverflowError("deep");
+          });
+      RequestContext client = server.client(ObservedServer.PLAIN);
+
+      assertThatThrownBy(() -> server.send("test/error", "{}", client))
+          .isExactlyInstanceOf(StackOverflowError.class)
+          .hasMessage("deep");
+      assertThat(errorsWith(server, failure)).hasSize(1);
+    }
+
+    @Test
     void a_failing_stop_does_not_hide_a_virtual_machine_error() {
       IllegalStateException failure = new IllegalStateException("the meter is full");
-      ObservedServer server = failingServer(false, failure);
+      ObservedServer server = failingServer(Phase.STOP, failure);
       server.methods.register(
           "test/error",
           (params, ctx, sink) -> {

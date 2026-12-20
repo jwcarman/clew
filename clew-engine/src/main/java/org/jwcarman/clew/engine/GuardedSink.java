@@ -69,9 +69,9 @@ final class GuardedSink implements ResponseSink {
 
   /**
    * Sends the response unless the request already ended; returns whether this call sent it. The
-   * request counts as answered once the response is finished and handed to the transport, even if
-   * the transport then fails to write it, since it may have written part; a failure to finish it
-   * leaves the request unanswered.
+   * request counts as answered once the transport has taken the response. If finishing it fails, or
+   * the transport throws, which it does only when it wrote nothing (a response that cannot be
+   * serialized, say), the request stays unanswered, so the engine can still answer it.
    */
   public boolean tryRespond(JsonRpcResponse r) {
     requireOwner();
@@ -80,8 +80,26 @@ final class GuardedSink implements ResponseSink {
     }
     JsonRpcResponse finished = finish.apply(r);
     responded.set(true);
-    delegate.respond(finished);
+    try {
+      delegate.respond(finished);
+    } catch (RuntimeException e) {
+      responded.set(false);
+      throw e;
+    }
     return true;
+  }
+
+  /**
+   * Sends the engine's last answer to a request, unless it already ended. Unlike {@link
+   * #tryRespond}, the request counts as answered even if finishing or sending fails, so the last
+   * answer is never tried twice.
+   */
+  void respondLast(JsonRpcResponse r) {
+    requireOwner();
+    if (responded.getAndSet(true)) {
+      return;
+    }
+    delegate.respond(finish.apply(r));
   }
 
   /** Returns whether the request's one response has been sent. */

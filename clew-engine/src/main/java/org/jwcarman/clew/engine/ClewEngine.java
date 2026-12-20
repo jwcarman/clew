@@ -241,17 +241,26 @@ public final class ClewEngine {
       if (!(e instanceof VirtualMachineError)) {
         LOG.error("Request {} failed with an Error", LogSafe.clientString(request.method()), e);
       }
-      if (observation != null) {
-        observation.error(e);
+      recordError(observation, e, request);
+    }
+    boolean unsent = false;
+    if (response != null) {
+      try {
+        if (!sink.tryRespond(response) && LOG.isWarnEnabled()) {
+          LOG.warn(
+              "Handler for {} already responded; engine response dropped",
+              LogSafe.clientString(request.method()));
+        }
+      } catch (RuntimeException e) {
+        // Nothing reached the client, so it is answered below.
+        unsent = true;
+        LOG.error(
+            "Response to request {} could not be sent", LogSafe.clientString(request.method()), e);
+        recordError(observation, e, request);
       }
     }
-    if (response != null && !sink.tryRespond(response) && LOG.isWarnEnabled()) {
-      LOG.warn(
-          "Handler for {} already responded; engine response dropped",
-          LogSafe.clientString(request.method()));
-    }
     if (!sink.responded() && !sink.cancelRequested()) {
-      if (error == null && LOG.isWarnEnabled()) {
+      if (error == null && !unsent && LOG.isWarnEnabled()) {
         LOG.warn(
             "Request {} ended without a response although its transport did not cancel it; sent"
                 + " an internal error",
@@ -264,12 +273,38 @@ public final class ClewEngine {
     }
   }
 
-  /** Sends an internal error to a client that still waits for an answer. */
+  /**
+   * Sends an internal error to a client that still waits for an answer. It is the last answer: if
+   * it fails too, the failure is the caller's to log, and nothing is tried again.
+   */
   private static void answerUnanswered(JsonRpcRequest request, GuardedSink sink) {
     // An interrupt that made the engine judge the request cancelled no longer matters, and it
     // would fail the transport's write.
     Thread.interrupted();
-    sink.tryRespond(internalError(request.id()));
+    sink.respondLast(internalError(request.id()));
+  }
+
+  /**
+   * Records an unexpected failure on the request's observation, if it has one. A handler failing to
+   * record it is logged and goes no further, unless it fails with a {@link VirtualMachineError}:
+   * the failure being recorded, a {@link VirtualMachineError} included, must stay the one that
+   * leaves.
+   */
+  private static void recordError(Observation observation, Throwable e, JsonRpcRequest request) {
+    if (observation == null) {
+      return;
+    }
+    try {
+      observation.error(e);
+    } catch (RuntimeException | Error failure) {
+      if (failure instanceof VirtualMachineError fatal) {
+        throw fatal;
+      }
+      LOG.error(
+          "Observation of request {} failed to record an error",
+          LogSafe.clientString(request.method()),
+          failure);
+    }
   }
 
   /**

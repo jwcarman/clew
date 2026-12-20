@@ -65,6 +65,13 @@ class StdioTransportTest {
   private static final StdioSettings SHORT_GRACE =
       new StdioSettings(MAX_BYTES, Duration.ofMillis(100));
 
+  /** A result value that cannot be written: its one property fails to read. */
+  public static class Unserializable {
+    public String getValue() {
+      throw new IllegalStateException("cannot read the value");
+    }
+  }
+
   /** Set on the reader's thread; a request thread must not inherit it. */
   private static final InheritableThreadLocal<String> INHERITED = new InheritableThreadLocal<>();
 
@@ -555,6 +562,24 @@ class StdioTransportTest {
       assertThat(outputLines().getFirst().path("error").path("code").asInt())
           .isEqualTo(ErrorCodes.INTERNAL_ERROR);
       assertThat(logged(Level.ERROR, "failed with an Error")).isTrue();
+    }
+
+    @Test
+    void a_result_that_fails_to_serialize_gets_an_internal_error() {
+      registry.register(
+          "test/unserializable",
+          (params, ctx, sink) -> WIRE.createObjectNode().putPOJO("value", new Unserializable()));
+      in.line(request(1, "test/unserializable")).end();
+
+      transport().run();
+
+      assertThat(outputLines())
+          .singleElement()
+          .satisfies(response -> {
+            assertThat(response.path("id").asInt()).isEqualTo(1);
+            assertThat(response.path("error").path("code").asInt())
+                .isEqualTo(ErrorCodes.INTERNAL_ERROR);
+          });
     }
 
     @Test

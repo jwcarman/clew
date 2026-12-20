@@ -24,6 +24,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import tools.jackson.databind.node.JsonNodeFactory;
 
@@ -84,6 +85,43 @@ class GuardedSinkTest {
 
       assertThat(failing.responded()).isFalse();
       assertThat(delegate.events()).isEmpty();
+    }
+
+    @Test
+    void a_response_the_transport_refuses_leaves_the_request_unanswered() {
+      GuardedSink refusing = new GuardedSink(new RefusingSink(), UnaryOperator.identity());
+
+      assertThatThrownBy(() -> refusing.tryRespond(result)).hasMessage("cannot serialize");
+
+      assertThat(refusing.responded()).isFalse();
+    }
+
+    @Test
+    void the_last_answer_counts_as_sent_even_when_the_transport_refuses_it() {
+      GuardedSink refusing = new GuardedSink(new RefusingSink(), UnaryOperator.identity());
+
+      assertThatThrownBy(() -> refusing.respondLast(result)).hasMessage("cannot serialize");
+
+      assertThat(refusing.responded()).isTrue();
+      assertThat(refusing.tryRespond(result)).isFalse();
+    }
+  }
+
+  /** A transport that cannot write any response, and so writes nothing. */
+  private static final class RefusingSink implements ResponseSink {
+    @Override
+    public void notify(JsonRpcNotification n) {
+      // Notifications are not under test.
+    }
+
+    @Override
+    public void respond(JsonRpcResponse r) {
+      throw new IllegalStateException("cannot serialize");
+    }
+
+    @Override
+    public boolean cancelRequested() {
+      return false;
     }
   }
 

@@ -80,6 +80,13 @@ class ClewHttpControllerTest {
   private static final int MAX_BYTES = TestEngines.SETTINGS.maxRequestBytes();
   private static final ClewHttpSettings DEFAULTS = TestEngines.SETTINGS;
 
+  /** A result value that cannot be written: its one property fails to read. */
+  public static class Unserializable {
+    public String getValue() {
+      throw new IllegalStateException("cannot read the value");
+    }
+  }
+
   /** Set on the servlet thread; a request thread must not inherit it. */
   private static final InheritableThreadLocal<String> INHERITED = new InheritableThreadLocal<>();
 
@@ -1116,6 +1123,27 @@ class ClewHttpControllerTest {
 
       assertThat(response.getStatus()).isEqualTo(200);
       assertThat(body(response).path("result").toString()).contains("Hello, Ada");
+    }
+
+    @Test
+    void a_result_that_fails_to_serialize_gets_an_internal_error_with_no_timeout()
+        throws Exception {
+      ClewEngine unserializable =
+          TestEngines.create(methods ->
+              methods.register(
+                  "test/unserializable",
+                  (params, ctx, sink) ->
+                      TestEngines.JSON.createObjectNode().putPOJO("value", new Unserializable())));
+      ClewHttpSettings noTimeout = new ClewHttpSettings(List.of(), MAX_BYTES, Duration.ZERO);
+
+      MockHttpServletResponse response =
+          exchange(
+              MockMvcBuilders.standaloneSetup(controller(unserializable, noTimeout)).build(),
+              call("test/unserializable"));
+
+      assertThat(body(response).path("id").asInt()).isEqualTo(1);
+      assertThat(body(response).path("error").path("code").asInt())
+          .isEqualTo(ErrorCodes.INTERNAL_ERROR);
     }
 
     @Test
