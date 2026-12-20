@@ -1112,10 +1112,8 @@ public final class TaskRunner implements AutoCloseable {
     Round round = null;
     JsonNode result = null;
     RuntimeException thrown = null;
-    // Set once the work has returned or a RuntimeException has been taken as its failure. Left
-    // unset, an Error is leaving the work: the finally below settles the task for it, and the
-    // Error goes on propagating, never downgraded.
-    boolean handled = false;
+    // An Error leaving the work ends the thread without a settle: run's finally frees the slot and
+    // the map entry, and the lease lapses into whatever the task's takeover policy decides.
     try {
       Round created =
           Round.forTask(
@@ -1139,23 +1137,8 @@ public final class TaskRunner implements AutoCloseable {
               round,
               true);
       result = work.run(claimed, ctx);
-      handled = true;
     } catch (RuntimeException e) {
       thrown = e;
-      handled = true;
-    } finally {
-      if (!handled) {
-        Round escaped = round;
-        conclude(
-            execution,
-            claimed,
-            () -> {
-              Instant now = clock.instant();
-              return fromRound(taskId, tool, escaped, now)
-                  .orElseGet(() -> abnormal(taskId, tool, now));
-            },
-            observed);
-      }
     }
     Round ran = round;
     JsonNode returned = result;
@@ -1310,9 +1293,9 @@ public final class TaskRunner implements AutoCloseable {
 
   /**
    * Writes a progress status, without NUL ({@link TaskRecord#storableStatus}), at most once per
-   * {@link TaskSettings#statusInterval()}. A store failure is not caught: it reaches the work that
-   * reported the progress, as any other failure of its own would. A refused write does not count
-   * toward the interval: the next report is tried.
+   * {@link TaskSettings#statusInterval()}. A store failure drops the update, is logged at WARN, and
+   * the task goes on; the failed write counts toward the interval, so an outage is not retried on
+   * every report. A refused write does not count: the next report is tried.
    */
   private void statusMessage(TaskExecution execution, String progress) {
     if (execution.stopped()) {
@@ -1323,7 +1306,22 @@ public final class TaskRunner implements AutoCloseable {
     if (!execution.statusDue(now, settings.statusInterval())) {
       return;
     }
-    if (execution.fenced(held -> store.reportStatus(execution.taskId(), held, message, now))) {
+    boolean attempted =
+        StoreRetry.recover(
+            () ->
+                execution.fenced(
+                    held -> store.reportStatus(execution.taskId(), held, message, now)),
+            e -> {
+              if (LOG.isWarnEnabled()) {
+                LOG.warn(
+                    "Writing the status of task {} failed; the report was dropped and the task goes"
+                        + " on",
+                    TaskIds.shortId(execution.taskId()),
+                    e);
+              }
+              return true;
+            });
+    if (attempted) {
       execution.statusAttempted(now);
     }
   }
@@ -1419,23 +1417,6 @@ public final class TaskRunner implements AutoCloseable {
           thrown.getClass().getName(),
           ErrorCodes.INTERNAL_ERROR_MESSAGE,
           thrown);
-    }
-    return failed(
-        taskId, error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null), now);
-  }
-
-  /**
-   * The settle for anything that is not a RuntimeException escaping the work (an Error or another
-   * Throwable) when the round had decided nothing; the Throwable itself propagates to the thread.
-   */
-  private Settlement abnormal(String taskId, String tool, Instant now) {
-    if (LOG.isWarnEnabled()) {
-      LOG.warn(
-          "Task {} (tool '{}') ended abruptly with an Error or other Throwable; the task failed with"
-              + " \"{}\"",
-          TaskIds.shortId(taskId),
-          tool,
-          ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
     return failed(
         taskId, error(ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null), now);

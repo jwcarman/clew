@@ -1228,7 +1228,8 @@ class TaskRunnerTest {
     }
 
     @Test
-    void an_error_from_the_work_fails_the_task_and_is_rethrown() throws InterruptedException {
+    void an_error_from_the_work_ends_its_thread_and_leaves_the_task_to_its_lease()
+        throws InterruptedException {
       startTask(
           runner,
           (task, ctx) -> {
@@ -1236,63 +1237,10 @@ class TaskRunnerTest {
           });
       threads.joinAll();
 
-      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().outcome()).isEqualTo(error(-32603, INTERNAL_ERROR));
-      assertThat(warnings()).hasSize(1);
-      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID).contains("'job'");
-      assertThat(errors()).hasSize(1);
-      assertThat(errors().getFirst().getThrowableProxy().getClassName())
-          .isEqualTo(Boom.class.getName());
-    }
-
-    @Test
-    void an_error_after_a_latched_failure_keeps_the_failure_and_is_rethrown()
-        throws InterruptedException {
-      startTask(runner, parkAfterOneStep());
-      threads.joinAll();
-
-      runner.resume(
-          stored(),
-          TaskFixtures.ALICE,
-          object("{\"name\":{\"action\":\"maybe\"}}"),
-          tool ->
-              (task, ctx) -> {
-                ctx.step("one", String.class, () -> "a");
-                try {
-                  ctx.elicit("name", "Your name?", Name.class);
-                } catch (JsonRpcException _) {
-                  // The round remembers its failure.
-                }
-                throw new Boom("bad");
-              });
-      threads.joinAll();
-
-      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().outcome())
-          .isEqualTo(error(-32602, "Invalid input response 'name'"));
-      assertThat(warnings()).isEmpty();
-      assertThat(errors()).hasSize(1);
-      assertThat(errors().getFirst().getThrowableProxy().getClassName())
-          .isEqualTo(Boom.class.getName());
-    }
-
-    @Test
-    void an_error_after_an_unanswered_elicit_parks_the_task_and_is_rethrown()
-        throws InterruptedException {
-      startTask(
-          runner,
-          (task, ctx) -> {
-            try {
-              ctx.elicit("name", "Your name?", Name.class);
-            } catch (RuntimeException _) {
-              // The round remembers it is suspended.
-            }
-            throw new Boom("bad");
-          });
-      threads.joinAll();
-
-      assertThat(stored().phase().state()).isEqualTo(TaskState.INPUT_REQUIRED);
-      assertThat(stored().input().pendingKey()).isEqualTo("name");
+      TaskRecord task = stored();
+      assertThat(task.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(task.lease().owner()).isEqualTo(NODE_A);
+      assertThat(runner.isRunning(ID)).isFalse();
       assertThat(warnings()).isEmpty();
       assertThat(errors()).hasSize(1);
       assertThat(errors().getFirst().getThrowableProxy().getClassName())
@@ -2688,29 +2636,72 @@ class TaskRunnerTest {
     }
 
     @Test
-    void a_status_write_that_throws_reaches_the_work() throws InterruptedException {
+    void a_status_write_that_throws_is_logged_and_ignored() throws InterruptedException {
       store.failNext(Write.REPORT_STATUS, 1);
-      AtomicReference<RuntimeException> seen = new AtomicReference<>();
       startTask(
           runner,
           (task, ctx) -> {
-            try {
-              ctx.progress(Progress.of(1).withMessage("lost"));
-            } catch (RuntimeException e) {
-              seen.set(e);
-            }
-            // The failed write did not count toward the interval, so this one is due at once.
+            ctx.progress(Progress.of(1).withMessage("lost"));
+            clock.advance(STATUS_INTERVAL);
             ctx.progress(Progress.of(2).withMessage("written"));
             return RESULT;
           });
       threads.joinAll();
 
-      assertThat(seen.get()).hasMessage(HookedStore.STORE_DOWN);
       TaskRecord task = stored();
       assertThat(task.phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(task.phase().outcome()).isEqualTo(RESULT);
       assertThat(task.phase().statusMessage()).isEqualTo("written");
       assertThat(store.attempts(Write.REPORT_STATUS)).isEqualTo(2);
-      assertThat(warnings()).isEmpty();
+      assertThat(sleeps).isEmpty();
+      assertThat(warnings()).hasSize(1);
+      assertThat(warnings().getFirst().getFormattedMessage()).contains(ID);
+      assertThat(warnings().getFirst().getThrowableProxy().getMessage())
+          .isEqualTo(HookedStore.STORE_DOWN);
+    }
+
+    @Test
+    void a_failed_status_write_is_not_retried_before_the_interval() throws InterruptedException {
+      store.failAlways(Write.REPORT_STATUS);
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("failed"));
+            ctx.progress(Progress.of(2).withMessage("held back"));
+            store.failNext(Write.REPORT_STATUS, 0);
+            clock.advance(STATUS_INTERVAL);
+            ctx.progress(Progress.of(3).withMessage("written"));
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.REPORT_STATUS)).isEqualTo(2);
+      assertThat(stored().phase().statusMessage()).isEqualTo("written");
+      assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    void each_failed_status_write_logs_one_warn() throws InterruptedException {
+      store.failAlways(Write.REPORT_STATUS);
+      startTask(
+          runner,
+          (task, ctx) -> {
+            ctx.progress(Progress.of(1).withMessage("first failure"));
+            clock.advance(STATUS_INTERVAL);
+            ctx.progress(Progress.of(2).withMessage("second failure"));
+            store.failNext(Write.REPORT_STATUS, 0);
+            return RESULT;
+          });
+      threads.joinAll();
+
+      assertThat(store.attempts(Write.REPORT_STATUS)).isEqualTo(2);
+      assertThat(stored().phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(warnings())
+          .hasSize(2)
+          .allSatisfy(warning -> {
+            assertThat(warning.getFormattedMessage()).contains(ID);
+            assertThat(warning.getThrowableProxy().getMessage()).isEqualTo(STORE_DOWN);
+          });
     }
 
     @Test
