@@ -111,14 +111,15 @@ import tools.jackson.databind.json.JsonMapper;
  * registry, names and keys them in place of the defaults. The duration buckets come from a separate
  * filter, in {@code ClewMetricsAutoConfiguration}.
  *
- * <p>Exactly eight beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * <p>Exactly seven beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
  * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
  * classes for what users may rely on, since they live in internal packages), as does a {@link
- * ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code ClewHttpSettings} or
- * {@code ClewIdentityResolver} bean for the HTTP transport, and, with Spring Security, an {@code
- * IdentityAuthentications} bean. Every other bean is internal and is not an extension point: a
- * plain user bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException},
- * and a {@code @Primary} one, which Spring would silently prefer, is unsupported.
+ * ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code ClewIdentityResolver}
+ * bean for the HTTP transport, and, with Spring Security, an {@code IdentityAuthentications} bean.
+ * The transports' settings come from their properties only. Every other bean is internal and is not
+ * an extension point: a plain user bean of another clew type fails startup with {@code
+ * NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which Spring would silently prefer,
+ * is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)

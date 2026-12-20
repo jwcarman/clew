@@ -20,65 +20,56 @@ import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
- * Settings for the HTTP transport. The endpoint path is not here: the controller maps the Spring
- * property {@code clew.http.path} (default {@code /mcp}) directly, because a request mapping can
- * only take its path from the environment.
+ * Settings for the HTTP transport, which the {@code clew.http.*} properties bind. The endpoint path
+ * is not here: the controller maps the Spring property {@code clew.http.path} (default {@code
+ * /mcp}) directly, because a request mapping can only take its path from the environment.
+ *
+ * <p>The constructor is the one validator of these settings. Each rejection's message starts with
+ * the property's name below {@code clew.http.} and a colon, as in {@code max-request-bytes: ...}.
  *
  * @param allowedOrigins the exact {@code Origin} values to accept, each {@code scheme://host} with
  *     an optional {@code :port}, in lower case and without the scheme's default port, as a browser
  *     sends it. When empty, only a missing {@code Origin} or a loopback one ({@code localhost},
  *     {@code 127.0.0.1}, {@code [::1]}, any port) is accepted, so a deployment reachable from
  *     anywhere else, or behind a reverse proxy used from a browser, must configure this list
- * @param maxRequestBytes the largest request body accepted; larger gets 413
+ * @param maxRequestBytes the largest request body accepted; larger gets 413. At most {@link
+ *     #MAX_REQUEST_BYTES_LIMIT}
  * @param requestTimeout how long a request may run before the container times it out and the
  *     handler is interrupted; zero means no timeout. A servlet container notices a vanished client
- *     only when a write fails, so this bounds an idle call. At most {@link #MAX_REQUEST_TIMEOUT}
+ *     only when a write fails, so this bounds an idle call
  */
 public record ClewHttpSettings(
     List<String> allowedOrigins, int maxRequestBytes, Duration requestTimeout) {
 
-  /** The default body limit: 4 MiB. */
-  public static final int DEFAULT_MAX_REQUEST_BYTES = 4 * 1024 * 1024;
-
   /** The largest body limit: one byte below {@code Integer.MAX_VALUE}. */
   public static final int MAX_REQUEST_BYTES_LIMIT = Integer.MAX_VALUE - 1;
 
-  /** The default request timeout: five minutes. */
-  public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofMinutes(5);
-
-  /** The longest request timeout: the most nanoseconds a {@code long} holds, about 292 years. */
-  public static final Duration MAX_REQUEST_TIMEOUT = Duration.ofNanos(Long.MAX_VALUE);
-
   /**
-   * Applies defaults, copies the origin list and rejects nonsensical limits and any origin a
-   * browser would never send.
+   * Copies the origin list and rejects nonsensical limits and any origin a browser would never
+   * send.
+   *
+   * @throws IllegalArgumentException if a setting is invalid
    */
   public ClewHttpSettings {
-    if (allowedOrigins == null) {
-      allowedOrigins = List.of();
-    } else {
-      allowedOrigins.forEach(ClewHttpSettings::requireOrigin);
-      allowedOrigins = List.copyOf(allowedOrigins);
-    }
+    Objects.requireNonNull(allowedOrigins, "allowed-origins");
+    Objects.requireNonNull(requestTimeout, "request-timeout");
+    allowedOrigins.forEach(ClewHttpSettings::requireOrigin);
+    allowedOrigins = List.copyOf(allowedOrigins);
     if (maxRequestBytes <= 0) {
-      throw new IllegalArgumentException("maxRequestBytes must be positive");
+      throw new IllegalArgumentException("max-request-bytes: must be positive");
     }
     if (maxRequestBytes > MAX_REQUEST_BYTES_LIMIT) {
       throw new IllegalArgumentException(
-          ("maxRequestBytes must be at most %d, since one byte past the limit is read to detect an"
-                  + " oversized body, but is %d")
-              .formatted(MAX_REQUEST_BYTES_LIMIT, maxRequestBytes));
+          ("max-request-bytes: must be at most %d bytes, since one byte past the limit is read to"
+                  + " detect an oversized body")
+              .formatted(MAX_REQUEST_BYTES_LIMIT));
     }
-    requestTimeout = requestTimeout == null ? DEFAULT_REQUEST_TIMEOUT : requestTimeout;
     if (requestTimeout.isNegative()) {
-      throw new IllegalArgumentException("requestTimeout must not be negative");
-    }
-    if (requestTimeout.compareTo(MAX_REQUEST_TIMEOUT) > 0) {
       throw new IllegalArgumentException(
-          "requestTimeout must be at most %s (Long.MAX_VALUE nanoseconds), but is %s"
-              .formatted(MAX_REQUEST_TIMEOUT, requestTimeout));
+          "request-timeout: must not be negative, but is " + requestTimeout);
     }
   }
 
@@ -91,7 +82,7 @@ public record ClewHttpSettings(
     String problem = originProblem(origin);
     if (problem != null) {
       throw new IllegalArgumentException(
-          "an allowed origin must %s, but is '%s'".formatted(problem, origin));
+          "allowed-origins: each origin must %s, but one is '%s'".formatted(problem, origin));
     }
   }
 
@@ -131,10 +122,5 @@ public record ClewHttpSettings(
     } catch (URISyntaxException _) {
       return null;
     }
-  }
-
-  /** Returns the defaults: loopback origins only, 4 MiB bodies, a five minute timeout. */
-  public static ClewHttpSettings defaults() {
-    return new ClewHttpSettings(List.of(), DEFAULT_MAX_REQUEST_BYTES, DEFAULT_REQUEST_TIMEOUT);
   }
 }

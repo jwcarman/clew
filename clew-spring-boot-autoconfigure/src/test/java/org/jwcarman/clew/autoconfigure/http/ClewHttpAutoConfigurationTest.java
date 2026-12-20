@@ -39,7 +39,6 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
-import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -59,7 +58,6 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.util.unit.DataSize;
 import org.springframework.web.servlet.DispatcherServlet;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -124,7 +122,7 @@ class ClewHttpAutoConfigurationTest {
                   new ClewHttpController(
                       new ClewEngine(new MethodRegistry(), null, ClewObservations.NOOP),
                       new JsonRpcCodec(JsonMapper.builder().build()),
-                      ClewHttpSettings.defaults(),
+                      new ClewHttpSettings(List.of(), 1024, Duration.ofSeconds(1)),
                       ClewIdentityResolver.fromUserPrincipal()))
           .run(context -> {
             assertThat(context).hasFailed();
@@ -139,10 +137,10 @@ class ClewHttpAutoConfigurationTest {
   class Settings {
 
     @Test
-    void defaults_are_the_transport_defaults() {
+    void the_defaults_are_loopback_origins_four_mebibytes_and_five_minutes() {
       web.run(context ->
           assertThat(context.getBean(ClewHttpSettings.class))
-              .isEqualTo(ClewHttpSettings.defaults()));
+              .isEqualTo(new ClewHttpSettings(List.of(), 4 * 1024 * 1024, Duration.ofMinutes(5))));
     }
 
     @Test
@@ -161,12 +159,26 @@ class ClewHttpAutoConfigurationTest {
     }
 
     @Test
-    void a_user_settings_bean_replaces_the_properties() {
-      ClewHttpSettings own = new ClewHttpSettings(List.of(), 1024, Duration.ofSeconds(1));
-      web.withBean(ClewHttpSettings.class, () -> own)
+    void max_request_bytes_reaches_the_controller() {
+      web.withConfiguration(
+              AutoConfigurations.of(
+                  DispatcherServletAutoConfiguration.class, WebMvcAutoConfiguration.class))
+          .withPropertyValues("clew.http.max-request-bytes=1KB")
           .run(context -> {
-            assertThat(context).hasSingleBean(ClewHttpSettings.class);
-            assertThat(context.getBean(ClewHttpSettings.class)).isSameAs(own);
+            MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+            String body =
+                "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/x\",\"pad\":\"%s\"}"
+                    .formatted("x".repeat(1024));
+
+            MvcResult result =
+                mvc.perform(
+                        post("/mcp")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+                            .content(body))
+                    .andReturn();
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(413);
           });
     }
 
@@ -178,70 +190,36 @@ class ClewHttpAutoConfigurationTest {
 
     @ParameterizedTest
     @MethodSource("rejectedOrigins")
-    void rejected_origin_fails_startup_naming_the_property(String origin, String fragment) {
+    void a_bad_origin_names_its_property(String origin, String fragment) {
       web.withPropertyValues("clew.http.allowed-origins=" + origin)
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(originFailure(context.getStartupFailure()))
-                .startsWith("clew.http.allowed-origins: ")
+            assertThat(failureNaming(context.getStartupFailure(), "clew.http.allowed-origins: "))
                 .contains(fragment)
                 .contains(origin);
           });
     }
 
     @Test
-    void an_unset_request_timeout_means_the_default() {
-      ClewProperties.Http http =
-          new ClewProperties.Http("/mcp", List.of(), DataSize.ofBytes(1024), null);
-
-      assertThat(ClewHttpAutoConfiguration.toSettings(http).requestTimeout())
-          .isEqualTo(ClewHttpSettings.DEFAULT_REQUEST_TIMEOUT);
-    }
-
-    @Test
-    void an_unset_body_limit_means_the_default() {
-      ClewProperties.Http http =
-          new ClewProperties.Http("/mcp", List.of(), null, Duration.ofSeconds(1));
-
-      assertThat(ClewHttpAutoConfiguration.toSettings(http).maxRequestBytes())
-          .isEqualTo(ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES);
-    }
-
-    @Test
-    void a_body_limit_beyond_an_int_fails_startup() {
+    void an_oversized_byte_limit_names_its_property() {
       web.withPropertyValues("clew.http.max-request-bytes=3GB")
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .contains("max-request-bytes");
+            assertThat(failureNaming(context.getStartupFailure(), "clew.http.max-request-bytes: "))
+                .contains("must be at most 2147483646 bytes");
           });
     }
 
-    @Test
-    void a_request_timeout_beyond_the_nanosecond_range_fails_startup() {
-      web.withPropertyValues("clew.http.request-timeout=110000d")
-          .run(context -> {
-            assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .contains("clew.http.request-timeout");
-          });
-    }
-
-    private static String originFailure(Throwable failure) {
+    /**
+     * Returns the message of the first failure in the cause chain that starts with {@code name}.
+     */
+    private static String failureNaming(Throwable failure, String name) {
       Throwable current = failure;
-      while (!String.valueOf(current.getMessage()).startsWith("clew.http.allowed-origins: ")) {
+      while (!String.valueOf(current.getMessage()).startsWith(name)) {
         current = current.getCause();
         assertThat(current).as("a cause naming the property").isNotNull();
       }
       return current.getMessage();
-    }
-
-    private static Throwable rootCause(Throwable failure) {
-      Throwable current = failure;
-      while (current.getCause() != null) {
-        current = current.getCause();
-      }
-      return current;
     }
   }
 

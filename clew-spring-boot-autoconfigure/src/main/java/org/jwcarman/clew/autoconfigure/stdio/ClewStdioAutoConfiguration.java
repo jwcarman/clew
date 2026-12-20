@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.autoconfigure.stdio;
 
-import java.time.Duration;
 import org.jwcarman.clew.autoconfigure.BannerTransport;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -45,8 +44,8 @@ import org.springframework.core.annotation.Order;
  * thread), from an {@link ApplicationRunner}, so it starts once the context has refreshed. When
  * standard input ends, and the requests still running have answered or been cancelled, the runner
  * closes the application context, and the JVM exits without {@code System.exit}. It writes to the
- * real standard output that {@link StdioOutputGuard} captured. A user {@link StdioSettings} bean
- * replaces the settings bound from {@code clew.stdio.*}.
+ * real standard output that {@link StdioOutputGuard} captured. Its settings come from the {@code
+ * clew.stdio.*} properties only.
  *
  * <p>Every stdio request is anonymous: the one client that launched the process has no credential
  * to resolve, and tasks belong to the anonymous owner. {@code clew-stdio} is an optional dependency
@@ -60,7 +59,6 @@ import org.springframework.core.annotation.Order;
 public class ClewStdioAutoConfiguration {
 
   @Bean
-  @ConditionalOnMissingBean
   StdioSettings clewStdioSettings(ClewStdioProperties properties) {
     return toSettings(properties);
   }
@@ -100,23 +98,20 @@ public class ClewStdioAutoConfiguration {
   }
 
   /**
-   * Maps the {@code clew.stdio.*} properties onto the transport's settings.
+   * Maps the {@code clew.stdio.*} properties onto the transport's settings, whose constructor
+   * checks them; a rejection is rethrown with the {@code clew.stdio.} prefix in front of the
+   * property name its message starts with. A line limit beyond an {@code int} is passed on as
+   * {@code Integer.MAX_VALUE}, and a negative one as 0, both of which the settings reject.
    *
-   * @throws IllegalArgumentException if the line limit is not positive or exceeds {@link
-   *     StdioSettings#MAX_MESSAGE_BYTES_LIMIT}, or the grace is not positive
+   * @throws IllegalArgumentException if a property is invalid
    */
   static StdioSettings toSettings(ClewStdioProperties properties) {
-    long bytes = properties.maxMessageBytes().toBytes();
-    if (bytes <= 0 || bytes > StdioSettings.MAX_MESSAGE_BYTES_LIMIT) {
-      throw new IllegalArgumentException(
-          "clew.stdio.max-message-bytes must be between 1 and %d bytes, but is %d"
-              .formatted(StdioSettings.MAX_MESSAGE_BYTES_LIMIT, bytes));
+    try {
+      return new StdioSettings(
+          Math.clamp(properties.maxMessageBytes().toBytes(), 0, Integer.MAX_VALUE),
+          properties.shutdownGrace());
+    } catch (IllegalArgumentException e) {
+      throw new IllegalArgumentException("clew.stdio." + e.getMessage(), e);
     }
-    Duration grace = properties.shutdownGrace();
-    if (grace.isNegative() || grace.isZero()) {
-      throw new IllegalArgumentException(
-          "clew.stdio.shutdown-grace must be positive, but is " + grace);
-    }
-    return new StdioSettings((int) bytes, grace);
   }
 }

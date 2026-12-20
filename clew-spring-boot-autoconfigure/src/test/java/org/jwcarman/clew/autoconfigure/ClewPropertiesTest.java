@@ -25,7 +25,6 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.http.ClewHttpSettings;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.util.unit.DataSize;
@@ -61,10 +60,8 @@ class ClewPropertiesTest {
         assertThat(properties.server().title()).isNull();
         assertThat(properties.http().path()).isEqualTo("/mcp");
         assertThat(properties.http().allowedOrigins()).isEmpty();
-        assertThat(properties.http().maxRequestBytes())
-            .isEqualTo(DataSize.ofBytes(ClewHttpSettings.DEFAULT_MAX_REQUEST_BYTES));
-        assertThat(properties.http().requestTimeout())
-            .isEqualTo(ClewHttpSettings.DEFAULT_REQUEST_TIMEOUT);
+        assertThat(properties.http().maxRequestBytes()).isEqualTo(DataSize.ofMegabytes(4));
+        assertThat(properties.http().requestTimeout()).isEqualTo(Duration.ofMinutes(5));
       });
     }
 

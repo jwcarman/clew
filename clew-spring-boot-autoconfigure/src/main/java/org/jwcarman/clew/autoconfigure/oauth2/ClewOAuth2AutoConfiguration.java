@@ -103,9 +103,8 @@ public class ClewOAuth2AutoConfiguration {
   static final String DISPATCHER_SERVLET_PATH =
       "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath";
 
-  /** The resource server's settings, unless the application has its own. */
+  /** The resource server's settings, from the {@code clew.oauth2.*} properties only. */
   @Bean
-  @ConditionalOnMissingBean
   ClewOAuth2Settings clewOAuth2Settings(
       ClewOAuth2Properties properties,
       ClewProperties clew,

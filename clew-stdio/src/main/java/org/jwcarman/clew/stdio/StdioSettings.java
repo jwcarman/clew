@@ -16,43 +16,43 @@
 package org.jwcarman.clew.stdio;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
- * Settings for the stdio transport.
+ * Settings for the stdio transport, which the {@code clew.stdio.*} properties bind.
+ *
+ * <p>The constructor is the one validator of these settings. Each rejection's message starts with
+ * the property's name below {@code clew.stdio.} and a colon, as in {@code max-message-bytes: ...}.
  *
  * @param maxMessageBytes the longest line accepted, in bytes, not counting its line ending; a
- *     longer line is skipped without being buffered whole and answered with -32600
+ *     longer line is skipped without being buffered whole and answered with -32600. At most {@link
+ *     #MAX_MESSAGE_BYTES_LIMIT}
  * @param shutdownGrace how long requests still running when standard input ends may take to answer
  *     before they are cancelled
  */
 public record StdioSettings(int maxMessageBytes, Duration shutdownGrace) {
 
-  /** The default line limit: 4 MiB, the same as the HTTP transport's body limit. */
-  public static final int DEFAULT_MAX_MESSAGE_BYTES = 4 * 1024 * 1024;
-
   /** The largest line limit: one byte below {@code Integer.MAX_VALUE}. */
   public static final int MAX_MESSAGE_BYTES_LIMIT = Integer.MAX_VALUE - 1;
 
-  /** The default shutdown grace: ten seconds. */
-  public static final Duration DEFAULT_SHUTDOWN_GRACE = Duration.ofSeconds(10);
-
-  /** The settings with every default. */
-  public static final StdioSettings DEFAULTS =
-      new StdioSettings(DEFAULT_MAX_MESSAGE_BYTES, DEFAULT_SHUTDOWN_GRACE);
-
-  /** Rejects a limit or grace that is not positive; a null grace takes the default. */
+  /**
+   * Rejects a limit or grace that is not positive, or a limit over {@link
+   * #MAX_MESSAGE_BYTES_LIMIT}.
+   *
+   * @throws IllegalArgumentException if a setting is invalid
+   */
   public StdioSettings {
+    Objects.requireNonNull(shutdownGrace, "shutdown-grace");
     if (maxMessageBytes <= 0) {
-      throw new IllegalArgumentException("maxMessageBytes must be positive");
+      throw new IllegalArgumentException("max-message-bytes: must be positive");
     }
     if (maxMessageBytes > MAX_MESSAGE_BYTES_LIMIT) {
       throw new IllegalArgumentException(
-          "maxMessageBytes must be at most %d, but is %d"
-              .formatted(MAX_MESSAGE_BYTES_LIMIT, maxMessageBytes));
+          "max-message-bytes: must be at most %d bytes".formatted(MAX_MESSAGE_BYTES_LIMIT));
     }
-    shutdownGrace = shutdownGrace == null ? DEFAULT_SHUTDOWN_GRACE : shutdownGrace;
     if (shutdownGrace.isNegative() || shutdownGrace.isZero()) {
-      throw new IllegalArgumentException("shutdownGrace must be positive");
+      throw new IllegalArgumentException(
+          "shutdown-grace: must be positive, but is " + shutdownGrace);
     }
   }
 }

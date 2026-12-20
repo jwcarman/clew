@@ -17,8 +17,9 @@
  * MCP's Streamable HTTP transport on Spring MVC.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
- * version, without notice. Write against {@code clew-api} and {@code clew-model} instead. Two types
- * are supported exceptions, which an application may implement or supply as beans: {@link
- * ClewIdentityResolver} and {@link ClewHttpSettings}.
+ * version, without notice. Write against {@code clew-api} and {@code clew-model} instead. One type
+ * is a supported exception, which an application may implement and supply as a bean: {@link
+ * ClewIdentityResolver}. The transport's settings come from the {@code clew.http.*} properties
+ * only.
  */
 package org.jwcarman.clew.http;
