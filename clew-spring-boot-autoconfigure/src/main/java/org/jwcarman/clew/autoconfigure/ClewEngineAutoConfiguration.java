@@ -20,6 +20,7 @@ import io.micrometer.observation.ObservationRegistry;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
@@ -27,7 +28,6 @@ import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPromptTemplates;
 import org.jwcarman.clew.autoconfigure.prompt.PlaceholderPromptTemplates;
 import org.jwcarman.clew.autoconfigure.task.ClewTaskRunnerLifecycle;
-import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -265,7 +265,10 @@ public class ClewEngineAutoConfiguration {
       Environment environment,
       ClewObservations observations) {
     ClewProperties.Replay replay = properties.replay();
-    ReplaySettings settings = new ReplaySettings(replay.tokenTtl(), replay.maxJournalBytes());
+    ReplaySettings settings =
+        new ReplaySettings(
+            replay.tokenTtl(),
+            ClewProperties.intBytes(replay.maxJournalSize(), "clew.replay.max-journal-size"));
     JsonMapper binding = binding(applicationMapper);
     return new Round.Services(
         new ElicitationShapes(binding, environment::resolveRequiredPlaceholders),
@@ -284,16 +287,22 @@ public class ClewEngineAutoConfiguration {
 
   /**
    * Where tasks live: in memory, unless a store module or the application supplies a {@link
-   * TaskStore}, which is what lets tasks outlive a node and be taken over by another. A durable
-   * store module that is on the classpath but supplied no store is a misconfiguration, so it is
-   * refused here rather than hidden behind memory, unless {@code clew.tasks.store=memory} says
-   * otherwise.
+   * TaskStore}, which is what lets tasks outlive a node and be taken over by another. The store
+   * modules' auto-configurations run first, so when {@code clew.tasks.store} names a durable store
+   * and this bean is still wanted, that store's module is absent: startup fails rather than hide
+   * the mistake behind memory.
    */
   @Bean
-  @ConditionalOnMissingBean
-  TaskStore clewTaskStore(ClewProperties properties, ResourceLoader resourceLoader) {
-    ClewTaskStores.requireMemoryAllowed(
-        properties.tasks().store(), resourceLoader.getClassLoader());
+  @ConditionalOnMissingBean(TaskStore.class)
+  TaskStore clewTaskStore(ClewProperties properties) {
+    ClewProperties.TaskStoreType store = properties.tasks().store();
+    if (store != null && store != ClewProperties.TaskStoreType.MEMORY) {
+      String module = "clew-task-" + store.name().toLowerCase(Locale.ROOT);
+      throw new IllegalStateException(
+          ("clew.tasks.store is %s, but %s is not on the classpath; add the"
+                  + " org.jwcarman.clew:%s dependency, or set clew.tasks.store=memory")
+              .formatted(store.name().toLowerCase(Locale.ROOT), module, module));
+    }
     return new InMemoryTaskStore();
   }
 
@@ -310,7 +319,7 @@ public class ClewEngineAutoConfiguration {
         tasks.pollInterval(),
         tasks.leaseDuration(),
         tasks.heartbeatInterval(),
-        tasks.maxJournalBytes(),
+        ClewProperties.intBytes(tasks.maxJournalSize(), "clew.tasks.max-journal-size"),
         tasks.nodeId() != null ? tasks.nodeId() : TaskSettings.randomNodeId(),
         new TaskSettings.Limits(
             tasks.maxRunning(),

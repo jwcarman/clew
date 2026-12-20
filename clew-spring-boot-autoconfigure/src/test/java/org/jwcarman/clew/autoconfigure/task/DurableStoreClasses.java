@@ -15,52 +15,32 @@
  */
 package org.jwcarman.clew.autoconfigure.task;
 
-import java.lang.classfile.ClassFile;
-import java.lang.constant.ClassDesc;
-import java.lang.reflect.AccessFlag;
 import java.util.List;
 
 /**
- * A class loader that has the classes a durable store module would have, as empty classes, so a
- * test can have a module "on the classpath" without clew-spring-boot-autoconfigure depending on it.
- * Store selection only asks whether the class is there.
+ * A class loader that hides the durable store modules' classes, except those a test names, so a
+ * test can have a module "absent" although the test classpath has both. Store selection only asks
+ * whether the class is there.
  */
 public final class DurableStoreClasses extends ClassLoader {
 
   public static final String REDIS = "org.jwcarman.clew.task.redis.RedisTaskStore";
   public static final String JDBC = "org.jwcarman.clew.task.jdbc.JdbcTaskStore";
 
-  private final String[] present;
+  private final List<String> present;
 
-  /** Returns a loader that has exactly these classes, on top of the test classpath. */
+  /** Returns a loader on which, of the two store classes, only these are present. */
   public DurableStoreClasses(String... present) {
     super(DurableStoreClasses.class.getClassLoader());
-    this.present = present.clone();
+    this.present = List.of(present);
   }
 
-  /**
-   * Hides a durable store class that the test classpath really has, unless the test asked for it,
-   * so "absent" means absent whatever modules the build puts on the test classpath.
-   */
   @Override
   protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
     boolean durableStore = REDIS.equals(name) || JDBC.equals(name);
-    if (durableStore && !List.of(present).contains(name)) {
+    if (durableStore && !present.contains(name)) {
       throw new ClassNotFoundException(name);
     }
     return super.loadClass(name, resolve);
-  }
-
-  @Override
-  protected Class<?> findClass(String name) throws ClassNotFoundException {
-    for (String stored : present) {
-      if (stored.equals(name)) {
-        byte[] bytes =
-            ClassFile.of()
-                .build(ClassDesc.of(name), builder -> builder.withFlags(AccessFlag.PUBLIC));
-        return defineClass(name, bytes, 0, bytes.length);
-      }
-    }
-    throw new ClassNotFoundException(name);
   }
 }

@@ -54,6 +54,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.task.TaskRunner;
+import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.jwcarman.clew.multinode.Probe.Gate;
 import org.slf4j.LoggerFactory;
@@ -122,10 +123,6 @@ class MultiNodeIT {
   private static final String WORKING = "working";
   private static final String INPUT_REQUIRED = "input_required";
   private static final Set<String> TERMINAL = Set.of(COMPLETED, FAILED, CANCELLED);
-
-  private static final String BOTH_PRESENT =
-      "Both clew-task-redis and clew-task-jdbc are on the classpath; set clew.tasks.store to redis"
-          + " or jdbc";
 
   @Container
   private static final RedisContainer REDIS_SERVER =
@@ -603,7 +600,7 @@ class MultiNodeIT {
   class StoreSelection {
 
     @Test
-    void both_stores_on_the_classpath_without_a_choice_fail_startup() {
+    void both_stores_on_the_classpath_without_a_choice_choose_redis() {
       List<String> properties = new ArrayList<>(connections());
       properties.add(MultiNodeApp.NODE_ID + "=" + NODE_A);
 
@@ -611,7 +608,8 @@ class MultiNodeIT {
           .withUserConfiguration(MultiNodeApp.class)
           .withPropertyValues(properties.toArray(String[]::new))
           .run(context ->
-              assertThat(context.getStartupFailure()).rootCause().hasMessage(BOTH_PRESENT));
+              assertThat(context.getBean(TaskStore.class).getClass().getName())
+                  .isEqualTo("org.jwcarman.clew.task.redis.RedisTaskStore"));
     }
   }
 }

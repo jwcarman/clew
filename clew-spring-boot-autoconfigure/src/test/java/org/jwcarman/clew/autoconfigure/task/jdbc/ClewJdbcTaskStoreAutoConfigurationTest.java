@@ -26,6 +26,7 @@ import org.jwcarman.clew.autoconfigure.task.DurableStoreClasses;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration;
@@ -191,15 +192,13 @@ class ClewJdbcTaskStoreAutoConfigurationTest {
   class Without_a_data_source {
 
     @Test
-    void the_engine_refuses_memory_and_says_why() {
+    void startup_fails_naming_the_missing_data_source() {
       withoutDataSource.run(context ->
           assertThat(context)
               .getFailure()
               .rootCause()
-              .isExactlyInstanceOf(IllegalStateException.class)
-              .hasMessage(
-                  "clew-task-jdbc is on the classpath but no DataSource bean exists;"
-                      + " configure a DataSource or set clew.tasks.store=memory"));
+              .isInstanceOf(NoSuchBeanDefinitionException.class)
+              .hasMessageContaining("javax.sql.DataSource"));
     }
 
     @Test

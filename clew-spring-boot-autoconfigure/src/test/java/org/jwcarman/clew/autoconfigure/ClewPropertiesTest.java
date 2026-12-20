@@ -198,9 +198,48 @@ class ClewPropertiesTest {
   }
 
   @Nested
-  class Records_built_directly {
+  class Journal_caps {
 
-    private static final DataSize TOO_BIG = DataSize.ofBytes(Integer.MAX_VALUE + 1L);
+    @Test
+    void a_journal_cap_over_two_gib_names_its_property() {
+      runner
+          .withPropertyValues("clew.tasks.max-journal-size=3GB")
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .isExactlyInstanceOf(IllegalArgumentException.class)
+                  .hasMessageContaining("clew.tasks.max-journal-size")
+                  .hasMessageContaining("at most 2147483647 bytes"));
+      runner
+          .withPropertyValues("clew.replay.max-journal-size=3GB")
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .hasMessageContaining("clew.replay.max-journal-size"));
+    }
+
+    @Test
+    void a_journal_cap_that_is_not_positive_names_its_property() {
+      DataSize zero = DataSize.ofBytes(0);
+
+      assertThatThrownBy(() -> ClewProperties.intBytes(zero, "clew.tasks.max-journal-size"))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("clew.tasks.max-journal-size")
+          .hasMessageContaining("must be positive");
+    }
+
+    @Test
+    void the_largest_int_size_fits() {
+      DataSize largest = DataSize.ofBytes(Integer.MAX_VALUE);
+
+      assertThat(ClewProperties.intBytes(largest, "p")).isEqualTo(Integer.MAX_VALUE);
+    }
+  }
+
+  @Nested
+  class Records_built_directly {
 
     @Test
     void an_http_path_that_is_absent_is_refused() {
@@ -211,26 +250,6 @@ class ClewPropertiesTest {
       assertThatThrownBy(() -> new ClewProperties.Http(null, origins, limit, timeout))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining(HTTP_PATH);
-    }
-
-    @Test
-    void a_replay_journal_size_over_an_int_is_refused() {
-      Duration ttl = Duration.ofMinutes(10);
-
-      assertThatThrownBy(() -> new ClewProperties.Replay(null, List.of(), ttl, TOO_BIG))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("clew.replay.max-journal-size");
-    }
-
-    @Test
-    void a_tasks_journal_size_over_an_int_is_refused() {
-      Duration second = Duration.ofSeconds(1);
-
-      assertThatThrownBy(() ->
-              new ClewProperties.Tasks(
-                  second, second, second, second, TOO_BIG, null, null, 1, second, 5, 1, 1))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("clew.tasks.max-journal-size");
     }
 
     @Test

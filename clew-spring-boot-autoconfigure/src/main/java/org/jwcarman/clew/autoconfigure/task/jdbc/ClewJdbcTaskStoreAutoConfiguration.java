@@ -18,31 +18,32 @@ package org.jwcarman.clew.autoconfigure.task.jdbc;
 import javax.sql.DataSource;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
-import org.jwcarman.clew.autoconfigure.task.ConditionalOnClewTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Keeps clew's tasks in a relational database when {@code clew-task-jdbc} is on the classpath. It
- * runs after Spring Boot's DataSource auto-configuration, which provides the database, and before
- * the engine's, whose in-memory store must see this one first. Without a {@link DataSource} it
- * stays out, and the engine refuses to fall back to memory unless {@code clew.tasks.store=memory}
- * asks for it. The table must exist: the store never runs DDL, and startup fails naming the script
- * to create it with. The store is created after Spring Boot's database initialization (Flyway,
- * Liquibase or {@code spring.sql.init}), so a table those create is found.
+ * Keeps clew's tasks in a relational database when {@code clew-task-jdbc} is on the classpath and
+ * {@code clew.tasks.store} is {@code jdbc} or unset. It runs after Spring Boot's DataSource
+ * auto-configuration, which provides the database, after the Redis store's, which wins when both
+ * modules are present and the property is unset, and before the engine's, whose in-memory store
+ * must see this one first. Without a {@link DataSource} startup fails, naming the missing bean. The
+ * table must exist: the store never runs DDL, and startup fails naming the script to create it
+ * with. The store is created after Spring Boot's database initialization (Flyway, Liquibase or
+ * {@code spring.sql.init}), so a table those create is found.
  */
 @AutoConfiguration(
     afterName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
     before = ClewEngineAutoConfiguration.class)
 @ConditionalOnClass(name = ClewTaskStores.JDBC_STORE_CLASS)
+@ConditionalOnProperty(name = "clew.tasks.store", havingValue = "jdbc", matchIfMissing = true)
 public class ClewJdbcTaskStoreAutoConfiguration {
 
   /** Only the nested configuration holds beans; Spring instantiates this class reflectively. */
@@ -50,8 +51,6 @@ public class ClewJdbcTaskStoreAutoConfiguration {
 
   /** Nested, so that nothing here names a store class unless the condition above has passed. */
   @Configuration(proxyBeanMethods = false)
-  @ConditionalOnBean(DataSource.class)
-  @ConditionalOnClewTaskStore(ClewTaskStores.JDBC)
   @EnableConfigurationProperties(ClewJdbcTaskStoreProperties.class)
   static class Store {
 

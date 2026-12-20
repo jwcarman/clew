@@ -26,6 +26,7 @@ import org.jwcarman.clew.autoconfigure.task.DurableStoreClasses;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.redis.RedisTaskStore;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -133,15 +134,13 @@ class ClewRedisTaskStoreAutoConfigurationTest {
   class Without_a_connection_factory {
 
     @Test
-    void the_engine_refuses_memory_and_says_why() {
+    void startup_fails_naming_the_missing_connection_factory() {
       withoutRedis.run(context ->
           assertThat(context)
               .getFailure()
               .rootCause()
-              .isExactlyInstanceOf(IllegalStateException.class)
-              .hasMessage(
-                  "clew-task-redis is on the classpath but no RedisConnectionFactory bean"
-                      + " exists; configure Redis or set clew.tasks.store=memory"));
+              .isInstanceOf(NoSuchBeanDefinitionException.class)
+              .hasMessageContaining(RedisConnectionFactory.class.getName()));
     }
 
     @Test

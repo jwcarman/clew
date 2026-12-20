@@ -17,13 +17,13 @@ package org.jwcarman.clew.autoconfigure.task.redis;
 
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.task.ClewTaskStores;
-import org.jwcarman.clew.autoconfigure.task.ConditionalOnClewTaskStore;
+import org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreAutoConfiguration;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.redis.RedisTaskStore;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,16 +31,17 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 /**
- * Keeps clew's tasks in Redis when {@code clew-task-redis} is on the classpath. It runs after
- * Spring Boot's Redis auto-configuration, which provides the connection, and before the engine's,
- * whose in-memory store must see this one first. Without a {@link RedisConnectionFactory} it stays
- * out, and the engine refuses to fall back to memory unless {@code clew.tasks.store=memory} asks
- * for it.
+ * Keeps clew's tasks in Redis when {@code clew-task-redis} is on the classpath and {@code
+ * clew.tasks.store} is {@code redis} or unset. It runs after Spring Boot's Redis
+ * auto-configuration, which provides the connection, and before the JDBC store's and the engine's,
+ * so with both store modules present and the property unset, Redis is the store. Without a {@link
+ * RedisConnectionFactory} startup fails, naming the missing bean.
  */
 @AutoConfiguration(
     afterName = "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
-    before = ClewEngineAutoConfiguration.class)
+    before = {ClewJdbcTaskStoreAutoConfiguration.class, ClewEngineAutoConfiguration.class})
 @ConditionalOnClass(name = ClewTaskStores.REDIS_STORE_CLASS)
+@ConditionalOnProperty(name = "clew.tasks.store", havingValue = "redis", matchIfMissing = true)
 public class ClewRedisTaskStoreAutoConfiguration {
 
   /** Only the nested configuration holds beans; Spring instantiates this class reflectively. */
@@ -48,8 +49,6 @@ public class ClewRedisTaskStoreAutoConfiguration {
 
   /** Nested, so that nothing here names a Redis class unless the condition above has passed. */
   @Configuration(proxyBeanMethods = false)
-  @ConditionalOnBean(RedisConnectionFactory.class)
-  @ConditionalOnClewTaskStore(ClewTaskStores.REDIS)
   @EnableConfigurationProperties(ClewRedisTaskStoreProperties.class)
   static class Store {
 

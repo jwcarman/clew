@@ -230,8 +230,8 @@
     },
     {
       "name": "clew.tasks.store",
-      "type": "java.lang.String",
-      "description": "Which store keeps the tasks: memory, redis or jdbc. When unset, a durable store module that is the only one on the classpath is used, and otherwise memory.",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$TaskStoreType",
+      "description": "Which store keeps the tasks: memory, redis or jdbc. When unset, Redis if clew-task-redis is on the classpath, else JDBC if clew-task-jdbc is, else memory. A durable store needs its connection: a Redis connection factory or a DataSource.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks"
     },
     {
