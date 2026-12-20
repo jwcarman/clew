@@ -19,8 +19,7 @@ package org.jwcarman.clew.autoconfigure.actuate;
  * The types and data keys of the audit events clew publishes, as Boot's {@code AuditEvent} carries
  * them. Types are upper case, as Boot's own are ({@code AUTHENTICATION_SUCCESS}).
  *
- * <p>No event carries argument values, request IDs, tokens, claims, error messages or a task's
- * whole ID.
+ * <p>No event carries argument values, request IDs, tokens, claims or error messages.
  */
 public final class ClewAuditEvents {
 
@@ -32,9 +31,6 @@ public final class ClewAuditEvents {
 
   /** A {@code resources/read} of a registered resource or resource template. */
   public static final String RESOURCE_READ = "MCP_RESOURCE_READ";
-
-  /** A task moved to another state. */
-  public static final String TASK_STATE = "MCP_TASK_STATE";
 
   /**
    * The registered tool or prompt name, or the resource's registered URI or URI template (never the
@@ -52,15 +48,6 @@ public final class ClewAuditEvents {
 
   /** The issuer of the caller's identity, when it has one. */
   public static final String ISSUER = "issuer";
-
-  /** The task's short ID; its whole ID is the task's bearer capability. */
-  public static final String TASK = "task";
-
-  /** The task's tool. */
-  public static final String TOOL = "tool";
-
-  /** The task's new state, by its wire name ({@code working}, {@code completed}, ...). */
-  public static final String STATE = "state";
 
   /** The call returned a result. */
   public static final String SUCCESS = "success";

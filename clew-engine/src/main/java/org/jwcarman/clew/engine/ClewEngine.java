@@ -215,7 +215,6 @@ public final class ClewEngine {
   private static ClewRequestObservationContext observedRequest(
       JsonRpcRequest request, RequestContext ctx, MethodHandler handler, String requestId) {
     JsonNode params = request.params();
-    String target = handler == null ? null : handler.observedTarget(params, ctx).orElse(null);
     JsonNode uri =
         handler != null && RESOURCES_READ.equals(request.method()) && params != null
             ? params.get("uri")
@@ -225,7 +224,6 @@ public final class ClewEngine {
         params == null ? null : params.get(META),
         new ClewRequestObservationContext.Subject(
             handler == null ? null : request.method(),
-            target,
             uri != null && uri.isString() ? LogSafe.clientString(uri.asString()) : null),
         requestId,
         protocolVersion == null ? null : LogSafe.clientString(protocolVersion),

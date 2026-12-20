@@ -66,8 +66,7 @@ class JvmSmokeIT {
   private SmokeScenarios scenarios() {
     return new SmokeScenarios(
         URI.create("http://127.0.0.1:" + port + "/mcp"),
-        SmokeScenarios.signer((RSAPrivateKey) KEY.getPrivate()),
-        "memory");
+        SmokeScenarios.signer((RSAPrivateKey) KEY.getPrivate()));
   }
 
   @Nested
@@ -120,16 +119,6 @@ class JvmSmokeIT {
 
   @Nested
   class Actuator {
-
-    @Test
-    void health_reports_the_store() {
-      scenarios().assertHealthReportsTheStore();
-    }
-
-    @Test
-    void info_has_clew_counts() {
-      scenarios().assertInfoHasClewCounts();
-    }
 
     @Test
     void a_call_records_an_observation_metric() {

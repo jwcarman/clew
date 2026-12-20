@@ -30,6 +30,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InternalError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.observe.ClewMdc;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.Round.PendingInput;
 import org.jwcarman.clew.model.InputRequiredResult;
 import org.slf4j.Logger;
@@ -113,6 +114,13 @@ public final class Replay {
     this.services = Objects.requireNonNull(services, "services");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.exact = new ExactJson(services.wire());
+  }
+
+  /**
+   * The observations this replay's rounds report to; handlers name their request's target there.
+   */
+  public ClewObservations observations() {
+    return services.observations();
   }
 
   /**

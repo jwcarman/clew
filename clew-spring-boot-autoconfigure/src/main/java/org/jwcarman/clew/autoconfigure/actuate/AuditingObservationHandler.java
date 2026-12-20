@@ -22,8 +22,6 @@ import java.util.HashMap;
 import java.util.Map;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
-import org.jwcarman.clew.engine.observe.ClewTaskObservationContext;
-import org.jwcarman.clew.engine.task.TaskState;
 import org.springframework.boot.actuate.audit.listener.AuditApplicationEvent;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -32,38 +30,25 @@ import org.springframework.context.ApplicationEventPublisher;
  * AuditApplicationEvent}s, which Boot's {@code AuditListener} stores in the application's {@code
  * AuditEventRepository}. See {@link ClewAuditEvents} for the types and the data.
  *
- * <ul>
- *   <li>A {@code tools/call}, {@code prompts/get} or {@code resources/read} that names something
- *       registered is one event, as the request ends. One that names nothing registered is a
- *       protocol error, not an access, and its name is the client's choice: it is not audited.
- *   <li>A task's state change is one {@link ClewAuditEvents#TASK_STATE} event, reported by the node
- *       whose store write made it: {@code working} by the request that created or resumed the task,
- *       {@code cancelled} by the {@code tasks/cancel} that took effect, and {@code input_required},
- *       {@code completed} and {@code failed} by the execution round that settled it. A round that
- *       stopped because of a cancel is not reported again: the {@code tasks/cancel} request is the
- *       one source that sees every cancel, including that of a task running on another node or
- *       waiting for input, which no round here ends.
- * </ul>
- *
- * <p>Each event is stamped with when its change happened, not when it was published. A request's
- * {@code working} is published as the request ends, which can be after the task's first round has
- * ended and published its own state; its timestamp is still the earlier one. So a repository may
- * list a task's states out of order, and a consumer orders them by timestamp.
+ * <p>A {@code tools/call}, {@code prompts/get} or {@code resources/read} that names something
+ * registered is one event, as the request ends. One that names nothing registered is a protocol
+ * error, not an access, and its name is the client's choice: it is not audited.
  *
  * <p>A refused call is still audited as a call ({@code outcome=error}, {@code code} -32602, the
  * answer clew gives a hidden tool), a record of the call. The denial itself is Spring Security's
  * {@code AuthorizationDeniedEvent}, which Boot stores as {@code AUTHORIZATION_FAILURE}.
  *
  * <p>Audit rides on clew's observations: this handler sees only the observations the registry
- * makes. Disabling {@code mcp.server.operation.duration} (or {@code clew.task.round}) through
- * {@code management.observations.enable.*} or an {@code ObservationPredicate} also stops the call
- * (or task-state) audit. To drop the metric and keep the audit, deny the meter instead, for example
- * with {@code management.metrics.enable.mcp.server.operation.duration=false}.
+ * makes. Disabling {@code mcp.server.operation.duration} through {@code
+ * management.observations.enable.*} or an {@code ObservationPredicate} also stops the audit. To
+ * drop the metric and keep the audit, deny the meter instead, for example with {@code
+ * management.metrics.enable.mcp.server.operation.duration=false}.
  *
  * <p>A failing audit repository is not caught, as Boot's own {@code AuditListener} does not catch
  * it either: it is the application's own code.
  */
-public final class AuditingObservationHandler implements ObservationHandler<Observation.Context> {
+public final class AuditingObservationHandler
+    implements ObservationHandler<ClewRequestObservationContext> {
 
   private static final String TOOLS_CALL = "tools/call";
   private static final String PROMPTS_GET = "prompts/get";
@@ -82,25 +67,11 @@ public final class AuditingObservationHandler implements ObservationHandler<Obse
 
   @Override
   public boolean supportsContext(Observation.Context context) {
-    return context instanceof ClewRequestObservationContext
-        || context instanceof ClewTaskObservationContext;
+    return context instanceof ClewRequestObservationContext;
   }
 
   @Override
-  public void onStop(Observation.Context context) {
-    switch (context) {
-      case ClewRequestObservationContext request -> {
-        auditCall(request);
-        auditTaskChange(request);
-      }
-      case ClewTaskObservationContext task -> auditRound(task);
-      default -> {
-        // supportsContext admits no other context
-      }
-    }
-  }
-
-  private void auditCall(ClewRequestObservationContext request) {
+  public void onStop(ClewRequestObservationContext request) {
     String type = callType(request.getMethod());
     if (type == null || request.getTarget() == null) {
       return;
@@ -119,51 +90,10 @@ public final class AuditingObservationHandler implements ObservationHandler<Obse
     } else {
       data.put(ClewAuditEvents.OUTCOME, ClewAuditEvents.SUCCESS);
     }
-    publish(Instant.now(), request.getIdentity(), type, data);
+    publish(request.getIdentity(), type, data);
   }
 
-  private void auditTaskChange(ClewRequestObservationContext request) {
-    if (request.getTaskState() != null) {
-      publishTaskState(
-          request.getTaskChangedAt(),
-          request.getIdentity(),
-          request.getShortTaskId(),
-          request.getTaskToolName(),
-          request.getTaskState());
-    }
-  }
-
-  private void auditRound(ClewTaskObservationContext task) {
-    // Only a round that ended has an outcome: a step never has one.
-    if (task.getOutcome() == null) {
-      return;
-    }
-    TaskState state =
-        switch (task.getOutcome()) {
-          case COMPLETED -> TaskState.COMPLETED;
-          case FAILED -> TaskState.FAILED;
-          case INPUT_REQUIRED -> TaskState.INPUT_REQUIRED;
-          // CANCELLED is the tasks/cancel request's; the others are no change of state.
-          case CANCELLED, LEASE_LOST, HANDED_OFF -> null;
-        };
-    if (state != null) {
-      publishTaskState(
-          Instant.now(), task.getOwner(), task.getShortTaskId(), task.getToolName(), state);
-    }
-  }
-
-  private void publishTaskState(
-      Instant at, ClewIdentity identity, String shortTaskId, String tool, TaskState state) {
-    Map<String, Object> data = new HashMap<>();
-    data.put(ClewAuditEvents.TASK, shortTaskId);
-    if (tool != null) {
-      data.put(ClewAuditEvents.TOOL, tool);
-    }
-    data.put(ClewAuditEvents.STATE, state.wireName());
-    publish(at, identity, ClewAuditEvents.TASK_STATE, data);
-  }
-
-  private void publish(Instant at, ClewIdentity identity, String type, Map<String, Object> data) {
+  private void publish(ClewIdentity identity, String type, Map<String, Object> data) {
     String principal = ClewAuditEvents.ANONYMOUS;
     if (identity != null && !identity.isAnonymous()) {
       principal = identity.subject();
@@ -171,7 +101,7 @@ public final class AuditingObservationHandler implements ObservationHandler<Obse
         data.put(ClewAuditEvents.ISSUER, identity.issuer());
       }
     }
-    publisher.publishEvent(new AuditApplicationEvent(at, principal, type, data));
+    publisher.publishEvent(new AuditApplicationEvent(Instant.now(), principal, type, data));
   }
 
   private static String callType(String method) {

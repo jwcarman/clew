@@ -39,7 +39,6 @@ import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -205,8 +204,7 @@ public final class ToolHandlers {
     JsonNode listResult = wire.valueToTree(listToolsResult());
     List<HandlerInvoker> invokers = tools.all().stream().map(RegisteredTool::invoker).toList();
     registry.register("tools/list", VisibleList.handler(listResult, "tools", invokers));
-    registry.register(
-        "tools/call", MethodHandler.withTarget(this::call, (params, _) -> observedTarget(params)));
+    registry.register("tools/call", this::call);
   }
 
   /**
@@ -225,15 +223,6 @@ public final class ToolHandlers {
                   tool.signature().name(), tool.signature().subject(), which, e.getMessage()),
           e);
     }
-  }
-
-  /** The registered tool a {@code tools/call} names, whether or not its caller may call it. */
-  private Optional<String> observedTarget(JsonNode params) {
-    JsonNode name = params == null ? null : params.get("name");
-    if (name == null || !name.isString()) {
-      return Optional.empty();
-    }
-    return tools.find(name.asString()).map(tool -> tool.signature().name());
   }
 
   /**
@@ -290,11 +279,13 @@ public final class ToolHandlers {
     if (name == null || !name.isString() || name.asString().isEmpty()) {
       throw new JsonRpcException.InvalidParams("tools/call requires a tool name");
     }
+    // The request is observed by the tool it names, whether or not its caller may call it.
+    Optional<RegisteredTool> named = tools.find(name.asString());
+    named.ifPresent(found -> replay.observations().targetNamed(found.signature().name()));
     // The gate comes first: a tool the caller may not use is as absent as an unknown one, and so
     // answers before any header or schema check could tell them apart.
     RegisteredTool tool =
-        tools
-            .find(name.asString())
+        named
             .filter(found -> found.invoker().admits(ctx.identity()))
             .orElseThrow(() ->
                 new JsonRpcException.InvalidParams(

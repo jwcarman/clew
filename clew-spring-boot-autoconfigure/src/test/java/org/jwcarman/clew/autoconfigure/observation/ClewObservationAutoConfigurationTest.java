@@ -36,6 +36,7 @@ import io.micrometer.observation.tck.TestObservationRegistry;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -60,6 +61,7 @@ import org.jwcarman.clew.engine.observe.DefaultClewTaskObservationConvention;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.stdio.StdioSettings;
 import org.jwcarman.clew.stdio.StdioTransport;
+import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration;
 import org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration;
@@ -148,7 +150,31 @@ class ClewObservationAutoConfigurationTest {
       stdio("")
           .run(context -> {
             assertThat(context).doesNotHaveBean(ObservationRegistry.class);
-            assertThat(context.getBean(ClewObservations.class)).isSameAs(ClewObservations.NOOP);
+            assertThat(context.getBean(ClewObservations.class)).isEqualTo(ClewObservations.NOOP);
+          });
+    }
+
+    @Test
+    void two_observation_registries_fail_startup() {
+      stdio("")
+          .withBean("one", ObservationRegistry.class, TestObservationRegistry::create)
+          .withBean("two", ObservationRegistry.class, TestObservationRegistry::create)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                .hasRootCauseInstanceOf(NoUniqueBeanDefinitionException.class);
+          });
+    }
+
+    @Test
+    void two_clocks_fail_startup() {
+      stdio("")
+          .withBean("first", Clock.class, Clock::systemUTC)
+          .withBean("second", Clock.class, Clock::systemUTC)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                .hasRootCauseInstanceOf(NoUniqueBeanDefinitionException.class);
           });
     }
 
@@ -241,7 +267,8 @@ class ClewObservationAutoConfigurationTest {
   class Conventions {
 
     /** Adds a key to every request observation. */
-    static class TenantConvention extends DefaultClewRequestObservationConvention {
+    static class TenantConvention extends DefaultClewRequestObservationConvention
+        implements GlobalObservationConvention<ClewRequestObservationContext> {
       @Override
       public KeyValues getLowCardinalityKeyValues(ClewRequestObservationContext context) {
         return super.getLowCardinalityKeyValues(context).and("app.tenant", "acme");
@@ -256,16 +283,16 @@ class ClewObservationAutoConfigurationTest {
     /** Names every task round and step the same. */
     static class RenamingTaskConvention extends DefaultClewTaskObservationConvention
         implements GlobalObservationConvention<ClewTaskObservationContext> {
-      @Override
-      public String getName() {
-        return "app.task.work";
+      RenamingTaskConvention() {
+        super("app.task.work");
       }
     }
 
     @Test
-    void a_user_convention_replaces_the_default() {
+    void a_global_convention_bean_replaces_the_default() {
       TestObservationRegistry registry = TestObservationRegistry.create();
       stdio(CALL)
+          .withConfiguration(AutoConfigurations.of(ObservationAutoConfiguration.class))
           .withBean(ObservationRegistry.class, () -> registry)
           .withBean(TenantConvention.class)
           .run(context -> {
@@ -281,9 +308,10 @@ class ClewObservationAutoConfigurationTest {
     }
 
     @Test
-    void a_user_task_convention_is_the_one_the_engine_uses() {
+    void a_global_task_convention_bean_names_the_rounds() {
       TestObservationRegistry registry = TestObservationRegistry.create();
       stdio("")
+          .withConfiguration(AutoConfigurations.of(ObservationAutoConfiguration.class))
           .withBean(ObservationRegistry.class, () -> registry)
           .withBean(RenamingTaskConvention.class)
           .run(context -> {
@@ -401,18 +429,6 @@ class ClewObservationAutoConfigurationTest {
             assertThat(recorder.names).containsExactly(DURATION, "clew.task.round");
           });
     }
-
-    @Test
-    void a_task_convention_without_a_name_keeps_the_kinds_names_for_the_switches() {
-      ObservationRecorder recorder = new ObservationRecorder();
-      switched(recorder, "management.observations.enable.clew.step=false")
-          .withBean(DefaultClewTaskObservationConvention.class)
-          .run(context -> {
-            observeAll(context);
-
-            assertThat(recorder.names).containsExactly(DURATION, "clew.task.round");
-          });
-    }
   }
 
   @Nested
@@ -444,17 +460,6 @@ class ClewObservationAutoConfigurationTest {
             Timer timer = context.getBean(SimpleMeterRegistry.class).find(DURATION).timer();
             assertThat(timer).isNotNull();
             assertThat(boundariesInSeconds(timer)).containsExactly(1d, 2d);
-          });
-    }
-
-    @Test
-    void two_registries_mean_noop_not_a_failed_start() {
-      stdio("")
-          .withBean("one", ObservationRegistry.class, TestObservationRegistry::create)
-          .withBean("two", ObservationRegistry.class, TestObservationRegistry::create)
-          .run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context.getBean(ClewObservations.class)).isSameAs(ClewObservations.NOOP);
           });
     }
 

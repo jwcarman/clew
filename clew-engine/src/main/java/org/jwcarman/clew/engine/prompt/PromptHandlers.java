@@ -23,7 +23,6 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
@@ -87,17 +86,7 @@ public final class PromptHandlers {
     JsonNode listResult = wire.valueToTree(listPromptsResult());
     List<HandlerInvoker> invokers = prompts.all().stream().map(RegisteredPrompt::invoker).toList();
     registry.register("prompts/list", VisibleList.handler(listResult, "prompts", invokers));
-    registry.register(
-        "prompts/get", MethodHandler.withTarget(this::get, (params, _) -> observedTarget(params)));
-  }
-
-  /** The registered prompt a {@code prompts/get} names, whether or not its caller may get it. */
-  private Optional<String> observedTarget(JsonNode params) {
-    JsonNode name = params == null ? null : params.get("name");
-    if (name == null || !name.isString()) {
-      return Optional.empty();
-    }
-    return prompts.find(name.asString()).map(prompt -> prompt.signature().name());
+    registry.register("prompts/get", this::get);
   }
 
   private ListPromptsResult listPromptsResult() {
@@ -127,9 +116,11 @@ public final class PromptHandlers {
     if (name == null || !name.isString() || name.asString().isEmpty()) {
       throw new JsonRpcException.InvalidParams("prompts/get requires a prompt name");
     }
+    // The request is observed by the prompt it names, whether or not its caller may get it.
+    Optional<RegisteredPrompt> named = prompts.find(name.asString());
+    named.ifPresent(found -> replay.observations().targetNamed(found.signature().name()));
     RegisteredPrompt prompt =
-        prompts
-            .find(name.asString())
+        named
             .filter(found -> found.invoker().admits(ctx.identity()))
             .orElseThrow(() ->
                 new JsonRpcException.InvalidParams(

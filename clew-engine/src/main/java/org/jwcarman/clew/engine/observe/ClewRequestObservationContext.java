@@ -17,9 +17,7 @@ package org.jwcarman.clew.engine.observe;
 
 import io.micrometer.observation.transport.Kind;
 import io.micrometer.observation.transport.ReceiverContext;
-import java.time.Instant;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.engine.task.TaskState;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -29,8 +27,8 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>Every client-sent string it holds is sanitised: the method and target are registered names
  * only (null otherwise), and the request ID, protocol version and resource URI have their control
- * characters stripped and are capped. The task change, set by the request that made it, names the
- * task by its short ID only.
+ * characters stripped and are capped. The handler sets the target, and the task the request
+ * changed, by its short ID only, while it runs.
  */
 public final class ClewRequestObservationContext extends ReceiverContext<JsonNode> {
 
@@ -41,7 +39,6 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   public static final String PIPE = "pipe";
 
   private final String method;
-  private final String target;
   private final String resourceUri;
   private final String requestId;
   private final String protocolVersion;
@@ -50,21 +47,16 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   private boolean responded;
   private Integer errorCode;
   private boolean isError;
+  private String target;
   private String shortTaskId;
-  private String taskToolName;
-  private TaskState taskState;
-  private Instant taskChangedAt;
 
   /**
-   * What a request is for, sanitised: the registered method, the registered target and the resource
-   * URI.
+   * What a request is for, sanitised: the registered method and the resource URI.
    *
    * @param method the method, if registered; null otherwise
-   * @param target the registered tool or prompt name, or resource URI or template, the request
-   *     names; null for none
    * @param resourceUri the sanitised URI a {@code resources/read} asked for; null for none
    */
-  public record Subject(String method, String target, String resourceUri) {}
+  public record Subject(String method, String resourceUri) {}
 
   /**
    * Creates the context of one request.
@@ -86,7 +78,6 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
     super(ClewRequestObservationContext::metaValue, Kind.SERVER);
     setCarrier(meta);
     this.method = subject.method();
-    this.target = subject.target();
     this.resourceUri = subject.resourceUri();
     this.requestId = requestId;
     this.protocolVersion = protocolVersion;
@@ -107,10 +98,19 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
 
   /**
    * The registered target the request names: a tool or prompt name, or the URI or URI template of
-   * the resource that reads the URI; null for none, or one that is not registered.
+   * the resource that reads the URI; null for none, or one that is not registered. The handler sets
+   * it once it finds the registered entry, so it is null until then.
    */
   public String getTarget() {
     return target;
+  }
+
+  /**
+   * Records the registered target the request names. Only a registered name, never what the client
+   * sent.
+   */
+  public void setTarget(String target) {
+    this.target = target;
   }
 
   /** The sanitised URI of a {@code resources/read}; null for any other request. */
@@ -177,35 +177,12 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
     return shortTaskId;
   }
 
-  /** The tool of the task this request changed; null if it changed none. */
-  public String getTaskToolName() {
-    return taskToolName;
-  }
-
   /**
-   * When this request moved its task, which is earlier than the request's end: the task's own
-   * rounds may run, and be reported, before the request ends. Null if it changed none.
-   */
-  public Instant getTaskChangedAt() {
-    return taskChangedAt;
-  }
-
-  /** The state this request moved its task to; null if it changed none. */
-  public TaskState getTaskState() {
-    return taskState;
-  }
-
-  /**
-   * Records that this request moved a task to {@code state}, where the store's guard held.
+   * Records that this request changed a task, where the store's guard held.
    *
    * @param shortTaskId the task's short ID, never its whole ID
-   * @param toolName the task's tool, which a {@code tasks/*} request does not name itself
-   * @param state the state the task is in now
    */
-  public void setTaskChange(String shortTaskId, String toolName, TaskState state) {
+  public void setShortTaskId(String shortTaskId) {
     this.shortTaskId = shortTaskId;
-    this.taskToolName = toolName;
-    this.taskState = state;
-    this.taskChangedAt = Instant.now();
   }
 }

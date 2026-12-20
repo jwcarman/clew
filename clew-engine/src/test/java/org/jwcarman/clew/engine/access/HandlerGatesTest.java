@@ -18,12 +18,16 @@ package org.jwcarman.clew.engine.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
+import io.micrometer.observation.ObservationRegistry;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -40,7 +44,6 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
-import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.completion.CompletionHandlers;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -57,6 +60,8 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.engine.observe.ClewObservations;
+import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.prompt.PromptHandlers;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.prompt.PromptResultMapper;
@@ -176,7 +181,9 @@ class HandlerGatesTest {
     private final ResourceRegistry resources = new ResourceRegistry();
     private final CompletionRegistry completions = new CompletionRegistry(prompts, resources);
     private final MethodRegistry methods = new MethodRegistry();
-    private final ClewEngine engine = TestEngines.engine(methods);
+    private final List<ClewRequestObservationContext> observed = new CopyOnWriteArrayList<>();
+    private final ClewObservations observations = new ClewObservations(recordingRegistry());
+    private final ClewEngine engine = new ClewEngine(methods, null, observations);
     private final List<JsonRpcResponse> responses = new ArrayList<>();
 
     Rig tool(String name, HandlerGate gate) {
@@ -225,21 +232,29 @@ class HandlerGatesTest {
               none,
               failures,
               json,
-              TestReplays.replay(json),
+              TestReplays.replay(json, observations),
               new ToolHandlers.Options(null, true))
           .registerWith(methods);
       new PromptHandlers(
-              prompts, new PromptResultMapper(json), failures, json, TestReplays.replay(json))
+              prompts,
+              new PromptResultMapper(json),
+              failures,
+              json,
+              TestReplays.replay(json, observations))
           .registerWith(methods);
       new ResourceHandlers(
-              resources, new ResourceResultMapper(json), failures, json, TestReplays.replay(json))
+              resources,
+              new ResourceResultMapper(json),
+              failures,
+              json,
+              TestReplays.replay(json, observations))
           .registerWith(methods);
       new CompletionHandlers(
               completions,
               new CompletionResultMapper(json),
               failures,
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json, observations))
           .registerWith(methods);
       return this;
     }
@@ -266,14 +281,30 @@ class HandlerGatesTest {
       return sink.responses().get(0);
     }
 
-    /** What an observation of the request names as its target, for {@code caller}. */
+    /** Sends the request and returns what its observation names as its target. */
     Optional<String> target(String method, String params, ClewIdentity caller) {
-      RequestContext ctx =
-          RequestContext.of(
-                  new RequestMeta(
-                      ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null))
-              .withIdentity(caller);
-      return methods.find(method).orElseThrow().observedTarget(json.readTree(params), ctx);
+      send(method, params, caller);
+      return Optional.ofNullable(observed.getLast().getTarget());
+    }
+
+    /** A registry that records the context of every request observation that stops. */
+    private ObservationRegistry recordingRegistry() {
+      ObservationRegistry registry = ObservationRegistry.create();
+      registry
+          .observationConfig()
+          .observationHandler(
+              new ObservationHandler<ClewRequestObservationContext>() {
+                @Override
+                public void onStop(ClewRequestObservationContext context) {
+                  observed.add(context);
+                }
+
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                  return context instanceof ClewRequestObservationContext;
+                }
+              });
+      return registry;
     }
 
     JsonNode result(String method, String params, ClewIdentity caller) {

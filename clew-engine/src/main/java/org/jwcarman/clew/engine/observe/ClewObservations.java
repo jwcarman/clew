@@ -15,51 +15,38 @@
  */
 package org.jwcarman.clew.engine.observe;
 
-import io.micrometer.common.KeyValues;
 import io.micrometer.observation.Observation;
-import io.micrometer.observation.ObservationConvention;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.ObservationView;
 import java.util.Objects;
 import java.util.function.Supplier;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
-import org.jwcarman.clew.engine.task.TaskState;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Where the engine reports its observations, and how they are named.
+ * Where the engine reports its observations.
  *
  * <p>With {@link #NOOP}, or a registry with no handler, nothing is observed and no request context
  * is built, so the request path pays next to nothing. A task round still builds its small context,
  * once per round.
  *
+ * <p>Each observation is named and keyed by a global convention registered on the registry for its
+ * context, if there is one, else by {@link DefaultClewRequestObservationConvention} or {@link
+ * DefaultClewTaskObservationConvention}.
+ *
  * @param registry the registry the observations are made in
- * @param request names and keys request observations; null for {@link
- *     DefaultClewRequestObservationConvention}
- * @param task names and keys task round and step observations; null for {@link
- *     DefaultClewTaskObservationConvention}
  */
-public record ClewObservations(
-    ObservationRegistry registry,
-    ClewRequestObservationConvention request,
-    ClewTaskObservationConvention task) {
+public record ClewObservations(ObservationRegistry registry) {
 
   /** Observes nothing. */
-  public static final ClewObservations NOOP =
-      new ClewObservations(ObservationRegistry.NOOP, null, null);
+  public static final ClewObservations NOOP = new ClewObservations(ObservationRegistry.NOOP);
 
   /** The most characters of a request ID that an observation or the MDC carries. */
   public static final int MAX_REQUEST_ID_LENGTH = 64;
 
   private static final DefaultClewRequestObservationConvention DEFAULT_REQUEST =
       new DefaultClewRequestObservationConvention();
-  private static final DefaultClewTaskObservationConvention DEFAULT_TASK =
-      new DefaultClewTaskObservationConvention();
-  private static final NamedTaskConvention DEFAULT_ROUND =
-      new NamedTaskConvention(DEFAULT_TASK, DefaultClewTaskObservationConvention.ROUND);
-  private static final NamedTaskConvention DEFAULT_STEP =
-      new NamedTaskConvention(DEFAULT_TASK, DefaultClewTaskObservationConvention.STEP);
 
   /** Requires the registry. */
   public ClewObservations {
@@ -77,68 +64,22 @@ public record ClewObservations(
    * @param context the request
    */
   public Observation request(ClewRequestObservationContext context) {
-    return Observation.createNotStarted(request, DEFAULT_REQUEST, () -> context, registry);
+    return Observation.createNotStarted(null, DEFAULT_REQUEST, () -> context, registry);
   }
 
   /**
-   * Returns a new, unstarted observation of a task round or step, named by its kind. The task
-   * convention is used if there is one, else a global convention registered on the registry for
-   * task contexts, else the default one. A convention that returns a name renames both kinds.
-   *
-   * <p>Observation predicates see the name: {@value DefaultClewTaskObservationConvention#ROUND} or
-   * {@value DefaultClewTaskObservationConvention#STEP}, or the convention's own. A global
-   * convention registered directly on the registry that gives no name is Micrometer's to apply, and
-   * predicates see no name for it; give it a name, or supply it as the task convention.
+   * Returns a new, unstarted observation of a task round or step.
    *
    * @param context the round or step
    */
   public Observation task(ClewTaskObservationContext context) {
-    if (registry.isNoop()) {
-      return Observation.NOOP;
-    }
-    // Micrometer's predicates (Boot's management.observations.enable.* among them) test the
-    // convention's name, so each convention the engine supplies gives one: the kind's, unless the
-    // convention names it. A convention that gives no name leaves the kind's name on the context.
-    String name = DefaultClewTaskObservationConvention.nameOf(context.getKind());
-    context.setName(name);
-    ObservationConvention<ClewTaskObservationContext> custom =
-        task == null || task.getName() != null ? task : new NamedTaskConvention(task, name);
     return Observation.createNotStarted(
-        custom,
-        context.getKind() == Kind.STEP ? DEFAULT_STEP : DEFAULT_ROUND,
+        null,
+        context.getKind() == Kind.STEP
+            ? DefaultClewTaskObservationConvention.STEP
+            : DefaultClewTaskObservationConvention.ROUND,
         () -> context,
         registry);
-  }
-
-  /** A task convention that gives {@code name} as its name and leaves the rest to {@code keys}. */
-  private record NamedTaskConvention(
-      ObservationConvention<ClewTaskObservationContext> keys, String name)
-      implements ObservationConvention<ClewTaskObservationContext> {
-
-    @Override
-    public String getName() {
-      return name;
-    }
-
-    @Override
-    public String getContextualName(ClewTaskObservationContext context) {
-      return keys.getContextualName(context);
-    }
-
-    @Override
-    public KeyValues getLowCardinalityKeyValues(ClewTaskObservationContext context) {
-      return keys.getLowCardinalityKeyValues(context);
-    }
-
-    @Override
-    public KeyValues getHighCardinalityKeyValues(ClewTaskObservationContext context) {
-      return keys.getHighCardinalityKeyValues(context);
-    }
-
-    @Override
-    public boolean supportsContext(Observation.Context context) {
-      return keys.supportsContext(context);
-    }
   }
 
   /**
@@ -179,17 +120,31 @@ public record ClewObservations(
   }
 
   /**
-   * Records, on the request the current thread is handling, that it moved a task to {@code state};
-   * does nothing if no request is observed.
+   * Records, on the request the current thread is handling, the registered target it names: a tool
+   * or prompt name, or a resource's URI or URI template. Does nothing if no request is observed.
    *
-   * @param shortTaskId the task's short ID, never its whole ID
-   * @param toolName the task's tool
-   * @param state the state the task is in now
+   * <p>Pass only a registered name, never what the client sent, so an observation's tags stay
+   * bounded.
+   *
+   * @param target the registered target
    */
-  public void taskChanged(String shortTaskId, String toolName, TaskState state) {
+  public void targetNamed(String target) {
     ClewRequestObservationContext current = currentRequest();
     if (current != null) {
-      current.setTaskChange(shortTaskId, toolName, state);
+      current.setTarget(target);
+    }
+  }
+
+  /**
+   * Records, on the request the current thread is handling, that it changed a task; does nothing if
+   * no request is observed.
+   *
+   * @param shortTaskId the task's short ID, never its whole ID
+   */
+  public void taskChanged(String shortTaskId) {
+    ClewRequestObservationContext current = currentRequest();
+    if (current != null) {
+      current.setShortTaskId(shortTaskId);
     }
   }
 

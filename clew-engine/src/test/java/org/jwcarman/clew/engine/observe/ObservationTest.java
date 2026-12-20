@@ -25,6 +25,7 @@ import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.observation.DefaultMeterObservationHandler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.GlobalObservationConvention;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.tck.TestObservationRegistry;
@@ -54,6 +55,7 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 import org.jwcarman.clew.engine.task.Lease;
@@ -426,7 +428,7 @@ class ObservationTest {
 
       server.result("test/counted", "{}", server.client(ObservedServer.PLAIN));
 
-      assertThat(server.targetReads).hasValue(0);
+      assertThat(server.observedCalls).hasValue(0);
     }
 
     @Test
@@ -435,7 +437,69 @@ class ObservationTest {
 
       server.result("test/counted", "{}", server.client(ObservedServer.PLAIN));
 
-      assertThat(server.targetReads).hasValue(1);
+      assertThat(server.observedCalls).hasValue(1);
+      assertThat(server.stopped(ClewRequestObservationContext.class)).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Targets {
+
+    @Test
+    void the_span_is_named_after_a_target_set_during_handling() {
+      SimpleTracer tracer = new SimpleTracer();
+      ObservationRegistry registry = ObservationRegistry.create();
+      registry
+          .observationConfig()
+          .observationHandler(
+              new PropagatingReceiverTracingObservationHandler<>(
+                  tracer, new TraceparentPropagator(tracer)));
+      ObservedServer server = server(registry);
+
+      server.result(
+          "prompts/get",
+          "{\"name\":\"greeting\",\"arguments\":{\"name\":\"Ada\"}}",
+          server.client(ObservedServer.PLAIN));
+
+      // The span starts before the handler names the target; it is renamed when it stops.
+      assertThat(tracer.onlySpan().getName()).isEqualTo("prompts/get greeting");
+    }
+
+    @Test
+    void an_unknown_tool_leaves_the_target_unset() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.send("tools/call", "{\"name\":\"nope\"}", server.client(ObservedServer.PLAIN));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(context.getTarget()).isNull();
+      assertThat(low(context, "gen_ai.tool.name")).isEqualTo("none");
+      assertThat(allValues(context)).doesNotContain("nope");
+    }
+
+    @Test
+    void a_refused_read_names_the_registered_template() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      JsonRpcResponse response =
+          server.send(
+              "resources/read", "{\"uri\":\"vault://7\"}", server.client(ObservedServer.PLAIN));
+
+      assertThat(response).isInstanceOf(JsonRpcError.class);
+      ClewRequestObservationContext context = last(server);
+      assertThat(context.getTarget()).isEqualTo("vault://{id}");
+      assertThat(context.getResourceUri()).isEqualTo("vault://7");
+    }
+
+    @Test
+    void a_resource_read_matches_the_template_once() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result(
+          "resources/read", "{\"uri\":\"docs://items/42\"}", server.client(ObservedServer.PLAIN));
+
+      assertThat(server.itemGate.visibilityChecks).hasValue(1);
+      assertThat(last(server).getTarget()).isEqualTo("docs://items/{id}");
     }
   }
 
@@ -530,9 +594,7 @@ class ObservationTest {
 
       String taskId = createTask(server, "survey");
       ClewRequestObservationContext call = last(server);
-      assertThat(call.getTaskState()).isEqualTo(TaskState.WORKING);
       assertThat(call.getShortTaskId()).isEqualTo(TaskIds.shortId(taskId));
-      assertThat(call.getTaskToolName()).isEqualTo("survey");
       assertThat(high(call, "clew.task.id")).isEqualTo(TaskIds.shortId(taskId));
 
       server.awaitTasks();
@@ -545,9 +607,7 @@ class ObservationTest {
           "{\"taskId\":\"" + taskId + "\",\"inputResponses\":" + ObservedServer.ANSWER + "}",
           client);
       ClewRequestObservationContext update = last(server);
-      assertThat(update.getTaskState()).isEqualTo(TaskState.WORKING);
       assertThat(update.getShortTaskId()).isEqualTo(TaskIds.shortId(taskId));
-      assertThat(update.getTaskToolName()).isEqualTo("survey");
 
       server.awaitTasks();
       assertThat(rounds(server))
@@ -570,10 +630,7 @@ class ObservationTest {
       ClewRequestObservationContext again = last(server);
       server.awaitTasks();
 
-      assertThat(cancel.getTaskState()).isEqualTo(TaskState.CANCELLED);
       assertThat(cancel.getShortTaskId()).isEqualTo(TaskIds.shortId(taskId));
-      assertThat(cancel.getTaskToolName()).isEqualTo("blocking");
-      assertThat(again.getTaskState()).isNull();
       assertThat(again.getShortTaskId()).isNull();
       assertThat(rounds(server))
           .extracting(ClewTaskObservationContext::getOutcome)
@@ -588,7 +645,7 @@ class ObservationTest {
       server.result(
           "tasks/get", "{\"taskId\":\"" + taskId + "\"}", server.client(ObservedServer.TASKS));
 
-      assertThat(last(server).getTaskState()).isNull();
+      assertThat(last(server).getShortTaskId()).isNull();
       List<ClewTaskObservationContext> rounds = rounds(server);
       assertThat(rounds).hasSize(1);
       assertThat(rounds.getFirst().getOutcome()).isEqualTo(Outcome.FAILED);
@@ -609,7 +666,6 @@ class ObservationTest {
       ClewRequestObservationContext get = last(server);
       server.awaitTasks();
 
-      assertThat(get.getTaskState()).isNull();
       assertThat(get.getShortTaskId()).isNull();
       assertThat(rounds(server))
           .extracting(ClewTaskObservationContext::getOutcome)
@@ -619,14 +675,14 @@ class ObservationTest {
     @Test
     void a_takeover_past_its_attempts_is_a_failed_round() {
       ObservedServer server =
-          new ObservedServer(new ClewObservations(TestObservationRegistry.create(), null, null), 1);
+          new ObservedServer(new ClewObservations(TestObservationRegistry.create()), 1);
       servers.add(server);
       String taskId = abandoned(server, "blocking", TakeoverPolicy.RESUME);
 
       server.result(
           "tasks/get", "{\"taskId\":\"" + taskId + "\"}", server.client(ObservedServer.TASKS));
 
-      assertThat(last(server).getTaskState()).isNull();
+      assertThat(last(server).getShortTaskId()).isNull();
       assertThat(rounds(server))
           .extracting(ClewTaskObservationContext::getOutcome)
           .containsExactly(Outcome.FAILED);
@@ -715,42 +771,47 @@ class ObservationTest {
   class Conventions {
 
     @Test
-    void user_conventions_replace_the_defaults() throws InterruptedException {
+    void a_global_convention_replaces_the_default_request_name() {
       TestObservationRegistry registry = TestObservationRegistry.create();
-      ClewRequestObservationConvention request =
-          new DefaultClewRequestObservationConvention() {
-            @Override
-            public String getContextualName(ClewRequestObservationContext context) {
-              return "custom " + context.getMethod();
-            }
-          };
-      ClewTaskObservationConvention task =
-          new DefaultClewTaskObservationConvention() {
-            @Override
-            public String getContextualName(ClewTaskObservationContext context) {
-              return "custom " + context.getKind();
-            }
-          };
-      ObservedServer server = new ObservedServer(new ClewObservations(registry, request, task));
-      servers.add(server);
+      registry.observationConfig().observationConvention(new TenantRequestConvention());
+      ObservedServer server = server(registry);
+
+      server.result(
+          "tools/call",
+          "{\"name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}",
+          server.client(ObservedServer.PLAIN));
+
+      assertThat(registry).hasNumberOfObservationsWithNameEqualTo("tenant.requests", 1);
+      ClewRequestObservationContext context = last(server);
+      assertThat(context.getName()).isEqualTo("tenant.requests");
+      assertThat(context.getContextualName()).isEqualTo("tools/call echo");
+      assertThat(low(context, "gen_ai.tool.name")).isEqualTo("echo");
+    }
+
+    @Test
+    void a_global_convention_replaces_the_default_round_name() throws InterruptedException {
+      TestObservationRegistry registry = TestObservationRegistry.create();
+      registry.observationConfig().observationConvention(new TenantRoundConvention());
+      ObservedServer server = server(registry);
       server.seen.release.countDown();
 
       server.result("tools/call", "{\"name\":\"blocking\"}", server.client(ObservedServer.TASKS));
       server.awaitTasks();
 
-      assertThat(last(server).getContextualName()).isEqualTo("custom tools/call");
-      assertThat(server.stopped(ClewTaskObservationContext.class))
-          .extracting(Observation.Context::getContextualName)
-          .containsExactlyInAnyOrder("custom STEP", "custom ROUND");
       assertThat(server.stopped(ClewTaskObservationContext.class))
           .extracting(Observation.Context::getName)
-          .containsExactlyInAnyOrder("clew.step", "clew.task.round");
+          .containsExactlyInAnyOrder("clew.step", "tenant.rounds");
+      ClewTaskObservationContext round =
+          server.stopped(ClewTaskObservationContext.class).stream()
+              .filter(context -> context.getKind() == Kind.ROUND)
+              .findFirst()
+              .orElseThrow();
+      assertThat(low(round, "clew.task.outcome")).isEqualTo("completed");
     }
 
     @Test
     void a_registry_without_handlers_observes_nothing() {
-      ClewObservations observations =
-          new ClewObservations(ObservationRegistry.create(), null, null);
+      ClewObservations observations = new ClewObservations(ObservationRegistry.create());
 
       assertThat(observations.isNoop()).isTrue();
       assertThat(observations.observeStep("a", () -> "ran")).isEqualTo("ran");
@@ -790,6 +851,30 @@ class ObservationTest {
           .isEqualTo(sixtyTwo);
       assertThat(ClewObservations.requestId(JsonNodeFactory.instance.stringNode(sixtyFour)))
           .isEqualTo(sixtyFour);
+    }
+  }
+
+  /** Renames every request observation. */
+  private static final class TenantRequestConvention extends DefaultClewRequestObservationConvention
+      implements GlobalObservationConvention<ClewRequestObservationContext> {
+
+    @Override
+    public String getName() {
+      return "tenant.requests";
+    }
+  }
+
+  /** Renames round observations only; steps keep the default. */
+  private static final class TenantRoundConvention extends DefaultClewTaskObservationConvention
+      implements GlobalObservationConvention<ClewTaskObservationContext> {
+
+    TenantRoundConvention() {
+      super("tenant.rounds");
+    }
+
+    @Override
+    public boolean supportsContext(Observation.Context context) {
+      return context instanceof ClewTaskObservationContext task && task.getKind() == Kind.ROUND;
     }
   }
 

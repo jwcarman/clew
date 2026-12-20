@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 /**
- * Spring Boot Actuator support: the task store health indicator, the {@code info.clew} contributor
- * and the audit events of MCP calls and task state changes. Each needs Actuator on the classpath,
- * and none needs a web server.
+ * Spring Boot Actuator support: the audit events of MCP calls. It needs Actuator on the classpath,
+ * and no web server.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. The audit event types and data keys in {@link

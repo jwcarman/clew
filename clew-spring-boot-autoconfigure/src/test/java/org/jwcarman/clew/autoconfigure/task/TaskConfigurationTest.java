@@ -408,19 +408,6 @@ class TaskConfigurationTest {
               assertThat(createdAt(context))
                   .isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60)));
     }
-
-    @Test
-    void two_clock_beans_fall_back_to_the_system_clock() {
-      runner
-          .withBean(Slow.class)
-          .withBean("first", Clock.class, () -> Clock.fixed(FIXED, ZoneOffset.UTC))
-          .withBean("second", Clock.class, () -> Clock.fixed(FIXED.plusSeconds(1), ZoneOffset.UTC))
-          .run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(createdAt(context))
-                .isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60));
-          });
-    }
   }
 
   @Nested

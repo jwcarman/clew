@@ -17,6 +17,8 @@ package org.jwcarman.clew.engine.observe;
 
 import io.micrometer.common.KeyValue;
 import io.micrometer.common.KeyValues;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationConvention;
 
 /**
  * The OpenTelemetry MCP semantic-convention names and keys of a request observation.
@@ -29,8 +31,12 @@ import io.micrometer.common.KeyValues;
  * every meter of the name has the same tag keys; and every value comes from what is registered,
  * never from what the client sent, so a client cannot add a series. The request ID, protocol
  * version, resource URI and task ID are high-cardinality keys, for spans only.
+ *
+ * <p>To rename or rekey it, declare a {@code GlobalObservationConvention} of {@link
+ * ClewRequestObservationContext}, usually extending this class.
  */
-public class DefaultClewRequestObservationConvention implements ClewRequestObservationConvention {
+public class DefaultClewRequestObservationConvention
+    implements ObservationConvention<ClewRequestObservationContext> {
 
   /** The observation's name, and the semconv metric's. */
   public static final String NAME = "mcp.server.operation.duration";
@@ -110,6 +116,11 @@ public class DefaultClewRequestObservationConvention implements ClewRequestObser
   @Override
   public String getName() {
     return NAME;
+  }
+
+  @Override
+  public boolean supportsContext(Observation.Context context) {
+    return context instanceof ClewRequestObservationContext;
   }
 
   @Override

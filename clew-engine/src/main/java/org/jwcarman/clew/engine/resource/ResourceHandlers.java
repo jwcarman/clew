@@ -22,7 +22,6 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
@@ -105,24 +104,7 @@ public final class ResourceHandlers {
     registry.register(
         "resources/templates/list",
         VisibleList.handler(templatesResult, "resourceTemplates", templateInvokers));
-    registry.register(
-        READ_METHOD,
-        MethodHandler.withTarget(
-            this::read,
-            (params, ctx) -> {
-              // The entry read chooses for this caller; if the caller may see none, the entry it
-              // was refused, so the refusal is still observed and audited. Only the observation
-              // names it: the response is the unknown-resource error either way.
-              JsonNode uri = params == null ? null : params.get("uri");
-              if (uri == null || !uri.isString()) {
-                return Optional.empty();
-              }
-              String requested = uri.asString();
-              return resources
-                  .resolve(requested, invoker -> invoker.permits(ctx.identity()))
-                  .or(() -> resources.resolve(requested, _ -> true))
-                  .map(ResourceMatch::target);
-            }));
+    registry.register(READ_METHOD, this::read);
   }
 
   private ListResourcesResult listResourcesResult() {
@@ -180,9 +162,16 @@ public final class ResourceHandlers {
     // a hidden static resource lets a template that matches its URI answer. Matching asks what the
     // caller may see; only the match that answers is asked to admit the call, so a hidden resource
     // a template stands in for is not reported as a refused call.
+    Optional<ResourceMatch> visible =
+        resources.resolve(uri, invoker -> invoker.permits(ctx.identity()));
+    // The request is observed by the entry that answers this caller; if the caller may see none,
+    // by the entry it was refused, so the refusal is still observed and audited. Only the
+    // observation names it: the response is the unknown-resource error either way.
+    visible
+        .or(() -> resources.resolve(uri, _ -> true))
+        .ifPresent(found -> replay.observations().targetNamed(found.target()));
     ResourceMatch match =
-        resources
-            .resolve(uri, invoker -> invoker.permits(ctx.identity()))
+        visible
             .filter(found -> found.invoker().admits(ctx.identity()))
             .orElseThrow(() -> notFound(READ_METHOD, uri));
     String label = match.label();

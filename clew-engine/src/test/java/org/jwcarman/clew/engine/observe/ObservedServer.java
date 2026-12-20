@@ -34,14 +34,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -55,7 +56,8 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
-import org.jwcarman.clew.engine.dispatch.MethodHandler;
+import org.jwcarman.clew.engine.access.GatedCall;
+import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -206,11 +208,54 @@ final class ObservedServer {
     }
   }
 
-  /** The resource templates. */
+  /** The resource templates: every caller may read an item, and none a vault. */
   public static class Templates {
     @ClewResourceTemplate(uriTemplate = "docs://items/{id}", name = "item")
     public String item(String id) {
       return "item " + id;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "vault://{id}", name = "vault")
+    public String vault(String id) {
+      return "vault " + id;
+    }
+  }
+
+  /** A gate that permits nobody. */
+  private static final HandlerGate NOBODY =
+      new HandlerGate() {
+        @Override
+        public boolean permits(ClewIdentity caller) {
+          return false;
+        }
+
+        @Override
+        public Object invoke(GatedCall call, Supplier<Object> proceed) {
+          return proceed.get();
+        }
+      };
+
+  /**
+   * A gate that permits everyone and counts how often it is asked whether its handler is visible,
+   * which is once per match of its handler; its admission check is not counted.
+   */
+  static final class CountingGate implements HandlerGate {
+    final AtomicInteger visibilityChecks = new AtomicInteger();
+
+    @Override
+    public boolean permits(ClewIdentity caller) {
+      visibilityChecks.incrementAndGet();
+      return true;
+    }
+
+    @Override
+    public boolean admits(ClewIdentity caller) {
+      return true;
+    }
+
+    @Override
+    public Object invoke(GatedCall call, Supplier<Object> proceed) {
+      return proceed.get();
     }
   }
 
@@ -260,7 +305,8 @@ final class ObservedServer {
   final Recorder recorder = new Recorder();
   final TaskSettings settings;
   final MethodRegistry methods = new MethodRegistry();
-  final AtomicInteger targetReads = new AtomicInteger();
+  final AtomicInteger observedCalls = new AtomicInteger();
+  final CountingGate itemGate = new CountingGate();
   final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private final Logger engineLogger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
   private final boolean engineAdditive = engineLogger.isAdditive();
@@ -271,7 +317,7 @@ final class ObservedServer {
 
   /** A server observed in {@code registry}, which also gets the recorder. */
   ObservedServer(ObservationRegistry registry) {
-    this(new ClewObservations(registry, null, null));
+    this(new ClewObservations(registry));
   }
 
   /** A server observed as {@code observations} say; a non-noop registry also gets the recorder. */
@@ -348,21 +394,21 @@ final class ObservedServer {
     for (Method m : annotated(Templates.class, ClewResourceTemplate.class)) {
       resources.register(
           RegisteredResourceTemplate.of(
-              ResourceTemplateSignature.of(m, Templates.class, STRINGS), templates, STRINGS));
+                  ResourceTemplateSignature.of(m, Templates.class, STRINGS), templates, STRINGS)
+              .withGate(m.getName().equals("vault") ? NOBODY : itemGate));
     }
     new ResourceHandlers(resources, new ResourceResultMapper(json), failures, json, replay)
         .registerWith(methods);
     new TaskHandlers(store, runner, settings, tools::workFor, json, clock).registerWith(methods);
-    // Its target is read only to build a request's observation context, so the count is the
-    // number of contexts built for it.
+    // Counts the calls that ran inside an observation, which only a request context opens.
     methods.register(
         "test/counted",
-        MethodHandler.withTarget(
-            (params, ctx, sink) -> json.createObjectNode(),
-            (params, _) -> {
-              targetReads.incrementAndGet();
-              return Optional.empty();
-            }));
+        (params, ctx, sink) -> {
+          if (observations.registry().getCurrentObservation() != null) {
+            observedCalls.incrementAndGet();
+          }
+          return json.createObjectNode();
+        });
     methods.register(
         "test/boom",
         (params, ctx, sink) -> {

@@ -1198,9 +1198,7 @@ public final class TaskRunner implements AutoCloseable {
 
   /** Records, on the request this thread handles, that it moved the task to working. */
   private TaskRecord working(TaskRecord task) {
-    services
-        .observations()
-        .taskChanged(TaskIds.shortId(task.taskId()), task.request().toolName(), TaskState.WORKING);
+    services.observations().taskChanged(TaskIds.shortId(task.taskId()));
     return task;
   }
 

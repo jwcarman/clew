@@ -38,8 +38,6 @@ import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.observe.ClewObservations;
-import org.jwcarman.clew.engine.observe.ClewRequestObservationConvention;
-import org.jwcarman.clew.engine.observe.ClewTaskObservationConvention;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
@@ -108,20 +106,19 @@ import tools.jackson.databind.json.JsonMapper;
  * Prompt arguments, resource template variables and completion values are strings, converted by the
  * {@link StringConverter}, not by Jackson.
  *
- * <p>Observations use the application's one {@link ObservationRegistry} bean, and none without one
- * (or with several). The duration buckets come from a separate filter, in {@code
- * ClewMetricsAutoConfiguration}.
+ * <p>Observations use the application's one {@link ObservationRegistry} bean, and none without one;
+ * two fail startup. A {@code GlobalObservationConvention} bean, which Boot registers on that
+ * registry, names and keys them in place of the defaults. The duration buckets come from a separate
+ * filter, in {@code ClewMetricsAutoConfiguration}.
  *
- * <p>Exactly ten beans are supported overrides: a {@link ClewRequestObservationConvention} or
- * {@link ClewTaskObservationConvention} bean names and keys the observations in place of the
- * defaults, and a user bean of type {@link ToolRegistry}, {@link ExceptionTranslators}, {@link
- * StringConverter} or {@link TaskStore} replaces clew's (see those classes for what users may rely
- * on, since they live in internal packages), as does a {@link ClewPromptTemplates} bean, which
- * swaps the prompt template engine, a {@code ClewHttpSettings} or {@code ClewIdentityResolver} bean
- * for the HTTP transport, and, with Spring Security, an {@code IdentityAuthentications} bean. Every
- * other bean is internal and is not an extension point: a plain user bean of another clew type
- * fails startup with {@code NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which
- * Spring would silently prefer, is unsupported.
+ * <p>Exactly eight beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
+ * classes for what users may rely on, since they live in internal packages), as does a {@link
+ * ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code ClewHttpSettings} or
+ * {@code ClewIdentityResolver} bean for the HTTP transport, and, with Spring Security, an {@code
+ * IdentityAuthentications} bean. Every other bean is internal and is not an extension point: a
+ * plain user bean of another clew type fails startup with {@code NoUniqueBeanDefinitionException},
+ * and a {@code @Primary} one, which Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -240,29 +237,21 @@ public class ClewEngineAutoConfiguration {
 
   /**
    * The one clock of replay and tasks: tokens, leases and task states are all stamped by it. It is
-   * the application's {@link Clock} bean when there is exactly one, else the system UTC clock.
+   * the application's {@link Clock} bean, else the system UTC clock; two fail startup.
    */
   public static Clock clock(ObjectProvider<Clock> applicationClock) {
-    return applicationClock.getIfUnique(Clock::systemUTC);
+    return applicationClock.getIfAvailable(Clock::systemUTC);
   }
 
   /**
    * Where the engine reports its observations: the application's {@link ObservationRegistry} (Boot
-   * auto-configures one), or none when there is no registry bean, and the application's request and
-   * task conventions, if it declares them. Observations go to Micrometer's own handlers, so a
-   * tracer, a meter registry or an audit handler registered on the registry sees them.
+   * auto-configures one), or none when there is no registry bean; two fail startup. Observations go
+   * to Micrometer's own handlers, so a tracer, a meter registry or an audit handler registered on
+   * the registry sees them.
    */
   @Bean
-  ClewObservations clewObservations(
-      ObjectProvider<ObservationRegistry> registry,
-      ObjectProvider<ClewRequestObservationConvention> requestConvention,
-      ObjectProvider<ClewTaskObservationConvention> taskConvention) {
-    ObservationRegistry found = registry.getIfUnique();
-    if (found == null) {
-      return ClewObservations.NOOP;
-    }
-    return new ClewObservations(
-        found, requestConvention.getIfAvailable(), taskConvention.getIfAvailable());
+  ClewObservations clewObservations(ObjectProvider<ObservationRegistry> registry) {
+    return new ClewObservations(registry.getIfAvailable(() -> ObservationRegistry.NOOP));
   }
 
   /** What every round needs, whether it is a replayed request's or a task's. */
