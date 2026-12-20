@@ -35,6 +35,13 @@ argument, or a defence that names its attacker.
 - **Task 6 Minor 8:** the resource template match runs twice on an observed read.
 - **Task 9 Minor M4:** a test helper's name.
 
+- **Surviving PIT mutants from M9 (PR #9 report).** Kill each one with a test, or delete the
+  equivalent code it sits in. ClewObservations has 14, plus 2 in its NamedTaskConvention.
+  TaskRunner has 13 and ClewEngine 6. ClewRequestObservationContext has 3. TaskJson,
+  JdbcTaskTable, ResourceHandlers, ToolHandlers and PromptHandlers have 2 each. The conventions,
+  ClewMdc and ClewRuntimeHints have 1 each. The AOT processor and the audit handler were done
+  before the merge.
+
 ## Upstream reports (James's OK before posting)
 
 - Netty: the shared-arena shutdown hang on GraalVM 25 (netty/netty#17172). Post a comment with
