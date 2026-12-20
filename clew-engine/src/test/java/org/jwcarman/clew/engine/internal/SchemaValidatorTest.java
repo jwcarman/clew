@@ -181,6 +181,22 @@ class SchemaValidatorTest {
     }
 
     @Test
+    void a_const_mismatch_outside_the_failed_alternatives_is_kept() {
+      SchemaValidator validator =
+          compile(
+              "{\"type\": \"object\", \"properties\": {"
+                  + "\"city\": {\"oneOf\": [{\"const\": \"cle\"}, {\"const\": \"cin\"}]},"
+                  + "\"kind\": {\"const\": \"town\"}}}");
+
+      List<SchemaViolation> violations =
+          validator.validate(tree("{\"city\": \"x\", \"kind\": \"city\"}"));
+
+      assertThat(violations)
+          .extracting(SchemaViolation::pointer)
+          .containsExactlyInAnyOrder("/city", "/kind");
+    }
+
+    @Test
     void other_errors_under_an_alternative_are_kept() {
       SchemaValidator validator =
           compile("{\"anyOf\": [{\"type\": \"integer\"}, {\"type\": \"boolean\"}]}");

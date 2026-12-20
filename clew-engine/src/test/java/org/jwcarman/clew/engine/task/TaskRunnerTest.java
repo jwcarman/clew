@@ -2926,6 +2926,43 @@ class TaskRunnerTest {
     }
 
     @Test
+    void a_handoff_whose_create_threw_frees_its_slot() throws InterruptedException {
+      TaskRunner single = capped(1);
+      try {
+        AtomicBoolean thrown = new AtomicBoolean();
+        store.beforeCreate(id -> {
+          if (thrown.compareAndSet(false, true)) {
+            throw new IllegalStateException(STORE_DOWN);
+          }
+        });
+
+        assertThatThrownBy(() -> single.handOff(unleased(ID), (task, ctx) -> RESULT))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage(HookedStore.STORE_DOWN);
+        TaskRecord next = single.handOff(unleased(OTHER), (task, ctx) -> RESULT);
+        threads.joinAll();
+
+        assertThat(next.lease()).isNotNull();
+        assertThat(store.get(OTHER).orElseThrow().phase().state()).isEqualTo(TaskState.COMPLETED);
+      } finally {
+        single.close();
+      }
+    }
+
+    @Test
+    void a_claim_whose_read_back_also_threw_carries_the_read_failure() {
+      store.create(unleased(ID));
+      TaskRecord read = stored();
+      store.failNext(Write.CLAIM, 1);
+      store.failNextReads(1);
+
+      assertThatThrownBy(() -> runner.takeOverIfAbandoned(read, tool -> (t, ctx) -> RESULT))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(HookedStore.STORE_DOWN)
+          .satisfies(e -> assertThat(e.getSuppressed()).hasSize(1));
+    }
+
+    @Test
     void a_claim_that_threw_before_applying_frees_its_slot_and_leaves_the_task()
         throws InterruptedException {
       TaskRunner single = capped(1);

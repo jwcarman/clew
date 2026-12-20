@@ -191,6 +191,38 @@ class TaskExecutionTest {
     }
 
     @Test
+    void an_owed_renewal_that_throws_still_releases_the_lock() {
+      TaskExecution execution = execution();
+      Runnable owed =
+          () -> {
+            throw new IllegalStateException("store down");
+          };
+
+      assertThatThrownBy(() ->
+              execution.fenced(lease -> {
+                Thread renewer =
+                    Thread.ofVirtual().start(() -> execution.renew(next -> RENEWED, owed));
+                awaitEnd(renewer);
+                return true;
+              }))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("store down");
+
+      AtomicBoolean renewed = new AtomicBoolean();
+      Thread other =
+          Thread.ofVirtual()
+              .start(() ->
+                  execution.renew(
+                      held -> {
+                        renewed.set(true);
+                        return RENEWED;
+                      },
+                      NOT_OWED));
+      awaitEnd(other);
+      assertThat(renewed).isTrue();
+    }
+
+    @Test
     void a_renewal_that_throws_keeps_the_lease() {
       TaskExecution execution = execution();
       UnaryOperator<Lease> failing =
