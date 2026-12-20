@@ -231,7 +231,7 @@
     {
       "name": "clew.tasks.store",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$TaskStoreType",
-      "description": "Which store keeps the tasks: memory, redis or jdbc. When unset, Redis if clew-task-redis is on the classpath, else JDBC if clew-task-jdbc is, else memory. A durable store needs its connection: a Redis connection factory or a DataSource.",
+      "description": "Which store keeps the tasks: memory, redis or jdbc. When unset, Redis if clew-task-redis is on the classpath, else JDBC if clew-task-jdbc is, else memory. A blank value fails startup. A durable store needs its connection: a Redis connection factory or a DataSource.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks"
     },
     {

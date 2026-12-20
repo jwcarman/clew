@@ -193,8 +193,8 @@ public record ClewProperties(
    *     255 characters
    * @param store which store keeps the tasks: {@code memory}, {@code redis} or {@code jdbc}. When
    *     unset, Redis if {@code clew-task-redis} is on the classpath, else JDBC if {@code
-   *     clew-task-jdbc} is, else memory. A durable store needs its connection: a Redis connection
-   *     factory or a {@code DataSource}
+   *     clew-task-jdbc} is, else memory. A blank value fails startup. A durable store needs its
+   *     connection: a Redis connection factory or a {@code DataSource}
    * @param maxRunning the most task executions this node runs at once, 256 by default; at least 1.
    *     A task created or resumed beyond it is stored with no lease and does not run here; the next
    *     read on a node with room claims it, whatever its takeover policy

@@ -294,11 +294,17 @@ public class ClewEngineAutoConfiguration {
    * TaskStore}, which is what lets tasks outlive a node and be taken over by another. The store
    * modules' auto-configurations run first, so when {@code clew.tasks.store} names a durable store
    * and this bean is still wanted, that store's module is absent: startup fails rather than hide
-   * the mistake behind memory.
+   * the mistake behind memory. A blank {@code clew.tasks.store} binds as unset but matches no
+   * store's condition, so it fails here too rather than pick memory over a durable module.
    */
   @Bean
   @ConditionalOnMissingBean(TaskStore.class)
-  TaskStore clewTaskStore(ClewProperties properties) {
+  TaskStore clewTaskStore(ClewProperties properties, Environment environment) {
+    String named = environment.getProperty("clew.tasks.store");
+    if (named != null && named.isBlank()) {
+      throw new IllegalStateException(
+          "clew.tasks.store is blank; set it to memory, redis or jdbc, or remove it");
+    }
     ClewProperties.TaskStoreType store = properties.tasks().store();
     if (store != null && store != ClewProperties.TaskStoreType.MEMORY) {
       String module = "clew-task-" + store.name().toLowerCase(Locale.ROOT);

@@ -25,6 +25,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.autoconfigure.LogCapture;
@@ -218,6 +220,20 @@ class TaskStoreSelectionTest {
 
   @Nested
   class The_property {
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void an_empty_store_name_fails_listing_the_accepted_values(String value) {
+      bothModules
+          .withPropertyValues(STORE + value)
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .isExactlyInstanceOf(IllegalStateException.class)
+                  .hasMessage(
+                      "clew.tasks.store is blank; set it to memory, redis or jdbc, or remove it"));
+    }
 
     @Test
     void an_unknown_store_name_fails_listing_the_accepted_values() {
