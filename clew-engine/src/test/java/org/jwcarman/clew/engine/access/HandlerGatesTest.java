@@ -346,12 +346,34 @@ class HandlerGatesTest {
     }
 
     @Override
-    public Object invoke(GatedCall call, Supplier<Object> proceed) {
+    public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
       return proceed.get();
     }
   }
 
   private static final HandlerGate ALICE_ONLY = SubjectGate.allowing("alice");
+
+  /**
+   * Lists and admits everyone, as a handler that decides its own refusals during the call does, but
+   * reveals what is derived from it without a call only to alice.
+   */
+  private static final HandlerGate CALL_DECIDES =
+      new HandlerGate() {
+        @Override
+        public boolean permits(ClewIdentity caller) {
+          return true;
+        }
+
+        @Override
+        public boolean permitsWithoutCalling(ClewIdentity caller) {
+          return ALICE_ONLY.permits(caller);
+        }
+
+        @Override
+        public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
+          return proceed.get();
+        }
+      };
 
   @Nested
   class Lists {
@@ -691,6 +713,47 @@ class HandlerGatesTest {
     }
   }
 
+  @Nested
+  class Without_calling {
+
+    @Test
+    void completion_asks_the_target_what_it_reveals_without_a_call_not_what_it_lists() {
+      Rig rig =
+          new Rig()
+              .prompt("secretPrompt", CALL_DECIDES)
+              .completer("secretWho", HandlerGate.OPEN)
+              .resource("secretDoc", CALL_DECIDES)
+              .template("vault", CALL_DECIDES)
+              .completer("vaultIds", HandlerGate.OPEN)
+              .started();
+      String prompt =
+          "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"secret-prompt\"},"
+              + "\"argument\":{\"name\":\"who\",\"value\":\"x\"}}";
+      String template =
+          "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"vault://{id}\"},"
+              + "\"argument\":{\"name\":\"id\",\"value\":\"x\"}}";
+      String staticRef =
+          "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"docs://secret\"},"
+              + "\"argument\":{\"name\":\"id\",\"value\":\"x\"}}";
+
+      assertThat(rig.names("prompts/list", "prompts", "name", BOB)).contains("secret-prompt");
+      assertThat(((JsonRpcError) rig.send("completion/complete", prompt, BOB)).message())
+          .isEqualTo("Unknown prompt: secret-prompt");
+      assertThat(((JsonRpcError) rig.send("completion/complete", template, BOB)).message())
+          .isEqualTo("Unknown resource template: vault://{id}");
+      assertThat(((JsonRpcError) rig.send("completion/complete", staticRef, BOB)).message())
+          .isEqualTo("Unknown resource template: docs://secret");
+      assertThat(rig.result("completion/complete", prompt, ALICE).toString()).contains("x-secret");
+      assertThat(rig.result("completion/complete", template, ALICE).toString()).contains("x-vault");
+    }
+
+    @Test
+    void by_default_a_gate_reveals_to_whom_it_permits() {
+      assertThat(ALICE_ONLY.permitsWithoutCalling(ALICE)).isTrue();
+      assertThat(ALICE_ONLY.permitsWithoutCalling(BOB)).isFalse();
+    }
+  }
+
   /**
    * A gate that says, per caller, what it was asked: {@code permits} for a list, {@code admits} for
    * a call. It is visible to all or not as built, never open, and counts its calls.
@@ -728,7 +791,7 @@ class HandlerGatesTest {
     }
 
     @Override
-    public Object invoke(GatedCall call, Supplier<Object> proceed) {
+    public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
       invoked++;
       return proceed.get();
     }

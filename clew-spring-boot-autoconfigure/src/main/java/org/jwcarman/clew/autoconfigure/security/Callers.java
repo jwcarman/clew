@@ -15,10 +15,8 @@
  */
 package org.jwcarman.clew.autoconfigure.security;
 
-import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.engine.access.GatedCall;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationEventPublisher;
 import org.springframework.security.authorization.AuthorizationResult;
@@ -36,12 +34,14 @@ import org.springframework.security.core.context.SecurityContextHolderStrategy;
  *       resume or a takeover), is its {@link ClewIdentity} rebuilt by {@link
  *       IdentityAuthentications}, so a task behaves the same on every node.
  *   <li>Around a call, the rebuilt authentication is installed in a fresh {@link SecurityContext}
- *       and the previous one restored afterwards, so downstream method-security beans see the
- *       caller too. A task run replaces whatever context its thread inherited.
+ *       and the previous one restored afterwards, so the method-security proxy around the handler,
+ *       and any secured bean downstream, sees the caller. A task run replaces whatever context its
+ *       thread inherited.
  * </ul>
  *
- * <p>A refusal is published through the application's {@link AuthorizationEventPublisher}, as
- * Spring's method-security interceptors publish theirs, when it has one.
+ * <p>A refusal at call start is published through the application's {@link
+ * AuthorizationEventPublisher}, as Spring's method-security interceptors publish theirs, when it
+ * has one.
  */
 final class Callers {
 
@@ -80,26 +80,26 @@ final class Callers {
   }
 
   /**
-   * Runs {@code body} with the caller's authentication. A live request with an authentication runs
-   * as it is. Otherwise, and on every task run, the rebuilt caller is installed in a fresh context
-   * for the call, and the previous context is restored afterwards.
+   * Runs {@code body} as the caller, so the method-security proxy around the handler, and any
+   * secured bean downstream, sees who it runs for. A live request with an authentication runs as it
+   * is. Otherwise, and on every task run, the rebuilt caller is installed in a fresh context for
+   * the call, and the previous context is restored afterwards.
    *
-   * @param call the bound call
-   * @param body what runs, given the authentication it runs as
+   * @param caller who is calling
+   * @param taskRun true if the call is a step of a task
+   * @param body what runs
    * @return what {@code body} returned
    */
-  Object runAs(GatedCall call, Function<Authentication, Object> body) {
+  Object runAs(ClewIdentity caller, boolean taskRun, Supplier<Object> body) {
     SecurityContext previous = holder.getContext();
-    Authentication live = call.taskRun() ? null : previous.getAuthentication();
-    if (live != null) {
-      return body.apply(live);
+    if (!taskRun && previous.getAuthentication() != null) {
+      return body.get();
     }
-    Authentication rebuilt = identities.rebuild(call.caller());
     SecurityContext installed = holder.createEmptyContext();
-    installed.setAuthentication(rebuilt);
+    installed.setAuthentication(identities.rebuild(caller));
     holder.setContext(installed);
     try {
-      return body.apply(rebuilt);
+      return body.get();
     } finally {
       restore(previous);
     }

@@ -874,15 +874,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   headers, so header requirements apply only to transports that carry headers.
 - `clew-stdio-it`, never published: a server on the stdio starter, driven as a subprocess over
   real pipes.
-- Spring method security on handlers (`clew-spring-boot-autoconfigure`). `@PreAuthorize`,
-  `@PostAuthorize`, `@Secured` and JSR-250 work on tools, prompts,
-  resources, templates and completers, enforced by clew with Spring's authorization managers; no
-  proxy is needed. Lists leave out what the caller may not use, and a hidden handler gives the
-  unknown-name error. A denial during a call is -32001 `Forbidden` (`ErrorCodes.FORBIDDEN`). Access
-  to a task is decided once, at acceptance. Startup fails for `@PreFilter`, `@PostFilter` and
-  `@AuthorizeReturnObject` on a handler, for `SecurityContextHolder` strategy `MODE_GLOBAL`, for
-  `@PostAuthorize` or an argument-dependent expression on a `@ClewTask` tool, and for two
-  `JwtAuthenticationConverter` beans.
+- Spring method security on handlers (`clew-spring-boot-autoconfigure`), enforced by the
+  application's `@EnableMethodSecurity` proxy: `@PreAuthorize`, `@PostAuthorize`, `@PreFilter`,
+  `@PostFilter`, `@Secured`, JSR-250 and `@HandleAuthorizationDenied` on tools, prompts,
+  resources, templates and completers. Startup fails, naming the handler and the
+  `@EnableMethodSecurity` flag to set, for an annotation no proxy on its bean applies. Lists
+  leave out what the caller may not use, and a hidden handler gives the unknown-name error. A
+  denial during a call is -32001 `Forbidden` (`ErrorCodes.FORBIDDEN`). Each task run is checked
+  as its rebuilt caller. Startup fails for `@AuthorizeReturnObject` on a handler, for
+  `SecurityContextHolder` strategy `MODE_GLOBAL`, and for two `JwtAuthenticationConverter` beans.
 - `IdentityAuthentications`, a replaceable bean that rebuilds a Spring `Authentication` from a
   `ClewIdentity` for task runs and stdio: anonymous, a synthetic `Jwt` converted by the
   application's `JwtAuthenticationConverter` (authorities from `clew.oauth2.identity-claims`), or a
@@ -912,9 +912,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their parameter and return types, `@ClewTool(inputSchema)` files, model types, `prompts/**`
   templates and the JDBC scripts. Schemas are still generated at startup. Types a handler names
   only in its body take Spring's `@RegisterReflectionForBinding`.
-- Method security in a native image without `@EnableMethodSecurity`: clew registers Spring
-  Security's hints for `@bean` references in expressions, and each superclass and interface that
-  declares a handler method, so an annotation inherited from either is enforced.
+- Method security in a native image: Spring AOT builds the `@EnableMethodSecurity` proxies, and
+  clew registers each superclass and interface that declares a handler method, so an
+  inherited annotation is found for lists as on the JVM.
 - Under Spring AOT, the handler scan reads only the beans AOT marked as holding handlers.
 - A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, and
   the stdio subprocess tests, each against a native image, run weekly.

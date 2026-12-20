@@ -99,7 +99,9 @@ public final class CompletionRegistry {
   /**
    * Returns the argument names of the prompt, or the variables of the template, that {@code ref}
    * names, whether or not a completer completes each; empty if {@code ref} names none that {@code
-   * caller} may use, which to anyone else is as unknown as a name that was never registered.
+   * caller} may use, which to anyone else is as unknown as a name that was never registered. A
+   * completion never calls its target, so the target's {@code permitsWithoutCalling} decides, never
+   * its {@code permits}.
    *
    * <p>The names are those of the prompts and templates registered when the completion handlers
    * were registered from this registry.
@@ -107,10 +109,13 @@ public final class CompletionRegistry {
   public Optional<List<String>> argumentsVisibleTo(CompletionRef ref, ClewIdentity caller) {
     boolean visible =
         ref.isPrompt()
-            ? prompts.find(ref.name()).filter(p -> p.invoker().permits(caller)).isPresent()
+            ? prompts
+                .find(ref.name())
+                .filter(p -> p.invoker().permitsWithoutCalling(caller))
+                .isPresent()
             : resources
                 .findTemplate(ref.name())
-                .filter(t -> t.invoker().permits(caller))
+                .filter(t -> t.invoker().permitsWithoutCalling(caller))
                 .isPresent();
     return visible ? Optional.ofNullable(argumentNames.get(ref)) : Optional.empty();
   }
@@ -134,7 +139,10 @@ public final class CompletionRegistry {
    */
   public boolean namesStaticResource(CompletionRef ref, ClewIdentity caller) {
     return !ref.isPrompt()
-        && resources.find(ref.name()).filter(r -> r.invoker().permits(caller)).isPresent();
+        && resources
+            .find(ref.name())
+            .filter(r -> r.invoker().permitsWithoutCalling(caller))
+            .isPresent();
   }
 
   /**

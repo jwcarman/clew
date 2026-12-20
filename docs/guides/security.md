@@ -181,28 +181,49 @@ clew is tested against Keycloak 26. Keycloak needs a few settings:
 ## Method security
 
 With Spring Security on the classpath, Spring's own annotations work on handlers. There are no clew
-annotations and no `@EnableMethodSecurity` is needed.
+annotations. Your application declares `@EnableMethodSecurity`, and Spring's proxy enforces the
+annotations when clew calls the handler.
+
+!!! warning "Upgrading from a snapshot"
+    Earlier snapshots enforced the annotations without a proxy. Add `@EnableMethodSecurity` with
+    the flags startup names. `@PreFilter`, `@PostFilter` and the post-checks on `@ClewTask` tools
+    now apply. Task runs, resumes and takeovers are checked again, with the rebuilt caller.
 
 ```java
+@Configuration
+@EnableMethodSecurity(securedEnabled = true)
+class SecurityConfig {}
+
 @ClewTool(description = "Deletes an order")
 @PreAuthorize("hasAuthority('SCOPE_orders:write')")
 public String deleteOrder(@Schema(description = "The order id") String id) { ... }
 ```
 
-Supported: `@PreAuthorize`, `@PostAuthorize`, `@Secured` and JSR-250 (`@RolesAllowed`,
-`@PermitAll`, `@DenyAll`), on tools, prompts, resources, resource templates and completers. clew
-enforces them itself with Spring's authorization managers and expression handler, so no proxy is
-needed. The call still goes through the bean reference, so `@Transactional` and other advice keep
-working.
+Supported: `@PreAuthorize`, `@PostAuthorize`, `@PreFilter`, `@PostFilter`, `@Secured`, JSR-250
+(`@RolesAllowed`, `@PermitAll`, `@DenyAll`) and `@HandleAuthorizationDenied`, on tools, prompts,
+resources, resource templates and completers. The proxy runs each check when clew calls the
+handler. `@Transactional` and other advice on the bean keep working. Only proxy mode is supported:
+`@EnableMethodSecurity(mode = AdviceMode.ASPECTJ)` proxies nothing, so startup fails.
+
+Each family has a flag. `@EnableMethodSecurity` alone covers the first row:
+
+| Annotations | `@EnableMethodSecurity` flag |
+|---|---|
+| `@PreAuthorize`, `@PostAuthorize`, `@PreFilter`, `@PostFilter`, `@HandleAuthorizationDenied` | `prePostEnabled` (on by default) |
+| `@Secured` | `securedEnabled = true` |
+| `@RolesAllowed`, `@PermitAll`, `@DenyAll` | `jsr250Enabled = true` |
 
 | Topic | Behaviour |
 |---|---|
 | Lists | `tools/list`, `prompts/list`, `resources/list` and `resources/templates/list` leave out what the caller may not use |
-| Hidden | Same error as a name that never existed: -32602 `Unknown tool`, `Unknown prompt` or `Resource not found` |
+| Hidden | Calling a hidden handler by name gets the same error as a name that never existed: -32602 `Unknown tool`, `Unknown prompt` or `Resource not found` |
 | Denied during a call | -32001 `Forbidden`, no data. Covers argument-dependent checks, `@PostAuthorize` and downstream secured beans |
-| Completers | A denied completer looks like no completer (an empty result). A hidden prompt or template is unknown |
+| Filters | `@PreFilter` and `@PostFilter` apply to the handler's argument and result, as on any Spring bean |
+| `@HandleAuthorizationDenied` | The proxy's substitute value reaches the caller. It lifts only the argument-free `@PreAuthorize` visibility check: `@Secured` and JSR-250 checks still hide the handler, because Spring substitutes only for pre/post-authorize |
+| Completers | A denied completer looks like no completer (an empty result). A hidden prompt or template is unknown. A completion never calls its target, so it always applies the target's full argument-free check, `@HandleAuthorizationDenied` included |
 | `#variable` in an expression | The handler is listed to everyone and checked at call time, with the bound arguments |
 | No `#variable` | The check also filters lists, and runs when the call starts, before binding and schema checks |
+| Shadowing | A resource or template with `@PreAuthorize` and `@HandleAuthorizationDenied` matches every caller, so a refused caller gets its substitute value rather than a lower-precedence match |
 | Role prefix | `GrantedAuthorityDefaults` is honoured, unless you supply your own `AuthorizationManagerFactory` or expression handler |
 | Denial events | Published through your `AuthorizationEventPublisher` bean, if any. Grants are not published. See [Observability](observability.md#audit) |
 | Your translator | A `ClewExceptionTranslator<AccessDeniedException>` of yours outranks clew's -32001 mapping |
@@ -211,9 +232,11 @@ working.
 
 clew fails startup, naming the handler or the setting, rather than leave a check unenforced:
 
-- `@PreFilter` and `@PostFilter` on a handler: clew does not filter a handler's arguments or
-  result, and refuses the annotation rather than ignore it. Filter the collection in the handler
-  body instead.
+- An annotation that no method-security proxy on the handler's bean applies. The message names the
+  handler, each uncovered annotation and the `@EnableMethodSecurity` flag to set. Without any
+  `@EnableMethodSecurity`, every annotation is uncovered.
+- `@EnableMethodSecurity(mode = AdviceMode.ASPECTJ)`: nothing is proxied, so the first rule
+  fails. AspectJ mode is unsupported, and no property switches the check off.
 - `@AuthorizeReturnObject` on a handler, its class or a meta-annotation: clew writes the result as
   it is, so the annotations on the result's own methods would not be checked. Return a DTO that
   holds only what the caller may see, or secure the result's consumers instead.
@@ -222,18 +245,24 @@ clew fails startup, naming the handler or the setting, rather than leave a check
   mode.
 - More than one `JwtAuthenticationConverter` bean (see below).
 
-`@HandleAuthorizationDenied` is ignored: a denial always throws.
-
-**Double evaluation.** If your app also proxies the handler bean with `@EnableMethodSecurity`, the
-checks run twice. The result is the same, but a `@bean` method with side effects in an expression
-runs twice.
+**Double evaluation.** clew still asks, before the call, whether the caller may see a handler, so
+that a hidden handler looks unknown. It uses only the argument-free check, and the proxy then
+checks again. An argument-free expression runs twice per tool or prompt call, and three times per
+`resources/read` (once while resolving the URI, once on the match, once in the proxy). The result
+is the same, but a `@bean` method with side effects in such an expression runs that often.
+Argument-dependent expressions, `@PostAuthorize` and the filters run once.
 
 ### Tasks
 
-- Access is decided once, when the task is accepted. Revoking a role afterwards does not stop an
-  accepted task. Resumes and takeovers do not check again; ownership still applies.
-- On a `@ClewTask` tool, `@PostAuthorize` and any expression that uses an argument fail startup,
-  naming the handler.
+- Every task run, resume and takeover goes through the proxy as the rebuilt caller (see below).
+  Revoking a role is not seen, because the rebuilt caller comes from a snapshot of claims.
+- A run the proxy refuses fails the task with -32001 `Forbidden`. The authorities a task needs
+  must therefore come from claims listed in `clew.oauth2.identity-claims`: list `scope` for
+  `SCOPE_` authorities.
+- On a `@ClewTask` tool, `@PostAuthorize`, `@PostFilter` and argument-dependent `@PreAuthorize`
+  work, checked on each run. A tool that hands off before it runs is first checked on the task
+  thread, so a refused caller gets the task and then a failed task. Such a tool is listed to
+  everyone anyway.
 
 ### The `Authentication` a handler sees
 

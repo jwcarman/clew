@@ -42,7 +42,6 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
-import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
@@ -114,7 +113,7 @@ class ResourceHandlersEdgesTest {
     }
 
     @Override
-    public Object invoke(GatedCall call, Supplier<Object> proceed) {
+    public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
       return proceed.get();
     }
   }

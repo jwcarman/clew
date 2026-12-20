@@ -62,7 +62,9 @@ import org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConf
 import org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -149,6 +151,11 @@ class AuditingObservationHandlerTest {
       return "admin notes";
     }
   }
+
+  /** The method-security proxy startup requires for {@link Guarded}'s annotations. */
+  @Configuration(proxyBeanMethods = false)
+  @EnableMethodSecurity
+  static class MethodSecurity {}
 
   private final ApplicationContextRunner runner =
       ClewTestRunners.applicationContext()
@@ -313,6 +320,7 @@ class AuditingObservationHandlerTest {
     private final ApplicationContextRunner secured =
         runner
             .withConfiguration(AutoConfigurations.of(ClewMethodSecurityAutoConfiguration.class))
+            .withUserConfiguration(MethodSecurity.class)
             .withBean(Guarded.class);
 
     @Test

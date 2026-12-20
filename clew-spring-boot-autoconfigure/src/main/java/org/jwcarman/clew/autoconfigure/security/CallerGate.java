@@ -17,7 +17,6 @@ package org.jwcarman.clew.autoconfigure.security;
 
 import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.HandlerGate;
 
 /**
@@ -25,7 +24,8 @@ import org.jwcarman.clew.engine.access.HandlerGate;
  * admits everyone, so lists of such handlers stay the engine's prebuilt node, but it is not {@link
  * HandlerGate#OPEN}, because each call still runs as its caller. A task run, or a request with no
  * live authentication, installs the rebuilt caller for the call, so a downstream
- * {@code @PreAuthorize} bean sees who the handler runs for.
+ * {@code @PreAuthorize} bean sees who the handler runs for. A {@link MethodSecurityGate} runs its
+ * calls through one too.
  */
 final class CallerGate implements HandlerGate {
 
@@ -51,7 +51,7 @@ final class CallerGate implements HandlerGate {
   }
 
   @Override
-  public Object invoke(GatedCall call, Supplier<Object> proceed) {
-    return callers.runAs(call, _ -> proceed.get());
+  public Object invoke(ClewIdentity caller, boolean taskRun, Supplier<Object> proceed) {
+    return callers.runAs(caller, taskRun, proceed);
   }
 }

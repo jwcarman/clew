@@ -31,8 +31,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Trail tools guarded by Spring's own {@code @PreAuthorize}. Spring Security turns each scope in
- * the token into a {@code SCOPE_} authority, and clew checks the annotations itself: no
- * {@code @EnableMethodSecurity} is needed.
+ * the token into a {@code SCOPE_} authority, and the {@code @EnableMethodSecurity} proxy on {@link
+ * TrailheadSecuredApp} applies the annotations.
  */
 @Component
 public class RangerTools {
@@ -79,10 +79,10 @@ public class RangerTools {
   }
 
   /**
-   * Rangers only, as a task. Access is decided once, when the task is accepted. The run has no
-   * request, so clew rebuilds the caller from the claims in {@code clew.oauth2.identity-claims} and
-   * puts it in the {@code SecurityContextHolder}; with {@code scope} listed there, the run holds
-   * the same {@code SCOPE_} authorities as the call.
+   * Rangers only, as a task. Every run, resume and takeover goes through Spring's proxy as the
+   * caller rebuilt from the claims in {@code clew.oauth2.identity-claims}, so {@code
+   * hasAuthority('SCOPE_trails:write')} is decided again on each run. Without {@code scope} listed
+   * there, the task fails with -32001.
    */
   @ClewTask
   @PreAuthorize("hasAuthority('SCOPE_trails:write')")

@@ -91,13 +91,19 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-core</artifactId>
         </dependency>
-
-        <!-- The starter stack and both durable stores, with what each needs to connect. -->
         <dependency>
+            <!-- @EnableMethodSecurity, whose proxy applies the guarded tools' annotations. -->
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-config</artifactId>
+        </dependency>
+
+        <dependency>
+            <!-- TASK_THREAD_PREFIX, which tells the stale context a task's runner thread. -->
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-spring-boot-autoconfigure</artifactId>
-            <scope>runtime</scope>
         </dependency>
+
+        <!-- The starter stack and both durable stores, with what each needs to connect. -->
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-http</artifactId>

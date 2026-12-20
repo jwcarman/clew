@@ -53,7 +53,6 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestEngines;
-import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.RecordingGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
@@ -475,7 +474,7 @@ class TaskRunnerTest {
           });
       threads.joinAll();
 
-      assertThat(gate.calls()).extracting(GatedCall::taskRun).containsExactly(true);
+      assertThat(gate.calls()).extracting(RecordingGate.Call::taskRun).containsExactly(true);
     }
 
     @Test

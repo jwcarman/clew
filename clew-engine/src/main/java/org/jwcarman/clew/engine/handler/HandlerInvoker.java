@@ -18,7 +18,6 @@ package org.jwcarman.clew.engine.handler;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.methodical.MethodInterceptor;
@@ -83,21 +82,14 @@ public final class HandlerInvoker {
     this.invoker = builder.build();
   }
 
-  /** Builds a gated call from what methodical bound and the request's context. */
+  /** Runs the gate around the bound call, with the caller and task run read from its context. */
   private static MethodInterceptor<Invocation> gateInterceptor(HandlerGate gate) {
     return invocation -> {
       ClewContext context = invocation.argument().context();
       boolean taskRun =
           context instanceof HandlerContext handlerContext && handlerContext.taskRun();
       ClewIdentity caller = context == null ? ClewIdentity.ANONYMOUS : context.identity();
-      return gate.invoke(
-          new GatedCall(
-              invocation.method(),
-              invocation.target(),
-              invocation.resolvedParameters(),
-              caller,
-              taskRun),
-          invocation::proceed);
+      return gate.invoke(caller, taskRun, invocation::proceed);
     };
   }
 
@@ -121,6 +113,15 @@ public final class HandlerInvoker {
    */
   public boolean permits(ClewIdentity caller) {
     return gate.permits(caller);
+  }
+
+  /**
+   * The argument-free check for what reveals this handler without calling it, such as the
+   * completions of its arguments (see {@link HandlerGate#permitsWithoutCalling}). True for {@link
+   * HandlerGate#OPEN}.
+   */
+  public boolean permitsWithoutCalling(ClewIdentity caller) {
+    return gate.permitsWithoutCalling(caller);
   }
 
   /**

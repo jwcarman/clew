@@ -26,6 +26,7 @@ import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.aot.hint.TypeReference;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
@@ -77,6 +78,11 @@ final class ClewRuntimeHints implements RuntimeHintsRegistrar {
     for (String name : probedNames()) {
       hints.reflection().registerTypeIfPresent(classLoader, name);
     }
+    for (String name : introspectedNames()) {
+      hints
+          .reflection()
+          .registerType(TypeReference.of(name), MemberCategory.INVOKE_DECLARED_METHODS);
+    }
     // The engine reads Schema's deprecated required attribute by name, to refuse it.
     hints.reflection().registerType(Schema.class, MemberCategory.INVOKE_PUBLIC_METHODS);
     hints.resources().registerPattern(PROMPTS);
@@ -93,6 +99,17 @@ final class ClewRuntimeHints implements RuntimeHintsRegistrar {
     names.addAll(AnnotationModules.MARKERS);
     names.addAll(AUTOCONFIGURE_PROBES);
     return names;
+  }
+
+  /**
+   * The class names clew reads the declared methods of, which a bare type hint does not allow: the
+   * method-security probes, which {@code AdvisorCoverage} finds by name and asks each advisor's
+   * pointcut about. They take {@code INVOKE_DECLARED_METHODS}, as Spring deprecates {@code
+   * INTROSPECT_DECLARED_METHODS} for removal; the probes are never called. Written out here, since
+   * the class is package-private to {@code security}; a test there checks that its name is listed.
+   */
+  static List<String> introspectedNames() {
+    return List.of("org.jwcarman.clew.autoconfigure.security.MethodSecurityProbes");
   }
 
   /**

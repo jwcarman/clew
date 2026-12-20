@@ -132,8 +132,12 @@ public class ClewEngineAutoConfiguration {
   /** The prefix of the heartbeat's thread name, followed by a counter. */
   static final String HEARTBEAT_THREAD_PREFIX = "clew-heartbeat-";
 
-  /** The prefix of each task execution's virtual thread name, followed by a counter. */
-  static final String TASK_THREAD_PREFIX = "clew-task-";
+  /**
+   * The prefix of each task execution's virtual thread name, followed by a counter. Public so a
+   * test harness can tell a task's runner thread from a request's. Not part of clew's API; it may
+   * change without notice.
+   */
+  public static final String TASK_THREAD_PREFIX = "clew-task-";
 
   /** The artifact id of a task store module, less the store's name. */
   private static final String TASK_STORE_MODULE_PREFIX = "clew-task-";

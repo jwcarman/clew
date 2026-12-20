@@ -779,7 +779,8 @@ task's status message is its error's message.
   (issuer, subject, and a snapshot of non-sensitive claims chosen by
   configuration). With Spring Security present (§11, method security), the
   run's `SecurityContext` holds an `Authentication` rebuilt from that
-  identity by `IdentityAuthentications`, so downstream secured beans see
+  identity by `IdentityAuthentications`, so the method-security proxy
+  checks each run as the rebuilt owner and downstream secured beans see
   the owner. It is a conversion hook, not a guard SPI, and carries no
   token. A tool that needs a fresh downstream token can't get one after
   takeover, so it declares `onTakeover = FAIL`.
@@ -1013,18 +1014,20 @@ Shipped in M7 on Boot 4.2.1 and Spring Security 7.2.1.
 
 ### Method security (M7a)
 
-Handlers honour Spring's own annotations; there are no clew annotations and no guard SPI.
+Handlers honour Spring's own annotations; there are no clew annotations and no guard SPI. Reworked
+2026-12-20: the application's `@EnableMethodSecurity` proxy enforces them
+([plan](../plans/2026-12-20-clew-method-security-proxy.md), R1 to R15).
 
 | # | Decision |
 |---|---|
 | 1 | Spring evaluates: its authorization managers and expression handler, with the app's `RoleHierarchy`, `GrantedAuthorityDefaults` and `@bean` references |
 | 2 | An expression with any `#variable` is argument-dependent: listed to everyone, checked at call time. Others also filter lists |
-| 3 | clew enforces every annotation itself; no proxy detection. An app proxy as well means double evaluation. `@HandleAuthorizationDenied` is ignored; `@AuthorizeReturnObject` fails startup |
+| 3 | The proxy checks at call time (R1). Startup fails for an annotation no proxy applies (R2) and for AspectJ mode (R15). clew keeps only its argument-free visibility check, so such an expression runs twice per call, three times per `resources/read` (R3). `@PreFilter`, `@PostFilter` and `@HandleAuthorizationDenied` work, the last lifting only the `@PreAuthorize` visibility check (R7, R9); `@AuthorizeReturnObject` fails startup (R10) |
 | 4 | Hidden = the unknown-name error. A denial during a call is -32001 `Forbidden`, no data, through a `ClewExceptionTranslator<AccessDeniedException>` |
-| 5 | A live request uses the `SecurityContextHolder`; task runs and stdio use a rebuilt `Authentication` |
+| 5 | A live request uses the `SecurityContextHolder`; task runs and stdio use a rebuilt `Authentication`, which the proxy sees on every run (R6) |
 | 6 | `IdentityAuthentications` (replaceable) rebuilds from `ClewIdentity`: anonymous, a synthetic `Jwt` (authorities from `clew.oauth2.identity-claims`), or a plain token |
-| 7 | Tasks: decided once at acceptance; `@PostAuthorize`, `@PostFilter`, `@PreFilter` and argument-dependent expressions on `@ClewTask` tools fail startup |
-| 8 | Spring Security absent: open gates, no cost. Present: a gate per handler; denials go to the app's `AuthorizationEventPublisher` |
+| 7 | Tasks: every run, resume and takeover is checked by the proxy as the rebuilt caller, and a refusal fails the task with -32001 (R6); `@PostAuthorize`, the filters and argument-dependent expressions on `@ClewTask` tools work (R8) |
+| 8 | Spring Security absent: open gates, no cost. Present: a gate per handler; the proxy publishes denials inside a call and clew those at call start, through the app's `AuthorizationEventPublisher` (R5) |
 | 9 | Lists assemble an array of shared descriptor nodes per caller. No encoded-bytes cache: M9 measured a 200-tool guarded list at 0.14 ms, below one network round trip (M9 plan Decision 19) |
 | 10 | A denied completer returns the empty result; stdio lists only what anonymous callers may use |
 
@@ -1121,8 +1124,9 @@ Native is a first-class target, not a follow-up.
   plan Decision 20).
 - Hints are registered through `META-INF/spring/aot.factories`: autoconfigure's lists
   `ClewRuntimeHints` (for the Spring-free modules) and one registrar per package beside the code it
-  serves, and `clew-task-jdbc` registers its scripts in its own. Method security without
-  `@EnableMethodSecurity` declares Spring Security's own `PrePostAuthorizeHintsRegistrar`.
+  serves, and `clew-task-jdbc` registers its scripts in its own. Method security needs the
+  application's `@EnableMethodSecurity`; Spring then declares `PrePostAuthorizeHintsRegistrar`
+  itself, and clew registers only the hint for its method-security probe class.
 - **Hints follow failures** (M9 plan Decision 20). The images were built before any other M9 work,
   and every hint answers a failure a native run showed, except the names clew probes with
   `Class.forName`, whose absence fails silently (Decision 8).

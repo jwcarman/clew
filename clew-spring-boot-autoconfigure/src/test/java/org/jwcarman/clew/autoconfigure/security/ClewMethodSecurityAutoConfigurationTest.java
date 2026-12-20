@@ -18,20 +18,29 @@ package org.jwcarman.clew.autoconfigure.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.lang.reflect.Method;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import org.aopalliance.intercept.MethodInvocation;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
@@ -41,7 +50,6 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
-import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -52,33 +60,43 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.model.server.ProtocolVersion;
-import org.springframework.aot.hint.MemberCategory;
-import org.springframework.aot.hint.RuntimeHints;
-import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.annotation.Secured;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PostFilter;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.aot.hint.PrePostAuthorizeHintsRegistrar;
+import org.springframework.security.access.prepost.PreFilter;
 import org.springframework.security.aot.hint.SecurityHintsRegistrar;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.security.authorization.AuthorizationEventPublisher;
+import org.springframework.security.authorization.AuthorizationResult;
+import org.springframework.security.authorization.SpringAuthorizationEventPublisher;
+import org.springframework.security.authorization.event.AuthorizationDeniedEvent;
+import org.springframework.security.authorization.method.HandleAuthorizationDenied;
+import org.springframework.security.authorization.method.MethodAuthorizationDeniedHandler;
 import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.util.SimpleMethodInvocation;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /** The method-security auto-configuration: its beans, who a call runs as, and the error mapping. */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -98,6 +116,10 @@ class ClewMethodSecurityAutoConfigurationTest {
           .withConfiguration(
               AutoConfigurations.of(
                   ClewEngineAutoConfiguration.class, ClewMethodSecurityAutoConfiguration.class));
+
+  /** The runner with the method-security proxy startup requires for annotated handlers. */
+  private final ApplicationContextRunner proxied =
+      runner.withUserConfiguration(MethodSecurity.class);
 
   @AfterEach
   void clearHolder() {
@@ -149,40 +171,261 @@ class ClewMethodSecurityAutoConfigurationTest {
     }
   }
 
-  /** A bean an expression calls by reference, as {@code @policy.open()}. */
-  public static class Policy {
-    public boolean open() {
-      return true;
-    }
-  }
-
-  public static class PolicyTools {
-    @ClewTool(description = "Write")
-    @PreAuthorize("isAuthenticated() and @policy.open()")
-    public String write() {
-      return "written";
-    }
-  }
-
-  @Configuration(proxyBeanMethods = false)
-  static class PolicyConfig {
-    @Bean
-    Policy policy() {
-      return new Policy();
-    }
-
-    @Bean
-    PolicyTools policyTools() {
-      return new PolicyTools();
-    }
-  }
-
   @Configuration(proxyBeanMethods = false)
   @EnableMethodSecurity
+  static class MethodSecurity {}
+
+  /** A downstream bean; its proxy comes from {@link MethodSecurity}. */
+  @Configuration(proxyBeanMethods = false)
   static class DownstreamConfig {
     @Bean
     Downstream downstream() {
       return new Downstream();
+    }
+  }
+
+  /**
+   * Counts how often Spring evaluates an expression that calls it, and how often a handler body
+   * runs. It is not proxied, so its fields can be read directly.
+   */
+  public static class Counter {
+    final AtomicInteger runs = new AtomicInteger();
+    final AtomicInteger toolChecks = new AtomicInteger();
+    final AtomicInteger resourceChecks = new AtomicInteger();
+    final AtomicInteger ownerChecks = new AtomicInteger();
+
+    public boolean allowsTool() {
+      toolChecks.incrementAndGet();
+      return true;
+    }
+
+    public boolean allowsResource() {
+      resourceChecks.incrementAndGet();
+      return true;
+    }
+
+    public boolean owns(String owner, Authentication authentication) {
+      ownerChecks.incrementAndGet();
+      return owner.equals(authentication.getName());
+    }
+  }
+
+  /** Handlers whose checks only Spring's proxy applies around the call; each counts its runs. */
+  public static class Enforced {
+    private final AtomicInteger runs;
+
+    public Enforced(Counter counter) {
+      this.runs = counter.runs;
+    }
+
+    @ClewTool(description = "Owned")
+    @PreAuthorize("@counter.owns(#owner, authentication)")
+    public String owned(@Schema(description = "The owner") String owner) {
+      runs.incrementAndGet();
+      return owner;
+    }
+
+    @ClewTool(description = "Counted")
+    @PreAuthorize("@counter.allowsTool()")
+    public String counted() {
+      runs.incrementAndGet();
+      return "counted";
+    }
+
+    @ClewResource(uri = "test://counted", description = "Counted")
+    @PreAuthorize("@counter.allowsResource()")
+    public String countedResource() {
+      runs.incrementAndGet();
+      return "counted resource";
+    }
+
+    @ClewTool(description = "Result")
+    @PostAuthorize("returnObject == authentication.name")
+    public String result() {
+      runs.incrementAndGet();
+      return "nobody";
+    }
+
+    @ClewTool(description = "X only")
+    @PreAuthorize("hasAuthority('X')")
+    public String xOnly() {
+      runs.incrementAndGet();
+      return "x";
+    }
+
+    @ClewTask
+    @ClewTool(description = "X task")
+    @PreAuthorize("hasAuthority('X')")
+    public String xTask() {
+      runs.incrementAndGet();
+      return "x task";
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class EnforcedConfig {
+    @Bean
+    Counter counter() {
+      return new Counter();
+    }
+
+    @Bean
+    Enforced enforced(Counter counter) {
+      return new Enforced(counter);
+    }
+  }
+
+  /** Hands a refused caller a substitute value instead of a refusal. */
+  public static class Substitute implements MethodAuthorizationDeniedHandler {
+    @Override
+    public Object handleDeniedInvocation(
+        MethodInvocation invocation, AuthorizationResult authorizationResult) {
+      return "substitute";
+    }
+  }
+
+  /**
+   * Handlers whose checks clew once refused at startup, which the proxy now applies. Spring's
+   * filters clear the collection and refill it, so every filtered one is a mutable list.
+   */
+  public static class Lifted {
+
+    @ClewTool(description = "Echoes the values the caller may pass")
+    @PreFilter("filterObject != 'secret'")
+    public List<String> echo(@Schema(description = "The values") List<String> values) {
+      return values;
+    }
+
+    @ClewTool(description = "Lists what the caller may see")
+    @PostFilter("filterObject != 'secret'")
+    public List<String> listed() {
+      return new ArrayList<>(List.of("a", "secret"));
+    }
+
+    @ClewTask
+    @ClewTool(description = "Result task")
+    @PostAuthorize("returnObject == authentication.name")
+    public String resultTask() {
+      return "nobody";
+    }
+
+    @ClewTask
+    @ClewTool(description = "Owned task")
+    @PreAuthorize("#owner == authentication.name")
+    public String ownedTask(@Schema(description = "The owner") String owner) {
+      return owner;
+    }
+
+    @ClewTask
+    @ClewTool(description = "Listed task")
+    @PostFilter("filterObject != 'secret'")
+    public List<String> listedTask() {
+      return new ArrayList<>(List.of("a", "secret"));
+    }
+
+    @ClewTool(description = "Substituted")
+    @PreAuthorize("hasAuthority('X')")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String substituted() {
+      return "secret";
+    }
+  }
+
+  /**
+   * Handlers that ask for a substitute value. Spring does not substitute a {@code @Secured}
+   * refusal, so the secured prompt and template stay hidden from a refused caller; it does
+   * substitute a {@code @PreAuthorize} refusal, so the handled prompt is listed, but a completion
+   * never calls it, so its completions stay hidden.
+   */
+  public static class SecuredHandled {
+
+    @ClewPrompt(name = "handled_prompt", description = "For admins, or a substitute")
+    @PreAuthorize("hasRole('ADMIN')")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String handledPrompt(@Schema(description = "The code") String code) {
+      return code;
+    }
+
+    @ClewPrompt(name = "admin_prompt", description = "For admins")
+    @Secured("ROLE_ADMIN")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String adminPrompt(@Schema(description = "The code") String code) {
+      return code;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "admin://{+path}", description = "For admins")
+    @Secured("ROLE_ADMIN")
+    @HandleAuthorizationDenied(handlerClass = Substitute.class)
+    public String adminDoc(@Schema(description = "The path") String path) {
+      return path;
+    }
+  }
+
+  /** Completes the arguments of {@link SecuredHandled}'s prompts and template. */
+  public static class SecuredHandledCompleter {
+
+    @ClewCompletion(prompt = "admin_prompt", argument = "code")
+    public List<String> codes(String code) {
+      return List.of(code);
+    }
+
+    @ClewCompletion(prompt = "handled_prompt", argument = "code")
+    public List<String> handledCodes(String code) {
+      return List.of(code);
+    }
+
+    @ClewCompletion(resourceTemplate = "admin://{+path}", argument = "path")
+    public List<String> paths(String path) {
+      return List.of(path);
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  @EnableMethodSecurity(securedEnabled = true)
+  static class SecuredHandledConfig {
+    @Bean
+    Substitute substitute() {
+      return new Substitute();
+    }
+
+    @Bean
+    SecuredHandled securedHandled() {
+      return new SecuredHandled();
+    }
+
+    @Bean
+    SecuredHandledCompleter securedHandledCompleter() {
+      return new SecuredHandledCompleter();
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class LiftedConfig {
+    @Bean
+    Substitute substitute() {
+      return new Substitute();
+    }
+
+    @Bean
+    Lifted lifted() {
+      return new Lifted();
+    }
+  }
+
+  /** Publishes refusals as Spring Security's own publisher does, and records each one. */
+  @Configuration(proxyBeanMethods = false)
+  static class DeniedEvents {
+
+    final List<AuthorizationDeniedEvent<?>> denied = new CopyOnWriteArrayList<>();
+
+    @Bean
+    AuthorizationEventPublisher authorizationEventPublisher(ApplicationEventPublisher events) {
+      return new SpringAuthorizationEventPublisher(events);
+    }
+
+    @EventListener
+    void on(AuthorizationDeniedEvent<?> event) {
+      denied.add(event);
     }
   }
 
@@ -230,6 +473,93 @@ class ClewMethodSecurityAutoConfigurationTest {
   }
 
   // ---------------------------------------------------------------- helpers
+
+  /**
+   * Handles a request through the engine, on this thread, as {@code identity} from a client that
+   * supports tasks.
+   */
+  private static JsonRpcResponse send(
+      AssertableApplicationContext context, String method, String params, ClewIdentity identity) {
+    CapturingSink sink = new CapturingSink();
+    ObjectNode capabilities = JsonNodeFactory.instance.objectNode();
+    capabilities.putObject("extensions").putObject("io.modelcontextprotocol/tasks");
+    RequestContext ctx =
+        RequestContext.of(new RequestMeta(ProtocolVersion.CURRENT, capabilities, null))
+            .withIdentity(identity);
+    context
+        .getBean(ClewEngine.class)
+        .handle(
+            new JsonRpcRequest(
+                JsonNodeFactory.instance.numberNode(1), method, JSON.readTree(params)),
+            ctx,
+            sink);
+    assertThat(sink.responses).hasSize(1);
+    return sink.responses.get(0);
+  }
+
+  private static JsonRpcResponse callTool(
+      AssertableApplicationContext context, String name, String arguments) {
+    return send(
+        context,
+        "tools/call",
+        "{\"name\":\"" + name + "\",\"arguments\":" + arguments + "}",
+        ALICE);
+  }
+
+  private static int errorCode(JsonRpcResponse response) {
+    assertThat(response).isInstanceOf(JsonRpcError.class);
+    return ((JsonRpcError) response).code();
+  }
+
+  /** Polls {@code tasks/get} until the task leaves {@code working}, for up to ten seconds. */
+  private static JsonNode awaitSettled(AssertableApplicationContext context, String taskId) {
+    String params = "{\"taskId\":\"" + taskId + "\"}";
+    return Awaitility.await()
+        .atMost(Duration.ofSeconds(10))
+        .until(
+            () -> ((JsonRpcResult) send(context, "tasks/get", params, ALICE)).result(),
+            task -> !"working".equals(task.get("status").asString()));
+  }
+
+  /** The names {@code tools/list} shows {@code identity}. */
+  private static List<String> toolNames(
+      AssertableApplicationContext context, ClewIdentity identity) {
+    JsonRpcResult list = (JsonRpcResult) send(context, "tools/list", "{}", identity);
+    return list.result().get("tools").valueStream().map(t -> t.get("name").asString()).toList();
+  }
+
+  /** Calls {@code tool} as a task and returns the task once it has settled. */
+  private static JsonNode runTask(
+      AssertableApplicationContext context, String tool, String arguments) {
+    JsonRpcResponse created = callTool(context, tool, arguments);
+    assertThat(created).isInstanceOf(JsonRpcResult.class);
+    return awaitSettled(context, ((JsonRpcResult) created).result().get("taskId").asString());
+  }
+
+  /** Asks {@code completion/complete} for a completion of {@code ref}'s first argument. */
+  private static JsonRpcResponse complete(
+      AssertableApplicationContext context, String type, String ref) {
+    String key = "ref/prompt".equals(type) ? "name" : "uri";
+    String argument = "ref/prompt".equals(type) ? "code" : "path";
+    return send(
+        context,
+        "completion/complete",
+        "{\"ref\":{\"type\":\""
+            + type
+            + "\",\""
+            + key
+            + "\":\""
+            + ref
+            + "\"},\"argument\":{\"name\":\""
+            + argument
+            + "\",\"value\":\"a\"}}",
+        ALICE);
+  }
+
+  /** The structured content of a tool result. */
+  private static JsonNode structured(JsonNode result) {
+    return result.get("structuredContent");
+  }
 
   private static JsonRpcResponse callTool(AssertableApplicationContext context, String name) {
     CapturingSink sink = new CapturingSink();
@@ -283,18 +613,6 @@ class ClewMethodSecurityAutoConfigurationTest {
     return context.getBean(ToolRegistry.class).find(tool).orElseThrow().invoker().gate();
   }
 
-  private static GatedCall call(
-      AssertableApplicationContext context, String tool, boolean taskRun) {
-    return new GatedCall(method(tool), context.getBean(Tools.class), new Object[0], ALICE, taskRun);
-  }
-
-  private static Method method(String name) {
-    return Arrays.stream(Tools.class.getMethods())
-        .filter(m -> m.getName().equals(name))
-        .findFirst()
-        .orElseThrow();
-  }
-
   /** A body that records what the holder held while it ran. */
   private static Supplier<Object> recording() {
     return () -> {
@@ -331,7 +649,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void every_handler_gets_its_gate() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             assertThat(gateOf(context, "open")).isInstanceOf(CallerGate.class);
@@ -341,11 +659,11 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void an_application_identities_bean_replaces_clews() {
-      runner
+      proxied
           .withUserConfiguration(OwnIdentities.class, ToolsConfig.class)
           .run(context -> {
             assertThat(context).hasSingleBean(IdentityAuthentications.class);
-            gateOf(context, "open").invoke(call(context, "open", true), recording());
+            gateOf(context, "open").invoke(ALICE, true, recording());
             assertThat(SEEN.get().getName()).isEqualTo("own:alice");
           });
     }
@@ -355,7 +673,7 @@ class ClewMethodSecurityAutoConfigurationTest {
       SecurityContextHolderStrategy original = SecurityContextHolder.getContextHolderStrategy();
       SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_GLOBAL);
       try {
-        runner
+        proxied
             .withUserConfiguration(ToolsConfig.class)
             .run(context ->
                 assertThat(context)
@@ -416,14 +734,14 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void live_context_is_used_for_plain_calls() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             for (String tool : List.of("open", "secured")) {
               signIn("carol");
               Authentication live = HOLDER.getContext().getAuthentication();
 
-              gateOf(context, tool).invoke(call(context, tool, false), recording());
+              gateOf(context, tool).invoke(ALICE, false, recording());
 
               assertThat(SEEN.get()).as(tool).isSameAs(live);
               assertThat(HOLDER.getContext().getAuthentication()).as(tool).isSameAs(live);
@@ -434,11 +752,11 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void empty_holder_gets_the_rebuilt_authentication_during_the_call_only() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             for (String tool : List.of("open", "secured")) {
-              gateOf(context, tool).invoke(call(context, tool, false), recording());
+              gateOf(context, tool).invoke(ALICE, false, recording());
 
               assertThat(SEEN.get().getName()).as(tool).isEqualTo("alice");
               assertThat(HOLDER.getContext().getAuthentication()).as(tool).isNull();
@@ -448,14 +766,14 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void task_run_replaces_any_inherited_context() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             for (String tool : List.of("open", "secured")) {
               signIn("mallory");
               Authentication stale = HOLDER.getContext().getAuthentication();
 
-              gateOf(context, tool).invoke(call(context, tool, true), recording());
+              gateOf(context, tool).invoke(ALICE, true, recording());
 
               assertThat(SEEN.get().getName()).as(tool).isEqualTo("alice");
               assertThat(HOLDER.getContext().getAuthentication()).as(tool).isSameAs(stale);
@@ -466,33 +784,31 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void a_task_run_of_an_unannotated_tool_lets_downstream_beans_see_the_owner() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class, DownstreamConfig.class)
           .run(context -> {
             Downstream downstream = context.getBean(Downstream.class);
             signIn("mallory");
             Supplier<Object> body = downstream::forAlice;
 
-            assertThat(gateOf(context, "open").invoke(call(context, "open", true), body))
-                .isEqualTo("for alice");
+            assertThat(gateOf(context, "open").invoke(ALICE, true, body)).isEqualTo("for alice");
           });
     }
 
     @Test
     void the_previous_context_is_restored_when_the_body_throws() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             signIn("mallory");
             Authentication stale = HOLDER.getContext().getAuthentication();
             HandlerGate gate = gateOf(context, "open");
-            GatedCall run = call(context, "open", true);
             Supplier<Object> failing =
                 () -> {
                   throw new IllegalStateException("boom");
                 };
 
-            assertThatThrownBy(() -> gate.invoke(run, failing)).hasMessage("boom");
+            assertThatThrownBy(() -> gate.invoke(ALICE, true, failing)).hasMessage("boom");
 
             assertThat(HOLDER.getContext().getAuthentication()).isSameAs(stale);
           });
@@ -504,7 +820,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void a_secured_tool_is_not_listed() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             JsonRpcResult list = (JsonRpcResult) overStdio(context, "tools/list", "{}");
@@ -517,7 +833,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void calling_a_secured_tool_gets_the_error_of_a_name_that_never_existed() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             String secured = JSON.writeValueAsString(callOverStdio(context, "secured"));
@@ -531,7 +847,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void an_open_tool_runs_as_an_anonymous_token() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             SEEN.set(null);
@@ -548,7 +864,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void access_denied_maps_to_forbidden() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class)
           .run(context -> {
             for (String tool : List.of("refuses", "denied")) {
@@ -567,7 +883,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void application_translator_outranks_clews() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class, OwnTranslator.class)
           .run(context -> {
             JsonRpcError error = (JsonRpcError) callTool(context, "refuses");
@@ -579,7 +895,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
     @Test
     void an_unordered_application_translator_outranks_clews() {
-      runner
+      proxied
           .withUserConfiguration(ToolsConfig.class, UnorderedTranslator.class)
           .run(context -> {
             JsonRpcError error = (JsonRpcError) callTool(context, "refuses");
@@ -600,28 +916,280 @@ class ClewMethodSecurityAutoConfigurationTest {
   }
 
   @Nested
+  class Spring_enforces {
+
+    private final ApplicationContextRunner enforced =
+        proxied.withUserConfiguration(EnforcedConfig.class, DeniedEvents.class);
+
+    @Test
+    void an_argument_dependent_check_runs_once_per_call() {
+      enforced.run(context -> {
+        signIn("alice");
+
+        JsonRpcResponse response = callTool(context, "owned", "{\"owner\":\"bob\"}");
+
+        assertThat(errorCode(response)).isEqualTo(ErrorCodes.FORBIDDEN);
+        assertThat(context.getBean(Counter.class).ownerChecks).hasValue(1);
+        assertThat(context.getBean(Counter.class).runs).hasValue(0);
+      });
+    }
+
+    @Test
+    void an_argument_free_check_runs_at_the_call_start_and_in_the_proxy() {
+      enforced.run(context -> {
+        signIn("alice");
+        Counter counter = context.getBean(Counter.class);
+
+        assertThat(callTool(context, "counted", "{}")).isInstanceOf(JsonRpcResult.class);
+        assertThat(send(context, "resources/read", "{\"uri\":\"test://counted\"}", ALICE))
+            .isInstanceOf(JsonRpcResult.class);
+
+        assertThat(counter.toolChecks).hasValue(2);
+        assertThat(counter.resourceChecks).hasValue(3);
+        assertThat(context.getBean(Counter.class).runs).hasValue(2);
+      });
+    }
+
+    @Test
+    void post_authorize_is_applied_by_the_proxy() {
+      enforced.run(context -> {
+        signIn("alice");
+
+        JsonRpcResponse response = callTool(context, "result", "{}");
+
+        assertThat(errorCode(response)).isEqualTo(ErrorCodes.FORBIDDEN);
+        assertThat(context.getBean(Counter.class).runs).hasValue(1);
+      });
+    }
+
+    @Test
+    void a_proxy_refusal_is_published_once() {
+      enforced.run(context -> {
+        signIn("alice");
+
+        callTool(context, "owned", "{\"owner\":\"bob\"}");
+
+        assertThat(context.getBean(DeniedEvents.class).denied)
+            .singleElement()
+            .satisfies(event ->
+                assertThat(event.getSource())
+                    .isInstanceOf(MethodInvocation.class)
+                    .isNotInstanceOf(SimpleMethodInvocation.class));
+      });
+    }
+
+    @Test
+    void a_hidden_tool_called_by_name_never_reaches_the_proxy() {
+      enforced.run(context -> {
+        signIn("alice");
+
+        String hidden = JSON.writeValueAsString(callTool(context, "x_only", "{}"));
+        String absent = JSON.writeValueAsString(callTool(context, "y_only", "{}"));
+
+        assertThat(hidden)
+            .isEqualTo(absent.replace("y_only", "x_only"))
+            .contains("Unknown tool: x_only");
+        assertThat(context.getBean(Counter.class).runs).hasValue(0);
+        assertThat(context.getBean(DeniedEvents.class).denied)
+            .singleElement()
+            .satisfies(
+                event -> assertThat(event.getSource()).isInstanceOf(SimpleMethodInvocation.class));
+      });
+    }
+
+    @Test
+    void a_task_run_installs_the_rebuilt_caller_for_the_proxy() {
+      enforced.run(context -> {
+        HOLDER
+            .getContext()
+            .setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(
+                    "alice", null, AuthorityUtils.createAuthorityList("X")));
+        JsonRpcResponse created = callTool(context, "x_task", "{}");
+
+        assertThat(created).isInstanceOf(JsonRpcResult.class);
+        String taskId = ((JsonRpcResult) created).result().get("taskId").asString();
+        JsonNode task = awaitSettled(context, taskId);
+        assertThat(task.get("status").asString()).isEqualTo("failed");
+        assertThat(task.get("error").get("code").asInt()).isEqualTo(ErrorCodes.FORBIDDEN);
+        assertThat(context.getBean(Counter.class).runs).hasValue(0);
+      });
+    }
+  }
+
+  @Nested
+  class Filters {
+
+    private final ApplicationContextRunner lifted =
+        proxied.withUserConfiguration(LiftedConfig.class);
+
+    @Test
+    void pre_filter_filters_the_bound_argument() {
+      lifted.run(context -> {
+        signIn("alice");
+
+        JsonRpcResult result =
+            (JsonRpcResult) callTool(context, "echo", "{\"values\":[\"a\",\"secret\"]}");
+
+        assertThat(structured(result.result())).isEqualTo(JSON.readTree("[\"a\"]"));
+      });
+    }
+
+    @Test
+    void post_filter_filters_the_result() {
+      lifted.run(context -> {
+        signIn("alice");
+
+        JsonRpcResult result = (JsonRpcResult) callTool(context, "listed", "{}");
+
+        assertThat(structured(result.result())).isEqualTo(JSON.readTree("[\"a\"]"));
+      });
+    }
+
+    @Test
+    void a_filter_only_handler_is_visible_to_all() {
+      lifted.run(context -> {
+        assertThat(gateOf(context, "listed").visibleToAll()).isTrue();
+        assertThat(toolNames(context, ClewIdentity.ANONYMOUS)).contains("echo", "listed");
+      });
+    }
+  }
+
+  @Nested
+  class Task_tools {
+
+    private final ApplicationContextRunner lifted =
+        proxied.withUserConfiguration(LiftedConfig.class);
+
+    @Test
+    void post_authorize_on_a_task_tool_fails_the_task_forbidden() {
+      lifted.run(context -> {
+        JsonNode task = runTask(context, "result_task", "{}");
+
+        assertThat(task.get("status").asString()).as(task.toString()).isEqualTo("failed");
+        assertThat(task.get("error").get("code").asInt()).isEqualTo(ErrorCodes.FORBIDDEN);
+      });
+    }
+
+    @Test
+    void an_argument_dependent_task_tool_is_listed_and_checked_on_each_run() {
+      lifted.run(context -> {
+        assertThat(toolNames(context, ClewIdentity.ANONYMOUS)).contains("owned_task");
+
+        JsonNode own = runTask(context, "owned_task", "{\"owner\":\"alice\"}");
+        JsonNode other = runTask(context, "owned_task", "{\"owner\":\"bob\"}");
+
+        assertThat(own.get("status").asString()).as(own.toString()).isEqualTo("completed");
+        assertThat(other.get("status").asString()).as(other.toString()).isEqualTo("failed");
+        assertThat(other.get("error").get("code").asInt()).isEqualTo(ErrorCodes.FORBIDDEN);
+      });
+    }
+
+    @Test
+    void post_filter_on_a_task_tool_filters_the_task_result() {
+      lifted.run(context -> {
+        JsonNode task = runTask(context, "listed_task", "{}");
+
+        assertThat(task.get("status").asString()).as(task.toString()).isEqualTo("completed");
+        assertThat(structured(task.get("result"))).isEqualTo(JSON.readTree("[\"a\"]"));
+      });
+    }
+  }
+
+  @Nested
+  class Handle_authorization_denied {
+
+    @Test
+    void a_handler_with_handle_authorization_denied_is_listed_and_returns_its_substitute() {
+      proxied
+          .withUserConfiguration(LiftedConfig.class)
+          .run(context -> {
+            assertThat(toolNames(context, ALICE)).contains("substituted");
+
+            JsonRpcResponse response = callTool(context, "substituted", "{}");
+
+            assertThat(response).isInstanceOf(JsonRpcResult.class);
+            assertThat(
+                    ((JsonRpcResult) response)
+                        .result()
+                        .get("content")
+                        .get(0)
+                        .get("text")
+                        .asString())
+                .isEqualTo("substitute");
+          });
+    }
+
+    @Test
+    void a_secured_prompt_with_it_gets_no_completions_for_a_refused_caller() {
+      runner
+          .withUserConfiguration(SecuredHandledConfig.class)
+          .run(context -> {
+            String hidden =
+                JSON.writeValueAsString(complete(context, "ref/prompt", "admin_prompt"));
+            String absent = JSON.writeValueAsString(complete(context, "ref/prompt", "nimda"));
+
+            assertThat(hidden)
+                .isEqualTo(absent.replace("nimda", "admin_prompt"))
+                .contains("Unknown prompt: admin_prompt");
+          });
+    }
+
+    @Test
+    void a_pre_authorize_prompt_with_it_is_listed_but_its_completions_stay_hidden() {
+      runner
+          .withUserConfiguration(SecuredHandledConfig.class)
+          .run(context -> {
+            JsonRpcResult prompts = (JsonRpcResult) send(context, "prompts/list", "{}", ALICE);
+            assertThat(
+                    prompts
+                        .result()
+                        .get("prompts")
+                        .valueStream()
+                        .map(p -> p.get("name").asString()))
+                .contains("handled_prompt")
+                .doesNotContain("admin_prompt");
+
+            String hidden =
+                JSON.writeValueAsString(complete(context, "ref/prompt", "handled_prompt"));
+            String absent = JSON.writeValueAsString(complete(context, "ref/prompt", "nimda"));
+
+            assertThat(hidden)
+                .isEqualTo(absent.replace("nimda", "handled_prompt"))
+                .contains("Unknown prompt: handled_prompt");
+          });
+    }
+
+    @Test
+    void a_secured_template_with_it_is_neither_completed_nor_read_by_a_refused_caller() {
+      runner
+          .withUserConfiguration(SecuredHandledConfig.class)
+          .run(context -> {
+            assertThat(errorCode(complete(context, "ref/resource", "admin://{+path}")))
+                .isEqualTo(ErrorCodes.INVALID_PARAMS);
+            String hidden =
+                JSON.writeValueAsString(
+                    send(context, "resources/read", "{\"uri\":\"admin://x\"}", ALICE));
+            String absent =
+                JSON.writeValueAsString(
+                    send(context, "resources/read", "{\"uri\":\"nimda://x\"}", ALICE));
+
+            assertThat(hidden)
+                .isEqualTo(absent.replace("nimda://x", "admin://x"))
+                .contains("Resource not found");
+          });
+    }
+  }
+
+  @Nested
   class Native_hints {
 
     @Test
-    void pre_post_authorize_hints_are_contributed() {
-      runner
-          .withUserConfiguration(PolicyConfig.class)
-          .run(context -> {
-            // Spring's registrar grants every declared method of the named bean's class; the
-            // predicate's onMethodInvocation would demand INVOKE_PUBLIC_METHODS for a public one.
-            RuntimeHints hints = new RuntimeHints();
-            context
-                .getBeanProvider(SecurityHintsRegistrar.class)
-                .forEach(registrar -> registrar.registerHints(hints, context.getBeanFactory()));
-
-            assertThat(context.getBean(SecurityHintsRegistrar.class))
-                .isInstanceOf(PrePostAuthorizeHintsRegistrar.class);
-            assertThat(hints)
-                .matches(
-                    RuntimeHintsPredicates.reflection()
-                        .onType(Policy.class)
-                        .withMemberCategory(MemberCategory.INVOKE_DECLARED_METHODS));
-          });
+    void clew_contributes_no_security_hints_registrar() {
+      runner.run(context -> {
+        assertThat(context).hasNotFailed();
+        assertThat(context).doesNotHaveBean(SecurityHintsRegistrar.class);
+      });
     }
   }
 
@@ -635,6 +1203,11 @@ class ClewMethodSecurityAutoConfigurationTest {
               ClewOAuth2AutoConfiguration.DISPATCHER_SERVLET_PATH,
               MethodSecurityHandlerAccess.ROLES_ALLOWED,
               MethodSecurityHandlerAccess.GRANTED_AUTHORITY_DEFAULTS);
+    }
+
+    @Test
+    void the_method_security_probes_are_introspected_in_an_image() {
+      assertThat(ProbedNames.introspected()).contains(MethodSecurityProbes.class.getName());
     }
   }
 }

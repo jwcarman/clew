@@ -52,7 +52,7 @@ final class Fixtures {
   /** The application's mapper, standing in for Boot's: it binds and writes every typed value. */
   private static final JsonMapper APP = JsonMapper.builder().build();
 
-  /** The one bean every fixture tool runs on, so a gate's list invocation targets it too. */
+  /** The bean every ungated fixture tool runs on. */
   private static final FixtureTools BEAN = new FixtureTools();
 
   private static final String VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
@@ -113,9 +113,13 @@ final class Fixtures {
             original.handler()));
   }
 
-  /** Returns {@code tool} behind the gate {@code access} gives its handler. */
-  static RegisteredTool gated(RegisteredTool tool, HandlerAccess access) {
-    return tool.withGate(access.gate(tool.signature().handler(), BEAN));
+  /**
+   * Returns {@code tool} run on {@code bean}, behind the gate {@code access} gives its handler on
+   * that bean, as the handler scanner registers a tool of a proxied bean.
+   */
+  static RegisteredTool gated(RegisteredTool tool, HandlerAccess access, Object bean) {
+    return registered(tool.signature(), bean)
+        .withGate(access.gate(tool.signature().handler(), bean));
   }
 
   /** Returns the codec the transports use. */
@@ -171,6 +175,10 @@ final class Fixtures {
   }
 
   private static RegisteredTool registered(ToolSignature signature) {
-    return RegisteredTool.of(signature, new ToolSchemaGenerator(APP), BEAN, APP, false);
+    return registered(signature, BEAN);
+  }
+
+  private static RegisteredTool registered(ToolSignature signature, Object bean) {
+    return RegisteredTool.of(signature, new ToolSchemaGenerator(APP), bean, APP, false);
   }
 }
