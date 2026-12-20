@@ -23,7 +23,7 @@ clew is sessionless, so every list pays every gate.
 
 - The fifty guarded tools and their open twin now share their tool descriptors, and the setup
   fails unless the twin answers the same bytes, so 25.0 - 5.0 = 20 µs is the cost of fifty gates
-  alone: about 0.4 µs a gate, as 7a measured.
+  and their per-request security setup: about 0.4 µs a gate, as 7a measured.
 - The two hundred have the costliest gates the smoke app has:
   `@PreAuthorize("hasAuthority('SCOPE_read') and @policy.open()")`, an `@bean` reference, and
   `@RolesAllowed` on every fourth. The caller passes all of them, so all two hundred are listed:
@@ -38,6 +38,7 @@ No benchmark; both changes remove work rather than tune it.
 - `TaskJson.write` no longer deep-copies a tree that holds no double or float node. A journal of
   strings, integers and decimals (up to `clew.tasks.max-journal-size`, 1 MiB by default) was
   allocated twice on every write; now it is scanned once and written as it is.
-- `JdbcTaskStore.get` runs in autocommit, with the caller's transaction suspended, instead of a
-  `REQUIRES_NEW` transaction. A `tasks/get` poll no longer pays `setAutoCommit(false)`, the
+- `JdbcTaskStore.get` runs outside any transaction the store or the caller begins (the caller's
+  is suspended), instead of in a `REQUIRES_NEW` transaction, so on a pool that hands out
+  autocommit connections it is plain autocommit. A `tasks/get` poll no longer pays `setAutoCommit(false)`, the
   commit and `setAutoCommit(true)`: one statement instead of up to four round trips.

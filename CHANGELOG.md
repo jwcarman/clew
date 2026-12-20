@@ -657,9 +657,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that shares tasks between nodes and keeps them across restarts. Each task is one row with a column
   for every part of the task; times are epoch milliseconds and the JSON trees are text. Every
   operation is one conditional `UPDATE` whose `WHERE` clause holds its guard and which sets only the
-  columns it changes, so a lease renewal does not rewrite the journal. Each call runs in a
+  columns it changes, so a lease renewal does not rewrite the journal. Each write runs in a
   transaction of its own, so a task created inside an application transaction is kept even if that
-  transaction rolls back. The store never runs DDL. The `owner`
+  transaction rolls back; `get` is one `SELECT` outside any transaction, the caller's suspended.
+  The store never runs DDL. The `owner`
   column holds the task's owner, `owner_hash` the lowercase hex SHA-256 of its UTF-8 bytes (null
   when anonymous), `attributes` its attributes as JSON text, and `attempts` the count
   `clew.tasks.max-attempts` checks. Concurrent creates of one ID that deadlock on MySQL or
@@ -750,8 +751,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `data:image/...` URI of at most 64 KiB in UTF-8; at most 8 icons per handler and for the server;
   an invalid icon fails startup.
 - `clew-benchmarks`, never published: JMH benchmarks of `tools/call` and `tools/list` through
-  `ClewEngine.handle`, reporting average time per call. A workflow runs them on every push to
-  `main` and flags a slowdown.
+  `ClewEngine.handle`, reporting average time per call, with fifty and two hundred tools behind
+  method-security gates. A workflow runs them on every push to `main` that changes more than docs,
+  comments on a 20% slowdown and fails on a 50% one.
 - Jakarta Validation and Swagger `@Schema` annotations on a tool's parameters and on its argument
   and result types shape its schemas: `@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`,
   `@Positive`, `@NotBlank`, `@NotEmpty`, `@Email` and `@Pattern` become keywords. `@Schema` gives
@@ -857,3 +859,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plain token.
 - Example apps under `examples/`: http, tasks, secured and stdio, each with a README and
   requests.
+- Micrometer observations in the engine, with no clew API: `mcp.server.operation.duration` per
+  request (a SERVER span), `clew.task.round` per task execution round and `clew.step` per executed
+  step, named and keyed by the OpenTelemetry MCP semantic conventions. Low-cardinality keys are
+  always present (`none` when they do not apply); a task ID is only ever the short one. A client's
+  `traceparent`, `tracestate` and `baggage` in `_meta` make its span the parent. The engine uses
+  Boot's `ObservationRegistry`, and observes nothing without one.
+- `ClewRequestObservationConvention` and `ClewTaskObservationConvention` beans replace the default
+  names and keys.
+- The `clewOperationDurationBuckets` `MeterFilter`: the semconv advisory buckets, 0.01 to 300
+  seconds, on the request timer. A bean of that name replaces it, and Boot's `slo` property wins.
+- MDC keys `mcp.method`, `mcp.request.id`, `mcp.tool`, `mcp.execution.id` and `mcp.task.id`, set
+  around each request and task round and restored afterwards, over HTTP and stdio.
+- The `clewTaskStore` health contributor: it reads through the task store, reports `store` only,
+  and names a failure by its exception's class, never its message.
+  `management.health.clewtaskstore.enabled=false` turns it off.
+- The `info.clew` contributor: protocol version, server, handler counts (never names), transport,
+  auth and task store. `management.info.clew.enabled=false` turns it off.
+- Audit events, with an `AuditEventRepository` bean: `MCP_TOOL_CALL`, `MCP_PROMPT_GET`,
+  `MCP_RESOURCE_READ` for calls to registered targets, with `outcome` `success`, `tool_error`,
+  `error` or `incomplete`, and `MCP_TASK_STATE` for task state changes, reported once across a
+  cluster. They hold no arguments, tokens or claims. `ClewAuditEvents` holds the names.
+- GraalVM native images, over HTTP and stdio: clew registers the hints for handler methods and
+  their parameter and return types, `@ClewTool(inputSchema)` files, model types, `prompts/**`
+  templates and the JDBC scripts. Schemas are still generated at startup. Types a handler names
+  only in its body take Spring's `@RegisterReflectionForBinding`.
+- Method security in a native image without `@EnableMethodSecurity`: clew registers Spring
+  Security's hints for `@bean` references in expressions.
+- Under Spring AOT, the handler scan reads only the beans AOT marked as holding handlers.
+- A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, and
+  the stdio subprocess tests, each against a native image, on every push to `main`.

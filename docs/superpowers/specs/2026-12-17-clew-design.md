@@ -81,11 +81,11 @@ every design decision.
     small public surface.
 - **Fast.**
   - No reflection on the request path. Handler lookup, binding plans,
-    schemas and invokers are built once, at startup or AOT time.
+    schemas and invokers are built once, at startup.
   - No locks on the hot path, and one virtual thread per request.
   - Native startup measured in tens of milliseconds.
   - A JMH benchmark of a trivial `tools/call` through the engine, minus
-    the network, is added in milestone 9. Its numbers become a CI
+    the network, was added in milestone 6b. Its numbers are a CI
     regression budget, so speed is measured, not assumed.
 - **Stable.**
   - **`clew-api` and `clew-model` are the semver contract.** Tools build
@@ -634,9 +634,11 @@ interface TaskStore {
     for each part of the record. Every operation is one conditional
     `UPDATE` whose `WHERE` clause holds the guard and which sets only the
     columns it changes; the update count says whether the guard held.
-    Every store call runs in its own `REQUIRES_NEW` transaction, so a
+    Every store write runs in its own `REQUIRES_NEW` transaction, so a
     create is visible at once even when the tool method is
-    `@Transactional`. The schema (PostgreSQL, MySQL 8.0 or later, MariaDB
+    `@Transactional`; `get` runs outside any transaction (`NOT_SUPPORTED`:
+    a caller's transaction is suspended, not joined), one `SELECT` that
+    sees what is committed. The schema (PostgreSQL, MySQL 8.0 or later, MariaDB
     10.6 or later, H2) ships as reference scripts that the application
     applies (Flyway, Liquibase, `spring.sql.init` or by hand); clew never
     runs DDL, and startup fails naming the script if the table is missing.
@@ -1023,21 +1025,64 @@ Handlers honour Spring's own annotations; there are no clew annotations and no g
 | 6 | `IdentityAuthentications` (replaceable) rebuilds from `ClewIdentity`: anonymous, a synthetic `Jwt` (authorities from `clew.oauth2.identity-claims`), or a plain token |
 | 7 | Tasks: decided once at acceptance; `@PostAuthorize`, `@PostFilter`, `@PreFilter` and argument-dependent expressions on `@ClewTask` tools fail startup |
 | 8 | Spring Security absent: open gates, no cost. Present: a gate per handler; denials go to the app's `AuthorizationEventPublisher` |
-| 9 | Lists assemble an array of shared descriptor nodes per caller; the encoded-bytes cache is deferred to M9 |
+| 9 | Lists assemble an array of shared descriptor nodes per caller. No encoded-bytes cache: M9 measured a 200-tool guarded list at 0.14 ms, below one network round trip (M9 plan Decision 19) |
 | 10 | A denied completer returns the empty result; stdio lists only what anonymous callers may use |
 
 ## 12. Observability
 
-Micrometer observations live in the engine, and no separate module is
-needed. They cover:
-- one observation per request, following the OpenTelemetry MCP semantic
-  conventions;
-- one per task execution round;
-- one per step.
+Micrometer observations live in the engine, and no separate module is needed. The engine uses the
+Micrometer Observation API directly, with no clew SPI over it (M9 plan Decision 2): its own
+contexts (`ClewRequestObservationContext`, a `ReceiverContext` whose carrier is the request's
+`_meta`, and `ClewTaskObservationContext`) and conventions. `clew-engine` depends on
+`micrometer-observation` only, and stays Spring-free; with no registry it uses
+`ObservationRegistry.NOOP` and builds no request context. Autoconfigure passes in Boot's registry.
 
-They run with no tracing backend present. Users add one.
+- **Names** (Decision 3), OpenTelemetry MCP semantic-convention names for the standard thing and a
+  `clew.` prefix for clew's own:
+  - `mcp.server.operation.duration`: one per request, a SERVER span named `{method} {target}` for
+    `tools/call` and `prompts/get`, else the method;
+  - `clew.task.round`: one per task execution round, and one around `failAbandoned`;
+  - `clew.step`: one per executed step; replayed steps are not observed.
+- **Low-cardinality keys**, always present, `none` when they do not apply: `mcp.method.name`
+  (registered, else `_OTHER`), `gen_ai.tool.name` and `gen_ai.prompt.name` (registered names
+  only), `gen_ai.operation.name`, `error.type`, `rpc.response.status_code`, `network.transport`
+  (`tcp` or `pipe`), `rpc.system.name`, `jsonrpc.protocol.version`, and `clew.task.outcome` on
+  task observations.
+- **High-cardinality keys**: `jsonrpc.request.id` (sanitised, at most 64 characters),
+  `mcp.protocol.version`, `mcp.resource.uri`, `clew.task.id` (the short ID only, §9.3) and
+  `clew.step.name`. No session attributes, client name or address, or argument and result values.
+- **Remote parent**: the `_meta` getter reads the unprefixed `traceparent`, `tracestate` and
+  `baggage`, so with a tracer the client's parent wins, over HTTP and stdio.
+- **Buckets**: the semconv advisory boundaries (0.01 to 300 seconds) on the request timer, from the
+  `clewOperationDurationBuckets` `MeterFilter` bean, which the application replaces by name.
+- **Conventions**: a `ClewRequestObservationConvention` or `ClewTaskObservationConvention` bean
+  replaces the default, the Micrometer way.
+- **MDC** (Decision 4): `mcp.method`, `mcp.request.id`, `mcp.tool`, `mcp.execution.id` and
+  `mcp.task.id` (the short ID), set with the observation's values around each request and task
+  round and restored afterwards; the engine never clears the MDC. Task rounds set them on the
+  runner's thread; the heartbeat thread sets none.
 
-MDC logging keys (request ID, method, task ID) are set by the engine.
+**Operations** (Decisions 12–16), with Boot's own Actuator types in autoconfigure, each only when
+its Actuator module is present, each needing no web server (a stdio app reads them over JMX):
+
+- **Health**: the `clewTaskStore` `HealthIndicator`. The in-memory store is always UP and never
+  called; any other store is probed through the SPI with `get` of a fresh task ID, so a third-party
+  store is covered and the SPI gains no `ping`. Details: `store` only. DOWN names the exception's
+  class, never its message. No timeout of its own; off with Boot's
+  `management.health.clewtaskstore.enabled`.
+- **Info**: `info.clew`, with the protocol version, the server, handler counts (never names), the
+  transport, `auth` and `tasks.store`; off with `management.info.clew.enabled`.
+- **Audit**: an `ObservationHandler` bean publishes Boot `AuditApplicationEvent`s on the same
+  conditions as Boot's `AuditListener` (an `AuditEventRepository` bean, and
+  `management.auditevents.enabled`). `MCP_TOOL_CALL`, `MCP_PROMPT_GET` and `MCP_RESOURCE_READ` for
+  calls to registered targets (`name`; `outcome` `success`, `tool_error`, `error` with `code`, or
+  `incomplete`; `issuer`), and `MCP_TASK_STATE` (`task`, the short ID; `tool`; `state`; `issuer`)
+  for state changes, from the observations the engine already makes, each reported only by the node
+  whose guarded store write made it. The principal is the subject, or `anonymousUser`. Never
+  arguments, request IDs, tokens or claims. Constants are in `ClewAuditEvents`.
+- **Denials** are Spring Security's own: a refused call publishes `AuthorizationDeniedEvent`
+  through the application's `AuthorizationEventPublisher` (§11, method security), which Boot
+  records as `AUTHORIZATION_FAILURE`.
 
 ## 13. GraalVM native
 
@@ -1067,10 +1112,30 @@ Native is a first-class target, not a follow-up.
 - Model types get explicit runtime hints, and a hint test asserts registration for every model
   type. Token and journal payloads get hints only once a native run shows they need them (M9
   plan Decision 20).
-- Each module owns its hints.
-- **CI** builds a native image on every push to main, then runs the MCP
-  conformance suite and a smoke test of tasks against the native binary.
-  Pull requests run the JVM build.
+- Hints are registered through `META-INF/spring/aot.factories`: autoconfigure's lists
+  `ClewRuntimeHints` (for the Spring-free modules) and one registrar per package beside the code it
+  serves, and `clew-task-jdbc` registers its scripts in its own. Method security without
+  `@EnableMethodSecurity` declares Spring Security's own `PrePostAuthorizeHintsRegistrar`.
+- **Hints follow failures** (M9 plan Decision 20). The images were built before any other M9 work,
+  and every hint answers a failure a native run showed, except the names clew probes with
+  `Class.forName`, whose absence fails silently (Decision 8).
+- **Third-party gaps are not clew's.** clew ships no hints or build flags for another library's
+  internals. A gap is documented with what clew's own test app does about it, and reported
+  upstream: Netty's shared-arena shutdown hang under Lettuce (`-H:+SharedArenaSupport` in
+  `clew-native-smoke`), and Spring Security's missing hints for `JwtAuthenticationToken`.
+- **AOT freezes conditions**: the task store, OAuth2, the transport, `clew.stdio.enabled`,
+  `spring.main.web-application-type` and the application's own `@Profile` and
+  `@ConditionalOnProperty` handler beans are fixed when the image is built (Decision 10). The stdout
+  guard still reads `clew.stdio.enabled` at run time.
+- **stdio is native-capable** (Decision 17): clients launch servers as commands, so startup
+  matters most there. The stdout guard runs from `spring.factories`, the guard's
+  `web-application-type=none` default applies, logs go to standard error only, and the process
+  exits 0 when standard input ends. The first response comes in tens of milliseconds.
+- **CI** (`native.yml`) runs on every push to main and on dispatch, never on pull requests, which
+  run the JVM build. Four legs, each against a native image: the conformance app with the full
+  conformance suite (also covering the in-memory task store), `clew-native-smoke` on JDBC and on
+  Redis (OAuth2, method security, validation, prompts, tasks and Actuator), and `clew-stdio-it`'s
+  subprocess tests.
 
 ## 14. Testing
 
