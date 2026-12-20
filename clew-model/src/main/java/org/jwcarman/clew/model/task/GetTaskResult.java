@@ -38,10 +38,6 @@ import org.jwcarman.clew.model.elicitation.ElicitRequest;
  * input_required}, {@code completed} and {@code failed}), with the other payloads cleared. {@code
  * ttlMs} is required but nullable, so it is written as {@code null} when unlimited. In short,
  * {@code of} makes payload-free tasks and the {@code with} payload methods set the matching status.
- * The canonical constructor rejects a {@code resultType} other than {@code complete}, an unknown
- * {@code status}, {@code inputRequests} unless the status is {@code input_required} (where they are
- * required and non-empty), {@code result} unless {@code completed} (where it is required) and
- * {@code error} unless {@code failed} (where it is required).
  */
 @JsonInclude(Include.NON_NULL)
 public record GetTaskResult(
@@ -57,35 +53,6 @@ public record GetTaskResult(
     Map<String, ElicitRequest> inputRequests,
     Map<String, Object> result,
     Map<String, Object> error) {
-
-  /** Rejects a payload that does not match the status, and a missing one that the status needs. */
-  public GetTaskResult {
-    if (!ResultType.COMPLETE.equals(resultType)) {
-      throw new IllegalArgumentException("resultType must be 'complete' but was: " + resultType);
-    }
-    if (!TaskStatus.isKnown(status)) {
-      throw new IllegalArgumentException("Unknown task status: " + status);
-    }
-    boolean inputRequired = TaskStatus.INPUT_REQUIRED.equals(status);
-    if (inputRequired && (inputRequests == null || inputRequests.isEmpty())) {
-      throw new IllegalArgumentException("An input_required task needs inputRequests");
-    }
-    if (!inputRequired && inputRequests != null) {
-      throw new IllegalArgumentException("inputRequests is only allowed when input_required");
-    }
-    requirePayload(TaskStatus.COMPLETED, "result", status, result);
-    requirePayload(TaskStatus.FAILED, "error", status, error);
-  }
-
-  private static void requirePayload(
-      String owner, String name, String status, Map<String, Object> payload) {
-    if (owner.equals(status) && payload == null) {
-      throw new IllegalArgumentException("A " + owner + " task needs " + name);
-    }
-    if (!owner.equals(status) && payload != null) {
-      throw new IllegalArgumentException(name + " is only allowed when " + owner);
-    }
-  }
 
   /**
    * Returns a task with the required members and no payload; the status must be {@code working} or
@@ -130,23 +97,6 @@ public record GetTaskResult(
 
   /** Returns a copy with the given {@code pollIntervalMs}. */
   public GetTaskResult withPollIntervalMs(Long pollIntervalMs) {
-    return new GetTaskResult(
-        meta,
-        resultType,
-        taskId,
-        status,
-        statusMessage,
-        createdAt,
-        lastUpdatedAt,
-        ttlMs,
-        pollIntervalMs,
-        inputRequests,
-        result,
-        error);
-  }
-
-  /** Returns a copy with the given {@code _meta}. */
-  public GetTaskResult withMeta(Map<String, Object> meta) {
     return new GetTaskResult(
         meta,
         resultType,

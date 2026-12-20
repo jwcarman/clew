@@ -31,9 +31,8 @@ import org.jwcarman.clew.model.elicitation.ElicitRequest;
  * <p>Only elicitation requests are modelled as input requests; the spec's sampling and roots
  * request kinds are deprecated and not supported. Build one with {@link #of}, which requires both
  * the requests and the request state, sets {@code resultType} to {@link ResultType#INPUT_REQUIRED}
- * and keeps the requests in order, and add {@code _meta} with {@link #withMeta}, which returns a
- * copy. The canonical constructor requires at least one of {@code inputRequests} and {@code
- * requestState}, as the spec does.
+ * and keeps the requests in order. The canonical constructor requires at least one of {@code
+ * inputRequests} and {@code requestState}, as the spec does.
  */
 @JsonInclude(Include.NON_NULL)
 public record InputRequiredResult(
@@ -60,10 +59,5 @@ public record InputRequiredResult(
         ResultType.INPUT_REQUIRED,
         Collections.unmodifiableMap(new LinkedHashMap<>(inputRequests)),
         requestState);
-  }
-
-  /** Returns a copy with the given {@code _meta}. */
-  public InputRequiredResult withMeta(Map<String, Object> meta) {
-    return new InputRequiredResult(meta, resultType, inputRequests, requestState);
   }
 }

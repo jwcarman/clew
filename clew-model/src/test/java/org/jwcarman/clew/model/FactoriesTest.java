@@ -539,27 +539,9 @@ class FactoriesTest {
     }
 
     @Test
-    void input_required_result_with_meta_keeps_the_rest() {
-      InputRequiredResult result = InputRequiredResult.of(Map.of("k", request), "s").withMeta(META);
-
-      assertThat(result.meta()).isEqualTo(META);
-      assertThat(result.requestState()).isEqualTo("s");
-      assertValid(result);
-    }
-
-    @Test
     void elicit_request_of_sets_the_method() {
       assertThat(request.method()).isEqualTo("elicitation/create");
       assertValid(request);
-    }
-
-    @Test
-    void elicit_request_form_params_with_meta_sets_only_the_meta() {
-      ElicitRequestFormParams params =
-          ElicitRequestFormParams.of("Name?", Map.of("type", "object")).withMeta(META);
-
-      assertThat(params.meta()).isEqualTo(META);
-      assertThat(params.message()).isEqualTo("Name?");
     }
   }
 }

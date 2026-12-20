@@ -23,9 +23,8 @@ import java.util.Map;
 /**
  * Spec type {@code ElicitRequestFormParams}: the parameters of a form-mode elicitation request.
  *
- * <p>Build one with {@link #of}, which leaves {@code mode} absent (the spec's default, a form), and
- * add {@code _meta} with {@link #withMeta}, which returns a copy. The canonical constructor gains a
- * parameter whenever the spec adds a field.
+ * <p>Build one with {@link #of}, which leaves {@code mode} absent (the spec's default, a form). The
+ * canonical constructor gains a parameter whenever the spec adds a field.
  */
 @JsonInclude(Include.NON_NULL)
 public record ElicitRequestFormParams(
@@ -37,10 +36,5 @@ public record ElicitRequestFormParams(
   /** Returns form parameters that show the message and collect the requested schema. */
   public static ElicitRequestFormParams of(String message, Map<String, Object> requestedSchema) {
     return new ElicitRequestFormParams(null, null, message, requestedSchema);
-  }
-
-  /** Returns a copy with the given {@code _meta}. */
-  public ElicitRequestFormParams withMeta(Map<String, Object> meta) {
-    return new ElicitRequestFormParams(meta, mode, message, requestedSchema);
   }
 }

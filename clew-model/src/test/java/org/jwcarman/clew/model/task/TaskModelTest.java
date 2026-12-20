@@ -95,43 +95,9 @@ class TaskModelTest {
     @Test
     void optional_members_are_written_when_set() {
       CreateTaskResult result =
-          created(TaskStatus.WORKING)
-              .withStatusMessage("starting")
-              .withPollIntervalMs(1000L)
-              .withMeta(Map.of("example.com/k", "v"));
+          created(TaskStatus.WORKING).withStatusMessage("starting").withPollIntervalMs(1000L);
 
-      assertThat(keys(result))
-          .contains("statusMessage", "pollIntervalMs", "_meta")
-          .doesNotContain("meta");
-    }
-
-    @Test
-    void a_result_type_other_than_task_is_rejected() {
-      assertThatThrownBy(() ->
-              new CreateTaskResult(
-                  null,
-                  ResultType.COMPLETE,
-                  "t1",
-                  TaskStatus.WORKING,
-                  null,
-                  CREATED,
-                  UPDATED,
-                  null,
-                  null))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("resultType");
-    }
-
-    @Test
-    void a_status_outside_task_status_is_rejected() {
-      assertThatThrownBy(() -> created("paused"))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("paused");
-    }
-
-    @Test
-    void a_null_status_is_rejected() {
-      assertThatThrownBy(() -> created(null)).isInstanceOf(IllegalArgumentException.class);
+      assertThat(keys(result)).contains("statusMessage", "pollIntervalMs");
     }
   }
 
@@ -189,127 +155,6 @@ class TaskModelTest {
     }
 
     @Test
-    void input_required_needs_input_requests() {
-      assertThatThrownBy(() -> detailed(TaskStatus.INPUT_REQUIRED))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("inputRequests");
-    }
-
-    @Test
-    void input_required_rejects_empty_input_requests() {
-      GetTaskResult working = detailed(TaskStatus.WORKING);
-
-      assertThatThrownBy(() -> working.withInputRequests(Map.of()))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("inputRequests");
-    }
-
-    @Test
-    void completed_needs_a_result() {
-      assertThatThrownBy(() -> detailed(TaskStatus.COMPLETED))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("result");
-    }
-
-    @Test
-    void failed_needs_an_error() {
-      assertThatThrownBy(() -> detailed(TaskStatus.FAILED))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("error");
-    }
-
-    @Test
-    void input_requests_are_rejected_unless_input_required() {
-      assertThatThrownBy(() ->
-              new GetTaskResult(
-                  null,
-                  ResultType.COMPLETE,
-                  "t1",
-                  TaskStatus.WORKING,
-                  null,
-                  CREATED,
-                  UPDATED,
-                  null,
-                  null,
-                  REQUESTS,
-                  null,
-                  null))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("inputRequests");
-    }
-
-    @Test
-    void a_result_is_rejected_unless_completed() {
-      Map<String, Object> result = map("{}");
-
-      assertThatThrownBy(() ->
-              new GetTaskResult(
-                  null,
-                  ResultType.COMPLETE,
-                  "t1",
-                  TaskStatus.WORKING,
-                  null,
-                  CREATED,
-                  UPDATED,
-                  null,
-                  null,
-                  null,
-                  result,
-                  null))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("result");
-    }
-
-    @Test
-    void an_error_is_rejected_unless_failed() {
-      Map<String, Object> error = map("{}");
-
-      assertThatThrownBy(() ->
-              new GetTaskResult(
-                  null,
-                  ResultType.COMPLETE,
-                  "t1",
-                  TaskStatus.CANCELLED,
-                  null,
-                  CREATED,
-                  UPDATED,
-                  null,
-                  null,
-                  null,
-                  null,
-                  error))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("error");
-    }
-
-    @Test
-    void a_result_type_other_than_complete_is_rejected() {
-      assertThatThrownBy(() ->
-              new GetTaskResult(
-                  null,
-                  ResultType.TASK,
-                  "t1",
-                  TaskStatus.WORKING,
-                  null,
-                  CREATED,
-                  UPDATED,
-                  null,
-                  null,
-                  null,
-                  null,
-                  null))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("resultType");
-    }
-
-    @Test
-    void a_status_outside_task_status_is_rejected() {
-      assertThatThrownBy(() -> detailed("paused"))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("paused");
-    }
-
-    @Test
     void result_and_error_are_copied_defensively() {
       Map<String, Object> source = new LinkedHashMap<>(map("{\"a\":1}"));
       GetTaskResult completed = detailed(TaskStatus.WORKING).withResult(source);
@@ -325,17 +170,16 @@ class TaskModelTest {
     }
 
     @Test
-    void with_status_message_poll_interval_and_meta_keep_the_payload() {
+    void with_status_message_and_poll_interval_keep_the_payload() {
       GetTaskResult task =
           detailed(TaskStatus.WORKING)
               .withResult(map("{}"))
               .withStatusMessage("done")
-              .withPollIntervalMs(500L)
-              .withMeta(Map.of("example.com/k", "v"));
+              .withPollIntervalMs(500L);
 
       assertThat(task.status()).isEqualTo(TaskStatus.COMPLETED);
       assertThat(task.result()).isEmpty();
-      assertThat(keys(task)).contains("statusMessage", "pollIntervalMs", "_meta");
+      assertThat(keys(task)).contains("statusMessage", "pollIntervalMs");
     }
   }
 }

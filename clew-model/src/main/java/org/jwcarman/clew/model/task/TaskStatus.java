@@ -34,12 +34,4 @@ public final class TaskStatus {
   public static final String FAILED = "failed";
 
   private TaskStatus() {}
-
-  static boolean isKnown(String status) {
-    return WORKING.equals(status)
-        || INPUT_REQUIRED.equals(status)
-        || COMPLETED.equals(status)
-        || CANCELLED.equals(status)
-        || FAILED.equals(status);
-  }
 }

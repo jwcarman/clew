@@ -28,9 +28,7 @@ import org.jwcarman.clew.model.ResultType;
  *
  * <p>Build one with {@link #of}, which sets {@code resultType} to {@link ResultType#TASK}, and add
  * the optional members with the {@code with} methods, each of which returns a copy. {@code ttlMs}
- * is required but nullable, so it is written as {@code null} when unlimited. The canonical
- * constructor rejects a {@code resultType} other than {@code task} and a {@code status} outside
- * {@link TaskStatus}.
+ * is required but nullable, so it is written as {@code null} when unlimited.
  */
 @JsonInclude(Include.NON_NULL)
 public record CreateTaskResult(
@@ -43,16 +41,6 @@ public record CreateTaskResult(
     String lastUpdatedAt,
     @JsonInclude(Include.ALWAYS) Long ttlMs,
     Long pollIntervalMs) {
-
-  /** Rejects a {@code resultType} other than {@code task} and an unknown {@code status}. */
-  public CreateTaskResult {
-    if (!ResultType.TASK.equals(resultType)) {
-      throw new IllegalArgumentException("resultType must be 'task' but was: " + resultType);
-    }
-    if (!TaskStatus.isKnown(status)) {
-      throw new IllegalArgumentException("Unknown task status: " + status);
-    }
-  }
 
   /** Returns a task result with the required members; {@code ttlMs} may be null for unlimited. */
   public static CreateTaskResult of(
@@ -80,20 +68,6 @@ public record CreateTaskResult(
 
   /** Returns a copy with the given {@code pollIntervalMs}. */
   public CreateTaskResult withPollIntervalMs(Long pollIntervalMs) {
-    return new CreateTaskResult(
-        meta,
-        resultType,
-        taskId,
-        status,
-        statusMessage,
-        createdAt,
-        lastUpdatedAt,
-        ttlMs,
-        pollIntervalMs);
-  }
-
-  /** Returns a copy with the given {@code _meta}. */
-  public CreateTaskResult withMeta(Map<String, Object> meta) {
     return new CreateTaskResult(
         meta,
         resultType,
