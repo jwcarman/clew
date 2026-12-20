@@ -651,7 +651,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `clew.tasks.store`: `memory`, `redis` or `jdbc` (see the store modules below).
 
   A value that fails these rules fails startup with a message naming the property. An app with no
-  task tool starts no heartbeat thread and no runner.
+  task tool starts no heartbeat thread and no runner. The heartbeat runs on a scheduler clew
+  builds from Boot's `SimpleAsyncTaskSchedulerBuilder`, on a daemon thread named
+  `clew-heartbeat-N`; the scheduler logs whatever a tick throws, an `Error` included, and runs the
+  next tick as scheduled.
 - A tool parameter that is a record, or an `Optional` of one, is checked at startup: the
   application's `JsonMapper` must supply every component, by name, from a creator parameter, as it
   does through the canonical constructor. Only the argument itself is checked, not records nested

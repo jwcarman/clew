@@ -20,12 +20,13 @@
 |---|---|---|
 | HTTP request thread | `ClewHttpController.run` | Hands the failure to Spring, whose `@ExceptionHandler(RequestFailure)` answers -32603 with the request's id; on a started SSE stream, `HttpResponseSink.fail` sends that -32603 as the last event |
 | stdio request thread | `StdioTransport.serve` | Logs, writes the -32603 line |
-| Heartbeat | `TaskRunner.tick` | Logs; the `finally` schedules the next tick |
+| Heartbeat | Spring's `SimpleAsyncTaskScheduler`, behind the engine's `Heartbeat` | Spring logs whatever a tick throws, an `Error` included, and runs the next tick; clew has no catch of its own |
 | Task thread | `TaskRunner.runAndSettle`, `settle` | The work's failure becomes the task's outcome |
 | Handler plug-ins | `ToolHandlers`, `PromptHandlers`, `ResourceHandlers`, `CompletionHandlers`, `HandlerFailures.translate`, `MethodSecurityGate.permits` | The handler's failure becomes its tool error or JSON-RPC error |
 | Task store plug-in | `StoreRetry.recover` | The one catch for a store failure; each caller says what it does about it |
 
-The servlet thread and the stdio reader have no catch of their own: Spring and Boot own them.
+The servlet thread, the stdio reader and the heartbeat thread have no catch of their own: Spring and
+Boot own them.
 
 ## When the store throws
 
