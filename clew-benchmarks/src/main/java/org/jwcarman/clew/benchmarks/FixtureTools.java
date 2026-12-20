@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.benchmarks;
 
+import jakarta.annotation.security.RolesAllowed;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
@@ -59,6 +60,24 @@ public final class FixtureTools {
   @ClewTool(description = "Answers a constant to a caller with the read scope")
   @PreAuthorize("hasAuthority('SCOPE_read')")
   public String guardedRead() {
+    return "pong";
+  }
+
+  /**
+   * A tool behind the costliest gate the smoke app has: an authority and an {@code @bean}
+   * reference, which the guarded benchmarks' caller passes.
+   */
+  @ClewTool(description = "Answers a constant to a caller with the read scope the policy admits")
+  @PreAuthorize("hasAuthority('SCOPE_read') and @policy.open()")
+  public String policyRead() {
+    return "pong";
+  }
+
+  /** As {@link #policyRead()}, and behind a JSR-250 role the guarded benchmarks' caller holds. */
+  @ClewTool(description = "Answers a constant to an agent with the read scope the policy admits")
+  @PreAuthorize("hasAuthority('SCOPE_read') and @policy.open()")
+  @RolesAllowed("agent")
+  public String policyReadAsAgent() {
     return "pong";
   }
 

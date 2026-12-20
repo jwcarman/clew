@@ -19,6 +19,10 @@ package org.jwcarman.clew.multinode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.redis.testcontainers.RedisContainer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -49,8 +53,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.engine.task.TaskRunner;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.jwcarman.clew.multinode.Probe.Gate;
+import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -101,6 +107,8 @@ class MultiNodeIT {
   private static final String HOLD = "hold";
   private static final String SECURED = "secured";
   private static final String QUICK = "quick";
+  private static final String ZOMBIE = "zombie";
+  private static final String UNREPEATABLE = "unrepeatable";
   private static final String NAME = "name";
   private static final String AFTER = "after";
   private static final String RESULT_TYPE = "resultType";
@@ -110,9 +118,10 @@ class MultiNodeIT {
   private static final String RESULT = "result";
   private static final String COMPLETED = "completed";
   private static final String CANCELLED = "cancelled";
+  private static final String FAILED = "failed";
   private static final String WORKING = "working";
   private static final String INPUT_REQUIRED = "input_required";
-  private static final Set<String> TERMINAL = Set.of(COMPLETED, "failed", CANCELLED);
+  private static final Set<String> TERMINAL = Set.of(COMPLETED, FAILED, CANCELLED);
 
   private static final String BOTH_PRESENT =
       "Both clew-task-redis and clew-task-jdbc are on the classpath; set clew.tasks.store to redis"
@@ -334,6 +343,34 @@ class MultiNodeIT {
     return gate.awaitEntered(DEADLINE);
   }
 
+  /**
+   * Holds what the task runner logs at WARN or above, off the console, until closed: the WARN a
+   * lost FAIL-policy task logs is expected, so it is asserted rather than printed.
+   */
+  private static final class RunnerLog implements AutoCloseable {
+
+    private final Logger logger = (Logger) LoggerFactory.getLogger(TaskRunner.class);
+    private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    private final boolean additive = logger.isAdditive();
+
+    RunnerLog() {
+      appender.start();
+      logger.addAppender(appender);
+      logger.setAdditive(false);
+    }
+
+    List<ILoggingEvent> events() {
+      return List.copyOf(appender.list);
+    }
+
+    @Override
+    public void close() {
+      logger.setAdditive(additive);
+      logger.detachAppender(appender);
+      appender.stop();
+    }
+  }
+
   @Nested
   class Takeover {
 
@@ -373,6 +410,79 @@ class MultiNodeIT {
       assertThat(text(task)).isEqualTo(QUICK);
       hold.open();
       assertThat(text(awaitStatus(a, held, COMPLETED))).isEqualTo(HOLD);
+    }
+  }
+
+  @Nested
+  class Fencing {
+
+    /**
+     * A's heartbeat stalls, as a long pause or a slow store would stall it, while its execution
+     * runs on: its lease lapses and a read through B takes the task over. A's step then ends, and
+     * the store refuses its journal write, so the zombie neither records nor settles anything; B's
+     * run completes the task.
+     */
+    @OverEachStore
+    void a_zombie_writer_cannot_overwrite_the_new_holder(String store) {
+      Node a = start(store, NODE_A, MultiNodeApp.STALLED_RENEWALS + "=true");
+      Node b = start(store, NODE_B);
+      Gate onA = Probe.gate(NODE_A, ZOMBIE);
+      Gate onB = Probe.gate(NODE_B, ZOMBIE);
+
+      String taskId = created(call(a, ZOMBIE));
+      assertThat(entered(onA)).isTrue();
+      await()
+          .atMost(DEADLINE)
+          .pollInterval(POLL)
+          .until(() -> status(get(b, taskId)), _ -> Probe.runs(NODE_B, ZOMBIE) == 1);
+      assertThat(entered(onB)).isTrue();
+      onA.open();
+      await()
+          .atMost(DEADLINE)
+          .pollInterval(POLL)
+          .until(() -> Probe.runs(NODE_A, Probe.REFUSED_JOURNAL), refused -> refused > 0);
+      String afterZombie = status(get(b, taskId));
+      Probe.gate(NODE_A, Probe.RENEWAL).open();
+      onB.open();
+      JsonNode task = awaitStatus(b, taskId, COMPLETED);
+
+      assertThat(afterZombie).isEqualTo(WORKING);
+      assertThat(Probe.runs(NODE_A, ZOMBIE)).isEqualTo(1);
+      assertThat(text(task)).isEqualTo(NODE_B);
+    }
+
+    /**
+     * A FAIL-policy task whose node is lost is failed by the node that next reads it, which runs
+     * none of it.
+     */
+    @OverEachStore
+    void fail_policy_fails_the_task_on_takeover_across_nodes(String store) {
+      Node a = start(store, NODE_A);
+      Node b = start(store, NODE_B);
+      Gate unrepeatable = Probe.gate(UNREPEATABLE);
+
+      String taskId = created(call(a, UNREPEATABLE));
+      assertThat(entered(unrepeatable)).isTrue();
+      a.close();
+      assertThat(unrepeatable.awaitInterrupted(DEADLINE)).isTrue();
+      unrepeatable.open();
+      JsonNode task;
+      List<ILoggingEvent> warnings;
+      try (RunnerLog log = new RunnerLog()) {
+        task = awaitStatus(b, taskId, FAILED);
+        warnings = log.events();
+      }
+
+      assertThat(task.get("statusMessage").asString()).isEqualTo("Task execution was lost");
+      assertThat(warnings)
+          .singleElement()
+          .satisfies(warning -> {
+            assertThat(warning.getLevel()).isEqualTo(Level.WARN);
+            assertThat(warning.getFormattedMessage())
+                .contains("tool 'unrepeatable'", "its takeover policy is FAIL");
+          });
+      assertThat(Probe.runs(NODE_A, UNREPEATABLE)).isEqualTo(1);
+      assertThat(Probe.runs(NODE_B, UNREPEATABLE)).isZero();
     }
   }
 
@@ -417,17 +527,13 @@ class MultiNodeIT {
       assertThat(entered(hold)).isTrue();
 
       JsonNode ack = result(task(b, ALICE, "tasks/cancel", taskId));
-      long acked = System.nanoTime();
-      boolean interrupted = hold.awaitInterrupted(DEADLINE);
-      Duration took = Duration.ofNanos(System.nanoTime() - acked);
 
       assertThat(ack.propertyNames()).containsOnly(RESULT_TYPE, "_meta");
-      assertThat(interrupted).isTrue();
-      // Within a lease, as wall time allows; the next-heartbeat contract itself is pinned by
-      // TaskRunnerTest.Heartbeat_and_cancel.cancel_is_seen_on_the_next_heartbeat_and_interrupts.
-      assertThat(took).isLessThanOrEqualTo(LEASE);
-      assertThat(status(get(a, taskId))).isEqualTo(CANCELLED);
-      assertThat(status(get(b, taskId))).isEqualTo(CANCELLED);
+      // How soon is pinned by TaskRunnerTest.Heartbeat_and_cancel
+      // .cancel_is_seen_on_the_next_heartbeat_and_interrupts; here, that A's execution stops.
+      assertThat(hold.awaitInterrupted(DEADLINE)).isTrue();
+      awaitStatus(a, taskId, CANCELLED);
+      awaitStatus(b, taskId, CANCELLED);
       assertThat(Probe.runs(NODE_B, HOLD)).isZero();
     }
   }

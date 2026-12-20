@@ -64,10 +64,12 @@ import tools.jackson.databind.node.ObjectNode;
  * the guard held. An operation that returns the task reads it back afterwards, in the same
  * transaction.
  *
- * <p>Each call runs in a new transaction of its own, on a transaction manager the store owns, so a
- * task created inside an application's transaction is stored even if that transaction rolls back.
- * The data source must therefore be able to hand out a second connection to a thread that already
- * holds one.
+ * <p>Each call that writes runs in a new transaction of its own, on a transaction manager the store
+ * owns, so a task created inside an application's transaction is stored even if that transaction
+ * rolls back. {@link #get} is one {@code SELECT} and runs in autocommit, outside any transaction,
+ * the calling thread's included, so a poll pays no transaction round trips and sees what is
+ * committed. The data source must therefore be able to hand out a second connection to a thread
+ * that already holds one.
  *
  * <p>A task whose ttl is up, by the store's clock, reads as absent. Expired rows are deleted after
  * a successful {@link #create}, at most once a minute, in a transaction of their own; that only
@@ -89,6 +91,7 @@ public final class JdbcTaskStore implements TaskStore {
   private final JdbcTaskStatements sql;
   private final JdbcTemplate jdbc;
   private final TransactionTemplate transactions;
+  private final TransactionTemplate reads;
   private final Clock clock;
   private final AtomicReference<Instant> lastSweep;
 
@@ -107,8 +110,11 @@ public final class JdbcTaskStore implements TaskStore {
     Objects.requireNonNull(dataSource, "dataSource");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.jdbc = new JdbcTemplate(dataSource);
-    this.transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+    DataSourceTransactionManager manager = new DataSourceTransactionManager(dataSource);
+    this.transactions = new TransactionTemplate(manager);
     this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    this.reads = new TransactionTemplate(manager);
+    this.reads.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
     this.lastSweep = new AtomicReference<>(clock.instant());
   }
 
@@ -132,10 +138,19 @@ public final class JdbcTaskStore implements TaskStore {
     return initial;
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>One {@code SELECT} in autocommit: a calling thread's transaction is suspended, not joined,
+   * so the read sees what other transactions committed, never a snapshot the caller's transaction
+   * holds.
+   */
   @Override
   public Optional<TaskRecord> get(String taskId) {
     Objects.requireNonNull(taskId, TASK_ID_ARG);
-    return inTransaction(() -> read(sql.selectLive, text(taskId), millis(clock.instant())));
+    Instant now = clock.instant();
+    return Objects.requireNonNull(
+        reads.execute(_ -> read(sql.selectLive, text(taskId), millis(now))), "result");
   }
 
   @Override

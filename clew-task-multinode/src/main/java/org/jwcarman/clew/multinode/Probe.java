@@ -33,10 +33,20 @@ public final class Probe {
   private static final ConcurrentMap<String, Gate> GATES = new ConcurrentHashMap<>();
   private static final ConcurrentMap<String, String> OWNERS = new ConcurrentHashMap<>();
 
+  /** The gate, one per node, at which a {@link StallingTaskStore} holds lease renewals. */
+  public static final String RENEWAL = "renewal";
+
+  /** The step a {@link StallingTaskStore} counts a refused journal write as. */
+  public static final String REFUSED_JOURNAL = "refused-journal";
+
   private Probe() {}
 
-  /** Forgets every run and closes every gate. */
+  /**
+   * Forgets every run and closes every gate, after letting through whatever an earlier test left
+   * waiting at one.
+   */
   public static void reset() {
+    GATES.values().forEach(Gate::open);
     RUNS.clear();
     GATES.clear();
     OWNERS.clear();
@@ -74,6 +84,11 @@ public final class Probe {
     return GATES.computeIfAbsent(step, _ -> new Gate());
   }
 
+  /** The gate of {@code step} on {@code node} alone, closed until {@link Gate#open()}. */
+  public static Gate gate(String node, String step) {
+    return GATES.computeIfAbsent(key(node, step), _ -> new Gate());
+  }
+
   /** Counts a run of {@code step} on {@code node} and returns the step's name as its result. */
   static String ran(String node, String step) {
     RUNS.computeIfAbsent(key(node, step), _ -> new AtomicInteger()).incrementAndGet();
@@ -88,7 +103,36 @@ public final class Probe {
    */
   static String ranThroughGate(String node, String step) {
     ran(node, step);
-    Gate gate = gate(step);
+    pass(gate(step), step);
+    return step;
+  }
+
+  /**
+   * Counts a run of {@code step} on {@code node}, then waits at the node's own gate of the step
+   * until the test opens it, and returns the node's name as the step's result.
+   *
+   * @throws IllegalStateException if the thread is interrupted while it waits
+   */
+  static String ranThroughOwnGate(String node, String step) {
+    ran(node, step);
+    pass(gate(node, step), step);
+    return node;
+  }
+
+  /**
+   * Holds a lease renewal on {@code node} at the node's {@value #RENEWAL} gate until the test opens
+   * it. An interrupt, as the node's heartbeat is shut down, lets the renewal go on with the thread
+   * still interrupted.
+   */
+  static void stallRenewal(String node) {
+    try {
+      gate(node, RENEWAL).open.await();
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  private static void pass(Gate gate, String step) {
     gate.entered.countDown();
     try {
       gate.open.await();
@@ -97,7 +141,6 @@ public final class Probe {
       Thread.currentThread().interrupt();
       throw new IllegalStateException("Interrupted at the gate of step " + step, e);
     }
-    return step;
   }
 
   private static String key(String node, String step) {

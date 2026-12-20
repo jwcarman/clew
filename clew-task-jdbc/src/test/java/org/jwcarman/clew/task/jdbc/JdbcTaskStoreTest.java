@@ -36,6 +36,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
@@ -197,6 +198,37 @@ class JdbcTaskStoreTest {
                   if (failures.getAndDecrement() > 0) {
                     throw new SQLTransactionRollbackException("Deadlock found", sqlState, 1213);
                   }
+                }
+                return FailingDeletes.invoke(connection, method, arguments);
+              });
+    }
+  }
+
+  /** A data source whose connections record each transaction call made on them, by name. */
+  private record TransactionCalls(DataSource target, List<String> calls) {
+
+    DataSource dataSource() {
+      return (DataSource)
+          Proxy.newProxyInstance(
+              DataSource.class.getClassLoader(),
+              new Class<?>[] {DataSource.class},
+              (_, method, arguments) -> {
+                Object result = FailingDeletes.invoke(target, method, arguments);
+                return result instanceof Connection connection ? recording(connection) : result;
+              });
+    }
+
+    private Connection recording(Connection connection) {
+      return (Connection)
+          Proxy.newProxyInstance(
+              Connection.class.getClassLoader(),
+              new Class<?>[] {Connection.class},
+              (_, method, arguments) -> {
+                String name = method.getName();
+                if (name.equals("commit")
+                    || name.equals("rollback")
+                    || (name.equals("setAutoCommit") && Boolean.FALSE.equals(arguments[0]))) {
+                  calls.add(name);
                 }
                 return FailingDeletes.invoke(connection, method, arguments);
               });
@@ -365,6 +397,33 @@ class JdbcTaskStoreTest {
       });
 
       assertThat(store.get(TASK_ID)).isPresent();
+    }
+
+    @Test
+    void a_get_runs_in_autocommit() {
+      store.create(task(TASK_ID));
+      List<String> calls = new CopyOnWriteArrayList<>();
+      JdbcTaskStore recorded =
+          new JdbcTaskStore(new TransactionCalls(DATA_SOURCE, calls).dataSource(), TABLE, clock);
+
+      assertThat(recorded.get(TASK_ID)).isPresent();
+      assertThat(calls).isEmpty();
+    }
+
+    @Test
+    void a_get_inside_an_application_transaction_does_not_join_it() {
+      store.create(task(TASK_ID));
+      TransactionTemplate application =
+          new TransactionTemplate(new DataSourceTransactionManager(DATA_SOURCE));
+
+      Optional<TaskRecord> read =
+          application.execute(status -> {
+            jdbc.update("DELETE FROM " + TABLE);
+            status.setRollbackOnly();
+            return store.get(TASK_ID);
+          });
+
+      assertThat(read).isPresent();
     }
   }
 
