@@ -1,14 +1,13 @@
 classPath:
-- {name: org.jwcarman.clew.api.Choice, hash: 3495405677, hierarchicalHash: d057a86d}
 - {name: org.jwcarman.clew.api.ClewCompletion, hash: 2780798663, hierarchicalHash: a5bf9ec7}
-- {name: org.jwcarman.clew.api.ClewContext, hash: 4019017843, hierarchicalHash: ef8d5873}
-- {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: 1360993db}
+- {name: org.jwcarman.clew.api.ClewContext, hash: 3709887050, hierarchicalHash: dd20624a}
+- {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: dd0253be}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator, hash: 631609460, hierarchicalHash: 25a59874}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
 - {name: org.jwcarman.clew.api.ClewIcon, hash: 1115541467, hierarchicalHash: 427dcfdb}
 - {name: org.jwcarman.clew.api.ClewIcons, hash: 3477179094, hierarchicalHash: cf418ad6}
-- {name: org.jwcarman.clew.api.ClewIdentity, hash: 2270106343, hierarchicalHash: 874f12e7}
-- {name: org.jwcarman.clew.api.ClewParam, hash: 1992073100, hierarchicalHash: 76bc9f8c}
+- {name: org.jwcarman.clew.api.ClewIdentity, hash: 3518366844, hierarchicalHash: d1b6047c}
+- {name: org.jwcarman.clew.api.ClewParam, hash: 1548063347, hierarchicalHash: 5c459273}
 - {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
 - {name: org.jwcarman.clew.api.ClewPromptTemplate, hash: 797791895, hierarchicalHash: 2f8d5697}
 - {name: org.jwcarman.clew.api.ClewPromptTemplates, hash: 1464946113, hierarchicalHash: 57514dc1}
@@ -17,78 +16,92 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
 - {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
 - {name: org.jwcarman.clew.api.ClewTool, hash: 1842595284, hierarchicalHash: 6dd3c5d4}
-- {name: org.jwcarman.clew.api.ClewToolException, hash: 2719183662, hierarchicalHash: a213732e}
-- {name: org.jwcarman.clew.api.ElicitOptions, hash: 601891241, hierarchicalHash: 23e021a9}
-- {name: org.jwcarman.clew.api.ElicitResult, hash: 1121467872, hierarchicalHash: 42d83de0}
-- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 1545852212, hierarchicalHash: 9efc1314}
-- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 594121887, hierarchicalHash: 6641d27f}
-- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 2469630407, hierarchicalHash: d60bcfa7}
+- {name: org.jwcarman.clew.api.ClewToolException, hash: 1225536273, hierarchicalHash: 490c3311}
+- {name: org.jwcarman.clew.api.ElicitForm, hash: 1593125189, hierarchicalHash: 5ef52945}
+- {name: org.jwcarman.clew.api.ElicitResult, hash: 3101045014, hierarchicalHash: b8d63116}
+- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 2463618556, hierarchicalHash: 14bae0712}
+- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 2260374787, hierarchicalHash: 13f90c619}
+- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 4135883307, hierarchicalHash: 1af5ac341}
 - {name: org.jwcarman.clew.api.Hint, hash: 729999465, hierarchicalHash: 2b82e869}
 - {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
-- {name: org.jwcarman.clew.api.ProtocolError, hash: 1248172118, hierarchicalHash: 4a659856}
+- {name: org.jwcarman.clew.api.ProtocolError, hash: 1944018619, hierarchicalHash: 73df5ebb}
 - {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
 - {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3415014731, hierarchicalHash: cb8cfd4b}
 - {name: org.jwcarman.clew.api.Theme, hash: 2985683711, hierarchicalHash: b1f5eaff}
 - {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
 - {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
-- {name: org.jwcarman.clew.http.ClewHttpController, hash: 719718859, hierarchicalHash: 2ae609cb}
-- {name: org.jwcarman.clew.http.ClewHttpSettings, hash: 2569738743, hierarchicalHash: 992b19f7}
-- {name: org.jwcarman.clew.http.ClewIdentityResolver, hash: 3033904841, hierarchicalHash: b4d5b6c9}
+- {name: org.jwcarman.clew.http.ClewHttpController, hash: 1639122775, hierarchicalHash: 61b30757}
+- {name: org.jwcarman.clew.http.ClewHttpSettings, hash: 3080831896, hierarchicalHash: b7a1c398}
+- {name: org.jwcarman.clew.http.ClewIdentityResolver, hash: 3634287064, hierarchicalHash: d89ed1d8}
 - {name: org.jwcarman.clew.http.ErrorStatus, hash: 1518635793, hierarchicalHash: 5a848b11}
 - {name: org.jwcarman.clew.http.HeaderValidator, hash: 1531228210, hierarchicalHash: 5b44b032}
-- {name: org.jwcarman.clew.http.HttpResponseSink, hash: 1930163151, hierarchicalHash: 730bf3cf}
-- {name: org.jwcarman.clew.http.HttpResponseSink$Mode, hash: 3131520139, hierarchicalHash: 12db3285a}
-- {name: org.jwcarman.clew.http.PrincipalIdentityResolver, hash: 1846559707, hierarchicalHash: 6e1043db}
+- {name: org.jwcarman.clew.http.HttpResponseSink, hash: 882292298, hierarchicalHash: 3496b64a}
+- {name: org.jwcarman.clew.http.HttpResponseSink$Mode, hash: 3131520139, hierarchicalHash: ef3dead5}
+- {name: org.jwcarman.clew.http.RequestFailure, hash: 4053308582, hierarchicalHash: f19894a6}
 - {name: org.jwcarman.clew.http.RequestLifecycle, hash: 3125424181, hierarchicalHash: ba4a3035}
 - {name: org.jwcarman.clew.http.package-info, hash: 444408289, hierarchicalHash: 1a7d21e1}
 - {name: org.jwcarman.clew.model.Annotations, hash: 1147815191, hierarchicalHash: 446a4517}
-- {name: org.jwcarman.clew.model.AudioContent, hash: 696665914, hierarchicalHash: 2986473a}
-- {name: org.jwcarman.clew.model.BlobResourceContents, hash: 1387015501, hierarchicalHash: 52ac2d4d}
 - {name: org.jwcarman.clew.model.CacheScope, hash: 1175600900, hierarchicalHash: 46123f04}
-- {name: org.jwcarman.clew.model.CallToolRequestParams, hash: 1559022008, hierarchicalHash: 5cecc9b8}
-- {name: org.jwcarman.clew.model.CallToolResult, hash: 103770075, hierarchicalHash: 62f67db}
-- {name: org.jwcarman.clew.model.CompleteResult, hash: 2823633453, hierarchicalHash: a84d3a2d}
-- {name: org.jwcarman.clew.model.CompleteResult$Completion, hash: 3904794171, hierarchicalHash: 1910ba868}
-- {name: org.jwcarman.clew.model.ContentBlock, hash: 1981594367, hierarchicalHash: 761cbaff}
-- {name: org.jwcarman.clew.model.CreateTaskResult, hash: 189877827, hierarchicalHash: b514e43}
-- {name: org.jwcarman.clew.model.DiscoverResult, hash: 3879561734, hierarchicalHash: e73d6a06}
-- {name: org.jwcarman.clew.model.ElicitRequest, hash: 1441411071, hierarchicalHash: 55ea2fff}
-- {name: org.jwcarman.clew.model.ElicitRequestFormParams, hash: 2877834023, hierarchicalHash: ab884327}
-- {name: org.jwcarman.clew.model.EmbeddedResource, hash: 1333881853, hierarchicalHash: 4f816bfd}
-- {name: org.jwcarman.clew.model.GetPromptResult, hash: 1328411752, hierarchicalHash: 4f2df468}
-- {name: org.jwcarman.clew.model.GetTaskResult, hash: 3070815002, hierarchicalHash: b708eb1a}
 - {name: org.jwcarman.clew.model.Icon, hash: 443229781, hierarchicalHash: 1a6b2655}
-- {name: org.jwcarman.clew.model.ImageContent, hash: 1072580260, hierarchicalHash: 3fee46a4}
-- {name: org.jwcarman.clew.model.Implementation, hash: 1091209795, hierarchicalHash: 410a8a43}
-- {name: org.jwcarman.clew.model.InputRequiredResult, hash: 1618169222, hierarchicalHash: 60734d86}
-- {name: org.jwcarman.clew.model.ListPromptsResult, hash: 2666536889, hierarchicalHash: 9ef01fb9}
-- {name: org.jwcarman.clew.model.ListResourceTemplatesResult, hash: 1381125201, hierarchicalHash: 52524c51}
-- {name: org.jwcarman.clew.model.ListResourcesResult, hash: 1654466641, hierarchicalHash: 629d2851}
-- {name: org.jwcarman.clew.model.ListToolsResult, hash: 606475735, hierarchicalHash: 242615d7}
+- {name: org.jwcarman.clew.model.InputRequiredResult, hash: 3429438826, hierarchicalHash: cc69156a}
 - {name: org.jwcarman.clew.model.ProgressNotificationParams, hash: 3316957942, hierarchicalHash: c5b4c2f6}
-- {name: org.jwcarman.clew.model.Prompt, hash: 812128426, hierarchicalHash: 306818aa}
-- {name: org.jwcarman.clew.model.PromptArgument, hash: 1177287947, hierarchicalHash: 462bfd0b}
-- {name: org.jwcarman.clew.model.PromptMessage, hash: 2703739219, hierarchicalHash: a127c953}
-- {name: org.jwcarman.clew.model.ProtocolVersion, hash: 4231093197, hierarchicalHash: fc315bcd}
-- {name: org.jwcarman.clew.model.ReadResourceResult, hash: 3145898117, hierarchicalHash: bb829885}
-- {name: org.jwcarman.clew.model.Resource, hash: 2939382642, hierarchicalHash: af336b72}
-- {name: org.jwcarman.clew.model.ResourceContents, hash: 3112249490, hierarchicalHash: b9812892}
-- {name: org.jwcarman.clew.model.ResourceLink, hash: 641989081, hierarchicalHash: 2643f9d9}
-- {name: org.jwcarman.clew.model.ResourceTemplate, hash: 1820352418, hierarchicalHash: 6c805fa2}
 - {name: org.jwcarman.clew.model.ResultType, hash: 922576237, hierarchicalHash: 36fd656d}
 - {name: org.jwcarman.clew.model.Role, hash: 3269472116, hierarchicalHash: c2e02f74}
-- {name: org.jwcarman.clew.model.ServerCapabilities, hash: 1662474761, hierarchicalHash: 63175a09}
-- {name: org.jwcarman.clew.model.ServerCapabilities$Completions, hash: 1817046638, hierarchicalHash: cf654877}
-- {name: org.jwcarman.clew.model.ServerCapabilities$Prompts, hash: 3625118498, hierarchicalHash: 13b2a452b}
-- {name: org.jwcarman.clew.model.ServerCapabilities$Resources, hash: 2301561362, hierarchicalHash: ec46641b}
-- {name: org.jwcarman.clew.model.ServerCapabilities$Tools, hash: 4200982035, hierarchicalHash: 15d7d401c}
-- {name: org.jwcarman.clew.model.TaskStatus, hash: 1618062430, hierarchicalHash: 6071ac5e}
-- {name: org.jwcarman.clew.model.TextContent, hash: 1506549454, hierarchicalHash: 59cc1ece}
-- {name: org.jwcarman.clew.model.TextResourceContents, hash: 3849727756, hierarchicalHash: e5762f0c}
-- {name: org.jwcarman.clew.model.Tool, hash: 1841063294, hierarchicalHash: 6dbc657e}
-- {name: org.jwcarman.clew.model.ToolAnnotations, hash: 1876174895, hierarchicalHash: 6fd4282f}
+- {name: org.jwcarman.clew.model.completion.CompleteResult, hash: 2393473406, hierarchicalHash: 8ea9817e}
+- {name: org.jwcarman.clew.model.completion.CompleteResult$Completion, hash: 2478213370,
+  hierarchicalHash: 122600a78}
+- {name: org.jwcarman.clew.model.completion.package-info, hash: 2283611815, hierarchicalHash: 881d26a7}
+- {name: org.jwcarman.clew.model.content.AudioContent, hash: 228550457, hierarchicalHash: d9f6739}
+- {name: org.jwcarman.clew.model.content.ContentBlock, hash: 1139793445, hierarchicalHash: 43efde25}
+- {name: org.jwcarman.clew.model.content.EmbeddedResource, hash: 103456293, hierarchicalHash: 62a9e25}
+- {name: org.jwcarman.clew.model.content.ImageContent, hash: 289892003, hierarchicalHash: 114766a3}
+- {name: org.jwcarman.clew.model.content.ResourceLink, hash: 3200394962, hierarchicalHash: bec226d2}
+- {name: org.jwcarman.clew.model.content.TextContent, hash: 2037464780, hierarchicalHash: 79713ecc}
+- {name: org.jwcarman.clew.model.content.package-info, hash: 3774031205, hierarchicalHash: e0f32565}
+- {name: org.jwcarman.clew.model.elicitation.ElicitRequest, hash: 3900989471, hierarchicalHash: e884601f}
+- {name: org.jwcarman.clew.model.elicitation.ElicitRequestFormParams, hash: 4263319686,
+  hierarchicalHash: fe1d1886}
+- {name: org.jwcarman.clew.model.elicitation.package-info, hash: 3130205955, hierarchicalHash: ba932703}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
+- {name: org.jwcarman.clew.model.prompt.GetPromptResult, hash: 320152795, hierarchicalHash: 131524db}
+- {name: org.jwcarman.clew.model.prompt.ListPromptsResult, hash: 1635137155, hierarchicalHash: '61763683'}
+- {name: org.jwcarman.clew.model.prompt.Prompt, hash: 1159081844, hierarchicalHash: 45162f74}
+- {name: org.jwcarman.clew.model.prompt.PromptArgument, hash: 814222162, hierarchicalHash: 30880b52}
+- {name: org.jwcarman.clew.model.prompt.PromptMessage, hash: 1647896384, hierarchicalHash: '6238e740'}
+- {name: org.jwcarman.clew.model.prompt.package-info, hash: 2965513483, hierarchicalHash: b0c2250b}
+- {name: org.jwcarman.clew.model.resource.BlobResourceContents, hash: 3744682381, hierarchicalHash: df33518d}
+- {name: org.jwcarman.clew.model.resource.ListResourceTemplatesResult, hash: 4144327003,
+  hierarchicalHash: f705695b}
+- {name: org.jwcarman.clew.model.resource.ListResourcesResult, hash: 4274931035, hierarchicalHash: fece455b}
+- {name: org.jwcarman.clew.model.resource.ReadResourceResult, hash: 1502600581, hierarchicalHash: 598fdd85}
+- {name: org.jwcarman.clew.model.resource.Resource, hash: 3608247724, hierarchicalHash: d7117dac}
+- {name: org.jwcarman.clew.model.resource.ResourceContents, hash: 1233861298, hierarchicalHash: 498b3ab2}
+- {name: org.jwcarman.clew.model.resource.ResourceTemplate, hash: 251752922, hierarchicalHash: f0171da}
+- {name: org.jwcarman.clew.model.resource.TextResourceContents, hash: 3011662668, hierarchicalHash: b382534c}
+- {name: org.jwcarman.clew.model.resource.package-info, hash: 430384595, hierarchicalHash: 19a725d3}
+- {name: org.jwcarman.clew.model.server.DiscoverResult, hash: 750027590, hierarchicalHash: 2cb48346}
+- {name: org.jwcarman.clew.model.server.Implementation, hash: 1983748174, hierarchicalHash: 763d984e}
+- {name: org.jwcarman.clew.model.server.ProtocolVersion, hash: 3128910183, hierarchicalHash: ba7f6167}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities, hash: 2735185679, hierarchicalHash: a3079f0f}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities$Completions, hash: 504300056,
+  hierarchicalHash: c116a127}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities$Prompts, hash: 3744005104,
+  hierarchicalHash: 182309aff}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities$Resources, hash: 2201295584,
+  hierarchicalHash: 1263cb9ef}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities$Tools, hash: 759035617, hierarchicalHash: d04595f0}
+- {name: org.jwcarman.clew.model.server.package-info, hash: 2896372992, hierarchicalHash: aca32500}
+- {name: org.jwcarman.clew.model.task.CreateTaskResult, hash: 3739882447, hierarchicalHash: deea13cf}
+- {name: org.jwcarman.clew.model.task.GetTaskResult, hash: 3727025275, hierarchicalHash: de25e47b}
+- {name: org.jwcarman.clew.model.task.TaskStatus, hash: 1298823036, hierarchicalHash: 4d6a777c}
+- {name: org.jwcarman.clew.model.task.package-info, hash: 980821018, hierarchicalHash: 3a76241a}
+- {name: org.jwcarman.clew.model.tool.CallToolRequestParams, hash: 1327354738, hierarchicalHash: 4f1dd372}
+- {name: org.jwcarman.clew.model.tool.CallToolResult, hash: 3115881405, hierarchicalHash: b9b893bd}
+- {name: org.jwcarman.clew.model.tool.ListToolsResult, hash: 3606652273, hierarchicalHash: d6f92571}
+- {name: org.jwcarman.clew.model.tool.Tool, hash: 3993270028, hierarchicalHash: ee04770c}
+- {name: org.jwcarman.clew.model.tool.ToolAnnotations, hash: 1822110185, hierarchicalHash: 6c9b31e9}
+- {name: org.jwcarman.clew.model.tool.package-info, hash: 1050158117, hierarchicalHash: '3e982425'}
 - {name: org.jwcarman.clew.oauth2.AudienceCheckingJwtDecoder, hash: 2508484077, hierarchicalHash: 95846ded}
 - {name: org.jwcarman.clew.oauth2.AudienceCheckingJwtDecoderTest, hash: 670505505, hierarchicalHash: 27f71a21}
 - {name: org.jwcarman.clew.oauth2.AudienceCheckingJwtDecoderTest$Audience_matching_is_exact_and_list_aware,
@@ -101,51 +114,48 @@ classPath:
   hierarchicalHash: e6f04fd6}
 - {name: org.jwcarman.clew.oauth2.AudienceCheckingJwtDecoderTest$The_timestamps_are_checked_whatever_the_delegate_validates,
   hash: 2117066974, hierarchicalHash: a626faff}
-- {name: org.jwcarman.clew.oauth2.ChainVerificationTest, hash: 2442981696, hierarchicalHash: 919cf140}
-- {name: org.jwcarman.clew.oauth2.ChainVerificationTest$Startup_fails, hash: 4258101328,
-  hierarchicalHash: 18f6a6990}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2Configurer, hash: 2959996864, hierarchicalHash: 12751eda6}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2Configurer$Probe, hash: 558737055, hierarchicalHash: d1bb9e5f}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, hash: 1002741147, hierarchicalHash: 3bc49d9b}
+- {name: org.jwcarman.clew.oauth2.ChainVerificationTest, hash: 2752460004, hierarchicalHash: a40f34e4}
+- {name: org.jwcarman.clew.oauth2.ChainVerificationTest$Both_paths_are_checked, hash: 4124780329,
+  hierarchicalHash: 199ea5c0d}
+- {name: org.jwcarman.clew.oauth2.ChainVerificationTest$Startup_fails, hash: 948861122,
+  hierarchicalHash: dc9dada6}
+- {name: org.jwcarman.clew.oauth2.ChainVerificationTest$Startup_succeeds, hash: 3179361270,
+  hierarchicalHash: 1619068da}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2Configurer, hash: 470330759, hierarchicalHash: 92eca36d}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2Configurer$Probe, hash: 3120871220, hierarchicalHash: d60d64bb}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, hash: 2385289370, hierarchicalHash: 8e2ca09a}
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$A_query_string_token_is_never_accepted,
-  hash: 238051401, hierarchicalHash: 49f4fde4}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$App, hash: 2051033554, hierarchicalHash: b604e76d}
+  hash: 837524702, hierarchicalHash: c0183d78}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$App, hash: 1989710729, hierarchicalHash: 104c53423}
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Audience_matching_is_exact_and_list_aware,
-  hash: 120785985, hierarchicalHash: 42f7a9dc}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Challenges, hash: 4097638597,
-  hierarchicalHash: '130019e60'}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Identity, hash: 2484337353,
-  hierarchicalHash: cfd89864}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Metadata, hash: 988583395,
-  hierarchicalHash: 76b1337e}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Verification, hash: 2601321155,
-  hierarchicalHash: d6d1a05e}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2Settings, hash: 4028332514, hierarchicalHash: f01b79e2}
+  hash: 1016007781, hierarchicalHash: cabbacff}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Challenges, hash: 3155689270,
+  hierarchicalHash: 14a449fd0}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Identity, hash: 3904698901,
+  hierarchicalHash: 176e99aaf}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Metadata, hash: 1612879363,
+  hierarchicalHash: ee4f369d}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Verification, hash: 1988493974,
+  hierarchicalHash: 104b2a330}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2Settings, hash: 1206246612, hierarchicalHash: 47e5dcd4}
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, hash: 3393011609, hierarchicalHash: ca3d3f99}
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$The_authorization_servers,
   hash: 892151737, hierarchicalHash: ff6a6752}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$The_identity_claims, hash: 3368305815,
-  hierarchicalHash: '193018430'}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$The_mcp_path, hash: 355249610,
-  hierarchicalHash: df69ed63}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$The_identity_claims, hash: 3063301258,
+  hierarchicalHash: 180d38423}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$The_mcp_path, hash: 961608607,
+  hierarchicalHash: 1038e3b38}
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$The_resource, hash: 3921787925,
   hierarchicalHash: 1b3fefbae}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$The_scopes, hash: 1390313090,
-  hierarchicalHash: 11d1bbe1b}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$The_scopes, hash: 1466074268,
+  hierarchicalHash: 1219fc435}
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$Valid_settings, hash: 2112661764,
   hierarchicalHash: 14829e89d}
 - {name: org.jwcarman.clew.oauth2.ContextPathTest, hash: 3362737716, hierarchicalHash: c86f4e34}
-- {name: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolver, hash: 3179586923, hierarchicalHash: bd84a56b}
-- {name: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest, hash: 3519447660,
-  hierarchicalHash: d1c6826c}
-- {name: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest$The_header, hash: 2591875704,
-  hierarchicalHash: 16c4364e4}
-- {name: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest$The_query, hash: 1725131731,
-  hierarchicalHash: 13899ee3f}
 - {name: org.jwcarman.clew.oauth2.JwtIdentityResolver, hash: 16346446, hierarchicalHash: f96d4e}
 - {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest, hash: 2233345287, hierarchicalHash: '851e2507'}
-- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$Claim_kinds, hash: 3311712378,
-  hierarchicalHash: 14a82dd81}
+- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$Claim_kinds, hash: 525443592,
+  hierarchicalHash: a46fc70f}
 - {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$With_a_token, hash: 3818714173,
   hierarchicalHash: 168bb1944}
 - {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$Without_a_token, hash: 2299009751,
@@ -273,44 +283,41 @@ files:
   classes:
   - name: org.jwcarman.clew.oauth2.ClewOAuth2Configurer
     mutants:
-    - line: 157
+    - line: 158
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [12]
-      status: SURVIVED
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Both_paths_are_checked]/[method:the_path_without_a_trailing_slash_must_be_guarded()]
+      killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 158
+    - line: 159
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [18]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 158
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Both_paths_are_checked]/[method:the_path_with_a_trailing_slash_must_be_guarded()]
+      killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
+    - line: 159
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [18]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 159
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
+    - line: 160
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [25]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 166
-      method: verify
-      methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;Ljava/lang/String;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [18]
       status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:with_no_chain_at_all()]
+      killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Both_paths_are_checked]/[method:the_path_with_a_trailing_slash_must_be_guarded()]
       killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 166
+    - line: 167
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -319,7 +326,16 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]/[nested-class:Verification]/[method:the_applications_chain_protects_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 169
+    - line: 167
+      method: verify
+      methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [18]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:with_no_chain_at_all()]
+      killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
+    - line: 170
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -328,7 +344,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]/[nested-class:Verification]/[method:the_applications_chain_protects_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 169
+    - line: 170
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -337,7 +353,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:when_no_chain_matches_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 171
+    - line: 172
       method: lambda$verify$0
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/Filter;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -345,8 +361,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]/[nested-class:Verification]/[method:the_applications_chain_protects_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 171
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
+    - line: 172
       method: lambda$verify$0
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/Filter;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -354,8 +370,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]/[nested-class:Verification]/[method:the_applications_chain_protects_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 171
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
+    - line: 172
       method: lambda$verify$0
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/Filter;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -363,22 +379,22 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]/[nested-class:Verification]/[method:the_applications_chain_protects_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 171
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
+    - line: 172
       method: lambda$verify$0
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/Filter;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [13]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 171
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
+    - line: 172
       method: lambda$verify$0
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/Filter;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [21]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 171
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
+    - line: 172
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -387,7 +403,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:when_an_earlier_chain_takes_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 171
+    - line: 172
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -396,7 +412,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]/[nested-class:Verification]/[method:the_applications_chain_protects_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 172
+    - line: 173
       method: verify
       methodDesc: (Ljava/util/List;Ljakarta/servlet/ServletContext;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -405,7 +421,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:when_a_chain_cannot_tell_whether_it_matches()]
       killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest]
-    - line: 185
+    - line: 186
       method: notApplied
       methodDesc: (Ljava/lang/String;ILjava/lang/RuntimeException;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -414,7 +430,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:when_a_chain_cannot_tell_whether_it_matches()]
       killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest]
-    - line: 185
+    - line: 186
       method: notApplied
       methodDesc: (Ljava/lang/String;ILjava/lang/RuntimeException;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -423,7 +439,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:when_an_earlier_chain_takes_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest]
-    - line: 186
+    - line: 187
       method: notApplied
       methodDesc: (Ljava/lang/String;ILjava/lang/RuntimeException;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -432,7 +448,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:when_a_chain_cannot_tell_whether_it_matches()]
       killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest]
-    - line: 192
+    - line: 193
       method: notApplied
       methodDesc: (Ljava/lang/String;ILjava/lang/RuntimeException;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -441,7 +457,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:when_an_earlier_chain_takes_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest]
-    - line: 201
+    - line: 202
       method: probe
       methodDesc: (Lorg/springframework/security/web/SecurityFilterChain;Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/oauth2/ClewOAuth2Configurer$Probe;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -450,7 +466,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]/[nested-class:Verification]/[method:the_applications_chain_protects_the_mcp_path()]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]
-    - line: 203
+    - line: 205
       method: probe
       methodDesc: (Lorg/springframework/security/web/SecurityFilterChain;Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/oauth2/ClewOAuth2Configurer$Probe;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -459,7 +475,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ChainVerificationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ChainVerificationTest]/[nested-class:Startup_fails]/[method:when_a_chain_cannot_tell_whether_it_matches()]
       killingTestClass: org.jwcarman.clew.oauth2.ChainVerificationTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest]
-    - line: 215
+    - line: 217
       method: describe
       methodDesc: (Lorg/springframework/security/oauth2/server/resource/OAuth2ProtectedResourceMetadata$Builder;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -468,14 +484,14 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]/[nested-class:Metadata]/[test-template:metadata_lists_the_authorization_servers(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 215
+    - line: 217
       method: describe
       methodDesc: (Lorg/springframework/security/oauth2/server/resource/OAuth2ProtectedResourceMetadata$Builder;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [24]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 222
+    - line: 224
       method: replaceWith
       methodDesc: (Ljava/util/List;)Ljava/util/function/Consumer;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -484,7 +500,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest]/[nested-class:Metadata]/[test-template:metadata_lists_the_authorization_servers(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 223
+    - line: 225
       method: lambda$replaceWith$0
       methodDesc: (Ljava/util/List;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -495,7 +511,7 @@ files:
   classes:
   - name: org.jwcarman.clew.oauth2.ClewOAuth2Settings
     mutants:
-    - line: 74
+    - line: 69
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -505,27 +521,137 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 78
+    - line: 73
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [28]
+      indexes: [27]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 73
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [27]
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_start_with_a_slash(java.lang.String)]/[test-template-invocation:#1]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 78
+    - line: 74
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [28]
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [33]
       status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#1]
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 87
+    - line: 74
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [33]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_start_with_a_slash(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 75
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [40]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[method:a_path_with_a_quote_is_refused()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 75
+      method: <init>
+      methodDesc: (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [40]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 75
+      method: lambda$new$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 75
+      method: lambda$new$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[method:a_path_with_a_quote_is_refused()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 75
+      method: lambda$new$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 75
+      method: lambda$new$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:a_path_with_a_line_break_is_refused(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 75
+      method: lambda$new$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:a_path_with_a_line_break_is_refused(java.lang.String)]/[test-template-invocation:#2]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 75
+      method: lambda$new$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 75
+      method: lambda$new$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 83
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -535,7 +661,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 87
+    - line: 83
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -545,7 +671,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 93
+    - line: 89
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -555,7 +681,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 93
+    - line: 89
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -565,7 +691,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 97
+    - line: 93
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -575,7 +701,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 97
+    - line: 93
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -585,7 +711,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 98
+    - line: 94
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -594,7 +720,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_resource]/[test-template:may_be_http_only_on_loopback(java.lang.String)]/[test-template-invocation:#3]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 98
+    - line: 94
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -603,7 +729,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#4]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 103
+    - line: 99
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -613,7 +739,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 103
+    - line: 99
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -623,7 +749,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 109
+    - line: 105
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -633,7 +759,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 109
+    - line: 105
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -643,7 +769,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 114
+    - line: 110
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -653,7 +779,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 114
+    - line: 110
       method: requireResource
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -663,17 +789,17 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 121
+    - line: 117
       method: requireAuthorizationServers
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [4]
       status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#1]
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_start_with_a_slash(java.lang.String)]/[test-template-invocation:#1]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 121
+    - line: 117
       method: requireAuthorizationServers
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -683,7 +809,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 128
+    - line: 124
       method: requireAuthorizationServers
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -693,17 +819,17 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 128
+    - line: 124
       method: requireAuthorizationServers
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [35]
       status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#1]
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_start_with_a_slash(java.lang.String)]/[test-template-invocation:#1]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 134
+    - line: 130
       method: requireAuthorizationServers
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -713,7 +839,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 138
+    - line: 134
       method: requireScopes
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -723,67 +849,157 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 138
+    - line: 134
       method: requireScopes
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [4]
       status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#1]
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_hold_no_whitespace_or_backslash(java.lang.String)]/[test-template-invocation:#1]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 142
+    - line: 138
       method: requireScopes
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [28]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 142
-      method: requireScopes
-      methodDesc: (Ljava/util/List;)Ljava/util/List;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [28]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[method:must_not_advertise_offline_access()]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 147
-      method: requireScopes
-      methodDesc: (Ljava/util/List;)Ljava/util/List;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [55]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[method:must_not_advertise_offline_access()]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 147
-      method: requireScopes
-      methodDesc: (Ljava/util/List;)Ljava/util/List;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [55]
+      indexes: [27]
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[method:the_lists_are_copied()]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
         org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 155
+    - line: 138
+      method: requireScopes
+      methodDesc: (Ljava/util/List;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [27]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[method:must_not_hold_null()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 139
+      method: requireScopes
+      methodDesc: (Ljava/util/List;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [32]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[method:the_lists_are_copied()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 139
+      method: requireScopes
+      methodDesc: (Ljava/util/List;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [32]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_hold_no_whitespace_or_backslash(java.lang.String)]/[test-template-invocation:#1]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 140
+      method: lambda$requireScopes$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[method:the_lists_are_copied()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 140
+      method: lambda$requireScopes$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_hold_no_whitespace_or_backslash(java.lang.String)]/[test-template-invocation:#6]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 140
+      method: lambda$requireScopes$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[method:the_lists_are_copied()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 140
+      method: lambda$requireScopes$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[method:a_scope_with_a_quote_is_refused()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 140
+      method: lambda$requireScopes$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_hold_no_whitespace_or_backslash(java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 140
+      method: lambda$requireScopes$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[method:the_lists_are_copied()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 140
+      method: lambda$requireScopes$0
+      methodDesc: (I)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[method:the_lists_are_copied()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 140
+      method: requireScopes
+      methodDesc: (Ljava/util/List;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [39]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_hold_no_whitespace_or_backslash(java.lang.String)]/[test-template-invocation:#6]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 140
+      method: requireScopes
+      methodDesc: (Ljava/util/List;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [39]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[method:the_lists_are_copied()]
+      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
+        org.jwcarman.clew.oauth2.ContextPathTest]
+    - line: 146
       method: requireScopes
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [72]
+      indexes: [70]
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[method:the_lists_are_copied()]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 159
+    - line: 150
       method: requireIdentityClaims
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -793,7 +1009,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 159
+    - line: 150
       method: requireIdentityClaims
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -803,7 +1019,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 163
+    - line: 154
       method: requireIdentityClaims
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -813,7 +1029,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
         org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 163
+    - line: 154
       method: requireIdentityClaims
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -823,7 +1039,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
         org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 168
+    - line: 159
       method: requireIdentityClaims
       methodDesc: (Ljava/util/List;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -833,578 +1049,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 176
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [6]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 176
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [6]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_start_with_a_slash(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 177
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
-      indexes: [10]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 179
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [15]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 179
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [19]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_start_with_a_slash(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 180
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [24]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_start_with_a_slash(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 183
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [53]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#11]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 183
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [53]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 184
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [57]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#11]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 187
-      method: isSafePath
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
-      indexes: [67]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 192
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#11]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 192
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 193
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [9]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#11]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 196
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [21]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 196
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
-      indexes: [21]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 198
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [32]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#4]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 198
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [32]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 199
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
-      indexes: [37]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#9]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 199
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [40]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 199
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
-      indexes: [40]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#4]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 199
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
-      indexes: [44]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 200
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [49]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#4]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 200
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [49]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 200
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
-      indexes: [53]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#4]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 201
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [58]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 201
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [58]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#4]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 202
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [63]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#10]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 204
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.IncrementsMutator
-      indexes: [67]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#4]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 205
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [74]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 205
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [74]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 206
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.IncrementsMutator
-      indexes: [77]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 208
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [83]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 211
-      method: isSafeSegment
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
-      indexes: [92]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:Valid_settings]/[test-template:allow_https_and_http_on_loopback(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#5]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [8]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
-      indexes: [8]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#12]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [13]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
-      indexes: [13]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [16]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
-      indexes: [16]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#12]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [21]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
-      indexes: [21]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [24]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
-      indexes: [24]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#12]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 215
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [43]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
-        org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 218
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [32]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:may_be_any_plain_path(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 218
-      method: isPlainPchar
-      methodDesc: (C)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
-      indexes: [32]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_mcp_path]/[test-template:must_be_a_safe_path(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 223
-      method: isScopeToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [4]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[method:must_not_advertise_offline_access()]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 223
-      method: isScopeToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [7]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 224
-      method: isScopeToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [12]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 226
-      method: isScopeToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
-      indexes: [20]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[method:must_not_advertise_offline_access()]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: isScopeToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [20]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#5]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: lambda$isScopeToken$0
-      methodDesc: (I)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [5]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: lambda$isScopeToken$0
-      methodDesc: (I)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#5]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: lambda$isScopeToken$0
-      methodDesc: (I)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [8]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: lambda$isScopeToken$0
-      methodDesc: (I)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
-      indexes: [8]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: lambda$isScopeToken$0
-      methodDesc: (I)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [11]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[method:must_not_advertise_offline_access()]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: lambda$isScopeToken$0
-      methodDesc: (I)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [11]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: lambda$isScopeToken$0
-      methodDesc: (I)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [14]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[method:must_not_advertise_offline_access()]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: lambda$isScopeToken$0
-      methodDesc: (I)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [14]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#4]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 226
-      method: lambda$isScopeToken$0
-      methodDesc: (I)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [22]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_scopes]/[test-template:must_be_scope_tokens(java.lang.String)]/[test-template-invocation:#5]
-      killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest,
-        org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 231
+    - line: 164
       method: absoluteHttpUri
       methodDesc: (Ljava/lang/String;)Ljava/net/URI;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1414,7 +1059,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 231
+    - line: 164
       method: absoluteHttpUri
       methodDesc: (Ljava/lang/String;)Ljava/net/URI;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1424,7 +1069,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 241
+    - line: 174
       method: absoluteHttpUri
       methodDesc: (Ljava/lang/String;)Ljava/net/URI;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1434,7 +1079,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 241
+    - line: 174
       method: absoluteHttpUri
       methodDesc: (Ljava/lang/String;)Ljava/net/URI;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1444,7 +1089,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 241
+    - line: 174
       method: absoluteHttpUri
       methodDesc: (Ljava/lang/String;)Ljava/net/URI;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1454,7 +1099,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 241
+    - line: 174
       method: absoluteHttpUri
       methodDesc: (Ljava/lang/String;)Ljava/net/URI;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1464,7 +1109,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 241
+    - line: 174
       method: absoluteHttpUri
       methodDesc: (Ljava/lang/String;)Ljava/net/URI;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1473,7 +1118,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_resource]/[test-template:may_be_http_only_on_loopback(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 241
+    - line: 174
       method: absoluteHttpUri
       methodDesc: (Ljava/lang/String;)Ljava/net/URI;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1482,7 +1127,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]/[nested-class:The_resource]/[test-template:must_be_an_absolute_https_uri(java.lang.String)]/[test-template-invocation:#3]
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest]
-    - line: 245
+    - line: 178
       method: lowerCase
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1492,7 +1137,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 245
+    - line: 178
       method: lowerCase
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1502,7 +1147,7 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-    - line: 245
+    - line: 178
       method: lowerCase
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1512,134 +1157,6 @@ files:
       killingTestClass: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
         org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest, org.jwcarman.clew.oauth2.ContextPathTest]
-- name: HeaderOnlyBearerTokenResolver.java
-  classes:
-  - name: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolver
-    mutants:
-    - line: 46
-      method: resolve
-      methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [11]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_query]/[test-template:beside_a_header_token_is_an_invalid_request(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ContextPathTest,
-        org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 46
-      method: resolve
-      methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [15]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_query]/[test-template:beside_a_header_token_is_an_invalid_request(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 50
-      method: resolve
-      methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [30]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_header]/[method:absent_means_no_token()]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ContextPathTest,
-        org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 54
-      method: hasQueryToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [4]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_header]/[method:holds_the_token()]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 54
-      method: hasQueryToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [4]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_query]/[test-template:beside_a_header_token_is_an_invalid_request(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 55
-      method: hasQueryToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [8]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_header]/[method:holds_the_token()]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 59
-      method: hasQueryToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator
-      indexes: [39]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 59
-      method: hasQueryToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
-      indexes: [39]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_query]/[test-template:without_the_parameter_leaves_the_header_token(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 60
-      method: hasQueryToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [57]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_query]/[test-template:beside_a_header_token_is_an_invalid_request(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 60
-      method: hasQueryToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [57]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_query]/[test-template:without_the_parameter_leaves_the_header_token(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 61
-      method: hasQueryToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
-      indexes: [61]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_query]/[test-template:beside_a_header_token_is_an_invalid_request(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 64
-      method: hasQueryToken
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [71]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_query]/[test-template:without_the_parameter_leaves_the_header_token(java.lang.String)]/[test-template-invocation:#3]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 70
-      method: decode
-      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [7]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]/[nested-class:The_query]/[test-template:beside_a_header_token_is_an_invalid_request(java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
-    - line: 72
-      method: decode
-      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [15]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.oauth2.HeaderOnlyBearerTokenResolverTest]
 - name: JwtIdentityResolver.java
   classes:
   - name: org.jwcarman.clew.oauth2.JwtIdentityResolver
@@ -1834,8 +1351,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]/[nested-class:At_the_root]/[test-template:every_path_is_guarded(java.lang.String)]/[test-template-invocation:#3]
       killingTestClass: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ContextPathTest,
-        org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ContextPathTest, org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]
     - line: 62
       method: <init>
       methodDesc: (Ljava/lang/String;Lorg/springframework/security/web/AuthenticationEntryPoint;)V
@@ -1844,8 +1361,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]/[nested-class:Under_a_path]/[test-template:other_paths_are_not(java.lang.String)]/[test-template-invocation:#4]
       killingTestClass: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ContextPathTest,
-        org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ContextPathTest, org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]
     - line: 68
       method: guards
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Z
@@ -1854,8 +1371,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]/[nested-class:Under_a_path]/[test-template:the_path_and_everything_below_it_are_guarded(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ContextPathTest,
-        org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ContextPathTest, org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]
     - line: 68
       method: guards
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Z
@@ -1864,8 +1381,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]/[nested-class:Under_a_path]/[test-template:other_paths_are_not(java.lang.String)]/[test-template-invocation:#4]
       killingTestClass: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.ContextPathTest,
-        org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ChainVerificationTest, org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest,
+        org.jwcarman.clew.oauth2.ContextPathTest, org.jwcarman.clew.oauth2.McpAuthenticationFilterTest]
     - line: 74
       method: doFilter
       methodDesc: (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;Ljakarta/servlet/FilterChain;)V

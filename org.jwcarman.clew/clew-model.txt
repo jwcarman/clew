@@ -1,109 +1,122 @@
 classPath:
 - {name: org.jwcarman.clew.model.Annotations, hash: 1147815191, hierarchicalHash: 446a4517}
-- {name: org.jwcarman.clew.model.AudioContent, hash: 696665914, hierarchicalHash: 2986473a}
-- {name: org.jwcarman.clew.model.BlobResourceContents, hash: 1387015501, hierarchicalHash: 52ac2d4d}
 - {name: org.jwcarman.clew.model.CacheScope, hash: 1175600900, hierarchicalHash: 46123f04}
-- {name: org.jwcarman.clew.model.CallToolRequestParams, hash: 1559022008, hierarchicalHash: 5cecc9b8}
-- {name: org.jwcarman.clew.model.CallToolResult, hash: 103770075, hierarchicalHash: 62f67db}
-- {name: org.jwcarman.clew.model.CompleteResult, hash: 2823633453, hierarchicalHash: a84d3a2d}
-- {name: org.jwcarman.clew.model.CompleteResult$Completion, hash: 3904794171, hierarchicalHash: 1910ba868}
-- {name: org.jwcarman.clew.model.ContentBlock, hash: 1981594367, hierarchicalHash: 761cbaff}
-- {name: org.jwcarman.clew.model.CreateTaskResult, hash: 189877827, hierarchicalHash: b514e43}
-- {name: org.jwcarman.clew.model.DiscoverResult, hash: 3879561734, hierarchicalHash: e73d6a06}
-- {name: org.jwcarman.clew.model.ElicitRequest, hash: 1441411071, hierarchicalHash: 55ea2fff}
-- {name: org.jwcarman.clew.model.ElicitRequestFormParams, hash: 2877834023, hierarchicalHash: ab884327}
-- {name: org.jwcarman.clew.model.EmbeddedResource, hash: 1333881853, hierarchicalHash: 4f816bfd}
-- {name: org.jwcarman.clew.model.FactoriesTest, hash: 1969965674, hierarchicalHash: 756b4a6a}
-- {name: org.jwcarman.clew.model.FactoriesTest$Call_tool_results, hash: 3988255963,
-  hierarchicalHash: 163233f45}
-- {name: org.jwcarman.clew.model.FactoriesTest$Complete_results, hash: 2377373763, hierarchicalHash: 1031f22ad}
-- {name: org.jwcarman.clew.model.FactoriesTest$Content_blocks, hash: 1724413675, hierarchicalHash: dc33c155}
-- {name: org.jwcarman.clew.model.FactoriesTest$Get_prompt_results, hash: 914546136,
-  hierarchicalHash: abee2842}
-- {name: org.jwcarman.clew.model.FactoriesTest$Input_required, hash: 2887530235, hierarchicalHash: '121878165'}
-- {name: org.jwcarman.clew.model.FactoriesTest$Prompt_messages, hash: 2348415060, hierarchicalHash: 1016542be}
-- {name: org.jwcarman.clew.model.FactoriesTest$Read_resource_results, hash: 2604461175,
-  hierarchicalHash: 110a836e1}
-- {name: org.jwcarman.clew.model.FactoriesTest$Resource_contents, hash: 3635627981,
-  hierarchicalHash: 14e1e9237}
-- {name: org.jwcarman.clew.model.FactoriesTest$Resource_links, hash: 809206251, hierarchicalHash: a5a6cc55}
-- {name: org.jwcarman.clew.model.FactoriesTest$Server_capabilities, hash: 2359395768,
-  hierarchicalHash: 1020cd022}
-- {name: org.jwcarman.clew.model.GetPromptResult, hash: 1328411752, hierarchicalHash: 4f2df468}
-- {name: org.jwcarman.clew.model.GetTaskResult, hash: 3070815002, hierarchicalHash: b708eb1a}
+- {name: org.jwcarman.clew.model.FactoriesTest, hash: 569002762, hierarchicalHash: 21ea4b0a}
+- {name: org.jwcarman.clew.model.FactoriesTest$Call_tool_results, hash: 500110048, hierarchicalHash: 3fb95dea}
+- {name: org.jwcarman.clew.model.FactoriesTest$Complete_results, hash: 2851339539, hierarchicalHash: cbde481d}
+- {name: org.jwcarman.clew.model.FactoriesTest$Content_blocks, hash: 4125480579, hierarchicalHash: 117d0218d}
+- {name: org.jwcarman.clew.model.FactoriesTest$Get_prompt_results, hash: 3784442050,
+  hierarchicalHash: 1037c4bcc}
+- {name: org.jwcarman.clew.model.FactoriesTest$Input_required, hash: 1483818660, hierarchicalHash: 7a5b91ae}
+- {name: org.jwcarman.clew.model.FactoriesTest$Prompt_messages, hash: 2416052743, hierarchicalHash: b1ec5511}
+- {name: org.jwcarman.clew.model.FactoriesTest$Read_resource_results, hash: 1894852822,
+  hierarchicalHash: 92db73e0}
+- {name: org.jwcarman.clew.model.FactoriesTest$Resource_contents, hash: 3297275197,
+  hierarchicalHash: e672b847}
+- {name: org.jwcarman.clew.model.FactoriesTest$Resource_links, hash: 1387502987, hierarchicalHash: 749de895}
+- {name: org.jwcarman.clew.model.FactoriesTest$Server_capabilities, hash: 1847895016,
+  hierarchicalHash: 900eeef2}
 - {name: org.jwcarman.clew.model.Icon, hash: 443229781, hierarchicalHash: 1a6b2655}
-- {name: org.jwcarman.clew.model.ImageContent, hash: 1072580260, hierarchicalHash: 3fee46a4}
-- {name: org.jwcarman.clew.model.Implementation, hash: 1091209795, hierarchicalHash: 410a8a43}
-- {name: org.jwcarman.clew.model.InputRequiredResult, hash: 1618169222, hierarchicalHash: 60734d86}
-- {name: org.jwcarman.clew.model.ListPromptsResult, hash: 2666536889, hierarchicalHash: 9ef01fb9}
-- {name: org.jwcarman.clew.model.ListResourceTemplatesResult, hash: 1381125201, hierarchicalHash: 52524c51}
-- {name: org.jwcarman.clew.model.ListResourcesResult, hash: 1654466641, hierarchicalHash: 629d2851}
-- {name: org.jwcarman.clew.model.ListToolsResult, hash: 606475735, hierarchicalHash: 242615d7}
+- {name: org.jwcarman.clew.model.InputRequiredResult, hash: 3429438826, hierarchicalHash: cc69156a}
 - {name: org.jwcarman.clew.model.ProgressNotificationParams, hash: 3316957942, hierarchicalHash: c5b4c2f6}
-- {name: org.jwcarman.clew.model.Prompt, hash: 812128426, hierarchicalHash: 306818aa}
-- {name: org.jwcarman.clew.model.PromptArgument, hash: 1177287947, hierarchicalHash: 462bfd0b}
-- {name: org.jwcarman.clew.model.PromptMessage, hash: 2703739219, hierarchicalHash: a127c953}
-- {name: org.jwcarman.clew.model.ProtocolVersion, hash: 4231093197, hierarchicalHash: fc315bcd}
-- {name: org.jwcarman.clew.model.ReadResourceResult, hash: 3145898117, hierarchicalHash: bb829885}
-- {name: org.jwcarman.clew.model.Resource, hash: 2939382642, hierarchicalHash: af336b72}
-- {name: org.jwcarman.clew.model.ResourceContents, hash: 3112249490, hierarchicalHash: b9812892}
-- {name: org.jwcarman.clew.model.ResourceLink, hash: 641989081, hierarchicalHash: 2643f9d9}
-- {name: org.jwcarman.clew.model.ResourceTemplate, hash: 1820352418, hierarchicalHash: 6c805fa2}
 - {name: org.jwcarman.clew.model.ResultType, hash: 922576237, hierarchicalHash: 36fd656d}
 - {name: org.jwcarman.clew.model.Role, hash: 3269472116, hierarchicalHash: c2e02f74}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest, hash: 3129130121, hierarchicalHash: ba82bc89}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Content_block_polymorphism, hash: 3272333977,
-  hierarchicalHash: 17d8e9722}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Input_required, hash: 1763369301,
-  hierarchicalHash: 1239d9dde}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Records, hash: 2023700068, hierarchicalHash: 13321f2ed}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Round_trip, hash: 805494563,
-  hierarchicalHash: ea859bac}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Validator_wiring, hash: 2962864358,
-  hierarchicalHash: 16b1c756f}
-- {name: org.jwcarman.clew.model.ServerCapabilities, hash: 1662474761, hierarchicalHash: 63175a09}
-- {name: org.jwcarman.clew.model.ServerCapabilities$Completions, hash: 1817046638, hierarchicalHash: cf654877}
-- {name: org.jwcarman.clew.model.ServerCapabilities$Prompts, hash: 3625118498, hierarchicalHash: 13b2a452b}
-- {name: org.jwcarman.clew.model.ServerCapabilities$Resources, hash: 2301561362, hierarchicalHash: ec46641b}
-- {name: org.jwcarman.clew.model.ServerCapabilities$Tools, hash: 4200982035, hierarchicalHash: 15d7d401c}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest, hash: 1835289474, hierarchicalHash: 6d644b82}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Content_block_polymorphism, hash: 964430714,
+  hierarchicalHash: a6e056fc}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Input_required, hash: 1424031951,
+  hierarchicalHash: c2454c51}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Records, hash: 3835901695, hierarchicalHash: '152078281'}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Round_trip, hash: 67500490, hierarchicalHash: 716a454c}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Validator_wiring, hash: 1393277375,
+  hierarchicalHash: c0700541}
 - {name: org.jwcarman.clew.model.SpecSchema, hash: 4190950301, hierarchicalHash: f9ccd39d}
-- {name: org.jwcarman.clew.model.TaskModelTest, hash: 1208452488, hierarchicalHash: '48078588'}
-- {name: org.jwcarman.clew.model.TaskModelTest$1, hash: 1163110124, hierarchicalHash: 186c8a8a9}
-- {name: org.jwcarman.clew.model.TaskModelTest$Create_task_result, hash: 1611516056,
-  hierarchicalHash: a8154e20}
-- {name: org.jwcarman.clew.model.TaskModelTest$Get_task_result, hash: 126658103, hierarchicalHash: 4f942bbf}
-- {name: org.jwcarman.clew.model.TaskStatus, hash: 1618062430, hierarchicalHash: 6071ac5e}
-- {name: org.jwcarman.clew.model.TextContent, hash: 1506549454, hierarchicalHash: 59cc1ece}
-- {name: org.jwcarman.clew.model.TextResourceContents, hash: 3849727756, hierarchicalHash: e5762f0c}
-- {name: org.jwcarman.clew.model.Tool, hash: 1841063294, hierarchicalHash: 6dbc657e}
-- {name: org.jwcarman.clew.model.ToolAnnotations, hash: 1876174895, hierarchicalHash: 6fd4282f}
+- {name: org.jwcarman.clew.model.completion.CompleteResult, hash: 2393473406, hierarchicalHash: 8ea9817e}
+- {name: org.jwcarman.clew.model.completion.CompleteResult$Completion, hash: 2478213370,
+  hierarchicalHash: 122600a78}
+- {name: org.jwcarman.clew.model.completion.package-info, hash: 2283611815, hierarchicalHash: 881d26a7}
+- {name: org.jwcarman.clew.model.content.AudioContent, hash: 228550457, hierarchicalHash: d9f6739}
+- {name: org.jwcarman.clew.model.content.ContentBlock, hash: 1139793445, hierarchicalHash: 43efde25}
+- {name: org.jwcarman.clew.model.content.EmbeddedResource, hash: 103456293, hierarchicalHash: 62a9e25}
+- {name: org.jwcarman.clew.model.content.ImageContent, hash: 289892003, hierarchicalHash: 114766a3}
+- {name: org.jwcarman.clew.model.content.ResourceLink, hash: 3200394962, hierarchicalHash: bec226d2}
+- {name: org.jwcarman.clew.model.content.TextContent, hash: 2037464780, hierarchicalHash: 79713ecc}
+- {name: org.jwcarman.clew.model.content.package-info, hash: 3774031205, hierarchicalHash: e0f32565}
+- {name: org.jwcarman.clew.model.elicitation.ElicitRequest, hash: 3900989471, hierarchicalHash: e884601f}
+- {name: org.jwcarman.clew.model.elicitation.ElicitRequestFormParams, hash: 4263319686,
+  hierarchicalHash: fe1d1886}
+- {name: org.jwcarman.clew.model.elicitation.package-info, hash: 3130205955, hierarchicalHash: ba932703}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
+- {name: org.jwcarman.clew.model.prompt.GetPromptResult, hash: 320152795, hierarchicalHash: 131524db}
+- {name: org.jwcarman.clew.model.prompt.ListPromptsResult, hash: 1635137155, hierarchicalHash: '61763683'}
+- {name: org.jwcarman.clew.model.prompt.Prompt, hash: 1159081844, hierarchicalHash: 45162f74}
+- {name: org.jwcarman.clew.model.prompt.PromptArgument, hash: 814222162, hierarchicalHash: 30880b52}
+- {name: org.jwcarman.clew.model.prompt.PromptMessage, hash: 1647896384, hierarchicalHash: '6238e740'}
+- {name: org.jwcarman.clew.model.prompt.package-info, hash: 2965513483, hierarchicalHash: b0c2250b}
+- {name: org.jwcarman.clew.model.resource.BlobResourceContents, hash: 3744682381, hierarchicalHash: df33518d}
+- {name: org.jwcarman.clew.model.resource.ListResourceTemplatesResult, hash: 4144327003,
+  hierarchicalHash: f705695b}
+- {name: org.jwcarman.clew.model.resource.ListResourcesResult, hash: 4274931035, hierarchicalHash: fece455b}
+- {name: org.jwcarman.clew.model.resource.ReadResourceResult, hash: 1502600581, hierarchicalHash: 598fdd85}
+- {name: org.jwcarman.clew.model.resource.Resource, hash: 3608247724, hierarchicalHash: d7117dac}
+- {name: org.jwcarman.clew.model.resource.ResourceContents, hash: 1233861298, hierarchicalHash: 498b3ab2}
+- {name: org.jwcarman.clew.model.resource.ResourceTemplate, hash: 251752922, hierarchicalHash: f0171da}
+- {name: org.jwcarman.clew.model.resource.TextResourceContents, hash: 3011662668, hierarchicalHash: b382534c}
+- {name: org.jwcarman.clew.model.resource.package-info, hash: 430384595, hierarchicalHash: 19a725d3}
+- {name: org.jwcarman.clew.model.server.DiscoverResult, hash: 750027590, hierarchicalHash: 2cb48346}
+- {name: org.jwcarman.clew.model.server.Implementation, hash: 1983748174, hierarchicalHash: 763d984e}
+- {name: org.jwcarman.clew.model.server.ProtocolVersion, hash: 3128910183, hierarchicalHash: ba7f6167}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities, hash: 2735185679, hierarchicalHash: a3079f0f}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities$Completions, hash: 504300056,
+  hierarchicalHash: c116a127}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities$Prompts, hash: 3744005104,
+  hierarchicalHash: 182309aff}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities$Resources, hash: 2201295584,
+  hierarchicalHash: 1263cb9ef}
+- {name: org.jwcarman.clew.model.server.ServerCapabilities$Tools, hash: 759035617, hierarchicalHash: d04595f0}
+- {name: org.jwcarman.clew.model.server.package-info, hash: 2896372992, hierarchicalHash: aca32500}
+- {name: org.jwcarman.clew.model.task.CreateTaskResult, hash: 3739882447, hierarchicalHash: deea13cf}
+- {name: org.jwcarman.clew.model.task.GetTaskResult, hash: 3727025275, hierarchicalHash: de25e47b}
+- {name: org.jwcarman.clew.model.task.TaskModelTest, hash: 2187442050, hierarchicalHash: 8261b782}
+- {name: org.jwcarman.clew.model.task.TaskModelTest$1, hash: 2666507428, hierarchicalHash: 21abee05b}
+- {name: org.jwcarman.clew.model.task.TaskModelTest$Create_task_result, hash: 1644492370,
+  hierarchicalHash: e466add4}
+- {name: org.jwcarman.clew.model.task.TaskModelTest$Get_task_result, hash: 866360376,
+  hierarchicalHash: b60553ba}
+- {name: org.jwcarman.clew.model.task.TaskStatus, hash: 1298823036, hierarchicalHash: 4d6a777c}
+- {name: org.jwcarman.clew.model.task.package-info, hash: 980821018, hierarchicalHash: 3a76241a}
+- {name: org.jwcarman.clew.model.tool.CallToolRequestParams, hash: 1327354738, hierarchicalHash: 4f1dd372}
+- {name: org.jwcarman.clew.model.tool.CallToolResult, hash: 3115881405, hierarchicalHash: b9b893bd}
+- {name: org.jwcarman.clew.model.tool.ListToolsResult, hash: 3606652273, hierarchicalHash: d6f92571}
+- {name: org.jwcarman.clew.model.tool.Tool, hash: 3993270028, hierarchicalHash: ee04770c}
+- {name: org.jwcarman.clew.model.tool.ToolAnnotations, hash: 1822110185, hierarchicalHash: 6c9b31e9}
+- {name: org.jwcarman.clew.model.tool.package-info, hash: 1050158117, hierarchicalHash: '3e982425'}
 files:
 - name: AudioContent.java
   classes:
-  - name: org.jwcarman.clew.model.AudioContent
+  - name: org.jwcarman.clew.model.content.AudioContent
     mutants:
-    - line: 39
+    - line: 40
       method: of
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/AudioContent;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/content/AudioContent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [10]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Content_blocks]/[method:audio_withers_keep_the_data_and_mime_type()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 44
+    - line: 45
       method: withAnnotations
-      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/AudioContent;
+      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/content/AudioContent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Content_blocks]/[method:audio_withers_keep_the_data_and_mime_type()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 49
+    - line: 50
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/AudioContent;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/content/AudioContent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
@@ -112,11 +125,11 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: BlobResourceContents.java
   classes:
-  - name: org.jwcarman.clew.model.BlobResourceContents
+  - name: org.jwcarman.clew.model.resource.BlobResourceContents
     mutants:
     - line: 39
       method: of
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/BlobResourceContents;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/BlobResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [10]
       status: KILLED
@@ -125,7 +138,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
     - line: 44
       method: withMimeType
-      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/BlobResourceContents;
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/BlobResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
@@ -134,7 +147,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
     - line: 49
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/BlobResourceContents;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/resource/BlobResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
@@ -156,56 +169,56 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest]
 - name: CallToolResult.java
   classes:
-  - name: org.jwcarman.clew.model.CallToolResult
+  - name: org.jwcarman.clew.model.tool.CallToolResult
     mutants:
-    - line: 41
+    - line: 43
       method: of
-      methodDesc: ([Lorg/jwcarman/clew/model/ContentBlock;)Lorg/jwcarman/clew/model/CallToolResult;
+      methodDesc: ([Lorg/jwcarman/clew/model/content/ContentBlock;)Lorg/jwcarman/clew/model/tool/CallToolResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [6]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Call_tool_results]/[method:of_varargs_is_a_complete_result_with_that_content()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 46
+    - line: 48
       method: of
-      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/CallToolResult;
+      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/tool/CallToolResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [12]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Call_tool_results]/[method:of_a_list_is_a_complete_result_with_that_content()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 53
+    - line: 55
       method: error
-      methodDesc: ([Lorg/jwcarman/clew/model/ContentBlock;)Lorg/jwcarman/clew/model/CallToolResult;
+      methodDesc: ([Lorg/jwcarman/clew/model/content/ContentBlock;)Lorg/jwcarman/clew/model/tool/CallToolResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [6]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Call_tool_results]/[method:withers_keep_the_error_flag()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 60
+    - line: 62
       method: error
-      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/CallToolResult;
+      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/tool/CallToolResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Call_tool_results]/[method:error_of_a_list_is_flagged_as_an_error()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 65
+    - line: 67
       method: withStructuredContent
-      methodDesc: (Ljava/lang/Object;)Lorg/jwcarman/clew/model/CallToolResult;
+      methodDesc: (Ljava/lang/Object;)Lorg/jwcarman/clew/model/tool/CallToolResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [15]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Call_tool_results]/[method:withers_keep_the_error_flag()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 70
+    - line: 72
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/CallToolResult;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/tool/CallToolResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [15]
       status: KILLED
@@ -214,38 +227,38 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: CompleteResult.java
   classes:
-  - name: org.jwcarman.clew.model.CompleteResult
+  - name: org.jwcarman.clew.model.completion.CompleteResult
     mutants:
-    - line: 41
+    - line: 42
       method: of
-      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/CompleteResult;
+      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/completion/CompleteResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [19]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Complete_results]/[method:complete_result_of_values_sets_result_type_complete()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 47
+    - line: 48
       method: withTotal
-      methodDesc: (I)Lorg/jwcarman/clew/model/CompleteResult;
+      methodDesc: (I)Lorg/jwcarman/clew/model/completion/CompleteResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [25]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Complete_results]/[method:complete_result_withers_return_copies()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 53
+    - line: 54
       method: withHasMore
-      methodDesc: (Z)Lorg/jwcarman/clew/model/CompleteResult;
+      methodDesc: (Z)Lorg/jwcarman/clew/model/completion/CompleteResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [25]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Complete_results]/[method:complete_result_withers_return_copies()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 59
+    - line: 60
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/CompleteResult;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/completion/CompleteResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
       status: KILLED
@@ -254,142 +267,88 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: CreateTaskResult.java
   classes:
-  - name: org.jwcarman.clew.model.CreateTaskResult
+  - name: org.jwcarman.clew.model.task.CreateTaskResult
     mutants:
-    - line: 48
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [10]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:a_result_type_other_than_task_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 48
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [10]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:a_status_outside_task_status_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
     - line: 51
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [24]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:a_status_outside_task_status_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 51
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [24]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:ttl_ms_null_is_written_as_null()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 62
       method: of
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;)Lorg/jwcarman/clew/model/CreateTaskResult;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;)Lorg/jwcarman/clew/model/task/CreateTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [33]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:ttl_ms_null_is_written_as_null()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 68
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Create_task_result]/[method:ttl_ms_null_is_written_as_null()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
+    - line: 57
       method: withStatusMessage
-      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/CreateTaskResult;
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/task/CreateTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [23]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:optional_members_are_written_when_set()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 82
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Create_task_result]/[method:optional_members_are_written_when_set()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
+    - line: 71
       method: withPollIntervalMs
-      methodDesc: (Ljava/lang/Long;)Lorg/jwcarman/clew/model/CreateTaskResult;
+      methodDesc: (Ljava/lang/Long;)Lorg/jwcarman/clew/model/task/CreateTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [23]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:optional_members_are_written_when_set()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 96
-      method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/CreateTaskResult;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [23]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:optional_members_are_written_when_set()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Create_task_result]/[method:optional_members_are_written_when_set()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
 - name: ElicitRequest.java
   classes:
-  - name: org.jwcarman.clew.model.ElicitRequest
+  - name: org.jwcarman.clew.model.elicitation.ElicitRequest
     mutants:
     - line: 35
       method: of
-      methodDesc: (Lorg/jwcarman/clew/model/ElicitRequestFormParams;)Lorg/jwcarman/clew/model/ElicitRequest;
+      methodDesc: (Lorg/jwcarman/clew/model/elicitation/ElicitRequestFormParams;)Lorg/jwcarman/clew/model/elicitation/ElicitRequest;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [8]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:input_required_result_of_requires_the_state()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest,
-        org.jwcarman.clew.model.TaskModelTest]
+        org.jwcarman.clew.model.task.TaskModelTest]
 - name: ElicitRequestFormParams.java
   classes:
-  - name: org.jwcarman.clew.model.ElicitRequestFormParams
-    mutants:
-    - line: 39
-      method: of
-      methodDesc: (Ljava/lang/String;Ljava/util/Map;)Lorg/jwcarman/clew/model/ElicitRequestFormParams;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [10]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:elicit_request_form_params_with_meta_sets_only_the_meta()]
-      killingTestClass: org.jwcarman.clew.model.FactoriesTest
-      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest,
-        org.jwcarman.clew.model.TaskModelTest]
-    - line: 44
-      method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/ElicitRequestFormParams;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [13]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:elicit_request_form_params_with_meta_sets_only_the_meta()]
-      killingTestClass: org.jwcarman.clew.model.FactoriesTest
-      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-- name: EmbeddedResource.java
-  classes:
-  - name: org.jwcarman.clew.model.EmbeddedResource
+  - name: org.jwcarman.clew.model.elicitation.ElicitRequestFormParams
     mutants:
     - line: 38
       method: of
-      methodDesc: (Lorg/jwcarman/clew/model/ResourceContents;)Lorg/jwcarman/clew/model/EmbeddedResource;
+      methodDesc: (Ljava/lang/String;Ljava/util/Map;)Lorg/jwcarman/clew/model/elicitation/ElicitRequestFormParams;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.SchemaConformanceTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.SchemaConformanceTest]/[nested-class:Input_required]/[method:input_required_result_validates_against_InputRequiredResult()]
+      killingTestClass: org.jwcarman.clew.model.SchemaConformanceTest
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest,
+        org.jwcarman.clew.model.task.TaskModelTest]
+- name: EmbeddedResource.java
+  classes:
+  - name: org.jwcarman.clew.model.content.EmbeddedResource
+    mutants:
+    - line: 40
+      method: of
+      methodDesc: (Lorg/jwcarman/clew/model/resource/ResourceContents;)Lorg/jwcarman/clew/model/content/EmbeddedResource;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [9]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Content_blocks]/[method:embedded_resource_of_text_contents()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 43
+    - line: 45
       method: withAnnotations
-      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/EmbeddedResource;
+      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/content/EmbeddedResource;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Content_blocks]/[method:embedded_resource_withers_keep_the_resource()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 48
+    - line: 50
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/EmbeddedResource;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/content/EmbeddedResource;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
       status: KILLED
@@ -398,38 +357,38 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: GetPromptResult.java
   classes:
-  - name: org.jwcarman.clew.model.GetPromptResult
+  - name: org.jwcarman.clew.model.prompt.GetPromptResult
     mutants:
-    - line: 40
+    - line: 41
       method: of
-      methodDesc: ([Lorg/jwcarman/clew/model/PromptMessage;)Lorg/jwcarman/clew/model/GetPromptResult;
+      methodDesc: ([Lorg/jwcarman/clew/model/prompt/PromptMessage;)Lorg/jwcarman/clew/model/prompt/GetPromptResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [6]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Get_prompt_results]/[method:get_prompt_result_of_sets_result_type_complete()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 45
+    - line: 46
       method: of
-      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/GetPromptResult;
+      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/prompt/GetPromptResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Get_prompt_results]/[method:get_prompt_result_of_a_list_sets_result_type_complete()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 50
+    - line: 51
       method: withDescription
-      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/GetPromptResult;
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/prompt/GetPromptResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Get_prompt_results]/[method:with_meta_returns_a_copy()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 55
+    - line: 56
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/GetPromptResult;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/prompt/GetPromptResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
@@ -438,276 +397,105 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: GetTaskResult.java
   classes:
-  - name: org.jwcarman.clew.model.GetTaskResult
+  - name: org.jwcarman.clew.model.task.GetTaskResult
     mutants:
-    - line: 61
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [10]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:a_result_type_other_than_complete_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 61
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [10]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:input_requests_are_rejected_unless_input_required()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 64
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [24]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:a_status_outside_task_status_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 64
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [24]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:input_requests_are_rejected_unless_input_required()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 68
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [43]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:input_required_needs_input_requests()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 68
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [43]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:a_result_is_rejected_unless_completed()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 68
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [45]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:an_input_required_detailed_task_inlines_its_requests_in_order()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 68
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [45]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:input_required_needs_input_requests()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 68
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [48]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:input_required_rejects_empty_input_requests()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 68
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [48]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:an_input_required_detailed_task_inlines_its_requests_in_order()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 71
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [61]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:input_requests_are_rejected_unless_input_required()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 71
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [63]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:input_requests_are_rejected_unless_input_required()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 74
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [78]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:a_result_is_rejected_unless_completed()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 75
-      method: <init>
-      methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [85]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:an_error_is_rejected_unless_failed()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 80
-      method: requirePayload
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [6]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:failed_needs_an_error()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 80
-      method: requirePayload
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [8]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:failed_needs_an_error()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 83
-      method: requirePayload
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [24]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:a_result_is_rejected_unless_completed()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 83
-      method: requirePayload
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [26]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:a_result_is_rejected_unless_completed()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 97
+    - line: 66
       method: of
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;)Lorg/jwcarman/clew/model/GetTaskResult;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [36]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:input_required_rejects_empty_input_requests()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 114
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_working_task_has_no_payload_and_complete_result_type()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
+    - line: 83
       method: withStatusMessage
-      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/GetTaskResult;
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [29]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:with_status_message_poll_interval_and_meta_keep_the_payload()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 131
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:with_status_message_and_poll_interval_keep_the_payload()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
+    - line: 100
       method: withPollIntervalMs
-      methodDesc: (Ljava/lang/Long;)Lorg/jwcarman/clew/model/GetTaskResult;
+      methodDesc: (Ljava/lang/Long;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [29]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:with_status_message_poll_interval_and_meta_keep_the_payload()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 148
-      method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/GetTaskResult;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [29]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:with_status_message_poll_interval_and_meta_keep_the_payload()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 166
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:with_status_message_and_poll_interval_keep_the_payload()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
+    - line: 118
       method: withInputRequests
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/GetTaskResult;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [23]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:an_input_required_detailed_task_inlines_its_requests_in_order()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 176
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:an_input_required_detailed_task_inlines_its_requests_in_order()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
+    - line: 128
       method: withResult
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/GetTaskResult;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [16]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:result_and_error_are_copied_defensively()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 182
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:result_and_error_are_copied_defensively()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
+    - line: 134
       method: withError
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/GetTaskResult;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [16]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:a_failed_detailed_task_inlines_its_error()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 186
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_failed_detailed_task_inlines_its_error()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
+    - line: 138
       method: copy
       methodDesc: (Ljava/util/Map;)Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [8]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:a_failed_detailed_task_inlines_its_error()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 194
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_failed_detailed_task_inlines_its_error()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
+    - line: 146
       method: withPayload
-      methodDesc: (Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)Lorg/jwcarman/clew/model/GetTaskResult;
+      methodDesc: (Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [26]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:a_failed_detailed_task_inlines_its_error()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_failed_detailed_task_inlines_its_error()]
+      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
+      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
 - name: ImageContent.java
   classes:
-  - name: org.jwcarman.clew.model.ImageContent
+  - name: org.jwcarman.clew.model.content.ImageContent
     mutants:
-    - line: 39
+    - line: 40
       method: of
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/ImageContent;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/content/ImageContent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [10]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Content_blocks]/[method:image_content_of_data_and_mime_type()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 44
+    - line: 45
       method: withAnnotations
-      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/ImageContent;
+      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/content/ImageContent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Content_blocks]/[method:image_withers_keep_the_data_and_mime_type()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 49
+    - line: 50
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/ImageContent;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/content/ImageContent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
@@ -745,22 +533,13 @@ files:
       killingTest: org.jwcarman.clew.model.SchemaConformanceTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.SchemaConformanceTest]/[nested-class:Input_required]/[method:serialized_input_required_result_has_result_type_input_required()]
       killingTestClass: org.jwcarman.clew.model.SchemaConformanceTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest]
-    - line: 66
-      method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/InputRequiredResult;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [13]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Input_required]/[method:input_required_result_with_meta_keeps_the_rest()]
-      killingTestClass: org.jwcarman.clew.model.FactoriesTest
-      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: PromptMessage.java
   classes:
-  - name: org.jwcarman.clew.model.PromptMessage
+  - name: org.jwcarman.clew.model.prompt.PromptMessage
     mutants:
-    - line: 27
+    - line: 30
       method: of
-      methodDesc: (Lorg/jwcarman/clew/model/Role;Lorg/jwcarman/clew/model/ContentBlock;)Lorg/jwcarman/clew/model/PromptMessage;
+      methodDesc: (Lorg/jwcarman/clew/model/Role;Lorg/jwcarman/clew/model/content/ContentBlock;)Lorg/jwcarman/clew/model/prompt/PromptMessage;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [8]
       status: KILLED
@@ -769,47 +548,47 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: ReadResourceResult.java
   classes:
-  - name: org.jwcarman.clew.model.ReadResourceResult
+  - name: org.jwcarman.clew.model.resource.ReadResourceResult
     mutants:
-    - line: 42
+    - line: 44
       method: of
-      methodDesc: ([Lorg/jwcarman/clew/model/ResourceContents;)Lorg/jwcarman/clew/model/ReadResourceResult;
+      methodDesc: ([Lorg/jwcarman/clew/model/resource/ResourceContents;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [6]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Read_resource_results]/[method:with_cache_scope_returns_a_copy()]
+      killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Read_resource_results]/[method:read_resource_result_defaults()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 47
+    - line: 49
       method: of
-      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/ReadResourceResult;
+      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [16]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Read_resource_results]/[method:read_resource_result_of_a_list_has_the_same_defaults()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 53
+    - line: 55
       method: withTtlMs
-      methodDesc: (J)Lorg/jwcarman/clew/model/ReadResourceResult;
+      methodDesc: (J)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [15]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Read_resource_results]/[method:with_ttl_ms_returns_a_copy()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 58
+    - line: 60
       method: withCacheScope
-      methodDesc: (Lorg/jwcarman/clew/model/CacheScope;)Lorg/jwcarman/clew/model/ReadResourceResult;
+      methodDesc: (Lorg/jwcarman/clew/model/CacheScope;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [15]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Read_resource_results]/[method:with_cache_scope_returns_a_copy()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 63
+    - line: 65
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/ReadResourceResult;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [15]
       status: KILLED
@@ -818,74 +597,74 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: ResourceLink.java
   classes:
-  - name: org.jwcarman.clew.model.ResourceLink
+  - name: org.jwcarman.clew.model.content.ResourceLink
     mutants:
-    - line: 45
+    - line: 47
       method: of
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/ResourceLink;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/content/ResourceLink;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [15]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_links]/[method:resource_link_of_takes_uri_then_name()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 50
+    - line: 52
       method: withTitle
-      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/ResourceLink;
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/content/ResourceLink;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [23]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_links]/[method:withers_set_every_optional_field()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 56
+    - line: 58
       method: withDescription
-      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/ResourceLink;
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/content/ResourceLink;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [23]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_links]/[method:withers_set_every_optional_field()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 62
+    - line: 64
       method: withMimeType
-      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/ResourceLink;
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/content/ResourceLink;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [23]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_links]/[method:withers_set_every_optional_field()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 68
+    - line: 70
       method: withAnnotations
-      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/ResourceLink;
+      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/content/ResourceLink;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [23]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_links]/[method:withers_set_every_optional_field()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 74
+    - line: 76
       method: withSize
-      methodDesc: (J)Lorg/jwcarman/clew/model/ResourceLink;
+      methodDesc: (J)Lorg/jwcarman/clew/model/content/ResourceLink;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [28]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_links]/[method:withers_set_every_optional_field()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 80
+    - line: 82
       method: withIcons
-      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/ResourceLink;
+      methodDesc: (Ljava/util/List;)Lorg/jwcarman/clew/model/content/ResourceLink;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [23]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_links]/[method:withers_set_every_optional_field()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 86
+    - line: 88
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/ResourceLink;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/content/ResourceLink;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [23]
       status: KILLED
@@ -907,136 +686,42 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest]
 - name: ServerCapabilities.java
   classes:
-  - name: org.jwcarman.clew.model.ServerCapabilities$Completions
+  - name: org.jwcarman.clew.model.server.ServerCapabilities$Completions
     mutants:
     - line: 45
       method: of
-      methodDesc: ()Lorg/jwcarman/clew/model/ServerCapabilities$Completions;
+      methodDesc: ()Lorg/jwcarman/clew/model/server/ServerCapabilities$Completions;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [6]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Server_capabilities]/[method:completions_of_is_an_empty_object()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest]
-- name: TaskStatus.java
-  classes:
-  - name: org.jwcarman.clew.model.TaskStatus
-    mutants:
-    - line: 39
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [6]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:a_null_status_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 39
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
-      indexes: [41]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:a_null_status_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 40
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [12]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:a_null_status_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 40
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [12]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:input_required_needs_input_requests()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 41
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [18]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:a_status_outside_task_status_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 41
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [18]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:completed_needs_a_result()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 42
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [24]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:a_status_outside_task_status_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 42
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [24]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:an_error_is_rejected_unless_failed()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 43
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [30]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Get_task_result]/[method:failed_needs_an_error()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
-    - line: 43
-      method: isKnown
-      methodDesc: (Ljava/lang/String;)Z
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [30]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.TaskModelTest]/[nested-class:Create_task_result]/[method:a_status_outside_task_status_is_rejected()]
-      killingTestClass: org.jwcarman.clew.model.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.TaskModelTest]
 - name: TextContent.java
   classes:
-  - name: org.jwcarman.clew.model.TextContent
+  - name: org.jwcarman.clew.model.content.TextContent
     mutants:
-    - line: 36
+    - line: 37
       method: of
-      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/TextContent;
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/content/TextContent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [9]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Call_tool_results]/[method:error_of_a_list_is_flagged_as_an_error()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 41
+    - line: 42
       method: withAnnotations
-      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/TextContent;
+      methodDesc: (Lorg/jwcarman/clew/model/Annotations;)Lorg/jwcarman/clew/model/content/TextContent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Content_blocks]/[method:with_annotations_and_with_meta_return_copies()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 46
+    - line: 47
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/TextContent;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/content/TextContent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
       status: KILLED
@@ -1045,11 +730,11 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
 - name: TextResourceContents.java
   classes:
-  - name: org.jwcarman.clew.model.TextResourceContents
+  - name: org.jwcarman.clew.model.resource.TextResourceContents
     mutants:
     - line: 36
       method: of
-      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/TextResourceContents;
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/TextResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [10]
       status: KILLED
@@ -1058,7 +743,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
     - line: 41
       method: withMimeType
-      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/TextResourceContents;
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/TextResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
@@ -1067,7 +752,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
     - line: 46
       method: withMeta
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/TextResourceContents;
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/resource/TextResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [13]
       status: KILLED
