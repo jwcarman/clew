@@ -1062,6 +1062,25 @@ after the cut, except where a step says "fails first".
     - `a_schema_title_on_a_record_component_reaches_the_elicited_form`;
     - `a_placeholder_in_a_schema_description_is_resolved`;
     - `clew_param_name_and_header_still_apply`.
+- [ ] **Step 3c: the Java type is the only optional rule (James, 2026-12-19).**
+  - **Rule:** a parameter or record component is optional exactly when its type is `Optional`,
+    `OptionalInt`, `OptionalLong` or `OptionalDouble`, or it is a non-primitive with a known
+    `@Nullable`. Nothing else makes it optional or required.
+  - **Delete:** `AnnotationModules.requiredByAnnotation`/`nullableByAnnotation`,
+    `SwaggerParameterKeywords.required`/`nullable`, and every caller that adds them to clew's rule.
+  - **Refuse at startup:** `@Schema(requiredMode = …)` other than `AUTO`, `@Schema(nullable = true)`
+    and the deprecated `@Schema(required = true)` on any handler parameter or on a component of a
+    record clew generates a schema for. The `IllegalStateException` names the handler (or record),
+    the parameter or component, and the fix: "declare it Optional or @Nullable instead".
+  - **Swagger is mandatory:** `clew-api` (or the module that owns the generator, whichever exposes
+    `@Schema` to users) depends on `io.swagger.core.v3:swagger-annotations` at compile scope.
+    Delete the `SWAGGER` presence flag and its fallback branches; keep `jsonschema-module-swagger-2`
+    where the generator needs it. `dependency:analyze` must stay clean.
+  - **Tests:**
+    - `a_schema_required_mode_on_a_parameter_fails_startup_naming_the_fix`;
+    - `a_schema_nullable_on_a_record_component_fails_startup_naming_the_fix`;
+    - `an_optional_component_is_not_required_and_a_primitive_is`;
+    - delete the tests that pinned `requiredMode = REQUIRED` forcing a component required.
 - [ ] **Step 4: C4.**
   - **Delete:** `ClewParam.required()` and the `clewParam.required()` term at
     `HandlerMethod:199`, its one reader. `HandlerParameter.required()` (read at
