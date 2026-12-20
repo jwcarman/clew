@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.math.BigDecimal;
 import java.util.Objects;
+import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.cfg.JsonNodeFeature;
@@ -38,13 +39,14 @@ public final class TaskJson {
 
   /**
    * Neither the application mapper nor the HTTP wire mapper: it reads floats as {@code BigDecimal}
-   * and keeps their trailing zeros.
+   * and keeps their trailing zeros, and writes NaN and the infinities as strings.
    */
   private static final JsonMapper MAPPER =
       JsonMapper.builder()
           .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
           .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
           .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
+          .enable(JsonWriteFeature.WRITE_NAN_AS_STRINGS)
           .build();
 
   private TaskJson() {}

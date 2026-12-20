@@ -63,7 +63,8 @@ public class ToolListBenchmark {
   /**
    * Registers each fixture's tools and checks each lists what it should. The guarded fixtures and
    * their open twins share their tool descriptors, and the twin of the fifty guarded tools must
-   * answer the same bytes, so the difference between them is the gates alone.
+   * answer the same bytes, so the difference between them is the gates and their per-request
+   * security setup.
    */
   @Setup
   public void setUp() {

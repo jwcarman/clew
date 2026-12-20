@@ -66,10 +66,11 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Each call that writes runs in a new transaction of its own, on a transaction manager the store
  * owns, so a task created inside an application's transaction is stored even if that transaction
- * rolls back. {@link #get} is one {@code SELECT} and runs in autocommit, outside any transaction,
- * the calling thread's included, so a poll pays no transaction round trips and sees what is
- * committed. The data source must therefore be able to hand out a second connection to a thread
- * that already holds one.
+ * rolls back. {@link #get} is one {@code SELECT} outside any transaction the store or the calling
+ * thread begins, so a poll pays no transaction round trips and sees what is committed (on a pool
+ * that hands out connections with autocommit off, the driver's implicit transaction remains). The
+ * data source must therefore be able to hand out a second connection to a thread that already holds
+ * one.
  *
  * <p>A task whose ttl is up, by the store's clock, reads as absent. Expired rows are deleted after
  * a successful {@link #create}, at most once a minute, in a transaction of their own; that only
@@ -141,9 +142,9 @@ public final class JdbcTaskStore implements TaskStore {
   /**
    * {@inheritDoc}
    *
-   * <p>One {@code SELECT} in autocommit: a calling thread's transaction is suspended, not joined,
-   * so the read sees what other transactions committed, never a snapshot the caller's transaction
-   * holds.
+   * <p>One {@code SELECT} outside any transaction: a calling thread's transaction is suspended, not
+   * joined, so the read sees what other transactions committed, never a snapshot the caller's
+   * transaction holds.
    */
   @Override
   public Optional<TaskRecord> get(String taskId) {
